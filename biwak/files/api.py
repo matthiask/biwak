@@ -826,7 +826,8 @@ class DocPatch(Schema):
     # next to ``content`` it is ignored
     title: str | None = None
     content: str | None = None
-    # Make a version now, even within ten minutes of the last one
+    # Make a version now, even within ten minutes of the last one (with
+    # nothing changed since it, it is kept instead of copied)
     new_version: bool = False
     # The ``version_id`` you edited; refused (409) if somebody else saved a
     # newer version since
@@ -845,8 +846,10 @@ def _changeable_doc(request, doc_id):
 @router.patch("docs/{doc_id}/", response=DocOut)
 def doc_update(request, doc_id: int, data: DocPatch):
     """Saves the fields given, with the version rules of the web
-    interface: a version when the last one is older than 10 minutes or by
-    someone else, or ``new_version``. The content is applied as an edit of
+    interface: one version per 10 minutes, whoever saves (a save within
+    10 minutes of the newest version's start updates it), and a version
+    of its own with ``new_version`` (with nothing changed since the
+    newest one, that one is kept instead). The content is applied as an edit of
     the text as it was last saved, so what people type in the doc meanwhile
     stays, and it shows up in their editors (specs/collaboration.md). 409
     when ``base_version`` was overtaken by somebody else's save and for

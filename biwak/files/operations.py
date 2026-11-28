@@ -363,8 +363,9 @@ def update_doc(
     edit of the text the API saw last, merged with what people type live
     meanwhile, and sent to their editors.
 
-    A version is made when the last one is older than 10 minutes, or when
-    ``new_version`` asks for one. Raises ``DocReadOnly`` for read-only
+    The version rules of ``_save_version()``; ``new_version`` asks for a
+    version of its own (with nothing changed since the newest one, that one
+    is kept, ``_store()``). Raises ``DocReadOnly`` for read-only
     docs, and ``DocConflict`` when ``base_version`` (the newest version
     when the text was read) isn't the newest anymore and somebody else
     typed in a newer one since (not when only the actor did, found
