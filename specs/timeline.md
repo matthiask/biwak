@@ -87,7 +87,8 @@ that matter between comments, not a full list of events.
 - **Events** of the item through `Event.objects.visible_to(user)`, so a
   client sees only the events of the time the to-do was visible to them,
   and list names as the feed resolves them ("another list" when they
-  can't see it; assignees they may not know read "someone"). Not the
+  can't see it; assignees they may not know read "someone", who acted
+  is named, `access.md`). Not the
   audit log, which is staff only and shows old texts. One query for the
   events, one for the comments.
 - **`EDITED`** carries `fields` (`title`, `due_on`, `notes`,

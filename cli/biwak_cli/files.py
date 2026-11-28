@@ -1,4 +1,4 @@
-"""Files, folders and docs, and moving items"""
+"""Files, folders and docs, and what works on any item (moving, the history)"""
 
 import os
 
@@ -146,6 +146,36 @@ def items_move(item, project, confirm, as_json):
         return echo_json(data)
     shown = " [clients]" if data["visible_to_clients"] else ""
     click.echo(f"Moved #{item} to project {data['project_id']}.{shown}")
+    return None
+
+
+@items.command("history")
+@click.argument("item", type=int)
+@json_option
+def items_history(item, as_json):
+    """Who changed what of ITEM, newest first, from the audit log: old and
+    new values, texts as the changed lines (staff)"""
+    data = request("GET", f"items/{item}/history/")
+    if as_json:
+        return echo_json(data)
+    if not data:
+        click.echo("Nothing recorded yet.")
+    for change in data:
+        person = change["person"]
+        who = person["short_name"] if person else change["person_name"]
+        click.echo(f"{when(change['when'])} · {who}")
+        if change["diff"]:
+            click.echo(f"  {change['label']}:")
+            for line in change["diff"]:
+                op = line["op"]
+                click.echo("    …" if op == "…" else f"    {op} {line['text']}")
+        elif change["kind"] == "changed":
+            old, new = change["old"] or "(none)", change["new"] or "(none)"
+            click.echo(f"  {change['label']}: {old} → {new}")
+        elif change["new"]:
+            click.echo(f"  {change['label']}: {change['new']}")
+        else:
+            click.echo(f"  {change['label']}")
     return None
 
 

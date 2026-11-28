@@ -132,6 +132,8 @@ decided 2026-11-22 (`cli-style.md`):
 - **Actions on any item** go to the group of what they make:
   `subscriptions add|remove ITEM`, `public-links create|delete ITEM`,
   `reactions create ITEM`, `bookmarks create|delete`, `items move ITEM`.
+  What any item has goes to `items` too: `items history ITEM` (staff,
+  decided 2026-11-28 by the user, verification round 3).
 - **Top level** only what isn't a thing: `login`, `logout`, `me`,
   `search`, `feed`, `lantern`, `away`, `settings`, `notifications`.
 - **No aliases** for old names: `MINIMUM` refuses older CLIs instead.

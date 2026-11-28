@@ -9,7 +9,7 @@ from django.utils.html import strip_tags
 from biwak import schedules
 from biwak.accounts.models import APIToken, NotificationLevel
 from biwak.activity.models import Action, Event, Subscription
-from biwak.activity.operations import set_level_override
+from biwak.activity.operations import importing, set_level_override
 from biwak.items import operations as ops
 from biwak.items.models import Item, Todo
 from biwak.organizations import activation
@@ -827,6 +827,21 @@ class PagesTest(RecurrenceTestCase):
             "completed on 20 Nov 2026 by Ada", strip_tags(response.content.decode())
         )
         self.assertContains(response, item.get_absolute_url())
+
+    def test_the_previous_completed_by_nobody(self):
+        """Found 2026-11-28 (verification round 3): a 500, the page named
+        the completer of the previous to-do without checking there was
+        one; "Biwak", like the feed"""
+        item = self.todo("FREQ=WEEKLY;BYDAY=MO", "2026-11-16")
+        ops.complete(item, actor=self.ada)
+        ops.reopen(item, actor=self.ada)
+        with importing(noted="basecamp"):
+            ops.complete(item, actor=None)
+        new = Item.objects.get(todo__previous=item)
+        self.client.force_login(self.ada)
+        response = self.client.get(new.get_absolute_url())
+        self.assertContains(response, "Previous:")
+        self.assertIn(" by Biwak", strip_tags(response.content.decode()))
 
     def test_a_client_doesnt_see_an_internal_previous(self):
         item = self.todo("FREQ=DAILY", "2026-11-20")

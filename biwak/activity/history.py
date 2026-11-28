@@ -15,7 +15,7 @@ import difflib
 from django.db.models import Choices, Exists, OuterRef, Q
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
-from django.utils.translation import gettext
+from django.utils.translation import gettext, pgettext
 
 from biwak.accounts.models import User
 from biwak.audit.models import IMPORT_USER_NAME, LoggedAction
@@ -222,7 +222,9 @@ def _assignment(row, who, people):
         field="assignees" if row.table_name == "items_todo_assignees" else "people",
         label=added if assigned else removed,
         kind="assigned" if assigned else "unassigned",
-        new=str(name) if name else gettext("somebody"),
+        # "someone" everywhere (decided 2026-11-28); "jemand" in German,
+        # where the feed's sentences need "jemanden"
+        new=str(name) if name else pgettext("person", "someone"),
     )
 
 
@@ -288,7 +290,7 @@ def history(item, viewer):
         )
     }
     # Assigned and asked: named only if the viewer may know them (clients
-    # and externals: members, specs/access.md), else "somebody"
+    # and externals: members, specs/access.md), else "someone"
     known = {u.pk: u for u in item.project.people_known_to(viewer, people.values())}
     changes = []
     stamping = _stamping(rows)

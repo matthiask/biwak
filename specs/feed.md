@@ -150,8 +150,9 @@ by default, follows the cursor).
 
 The audit log (`biwak/audit/`) records every change with who made it; a
 page per item condenses it (`biwak/activity/history.py`, like
-Governance's history): `/items/<pk>/history/` and `GET
-/api/v1/items/{id}/history/`, newest first, complete, for every kind of
+Governance's history): `/items/<pk>/history/`, `GET
+/api/v1/items/{id}/history/` and `biwak items history ITEM` (decided
+2026-11-28 by the user, verification round 3), newest first, complete, for every kind of
 item; every item's page links to it in its "More" menu, for staff
 (decided 2026-11-22, not a button of its own), and the palette offers it.
 
@@ -174,6 +175,13 @@ item; every item's page links to it in its "More" menu, for staff
   can't see read "another list", their groups "another group"
   (verification round 2, 2026-11-28: a to-do moved in from a project the
   viewer can't open showed that project's column titles).
+- Assignees and people asked whom the viewer may not know (externals:
+  `Project.people_known_to()`, `access.md`) or whose account is gone
+  read "someone", as in the feed, the timeline and mails (decided
+  2026-11-28, verification round 3: the history said "somebody";
+  "someone" everywhere). Who made a change is named to every viewer,
+  externals too (acting counts, decided 2026-11-28 by the user,
+  `access.md`).
 - Only the item's own rows: comments have their place on the page,
   files' versions are `files.md`'s, the timeline (`timeline.md`)
   shows the events between comments. Events say what happened, the

@@ -1,10 +1,13 @@
 """The commands of feed.md; the CLI test case is the one of test_cli.py"""
 
+import datetime as dt
 import json
 
 from biwak import test_cli
+from biwak.accounts.middleware import set_user_name
 from biwak.activity.models import Action, Event
 from biwak.activity.operations import record
+from biwak.audit.models import LoggedAction
 from biwak.items import operations as ops
 from biwak.test_utils import person
 
@@ -38,6 +41,36 @@ class FeedCLITest(test_cli.CLITest):
         data = json.loads(self.biwak("feed", "--limit", 300, "--json").stdout)
         self.assertEqual(len({e["id"] for e in data}), Event.objects.count())
         self.assertGreater(len(data), 205)
+
+    def test_an_items_history(self):
+        """``items history`` (decided 2026-11-28 by the user, verification
+        round 3), times in the installation's zone"""
+        todo = ops.create_todo(
+            todolist=self.list, title="Order the tent", creator=self.ada
+        )
+        LoggedAction.objects.all().delete()
+        set_user_name(self.ada)
+        ops.update_todo(todo, actor=self.ada, title="Order the tents")
+        ops.update_todo(todo, actor=self.ada, notes="One\nTwo")
+        ops.assign(todo, [self.ada], actor=self.ada)
+        LoggedAction.objects.update(
+            created_at=dt.datetime(2026, 11, 27, 23, 30, tzinfo=dt.UTC)
+        )
+        result = self.biwak("items", "history", todo.pk)
+        self.assertEqual(result.exit_code, 0, result.output)
+        self.assertIn("2026-11-28 00:30 · Ada", result.output)
+        self.assertIn("  Title: Order the tent → Order the tents", result.output)
+        self.assertIn("  Notes:\n    + One\n    + Two", result.output)
+        self.assertIn("  Assigned: Ada Example", result.output)
+        data = json.loads(self.biwak("items", "history", todo.pk, "--json").stdout)
+        self.assertEqual([c["label"] for c in data], ["Assigned", "Notes", "Title"])
+        self.assertEqual(data[0]["person"]["id"], self.ada.pk)
+        # Staff only, like the page
+        cleo = person("Cleo", client=True)
+        self.project.memberships.create(user=cleo)
+        result = self.biwak("items", "history", todo.pk, user=cleo)
+        self.assertEqual(result.exit_code, 1)
+        self.assertIn("The history is for staff only.", result.output)
 
     def test_bookmarks(self):
         todo = ops.create_todo(
