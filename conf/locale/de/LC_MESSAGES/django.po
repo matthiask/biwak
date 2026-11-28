@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Biwak\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-28 14:08+0100\n"
+"POT-Creation-Date: 2026-11-28 14:13+0100\n"
 "PO-Revision-Date: 2026-11-22 14:00+0100\n"
 "Last-Translator: Biwak\n"
 "Language-Team: German\n"
@@ -1719,6 +1719,10 @@ msgstr "abweichende Benachrichtigungsstufe"
 #: biwak/activity/models.py
 msgid "notification level overrides"
 msgstr "abweichende Benachrichtigungsstufen"
+
+#: biwak/activity/models.py
+msgid "waiting since"
+msgstr "wartet seit"
 
 #: biwak/activity/models.py biwak/items/models.py biwak/outbox/models.py
 msgid "sent at"

@@ -315,6 +315,10 @@ class Notification(models.Model):
     )
     # Moved forward when a merged edit notifies again before sending
     created_at = models.DateTimeField(_("created at"), default=timezone.now)
+    # Since when its mail waits, not moved forward by a merged edit (again
+    # from then when it was read): mailed at the latest ``mails.WAIT_AT_MOST``
+    # after it (decided 2026-11-28, specs/notifications.md)
+    waiting_since = models.DateTimeField(_("waiting since"), default=timezone.now)
     sent_at = models.DateTimeField(_("sent at"), null=True, blank=True)
     # Read in the lantern, or the item opened (null: unread)
     read_at = models.DateTimeField(_("read at"), null=True, blank=True)

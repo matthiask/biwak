@@ -114,7 +114,8 @@ In this order, each step with its tests:
 3. **Sending:** `push.send_due(now)` called from `send_mails`
    (`biwak/activity/mails.py`, `send_mails()`; the command in
    `biwak/*/management/commands/send_mails.py` runs each part in its own
-   `try`): notifications older than `mails.MERGE_AFTER` (10 minutes),
+   `try`): notifications older than `mails.MERGE_AFTER` (10 minutes;
+   a busy item's at the latest `WAIT_AT_MOST` after the oldest),
    not pushed, `wanted`, for people with subscriptions and not
    `quiet.mails_held(user, now)` (quiet hours, away:
    `biwak/accounts/quiet.py`); those due while away are marked pushed
@@ -161,7 +162,8 @@ In this order, each step with its tests:
   (`to_jsonb(user_id)` against the event's `mentioned` and `assignees`),
   unpushed, not read and not marked unread in the lantern, grouped like
   the mails (`mails._groups()`: per person and item, the to-dos of one
-  "Assign…" one push), each group once its newest is `MERGE_AFTER` old.
+  "Assign…" one push), each group once its newest is `MERGE_AFTER` old
+  or its oldest `WAIT_AT_MOST` (`mails.due()`, like the mails, 2026-11-28).
   What the person may see is `mails._deliverable()`, checked when
   pushing; what they mustn't see any more is marked pushed without a
   push.

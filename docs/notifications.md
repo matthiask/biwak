@@ -113,7 +113,8 @@ Under Settings, "Mails":
 
 - **A mail for each change** (the default): one mail per item, sent
   about ten minutes after its last change, so quick edits and several
-  comments arrive together;
+  comments arrive together (a busy one at the latest half an hour after
+  the first change you weren't sent yet);
 - **A daily digest** at 07:00, with what happened the day before (see
   below). Switching to "A mail for each change" sends what waited for
   the next digest at once, as one mail like the digest (or the usual

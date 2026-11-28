@@ -94,8 +94,8 @@ def pending():
 
 def send_due(now=None):
     """Pushes what's due: one push per person and item (or the to-dos of
-    one "Assign…") once the newest of its notifications is
-    ``mails.MERGE_AFTER`` old, like the mails; returns how many pushes went
+    one "Assign…") when its mail would go (``mails.due()``: the newest
+    ``MERGE_AFTER`` old, or the oldest ``WAIT_AT_MOST``); returns how many pushes went
     to at least one device. Judged when they'd go (specs/web-push.md,
     decided 2026-11-28): those due while the person is away are marked
     pushed without a push, those outside their working time wait for its
@@ -109,8 +109,7 @@ def send_due(now=None):
     due = [
         (user_id, kind, group["pks"])
         for (user_id, (kind, _key)), group in groups.items()
-        if group["newest"][0] <= now - mails.MERGE_AFTER
-        and not (group["more"] and group["newest"][0] > now - mails.BATCH_WAIT)
+        if mails.due(group, now)
     ]
     if not due:
         return 0

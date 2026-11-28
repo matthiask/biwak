@@ -40,6 +40,10 @@ logger = logging.getLogger(__name__)
 # 10 minutes since 2026-11-21: urgent things get a call, the lantern is
 # immediate)
 MERGE_AFTER = dt.timedelta(minutes=10)
+# A busy thread (or an edit merging again and again) is mailed at the
+# latest this long after its oldest waiting change (decided 2026-11-28 by
+# the user, verification round 2: it waited without an upper bound)
+WAIT_AT_MOST = dt.timedelta(minutes=30)
 # Files of a batch still going up (``more`` on the newest one's event):
 # its mail waits for them, but no longer than this after the newest
 # arrived (the rest failed, or the tab was closed)
@@ -733,7 +737,8 @@ def _groups(notifications):
     """The mails of ``notifications`` for people getting a mail per change:
     per person and item, or one person's files uploaded into one folder
     (specs/files.md) chained as the lantern does (``lantern.chain()``);
-    ``{(user ID, ("item" or "batch", key)): {"pks", "newest", "more"}}``"""
+    ``{(user ID, ("item" or "batch", key)): {"pks", "newest", "oldest",
+    "more"}}``, ``oldest`` the earliest ``waiting_since``"""
     from biwak.activity.lantern import chain, todo_batch
 
     groups = {}
@@ -750,6 +755,7 @@ def _groups(notifications):
         parent,
         to_id,
         created_at,
+        waiting_since,
     ) in notifications.order_by("created_at", "pk").values_list(
         "pk",
         "user",
@@ -762,6 +768,7 @@ def _groups(notifications):
         "event__item__parent",
         "event__data__to_id",
         "created_at",
+        "waiting_since",
     ):
         todos = todo_batch(action, actor, to_id) if batch else None
         if todos or (batch and action == Action.CREATED):
@@ -772,12 +779,31 @@ def _groups(notifications):
         else:
             what = ("item", item_id)
         group = groups.setdefault(
-            (user_id, what), {"pks": [], "newest": (created_at, pk), "more": False}
+            (user_id, what),
+            {
+                "pks": [],
+                "newest": (created_at, pk),
+                "oldest": waiting_since,
+                "more": False,
+            },
         )
         group["pks"].append(pk)
+        group["oldest"] = min(group["oldest"], waiting_since)
         if (created_at, pk) >= group["newest"]:
             group["newest"], group["more"] = (created_at, pk), bool(more)
     return groups
+
+
+def due(group, now):
+    """Whether the mail (or push) of a group (``_groups()``) goes now: the
+    newest change is ``MERGE_AFTER`` old, or the oldest waiting one
+    ``WAIT_AT_MOST`` (a busy thread); a batch of files still going up
+    waits up to ``BATCH_WAIT`` after its newest file"""
+    newest = group["newest"][0]
+    if group["more"] and newest > now - BATCH_WAIT:
+        # More files of the batch are still going up
+        return False
+    return newest <= now - MERGE_AFTER or group["oldest"] <= now - WAIT_AT_MOST
 
 
 def _builder(user, kind):
@@ -865,11 +891,7 @@ def send_mails(*, now=None):
     )
     users = User.objects.in_bulk({user_id for user_id, _item_id in groups})
     for (user_id, (kind, _key)), group in groups.items():
-        newest = group["newest"][0]
-        if newest > now - MERGE_AFTER:
-            continue
-        if group["more"] and newest > now - BATCH_WAIT:
-            # More files of the batch are still going up
+        if not due(group, now):
             continue
         user = users[user_id]
         count += _mail(

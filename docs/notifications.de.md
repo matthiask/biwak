@@ -134,7 +134,9 @@ In den Einstellungen unter „Mails“:
 
 - **Eine Mail pro Änderung** (der Standard): eine Mail pro Eintrag,
   etwa zehn Minuten nach seiner letzten Änderung gesendet, damit
-  schnelle Änderungen und mehrere Kommentare zusammen ankommen;
+  schnelle Änderungen und mehrere Kommentare zusammen ankommen (bei viel
+  Betrieb spätestens eine halbe Stunde nach der ersten Änderung, die dir
+  noch nicht geschickt wurde);
 - **Eine tägliche Zusammenfassung** um 07:00, mit dem, was am Vortag
   passiert ist (siehe unten). Wechselst du zu „Eine Mail pro
   Änderung“, wird gesendet, was auf die nächste Zusammenfassung

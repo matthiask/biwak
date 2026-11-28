@@ -341,7 +341,11 @@ large).
   per person and item once the newest unsent notification for it is 10
   minutes old (`MERGE_AFTER`, decided 2026-11-21: "if it were urgent, they would have gotten a phone call,
   or they would have Biwak open"; the lantern is immediate), so quick
-  edits merge. **A batch of
+  edits merge; **a busy thread at the latest 30 minutes after its oldest
+  waiting change** (`WAIT_AT_MOST`, `Notification.waiting_since`, which
+  a merged edit doesn't move forward and being read starts again;
+  `mails.due()`; decided 2026-11-28 by the user, verification round 2:
+  it waited without an upper bound). Pushes go by the same rule. **A batch of
   uploaded files is one mail** (`batch_mail()`, `mails/batch.*`,
   `files.md`), whose unsubscribe link is the settings page (there's no
   one item); one person's uploads into one folder (or the top level)
