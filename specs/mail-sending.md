@@ -91,9 +91,14 @@ coming in are `notifications.md`.
   action "Mail to the selected people works again"; and by a later
   successful delivery (decided 2026-11-28 by the user, verification
   round 2: a sign-in code got through): an `email.delivered` of a mail
-  sent after the mark (`events._clear()`, the row's `sent_at`; the
-  bounced mail itself or one sent before, reported out of order, leave
-  it). Cleared any way, what piled up is dropped.
+  sent after the bounced one, whichever is reported first (decided
+  2026-11-28 by the user, verification round 3, replacing round 2's
+  "sent after the mark"; symmetric with `_delivered_since()`):
+  `events._clear()` compares the delivered row's `sent_at` with the last
+  bounced or complained mail to the address, or with the mark when none
+  is kept any more. The bounced mail itself, one sent before it, or one
+  sent before another that bounced later leave it. Cleared any way,
+  what piled up is dropped.
 - **Shown** on the person's page (staff and the person), their
   settings page and the admin. **Not on the login page** (decided
   2026-11-21): it would tell whoever types an address that it has an
