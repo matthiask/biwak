@@ -77,6 +77,11 @@ coming in are `notifications.md`.
   `User.mail_undeliverable_at` on the recipients (not allauth's
   `EmailAddress`: a person has one address, and the queries choosing who
   gets mail are on `User`); a temporary bounce is only noted on the row.
+  **Not when a later mail was delivered** (decided 2026-11-28 by the
+  user, verification round 3): reported after a mail to the same
+  address sent after the bounced one was delivered, a bounce or
+  complaint doesn't mark it (`events._delivered_since()`; the row still
+  keeps its state).
 - **What it stops:** notification mails, digests and check-in
   mails, also those waiting for a retry (above).
   Their notifications stay in the lantern and are dropped (marked sent)

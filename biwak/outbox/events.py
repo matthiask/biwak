@@ -9,6 +9,7 @@ import logging
 from email.utils import parseaddr
 
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 
 from biwak.accounts.models import User
@@ -79,7 +80,7 @@ def record(event, *, now=None):
         if delivery == Delivery.DELIVERED:
             _clear(addresses, row.sent_at or row.created_at)
         if hard:
-            for address in addresses:
+            for address in addresses - _delivered_since(row):
                 marked = User.objects.filter(
                     email__iexact=address, mail_undeliverable_at__isnull=True
                 ).update(mail_undeliverable_at=now)
@@ -88,6 +89,29 @@ def record(event, *, now=None):
                         "Mail to %s is undeliverable (%s)", address, delivery
                     )
     return True
+
+
+def _delivered_since(row):
+    """The addresses of ``row`` a mail sent after it was delivered to: a
+    bounce or complaint reported after that doesn't mark them (decided
+    2026-11-28 by the user, verification round 3)"""
+    sent_at = row.sent_at or row.created_at
+    addresses = {address.lower() for address in row.recipients}
+    # The spellings mails to them may have: the row's and the people's
+    people = Q()
+    for address in addresses:
+        people |= Q(email__iexact=address)
+    spellings = {*row.recipients, *addresses} | set(
+        User.objects.filter(people).values_list("email", flat=True)
+    )
+    delivered = OutgoingMail.objects.filter(
+        delivery=Delivery.DELIVERED,
+        sent_at__gt=sent_at,
+        recipients__overlap=list(spellings),
+    ).values_list("recipients", flat=True)
+    return {
+        address.lower() for recipients in delivered for address in recipients
+    } & addresses
 
 
 def _clear(addresses, sent_at):
