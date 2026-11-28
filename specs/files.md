@@ -341,6 +341,9 @@ the content in a card (`card`, `card-body`, like the to-do's page, its
   pending they're its authors and get the events, with nothing pending
   the version is the saver's and records no event. Unchanged saves do
   nothing. Restoring saves the old title and content as a new version.
+  A version that doesn't exist (anymore: the newest is made again with
+  a new ID within its window) leads to the doc's versions, its page and
+  its restore button alike; the API answers 404 (decided 2026-11-28).
   A whole-text save is refused when somebody else typed since the text
   was read (`base_version`, 409 in the API), also within the same
   version and merged into the saver's own typing, and not when only the
