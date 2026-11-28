@@ -152,7 +152,10 @@ a little earlier than the warning's or the clocks changed meanwhile
 came a day late). The event has **no actor**: `Event.actor` becomes
 nullable, and every place reading it (the feed, the history, the
 lantern, mails' `From`, the API's events) says "Biwak" for none — the
-bigger change of this part. Its subscribers who are staff are told as
+bigger change of this part. The same for a to-do's `completed_by`
+(empty after this or the import): `{% short_name %}` says "Biwak" for
+none (found 2026-11-28, verification round 3: the next to-do's
+"Previous:" line was a 500). Its subscribers who are staff are told as
 for any marking (mail per change, the digest, the lantern); the event
 is internal (`record(internal=True)`), so clients see the to-do as
 obsolete but aren't told.
