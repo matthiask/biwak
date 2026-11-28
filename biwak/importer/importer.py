@@ -2842,6 +2842,9 @@ class Importer(Resolver):
                         f"Skipped answer {rec['id']}: {user} answered on {day} already"
                     )
                     raise _Skip
+                # Who answered was asked (decided 2026-11-28 by the user:
+                # imported occurrences asked nobody)
+                occurrence.asked.add(user)
                 return checkin_ops.create_answer(
                     question,
                     user,

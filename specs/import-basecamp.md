@@ -551,7 +551,9 @@ item moved alone to another project got its row in the old one). **Links to
   (Basecamp's has none; confirmed 2026-11-21), `start_date` the first
   date. Imported **paused**, so Biwak doesn't start mailing people
   unasked. Occurrences come from the
-  answers' `group_on`. A later run updates a changed question's title
+  answers' `group_on`, and count their answers' authors as asked
+  (`Occurrence.asked`; decided 2026-11-28 by the user: they asked
+  nobody; those imported before by `importer` 0005). A later run updates a changed question's title
   and schedule (it stays paused) and a changed answer's text, as
   Basecamp's changes (found 2026-11-28 in verification round 1: neither
   was updated). The question's visibility is followed like a message's

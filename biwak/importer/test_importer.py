@@ -567,7 +567,10 @@ class QueriesTest(ImportCase):
         # change to the operations would break.
         with CaptureQueriesContext(connection) as queries:
             self.run_import()
-        self.assertLessEqual(len(queries.captured_queries), 1421)
+        # (1,421 before the "(internal)" twins looked at their originals'
+        # trash, one query each, and imported occurrences counted their
+        # answers' authors as asked, one query each)
+        self.assertLessEqual(len(queries.captured_queries), 1427)
 
     def test_an_interrupted_run_leaves_the_activity_as_far_as_it_got(self):
         def fail(path):
@@ -1105,6 +1108,64 @@ class CheckinsChangedTest(ImportCase):
         self.assertFalse(new.is_client_visible)
         event = Event.objects.get(item=question, action=Action.VISIBILITY_CHANGED)
         self.assertEqual((event.actor, event.data["imported"]), (None, "basecamp"))
+
+    def test_occurrences_count_their_answers_authors_as_asked(self):
+        """Decided 2026-11-28 by the user: nobody was asked"""
+        self.run_import()
+
+        def asked():
+            return {
+                occurrence.date.isoformat(): self.names(occurrence.asked.all())
+                for occurrence in Occurrence.objects.filter(
+                    question__item__title="What did you cook today?"
+                )
+            }
+
+        self.assertEqual(
+            asked(),
+            {
+                "2026-02-12": {"Ada Example", "Bob Example"},
+                "2026-02-13": {"Ada Example"},
+            },
+        )
+        # An answer arriving later too
+        answers = self.client_.data["/questions/5001/answers.json"]
+        answers.append(
+            answers[0]
+            | {
+                "id": 5199,
+                "creator": support.BOB,
+                "group_on": "2026-02-13",
+                "created_at": self.LATER,
+                "updated_at": self.LATER,
+            }
+        )
+        self.run_import()
+        self.assertEqual(asked()["2026-02-13"], {"Ada Example", "Bob Example"})
+
+    def test_imported_before_by_the_migration(self):
+        from importlib import import_module
+
+        from django.apps import apps
+
+        migration = import_module(
+            "biwak.importer.migrations.0005_answers_authors_asked"
+        )
+        self.run_import()
+        for occurrence in Occurrence.objects.all():
+            occurrence.asked.clear()
+        migration.forwards(apps, None)
+        self.assertEqual(
+            {
+                (answer.occurrence_id, answer.author_id)
+                for answer in Answer.objects.all()
+            },
+            {
+                (occurrence.pk, user.pk)
+                for occurrence in Occurrence.objects.all()
+                for user in occurrence.asked.all()
+            },
+        )
 
     def test_an_answer(self):
         self.run_import()
