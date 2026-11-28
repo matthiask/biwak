@@ -146,6 +146,11 @@ def record(*, actor, action, project, item=None, internal=False, **data):
             # Never a later one: an import's change at Basecamp's time
             # would take the person's edit of today back with it
             created_at__lte=now,
+        ).exclude(
+            # Nor one mailed already (``mails.WAIT_AT_MOST``, the digest):
+            # what follows is new, told and mailed again (decided
+            # 2026-11-28, verification round 3)
+            notifications__sent_at__isnull=False
         )
         if group_move:
             events = events.filter(data__has_key="group")

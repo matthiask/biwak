@@ -145,6 +145,35 @@ class MailsTest(MailsBase):
         self.assertEqual(Event.objects.filter(action=Action.EDITED).count(), 1)
         self.assertEqual(minute, 30)
 
+    def test_edits_after_the_capped_mail_are_told(self):
+        """An edited event already mailed takes in nothing more: what
+        follows is new, unread and mailed again (decided 2026-11-28,
+        verification round 3)"""
+        start = timezone.now()
+        sent = []
+        for minute in range(76):
+            at = start + dt.timedelta(minutes=minute)
+            if minute % 5 == 0 and minute <= 60:
+                with time_machine.travel(at, tick=False):
+                    self.act(
+                        lambda m=minute: ops.update_todo(
+                            self.todo, actor=self.ada, title=f"Tent {m}"
+                        )
+                    )
+            if minute == 32:
+                with time_machine.travel(at, tick=False):
+                    lantern.read(self.bob, item=self.todo)
+                    self.assertEqual(lantern.unread_count(self.bob), 0)
+            if minute == 36:
+                with time_machine.travel(at, tick=False):
+                    self.assertEqual(lantern.unread_count(self.bob), 1)
+            if self.send(at):
+                sent.append(minute)
+        # The second waited at most 30 minutes from minute 35
+        self.assertEqual(sent, [30, 65])
+        self.assertIn("Tent 60", mail.outbox[1].body)
+        self.assertEqual(Event.objects.filter(action=Action.EDITED).count(), 2)
+
     def test_read_and_changed_again_waits_anew(self):
         """Read in the lantern: what's new since waits from then"""
         start = timezone.now()

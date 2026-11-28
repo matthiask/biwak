@@ -12,6 +12,7 @@ from django.db import close_old_connections, connection, transaction
 from django.test import TestCase, TransactionTestCase, override_settings
 from django.utils import timezone
 
+from biwak.accounts.models import MailDelivery
 from biwak.outbox import sending as outbox
 from biwak.outbox.models import Kind, OutgoingMail, deserialize, serialize
 from biwak.projects import operations as project_ops
@@ -204,6 +205,31 @@ class OutboxTest(TestCase):
         )
         self.assertEqual(
             OutgoingMail.objects.filter(given_up_at__isnull=False).count(), 4
+        )
+
+    def test_retries_to_people_on_no_mails_given_up(self):
+        """Switched to "No mails" meanwhile: what that stops isn't sent
+        (decided 2026-11-28 by the user, verification round 3); login
+        codes, invitations and the like still go"""
+        bob = person("Bob")
+        with failing(), self.assertLogs("biwak.outbox.sending", "WARNING"):
+            for kind in [Kind.NOTIFICATION, Kind.DIGEST, Kind.CHECKIN, Kind.STALE]:
+                self.queue(kind=kind, to=bob.email)
+            for kind in [Kind.INVITATION, Kind.ACCOUNT, Kind.REPLY_REFUSED]:
+                self.queue(kind=kind, to=bob.email)
+        bob.mail_delivery = MailDelivery.NONE
+        bob.save()
+        self.assertEqual(
+            outbox.retry(now=timezone.now() + dt.timedelta(minutes=2)),
+            {"dropped": 4, "sent": 3},
+        )
+        self.assertEqual(
+            set(
+                OutgoingMail.objects.filter(given_up_at__isnull=False).values_list(
+                    "last_error", flat=True
+                )
+            ),
+            {"Not sent: the recipient switched to no mails. OSError: down"},
         )
 
     def test_rate_limited_not_counted(self):

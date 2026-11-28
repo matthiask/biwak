@@ -33,7 +33,11 @@ another list, to its watchers** (decided 2026-11-28,
 within 10 minutes of their last one updates that event's time instead of
 creating a new one, even when others' events came in between (never a
 later one: an import's edit at Basecamp's time left the person's edit of
-today alone, verification round 2, 2026-11-28); a merged
+today alone, verification round 2, 2026-11-28), and never one mailed to
+somebody already (the 30-minute cap or the digest went out while the
+person kept editing): what follows is a new event, unread again and
+mailed by the usual rules (decided 2026-11-28, verification round 3:
+the edits after the capped mail were never told); a merged
 edit tells nobody again who was told already, except people mentioned in
 it for the first time. Its `mentioned` follows the text after its last
 change (consistent, 2026-11-28, `mentions.update()`): somebody mentioned
@@ -239,7 +243,12 @@ subscribed to a list with "everything" as their level for it
   target list's watchers hear the move in, the other list's the move
   back, so each holds one half; `mails._move_partners()` counts the
   to-do's moves within `timeline.MERGE_WINDOW` (10 minutes) of the
-  reader's own, told or not, in the lantern and in mails. The
+  reader's own, told or not, in the lantern and in mails. **Whoever made
+  the moves** (decided 2026-11-28 by the user, verification round 3:
+  Ada's move in and Bob's move back told both lists' watchers): a
+  move into another list and back, each within the window of the one
+  before, cancels out also across people (`moved_back(anybody=True)`);
+  other moves (columns, onwards) still count per person. The
   subscriptions the move gave stay (decided).
 - The unsubscribe link of a new to-do's mail unsubscribes from the
   to-do, since they're subscribed to it (`unsubscribe_url()`), like a
@@ -544,7 +553,10 @@ the webhook `/inbound/resend/`, `./manage.py receive_mail`.
   mail was sent (tokens from before the migration
   `inbound/0003_reply_token_internal` are False, behaving as they did);
   once clients see the item, a reply is `InboundStatus.SHOWN`, answered
-  like the others: "Clients see this now: reply in the app." Replying to a question already answered
+  like the others: "Clients see this now: reply in the app." Only
+  replies to comments' mails: an answer to a check-in question's mail
+  (the token's `occurrence`) goes through (decided 2026-11-28 by the
+  user, verification round 3). Replying to a question already answered
   changes the answer; when the answer is in the trash and restoring it
   shows clients what they didn't see, the reply is
   `InboundStatus.RESTORING_SHOWS` (decided 2026-11-28, `checkins.md`):

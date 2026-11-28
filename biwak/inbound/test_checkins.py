@@ -86,3 +86,14 @@ class AnsweringByMailTest(ReceiveMixin, CheckinTestCase):
         message = self.receive(sample("outlook_ios_de.eml", token))
         self.assertEqual(message.status, InboundStatus.POSTED)
         self.assertEqual(Answer.objects.get().author, self.cleo)
+
+    def test_internal_question_shown_since_still_answers(self):
+        """ "Clients see this now" refuses replies to comments' mails only,
+        an answer to the question's mail goes through (decided 2026-11-28
+        by the user, verification round 3)"""
+        token = self.token()
+        self.assertFalse(self.item.is_client_visible)
+        item_ops.set_visibility(self.item, visible=True, actor=self.ada)
+        message = self.receive(sample("gmail_en.eml", token))
+        self.assertEqual(message.status, InboundStatus.POSTED)
+        self.assertEqual(Answer.objects.get().author, self.ada)

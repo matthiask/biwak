@@ -158,8 +158,12 @@ def _handle(message, mail, now):
         status = InboundStatus.EXPIRED
     elif not can_reply(user, token):
         status = InboundStatus.NO_ACCESS
-    elif token.internal and token.item.is_client_visible:
-        # The mail quoted what was internal then (decided 2026-11-28)
+    elif (
+        token.internal and token.item.is_client_visible and token.occurrence_id is None
+    ):
+        # The mail quoted what was internal then (decided 2026-11-28); an
+        # answer to a check-in question's mail goes through (decided
+        # 2026-11-28 by the user, verification round 3)
         status = InboundStatus.SHOWN
     else:
         status = _post(message, mail, token)

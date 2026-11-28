@@ -70,7 +70,8 @@ Kanban. Moving a to-do into another group also tells everybody
 subscribed to it. Moving to-dos into the list from another list or
 project tells those watching it ("Ada moved 5 to-dos to Launch.", once
 for all to-dos moved together) and nobody else; a to-do moved into a
-list and back within a few minutes tells nobody. Moving a to-do within
+list and back within a few minutes tells nobody, also when somebody
+else moved it back. Moving a to-do within
 its group tells nobody. Unsubscribing from the list stops the
 watching; unsubscribing from one to-do (also with the link in its
 mail) stops hearing about it, its moves too. Other items have no level: subscribe or
@@ -220,6 +221,8 @@ or marked as spam, Biwak stops sending them notification mails, digests
 and check-in questions; what happens stays in their lantern. Their
 activity page says so (to staff and to themselves), and so does their
 settings page. Such mails still waiting to be tried again are dropped.
+A rejection reported only after a later mail to the address arrived
+changes nothing.
 It starts again once a later mail to the address arrives (a sign-in
 code, say), an admin changes the address or clears it in the admin
 (People, "Mail to the selected people works again"); what happened in between isn't mailed afterwards, it's in the
@@ -233,7 +236,7 @@ answer to a check-in. Reply from the address the mail was sent to.
 Quoted text and signatures are cut off: write above the quoted mail. If
 a reply can't be posted (another address, an expired reply address, you
 can't see the item any more, clients see it now but didn't when the mail
-was sent, nothing written above the quoted mail) you get one short mail
+was sent, except for an answer to a check-in, nothing written above the quoted mail) you get one short mail
 saying why. A mail's reply address works
 for six months. Replying works only where the installation has it
 switched on.
