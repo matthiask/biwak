@@ -34,8 +34,8 @@ from biwak_cli.core import (
 @json_option
 @click.pass_context
 def lists(ctx, project, archived, as_json):
-    """To-do lists; without a command those of --project. Copy, archive and
-    unarchive lists, add to-dos from text."""
+    """To-do lists; without a command those of --project. Create, copy,
+    archive and unarchive lists, add to-dos from text."""
     if ctx.invoked_subcommand is not None:
         return None
     need(project, "--project")
@@ -46,6 +46,31 @@ def lists(ctx, project, archived, as_json):
     for item in data:
         t.add_row(str(item["id"]), link(item["title"], item.get("url")), clients(item))
     console.print(t)
+    return None
+
+
+@lists.command("create")
+@click.argument("project", type=int)
+@click.argument("title")
+@click.option("--description", default="", help="Markdown.")
+@click.option("--visible", is_flag=True, help="Visible to clients.")
+@json_option
+def list_create(project, title, description, visible, as_json):
+    """Create a to-do list titled TITLE in PROJECT (staff)"""
+    data = request(
+        "POST",
+        f"projects/{project}/lists/",
+        json={
+            "title": title,
+            "description": description,
+            "visible_to_clients": visible,
+        },
+        options=VISIBLE,
+    )
+    if as_json:
+        return echo_json(data)
+    shown = " [clients]" if data["visible_to_clients"] else ""
+    click.echo(f"Created #{data['id']} {data['title']}: {data['url']}{shown}")
     return None
 
 

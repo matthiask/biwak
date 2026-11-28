@@ -22,7 +22,7 @@ from biwak.activity.models import Action, Event, LevelOverride
 from biwak.activity.operations import subscribe
 from biwak.files.models import Attachment
 from biwak.items import operations as ops
-from biwak.items.models import Comment, Item, Kind, Todo
+from biwak.items.models import Comment, Item, Kind, Todo, TodoList
 from biwak.projects.models import Membership
 from biwak.test_utils import person, project
 
@@ -928,6 +928,71 @@ class CLIInvalidNamesOptionsTest(CLITest):
         self.assertTrue(output.startswith("NAME: "), output)
         output = self.invalid("todos", "create", self.list.pk, " ")
         self.assertTrue(output.startswith("TITLE: "), output)
+
+
+class CLIListsAndVisibilityTest(CLITest):
+    """Creating a to-do list, switching an item's visibility (decided
+    2026-11-28 by the user, verification round 3)"""
+
+    def setUp(self):
+        super().setUp()
+        self.cleo = person("Cleo", client=True)
+        Membership.objects.create(project=self.project, user=self.cleo)
+
+    def test_lists_create(self):
+        output = self.biwak(
+            "lists", "create", self.project.pk, "Packing", "--description", "*All*"
+        ).output
+        created = Item.objects.get(title="Packing")
+        self.assertTrue(output.startswith(f"Created #{created.pk} Packing: "))
+        self.assertTrue(output.endswith(f"{created.get_absolute_url()}\n"), output)
+        self.assertFalse(created.is_client_visible)
+        self.assertEqual(TodoList.objects.get(item=created).description, "*All*")
+        data = json.loads(
+            self.biwak(
+                "lists", "create", self.project.pk, "Shared", "--visible", "--json"
+            ).stdout
+        )
+        self.assertTrue(data["visible_to_clients"])
+        output = self.biwak(
+            "lists", "create", self.project.pk, "Again", "--visible"
+        ).output
+        self.assertIn("[clients]", output)
+        # Clients don't create lists
+        result = self.biwak("lists", "create", self.project.pk, "Mine", user=self.cleo)
+        self.assertEqual(result.exit_code, 1)
+        self.assertIn("403: Only staff create lists.", result.output)
+        # No clients, no switch
+        lonely = project("Lonely", members=[self.ada])
+        result = self.biwak("lists", "create", lonely.pk, "Plans", "--visible")
+        self.assertEqual(result.exit_code, 1)
+        self.assertIn("Leave out --visible.", result.output)
+
+    def test_items_visibility(self):
+        internal = ops.create_list(
+            project=self.project, title="Internal", creator=self.ada
+        )
+        result = self.biwak("items", "show-to-clients", internal.pk)
+        self.assertEqual(result.exit_code, 0, result.output)
+        self.assertIn(
+            f"#{internal.pk} Internal is visible to clients. [clients]", result.output
+        )
+        internal.refresh_from_db()
+        self.assertTrue(internal.is_client_visible)
+        data = json.loads(
+            self.biwak("items", "hide-from-clients", internal.pk, "--json").stdout
+        )
+        self.assertFalse(data["visible_to_clients"])
+        internal.refresh_from_db()
+        self.assertFalse(internal.is_client_visible)
+        # Only items with a switch, only staff
+        todo = ops.create_todo(todolist=self.list, title="Tent", creator=self.ada)
+        result = self.biwak("items", "hide-from-clients", todo.pk)
+        self.assertEqual(result.exit_code, 1)
+        self.assertIn("400: ", result.output)
+        result = self.biwak("items", "hide-from-clients", self.list.pk, user=self.cleo)
+        self.assertEqual(result.exit_code, 1)
+        self.assertIn("403: Only staff can change what clients see.", result.output)
 
 
 class CLITimesTest(CLITest):

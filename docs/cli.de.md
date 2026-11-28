@@ -60,10 +60,12 @@ biwak checkins answer QUESTION "Mit dem Launch beschäftigt"
 biwak checkins update QUESTION --time 08:30 --people 3 --people 7
 biwak messages create PROJECT "Kick-off" "Wir beginnen am Montag" --also 12
 biwak docs tell DOC --also 12 --note "Bitte schau es dir an"
+biwak lists create PROJECT "Launch"
 biwak lists copy LIST --to PROJECT --shift 7
 biwak projects --templates
 biwak projects create "Website" --template 5 --member 12
 biwak items move ITEM --to PROJECT --confirm
+biwak items show-to-clients ITEM
 biwak projects archive PROJECT
 biwak files move 31 32 --project PROJECT --folder 30
 biwak files trash 33 34 --project PROJECT

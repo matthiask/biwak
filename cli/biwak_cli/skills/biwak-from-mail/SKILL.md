@@ -79,7 +79,9 @@ report). Show the user:
 - **Who will see it.** A to-do is visible to clients when its list is
   (`visible_to_clients` of the list); a message is internal unless
   created with `--visible`. The default is internal: propose an internal
-  list or an internal message. If the target is visible to clients, say
+  list or an internal message; where no list fits, a new internal one
+  (`biwak lists create <project> <title> --json`), created only after the
+  user agreed. If the target is visible to clients, say
   so plainly ("clients will see this to-do and its attachments") and
   create it only after the user confirmed that.
 
