@@ -64,7 +64,8 @@ from biwak.projects.models import Project
 
 PERSON, PROJECT, ATTACHMENT = "Person", "Project", "Attachment"
 # The internal twins of visible containers' lists and folders, and of
-# their groups: "<type>::Internal" (``Importer._twin()``)
+# their groups: "<type>::Internal", "<type>::Internal::<project pk>" for
+# one in another project (``Importer._twin()``)
 INTERNAL = "::Internal"
 COMPANY = "Company"
 GROUP, COLUMN = "Todolist::Group", "Kanban::Column"
@@ -457,7 +458,11 @@ class Importer(Resolver):
         return True
 
     def _count(self, bc_type, what):
-        self.report.counts[KINDS.get(bc_type, bc_type)][what] += 1
+        # A twin in another project counts as a twin ("<type>::<pk>")
+        base, _sep, pk = bc_type.rpartition("::")
+        self.report.counts[KINDS.get(base if pk.isdigit() else bc_type, bc_type)][
+            what
+        ] += 1
         self._items += 1
         if self._items % PROGRESS_EVERY == 0:
             self.say(f"    {self._items} items, {self._so_far()}")
@@ -1566,17 +1571,24 @@ class Importer(Resolver):
 
     def _internal_folder(self, container, project, creator):
         """A function returning the top-level folder "<title> (internal)"
-        for a folder visible to clients, created when first needed (None in
-        a dry run, when it doesn't exist)"""
-        found = []
+        for a folder visible to clients in a project (by default the
+        folder's), created when first needed (None in a dry run, when it
+        doesn't exist)"""
+        found = {}
 
-        def get():
-            if not found:
+        def get(where=None):
+            """``where``: the ID of the project"""
+            if where is None or (project is not None and where == project.pk):
+                where = project
+            else:
+                where = Project.objects.get(pk=where)
+            key = where.pk if where is not None else None
+            if key not in found:
 
-                def create():
+                def create(where):
                     with importing(at=parse_time(container["created_at"])):
                         item = ops.create_folder(
-                            project=project,
+                            project=where,
                             title=f"{container['title']} (internal)",
                             creator=creator,
                             parent=None,
@@ -1585,21 +1597,34 @@ class Importer(Resolver):
                     self._stamp(item, container)
                     return item
 
-                found.append(self._twin("Vault::Internal", container, "Vault", create))
-            return found[0]
+                found[key] = self._twin(
+                    "Vault::Internal", container, "Vault", where, create
+                )
+            return found[key]
 
         get.container = container
         return get
 
-    def _place(self, rec, label, parent, parent_visible, nested, internal):
+    def _place(self, rec, label, parent, parent_visible, nested, internal, bc_type):
         """Where a folder, doc or file goes: (parent, visible). Internal
-        ones inside a visible folder go to its internal folder."""
+        ones inside a visible folder go to its internal folder, in the
+        project where they are (``_where()``)."""
         if not nested:
             return parent, bool(rec.get("visible_to_clients"))
         if self._inherits(rec, parent_visible, label):
             return parent, parent_visible
         self._moved(label, rec, internal.container, "folder")
-        return internal(), False
+        return internal(self._where(bc_type, rec, parent)), False
+
+    def _where(self, bc_type, rec, parent):
+        """The project ID of what was imported from the recording (it may
+        have been moved to another project in Biwak), else of ``parent``
+        (None for neither): an internal one goes into the twin there
+        (decided 2026-11-28 by the user, never moving across projects)"""
+        found = self._find(bc_type, rec["id"])
+        if isinstance(found, Item):
+            return found.project_id
+        return parent.project_id if parent is not None else None
 
     def _project_of(self, parent, project):
         """Where something new in ``parent`` goes: the folder may have moved
@@ -1612,19 +1637,21 @@ class Importer(Resolver):
         dry run has none for what it would create)"""
         return nested and parent is None and not self.dry
 
-    def _internal_list(self, todo_rec, group, creator):
+    def _internal_list(self, todo_rec, group, creator, where=None):
         """The internal list "<list> (internal)" of the list (or card
-        table) being imported, and the group of that title in it (created
-        when needed; in a dry run None for what doesn't exist)"""
+        table) being imported in a project (``where``, by default the
+        list's), and the group of that title in it (created when needed;
+        in a dry run None for what doesn't exist)"""
         container = self._container
         bc_type = "Kanban::Board" if self._container_is_board else "Todolist"
-        key = (bc_type, container["id"])
+        where = where or self._container_project
+        key = (bc_type, container["id"], where.pk if where is not None else None)
         if key not in self._internal_lists:
 
-            def create():
+            def create(where):
                 with importing(at=parse_time(container["created_at"])):
                     item = ops.create_list(
-                        project=self._container_project,
+                        project=where,
                         title=f"{container['title']} (internal)",
                         creator=creator,
                         visible=False,
@@ -1635,7 +1662,7 @@ class Importer(Resolver):
                 return item
 
             self._internal_lists[key] = self._twin(
-                "Todolist::Internal", container, bc_type, create
+                "Todolist::Internal", container, bc_type, where, create
             )
         item = self._internal_lists[key]
         self._moved("to-do", todo_rec, container, "list")
@@ -1643,17 +1670,28 @@ class Importer(Resolver):
             return item, None
         return item, self._internal_group(item, group)
 
-    def _twin(self, bc_type, container, original_type, create):
+    def _twin(self, bc_type, container, original_type, where, create):
         """The internal twin of a visible list, card table or folder
-        (``original_type``, its type): ``_upsert()``. One made for an
-        original in Biwak's trash is in the trash with it, with its
-        ``trashed_at``, and comes back with it (found 2026-11-28 in the
-        verification's risks: an internal to-do went into an active twin;
-        the twins follow their originals, ``importer.models.twins()``)."""
+        (``original_type``, its type) in the project ``where``:
+        ``_upsert()``. The one mapped as ``bc_type`` is made with the
+        original, in its project; one in another project (something moved
+        there in Biwak and made internal in Basecamp, decided 2026-11-28 by
+        the user: the import never moves across projects) is mapped as
+        "``bc_type``::<project pk>". One made for an original in Biwak's
+        trash is in the trash with it, with its ``trashed_at``, and comes
+        back with it (found 2026-11-28 in the verification's risks: an
+        internal to-do went into an active twin; the twins follow their
+        originals, ``importer.models.twins()``)."""
         original = self._find(original_type, container["id"])
+        key = bc_type
+        if where is not None and original is not None:
+            _mapped, found = self._mapping(bc_type, container["id"])
+            there = found.project_id if found is not None else original.project_id
+            if there != where.pk:
+                key = f"{bc_type}::{where.pk}"
 
         def made():
-            item = create()
+            item = create(where)
             if (
                 original is not None
                 and original.status == Status.TRASHED
@@ -1665,15 +1703,21 @@ class Importer(Resolver):
                 )
             return item
 
-        return self._upsert(bc_type, container, create=made)
+        return self._upsert(key, container, create=made)
 
     def _internal_group(self, item, group):
         """The twin of the group being imported in the internal list ``item``:
         by its mapping, so a group renamed in Basecamp isn't doubled (found
         2026-11-28); by its title for twins made before they had one; made
-        when missing. None (ungrouped) when deleted in Biwak."""
+        when missing. None (ungrouped) when deleted in Biwak. The mapping
+        of one in another list's twin (in another project, ``_twin()``) is
+        "<type>::Internal::<project pk>"."""
         bc_type, bc_id = self._group_key
-        mapped, found = self._mapping(bc_type + INTERNAL, bc_id)
+        key = bc_type + INTERNAL
+        mapped, found = self._mapping(key, bc_id)
+        if found is not None and found.todolist_id != item.pk:
+            key = f"{key}::{item.project_id}"
+            mapped, found = self._mapping(key, bc_id)
         if mapped is not None and found is None:
             return None
         if found is None:
@@ -1683,25 +1727,32 @@ class Importer(Resolver):
                     todolist=item.todolist, title=group.title, color=group.color
                 )
             if found is not None and not self.dry:
-                self._remember(bc_type + INTERNAL, bc_id, found)
+                self._remember(key, bc_id, found)
         return found
 
     def _rename_twin(self, bc_type, rec, **fields):
-        """The internal twin of a visible list, card table or folder (its
-        group, column) renamed in Basecamp follows it (found 2026-11-28:
-        it kept the old name), as Basecamp's change"""
-        twin = self._find(bc_type + INTERNAL, rec["id"])
-        if twin is None:
-            return
-        if isinstance(twin, Group):
-            ops.update_group(twin, title=rec["title"], **fields)
-            return
-        title = f"{rec['title']} (internal)"
-        with self._changing(rec, twin, [Action.EDITED]):
-            if twin.kind == Kind.FOLDER:
-                file_ops.update_folder(twin, actor=None, title=title)
-            else:
-                ops.update_list(twin, actor=None, title=title)
+        """The internal twins of a visible list, card table or folder (its
+        group, column) renamed in Basecamp follow it (found 2026-11-28:
+        they kept the old name), as Basecamp's change; those in other
+        projects too"""
+        key = bc_type + INTERNAL
+        kinds = ImportedObject.objects.filter(
+            Q(basecamp_type=key) | Q(basecamp_type__startswith=f"{key}::"),
+            basecamp_id=rec["id"],
+        ).values_list("basecamp_type", flat=True)
+        for kind in kinds:
+            twin = self._find(kind, rec["id"])
+            if twin is None:
+                continue
+            if isinstance(twin, Group):
+                ops.update_group(twin, title=rec["title"], **fields)
+                continue
+            title = f"{rec['title']} (internal)"
+            with self._changing(rec, twin, [Action.EDITED]):
+                if twin.kind == Kind.FOLDER:
+                    file_ops.update_folder(twin, actor=None, title=title)
+                else:
+                    ops.update_list(twin, actor=None, title=title)
 
     def _touch(self, bc_type, rec):
         """Whether what ``_upsert()`` returned for the recording may be
@@ -1981,7 +2032,15 @@ class Importer(Resolver):
             return
         creator = self._user(rec.get("creator"))
         if not self._inherits(rec, parent_visible, "to-do"):
-            item, group = self._internal_list(rec, group, creator)
+            # Into the twin where it is (moved to another project in Biwak:
+            # there, decided 2026-11-28)
+            where = self._find(bc_type, rec["id"])
+            item, group = self._internal_list(
+                rec,
+                group,
+                creator,
+                where.project if isinstance(where, Item) else None,
+            )
         if item is None and not self.dry:
             # Its list was deleted in Biwak
             return
@@ -2460,7 +2519,7 @@ class Importer(Resolver):
 
     def _folder(self, rec, project, parent, parent_visible, nested, internal):
         parent, visible = self._place(
-            rec, "folder", parent, parent_visible, nested, internal
+            rec, "folder", parent, parent_visible, nested, internal, "Vault"
         )
         if self._parent_gone(parent, nested):
             return
@@ -2508,7 +2567,7 @@ class Importer(Resolver):
         if self._skip(rec, "Document"):
             return
         parent, visible = self._place(
-            rec, "doc", parent, parent_visible, nested, internal
+            rec, "doc", parent, parent_visible, nested, internal, "Document"
         )
         if self._parent_gone(parent, nested):
             return
@@ -2568,7 +2627,7 @@ class Importer(Resolver):
         if self._too_large(name, rec.get("byte_size") or 0, where, rec.get("app_url")):
             return
         parent, visible = self._place(
-            rec, "file", parent, parent_visible, nested, internal
+            rec, "file", parent, parent_visible, nested, internal, "Upload"
         )
         if self._parent_gone(parent, nested):
             return

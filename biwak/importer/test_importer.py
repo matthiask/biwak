@@ -2034,6 +2034,75 @@ class MovedOrLockedInBiwakTest(ImportCase):
         doc = self.item("Public doc")
         self.assertEqual((doc.project, doc.parent), (self.other, public))
 
+    def test_a_todo_moved_away_made_internal_in_basecamp(self):
+        """Into the "(internal)" twin in its project, made there (decided
+        2026-11-28 by the user: it stayed visible to clients)"""
+        food = self.item("Buy giraffe food")
+        target = ops.create_list(project=self.other, title="Zoo list", creator=self.ada)
+        ops.set_visibility(target, visible=True, actor=self.ada)
+        ops.move_todos_to([food], todolist=target, actor=self.ada)
+        rec = self.client_.data["/todolists/301/todos.json"][0]
+        rec |= {"updated_at": self.LATER, "visible_to_clients": False}
+        self.run_import()
+        food.refresh_from_db()
+        twin = food.parent
+        self.assertEqual(
+            (twin.title, twin.project, twin.is_client_visible),
+            ("Kitchen plan (internal)", self.other, False),
+        )
+        self.assertFalse(food.is_client_visible)
+        # The twin in the run's project stays where it is
+        home = Item.objects.get(title="Kitchen plan (internal)", project=self.camp)
+        self.assertEqual(home.children.get().title, "Raise the rate for Cleo")
+        # Found there again; renamed with its original
+        self.client_.data["/todosets/300/todolists.json"][1] |= {
+            "title": "Kitchen",
+            "updated_at": self.LATER,
+        }
+        rec["updated_at"] = "2026-03-02T08:00:00.000Z"
+        self.run_import()
+        self.assertEqual(
+            set(
+                Item.objects.filter(title="Kitchen (internal)").values_list(
+                    "project__name", flat=True
+                )
+            ),
+            {"Camp kitchen", "Zoo"},
+        )
+        self.assertEqual(visibility.check(), [])
+
+    def test_a_doc_of_a_folder_moved_away_made_internal_in_basecamp(self):
+        public = self.item("Public")
+        ops.move_to_project(public, project=self.other, actor=self.ada)
+        self.client_.data["/vaults/410/documents.json"][0] |= {
+            "updated_at": self.LATER,
+            "visible_to_clients": False,
+        }
+        self.run_import()
+        doc = self.item("Public doc")
+        self.assertEqual(
+            (doc.parent.title, doc.project, doc.is_client_visible),
+            ("Public (internal)", self.other, False),
+        )
+        # It follows its original there
+        ops.trash(public, actor=self.ada)
+        self.assertEqual(self.item("Public (internal)").status, Status.TRASHED)
+
+    def test_new_internal_docs_of_a_folder_moved_away(self):
+        """Not into the twin in the run's project"""
+        mixed = self.item("Mixed")
+        ops.move_to_project(mixed, project=self.other, actor=self.ada)
+        docs = self.client_.data["/vaults/430/documents.json"]
+        docs.append(docs[0] | {"id": 4399, "title": "Secret doc"})
+        self.run_import()
+        doc = self.item("Secret doc")
+        self.assertEqual(
+            (doc.parent.title, doc.project), ("Mixed (internal)", self.other)
+        )
+        self.assertEqual(
+            self.item("Internal in a public folder").parent.project, self.camp
+        )
+
     def test_a_read_only_doc_changed_in_basecamp(self):
         from biwak.files import operations as file_ops
 

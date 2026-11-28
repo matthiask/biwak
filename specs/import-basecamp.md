@@ -69,7 +69,14 @@ were written on what was imported before).
   projects (`move_todos_to()` and `move_to_project()` add members and drop
   assignees and subscribers, which a person decides in "Move…"), so it
   stays in its Biwak project, also when Basecamp moved it within the
-  Basecamp project. **A project's fields** (name, description,
+  Basecamp project. **Made internal in Basecamp** inside a visible list
+  or folder (decided 2026-11-28 by the user; it stayed visible to
+  clients), a to-do, doc or file moved to another project in Biwak (or
+  in a list or folder moved there) goes into the "(internal)" twin in
+  its current project, made there when missing
+  (`Importer._twin()`: mapped as "<type>::Internal::<project pk>", its
+  groups the same), never across projects; the twin in the run's
+  project stays as it is. **A project's fields** (name, description,
   `is_all_access`; a template's name and description) are set only where
   Basecamp changed that field since the last run (decided 2026-11-28 by
   the user, verification round 3: a change of the project in Basecamp
