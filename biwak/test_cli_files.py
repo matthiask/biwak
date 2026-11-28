@@ -327,6 +327,32 @@ class FilesCLITest(test_cli.CLITest):
         self.biwak("folders", "move", doc.pk)
         self.assertIsNone(Item.objects.get(pk=doc.pk).parent)
 
+    def test_moving_and_trashing_several(self):
+        """The files page's selection (decided 2026-11-28 by the user,
+        verification round 2)"""
+        folder = ops.create_folder(
+            project=self.project, title="Specs", creator=self.ada, visible=True
+        )
+        doc = ops.create_doc(project=self.project, title="Notes", creator=self.ada)
+        other = ops.create_doc(project=self.project, title="Plan", creator=self.ada)
+        args = ("files", "move", doc.pk, other.pk, "--project", self.project.pk)
+        result = self.biwak(*args, "--folder", folder.pk)
+        self.assertEqual(result.exit_code, 1)
+        self.assertIn("Add --show-to-clients to move anyway.", result.output)
+        output = self.biwak(*args, "--folder", folder.pk, "--show-to-clients").output
+        self.assertIn(f"Moved #{doc.pk} Notes. [clients]", output)
+        self.assertEqual(Item.objects.filter(parent=folder).count(), 2)
+        data = json.loads(self.biwak(*args, "--json").stdout)
+        self.assertEqual([i["parent_id"] for i in data], [None, None])
+        output = self.biwak(
+            "files", "trash", doc.pk, folder.pk, "--project", self.project.pk
+        ).output
+        self.assertIn("Moved 2 to the trash.", output)
+        self.assertEqual(
+            Item.objects.filter(pk__in=[doc.pk, folder.pk], status="trashed").count(),
+            2,
+        )
+
     def test_docs(self):
         data = json.loads(
             self.biwak(

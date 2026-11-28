@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Biwak\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-28 14:25+0100\n"
+"POT-Creation-Date: 2026-11-28 14:27+0100\n"
 "PO-Revision-Date: 2026-11-22 14:00+0100\n"
 "Last-Translator: Biwak\n"
 "Language-Team: German\n"
@@ -2445,6 +2445,18 @@ msgid "A folder can't be moved into itself."
 msgstr "Ein Ordner kann nicht in sich selbst verschoben werden."
 
 #: biwak/files/api.py
+msgid "Nothing selected."
+msgstr "Nichts ausgewählt."
+
+#: biwak/files/api.py biwak/items/api.py
+msgid "Send “show_to_clients”: true to move them anyway."
+msgstr "Sende „show_to_clients“: true, um sie trotzdem zu verschieben."
+
+#: biwak/files/api.py biwak/items/api.py
+msgid "You can only trash what you created."
+msgstr "Du kannst nur in den Papierkorb legen, was du erstellt hast."
+
+#: biwak/files/api.py
 msgid "Items move to the top of another project."
 msgstr "Einträge werden zuoberst in ein anderes Projekt verschoben."
 
@@ -3237,10 +3249,6 @@ msgid "Send the due date."
 msgstr "Sende die Fälligkeit."
 
 #: biwak/items/api.py
-msgid "Send “show_to_clients”: true to move them anyway."
-msgstr "Sende „show_to_clients“: true, um sie trotzdem zu verschieben."
-
-#: biwak/items/api.py
 msgid "Only staff move to-dos into other projects."
 msgstr "Nur Mitarbeitende verschieben To-dos in andere Projekte."
 
@@ -3283,10 +3291,6 @@ msgstr "Einige von ihnen können dies nicht abonnieren."
 #: biwak/items/api.py
 msgid "Only staff can change what clients see."
 msgstr "Nur Mitarbeitende können ändern, was Kund:innen sehen."
-
-#: biwak/items/api.py
-msgid "You can only trash what you created."
-msgstr "Du kannst nur in den Papierkorb legen, was du erstellt hast."
 
 #: biwak/items/api.py
 msgid "Only staff see the trash."

@@ -248,6 +248,54 @@ def file_replace(file_id, path, as_json):
     return None
 
 
+@files.command("move")
+@click.argument("item_ids", metavar="ITEM...", type=int, nargs=-1, required=True)
+@click.option("--project", type=int, required=True, help="The items' project.")
+@click.option("--folder", type=int, help="Into this folder (default: the top).")
+@click.option(
+    "--show-to-clients",
+    is_flag=True,
+    help="Into a folder clients see: move internal ones although clients"
+    " will see them, what's in them and the comments.",
+)
+@json_option
+def files_move(item_ids, project, folder, show_to_clients, as_json):
+    """Move several folders, docs and files of PROJECT into a folder or to
+    the top, as the files page's selection: all or nothing"""
+    data = request(
+        "POST",
+        f"projects/{project}/files/move/",
+        json={
+            "ids": list(item_ids),
+            "parent_id": folder,
+            "show_to_clients": show_to_clients,
+        },
+        options={"show_to_clients": add("--show-to-clients")},
+    )
+    if as_json:
+        return echo_json(data)
+    for item in data:
+        marker = " [clients]" if item["visible_to_clients"] else ""
+        click.echo(f"Moved #{item['id']} {item['title']}.{marker}")
+    return None
+
+
+@files.command("trash")
+@click.argument("item_ids", metavar="ITEM...", type=int, nargs=-1, required=True)
+@click.option("--project", type=int, required=True, help="The items' project.")
+@json_option
+def files_trash(item_ids, project, as_json):
+    """Move several folders, docs and files of PROJECT to the trash (what's
+    in a folder follows it): all or nothing"""
+    data = request(
+        "POST", f"projects/{project}/files/trash/", json={"ids": list(item_ids)}
+    )
+    if as_json:
+        return echo_json(data)
+    click.echo(f"Moved {len(data)} to the trash.")
+    return None
+
+
 @files.command("download")
 @click.argument("file_id", metavar="FILE", type=int)
 @click.option(

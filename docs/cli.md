@@ -64,6 +64,8 @@ biwak projects --templates
 biwak projects create "Website" --template 5 --member 12
 biwak items move ITEM --to PROJECT --confirm
 biwak projects archive PROJECT
+biwak files move 31 32 --project PROJECT --folder 30
+biwak files trash 33 34 --project PROJECT
 biwak search tent
 biwak lantern --unread
 biwak lantern --mark-unread ITEM

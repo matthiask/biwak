@@ -240,6 +240,13 @@ the counts of the top level's folders, docs and files.
   `operations.move_items()`, `trash_items()`). A folder trashed with
   something in it goes as one `trashed`, restored together.
 - Without JavaScript: "Move to…" per item.
+- **The API and the CLI** (decided 2026-11-28 by the user, verification
+  round 2): `POST projects/{id}/files/move/` with `ids`, `parent_id`
+  (null: the top) and `show_to_clients` (asked like the page),
+  `POST projects/{id}/files/trash/` with `ids`, the same checks as the
+  selection (404 for what isn't seen or in the project, 403 for what the
+  person may not change, all or nothing); `biwak files move|trash
+  ITEM... --project P [--folder F] [--show-to-clients]`.
 
 ### Uploading files (decided 2026-11-21)
 

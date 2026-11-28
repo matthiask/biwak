@@ -632,6 +632,91 @@ def item_move(request, item_id: int, data: MoveIn):
     return item_out(item_for(request, item_id))
 
 
+# The files page's selection (decided 2026-11-28 by the user, verification
+# round 2)
+
+
+class SelectionIn(Schema):
+    ids: list[int] = Field(description="Folders, docs and files of the project.")
+
+
+class SelectionMoveIn(SelectionIn):
+    parent_id: int | None = Field(None, description="The folder; null: the top.")
+    show_to_clients: bool = Field(
+        default=False,
+        description="Into a folder clients see: show the internal ones, what's"
+        " in them and the comments to clients (else 400, saying what it shows).",
+    )
+
+
+def _selected(request, project, ids, refused):
+    """As the page's selection: what the person sees in the project (else
+    404) and may change (else 403), all or nothing"""
+    from biwak.items.models import Item
+
+    if not ids:
+        raise HttpError(400, _("Nothing selected."))
+    items = list(
+        Item.objects
+        .visible_to(request.user)
+        .filter(project=project, kind__in=CONTAINED, pk__in=ids)
+        .select_related("parent", "creator")
+        .order_by("pk")
+    )
+    if len(items) != len(set(ids)):
+        raise HttpError(404, _("Not found."))
+    if not all(ops.can_change(request.user, item) for item in items):
+        raise HttpError(403, refused)
+    return items
+
+
+def _selected_out(items):
+    """The items as they are now (moved: their visibility; trashed)"""
+    from biwak.items.models import Item
+
+    found = Item.objects.select_related("creator").in_bulk([i.pk for i in items])
+    return [item_out(found[item.pk]) for item in items]
+
+
+@router.post("projects/{project_id}/files/move/", response=list[ItemOut])
+def files_move(request, project_id: int, data: SelectionMoveIn):
+    """Moves several folders, docs and files of the project into a folder
+    or to the top, as the files page's selection does; those there
+    already stay. All or nothing; internal ones into a folder clients
+    see: a 400 saying what it shows without ``show_to_clients``."""
+    project = project_for(request, project_id)
+    items = _selected(
+        request, project, data.ids, _("You can only move what you created.")
+    )
+    folder = parent_folder(request, project, data.parent_id)
+    if not data.show_to_clients and (note := shown_items_note(items, folder)):
+        raise Refused(
+            ask(
+                "show_to_clients",
+                note,
+                _("Send “show_to_clients”: true to move them anyway."),
+            )
+        )
+    try:
+        operations.move_items(items, parent=folder, actor=request.user)
+    except ValueError as exc:
+        raise HttpError(400, _("A folder can't be moved into itself.")) from exc
+    return _selected_out(items)
+
+
+@router.post("projects/{project_id}/files/trash/", response=list[ItemOut])
+def files_trash(request, project_id: int, data: SelectionIn):
+    """Moves several folders, docs and files of the project to the trash
+    (what's in a folder follows it), as the files page's selection does;
+    all or nothing"""
+    project = project_for(request, project_id)
+    items = _selected(
+        request, project, data.ids, _("You can only trash what you created.")
+    )
+    operations.trash_items(items, actor=request.user)
+    return _selected_out(items)
+
+
 def _move_to_project(request, item, data):
     if not ops.can_change(request.user, item):
         raise HttpError(403, _("You can only move what you created."))
