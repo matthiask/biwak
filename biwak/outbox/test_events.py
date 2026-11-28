@@ -113,6 +113,44 @@ class DeliveryEventsTest(TestCase):
             Notification.objects.filter(user=self.cleo, sent_at=None).exists()
         )
 
+    def later_mail(self, email_id, *, kind=Kind.LOGIN_CODE):
+        """Another mail to Cleo, given its ID at Resend"""
+        with self.captureOnCommitCallbacks(execute=True):
+            row = outbox.send(message(to=self.cleo.email), kind)
+        OutgoingMail.objects.filter(pk=row.pk).update(provider_id=email_id)
+        return row
+
+    def test_a_later_delivery_clears_the_mark(self):
+        """A mail sent after the mark and delivered (a sign-in code) says
+        the address works again (decided 2026-11-28 by the user,
+        verification round 2); what piled up is dropped, as when an admin
+        clears it"""
+        self.post(event("email.bounced", bounce=PERMANENT))
+        self.assertEqual(self.comment(), 0)
+        later = "0b7a6a1e-7c5e-4d3a-9f1e-2a0c8d1b4e55"
+        self.later_mail(later)
+        self.post(event("email.delivered", email_id=later))
+        self.cleo.refresh_from_db()
+        self.assertIsNone(self.cleo.mail_undeliverable_at)
+        self.assertFalse(
+            Notification.objects.filter(user=self.cleo, sent_at=None).exists()
+        )
+        self.assertEqual(self.comment(), 1)
+
+    def test_a_delivery_of_a_mail_from_before_the_mark_doesnt_clear_it(self):
+        """Events out of order: the bounced mail itself, or one sent before
+        the bounce"""
+        before = "0b7a6a1e-7c5e-4d3a-9f1e-2a0c8d1b4e56"
+        row = self.later_mail(before)
+        OutgoingMail.objects.filter(pk=row.pk).update(
+            sent_at=timezone.now() - dt.timedelta(minutes=5)
+        )
+        self.post(event("email.bounced", bounce=PERMANENT))
+        self.post(event("email.delivered"))
+        self.post(event("email.delivered", email_id=before))
+        self.cleo.refresh_from_db()
+        self.assertIsNotNone(self.cleo.mail_undeliverable_at)
+
     def test_digests_stop_too(self):
         self.cleo.mail_delivery = MailDelivery.DIGEST
         self.cleo.mail_undeliverable_at = timezone.now()

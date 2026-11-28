@@ -1,7 +1,9 @@
 """What Resend's webhooks report about the mails we sent
 (specs/mail-sending.md): delivered, bounced, marked as spam. A hard bounce
 or a complaint marks the address undeliverable (``User.mail_undeliverable_at``):
-no more notification mails, digests and check-in mails go to it."""
+no more notification mails, digests and check-in mails go to it. A mail
+sent after the mark and delivered clears it (decided 2026-11-28 by the
+user, verification round 2: a sign-in code got through)."""
 
 import logging
 from email.utils import parseaddr
@@ -71,10 +73,12 @@ def record(event, *, now=None):
             row.delivery = delivery
             row.delivery_at = now
         row.save()
+        recipients = {address.lower() for address in row.recipients}
+        # The addresses Resend names, if they're the mail's
+        addresses = (_addresses(data.get("to")) & recipients) or recipients
+        if delivery == Delivery.DELIVERED:
+            _clear(addresses, row.sent_at or row.created_at)
         if hard:
-            recipients = {address.lower() for address in row.recipients}
-            # The addresses Resend names, if they're the mail's
-            addresses = (_addresses(data.get("to")) & recipients) or recipients
             for address in addresses:
                 marked = User.objects.filter(
                     email__iexact=address, mail_undeliverable_at__isnull=True
@@ -84,3 +88,17 @@ def record(event, *, now=None):
                         "Mail to %s is undeliverable (%s)", address, delivery
                     )
     return True
+
+
+def _clear(addresses, sent_at):
+    """The mark of the addresses, if it was set before the delivered mail
+    was sent: the address works again. Saved like the admin's "Mail to the
+    selected people works again", which drops the mails that piled up
+    (``User.save()``)."""
+    for address in addresses:
+        for user in User.objects.filter(
+            email__iexact=address, mail_undeliverable_at__lt=sent_at
+        ):
+            user.mail_undeliverable_at = None
+            user.save(update_fields=["mail_undeliverable_at"])
+            logger.info("Mail to %s is delivered again", address)

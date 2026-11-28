@@ -80,7 +80,12 @@ coming in are `notifications.md`.
   when the mark clears. Login codes, invitations and answers to refused
   replies still go out: someone asked for them.
 - **Clearing:** when `User.email` changes, by the admin, or the admin
-  action "Mail to the selected people works again".
+  action "Mail to the selected people works again"; and by a later
+  successful delivery (decided 2026-11-28 by the user, verification
+  round 2: a sign-in code got through): an `email.delivered` of a mail
+  sent after the mark (`events._clear()`, the row's `sent_at`; the
+  bounced mail itself or one sent before, reported out of order, leave
+  it). Cleared any way, what piled up is dropped.
 - **Shown** on the person's page (staff and the person), their
   settings page and the admin. **Not on the login page** (decided
   2026-11-21): it would tell whoever types an address that it has an
