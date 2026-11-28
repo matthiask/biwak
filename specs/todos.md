@@ -266,7 +266,12 @@ see, `/projects/<pk>/todos/` per project; "To-dos" in the top bar.
 - **Filters** (GET, applying themselves and remembered, `ui.md`):
   project, assigned to (across projects the empty choice is "Me", since
   everybody's open to-dos get huge, and "Anybody" is
-  `assignee=anybody`; in a project the default is anybody's; "Nobody
+  `assignee=anybody`; in a project the default is anybody's, and its
+  people are those assigned to its to-dos (trashed ones left out), like a
+  list's filter, also in an archived project or a template, which have
+  no members or aren't active (decided 2026-11-28 by the user,
+  verification round 3; across projects the members of the active
+  projects); "Nobody
   active" is nobody or only deactivated people), assigned by (anybody or
   me: to anybody else, Basecamp's "assigned by me"; decided 2026-11-22: a
   to-do I assigned to myself and Bob counts, Bob being another, one only

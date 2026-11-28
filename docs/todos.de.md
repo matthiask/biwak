@@ -302,7 +302,8 @@ Die Filter wirken, sobald du sie änderst:
   deine eigenen, oder alle, niemand aktiv (niemand oder nur Personen,
   die nicht mehr dabei sind) oder eine Person (Kund:innen: ich, alle,
   niemand aktiv); die To-dos eines Projekts zeigen standardmässig die
-  von allen. Ehemalige stehen unter „Inaktiv“, damit sich ihre offenen
+  von allen und bieten die Personen an, denen seine To-dos zugewiesen
+  sind. Ehemalige stehen unter „Inaktiv“, damit sich ihre offenen
   To-dos finden und übergeben lassen;
 - **zugewiesen von**: „Ich“ zeigt die To-dos, die du anderen gegeben
   hast, zugewiesen an irgendwen ausser dir, ausser du wählst, an wen

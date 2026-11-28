@@ -254,7 +254,7 @@ The filters apply as you change them:
 - **project** and **assigned to**: across projects your own by default,
   or anybody, nobody active (nobody, or only people who are gone), or a
   person (clients: me, anybody, nobody active); a project's to-dos show
-  anybody's by default. People who left are listed under "Inactive",
+  anybody's by default and offer the people assigned to its to-dos. People who left are listed under "Inactive",
   so their open to-dos can be found and handed over;
 - **assigned by**: "Me" shows the to-dos you gave to others, assigned
   to anybody else unless you choose who (with "Me" as the assignee,
