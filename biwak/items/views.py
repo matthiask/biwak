@@ -1112,6 +1112,33 @@ def shown_items_note(items, folder):
     }
 
 
+def restored_note(item):
+    """What restoring the trashed item shows clients, as the moves'
+    sentence (``visibility.shown_by_restoring()``); empty if nothing new"""
+    shown = visibility.shown_by_restoring(item)
+    if shown is None:
+        return ""
+    values = {
+        "comments": ngettext(
+            "%(count)d comment", "%(count)d comments", shown["comments"]
+        )
+        % {"count": shown["comments"]},
+        "clients": ngettext("%(count)d client", "%(count)d clients", shown["clients"])
+        % {"count": shown["clients"]},
+    }
+    if item.kind == Kind.TODO:
+        return _("Makes %(todos)s and %(comments)s visible to %(clients)s.") % {
+            "todos": ngettext("%(count)d to-do", "%(count)d to-dos", shown["items"])
+            % {"count": shown["items"]},
+            **values,
+        }
+    return _("Makes %(items)s and %(comments)s visible to %(clients)s.") % {
+        "items": ngettext("%(count)d item", "%(count)d items", shown["items"])
+        % {"count": shown["items"]},
+        **values,
+    }
+
+
 def refuse_showing(request, todos, todolist):
     """The posts of dragging (no page asks there, dragging stays within a
     list): 400 when moving the to-dos into the list shows clients what
@@ -1251,14 +1278,39 @@ def item_trash(request, pk):
     return redirect(next_url(request) or item.parent or item.project)
 
 
-@require_POST
+class RestoreForm(forms.Form):
+    """Only carries the confirmation of showing it to clients"""
+
+    show_to_clients = forms.CharField(widget=forms.HiddenInput, initial="1")
+
+
 def item_restore(request, pk):
-    """From the project's trash, staff only"""
+    """From the project's trash, staff only. Restoring into a place clients
+    see asks first, like moving (decided 2026-11-28): the question is a
+    modal, also a page, and a post without ``show_to_clients`` asks too"""
     if request.user.is_client:
         raise PermissionDenied
+    if request.method not in {"GET", "POST"}:
+        return HttpResponseNotAllowed(["GET", "POST"])
     item = get_object_or_404(
         Item.objects.visible_to(request.user, with_trashed=True), pk=pk
     )
+    trash_url = reverse("project_trash", args=[item.project_id])
+    note = restored_note(item)
+    if note and (request.method == "GET" or not request.POST.get("show_to_clients")):
+        return form_response(
+            request,
+            RestoreForm(),
+            title=_("Restore and show to clients?"),
+            intro=note,
+            help_page="clients",
+            item=item,
+            cancel_url=trash_url,
+            submit_label=_("Restore"),
+            destructive=True,
+        )
+    if request.method == "GET":
+        return redirect(trash_url)
     try:
         ops.restore(item, actor=request.user)
     except ValueError:

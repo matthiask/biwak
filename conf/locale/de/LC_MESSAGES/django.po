@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Biwak\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-28 14:14+0100\n"
+"POT-Creation-Date: 2026-11-28 14:18+0100\n"
 "PO-Revision-Date: 2026-11-22 14:00+0100\n"
 "Last-Translator: Biwak\n"
 "Language-Team: German\n"
@@ -3284,6 +3284,10 @@ msgstr "Nur Mitarbeitende sehen den Papierkorb."
 msgid "Only staff restore from the trash."
 msgstr "Nur Mitarbeitende stellen aus dem Papierkorb wieder her."
 
+#: biwak/items/api.py
+msgid "Send “show_to_clients”: true to restore it anyway."
+msgstr "Sende „show_to_clients“: true, um es trotzdem wiederherzustellen."
+
 #: biwak/items/apps.py biwak/items/models.py
 msgid "items"
 msgstr "Einträge"
@@ -4033,6 +4037,14 @@ msgstr "Kund:innen zeigen"
 #, python-format
 msgid "It can be restored for %(days)s days."
 msgstr "Er kann während %(days)s Tagen wiederhergestellt werden."
+
+#: biwak/items/views.py
+msgid "Restore and show to clients?"
+msgstr "Wiederherstellen und Kund:innen zeigen?"
+
+#: biwak/items/views.py biwak/templates/projects/trash.html
+msgid "Restore"
+msgstr "Wiederherstellen"
 
 #: biwak/items/views.py
 msgid "Restore what it was in first."
@@ -8509,8 +8521,8 @@ msgid "trashed %(when)s"
 msgstr "%(when)s in den Papierkorb gelegt"
 
 #: biwak/templates/projects/trash.html
-msgid "Restore"
-msgstr "Wiederherstellen"
+msgid "Restore…"
+msgstr "Wiederherstellen…"
 
 #: biwak/templates/projects/trash.html
 msgid "The trash is empty."

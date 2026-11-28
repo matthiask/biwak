@@ -44,7 +44,9 @@ intern, bis es gezeigt wird: lieber einmal zu wenig zeigen.
   interne Ordner, Docs und Dateien in einen sichtbaren Ordner zu
   verschieben (auch durch Ziehen) fragt vorher, wie „Kund:innen
   zeigen…“ („Macht 2 To-dos und 5 Kommentare für 3 Kund:innen
-  sichtbar.“).
+  sichtbar.“). Ebenso, etwas aus dem Papierkorb wiederherzustellen, das
+  Kund:innen nicht sahen, als es in den Papierkorb kam, an einen Ort,
+  den sie jetzt sehen („Wiederherstellen…“).
 - Etwas Sichtbares in ein anderes Projekt zu verschieben lässt es
   sichtbar: Die Kund:innen dieses Projekts sehen es, mit seinen
   Kommentaren und dem, was Kund:innen vorher von seiner Aktivität

@@ -61,7 +61,8 @@ default.
 **Trash:** soft and recoverable for 30 days; children follow their
 parent; an archived list comes back archived. Staff see a project's
 trash and restore from it; clients rename, archive and trash only what
-they created. `fairy_tasks` deletes what has been in the trash for 30
+they created. Restoring into a place clients see asks first, like
+moving (`access.md`). `fairy_tasks` deletes what has been in the trash for 30
 days.
 
 ## Text

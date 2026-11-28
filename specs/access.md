@@ -178,6 +178,17 @@ through every entry point (`AGENTS.md`).
     away. The API's `items/<id>/move/` answers 400 with the sentence
     unless `show_to_clients: true`; the CLI's `biwak folders move
     --show-to-clients` (0.79.0).
+  - **Restoring from the trash into a place clients see** asks the
+    same way (decided 2026-11-28 by the user, verification round 2: a
+    to-do trashed from an internal list shown since came back with its
+    comments without a word): `visibility.shown_by_restoring()` counts
+    the item and what comes back with it (not drafts) and their comments
+    when it's visible now and its `trashed` event wasn't (none counts as
+    internal), `restored_note()` says it in the moves' sentence. The
+    trash page's "Restore…" opens the question (a modal, also a page;
+    a post without `show_to_clients` asks too, `RestoreForm`); the
+    API's `items/<id>/restore/` answers 400 with the sentence unless
+    `{"show_to_clients": true}`. The CLI has no restore command.
   Visible to-dos into an internal list say what they hide
   (`hidden_note()`, `biwak/items/views.py`) and ask again, in the
   selection's "Move…" and "Move to…" of one to-do (consistent,

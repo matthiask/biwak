@@ -132,6 +132,36 @@ def shown_by_moving_items(items, folder):
     }
 
 
+def shown_by_restoring(item):
+    """What restoring the trashed item shows clients, asking like moving
+    (decided 2026-11-28 by the user, verification round 2): when it comes
+    back visible and wasn't when it was trashed (its ``trashed`` event;
+    none counts as internal), the item and what comes back with it (not
+    drafts), their comments, and the clients of the project
+    (``clients_of()``); None if it shows nothing new"""
+    from biwak.activity.models import Action, Event
+
+    if item.status != Status.TRASHED or not item.is_client_visible:
+        return None
+    trashed = (
+        Event.objects.filter(item=item, action=Action.TRASHED).order_by("-pk").first()
+    )
+    if trashed is not None and trashed.is_client_visible:
+        return None
+    pks = {item.pk} if not item.is_draft else set()
+    pks.update(
+        Item.objects
+        .descendants(item)
+        .filter(is_draft=False, trashed_at=item.trashed_at)
+        .values_list("pk", flat=True)
+    )
+    return {
+        "items": len(pks),
+        "comments": Comment.objects.filter(item__in=pks).count(),
+        "clients": clients_of(item.project),
+    }
+
+
 def check():
     """Items whose stored visibility differs from the tree's, as a list of
     (item, stored, expected)"""
