@@ -54,6 +54,12 @@ def edit(doc, new):
     return diff.edit(doc, line_breaks(new))
 
 
+def edit_to(doc, other):
+    """Changes the document to what the Yjs document ``other`` says, like
+    ``edit()``; returns the update"""
+    return diff.edit_document(doc, document(other))
+
+
 def clocks(doc):
     """The document's state vector: what it has of every Yjs client, as
     ``{client ID: clock}``"""

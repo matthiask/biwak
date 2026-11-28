@@ -26,18 +26,15 @@ WIDTH = 400
 _pdfium = threading.Lock()
 
 
-def _image(version):
-    with version.file.storage.open(version.file.name, "rb") as file:
-        image = Image.open(file)
-        image.load()
+def _image(data):
+    image = Image.open(io.BytesIO(data))
+    image.load()
     return ImageOps.exif_transpose(image)
 
 
-def _pdf_page(version):
+def _pdf_page(data):
     import pypdfium2
 
-    with version.file.storage.open(version.file.name, "rb") as file:
-        data = file.read()
     with _pdfium:
         pdf = pypdfium2.PdfDocument(data)
         try:
@@ -59,10 +56,15 @@ def _webp(image):
 
 
 def render(version):
-    """The preview's WebP bytes, or None if the file can't be shown"""
+    """The preview's WebP bytes, or None if the file can't be shown. Reading
+    the file isn't in the ``try``: a storage error is an error (a 500), not
+    a file without a preview, remembered for good (found 2026-11-28,
+    verification of the risks)"""
     load = _pdf_page if version.content_type == "application/pdf" else _image
+    with version.file.storage.open(version.file.name, "rb") as file:
+        data = file.read()
     try:
-        return _webp(load(version))
+        return _webp(load(data))
     except Exception:  # broken or exotic files: no preview, not an error
         logger.warning("No preview for file version %s", version.pk, exc_info=True)
         return None

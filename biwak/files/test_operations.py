@@ -328,6 +328,8 @@ class DocTest(Fixture, TestCase):
             operations.update_doc(self.doc, actor=self.ada, content="Two")
         with self.assertRaises(operations.DocReadOnly):
             operations.restore_doc_version(self.doc, self.versions()[0], actor=self.ada)
+        with self.assertRaises(operations.DocReadOnly):
+            operations.save_version(self.doc, actor=self.ada)
         with self.assertRaises(PermissionDenied):
             operations.set_read_only(self.doc, read_only=False, actor=self.cleo)
         operations.set_read_only(self.doc, read_only=False, actor=self.bob)

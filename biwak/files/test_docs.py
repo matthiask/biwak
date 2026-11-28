@@ -14,7 +14,7 @@ from biwak.activity.operations import subscribe
 from biwak.collab import live
 from biwak.files import operations
 from biwak.items import operations as ops
-from biwak.items.models import Item
+from biwak.items.models import DocVersion, Item
 from biwak.test_utils import (
     assert_modal,
     assert_modal_redirect,
@@ -924,15 +924,27 @@ class VersionsTest(Fixture, TestCase):
             self.client.get(self.shared.get_absolute_url()), "Versions"
         )
 
-    def test_a_version_of_another_doc_is_404(self):
+    def test_an_unknown_version_leads_to_the_list(self):
+        """The newest version is made again within its window, with a new
+        ID: an old link leads to the versions (decided 2026-11-28), also one
+        to a version of another doc"""
         other = bare_doc(
             project=self.project, title="Other", creator=self.ada, visible=True
         )
+        operations.update_doc(self.shared, actor=self.ada, content="Four")
+        gone = self.latest(self.shared).pk
+        operations.update_doc(self.shared, actor=self.ada, content="Five")
+        self.assertFalse(DocVersion.objects.filter(pk=gone).exists())
         self.client.force_login(self.ada)
-        url = self.url("doc_version", self.shared, other.doc.versions.get().pk)
-        self.assertEqual(self.client.get(url).status_code, 404)
-        url = self.url("doc_version_restore", self.shared, other.doc.versions.get().pk)
-        self.assertEqual(self.client.post(url).status_code, 404)
+        versions = self.url("doc_versions", self.shared)
+        for pk in [gone, other.doc.versions.get().pk]:
+            with self.subTest(pk=pk):
+                url = self.url("doc_version", self.shared, pk)
+                self.assertRedirects(self.client.get(url), versions)
+                url = self.url("doc_version_restore", self.shared, pk)
+                self.assertRedirects(self.client.post(url), versions)
+        self.shared.doc.refresh_from_db()
+        self.assertEqual(self.shared.doc.content, "Five")
 
     def test_restoring_saves_the_old_content_as_a_new_version(self):
         self.client.force_login(self.ada)

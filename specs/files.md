@@ -67,7 +67,9 @@ its item's.
   a form left open across a move uploads into the old project (decided
   2026-11-28, the moved items' events say where from). Once linked
   an attachment stays with its item. Unlinked ones are visible only to
-  their uploader; `fairy_tasks` deletes them after a day. Lists' and
+  their uploader; `fairy_tasks` deletes them after a day, also while
+  the form or offline editor they were uploaded from is still open
+  (accepted 2026-11-28). Lists' and
   projects' descriptions offer no files on the pages; lists' descriptions
   link what's in them anyway (the import brings Basecamp's, found
   2026-11-28).
@@ -341,6 +343,9 @@ the content in a card (`card`, `card-body`, like the to-do's page, its
   pending they're its authors and get the events, with nothing pending
   the version is the saver's and records no event. Unchanged saves do
   nothing. Restoring saves the old title and content as a new version.
+  A version that doesn't exist (anymore: the newest is made again with
+  a new ID within its window) leads to the doc's versions, its page and
+  its restore button alike; the API answers 404 (decided 2026-11-28).
   A whole-text save is refused when somebody else typed since the text
   was read (`base_version`, 409 in the API), also within the same
   version and merged into the saver's own typing, and not when only the
@@ -422,7 +427,10 @@ versions.
   enlarged) of images (Pillow) and PDFs' first page (pypdfium2, no
   system packages), made on the first request and stored as
   `preview/preview.webp` in the file's directory (decided 2026-11-20).
-  Broken files have none (404, logged). Only the current version's.
+  Broken files have none (404, logged, remembered: not parsed again).
+  A storage error while reading the file is an error (500), not
+  remembered (found 2026-11-28, verification of the risks: it was "no
+  preview" for good). Only the current version's.
 
 ## Who may change what
 

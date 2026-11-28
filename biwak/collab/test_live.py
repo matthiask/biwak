@@ -281,6 +281,41 @@ class LiveTest(TestCase):
         )
         self.assertFalse(LiveUpdate.objects.exists())
 
+    def test_dropped_typing_stays_dropped_through_a_reconnect(self):
+        """Bob's typing is in the state, deleted: an editor which got it
+        passed on (Ada's) and reconnects doesn't bring it back as hers
+        (found 2026-11-28, verification of the risks), and the open editors
+        are sent the deletion"""
+        self.type(self.ada, "Agenda by Ada")
+        self.type(self.bob, "Agenda by Ada and Bob")
+        ada_editor = live.load(self.doc.pk)
+        Project.objects.filter(pk=self.project.pk).update(is_all_access=False)
+        sent = []
+        with (
+            patch.object(live, "send_update", lambda pk, u: sent.append(u)),
+            self.captureOnCommitCallbacks(execute=True),
+        ):
+            operations.save_live(self.doc.pk)
+        self.refresh()
+        self.assertEqual(self.doc.content, "Agenda by Ada")
+        # The open editors are told
+        (deletion,) = sent
+        open_editor = live.load(self.doc.pk)
+        open_editor.apply_update(deletion)
+        self.assertEqual(ytext.text(open_editor), "Agenda by Ada")
+        # Ada's editor, offline meanwhile, reconnects: the server's step 1,
+        # her step 2 with what the server lacks, stored as hers
+        # (consumers.receive_sync)
+        server = live.load(self.doc.pk)
+        live.append(self.doc.pk, ada_editor.get_update(server.get_state()), self.ada)
+        operations.save_live(self.doc.pk)
+        self.refresh()
+        self.assertEqual(self.doc.content, "Agenda by Ada")
+        self.assertEqual(
+            [e.actor for e in Event.objects.filter(item=self.item, action="edited")],
+            [self.ada],
+        )
+
     def test_what_others_built_on_stays_but_isnt_credited(self):
         """Dropping Bob's text would leave out Ada's typed after it (Yjs
         keeps her updates pending without his): it stays, but Bob is no
