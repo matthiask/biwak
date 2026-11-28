@@ -195,6 +195,9 @@ class Report:
         self.archived_projects = []  # archived in Basecamp after the import
         # Trashed in Basecamp since an earlier run: trashed (dry: to trash)
         self.trashed = []
+        # Restored in Basecamp after an earlier run trashed them: restored
+        # (dry: to restore)
+        self.restored = []
         # Internal items inside containers visible to clients, which go
         # into internal containers of their own
         self.internal = []
@@ -273,6 +276,12 @@ class Report:
                 if self.dry_run
                 else "Trashed in Basecamp, trashed here:",
                 self.trashed,
+            ),
+            (
+                "Restored in Basecamp, to restore here:"
+                if self.dry_run
+                else "Restored in Basecamp, restored here:",
+                self.restored,
             ),
             ("Archived in Basecamp, skipped:", self.archived),
             (
@@ -560,6 +569,10 @@ class Importer(Resolver):
             self._count(bc_type, "deleted")
             self._gone.add((bc_type, rec["id"]))
             return None
+        if found is not None and mapped.trashed_at is not None:
+            # Before the check for changes: restoring may keep Basecamp's
+            # ``updated_at``
+            self._restored(bc_type, mapped, found, rec)
         if found is not None and self._unchanged(mapped, rec):
             self._count(bc_type, "unchanged")
             self._skipped.add((bc_type, rec["id"]))
@@ -1281,6 +1294,42 @@ class Importer(Resolver):
                             ops.trash(item, actor=None)
                     mapped.trashed_at = timezone.now()
                     mapped.save(update_fields=["trashed_at"])
+
+    def _restored(self, bc_type, mapped, item, rec):
+        """Restored in Basecamp after the import trashed it (decided
+        2026-11-28 by the user, verification round 2: it stayed in the
+        trash, was deleted after 30 days and never imported again):
+        restored here, as Basecamp's change, unless somebody trashed it in
+        Biwak after the import did. Inside a container trashed in Biwak it
+        stays in the trash and comes back with the container. Either way
+        the mapping forgets the trashing, so trashing it in Basecamp again
+        is followed."""
+        last = (
+            Event.objects
+            .filter(item=item, action=Action.TRASHED)
+            .order_by("-created_at", "-pk")
+            .first()
+        )
+        restore = (
+            item.status == Status.TRASHED
+            and last is not None
+            and last.data.get("imported") == "basecamp"
+        )
+        if restore:
+            self.report.restored.append(
+                f"{TRASHED.get(bc_type, bc_type)}: {item.title}"
+            )
+        if self.dry:
+            return
+        with transaction.atomic():
+            parent = item.parent
+            if restore and parent is not None and parent.status == Status.TRASHED:
+                Item.objects.filter(pk=item.pk).update(trashed_at=parent.trashed_at)
+            elif restore:
+                with self._changing(rec, item, [Action.TRASHED]):
+                    ops.restore(item, actor=None)
+            mapped.trashed_at = None
+            mapped.save(update_fields=["trashed_at"])
 
     def _archived_recordings(self, project_id):
         """Archived messages, docs, files and questions aren't imported

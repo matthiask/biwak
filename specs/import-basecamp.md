@@ -587,6 +587,19 @@ text reused the first item's row and showed a plain "attachment"). **Links to
   groups as `Todolist`, Biwak has no trash for groups), check-in questions
   and email forwards (the listing refuses their types). The report lists
   them ("Trashed in Basecamp, trashed here:", a dry run "to trash here").
+  **Restored in Basecamp** after the import trashed it (decided
+  2026-11-28 by the user, verification round 2: it stayed in the trash,
+  was deleted after 30 days and never imported again): restored here, as
+  Basecamp's change (by nobody, now when Basecamp's `updated_at` is older
+  than the trashing, `_changing()`), and the mapping's `trashed_at`
+  cleared, so trashing it in Basecamp again is followed. Not when
+  somebody trashed it in Biwak after the import did (its last trashing
+  isn't the import's): it stays in the trash, the mapping is cleared all
+  the same. Inside a list or folder trashed in Biwak it stays in the
+  trash and comes back with it (its `trashed_at` the container's). Found
+  by the listings before the check for changes (restoring may keep
+  `updated_at`); the report lists them ("Restored in Basecamp, restored
+  here:", a dry run "to restore here").
   What was deleted in Biwak (from the trash after 30 days, or in the
   admin) **isn't imported again**: its mapping stays, marked deleted
   (`deleted_at`), nothing in it is imported either (new to-dos of a

@@ -1387,6 +1387,7 @@ class TrashedTest(ImportCase):
     them."""
 
     LATER = "2026-03-01T08:00:00.000Z"
+    LATER2 = "2026-03-02T08:00:00.000Z"
 
     def trash_in_basecamp(self, listing, index, bc_type):
         rec = self.client_.data[listing].pop(index)
@@ -1434,6 +1435,90 @@ class TrashedTest(ImportCase):
         item = self.item("Raise the rate for Cleo")
         ops.restore(item, actor=self.ada)
         self.run_import(full=True)
+        item.refresh_from_db()
+        self.assertEqual(item.status, Status.ACTIVE)
+
+    def restore_in_basecamp(self, listing, rec, bc_type, **changes):
+        key = (
+            f"/projects/recordings.json?bucket={support.PROJECT}"
+            f"&status=trashed&type={bc_type}"
+        )
+        self.client_.data[key].remove(rec)
+        self.client_.data[listing].append(rec | {"status": "active"} | changes)
+
+    def test_restored_in_basecamp_is_restored_here(self):
+        """Also when Basecamp's restoring kept its time: now then, after
+        the trashing (decided 2026-11-28 by the user, verification round 2:
+        it stayed in the trash and was deleted for good)"""
+        self.run_import()
+        listing = "/todolists/301/todos.json"
+        original = self.client_.data[listing][1]["updated_at"]
+        rec = self.trash_in_basecamp(listing, 1, "Todo")
+        self.run_import()
+        item = self.item("Raise the rate for Cleo")
+        self.restore_in_basecamp(listing, rec, "Todo", updated_at=original)
+        before = timezone.now()
+        report = self.run_import()
+        item.refresh_from_db()
+        self.assertEqual(item.status, Status.ACTIVE)
+        event = Event.objects.get(item=item, action=Action.RESTORED)
+        self.assertEqual((event.actor, event.data["imported"]), (None, "basecamp"))
+        self.assertGreaterEqual(event.created_at, before)
+        self.assertIn(
+            "Restored in Basecamp, restored here:\n  to-do: Raise the rate for Cleo",
+            report.as_text(),
+        )
+        mapped = ImportedObject.objects.get(basecamp_type="Todo", basecamp_id=3013)
+        self.assertIsNone(mapped.trashed_at)
+        # Trashed in Basecamp again: followed again
+        self.trash_in_basecamp(listing, 1, "Todo")
+        self.run_import()
+        item.refresh_from_db()
+        self.assertEqual(item.status, Status.TRASHED)
+
+    def test_a_restored_list_brings_its_todos(self):
+        self.run_import()
+        listing = "/todosets/300/todolists.json"
+        rec = self.trash_in_basecamp(listing, 1, "Todolist")
+        self.run_import()
+        self.restore_in_basecamp(listing, rec, "Todolist", updated_at=self.LATER2)
+        self.run_import()
+        self.assertEqual(self.item("Kitchen plan").status, Status.ACTIVE)
+        self.assertEqual(self.item("Buy giraffe food").status, Status.ACTIVE)
+        event = Event.objects.get(
+            item=self.item("Kitchen plan"), action=Action.RESTORED
+        )
+        self.assertEqual(event.created_at, at("2026-03-02T08:00:00+00:00"))
+
+    def test_trashed_in_biwak_since_stays(self):
+        self.run_import()
+        listing = "/todolists/301/todos.json"
+        rec = self.trash_in_basecamp(listing, 1, "Todo")
+        self.run_import()
+        item = self.item("Raise the rate for Cleo")
+        ops.restore(item, actor=self.ada)
+        ops.trash(item, actor=self.ada)
+        self.restore_in_basecamp(listing, rec, "Todo", updated_at=self.LATER2)
+        self.run_import()
+        item.refresh_from_db()
+        self.assertEqual(item.status, Status.TRASHED)
+        mapped = ImportedObject.objects.get(basecamp_type="Todo", basecamp_id=3013)
+        self.assertIsNone(mapped.trashed_at)
+
+    def test_restored_into_a_list_trashed_in_biwak(self):
+        """It comes back with the list"""
+        self.run_import()
+        listing = "/todolists/301/todos.json"
+        rec = self.trash_in_basecamp(listing, 1, "Todo")
+        self.run_import()
+        plan = self.item("Kitchen plan (internal)")
+        ops.trash(plan, actor=self.ada)
+        self.restore_in_basecamp(listing, rec, "Todo", updated_at=self.LATER2)
+        self.run_import()
+        item = self.item("Raise the rate for Cleo")
+        self.assertEqual(item.status, Status.TRASHED)
+        plan.refresh_from_db()
+        ops.restore(plan, actor=self.ada)
         item.refresh_from_db()
         self.assertEqual(item.status, Status.ACTIVE)
 
