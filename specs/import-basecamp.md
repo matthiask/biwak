@@ -3,7 +3,7 @@
 For moving an existing team over: reads the Basecamp API and creates
 projects, people and items.
 
-**Status:** built (2026-11-21), the download cache 2026-11-22, fewer queries 2026-11-23, email forwards 2026-11-23, the answer cache 2026-11-23, organizations by domain 2026-11-23, renewing the token 2026-11-27, verification round 2's decisions (moved, read-only, restored, subscribers, undoing now, new in the trash) 2026-11-28, round 3's (moved into the trash, subscribers who see the item, `--since` and restores, the project's fields) 2026-11-28. Not built: other people's bookmarks (the API
+**Status:** built (2026-11-21), the download cache 2026-11-22, fewer queries 2026-11-23, email forwards 2026-11-23, the answer cache 2026-11-23, organizations by domain 2026-11-23, renewing the token 2026-11-27, verification round 2's decisions (moved, read-only, restored, subscribers, undoing now, new in the trash) 2026-11-28, round 3's (moved into and out of the trash, subscribers who see the item, `--since` and restores, the project's fields) 2026-11-28. Not built: other people's bookmarks (the API
 only gives the token owner's). Dropped (decided 2026-11-23):
 `--lazy-files` (fetching old attachments when first opened: nothing to
 fetch once the Basecamp account is cancelled) and the import as a job in
@@ -637,7 +637,15 @@ text reused the first item's row and showed a plain "attachment"). **Links to
   or folder moved into a list or folder in Biwak's trash stayed active
   inside it): after the move it is in the trash with the container's
   `trashed_at`, and what it contains with it; one trashed on its own
-  stays as it was.
+  stays as it was. **Moved out of one in Biwak's trash** (decided
+  2026-11-28 by the user, verification round 3: it was moved but stayed
+  in the trash with the old container's `trashed_at`, and was purged
+  with it): Basecamp's later change wins, into an active list or folder
+  (or a project's top) it is restored, by nobody, as the other restores
+  (`Importer._out_of_trash()`), with what it contains that went with
+  it; into another one in the trash it takes that one's `trashed_at`.
+  Not one somebody trashed on its own in Biwak (a `trashed_at` other
+  than the old container's): it stays as it was.
   What was deleted in Biwak (from the trash after 30 days, or in the
   admin) **isn't imported again**: its mapping stays, marked deleted
   (`deleted_at`), nothing in it is imported either (new to-dos of a
