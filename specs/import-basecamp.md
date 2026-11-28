@@ -527,7 +527,9 @@ item moved alone to another project got its row in the old one). **Links to
   comment's anchor, `#__recording_ID`, to the imported comment; a
   group's link, `todolists/ID` like a list's, to its list at the group,
   `#group-PK`, found 2026-11-28 in verification round 1: they led to
-  Basecamp), else to Basecamp. Nothing is looked up to show a text; whatever was imported
+  Basecamp; a card table column's, `card_tables/columns/ID`, the same,
+  and a check-in answer's, `question_answers/ID`, to the answer, found
+  2026-11-28 in the verification's risks), else to Basecamp. Nothing is looked up to show a text; whatever was imported
   first, links pasted later work too, and a link doesn't tell whether
   its target is in Biwak ("not imported" and "not visible" both lead to
   Basecamp). Only Basecamp's addresses of recordings (else 404: no open

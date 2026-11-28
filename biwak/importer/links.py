@@ -20,10 +20,11 @@ from django.urls import reverse
 LINK = re.compile(
     r"https://(?:3|app)\.basecamp\.com/\d+/buckets/\d+/"
     r"(todos|todolists|messages|documents|uploads|vaults|card_tables/cards"
-    r"|card_tables|questions|inbox_forwards)/(\d+)[^\s)\]\"']*"
+    r"|card_tables/columns|card_tables|questions|question_answers"
+    r"|inbox_forwards)/(\d+)[^\s)\]\"']*"
 )
-# How the importer maps groups (``importer.GROUP``)
-GROUP = "Todolist::Group"
+# How the importer maps groups and columns (``importer.GROUP``, ``COLUMN``)
+GROUP, COLUMN = "Todolist::Group", "Kanban::Column"
 COMMENT = re.compile(r"#__recording_(\d+)$")
 LINK_TYPES = {
     "todos": "Todo",
@@ -33,8 +34,10 @@ LINK_TYPES = {
     "uploads": "Upload",
     "vaults": "Vault",
     "card_tables/cards": "Kanban::Card",
+    "card_tables/columns": COLUMN,
     "card_tables": "Kanban::Board",
     "questions": "Question",
+    "question_answers": "Question::Answer",
     "inbox_forwards": "Inbox::Forward",
 }
 
@@ -68,9 +71,11 @@ def destination(user, href):
 
     bc_type, bc_id, comment = recording(href)
     keys = [(bc_type, bc_id)]
-    if bc_type == "Todolist":
-        # Basecamp's groups are lists, linked as ``todolists/ID``, mapped as
-        # groups (found 2026-11-28: they led to Basecamp)
+    # Basecamp's groups are lists, linked as ``todolists/ID``, mapped as
+    # groups (found 2026-11-28: they led to Basecamp); a card table's
+    # column is a group too (found 2026-11-28 in the verification's risks)
+    group_type = {"Todolist": GROUP, COLUMN: COLUMN}.get(bc_type)
+    if group_type == GROUP:
         keys.append((GROUP, bc_id))
     if comment is not None:
         keys.append(("Comment", comment))
@@ -87,9 +92,13 @@ def destination(user, href):
             ],
         )
     }
-    pk = mapped.get((bc_type, bc_id))
+    pk = mapped.get((bc_type, bc_id)) if bc_type != COLUMN else None
     anchor = ""
-    if pk is None and (group_pk := mapped.get((GROUP, bc_id))) is not None:
+    if (
+        pk is None
+        and group_type is not None
+        and (group_pk := mapped.get((group_type, bc_id))) is not None
+    ):
         group = Group.objects.filter(pk=group_pk).select_related("todolist").first()
         if group is not None:
             pk, anchor = group.todolist.item_id, f"#group-{group.pk}"
