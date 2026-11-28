@@ -1566,6 +1566,65 @@ class TrashedTest(ImportCase):
         self.assertEqual(Item.objects.count(), before)
 
 
+class NewInTrashedTest(ImportCase):
+    """New Basecamp children of a list or folder in Biwak's trash arrive
+    trashed, and come back or go with it (decided 2026-11-28 by the user,
+    verification round 2: they were created active inside it)"""
+
+    def setUp(self):
+        super().setUp()
+        self.run_import()
+
+    def assertWithIt(self, item, container):
+        item.refresh_from_db()
+        container.refresh_from_db()
+        self.assertEqual(
+            (item.status, item.trashed_at), (Status.TRASHED, container.trashed_at)
+        )
+
+    def test_a_todo_of_a_trashed_list(self):
+        plan = self.item("Kitchen plan")
+        ops.trash(plan, actor=self.ada)
+        todos = self.client_.data["/todolists/301/todos.json"]
+        todos.append(todos[0] | {"id": 3099, "title": "Wash the pots"})
+        self.run_import()
+        pots = self.item("Wash the pots")
+        self.assertWithIt(pots, plan)
+        ops.restore(plan, actor=self.ada)
+        pots.refresh_from_db()
+        self.assertEqual(pots.status, Status.ACTIVE)
+
+    def test_docs_files_and_folders_of_a_trashed_folder(self):
+        public = self.item("Public")
+        ops.trash(public, actor=self.ada)
+        data = self.client_.data
+        p410 = {"id": 410, "type": "Vault", "title": "Public"}
+        data["/vaults/410/documents.json"].append(
+            data["/vaults/410/documents.json"][0] | {"id": 4199, "title": "New doc"}
+        )
+        data["/vaults/410/uploads.json"].append(
+            data["/vaults/410/uploads.json"][0]
+            | {"id": 4198, "title": "new.png", "filename": "new.png"}
+        )
+        data["/vaults/410/vaults.json"].append(
+            data["/vaults/400/vaults.json"][0]
+            | {"id": 4197, "title": "Sub", "parent": p410}
+        )
+        data["/vaults/4197/vaults.json"] = []
+        data["/vaults/4197/uploads.json"] = []
+        data["/vaults/4197/documents.json"] = [
+            data["/vaults/410/documents.json"][0]
+            | {"id": 4196, "title": "Deep new doc"}
+        ]
+        self.run_import()
+        for title in ("New doc", "new.png", "Sub", "Deep new doc"):
+            with self.subTest(title):
+                self.assertWithIt(self.item(title), public)
+        self.assertEqual(list(ops.trashed_roots(Item.objects.all())), [public])
+        ops.purge_trash(now=timezone.now() + dt.timedelta(days=31))
+        self.assertFalse(Item.objects.filter(title="Deep new doc").exists())
+
+
 class MovesTest(ImportCase):
     """Moves in Basecamp are followed for changed recordings, with the new
     place's visibility (decided 2026-11-28), as Basecamp's change: at its

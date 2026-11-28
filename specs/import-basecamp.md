@@ -600,6 +600,12 @@ text reused the first item's row and showed a plain "attachment"). **Links to
   by the listings before the check for changes (restoring may keep
   `updated_at`); the report lists them ("Restored in Basecamp, restored
   here:", a dry run "to restore here").
+  **New in a list or folder in Biwak's trash** (decided 2026-11-28 by the
+  user, verification round 2: new Basecamp to-dos, docs, files and
+  folders were created active inside it, `refuse_closed()` is off while
+  importing): they arrive trashed, with the container's `trashed_at`
+  (`Importer._in_trash()`), so they come back when it's restored and go
+  when it's purged, like its other children.
   What was deleted in Biwak (from the trash after 30 days, or in the
   admin) **isn't imported again**: its mapping stays, marked deleted
   (`deleted_at`), nothing in it is imported either (new to-dos of a

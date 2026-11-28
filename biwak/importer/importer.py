@@ -583,6 +583,7 @@ class Importer(Resolver):
         with transaction.atomic():
             if found is None:
                 found = create()
+                self._in_trash(found)
                 self._remember(bc_type, rec["id"], found)
                 self._created.add((bc_type, rec["id"]))
             elif update is not None:
@@ -590,6 +591,21 @@ class Importer(Resolver):
             if not follow:
                 self._settle(bc_type, rec)
         return found
+
+    def _in_trash(self, obj):
+        """Something new inside a list or folder in Biwak's trash is in the
+        trash too (the operations don't refuse it while importing), with the
+        container's ``trashed_at``: it comes back with it and goes with it
+        (decided 2026-11-28 by the user, verification round 2: it was
+        created active inside it)"""
+        if not isinstance(obj, Item) or obj.parent_id is None:
+            return
+        parent = Item.objects.get(pk=obj.parent_id)
+        if parent.status == Status.TRASHED:
+            obj.status, obj.trashed_at = Status.TRASHED, parent.trashed_at
+            Item.objects.filter(pk=obj.pk).update(
+                status=obj.status, trashed_at=obj.trashed_at
+            )
 
     def _unchanged(self, mapped, rec):
         """Whether the recording is as when it was last read completely"""
