@@ -92,7 +92,11 @@ and public links all work much as you know them.
   domain. Imported again, a project takes over what changed in
   Basecamp since, also what was moved; what you changed in Biwak on something unchanged
   in Basecamp stays. What was put in Basecamp's trash goes into the
-  trash here; what was deleted here isn't imported again.
+  trash here; what was deleted here isn't imported again. An imported
+  item's History starts with its import ("Created" by the Basecamp
+  import, at the time of the import) and the assignments it brought;
+  the import's setting of Basecamp's times, completions and visibility
+  right after isn't listed.
 
 ## What Biwak doesn't do
 

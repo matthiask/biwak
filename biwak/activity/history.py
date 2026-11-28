@@ -18,7 +18,7 @@ from django.utils.dateparse import parse_datetime
 from django.utils.translation import gettext
 
 from biwak.accounts.models import User
-from biwak.audit.models import LoggedAction
+from biwak.audit.models import IMPORT_USER_NAME, LoggedAction
 from biwak.items.models import Group, Item, Kind, Status, TodoList
 from biwak.projects.models import Project
 
@@ -244,9 +244,40 @@ def _updates(row, who, show, fields):
         yield change
 
 
+# The import's own changes this soon after it created the item are its
+# stamping (Basecamp's times, visibility, completion): left out
+IMPORT_STAMPING = dt.timedelta(minutes=10)
+
+
+def _stamping(rows):
+    """The event IDs of the import's own updates of the item right after
+    it created it (decided 2026-11-28 by the user, verification round 2):
+    rows by the import (``IMPORT_USER_NAME``) following its insert of the
+    item with nobody else's in between, within ``IMPORT_STAMPING``.
+    Assignments and people asked stay, as for any item created with
+    them."""
+    stamping, created = set(), None
+    for row in rows:
+        if row.table_name in _people_tables():
+            continue
+        if row.action == "I" and row.table_name == "items_item":
+            created = row if row.user_name == IMPORT_USER_NAME else None
+        elif created is None:
+            continue
+        elif (
+            row.user_name != IMPORT_USER_NAME
+            or row.created_at - created.created_at > IMPORT_STAMPING
+        ):
+            created = None
+        elif row.action == "U":
+            stamping.add(row.event_id)
+    return stamping
+
+
 def history(item, viewer):
-    """The changes of the item, newest first. ``viewer`` only sees the
-    titles of items they can see."""
+    """The changes of the item, newest first, without the import's own
+    stamping (``_stamping()``). ``viewer`` only sees the titles of items
+    they can see."""
     rows = _rows(item)
     show = _show(rows, viewer, item)
     fields = _fields(item)
@@ -260,7 +291,10 @@ def history(item, viewer):
     # and externals: members, specs/access.md), else "somebody"
     known = {u.pk: u for u in item.project.people_known_to(viewer, people.values())}
     changes = []
+    stamping = _stamping(rows)
     for row in rows:
+        if row.event_id in stamping:
+            continue
         user = people.get(row.user_id)
         who = {
             "when": row.created_at,

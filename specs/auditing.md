@@ -59,7 +59,16 @@ forever.
   subscriptions, which are a log themselves or change too often.
 - **Reading it:** the admin's "Logged actions" (filter by table and
   action); for one item its "History" (the "More" menu, staff only),
-  which condenses it with text diffs (`feed.md`).
+  which condenses it with text diffs (`feed.md`). **The import's own
+  stamping is left out** (decided 2026-11-28 by the user, verification
+  round 2: an imported to-do read "Completed" twice, once at the run's
+  time, once at Basecamp's): updates by "Basecamp import"
+  (`IMPORT_USER_NAME`) following its insert of the item, with nobody
+  else's in between, within 10 minutes (`history._stamping()`):
+  Basecamp's times, completion, visibility, status. What stays: the
+  "Created" line (by the import, at the run's time: when it came into
+  Biwak), the assignments and people asked it brought, and everything
+  later, a later run's changes too. The audit log keeps all of it.
 
 ## What happened: events
 

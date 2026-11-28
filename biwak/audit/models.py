@@ -6,6 +6,11 @@ from django.utils.functional import cached_property
 from django.utils.translation import gettext_lazy as _
 
 
+# The audit log's name of the Basecamp import (specs/auditing.md): the
+# history leaves out its own stamping right after it created an item
+IMPORT_USER_NAME = "Basecamp import"
+
+
 def audit_user_id(user_name):
     match = re.search(r"^user-([0-9]+)-", user_name or "")
     return int(match.groups()[0]) if match else None

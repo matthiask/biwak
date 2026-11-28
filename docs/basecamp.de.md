@@ -99,7 +99,11 @@ sie kennst.
   in Basecamp seither geändert hat, auch Verschobenes; was du in Biwak an etwas geändert
   hast, das in Basecamp gleich geblieben ist, bleibt. Was in Basecamp in
   den Papierkorb kam, kommt auch hier in den Papierkorb; was hier
-  gelöscht wurde, wird nicht wieder importiert.
+  gelöscht wurde, wird nicht wieder importiert. Der Verlauf eines
+  importierten Eintrags beginnt mit seinem Import („Erstellt“ durch den
+  Basecamp-Import, zur Zeit des Imports) und den Zuweisungen, die er
+  mitbrachte; was der Import gleich danach setzt (die Zeiten aus
+  Basecamp, Erledigtes, die Sichtbarkeit), steht nicht da.
 
 ## Was Biwak nicht tut
 
