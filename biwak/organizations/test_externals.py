@@ -95,7 +95,9 @@ class QueriesTest(ExternalTestCase):
         org_ops.set_organization(self.pia, None, actor=root)
         self.assertTrue(self.pia.is_external)
         self.assertNotIn(self.lodge, Project.objects.accessible_to(self.pia))
-        org_ops.set_organization(self.pia, organization("Other Agency"), actor=root)
+        org_ops.set_organization(
+            self.pia, organization("Other Agency", kind="external"), actor=root
+        )
         self.assertNotIn(self.lodge, Project.objects.accessible_to(self.pia))
         # Their organization merged into the own organization
         org_ops.merge(self.pia.organization, self.own, actor=root, confirmed=True)
@@ -429,7 +431,7 @@ class CLITest(test_cli.CLITest):
         project("Lodge", members=[dora])
         org_ops.set_organization(
             self.ada,
-            organization("Example External Agency"),
+            organization("Example External Agency", kind="external"),
             actor=person("Root", is_admin=True),
         )
         result = self.biwak(
@@ -448,7 +450,7 @@ class CLITest(test_cli.CLITest):
         lodge = project("Lodge")
         org_ops.set_organization(
             self.ada,
-            organization("Example External Agency"),
+            organization("Example External Agency", kind="external"),
             actor=person("Root", is_admin=True),
         )
         names = {p["name"] for p in json.loads(self.biwak("projects", "--json").stdout)}

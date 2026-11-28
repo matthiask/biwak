@@ -137,7 +137,9 @@ class HistoryTest(ReviewTestCase):
                 if c.kind == "assigned"
             }
 
-        self.assertEqual(shown(self.pia), {"Pia Example", "Bob Example", "somebody"})
+        # "someone", like the feed and the mails (decided 2026-11-28,
+        # verification round 3: it said "somebody")
+        self.assertEqual(shown(self.pia), {"Pia Example", "Bob Example", "someone"})
         self.assertEqual(
             shown(self.ada), {"Pia Example", "Bob Example", "Paul Example"}
         )
@@ -208,14 +210,14 @@ class SubscriptionsTest(ReviewTestCase):
 
     def test_moved_to_an_external_organization(self):
         org_ops.set_organization(
-            self.bob, organization("Example Agency"), actor=self.root
+            self.bob, organization("Example Agency", kind="external"), actor=self.root
         )
         self.assertEqual(self.subscribed(), set())
 
     def test_members_keep_theirs(self):
         Membership.objects.create(project=self.lodge, user=self.bob)
         org_ops.set_organization(
-            self.bob, organization("Example Agency"), actor=self.root
+            self.bob, organization("Example Agency", kind="external"), actor=self.root
         )
         self.assertEqual(self.subscribed(), {self.book.pk})
 

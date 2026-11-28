@@ -79,9 +79,10 @@ class OrganizationFieldMixin:
             )
         return data
 
-    def organization(self, actor):
-        """The cleaned organization, created now if new"""
+    def organization(self, actor, *, kind):
+        """The cleaned organization, created now if new, of ``kind``: the
+        one of the person going into it (``org_ops.kind_for()``)"""
         org = self.cleaned_data.get(self.organization_field_name)
         if isinstance(org, NewOrganization):
-            return org_ops.create_organization(name=str(org), actor=actor)
+            return org_ops.create_organization(name=str(org), kind=kind, actor=actor)
         return org

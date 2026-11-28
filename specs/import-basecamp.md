@@ -3,7 +3,7 @@
 For moving an existing team over: reads the Basecamp API and creates
 projects, people and items.
 
-**Status:** built (2026-11-21), the download cache 2026-11-22, fewer queries 2026-11-23, email forwards 2026-11-23, the answer cache 2026-11-23, organizations by domain 2026-11-23, renewing the token 2026-11-27, verification round 2's decisions (moved, read-only, restored, subscribers, undoing now, new in the trash) 2026-11-28. Not built: other people's bookmarks (the API
+**Status:** built (2026-11-21), the download cache 2026-11-22, fewer queries 2026-11-23, email forwards 2026-11-23, the answer cache 2026-11-23, organizations by domain 2026-11-23, renewing the token 2026-11-27, verification round 2's decisions (moved, read-only, restored, subscribers, undoing now, new in the trash) 2026-11-28, round 3's (moved into and out of the trash, subscribers who see the item, `--since` and restores, the project's fields) 2026-11-28. Not built: other people's bookmarks (the API
 only gives the token owner's). Dropped (decided 2026-11-23):
 `--lazy-files` (fetching old attachments when first opened: nothing to
 fetch once the Basecamp account is cancelled) and the import as a job in
@@ -69,7 +69,15 @@ were written on what was imported before).
   projects (`move_todos_to()` and `move_to_project()` add members and drop
   assignees and subscribers, which a person decides in "Move…"), so it
   stays in its Biwak project, also when Basecamp moved it within the
-  Basecamp project. A doc made read-only in Biwak gets Basecamp's text
+  Basecamp project. **A project's fields** (name, description,
+  `is_all_access`; a template's name and description) are set only where
+  Basecamp changed that field since the last run (decided 2026-11-28 by
+  the user, verification round 3: a change of the project in Basecamp
+  undid every field changed in Biwak): the project's mapping notes what
+  Basecamp had (`done["fields"]`, `Importer._project_fields()`), so
+  Biwak's change of a field stays until Basecamp changes that one.
+  Projects imported before this was noted get all of them once at their
+  next changed run, as before. A doc made read-only in Biwak gets Basecamp's text
   too: `update_doc()` lets the import past `DocReadOnly`
   (`is_importing()`), the doc stays read-only. **Basecamp wins**
   (decided 2026-11-22, for now): a recording changed in Basecamp since
@@ -147,7 +155,14 @@ were written on what was imported before).
   the first import sets Basecamp's subscribers (until the recording was
   read completely once: a run stopped before its subscribers sets them
   the next time), later runs add who is new there, never remove anybody, and skip who unsubscribed in Biwak
-  (`Unsubscription`, `subscribe(explicit=False)`). `ImportedObject`'s `basecamp_updated_at` and `basecamp_comments_count` (cards say
+  (`Unsubscription`, `subscribe(explicit=False)`). **Only who sees
+  the item** is subscribed (found 2026-11-28 in verification round 3:
+  later runs subscribed members removed in Biwak again, whose
+  subscriptions `forget_lost_access()` had removed), inactive people as
+  if they were active (`Importer._who_sees()`); the author of a comment
+  the import adds isn't subscribed by commenting either when they can't
+  see it (removed from the project, or the item moved to another project
+  in Biwak). `ImportedObject`'s `basecamp_updated_at` and `basecamp_comments_count` (cards say
   `comment_count`), stored once the recording's comments and subscribers
   are done, so an interrupted run reads it again; rows from before have
   none and are read completely once. The children of containers (lists,
@@ -305,7 +320,11 @@ project. Waiting for Basecamp's account export to confirm the plan.
   "Only at the first import" was the first idea; the user pointed out
   that an interrupted first import would have lost the rest for good.
   Projects imported before this was noted get everybody once more at
-  their next run. People who left the Basecamp project stay members.
+  their next run. People who left the Basecamp project stay members. A
+  person removed in Biwak who is back in Basecamp with a new ID (removed
+  and added again there) becomes a member again, as somebody new in the
+  Basecamp project (decided 2026-11-28 by the user, verification round 3:
+  no change).
 - **Archived projects** depend on the export: if it makes a browsable
   archive easily, archived projects may not be imported at all;
   otherwise a cutoff by `updated_at` (open).
@@ -421,7 +440,11 @@ same way.
   externals). Existing people keep theirs. A company is the organization
   it was imported as before (by Basecamp's company ID, `Company` in the
   mapping), else the one of its name (ignoring case and spaces), else a
-  new one. **The account's own company** (its employees') never becomes
+  new one: a client organization for a client, an external one for a
+  collaborator (the kind is stored, decided 2026-11-28,
+  `organizations.md`). Somebody whose company is an organization of the
+  other kind (a client of an external one, a collaborator of a client
+  one) gets none, and the report names them as a problem. **The account's own company** (its employees') never becomes
   an organization, whatever it or the own organization is called
   (decided 2026-11-22: renaming the own organization made every run
   create the company again); its collaborators are externals without
@@ -432,9 +455,9 @@ same way.
   the own organization's domain who left were imported as individual
   externals): a new client or collaborator without a company gets the
   organization whose domains include the address's, as invitations do
-  (`org_ops.for_new_person()`; free-mail domains never match; the own
-  and external organizations only when an admin imports,
-  `org_ops.can_touch()`). A collaborator who gets the own organization
+  (`org_ops.for_new_person()`; free-mail domains never match; only where
+  they fit its kind; the own and external organizations only when an
+  admin imports, `org_ops.can_touch()`). A collaborator who gets the own organization
   so is own staff, still inactive like collaborators (waiting to be
   activated). The dry run says so after the kind: "Gus Example
   <gus@team.example> (staff, Example Team by the address)". People with
@@ -599,14 +622,30 @@ text reused the first item's row and showed a plain "attachment"). **Links to
   the same. Inside a list or folder trashed in Biwak it stays in the
   trash and comes back with it (its `trashed_at` the container's). Found
   by the listings before the check for changes (restoring may keep
-  `updated_at`); the report lists them ("Restored in Basecamp, restored
+  `updated_at`), and before `--since`'s: a leaf whose mapping has
+  `trashed_at` isn't skipped (found 2026-11-28 in verification round 3:
+  `--since` skipped it, so it stayed in the trash and was purged after
+  30 days); the report lists them ("Restored in Basecamp, restored
   here:", a dry run "to restore here").
   **New in a list or folder in Biwak's trash** (decided 2026-11-28 by the
   user, verification round 2: new Basecamp to-dos, docs, files and
   folders were created active inside it, `refuse_closed()` is off while
   importing): they arrive trashed, with the container's `trashed_at`
   (`Importer._in_trash()`), so they come back when it's restored and go
-  when it's purged, like its other children.
+  when it's purged, like its other children. **Moved there in Basecamp**
+  the same (found 2026-11-28 in verification round 3: a to-do, doc, file
+  or folder moved into a list or folder in Biwak's trash stayed active
+  inside it): after the move it is in the trash with the container's
+  `trashed_at`, and what it contains with it; one trashed on its own
+  stays as it was. **Moved out of one in Biwak's trash** (decided
+  2026-11-28 by the user, verification round 3: it was moved but stayed
+  in the trash with the old container's `trashed_at`, and was purged
+  with it): Basecamp's later change wins, into an active list or folder
+  (or a project's top) it is restored, by nobody, as the other restores
+  (`Importer._out_of_trash()`), with what it contains that went with
+  it; into another one in the trash it takes that one's `trashed_at`.
+  Not one somebody trashed on its own in Biwak (a `trashed_at` other
+  than the old container's): it stays as it was.
   What was deleted in Biwak (from the trash after 30 days, or in the
   admin) **isn't imported again**: its mapping stays, marked deleted
   (`deleted_at`), nothing in it is imported either (new to-dos of a

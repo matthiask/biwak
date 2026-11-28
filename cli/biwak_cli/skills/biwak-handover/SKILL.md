@@ -59,7 +59,8 @@ Propose, per project:
   several (`--due`) or moved by some days (`--shift`), e.g. the length
   of an absence for to-dos that wait for the person.
 - **Another list** only where the user wants one (`biwak lists
-  --project <project> --json` lists them).
+  --project <project> --json` lists them; `biwak lists create <project>
+  <title> --json` makes a new internal one).
 
 Say which to-dos clients can see (`visible_to_clients`): clients see
 who's assigned and the new dates. Get the user's confirmation for the

@@ -159,6 +159,10 @@ def _push(user, pks, kind, now, key):
     claimed = _claim(pks, now)
     if not claimed:
         return 0
+    if _due_since(user, claimed) <= now - TTL:
+        # Failing for 12 hours (or held so long by an outage): stale, the
+        # push service would drop it too; stays marked pushed
+        return 0
     deliverable = mails._deliverable(claimed, user)
     payload = None
     if deliverable:
@@ -168,7 +172,7 @@ def _push(user, pks, kind, now, key):
         ):
             payload = content(user, deliverable, batch=kind == "batch")
     pushed = deliver(user, payload, key) if payload else False
-    if pushed is None and _due_since(user, claimed, now) > now - TTL:
+    if pushed is None:
         # Every device failed for now: the next run tries again (unless
         # read meanwhile, which pending() leaves out anyway)
         Notification.objects.filter(
@@ -178,17 +182,32 @@ def _push(user, pks, kind, now, key):
     return int(bool(pushed))
 
 
-def _due_since(user, notifications, now):
-    """When the push became due, which ``TTL`` counts from: the newest
-    notification, or the start of today's working time for one held by
-    quiet hours until then (found 2026-11-28: held over a weekend, a first
-    failure gave up at once)"""
+def _due_since(user, notifications):
+    """When the push became due, which ``TTL`` counts from: when its mail
+    would go (``mails.due()``), or for one held by quiet hours then, the
+    first start of the working time after it (found 2026-11-28,
+    verification round 3: each working day's start made it try again
+    every day)"""
     newest = max(n.created_at for n in notifications)
-    if not user.quiet_hours:
-        return newest
-    local = timezone.localtime(now)
-    start = timezone.make_aware(dt.datetime.combine(local.date(), user.working_from))
-    return max(newest, start) if start <= now else newest
+    oldest = min(n.waiting_since for n in notifications)
+    due = min(newest + mails.MERGE_AFTER, oldest + mails.WAIT_AT_MOST)
+    return working_start(user, due) if user.quiet_hours else due
+
+
+def working_start(user, moment):
+    """``moment`` when it's in the person's working time, else the first
+    start of it after (``moment`` without working days)"""
+    from biwak.accounts.quiet import in_working_time
+
+    local = timezone.localtime(moment)
+    if in_working_time(user, local):
+        return moment
+    for days in range(8):
+        day = local.date() + dt.timedelta(days=days)
+        start = timezone.make_aware(dt.datetime.combine(day, user.working_from))
+        if start >= moment and day.weekday() in (user.working_days or ()):
+            return start
+    return moment
 
 
 @transaction.atomic

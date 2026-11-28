@@ -38,7 +38,7 @@ from biwak.checkins.models import (
     QuestionMail,
 )
 from biwak.files import attachments
-from biwak.items import editing, operations as items_ops
+from biwak.items import editing, operations as items_ops, visibility
 from biwak.items.models import Item, Kind, Status
 from biwak.projects.models import knows_people_of
 
@@ -54,6 +54,22 @@ _UNCHANGED = object()
 
 class NotAllowed(Exception):
     """The person isn't asked this question (views and the API answer 403)"""
+
+
+class RestoringShows(ValueError):
+    """Answering again restores the answer from the trash, which shows
+    clients what they didn't see when it was trashed: asks first, like the
+    trash page (decided 2026-11-28, specs/access.md); ``item`` is the
+    answer in the trash"""
+
+    def __init__(self, item):
+        self.item = item
+        super().__init__(
+            gettext(
+                "Answering restores your answer from the trash and shows"
+                " clients what they didn't see."
+            )
+        )
 
 
 # Who -------------------------------------------------------------------------
@@ -132,7 +148,7 @@ def create_question(
     question.next_at = schedule.next_fire_of(question, after=now or timezone.now())
     question.save(update_fields=["next_at"])
     items_ops.created(item, creator)
-    set_people(item, people, actor=creator)
+    set_people(item, people, actor=creator, event=False)
     # Its subscribers, who hear about the answers, are a list of their own;
     # at first the people asked and the creator (proposed 2026-11-21,
     # specs/checkins.md)
@@ -190,10 +206,15 @@ def copy_question(item, project, *, actor, now=None):
 
 
 @transaction.atomic
-def set_people(item, people, *, actor):
+def set_people(item, people, *, actor, event=True):
     """The complete set of people asked, from the next occurrence on. Only
     who gets asked: the subscribers, who hear about the answers, are a list
-    of their own (decided 2026-11-21, specs/checkins.md)."""
+    of their own (decided 2026-11-21, specs/checkins.md). A change is an
+    edit naming who was asked before and is now (``people_was`` and
+    ``people``: the feed names who was added and removed), its own line,
+    reading by acting (decided 2026-11-28 by the user, verification round
+    3); not with ``event=False``, for a question just created, nor while
+    importing."""
     question = Question.objects.select_for_update().get(item=item)
     old = set(question.people.all())
     # Those the actor may not know stay: not shown, not dropped (found
@@ -207,6 +228,19 @@ def set_people(item, people, *, actor):
     _check_people(item, people, actor=actor, kept=old)
     new = set(people)
     question.people.set(new)
+    # Not the importer's adding who answered in Basecamp: the question's
+    # events keep Basecamp's times
+    if event and new != old and not is_importing():
+        record(
+            actor=actor,
+            action=Action.EDITED,
+            project=item.project,
+            item=item,
+            fields=["people"],
+            people_was=sorted(u.pk for u in old),
+            people=sorted(u.pk for u in new),
+        )
+        read_by_acting(actor, item)
     return sorted(new - old, key=lambda u: u.pk)
 
 
@@ -333,25 +367,46 @@ def asked_ids(question):
     )
 
 
-def subscribe_asked(user, *, project=None):
-    """Subscribes the person to the questions they're asked and see now
-    (in ``project``, or everywhere), automatically: an earlier
-    unsubscribing stays. Losing access drops the subscription
-    (``forget_lost_access()``); getting it back, re-added to the project,
-    activated again or in another organization, brings it back (decided
-    2026-11-28 by the user, verification round 2)."""
+def questions_seen(people, *, project=None):
+    """``{person's ID: IDs of the questions (in ``project``, or everywhere)
+    they're asked and see}``, before a change that may give them sight of
+    some, for ``subscribe_asked()`` after it. Judged as if they were active,
+    like ``forget_lost_access()``: deactivating and activating change
+    nobody's sight (specs/checkins.md)."""
+    from biwak.accounts.models import User
+
+    seen = {}
+    for user in User.objects.filter(pk__in={getattr(p, "pk", p) for p in people}):
+        if not user.is_active:
+            user.is_active = True
+        # In the trash too: sight gained while it's there is sight once
+        # it's restored (decided 2026-11-28, verification round 3)
+        items = Item.objects.visible_to(user, with_trashed=True).filter(
+            kind=Kind.QUESTION, question__people=user
+        )
+        if project is not None:
+            items = items.filter(project=project)
+        seen[user.pk] = set(items.values_list("pk", flat=True))
+    return seen
+
+
+def subscribe_asked(user, *, seen, project=None):
+    """Subscribes the person to the questions they're asked and see now (in
+    ``project``, or everywhere) but didn't before the change (``seen``,
+    from ``questions_seen()``), automatically: an earlier unsubscribing
+    stays. Losing access drops the subscription (``forget_lost_access()``);
+    getting it back, re-added to the project or in another organization,
+    brings it back (decided 2026-11-28 by the user, verification round 2),
+    and only that: people added to "People asked" later aren't subscribed
+    by a change that leaves their sight as it was (decided 2026-11-28 by
+    the user, verification round 3)."""
     if not user.is_active or is_importing():
         # The importer brings the source's subscriptions
         return
-    items = (
-        Item.objects
-        .visible_to(user)
-        .filter(kind=Kind.QUESTION, question__people=user)
-        .exclude(subscriptions__user=user)
-    )
-    if project is not None:
-        items = items.filter(project=project)
-    for item in items:
+    before = seen.get(user.pk, set())
+    now = questions_seen([user], project=project).get(user.pk, set())
+    items = Item.objects.filter(pk__in=now - before).exclude(subscriptions__user=user)
+    for item in items.order_by("pk"):
         subscribe(user, item, explicit=False)
 
 
@@ -591,11 +646,12 @@ def _occurrence(item, occurrence):
 
 
 @transaction.atomic
-def answer(item, *, user, content, occurrence=None, base=None):
+def answer(item, *, user, content, occurrence=None, base=None, show_to_clients=False):
     """The person's answer to the occurrence (default: the latest): creates
     it, or changes the one they gave (``Answer`` is unique per occurrence
     and person); answering brings an answer from the trash
-    back. ``NotAllowed`` unless they see the question. The author is
+    back, ``RestoringShows`` unless ``show_to_clients`` when that shows
+    clients what they didn't see. ``NotAllowed`` unless they see the question. The author is
     subscribed to their own answer (``create_item()``), so comments on it
     reach them; not to the question, whose subscribers stay the deliberate
     list (decided 2026-11-21, specs/checkins.md)."""
@@ -616,6 +672,8 @@ def answer(item, *, user, content, occurrence=None, base=None):
         return answer_item
     answer_item = existing.item
     if answer_item.status == Status.TRASHED:
+        if not show_to_clients and visibility.shown_by_restoring(answer_item):
+            raise RestoringShows(answer_item)
         items_ops.restore(answer_item, actor=user)
     update_answer(existing, content, actor=user, base=base)
     read_by_acting(user, item, answer_item)
@@ -638,6 +696,13 @@ def add_occurrence(item, *, date, asked_at, people=()):
     if was_created:
         occurrence.asked.set(people)
     return occurrence
+
+
+def trashed_answer(item, user, occurrence):
+    """The person's answer to the occurrence when it's in the trash"""
+    return Item.objects.filter(
+        answer__occurrence=occurrence, answer__author=user, status=Status.TRASHED
+    ).first()
 
 
 def create_answer(question_item, user, content, occurrence):

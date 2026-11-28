@@ -1,3 +1,4 @@
+from django import forms
 from django.contrib.auth.decorators import login_not_required
 from django.core.files.storage import default_storage
 from django.http import JsonResponse
@@ -30,6 +31,13 @@ def attachment_upload(request, pk):
     project = project_for(request, pk)
     if not (file := request.FILES.get("file")):
         return JsonResponse({"detail": _("No file.")}, status=400)
+    if not file.size:
+        # As the forms and the API refuse them (specs/files.md, "API and
+        # CLI"; found 2026-11-28, verification round 3: they were stored)
+        return JsonResponse(
+            {"detail": str(forms.FileField.default_error_messages["empty"])},
+            status=400,
+        )
     try:
         attachment = attachments.upload(
             project=project, file=file, uploaded_by=request.user

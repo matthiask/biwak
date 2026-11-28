@@ -20,7 +20,7 @@ class AdminTest(TestCase):
         data = {
             "name": "Example Agency",
             "domains": "",
-            "is_own": "on",
+            "kind": "own",
             "signin": "codes",
         }
         url = f"/admin/organizations/organization/{self.other.pk}/change/"
@@ -30,7 +30,7 @@ class AdminTest(TestCase):
         self.root.save()
         self.client.force_login(new)
         self.assertEqual(self.client.post(url, data).status_code, 302)
-        self.assertEqual(Organization.objects.get(is_own=True), self.other)
+        self.assertEqual(Organization.objects.get(kind="own"), self.other)
 
     def test_the_mark_isnt_removed(self):
         response = self.client.post(
@@ -38,6 +38,7 @@ class AdminTest(TestCase):
             {
                 "name": "Example Team",
                 "domains": "",
+                "kind": "client",
                 "signin": "sso_allowed",
                 "idp": "google",
             },

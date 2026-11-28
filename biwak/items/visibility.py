@@ -134,19 +134,18 @@ def shown_by_moving_items(items, folder):
 
 def shown_by_restoring(item):
     """What restoring the trashed item shows clients, asking like moving
-    (decided 2026-11-28 by the user, verification round 2): when it comes
-    back visible and wasn't when it was trashed (its ``trashed`` event;
-    none counts as internal), the item and what comes back with it (not
-    drafts), their comments, and the clients of the project
-    (``clients_of()``); None if it shows nothing new"""
-    from biwak.activity.models import Action, Event
-
+    (decided 2026-11-28 by the user, verification rounds 2 and 3): when it
+    comes back visible to clients who didn't see it when it was trashed
+    (``clients_then()``), the item and what comes back with it (not
+    drafts), their comments, and how many clients see something new;
+    None if it shows nothing new"""
     if item.status != Status.TRASHED or not item.is_client_visible:
         return None
-    trashed = (
-        Event.objects.filter(item=item, action=Action.TRASHED).order_by("-pk").first()
-    )
-    if trashed is not None and trashed.is_client_visible:
+    clients = item.project.client_members()
+    if then := clients_then(item):
+        clients = clients.exclude(pk__in=then)
+    count = clients.count()
+    if not count:
         return None
     pks = {item.pk} if not item.is_draft else set()
     pks.update(
@@ -158,8 +157,43 @@ def shown_by_restoring(item):
     return {
         "items": len(pks),
         "comments": Comment.objects.filter(item__in=pks).count(),
-        "clients": clients_of(item.project),
+        "clients": count,
     }
+
+
+def clients_then(item):
+    """The pks of the clients who saw the trashed item when it was trashed:
+    none when its ``trashed`` event was internal (none counts as
+    internal), else the clients of the project it was in then (the first
+    ``moved`` event of it or what it's in after trashing names it; the
+    members it has now, as ``operations.new_clients()``)"""
+    from biwak.activity.models import Action, Event
+    from biwak.projects.models import Project
+
+    trashed = (
+        Event.objects.filter(item=item, action=Action.TRASHED).order_by("-pk").first()
+    )
+    if trashed is None or not trashed.is_client_visible:
+        return set()
+    moved = (
+        Event.objects
+        .filter(
+            item__in=Item.objects.ancestors(item, include_self=True),
+            action=Action.MOVED,
+            pk__gt=trashed.pk,
+            data__has_key="from_project_id",
+        )
+        .order_by("pk")
+        .first()
+    )
+    project = (
+        Project.objects.filter(pk=moved.data["from_project_id"]).first()
+        if moved
+        else item.project
+    )
+    if project is None:
+        return set()
+    return set(project.client_members().values_list("pk", flat=True))
 
 
 def check():

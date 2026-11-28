@@ -2,7 +2,7 @@
 own staff, like the pages; the same operations"""
 
 import datetime as dt
-from typing import Annotated
+from typing import Annotated, Literal
 
 from django.db.models import Count
 from django.db.models.functions import Lower
@@ -26,8 +26,12 @@ class OrganizationOut(Schema):
     id: int
     name: str
     domains: list[str]
+    # "own", "client" (only clients) or "external" (only staff, externals),
+    # stored (decided 2026-11-28): who fits into it
+    kind: str
     # The own organization: its staff see all-access projects, staff of
-    # the others (externals) only the projects they're members of
+    # the others (externals) only the projects they're members of; kept
+    # for older CLIs, the same as kind "own"
     is_own: bool
     # How its people sign in (specs/sso.md): "codes", "sso_allowed" or
     # "sso_required", and the identity provider ("google", "microsoft" or
@@ -52,6 +56,7 @@ def organization_out(org, *, people=False):
         "id": org.pk,
         "name": org.name,
         "domains": org.domains,
+        "kind": org.kind,
         "is_own": org.is_own,
         "signin": org.signin,
         "idp": org.sso,
@@ -99,7 +104,7 @@ def organization_list(request):
     ]
 
 
-def people_to_move(request, move_ids, domains, *, name, org=None):
+def people_to_move(request, move_ids, domains, *, name, org=None, kind=None):
     """The people moving along into an organization getting new domains
     (decided 2026-11-23, ``org_ops.newcomers()``): those of ``move_ids``;
     without it a 400 asks about the people without an organization at the
@@ -116,6 +121,7 @@ def people_to_move(request, move_ids, domains, *, name, org=None):
         org_ops.clean_domains(domains, instance=org),
         actor=request.user,
         org=org,
+        kind=kind,
     )
     if found.movable:
         people = ", ".join(f"{user} ({user.pk})" for user in found.movable)
@@ -138,8 +144,15 @@ def people_to_move(request, move_ids, domains, *, name, org=None):
     return []
 
 
+# The own organization is marked in the Django admin
+Kind = Literal["client", "external"]
+
+
 class OrganizationIn(Schema):
     name: str
+    # Who fits into it: only clients, or only staff (externals); without it
+    # a client organization, as older CLIs created
+    kind: Kind = "client"
     # e.g. ["example.org"]; free-mail domains are refused
     domains: list[str] = []
     # People without an organization with an address at one of the domains
@@ -153,11 +166,14 @@ def organization_create(request, data: OrganizationIn):
     """A new organization; people without an organization at its domains
     move along with ``move_ids``"""
     managing(request)
-    move = people_to_move(request, data.move_ids, data.domains, name=data.name)
+    move = people_to_move(
+        request, data.move_ids, data.domains, name=data.name, kind=data.kind
+    )
     org = allowed(
         org_ops.create_organization,
         name=data.name,
         domains=data.domains,
+        kind=data.kind,
         actor=request.user,
         move=move,
     )
@@ -171,6 +187,8 @@ def organization_detail(request, organization_id: int):
 
 class OrganizationPatch(Schema):
     name: str | None = None
+    # Only while everybody in it fits (400 naming who doesn't)
+    kind: Kind | None = None
     # Replaces the domains
     domains: list[str] | None = None
     # As when creating: people without an organization at a new domain
@@ -179,21 +197,27 @@ class OrganizationPatch(Schema):
 
 @router.patch("organizations/{organization_id}/", response=OrganizationDetailOut)
 def organization_update(request, organization_id: int, data: OrganizationPatch):
-    """Renames (once, for everybody) and replaces the domains; people without
-    an organization at a new domain move along with ``move_ids``"""
+    """Renames (once, for everybody), changes the kind and replaces the
+    domains; people without an organization at a new domain move along with
+    ``move_ids``"""
     org = organization_for(request, organization_id)
+    if data.kind is not None and data.kind != org.kind and not org.is_own:
+        # Before asking about anybody moving into it as of the new kind
+        org_ops.check_kind(org, data.kind)
     move = people_to_move(
         request,
         data.move_ids,
         data.domains,
         name=data.name if data.name is not None else org.name,
         org=org,
+        kind=data.kind if data.kind is not None and not org.is_own else None,
     )
     allowed(
         org_ops.update_organization,
         org,
         name=data.name,
         domains=data.domains,
+        kind=data.kind,
         actor=request.user,
         move=move,
     )
@@ -234,7 +258,7 @@ class PersonOrganizationIn(Schema):
 @router.put("people/{person_id}/organization/", response=PersonOut)
 def person_organization(request, person_id: int, data: PersonOrganizationIn):
     """Moves the person to another organization (or none); in or out of the
-    own: admins only"""
+    own: admins only; into one of a kind they don't fit: 400"""
     managing(request)
     user = get_object_or_404(User, pk=person_id)
     org = None
@@ -252,9 +276,12 @@ class NameIn(Schema):
     full_name: Annotated[
         str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)
     ]
-    short_name: Annotated[
-        str, StringConstraints(strip_whitespace=True, max_length=30)
-    ] = Field("", description="How they're listed; empty: the first name.")
+    short_name: (
+        Annotated[str, StringConstraints(strip_whitespace=True, max_length=30)] | None
+    ) = Field(
+        None,
+        description="How they're listed; empty: the first name; left out: kept.",
+    )
 
 
 @router.put("people/{person_id}/name/", response=PersonOut)
@@ -273,7 +300,8 @@ def person_name(request, person_id: int, data: NameIn):
         user = get_object_or_404(known_people(request.user), pk=person_id)
         if not activation.can_change(request.user, user):
             raise HttpError(403, _("Only admins change the names of staff."))
-    accounts_ops.set_name(user, full_name=data.full_name, short_name=data.short_name)
+    short_name = user.short_name if data.short_name is None else data.short_name
+    accounts_ops.set_name(user, full_name=data.full_name, short_name=short_name)
     return person_out(user)
 
 

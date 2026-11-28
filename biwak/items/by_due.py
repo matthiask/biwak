@@ -5,6 +5,7 @@ import datetime as dt
 from django import forms
 from django.contrib.auth.decorators import login_not_required
 from django.core.paginator import Paginator
+from django.db.models import Exists, OuterRef
 from django.http import Http404, HttpResponse
 from django.shortcuts import render
 from django.utils import translation
@@ -17,11 +18,12 @@ from biwak.accounts import sso
 from biwak.accounts.languages import language_for
 from biwak.accounts.models import CalendarToken, User
 from biwak.activity import mentions
+from biwak.activity.mentions import known_to
 from biwak.api_conventions import absolute
 from biwak.forms import Form
 from biwak.items import due, glance
 from biwak.items.filters import ANYBODY, assignee_choices, without_empty
-from biwak.items.models import Item, Kind, Status
+from biwak.items.models import Assignment, Item, Kind, Status
 from biwak.projects.models import Project
 from biwak.projects.views import project_for
 
@@ -69,16 +71,22 @@ class FilterForm(Form):
 
     def __init__(self, data, *, user, project=None):
         super().__init__(data)
-        projects = Project.objects.accessible_to(user).active()
         if project is not None:
             del self.fields["project"]
-            projects = projects.filter(pk=project.pk)
+            # The people assigned to its to-dos, like a list's filter, also
+            # in an archived project or a template, which list their
+            # to-dos here but have no members (templates) or aren't
+            # active (decided 2026-11-28 by the user, verification round 3)
+            assigned = Assignment.objects.filter(
+                user=OuterRef("pk"), todo__item__project=project
+            ).exclude(todo__item__status=Status.TRASHED)
+            people = known_to(User.objects.filter(Exists(assigned)), project, user)
         else:
+            projects = Project.objects.accessible_to(user).active()
             self.fields["project"].queryset = projects
+            people = User.objects.filter(memberships__project__in=projects).distinct()
         self.fields["assignee"].choices = assignee_choices(
-            user,
-            User.objects.filter(memberships__project__in=projects).distinct(),
-            mine=default_assignee(project, data) == "me",
+            user, people, mine=default_assignee(project, data) == "me"
         )
         if user.is_client:
             del self.fields["visible"]

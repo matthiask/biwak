@@ -8,8 +8,9 @@ from biwak.projects.models import Membership, Project
 
 
 def organization(name="Example Client Ltd", **kwargs):
-    """The organization of this name, created if needed; ``is_own=True``
-    is the own organization, which always exists: it gets the name"""
+    """The organization of this name, created if needed (a client
+    organization unless ``kind`` says otherwise); ``is_own=True`` is the own
+    organization, which always exists: it gets the name"""
     if kwargs.pop("is_own", False):
         own = Organization.objects.own()
         own.name = name
@@ -23,7 +24,8 @@ def organization(name="Example Client Ltd", **kwargs):
 def person(name="Ada", *, client=False, **kwargs):
     """Clients belong to "Example Client Ltd", staff to the installation's
     own organization, unless ``organization`` says otherwise (a name, an
-    organization or None: an individual, an external if staff). Their level
+    organization or None: an individual, an external if staff; a name
+    creates an organization of the kind they fit into). Their level
     is "everything", which most tests of telling people rely on; the real
     default is "only what concerns me" (biwak/projects/test_notify_choice.py)."""
     kwargs.setdefault("notification_level", NotificationLevel.EVERYTHING)
@@ -32,7 +34,9 @@ def person(name="Ada", *, client=False, **kwargs):
     else:
         org = "Example Client Ltd" if client else Organization.objects.own()
     if isinstance(org, str):
-        org = organization(org) if org else None
+        org = (
+            organization(org, kind="client" if client else "external") if org else None
+        )
     return User.objects.create_user(
         f"{name.lower()}@example.org",
         full_name=f"{name} Example",

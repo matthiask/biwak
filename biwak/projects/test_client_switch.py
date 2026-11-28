@@ -198,7 +198,7 @@ class ClientSwitchAPITest(TestCase):
         ).json()
         response = self.client.put(
             f"/api/v1/items/{todolist['id']}/visibility/",
-            {"visible_to_clients": True},
+            {"visible_to_clients": True, "show_to_clients": True},
             content_type="application/json",
             headers={"authorization": f"Bearer {self.secret}"},
         )

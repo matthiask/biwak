@@ -69,25 +69,66 @@ class OperationsTest(Case):
             "2 people with addresses at team.example have no organization."
             " Move them to Example Team too?",
         )
-        # Staff only move clients, and nobody into the own organization
+        # Staff only move clients, and nobody into the own organization;
+        # staff don't fit into a client organization, clients not into an
+        # external one (decided 2026-11-28)
         found = org_ops.newcomers(["team.example"], actor=self.ada, org=None)
         self.assertEqual(found.movable, [self.gus])
         self.assertEqual([user for user, _reason in found.refused], [self.finn])
-        self.assertIn("Left out: Finn Example. Only admins", found.left_out())
+        self.assertIn(
+            "Left out: Finn Example. A client organization has only clients.",
+            found.left_out(),
+        )
+        found = org_ops.newcomers(
+            ["team.example"], actor=self.ada, org=None, kind="external"
+        )
+        self.assertEqual(found.movable, [])
+        self.assertEqual(
+            found.left_out(),
+            "Left out: Finn Example. Only admins change who belongs to your own"
+            " organization or an external organization, and move staff. Left"
+            " out: Gus Example. An external organization has only staff.",
+        )
+        found = org_ops.newcomers(
+            ["team.example"], actor=self.root, org=None, kind="external"
+        )
+        self.assertEqual(found.movable, [self.finn])
         found = org_ops.newcomers(["team.example"], actor=self.ada, org=self.own)
         self.assertEqual(found.movable, [])
         self.assertEqual(org_ops.newcomers([], actor=self.root).movable, [])
 
     def test_create_moves_them(self):
+        # Staff don't fit into a client organization, also a new one
+        # (decided 2026-11-28: the kind is chosen, people follow it)
+        for actor in [self.ada, self.root]:
+            with self.assertRaises(ValidationError):
+                org_ops.create_organization(
+                    name="Example Lab",
+                    domains=["team.example"],
+                    actor=actor,
+                    move=[self.finn],
+                )
         # Staff can't move staff
         with self.assertRaises(PermissionError):
             org_ops.create_organization(
                 name="Example Lab",
+                kind="external",
                 domains=["team.example"],
                 actor=self.ada,
                 move=[self.finn],
             )
         self.assertFalse(Organization.objects.filter(name="Example Lab").exists())
+        agency = org_ops.create_organization(
+            name="Example Agency",
+            kind="external",
+            domains=["team.example"],
+            actor=self.root,
+            move=[self.finn],
+        )
+        self.assertEqual(self.organization_of(self.finn), agency)
+        org_ops.set_organization(self.finn, None, actor=self.root)
+        agency.domains = []
+        agency.save()
         org = org_ops.create_organization(
             name="Example Lab",
             domains=["team.example"],
@@ -127,6 +168,30 @@ class OperationsTest(Case):
         )
         self.assertEqual(self.organization_of(self.finn), self.own)
         self.assertIsNone(self.organization_of(self.gus))
+
+    def test_no_staff_into_a_client_organization(self):
+        """Staff (also somebody who left) don't fit into a client
+        organization: not offered, refused, as in the Django admin (decided
+        2026-11-28 by the user), also into one without people"""
+        acme = organization("Acme Ltd")
+        found = org_ops.newcomers(["team.example"], actor=self.root, org=acme)
+        self.assertEqual(found.movable, [self.gus])
+        self.assertIn(
+            "Left out: Finn Example. A client organization has only clients.",
+            found.left_out(),
+        )
+        with self.assertRaises(ValidationError):
+            org_ops.update_organization(
+                acme, actor=self.root, domains=["team.example"], move=[self.finn]
+            )
+        self.assertIsNone(self.organization_of(self.finn))
+        self.assertEqual(Organization.objects.get(pk=acme.pk).kind, "client")
+        # Into an external organization they still move
+        agency = external().organization
+        org_ops.update_organization(
+            agency, actor=self.root, domains=["team.example"], move=[self.finn]
+        )
+        self.assertEqual(self.organization_of(self.finn), agency)
 
 
 class PagesTest(Case):
@@ -228,7 +293,9 @@ class PagesTest(Case):
             "One person with an address at team.example has no organization."
             " Move them to Example Lab too?",
         )
-        self.assertContains(response, "Left out: Finn Example. Only admins")
+        self.assertContains(
+            response, "Left out: Finn Example. A client organization has only clients."
+        )
         self.assertNotContains(response, "finn@team.example")
         self.assertFalse(Organization.objects.filter(name="Example Lab").exists())
         response = self.client.post(
@@ -245,6 +312,26 @@ class PagesTest(Case):
         assert_modal_redirect(self, response, lab.get_absolute_url())
         self.assertEqual(self.organization_of(self.gus), lab)
         self.assertIsNone(self.organization_of(self.finn))
+
+    def test_create_an_external_one(self):
+        """The question offers who fits the kind chosen (decided
+        2026-11-28)"""
+        self.client.force_login(self.root)
+        data = {"name": "Example Agency", "kind": "external", "domains": "team.example"}
+        response = self.client.post("/organizations/new/", data, headers=MODAL)
+        self.assertContains(response, "finn@team.example")
+        self.assertContains(
+            response, "Left out: Gus Example. An external organization has only staff."
+        )
+        response = self.client.post(
+            "/organizations/new/",
+            {**data, "offered": str(self.finn.pk), "move": [self.finn.pk]},
+            headers=MODAL,
+        )
+        agency = Organization.objects.get(name="Example Agency")
+        assert_modal_redirect(self, response, agency.get_absolute_url())
+        self.assertEqual(agency.kind, "external")
+        self.assertEqual(self.organization_of(self.finn), agency)
 
     def test_staff_not_into_the_own_organization(self):
         # Nobody to offer: saved without asking (staff may change the own
@@ -344,6 +431,19 @@ class APITest(Case):
             "organizations/",
             {
                 "name": "Example Lab",
+                "domains": ["team.example"],
+                "move_ids": [self.finn.pk],
+            },
+            user=self.ada,
+        )
+        # Staff don't fit into a client organization
+        self.assertEqual(response.status_code, 400)
+        response = self.call(
+            "post",
+            "organizations/",
+            {
+                "name": "Example Lab",
+                "kind": "external",
                 "domains": ["team.example"],
                 "move_ids": [self.finn.pk],
             },

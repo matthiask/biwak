@@ -183,6 +183,20 @@ class OperationTest(Base):
         self.assertFalse(UserSession.objects.filter(session_key=key).exists())
         self.assertIn("- 1 API token\n", mail.outbox[1].body)
 
+    def test_ends_sessions_again_after_the_commit(self):
+        """A session another request made meanwhile (it didn't see the reset
+        yet) goes too, like deactivating's
+        ``end_access_now_and_after_commit()`` (decided 2026-11-28 by the
+        user, verification round 3)"""
+        with self.captureOnCommitCallbacks() as callbacks:
+            activation.reset_sign_in(self.cleo, actor=self.ada)
+            UserSession.objects.create(
+                user=self.cleo, session_key="meanwhile", ip="127.0.0.1", user_agent="x"
+            )
+        for callback in callbacks:
+            callback()
+        self.assertFalse(UserSession.objects.filter(user=self.cleo).exists())
+
     def test_with_nothing_nothing_happens(self):
         activation.reset_sign_in(self.cleo, actor=self.ada)
         mail.outbox.clear()

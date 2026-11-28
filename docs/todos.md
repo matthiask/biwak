@@ -232,13 +232,16 @@ date, when you complete it early). A start date keeps its distance:
 starting four days before the due date, the next one does too. The
 series keeps its rhythm: postponing one to-do of "every three months on
 the 1st" from 1 January to 2 February still makes the next one due on
-1 April; changing the repeat counts from the due date then. There is never a stack of open
+1 April, and moving one of "monthly on the 1st" from 1 December to
+25 November and completing it then makes the next one due on 1 January;
+changing the repeat counts from the due date then. There is never a stack of open
 copies. Comments stay with the completed to-do, the files in its notes
 are in the new one's notes too, its checklist starts again with every box unticked, and the new one links back ("Previous: ..."). The repeat moves to the new
 to-do: the completed one doesn't repeat any more, so changing its date
 changes nothing else. Reopening a completed to-do doesn't remove the
 next one. Putting the next one in the trash ends the series: completing
-the previous one again creates no new one.
+the previous one again creates no new one. Giving a completed to-do a
+repeat again starts a new series.
 
 ## The to-dos page
 
@@ -254,7 +257,7 @@ The filters apply as you change them:
 - **project** and **assigned to**: across projects your own by default,
   or anybody, nobody active (nobody, or only people who are gone), or a
   person (clients: me, anybody, nobody active); a project's to-dos show
-  anybody's by default. People who left are listed under "Inactive",
+  anybody's by default and offer the people assigned to its to-dos. People who left are listed under "Inactive",
   so their open to-dos can be found and handed over;
 - **assigned by**: "Me" shows the to-dos you gave to others, assigned
   to anybody else unless you choose who (with "Me" as the assignee,

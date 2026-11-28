@@ -133,6 +133,15 @@ class NoProjectTest(Base):
         with self.assertRaisesMessage(activation.ActivationError, "Dora Example"):
             activation.activate([self.cleo, self.dora], actor=self.ada, mail=True)
         self.assertFalse(self.active(self.cleo))
+        # People waiting can't be added to a project, inviting activates
+        # them (decided 2026-11-28 by the user, verification round 3)
+        with self.assertRaisesMessage(
+            activation.ActivationError,
+            "Dora Example isn't in any project, so the invitation mail would"
+            " name none: invite them to a project instead, or activate them"
+            " without the mail.",
+        ):
+            activation.activate([self.dora], actor=self.ada, mail=True)
         activation.activate([self.dora], actor=self.ada)
         self.assertTrue(self.active(self.dora))
 
@@ -705,6 +714,23 @@ class NameTest(TestCase):
             self.api_rename(self.root, self.bob, {"full_name": " "}).status_code, 422
         )
 
+    def test_the_api_keeps_the_short_name_left_out(self):
+        """An empty one clears it, one left out stays (decided 2026-11-28
+        by the user, verification round 3: ``biwak people rename`` cleared
+        it)"""
+        self.cleo.short_name = "C."
+        self.cleo.save()
+        response = self.api_rename(self.bob, self.cleo, {"full_name": "Cleo Example"})
+        self.assertEqual(response.status_code, 200, response.content)
+        self.cleo.refresh_from_db()
+        self.assertEqual(
+            (self.cleo.full_name, self.cleo.short_name), ("Cleo Example", "C.")
+        )
+        name = {"full_name": "Cleo Example", "short_name": ""}
+        self.assertEqual(self.api_rename(self.bob, self.cleo, name).status_code, 200)
+        self.cleo.refresh_from_db()
+        self.assertEqual(self.cleo.short_name, "")
+
     def test_not_oneself_its_in_the_settings(self):
         for actor in [self.root, self.bob]:
             with self.subTest(actor=actor):
@@ -798,7 +824,9 @@ class DjangoAdminTest(TestCase):
         ada = person("Ada")
         website = project("Website", members=[ada])
         todolist = item_ops.create_list(project=website, title="Launch", creator=ada)
-        agency = Organization.objects.create(name="Example External Agency")
+        agency = Organization.objects.create(
+            name="Example External Agency", kind="external"
+        )
         for name, changes in [
             ("Bob", {"organization": agency.pk}),
             ("Gil", {"is_client": "on"}),

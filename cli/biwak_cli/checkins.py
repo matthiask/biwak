@@ -4,6 +4,7 @@ import click
 
 from biwak_cli.core import (
     CLIENTS,
+    add,
     attach_option,
     cli,
     clients,
@@ -107,11 +108,19 @@ def checkin_show(question_id, limit, as_json):
 @click.option(
     "--occurrence", type=int, help="An older occurrence's ID (default: the latest)."
 )
+@click.option(
+    "--show-to-clients",
+    is_flag=True,
+    help="Your answer in the trash: restore it although clients will see"
+    " what they didn't when it was trashed.",
+)
 @attach_option
 @json_option
-def checkin_answer(question_id, text, occurrence, attach, as_json):
+def checkin_answer(question_id, text, occurrence, show_to_clients, attach, as_json):
     """Answer QUESTION (or change your answer); TEXT (Markdown) or standard
-    input"""
+    input. Your answer in the trash comes back: when that shows clients
+    what they didn't see, the error says what, --show-to-clients answers
+    anyway."""
     if text is None:
         text = click.get_text_stream("stdin").read()
     question = request("GET", f"checkins/{question_id}/")
@@ -121,7 +130,12 @@ def checkin_answer(question_id, text, occurrence, attach, as_json):
     data = request(
         "POST",
         f"checkins/{question_id}/answer/",
-        json={"content": text, "occurrence_id": occurrence},
+        json={
+            "content": text,
+            "occurrence_id": occurrence,
+            "show_to_clients": show_to_clients,
+        },
+        options={"show_to_clients": add("--show-to-clients", "answer")},
     )
     if as_json:
         return echo_json(data)

@@ -413,7 +413,11 @@ def _viewer(context):
 def short_name(context, person):
     """The person's short name as the viewer sees it (``display_name()``:
     "Moritz F." when somebody else they may know is a Moritz too). The one
-    way templates print a short name."""
+    way templates print a short name. Nobody (a to-do completed by the
+    import or after a warning, specs/stale-todos.md): "Biwak", like
+    ``person_link``."""
+    if person is None:
+        return gettext("Biwak")
     return display_name(person, _viewer(context))
 
 

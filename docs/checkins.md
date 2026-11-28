@@ -23,6 +23,7 @@ check-in":
   internal) stay in the list until you take them out, but aren't asked
   and can't be added. The question's page marks them "(inactive)" or
   "(not asked: can't see the check-in)"; back, they're asked again.
+  The activity says who was added and who was taken out.
 
 "Pause" stops the asking and "Resume" starts it again; dates missed
 while paused aren't asked afterwards. Questions that were paused (for
@@ -35,7 +36,10 @@ When the question is due, everybody asked gets a mail with a link to
 the answer form. Anybody who can see the question may answer too, asked
 or not ("Answer" on the question's page). Open the link, write your answer (Markdown, with
 mentions and attachments) and "Save the answer". When the mail says
-"Reply to this mail to answer.", replying to it answers too. Answering again changes your answer. A check-in waiting for
+"Reply to this mail to answer.", replying to it answers too. Answering again changes your answer, and brings it back from the trash;
+when that shows clients what they didn't see (comments made while the
+question was internal), the form says so first and a reply by mail isn't
+posted. A check-in waiting for
 you shows on Home and on the project's page.
 
 There are no reminders: the mail is the only time you are asked. Who
@@ -58,7 +62,8 @@ are the people asked and whoever created the question. Like on any item,
 "Manage…" adds others. Your notification level doesn't matter here:
 subscribed means you hear about the answers. Answering subscribes you to
 your own answer (comments on it reach you), not to everybody's. People
-asked who leave the project and come back are subscribed again.
+asked who leave the project and come back are subscribed again; added
+to "People asked" later, they aren't subscribed.
 
 Each subscriber chooses on the question's page how they hear about
 answers ("Mails about answers"):
@@ -74,7 +79,7 @@ While a question is in the trash, or all of a round's answers are, its
 summary waits; restored, it goes out.
 
 "Unsubscribe from this" in the question's mail or the summary stops the
-summaries. If you're asked, you're still asked and get the question's
+summaries, or the mails about each answer if you chose those. If you're asked, you're still asked and get the question's
 mail; a staff member can take you off "People asked".
 
 With "No mails" in your settings you get no check-in mails at all,

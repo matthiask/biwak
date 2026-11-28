@@ -96,7 +96,9 @@ people only).
   `full_name` and `short_name` (empty: the first name), the same split,
   one's own too (as the settings); `biwak people rename PERSON NAME
   [--short-name S]` (decided 2026-11-28 by the user, verification round
-  2).
+  2). A `short_name` left out keeps the stored one, and the CLI sends it
+  only with `--short-name` (decided 2026-11-28 by the user, verification
+  round 3: renaming without it cleared the short name).
 - Short names where people are listed (mentions, subscribers, assignees,
   reactions' "Who?", the lantern, pickers): `get_short_name()` (the short
   name if set, else the first word of the full name). The full name in

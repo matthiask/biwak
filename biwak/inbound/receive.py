@@ -57,6 +57,7 @@ REJECTIONS = {
     InboundStatus.EXPIRED,
     InboundStatus.NO_ACCESS,
     InboundStatus.SHOWN,
+    InboundStatus.RESTORING_SHOWS,
     # Nothing left after stripping (decided 2026-11-28 by the user,
     # verification round 2: a reply written below the quote is cut at the
     # quote's header)
@@ -157,8 +158,12 @@ def _handle(message, mail, now):
         status = InboundStatus.EXPIRED
     elif not can_reply(user, token):
         status = InboundStatus.NO_ACCESS
-    elif token.internal and token.item.is_client_visible:
-        # The mail quoted what was internal then (decided 2026-11-28)
+    elif (
+        token.internal and token.item.is_client_visible and token.occurrence_id is None
+    ):
+        # The mail quoted what was internal then (decided 2026-11-28); an
+        # answer to a check-in question's mail goes through (decided
+        # 2026-11-28 by the user, verification round 3)
         status = InboundStatus.SHOWN
     else:
         status = _post(message, mail, token)
@@ -169,10 +174,18 @@ def _handle(message, mail, now):
 
 
 def _post(message, mail, token):
-    from biwak.checkins.operations import answer
+    from biwak.checkins.operations import answer, trashed_answer
+    from biwak.items import visibility
     from biwak.items.operations import add_comment
 
     user, item = token.user, token.item
+    # The pages ask first, a reply can't (decided 2026-11-28)
+    if (
+        token.occurrence_id
+        and (trashed := trashed_answer(item, user, token.occurrence))
+        and visibility.shown_by_restoring(trashed)
+    ):
+        return InboundStatus.RESTORING_SHOWS
     text = reply_text(mail)
     files = []
     skipped = []
@@ -255,6 +268,10 @@ def _reject(token, mail, status, *, authenticated, now):
                 "You can't see or answer what you replied to any more."
             ),
             InboundStatus.SHOWN: _("Clients see this now: reply in the app."),
+            InboundStatus.RESTORING_SHOWS: _(
+                "Your answer is in the trash and would show clients what they"
+                " didn't see: answer in the app."
+            ),
             InboundStatus.EMPTY: _(
                 "Nothing was found to post above the quoted mail. Write your"
                 " reply above it."

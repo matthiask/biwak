@@ -514,6 +514,13 @@ def unsubscribe(request, token):
         raise Http404
     done = False
     assigned = is_assigned(user, item)
+    # A check-in's question: the page speaks of the person's mails, the
+    # summaries or the mails about the answers (decided 2026-11-28 by the
+    # user, verification round 3), as chosen before unsubscribing
+    from biwak.checkins.models import Mode, mail_mode
+
+    question = item.kind == Kind.QUESTION
+    summaries = question and mail_mode(user, item) == Mode.SUMMARY
     # Still assigned: the link does nothing and the page says why
     if request.method == "POST" and not assigned:
         # The audit log names the recipient, not who's signed in here
@@ -529,7 +536,6 @@ def unsubscribe(request, token):
     # round 2: staff take them off "People asked")
     from biwak.checkins.operations import asked_ids
 
-    question = item.kind == Kind.QUESTION
     asked = question and seen and user.pk in asked_ids(item.question)
     if seen:
         with mentions.reading_as(user):
@@ -541,6 +547,7 @@ def unsubscribe(request, token):
             "done": done,
             "assigned": assigned,
             "question": question,
+            "summaries": summaries,
             "asked": asked,
             "title": title,
             "item": item,

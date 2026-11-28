@@ -102,7 +102,7 @@ def forwarded_list(request, cursor: str | None = None, page_size: int | None = N
     )
 
 
-class FileIn(Schema):
+class ForwardedFileIn(Schema):
     kind: Literal["message", "todo"]
     # The forwarded mail's subject when left out
     title: Title | None = None
@@ -115,7 +115,7 @@ class FileIn(Schema):
 
 
 @router.post("forwarded/{forwarded_id}/file/", response={201: ItemOut})
-def forwarded_file(request, forwarded_id: int, data: FileIn):
+def forwarded_file(request, forwarded_id: int, data: ForwardedFileIn):
     """Files the forwarded mail as an internal message (``project_id``,
     ``category_id``) or as a to-do in a list (``list_id``, ``group_id``;
     visible to clients when the list is), with a line about the original,

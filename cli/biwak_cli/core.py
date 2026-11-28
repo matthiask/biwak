@@ -192,13 +192,45 @@ VISIBLE = {"visible_to_clients": leave_out("--visible")}
 CLIENTS = {"visible_to_clients": leave_out("--clients")}
 
 
-def request(method, path, *, options=None, **kwargs):
+def _names(fields):
+    """The running command's options and arguments by the API's fields:
+    a parameter's name (``time_of_day`` is ``--time``), also without
+    ``_id`` or ``_on`` (``due_on`` is ``--due``), ``fields`` where the
+    command calls it something else (``{"content": "TEXT"}``)"""
+    names = {}
+    context = click.get_current_context(silent=True)
+    for param in context.command.params if context else []:
+        if isinstance(param, click.Option):
+            names[param.name] = max(param.opts, key=len)
+        else:
+            names[param.name] = param.human_readable_name
+    for name, shown in list(names.items()):
+        for suffix in ("_id", "_on"):
+            names.setdefault(f"{name}{suffix}", shown)
+    return names | (fields or {})
+
+
+def _invalid(error, names):
+    """One of the 422's errors: what the command calls the field, and why"""
+    loc = [str(part) for part in error["loc"]]
+    # body and form: the location, the view's parameter, the field
+    path = loc[2:] if loc[:1] in (["body"], ["form"]) else loc[1:]
+    # The whole path, without a list's indexes (``people.email``), the field
+    keys = [".".join(path), ".".join(p for p in path if not p.isdecimal()), *path[:1]]
+    field = next((names[key] for key in keys if key in names), ".".join(path))
+    return f"{field}: {error['msg']}".lstrip(": ")
+
+
+def request(method, path, *, options=None, fields=None, **kwargs):
     """The API's JSON (``None`` for an answer without content), or terminate
     with its error. An expired token is replaced through the browser with
     the same access, in a terminal. ``options`` maps the fields an error
     asks to send (its ``send``) to the command's own instruction (``add()``,
     ``leave_out()``), said instead of the API's (decided 2026-11-28 by the
-    user, verification round 2)."""
+    user, verification round 2). What the schema refuses (422) names the
+    command's options and arguments (``_names()``, ``fields`` where it
+    calls them something else; decided 2026-11-28 by the user,
+    verification round 3)."""
     url, token = current()
     response = _send(method, url, path, token, **kwargs)
     access = read_config().get("access")
@@ -217,13 +249,8 @@ def request(method, path, *, options=None, **kwargs):
     if response.status_code == 401:
         terminate("Not authorized (anymore). Run `biwak login` again.")
     if response.status_code == 422:
-        errors = response.json()["detail"]
-        terminate(
-            "\n".join(
-                f"{'.'.join(str(p) for p in e['loc'][2:])}: {e['msg']}".lstrip(": ")
-                for e in errors
-            )
-        )
+        names = _names(fields)
+        terminate("\n".join(_invalid(e, names) for e in response.json()["detail"]))
     if not response.ok:
         try:
             error = response.json()

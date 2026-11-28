@@ -88,15 +88,16 @@ def add_member(project, user, *, actor, notify=NOTIFY_TAGGED):
         raise ValueError(_("Templates have no members."))
     if notify not in NOTIFY_CHOICES:
         raise ValueError(f"Unknown choice {notify!r}")
+    from biwak.checkins.operations import questions_seen, subscribe_asked
+
+    seen = questions_seen([user], project=project)
     _membership, created = Membership.objects.get_or_create(project=project, user=user)
     LevelOverride.objects.get_or_create(
         user=user, project=project, defaults={"level": NOTIFY_CHOICES[notify]}
     )
     if created:
-        from biwak.checkins.operations import subscribe_asked
-
         # Asked on its check-ins before leaving: subscribed again
-        subscribe_asked(user, project=project)
+        subscribe_asked(user, seen=seen, project=project)
         if actor == user:
             record(actor=actor, action=Action.JOINED, project=project)
         else:
@@ -188,16 +189,20 @@ def _invitee(email, *, actor, full_name, is_client, organization):
         return user, False
     if not is_client and not actor.is_admin:
         raise InvitationError(_("Only admins can invite staff."))
+    if message := org_ops.misfit_message(
+        organization, is_client=is_client, name=full_name.strip() or email
+    ):
+        # Who fits is the organization's kind (decided 2026-11-28)
+        raise InvitationError(message)
     if organization is not None and not org_ops.can_touch(actor, organization):
-        raise InvitationError(
-            _(
-                "Only admins add people to your own organization or an external"
-                " organization."
-            )
-        )
+        raise InvitationError(_("Only admins add people to your own organization."))
     organization = org_ops.for_new_person(email, organization)
-    if organization is not None and not org_ops.can_touch(actor, organization):
-        # Suggested by the domain only: not for others than admins
+    if organization is not None and (
+        not organization.fits(is_client=is_client)
+        or not org_ops.can_touch(actor, organization)
+    ):
+        # Suggested by the domain only: not where they don't fit, nor for
+        # others than admins into the own or an external organization
         organization = None
     user = User.objects.create_user(
         email,
@@ -344,11 +349,18 @@ def resend_invitation(user, *, actor):
     """The invitation mail again, naming the projects the person is in now
     (no limit in code, decided 2026-11-21); after the commit.
     ``InvitationError`` for somebody in no project that isn't archived,
-    like activating with the mail (decided 2026-11-28)."""
+    like activating with the mail (decided 2026-11-28), and for an address
+    that bounced, which gets no mail (decided 2026-11-28, verification
+    round 3)."""
     if not can_manage_invitation(actor, user):
         raise PermissionError(
             "Only staff resend invitations of clients not signed in, admins"
             " everybody's."
+        )
+    if user.mail_undeliverable_at is not None:
+        raise InvitationError(
+            _("Mail to %(email)s bounced: no invitation mail was sent.")
+            % {"email": user.email}
         )
     projects = list(invitation_projects(user))
     if not projects:

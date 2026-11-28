@@ -567,9 +567,10 @@ class InvitationOut(Schema):
     email: str
     invited_by: PersonOut | None
     invited_at: dt.datetime
-    # Whether the invitation can be withdrawn: the account was created by
-    # inviting; people activated with the mail are deactivated instead
-    # (decided 2026-11-28)
+    # Whether the reader can withdraw the invitation: the account was
+    # created by inviting (people activated with the mail are deactivated
+    # instead, decided 2026-11-28) and the reader manages it (staff
+    # clients', admins everybody's: decided 2026-11-28, verification round 3)
     withdrawable: bool
     # The projects they're in now, which a resent invitation names
     project_ids: list[int]
@@ -583,7 +584,7 @@ def invitation_out(user, reader):
         "email": user.email,
         "invited_by": person_out(user.invited_by),
         "invited_at": user.invited_at,
-        "withdrawable": user.created_by_invitation,
+        "withdrawable": project_ops.can_withdraw_invitation(reader, user),
         "project_ids": list(
             project_ops
             .invitation_projects(user)
@@ -625,7 +626,7 @@ def invitation_resend(request, person_id: int):
     try:
         project_ops.resend_invitation(user, actor=request.user)
     except project_ops.InvitationError as exc:
-        # In no project (decided 2026-11-28)
+        # In no project, or the address bounced (decided 2026-11-28)
         raise HttpError(400, str(exc)) from exc
     return invitation_out(user, request.user)
 

@@ -217,17 +217,28 @@ korrigiert den Namen von jemand anderem (Mitarbeitende korrigieren die
 Namen von Kund:innen, Admins alle); `biwak people rename` tut dasselbe. Kund:innen sehen nur Mitglieder
 ihrer Projekte; Externe sehen die Personen ihrer Projekte, auch
 Mitarbeitende, die sie öffnen, ohne Mitglied zu sein. Mitarbeitende
-verwalten Organisationen auf der Seite Personen: die Organisationen
-der Kund:innen und wer dazugehört. Admins verwalten die eigene
-Organisation und die der Externen (Organisationen mit Mitarbeitenden):
-wer dazugehört, Personen dorthin einladen, sie zusammenführen und ihre
-Mail-Domains. Die Mail-Domains einer Organisation schlagen sie vor,
-wenn jemand mit einer solchen Adresse eingeladen wird. Speicherst du
-eine Organisation mit Domains, fragt das Formular vorher, ob die
-Personen ohne Organisation mit einer Adresse bei einer davon auch
-dazukommen, alle angekreuzt (inaktive und ehemalige Personen
-eingeschlossen); wen du nicht verschieben darfst (Mitarbeitende, ausser
-du bist Admin), fehlt in der Liste.
+verwalten Organisationen auf der Seite Personen. Jede ist von einer Art:
+die eigene Organisation, eine **Organisation von Kund:innen**, zu der
+nur Kund:innen gehören, oder eine **externe Organisation**
+(Freelancer:innen, andere Agenturen), zu der nur Mitarbeitende gehören,
+die Externen. Mitarbeitende und Admins erstellen Organisationen von
+Kund:innen und externe und ändern die Art einer Organisation, solange
+alle darin zur neuen Art passen (das Formular nennt, wer nicht passt).
+Jemanden in eine Organisation verschieben, zu der die Person nicht
+passt, sie mit der anderen Rolle dorthin einladen, jemanden in einer
+Organisation der anderen Art zu Kund:in oder Mitarbeitenden machen und
+Organisationen verschiedener Art zusammenführen wird abgelehnt, mit dem
+Grund; in die eigene Organisation passen alle, andere lassen sich also
+mit ihr zusammenführen. Mitarbeitende ändern, wer zu Organisationen von
+Kund:innen gehört; Admins verschieben auch Mitarbeitende und ändern, wer
+zur eigenen und zu externen Organisationen gehört. Die Mail-Domains
+einer Organisation schlagen sie vor, wenn jemand mit einer solchen
+Adresse eingeladen wird. Speicherst du eine Organisation mit Domains,
+fragt das Formular vorher, ob die Personen ohne Organisation mit einer
+Adresse bei einer davon auch dazukommen, alle angekreuzt (inaktive und
+ehemalige Personen eingeschlossen); wer nicht zu ihrer Art passt und
+wen du nicht verschieben darfst (Mitarbeitende, ausser du bist Admin),
+fehlt in der Liste, und das Formular sagt, warum.
 
 **Profilbilder:** Alle haben ein Profilbild neben ihrem Namen: ihr Foto
 oder eine kleine Zeichnung (ein Steinbock, ein Zelt, ein Fuchs, …) in
@@ -259,9 +270,11 @@ Wähle die Projekte, ob sie „Nur wenn markiert“ (der Standard) oder über
 „Alles Neue“ benachrichtigt werden, und fülle eine Zeile pro Person aus: Adresse, Name,
 Organisation (leer: die der Domain der Adresse) und, für Admins,
 Mitarbeitende oder Kund:in. Verlässt du die Adresse, werden die
-Organisation ihrer Domain und, für Admins, Mitarbeitende für die eigene
-und externe Organisationen, sonst Kund:in eingesetzt, ausser du hast
-diese Felder in der Zeile geändert. „Weitere hinzufügen“ fügt eine
+Organisation ihrer Domain und, für Admins, die Rolle, die zu ihr passt,
+eingesetzt: Mitarbeitende für die eigene und externe Organisationen,
+sonst Kund:in, ausser du hast diese Felder in der Zeile geändert. Eine
+neue Organisation, die du in einer Zeile eingibst, ist für Kund:innen
+eine Organisation von Kund:innen, für Mitarbeitende eine externe. „Weitere hinzufügen“ fügt eine
 Zeile hinzu. Neue Personen bekommen eine Mail, die die Projekte nennt;
 Personen mit einem Konto werden ihnen hinzugefügt. Vom Import angelegte
 Personen, die auf die Aktivierung warten, werden aktiviert und bekommen
@@ -274,7 +287,8 @@ niemand eingeladen, und das Formular sagt, welche Zeile falsch ist.
 Mitarbeitende „Eingeladen, noch nicht angemeldet“ daneben, mit wer
 eingeladen hat und wann. „Erneut senden“ schickt die Einladung nochmals
 und nennt die Projekte, in denen die Person jetzt ist (wer in keinem
-Projekt ist, muss zuerst einem hinzugefügt werden). „Zurückziehen…“
+Projekt ist, muss zuerst einem hinzugefügt werden; an eine Adresse, deren
+Mails zurückkamen, geht keine). „Zurückziehen…“
 entfernt sie aus allen ihren Projekten und von deren offenen To-dos und
 löscht das Konto, wenn nichts anderes darauf verweist (keine Kommentare,
 keine erledigten To-dos);
@@ -291,8 +305,8 @@ können sich nicht anmelden und bekommen keine Mails, bis sie jemand
 aktiviert. „Inaktiv“ auf der Seite Personen zeigt sie; „Aktivieren…“
 (dort oder auf der Seite der Person) aktiviert sie, mit einer Checkbox,
 um die Einladungsmail zu senden (nicht an Adressen, deren Mails
-zurückkamen, und nicht an jemanden ohne Projekt: Füge die Person zuerst
-einem hinzu); sonst ändert sich nichts. „Deaktivieren…“ ist für
+zurückkamen, und nicht an jemanden ohne Projekt: Lade die Person
+stattdessen in eines ein, das aktiviert sie auch); sonst ändert sich nichts. „Deaktivieren…“ ist für
 jemanden, der nicht mehr dabei ist: Die Person wird überall abgemeldet,
 ihre API-Tokens, ihr Kalenderlink und ihre Geräte für
 Push-Benachrichtigungen werden gelöscht, und sie kann sich

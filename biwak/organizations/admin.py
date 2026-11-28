@@ -5,29 +5,35 @@ from django.utils.translation import gettext as _
 from biwak import admin
 from biwak.accounts import sso
 from biwak.organizations import operations as org_ops
-from biwak.organizations.models import Organization, SignIn
+from biwak.organizations.models import Kind, Organization, SignIn
 
 
 class OrganizationForm(forms.ModelForm):
     def _get_validation_exclusions(self):
         # Marking another one moves the mark (save_model()): not a clash
-        return super()._get_validation_exclusions() | {"is_own"}
+        return super()._get_validation_exclusions() | {"kind"}
 
     def clean(self):
         """Admins stay own staff (decided 2026-11-21):
-        not unmarking or moving the mark while admins would be left out"""
+        not unmarking or moving the mark while admins would be left out;
+        another kind only while everybody in it fits (decided 2026-11-28)"""
         data = super().clean()
-        was_own = (
-            bool(self.instance.pk)
-            and Organization.objects.filter(pk=self.instance.pk, is_own=True).exists()
+        stored = (
+            Organization.objects.filter(pk=self.instance.pk).first()
+            if self.instance.pk
+            else None
         )
-        if was_own and not data.get("is_own"):
+        was_own = stored is not None and stored.is_own
+        kind = data.get("kind")
+        if was_own and kind != Kind.OWN:
             raise forms.ValidationError(
                 _("There is always your own organization: mark another one instead.")
             )
-        if data.get("is_own") and not was_own:
-            for old in Organization.objects.filter(is_own=True):
-                org_ops._no_admin_externals(org_ops._admins_in(old), own_after=False)
+        if kind == Kind.OWN and not was_own:
+            for old in Organization.objects.filter(kind=Kind.OWN):
+                org_ops.unmarked_kind(old)
+        elif stored is not None and kind and kind != stored.kind:
+            org_ops.check_kind(stored, kind)
         # The same checks as the organization's page (specs/sso.md)
         if {"signin", "idp", "tenant_id"} & set(self.changed_data):
             org = Organization(pk=self.instance.pk, domains=data.get("domains") or [])
@@ -71,10 +77,10 @@ class OrganizationAdmin(admin.ReadWriteModelAdmin):
     """Marking the own organization is here (admins only,
     specs/organizations.md); the rest also on the pages for staff"""
 
-    list_display = ["name", "domains", "is_own", "signin", "idp", "people_count"]
-    list_filter = ["is_own", "signin", "idp"]
+    list_display = ["name", "domains", "kind", "signin", "idp", "people_count"]
+    list_filter = ["kind", "signin", "idp"]
     search_fields = ["name", "domains"]
-    fields = ["name", "domains", "is_own", "signin", "idp", "tenant_id"]
+    fields = ["name", "domains", "kind", "signin", "idp", "tenant_id"]
     form = OrganizationForm
 
     def has_delete_permission(self, request, obj=None):
@@ -112,8 +118,10 @@ class OrganizationAdmin(admin.ReadWriteModelAdmin):
 
     def _save(self, request, obj, form, change):
         # Only one is the own organization: another one loses the mark
-        if obj.is_own:
-            obj.is_own = False
+        if obj.is_own and "kind" in form.changed_data:
+            obj.kind = (
+                Organization.objects.get(pk=obj.pk).kind if change else Kind.CLIENT
+            )
             super().save_model(request, obj, form, change)
             org_ops.mark_own(obj, actor=request.user)
         else:

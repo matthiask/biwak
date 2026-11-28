@@ -151,6 +151,57 @@ class DeliveryEventsTest(TestCase):
         self.cleo.refresh_from_db()
         self.assertIsNotNone(self.cleo.mail_undeliverable_at)
 
+    def test_a_delivery_of_a_mail_sent_after_the_bounced_one_clears(self):
+        """Sent after the bounced mail, delivered after the bounce was
+        reported: the address works, whichever is reported first (decided
+        2026-11-28 by the user, verification round 3)"""
+        later = "0b7a6a1e-7c5e-4d3a-9f1e-2a0c8d1b4e58"
+        row = self.later_mail(later)
+        now = timezone.now()
+        OutgoingMail.objects.filter(pk=self.row.pk).update(
+            sent_at=now - dt.timedelta(minutes=10)
+        )
+        OutgoingMail.objects.filter(pk=row.pk).update(
+            sent_at=now - dt.timedelta(minutes=5)
+        )
+        self.post(event("email.bounced", bounce=PERMANENT))
+        self.cleo.refresh_from_db()
+        self.assertIsNotNone(self.cleo.mail_undeliverable_at)
+        self.post(event("email.delivered", email_id=later))
+        self.cleo.refresh_from_db()
+        self.assertIsNone(self.cleo.mail_undeliverable_at)
+        # Not when a mail sent after it bounced too
+        last = "0b7a6a1e-7c5e-4d3a-9f1e-2a0c8d1b4e59"
+        self.later_mail(last)
+        self.post(event("email.bounced", email_id=last, bounce=PERMANENT))
+        self.post(event("email.delivered", email_id=later))
+        self.cleo.refresh_from_db()
+        self.assertIsNotNone(self.cleo.mail_undeliverable_at)
+
+    def test_a_bounce_reported_after_a_later_delivery_doesnt_mark(self):
+        """A later mail to the address was delivered already: it works
+        (decided 2026-11-28 by the user, verification round 3)"""
+        later = "0b7a6a1e-7c5e-4d3a-9f1e-2a0c8d1b4e57"
+        self.row.refresh_from_db()
+        row = self.later_mail(later)
+        OutgoingMail.objects.filter(pk=row.pk).update(
+            sent_at=self.row.sent_at + dt.timedelta(minutes=5)
+        )
+        self.post(event("email.delivered", email_id=later))
+        self.post(event("email.bounced", bounce=PERMANENT))
+        self.post(event("email.complained"))
+        self.row.refresh_from_db()
+        self.assertEqual(self.row.delivery, Delivery.COMPLAINED)
+        self.cleo.refresh_from_db()
+        self.assertIsNone(self.cleo.mail_undeliverable_at)
+        # One delivered before the bounced mail doesn't count
+        OutgoingMail.objects.filter(pk=row.pk).update(
+            sent_at=self.row.sent_at - dt.timedelta(minutes=5)
+        )
+        self.post(event("email.bounced", bounce=PERMANENT))
+        self.cleo.refresh_from_db()
+        self.assertIsNotNone(self.cleo.mail_undeliverable_at)
+
     def test_digests_stop_too(self):
         self.cleo.mail_delivery = MailDelivery.DIGEST
         self.cleo.mail_undeliverable_at = timezone.now()

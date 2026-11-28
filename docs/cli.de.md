@@ -60,10 +60,13 @@ biwak checkins answer QUESTION "Mit dem Launch beschäftigt"
 biwak checkins update QUESTION --time 08:30 --people 3 --people 7
 biwak messages create PROJECT "Kick-off" "Wir beginnen am Montag" --also 12
 biwak docs tell DOC --also 12 --note "Bitte schau es dir an"
+biwak lists create PROJECT "Launch"
 biwak lists copy LIST --to PROJECT --shift 7
 biwak projects --templates
 biwak projects create "Website" --template 5 --member 12
 biwak items move ITEM --to PROJECT --confirm
+biwak items history ITEM
+biwak items show-to-clients ITEM
 biwak projects archive PROJECT
 biwak files move 31 32 --project PROJECT --folder 30
 biwak files trash 33 34 --project PROJECT
@@ -92,11 +95,16 @@ tut, was die Seiten tun: Es hält dieselben Ereignisse fest und sendet
 dieselben Benachrichtigungen. Die Ausgabe der CLI und ihre Hilfe sind
 auf Englisch.
 
-Wo die Seiten zuerst fragen würden (ein Verschieben zeigt Kund:innen
-etwas, ein Verschieben in ein anderes Projekt fügt Leute hinzu oder
-entfernt sie), hält ein Befehl an und sagt, weshalb, und mit welcher
+Wo die Seiten zuerst fragen würden (etwas Kund:innen zeigen, ein
+Verschieben zeigt Kund:innen etwas, ein Verschieben in ein anderes
+Projekt fügt Leute hinzu oder entfernt sie), hält ein Befehl an und sagt, weshalb, und mit welcher
 seiner Optionen es trotzdem weitergeht (`--show-to-clients`,
-`--confirm`).
+`--confirm`). Was er nicht annehmen kann, benennt er mit der Option oder
+dem Argument, aus dem es kam (`--due: Input should be a valid date…`).
+
+Ein Befehl mit mehreren IDs (`biwak todos assign 12 13 14`, `biwak todos
+obsolete 12 13`, `biwak todos keep 12 13`, `biwak files move 31 32`)
+ändert alle oder, wenn sich eine davon nicht ändern lässt, keine.
 
 Teams sind eine Abkürzung der Webseiten: Der Name eines Teams in einem
 Text oder unter den Zugewiesenen, über die CLI, die API oder eine

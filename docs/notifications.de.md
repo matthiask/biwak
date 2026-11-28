@@ -82,7 +82,8 @@ einem anderen Projekt in die Liste zu verschieben, benachrichtigt die,
 die sie beobachten („Ada hat 5 To-dos nach Launch verschoben.“, einmal
 für alle zusammen verschobenen To-dos), und sonst niemanden; ein To-do,
 das in eine Liste und innert weniger Minuten zurück verschoben wird,
-benachrichtigt niemanden. Innerhalb
+benachrichtigt niemanden, auch wenn jemand anderes es zurückverschoben
+hat. Innerhalb
 seiner Gruppe verschoben, benachrichtigt ein To-do niemanden. Die Liste nicht mehr zu abonnieren, beendet das Beobachten;
 ein To-do nicht mehr zu abonnieren (auch mit dem Link in seinem Mail),
 beendet, dass du davon hörst, auch von seinem Verschieben.
@@ -260,8 +261,9 @@ Benachrichtigungsmails, Zusammenfassungen und Check-in-Fragen mehr; was
 passiert, bleibt in ihrer Laterne. Ihre Aktivitätsseite sagt es (den
 Mitarbeitenden und ihr selbst), und ihre Einstellungsseite auch.
 Solche Mails, die noch auf einen weiteren Versuch warten, werden
-verworfen. Es geht wieder los, sobald eine spätere Mail an die Adresse
-ankommt (etwa ein Anmeldecode), ein Admin die Adresse ändert oder es in
+verworfen. Eine Ablehnung, die erst gemeldet wird, nachdem eine spätere
+Mail an die Adresse angekommen ist, ändert nichts. Es geht wieder los, sobald eine Mail ankommt, die nach der
+abgelehnten an die Adresse ging (etwa ein Anmeldecode), ein Admin die Adresse ändert oder es in
 der Administration zurücksetzt (Personen, „Mails an die ausgewählten
 Personen funktionieren wieder“); was dazwischen passiert ist, wird nicht
 nachträglich gemailt, es ist in der Laterne.
@@ -276,7 +278,7 @@ Signaturen werden abgeschnitten: Schreib über der zitierten Mail. Lässt
 sich eine Antwort nicht veröffentlichen (eine andere Adresse, eine
 abgelaufene Antwortadresse, du kannst den Eintrag nicht mehr sehen,
 Kund:innen sehen ihn jetzt, aber nicht, als die Mail verschickt wurde,
-über der zitierten Mail steht nichts), bekommst du eine kurze Mail,
+ausser bei einer Antwort auf einen Check-in, über der zitierten Mail steht nichts), bekommst du eine kurze Mail,
 die sagt, warum. Die Antwortadresse einer Mail funktioniert sechs
 Monate. Antworten geht nur, wo die Installation es eingeschaltet hat.
 

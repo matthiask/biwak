@@ -371,6 +371,64 @@ class PagesTest(ViewsTestCase):
         response = self.get(self.cleo, reverse("feed"))
         self.assertNotContains(response, "How are you?")
 
+    def test_changing_the_people_asked_is_an_event(self):
+        """Naming who was added and removed, in the feed; it reads by
+        acting, as edits do (decided 2026-11-28 by the user, verification
+        round 3)"""
+        from biwak.activity.models import Action, Notification
+
+        dora = person("Dora")
+        Membership.objects.create(project=self.project, user=dora)
+        outsider = person("Olga")
+
+        def feed(user):
+            content = self.get(user, reverse("feed")).content.decode()
+            return " ".join(re.sub(r"<[^>]+>", "", content).split())
+
+        ops.update_question(self.shared, actor=self.ada, title="Shared, renamed")
+        with self.captureOnCommitCallbacks(execute=True):
+            ops.update_question(self.shared, actor=self.bob, title="Shared question")
+        unread = Notification.objects.filter(
+            user=self.ada, event__item=self.shared, read_at__isnull=True
+        )
+        self.assertTrue(unread.exists())
+        ops.update_question(
+            self.shared, actor=self.ada, people=[self.ada, dora, outsider]
+        )
+        self.assertFalse(unread.exists())
+        event = Event.objects.filter(item=self.shared, action=Action.EDITED).latest(
+            "pk"
+        )
+        self.assertEqual(event.data["people_was"], [self.ada.pk, self.cleo.pk])
+        # Its own line, not merged into Ada's edit of the title before it
+        self.assertEqual(
+            Event.objects.filter(item=self.shared, action=Action.EDITED).count(), 3
+        )
+        text = feed(self.ada)
+        self.assertIn("edited", text)
+        self.assertIn(
+            "added Dora, Olga to and removed Cleo from the people asked", text
+        )
+        # Clients learn only about the project's members
+        text = feed(self.cleo)
+        self.assertIn("added Dora to and removed Cleo from", text)
+        self.assertNotIn("Olga", text)
+        # Changed again within the editing session: one line, from the
+        # first people to the last
+        ops.update_question(self.shared, actor=self.ada, people=[self.ada, dora])
+        self.assertEqual(
+            Event.objects.filter(item=self.shared, action=Action.EDITED).count(), 3
+        )
+        text = feed(self.ada)
+        self.assertIn("added Dora to and removed Cleo from the people asked", text)
+        ops.update_question(self.shared, actor=self.ada, people=[self.ada, self.cleo])
+        text = feed(self.ada)
+        self.assertIn("changed the people asked on", text)
+        # Nothing changed: no event
+        count = Event.objects.count()
+        ops.update_question(self.shared, actor=self.ada, people=[self.ada, self.cleo])
+        self.assertEqual(Event.objects.count(), count)
+
 
 class FormsTest(ViewsTestCase):
     def data(self, **kwargs):
@@ -673,7 +731,8 @@ class FormsTest(ViewsTestCase):
             )
             data = {k: v for k, v in data.items() if not k.startswith("rule_")}
             data |= rule_post(rule, "rule")
-            data["people"] = [self.ada.pk]
+            # The people asked as they are (changing them is an event)
+            data["people"] = [self.ada.pk, self.bob.pk]
             response = self.post(self.ada, self.url("question_edit", item), data)
             self.assertEqual(response.status_code, 302, rule)
             after = Question.objects.get(item=item)

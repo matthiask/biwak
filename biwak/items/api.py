@@ -9,7 +9,7 @@ from typing import Annotated, Literal
 from django.db.models import F, Prefetch
 from django.db.models.functions import Lower
 from django.shortcuts import get_object_or_404
-from django.utils.translation import gettext as _
+from django.utils.translation import gettext as _, ngettext
 from ninja import Field, Router, Schema, Status
 from ninja.errors import HttpError
 from pydantic import StringConstraints
@@ -58,6 +58,7 @@ from biwak.items.views import (
     changeable_list,
     item_for,
     restored_note,
+    show_texts,
     shown_note,
     todos_to_move,
 )
@@ -822,11 +823,7 @@ def todos_assign(request, data: AssignManyIn):
         ops.assign_todos(todos, people, actor=request.user, replace=data.replace)
     except ops.AssignRefused as exc:
         bad_request(str(exc))
-    found = {
-        item.pk: item
-        for item in _for_todo_out(Item.objects.filter(pk__in=[t.pk for t in todos]))
-    }
-    return [todo_out(found[todo.pk], request.user) for todo in todos]
+    return _todos_out(request, todos)
 
 
 class DatesManyIn(Schema):
@@ -864,11 +861,65 @@ def todos_dates(request, data: DatesManyIn):
         )
     except ops.InvalidDates as exc:
         bad_request(str(exc))
+    return _todos_out(request, todos)
+
+
+class TodosIn(Schema):
+    ids: list[int]
+
+
+def _selected(request, ids):
+    """The to-dos ``ids`` in their order, as ``todos_for()``; 400 for none
+    or one the person can't see"""
+    from biwak.items.assigning import missing_message, todos_for
+
+    if not ids:
+        bad_request(_("Send at least one to-do."))
+    todos, missing = todos_for(request.user, list(dict.fromkeys(ids)))
+    if missing:
+        bad_request(missing_message(missing))
+    return todos
+
+
+def _todos_out(request, todos):
     found = {
         item.pk: item
         for item in _for_todo_out(Item.objects.filter(pk__in=[t.pk for t in todos]))
     }
     return [todo_out(found[todo.pk], request.user) for todo in todos]
+
+
+@router.post("todos/obsolete/", response=list[TodoOut])
+def todos_obsolete(request, data: TodosIn):
+    """Marks each of the to-dos ``ids`` as obsolete, as
+    ``todos/{id}/obsolete/`` does (completed ones stay as they are). All or
+    nothing: 400 for to-dos the person can't see. Returns the to-dos."""
+    todos = _selected(request, data.ids)
+    for todo in todos:
+        ops.mark_obsolete(todo, actor=request.user)
+    return _todos_out(request, todos)
+
+
+@router.post("todos/keep/", response=list[TodoOut])
+def todos_keep(request, data: TodosIn):
+    """ "Keep open" for each of the to-dos ``ids``, as ``todos/{id}/keep/``
+    does. All or nothing: 400 for to-dos the person can't see or completed
+    (or obsolete) ones. Returns the to-dos."""
+    todos = _selected(request, data.ids)
+    if completed := sum(todo.todo.is_completed for todo in todos):
+        bad_request(
+            ngettext(
+                "%(count)s of the selected to-dos is completed, and completed"
+                " to-dos can't be kept open. Nothing was changed.",
+                "%(count)s of the selected to-dos are completed, and completed"
+                " to-dos can't be kept open. Nothing was changed.",
+                completed,
+            )
+            % {"count": completed}
+        )
+    for todo in todos:
+        stale.keep(todo, actor=request.user)
+    return _todos_out(request, todos)
 
 
 def showing(todos, target, show_to_clients):
@@ -943,11 +994,7 @@ def todos_move_selected(request, data: MoveSelectedIn):
         )
     except ValueError as exc:
         bad_request(str(exc))
-    found = {
-        item.pk: item
-        for item in _for_todo_out(Item.objects.filter(pk__in=[t.pk for t in todos]))
-    }
-    return [todo_out(found[todo.pk], request.user) for todo in todos]
+    return _todos_out(request, todos)
 
 
 class CompletionOut(Schema):
@@ -1075,7 +1122,7 @@ def todo_reopen(request, todo_id: int):
     return todo_out(item_for(request, todo_id, Kind.TODO), request.user)
 
 
-class MoveIn(Schema):
+class TodoMoveIn(Schema):
     list_id: int | None = None
     group_id: int | None = None
     index: int | None = None
@@ -1083,7 +1130,7 @@ class MoveIn(Schema):
 
 
 @router.post("todos/{todo_id}/move/", response=TodoOut)
-def todo_move(request, todo_id: int, data: MoveIn):
+def todo_move(request, todo_id: int, data: TodoMoveIn):
     """Into a list (default: its own) and group (default: ungrouped), at an
     index (default: the end). Clients can't move to-dos into lists they
     don't see; completed ones don't move (400)."""
@@ -1411,16 +1458,34 @@ def subscriber_add(request, item_id: int, data: SubscribersIn):
 
 class SwitchIn(Schema):
     visible_to_clients: bool
+    # Asks first like "Show to clients…" (specs/access.md)
+    show_to_clients: bool = Field(
+        default=False,
+        description="Showing an internal item: show it, what's in it and the"
+        " comments to clients (else 400, saying what it shows).",
+    )
 
 
 @router.put("items/{item_id}/visibility/", response=ItemOut)
 def visibility_switch(request, item_id: int, data: SwitchIn):
-    """The visibility switch, staff only, on items which have one"""
+    """The visibility switch, staff only, on items which have one. Showing
+    an internal item asks first like the page's "Show to clients…": a 400
+    saying what clients will see without ``show_to_clients``; hiding
+    doesn't ask."""
     if request.user.is_client:
         raise HttpError(403, _("Only staff can change what clients see."))
     item = item_for(request, item_id)
     if not item.has_switch:
         bad_request(str(SWITCH_MESSAGE))
+    asks = data.visible_to_clients and not data.show_to_clients
+    if asks and not item.is_client_visible:
+        raise Refused(
+            ask(
+                "show_to_clients",
+                show_texts(item)[1],
+                _("Send “show_to_clients”: true to show it anyway."),
+            )
+        )
     ops.set_visibility(item, visible=data.visible_to_clients, actor=request.user)
     return item_out(item_for(request, item_id))
 

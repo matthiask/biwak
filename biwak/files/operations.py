@@ -269,6 +269,16 @@ def _store(item, doc, merged, *, actor, new_version):
         item.save(update_fields=["is_draft", "created_at"])
     title = doc_title(content) if content != doc.content else item.title
     renamed = title != item.title
+    latest = doc.versions.first() if new_version else None
+    if latest is not None and not renamed and content == doc.content:
+        # "Save as a version" with nothing typed since the newest version
+        # keeps that one: no identical copy, the doc not changed, nobody's
+        # whole-text save a conflict (decided 2026-11-28 by the user,
+        # verification round 3)
+        if not latest.kept:
+            latest.kept = True
+            latest.save(update_fields=["kept"])
+        return False
     if not authors or not (renamed or content != doc.content or new_version):
         return False
     changed = renamed or content != doc.content
@@ -353,8 +363,9 @@ def update_doc(
     edit of the text the API saw last, merged with what people type live
     meanwhile, and sent to their editors.
 
-    A version is made when the last one is older than 10 minutes, or when
-    ``new_version`` asks for one. Raises ``DocReadOnly`` for read-only
+    The version rules of ``_save_version()``; ``new_version`` asks for a
+    version of its own (with nothing changed since the newest one, that one
+    is kept, ``_store()``). Raises ``DocReadOnly`` for read-only
     docs, and ``DocConflict`` when ``base_version`` (the newest version
     when the text was read) isn't the newest anymore and somebody else
     typed in a newer one since (not when only the actor did, found
@@ -574,11 +585,26 @@ def update_folder(item, *, actor, title=_UNCHANGED, color=_UNCHANGED):
 
 
 @transaction.atomic
+def _outermost(items):
+    """``items`` without what's inside a folder among them: it goes with
+    its folder (decided 2026-11-28 by the user, verification round 3:
+    trashed on its own first, it stayed in the trash when the folder was
+    restored)"""
+    inside = {
+        pk
+        for folder in items
+        if folder.kind == Kind.FOLDER
+        for pk in Item.objects.descendants(folder).values_list("pk", flat=True)
+    }
+    return [item for item in items if item.pk not in inside]
+
+
 def move_items(items, *, parent, actor):
     """Moves several folders, docs and files (dragged, or the selection's
-    "Move to…") with ``move_item()``; those already there stay. All or
-    none: a folder into itself raises ``ValueError``."""
-    for item in items:
+    "Move to…") with ``move_item()``; those already there stay, what's
+    inside a folder among them goes with it. All or none: a folder into
+    itself raises ``ValueError``."""
+    for item in _outermost(items):
         if item.parent_id != (parent.pk if parent else None):
             ops.move_item(item, parent=parent, actor=actor)
 
@@ -586,8 +612,8 @@ def move_items(items, *, parent, actor):
 @transaction.atomic
 def trash_items(items, *, actor):
     """The selection's "Move to trash" (``trash()`` each; what's inside a
-    trashed folder follows it)"""
-    for item in items:
+    trashed folder follows it, also when it's selected too)"""
+    for item in _outermost(items):
         item.refresh_from_db(fields=["status"])
         if item.status != Status.TRASHED:
             ops.trash(item, actor=actor)

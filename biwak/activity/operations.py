@@ -55,6 +55,10 @@ def _mergeable(earlier, data):
     in the creator's name too (decided 2026-11-28)."""
     if earlier.get("imported") != data.get("imported"):
         return False
+    # A change of a check-in's people asked is a line of its own, naming
+    # them (``people_was``; decided 2026-11-28, specs/checkins.md)
+    if ("people_was" in earlier) != ("people_was" in data):
+        return False
     if ("batch" in earlier) == ("batch" in data):
         return True
     batch, other = (earlier, data) if "batch" in earlier else (data, earlier)
@@ -146,6 +150,11 @@ def record(*, actor, action, project, item=None, internal=False, **data):
             # Never a later one: an import's change at Basecamp's time
             # would take the person's edit of today back with it
             created_at__lte=now,
+        ).exclude(
+            # Nor one mailed already (``mails.WAIT_AT_MOST``, the digest):
+            # what follows is new, told and mailed again (decided
+            # 2026-11-28, verification round 3)
+            notifications__sent_at__isnull=False
         )
         if group_move:
             events = events.filter(data__has_key="group")

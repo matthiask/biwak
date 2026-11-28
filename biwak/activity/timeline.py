@@ -216,14 +216,17 @@ def _net_moves(run):
     return hidden
 
 
-def moved_back(events, *, together=_always, others=()):
+def moved_back(events, *, together=_always, others=(), anybody=False):
     """The IDs of the moves (of ``events``, in any order) a later one makes
     pointless: each person's consecutive moves of an item into other
     columns or lists (other events don't break them up, another person's
     move does, also one of ``others`` like in ``cancelled()``) are their
     net change (``_net_moves()``), nothing when the to-do is back where it
     was (decision B, decided 2026-11-22). Like ``cancelled()``, for the
-    feed; the timeline does it in ``combine()``."""
+    feed; the timeline does it in ``combine()``. ``anybody``: the moves of
+    everybody together, only those into another list and back, which
+    cancel out whoever made them (the lantern and mails, decided
+    2026-11-28 by the user, verification round 3)."""
     runs = {}  # item ID -> runs of [(event, kind, to, was, column, column_was)]
     for event, other in _in_order(events, others, {Action.MOVED}):
         move = _move_kind(event)
@@ -232,12 +235,12 @@ def moved_back(events, *, together=_always, others=()):
         item_runs = runs.setdefault(event.item_id, [])
         last = item_runs[-1][-1][0] if item_runs and item_runs[-1] else None
         if other:
-            if last is not None and last.actor_id != event.actor_id:
+            if last is not None and last.actor_id != event.actor_id and not anybody:
                 item_runs.append([])
             continue
         if (
             last is not None
-            and last.actor_id == event.actor_id
+            and (anybody or last.actor_id == event.actor_id)
             and together(last, event)
         ):
             item_runs[-1].append((event, *move))
@@ -246,7 +249,13 @@ def moved_back(events, *, together=_always, others=()):
     result = set()
     for item_runs in runs.values():
         for run in filter(None, item_runs):
-            result |= _net_moves(run)
+            hidden = _net_moves(run)
+            if (
+                not anybody
+                or len(hidden) == len(run)
+                and any(m[1] == "list" for m in run)
+            ):
+                result |= hidden
     return result
 
 

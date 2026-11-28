@@ -174,8 +174,13 @@ In this order, each step with its tests:
 - **Failures:** a 404 or 410 deletes that device; when every device
   failed otherwise (logged), the notifications stay unpushed for the
   next run, until the `TTL` (12 hours) has passed since it became due
-  (for one held by quiet hours: the working time's start, 2026-11-28) (confirmed 2026-11-22:
-  the push service would drop it by then anyway).
+  (when its mail would go, `mails.due()`; for one held by quiet hours:
+  the first start of the working time after that, `push._due_since()`,
+  fixed 2026-11-28, verification round 3: each working day's start made
+  it try again every day) (confirmed 2026-11-22:
+  the push service would drop it by then anyway). Past the `TTL` it
+  isn't tried again, only marked pushed (decided 2026-11-28 building
+  the fix: it was tried once more first).
 - **No locks while sending** (decided 2026-11-23, from a review): a
   group's notifications are claimed in a short transaction (`_claim()`:
   `select_for_update(skip_locked=True)`, `pushed_at` set), the push

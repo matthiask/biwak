@@ -130,7 +130,8 @@ hinzu.
   die letzte älter als zehn Minuten ist; innerhalb von zehn Minuten
   kommt, was alle tippen, in dieselbe Version, die nennt, wer sie
   begonnen hat und wer sonst darin getippt hat. „Als Version speichern“
-  erstellt eine auf Wunsch. Öffne eine
+  erstellt eine auf Wunsch (wurde seit der letzten nichts getippt,
+  behält es diese). Öffne eine
   ältere Version, und „Diese Version wiederherstellen“ speichert ihren
   Text als neue Version.
 - Mitarbeitende können ein Dokument schreibgeschützt machen

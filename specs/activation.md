@@ -15,8 +15,10 @@ One split for inviting, activating, deactivating and resets
 staff and externals (people of external organizations); clients and
 externals never (`can_manage_members()`: the forms offer everybody,
 whom externals mustn't learn about). Putting
-people into the own or an external organization is for admins too
-(`organizations.md`). Several people at once with someone the actor may
+people into the own or an external organization is for admins too, and
+only who fits an organization's kind goes into it: clients into client
+organizations, staff into external ones (`organizations.md`, decided
+2026-11-28). Several people at once with someone the actor may
 not change is refused as a whole. Pages answer 404 to clients and
 externals and 403 to staff for somebody they may not change; the API 403
 to both.
@@ -38,8 +40,11 @@ The form is `biwak/projects/invitations.py` with `frontend/invite.js`;
   from the address** (decided 2026-11-22): on leaving the address field
   the row shows the domain's organization (`for_new_person()`, free-mail
   domains fill nothing, an unknown domain leaves it empty), and for
-  admins sets the role: the own organization's domain staff, an
-  external organization's staff (external), anything else client. Only
+  admins sets the role, which follows the organization's kind (stored,
+  decided 2026-11-28): the own organization's domain staff, an external
+  organization's staff (external, also while nobody belongs to it yet),
+  a client organization's client. A domain's organization the person
+  wouldn't fit in their role isn't taken when the field is left empty. Only
   while the inviter hasn't changed those fields in that row; without
   JavaScript the server still takes the domain's organization when the
   field is empty. `invite_address()` (`/people/invite/address/?email=`,
@@ -93,7 +98,12 @@ The form is `biwak/projects/invitations.py` with `frontend/invite.js`;
   message, the API's 400, the CLI's message) "Dora Example isn't in any
   project, so the invitation mail would name none: add them to a project
   first.", and the pages don't offer "Resend" then
-  (`can_resend_invitation()`).
+  (`can_resend_invitation()`). **Not to an address that bounced**
+  (`mail_undeliverable_at`; decided 2026-11-28 by the user, verification
+  round 3: it said "Sent again." and the mail went to the outbox):
+  refused the same way, "Mail to dora@example.net bounced: no invitation
+  mail was sent.", as activating with the mail says; "Resend" stays
+  offered.
 - **Withdraw only what inviting created** (decided 2026-11-28 by the
   user, verification round 2): `User.created_by_invitation`, set by
   `invite_people()` when it creates the account. People activated with
@@ -101,7 +111,10 @@ The form is `biwak/projects/invitations.py` with `frontend/invite.js`;
   sign in too, but get "Deactivate…" instead of "Withdraw…" on the
   invitation's row (their page has its own); withdrawing them is a 404 on
   the page and a 400 in the API ("deactivate them instead"), and
-  `invitations/` says `withdrawable`. The migration's backfill marks an
+  `invitations/` says `withdrawable`, for who asks, as the pages
+  (`can_withdraw_invitation()`: staff clients', admins everybody's;
+  decided 2026-11-28 by the user, verification round 3: it was
+  `created_by_invitation` alone). The migration's backfill marks an
   account the invitation's when the audit log's insert of it has
   `invited_at` (only inviting creates accounts with it), and, for rows
   older than the audit log, when it's invited and the import didn't
@@ -147,9 +160,12 @@ in Basecamp are created active (decided 2026-11-22,
   mail would name none, so `activate()` refuses (`ActivationError`, all
   or nothing: the page's form error, the API's 400, the CLI's message)
   "Dora Example isn't in any project, so the invitation mail would name
-  none: add them to a project first, or activate them without the
-  mail." Without the mail it works; bounced addresses get no mail, so
-  they aren't refused.
+  none: invite them to a project instead, or activate them without the
+  mail." Inactive people can't be added to a project, inviting them to
+  one activates them and sends the mail naming it (decided 2026-11-28 by
+  the user, verification round 3: it said "add them to a project first").
+  Without the mail it works; bounced addresses get no mail, so they
+  aren't refused.
 - No event in the feed (it isn't about a project); the audit log records
   the change.
 
@@ -224,7 +240,9 @@ against a real account 2026-11-22) and whoever was imported from it
   being activated (`activation.deactivatable()`). "Deactivate…" is on
   their page, their row under "Inactive" and in the palette; the API and
   the CLI take them too. The question says they move to the people who
-  left.
+  left. That's enough: the Django admin offers nothing for them, since
+  "is active" is unticked already (decided 2026-11-28 by the user,
+  verification round 3).
 - **Ends access at once:** sessions (`UserSession.end()`), API tokens,
   calendar links and push devices (decided 2026-11-28) are deleted; open websockets close through
   `sso.session_alive()` after `live.check_access(user=…)` told them to

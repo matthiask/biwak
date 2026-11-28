@@ -104,6 +104,20 @@ class TemplatesImportTest(TestCase):
         self.assertEqual(Project.objects.filter(is_template=True).count(), 2)
         self.assertTrue(Project.objects.filter(name="Website project").exists())
 
+    def test_only_the_fields_basecamp_changed(self):
+        """As projects' (decided 2026-11-28 by the user, verification round
+        3)"""
+        self.run_import()
+        template = Project.objects.get(name="Web project")
+        project_ops.update_project(template, actor=self.ada, description="Ours now")
+        rec = self.client_.data["/templates.json"][0]
+        rec |= {"name": "Website project", "updated_at": "2026-04-01T09:00:00.000Z"}
+        self.run_import()
+        template.refresh_from_db()
+        self.assertEqual(
+            (template.name, template.description), ("Website project", "Ours now")
+        )
+
     def test_renames_and_archiving_name_nobody(self):
         """At Basecamp's time, without a person (decided 2026-11-28)"""
         template = self.client_.data["/templates.json"][0]

@@ -1,8 +1,6 @@
 """Findings of the review of single sign-on (specs/sso.md, 2026-11-21)"""
 
 import datetime as dt
-import io
-from contextlib import redirect_stdout
 from importlib import import_module
 
 from allauth.mfa.models import Authenticator
@@ -152,7 +150,7 @@ class DjangoAdminTest(RequiredTestCase):
         return self.client.post(
             f"/admin/organizations/organization/{org.pk}/change/",
             {
-                **({"is_own": "on"} if org.is_own else {}),
+                "kind": org.kind,
                 "name": org.name,
                 "domains": ",".join(org.domains),
                 "signin": org.signin,
@@ -223,20 +221,3 @@ class WebsocketTest(RequiredTestCase):
         self.assertIsNone(
             live.access(self.cleo, self.doc.pk, session_key=client.session.session_key)
         )
-
-
-class MigrationOutputTest(RequiredTestCase):
-    def test_the_guessed_domains_are_shown(self):
-        from django.apps import apps
-
-        migration = import_module(
-            "biwak.organizations.migrations.0005_own_organization_google"
-        )
-        own = Organization.objects.own()
-        own.domains = []
-        own.save()
-        out = io.StringIO()
-        with redirect_stdout(out):
-            migration.own_organization_google(apps, None)
-        self.assertIn("example.org", out.getvalue())
-        self.assertIn("Check them", out.getvalue())

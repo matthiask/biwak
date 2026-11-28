@@ -6,7 +6,7 @@ from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
 from biwak.accounts.models import NotificationLevel
-from biwak.activity import mails, mentions
+from biwak.activity import lantern, mails, mentions
 from biwak.activity.mails import _deliverable
 from biwak.activity.models import (
     Action,
@@ -286,25 +286,26 @@ class NotifyTest(TestCase):
         # Still one, unsent notification, moved forward
         notification = Notification.objects.get()
         self.assertGreater(notification.created_at, first.created_at)
-        # Sent: the session goes on without telling Bob again
+        # Sent (the 30-minute cap): what follows is a new event, Bob is told
+        # again (decided 2026-11-28, verification round 3)
         Notification.objects.update(sent_at=timezone.now())
-        self.told(lambda: ops.update_todo(self.todo, actor=self.ada, title="Three"))
-        self.assertEqual(Notification.objects.count(), 1)
-        # Unless he's mentioned now
-        self.told(
-            lambda: ops.update_todo(
-                self.todo, actor=self.ada, notes=mentions.syntax(self.bob)
-            )
+        told = self.told(
+            lambda: ops.update_todo(self.todo, actor=self.ada, title="Three")
         )
-        self.assertEqual(Notification.objects.filter(user=self.bob).count(), 2)
-        self.assertEqual(Event.objects.filter(action=Action.EDITED).count(), 1)
+        self.assertEqual(told, {self.bob})
+        self.assertEqual(Event.objects.filter(action=Action.EDITED).count(), 2)
+        self.assertEqual(Notification.objects.filter(sent_at=None).count(), 1)
+        # Which merges as usual
+        self.told(lambda: ops.update_todo(self.todo, actor=self.ada, title="Four"))
+        self.assertEqual(Event.objects.filter(action=Action.EDITED).count(), 2)
+        self.assertEqual(Notification.objects.count(), 2)
         # After 10 minutes, or by someone else, a new event
         Event.objects.filter(action=Action.EDITED).update(
             created_at=timezone.now() - dt.timedelta(minutes=11)
         )
-        ops.update_todo(self.todo, actor=self.ada, title="Four")
-        ops.update_todo(self.todo, actor=self.bob, title="Five")
-        self.assertEqual(Event.objects.filter(action=Action.EDITED).count(), 3)
+        ops.update_todo(self.todo, actor=self.ada, title="Five")
+        ops.update_todo(self.todo, actor=self.bob, title="Six")
+        self.assertEqual(Event.objects.filter(action=Action.EDITED).count(), 4)
 
     def test_a_mention_removed_within_a_merged_edit_doesnt_count(self):
         """The event's mentions follow the text after its last merged
@@ -619,6 +620,44 @@ class WatchingListsTest(TestCase):
             mails.send_mails(now=timezone.now() + dt.timedelta(minutes=11)), 0
         )
         self.assertFalse(Notification.objects.filter(user__in=[self.bob, eve]))
+
+    def test_moved_back_by_someone_else_tells_nobody(self):
+        """Whoever made the moves (decided 2026-11-28 by the user,
+        verification round 3: Ada's move in and Dan's move back told both
+        lists' watchers)"""
+        eve = person("Eve")
+        project_ops.add_member(self.project, eve, actor=self.ada)
+        self.watch(self.bob)
+        set_level_override(eve, NotificationLevel.EVERYTHING, item=self.other)
+
+        def there_and_back():
+            ops.move_todo(self.todo, todolist=self.other, actor=self.ada)
+            ops.move_todo(self.todo, todolist=self.board, actor=self.dan)
+
+        self.assertEqual(self.told(there_and_back) & {self.bob, eve}, {self.bob, eve})
+        for user in [self.bob, eve]:
+            unread = list(
+                Notification.objects.filter(user=user).select_related("event__item")
+            )
+            self.assertEqual(_deliverable(unread, user), [], user)
+            self.assertEqual(lantern.unread_count(user), 0, user)
+
+    def test_moved_back_by_someone_else_later_tells(self):
+        """Not within the window: news to the watchers of both lists"""
+        eve = person("Eve")
+        project_ops.add_member(self.project, eve, actor=self.ada)
+        self.watch(self.bob)
+        set_level_override(eve, NotificationLevel.EVERYTHING, item=self.other)
+        self.told(lambda: ops.move_todo(self.todo, todolist=self.other, actor=self.ada))
+        Event.objects.filter(action=Action.MOVED).update(
+            created_at=timezone.now() - dt.timedelta(hours=1)
+        )
+        self.told(lambda: ops.move_todo(self.todo, todolist=self.board, actor=self.dan))
+        for user in [self.bob, eve]:
+            unread = list(
+                Notification.objects.filter(user=user).select_related("event__item")
+            )
+            self.assertEqual(len(_deliverable(unread, user)), 1, user)
 
     def test_moving_back_later_tells(self):
         """Not within the window: the move back is news to the watchers of

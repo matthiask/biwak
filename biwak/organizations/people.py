@@ -179,7 +179,6 @@ def grouped(people, viewer):
     the own organization, the others by name, then people without one; the
     order within a group is ``people``'s. Every filter of the People page
     groups this way (decided 2026-11-28, GitHub issue #3)."""
-    _note_externals(viewer, people)
     own, others, without = None, {}, Group(None, "none", _("Without an organization"))
     for user in people:
         decorate(user, viewer)
@@ -191,22 +190,23 @@ def grouped(people, viewer):
                 own = Group(org, "own", own_label(viewer, org))
             own.people.append(user)
         else:
-            others.setdefault(org.pk, Group(org, "client", "")).people.append(user)
-    for group in others.values():
-        # An external organization has staff, a client organization only clients
-        if any(not user.is_client for user in group.people):
-            group.kind, group.label = "external", _("External organization")
-        else:
-            group.label = _("Client organization")
+            others.setdefault(org.pk, kind_group(org)).people.append(user)
     ordered = sorted(others.values(), key=lambda g: g.organization.name.lower())
     return [g for g in [own, *ordered, without] if g is not None and g.people]
+
+
+def kind_group(org):
+    """The group of a client or an external organization, by its kind
+    (stored, decided 2026-11-28)"""
+    if org.is_external:
+        return Group(org, "external", _("External organization"))
+    return Group(org, "client", _("Client organization"))
 
 
 def project_groups(project, rows, *, can_add, viewer):
     """A project's members by organization (specs/organizations.md, decided
     2026-11-21): the own staff first, then the client organizations, then
-    the external organizations (by name; external: a member is staff), then
-    people without one. ``rows`` are ``(membership, anything)`` pairs in
+    the external organizations (by name), then people without one. ``rows`` are ``(membership, anything)`` pairs in
     the order shown within a group. With ``can_add`` each organization's
     group says how many of its active people aren't members yet
     (``group.addable``, for "Add people from …")."""
@@ -221,13 +221,8 @@ def project_groups(project, rows, *, can_add, viewer):
                 own = Group(org, "own", own_label(viewer, org))
             own.people.append(row)
         else:
-            clients.setdefault(org.pk, Group(org, "client", "")).people.append(row)
-    for pk, group in list(clients.items()):
-        if any(not m.user.is_client for m, *_rest in group.people):
-            group.kind, group.label = "external", _("External organization")
-            externals[pk] = clients.pop(pk)
-        else:
-            group.label = _("Client organization")
+            groups = externals if org.is_external else clients
+            groups.setdefault(org.pk, kind_group(org)).people.append(row)
 
     def by_name(groups):
         return sorted(groups.values(), key=lambda g: g.organization.name.lower())
@@ -256,13 +251,6 @@ def invitations_for(viewer):
     members)"""
     people = list(User.objects.invited().select_related("organization", "invited_by"))
     return grouped(people, viewer)
-
-
-def _note_externals(viewer, people):
-    """Which of their organizations are externals', one query instead of
-    one per person for ``can_move`` (staff who aren't admins)"""
-    if org_ops.can_manage(viewer) and not viewer.is_admin:
-        org_ops.note_externals([user.organization for user in people])
 
 
 def inactive_for(viewer, *, left=False):

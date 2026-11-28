@@ -278,7 +278,7 @@ class APITest(TestCase):
             "put",
             f"items/{self.internal.pk}/visibility/",
             headers,
-            {"visible_to_clients": True},
+            {"visible_to_clients": True, "show_to_clients": True},
         )
         self.assertTrue(response.json()["visible_to_clients"])
         self.assertIn(self.secret, Item.objects.visible_to(self.cleo))
@@ -291,6 +291,43 @@ class APITest(TestCase):
         self.assertEqual(response.status_code, 400)
         # Files and check-ins have switches too
         self.assertIn("files and check-ins", response.json()["detail"])
+
+    def test_showing_asks_first(self):
+        """Like the page's "Show to clients…", which says what clients will
+        see; hiding, and showing what clients see already, doesn't ask
+        (decided 2026-11-28 by the user, verification round 3)"""
+        headers = self.api(self.ada)
+        path = f"items/{self.internal.pk}/visibility/"
+        response = self.send("put", path, headers, {"visible_to_clients": True})
+        self.assertEqual(response.status_code, 400)
+        reason = "Makes this list, 1 to-do and 0 comments visible to 1 client."
+        self.assertEqual(
+            response.json(),
+            {
+                "detail": f"{reason} Send “show_to_clients”: true to show it anyway.",
+                "send": [{"field": "show_to_clients", "value": True, "reason": reason}],
+            },
+        )
+        self.internal.refresh_from_db()
+        self.assertFalse(self.internal.is_client_visible)
+        response = self.send(
+            "put", path, headers, {"visible_to_clients": True, "show_to_clients": True}
+        )
+        self.assertTrue(response.json()["visible_to_clients"])
+        # Visible already: nothing to ask
+        response = self.send("put", path, headers, {"visible_to_clients": True})
+        self.assertEqual(response.status_code, 200)
+        # Hiding never asks
+        response = self.send("put", path, headers, {"visible_to_clients": False})
+        self.assertFalse(response.json()["visible_to_clients"])
+        # Clients can't, asked or not
+        response = self.send(
+            "put",
+            f"items/{self.shared.pk}/visibility/",
+            self.api(self.cleo),
+            {"visible_to_clients": True, "show_to_clients": True},
+        )
+        self.assertEqual(response.status_code, 403)
 
     def test_subscription(self):
         headers = self.api(self.ada)
@@ -451,3 +488,50 @@ class APITest(TestCase):
                 }
             ],
         )
+
+    # Found 2026-11-28, verification round 3 -------------------------------
+
+    def test_the_schema_documents_each_endpoint_with_its_own_fields(self):
+        """Two schemas named ``MoveIn``: the OpenAPI schema documented
+        ``todos/{id}/move/`` with the files' fields"""
+        from biwak.api import api
+
+        schema = api.get_openapi_schema()
+        body = schema["paths"]["/api/v1/todos/{todo_id}/move/"]["post"]
+        ref = body["requestBody"]["content"]["application/json"]["schema"]["$ref"]
+        name = ref.rsplit("/", 1)[-1]
+        self.assertIn("list_id", schema["components"]["schemas"][name]["properties"])
+
+    def test_no_two_schemas_share_a_name(self):
+        """The OpenAPI schema's components are named by the classes: one of
+        two with the same name documents both endpoints"""
+        import typing
+        from collections import defaultdict
+
+        from pydantic import BaseModel
+
+        from biwak.api import api
+
+        models = set()
+
+        def walk(annotation):
+            if isinstance(annotation, type) and issubclass(annotation, BaseModel):
+                if annotation in models:
+                    return
+                models.add(annotation)
+                for field in annotation.model_fields.values():
+                    walk(field.annotation)
+            for argument in typing.get_args(annotation):
+                walk(argument)
+
+        for _prefix, router in api._routers:
+            for path_view in router.path_operations.values():
+                for operation in path_view.operations:
+                    for model in operation.models:
+                        walk(model)
+                    for response in (operation.response_models or {}).values():
+                        walk(response)
+        names = defaultdict(set)
+        for model in models:
+            names[model.__name__].add(f"{model.__module__}.{model.__qualname__}")
+        self.assertEqual({k: v for k, v in names.items() if len(v) > 1}, {})

@@ -143,6 +143,21 @@ class SummaryTest(CheckinTestCase):
         self.assertContains(response, "You won't get the summaries")
         self.assertNotContains(response, "still asked")
 
+    def test_the_unsubscribe_page_speaks_of_the_persons_mails(self):
+        """A mail per answer: the page speaks of those, not of summaries
+        (decided 2026-11-28 by the user, verification round 3)"""
+        from biwak.activity.mails import unsubscribe_token
+
+        ops.set_mail_mode(self.item, user=self.bob, mode=Mode.EACH)
+        url = f"/unsubscribe/{unsubscribe_token(self.bob, self.item)}/"
+        response = self.client.get(url)
+        self.assertContains(response, "Stop getting mails about the answers to")
+        self.assertNotContains(response, "summaries")
+        response = self.client.post(url)
+        self.assertContains(response, "You won't get mails about the answers to")
+        self.assertContains(response, "You're still asked")
+        self.assertNotContains(response, "summaries")
+
     def test_not_with_no_mails(self):
         """ "No mails" stops the summary too (decided 2026-11-21)"""
         self.bob.mail_delivery = MailDelivery.NONE

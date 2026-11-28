@@ -97,8 +97,13 @@ sie kennst.
   Organisation ihrer Firma in Basecamp, ohne Firma die Organisation der
   Domain ihrer Adresse. Erneut importiert übernimmt ein Projekt, was sich
   in Basecamp seither geändert hat, auch Verschobenes; was du in Biwak an etwas geändert
-  hast, das in Basecamp gleich geblieben ist, bleibt. Was in Basecamp in
-  den Papierkorb kam, kommt auch hier in den Papierkorb; was hier
+  hast, das in Basecamp gleich geblieben ist, bleibt, ebenso Name,
+  Beschreibung und Zugang eines Projekts, wo Basecamp genau das nicht
+  geändert hat. Was in Basecamp in
+  den Papierkorb kam, kommt auch hier in den Papierkorb; was Basecamp
+  aus einer Liste oder einem Ordner in Biwaks Papierkorb verschoben hat,
+  kommt aus dem Papierkorb zurück, ausser du hast es einzeln in den
+  Papierkorb gelegt; was hier
   gelöscht wurde, wird nicht wieder importiert. Der Verlauf eines
   importierten Eintrags beginnt mit seinem Import („Erstellt“ durch den
   Basecamp-Import, zur Zeit des Imports) und den Zuweisungen, die er

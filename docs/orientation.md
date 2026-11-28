@@ -190,16 +190,26 @@ corrects somebody else's (staff correct clients' names, admins
 everybody's); `biwak people rename` does the same.
 Clients only see members of their projects; externals see the people of
 their projects, including staff who open them without being members.
-Staff manage organizations from the People page: clients' organizations
-and who belongs to them. Admins manage your own organization and
-externals' (organizations with staff): who belongs to them, inviting
-people into them, merging them and their email domains.
+Staff manage organizations from the People page. Each one is of a kind:
+your own organization, a **client organization**, which has only
+clients, or an **external organization** (freelancers, other agencies),
+which has only staff, the externals. Staff and admins create client and
+external organizations and change an organization's kind, as long as
+everybody in it fits the new kind (the form names who doesn't). Moving
+somebody into an organization they don't fit, inviting them into it in
+the other role, making somebody a client or staff in an organization of
+the other kind and merging organizations of different kinds are refused,
+saying why; everybody fits into your own organization, so others can be
+merged into it. Staff change who belongs to client organizations; admins
+also move staff and change who belongs to your own organization and to
+external ones.
 An organization's email domains suggest it when somebody with such an
 address is invited. Whenever you save an organization with domains, the
 form asks before saving whether the people without an organization who
 have an address at one of them move into it too, all ticked (inactive people and
-people who left included); people you may not move (staff, unless
-you're an admin) are left out.
+people who left included); people who don't fit its kind and people you
+may not move (staff, unless you're an admin) are left out, and the form
+says why.
 
 **Marks:** everybody has a mark next to their name: their photo, or a
 small drawing (an ibex, a tent, a fox, …) in white on their color.
@@ -225,9 +235,10 @@ form for several people at once. Choose the projects, whether they are
 notified "Only when tagged" (the default) or about "Everything new", and fill a row per person:
 address, name, organization (left empty: the one of the address's
 domain) and, for admins, staff or client. Leaving the address fills in
-the organization of its domain and, for admins, staff for your own and
-external organizations, client otherwise, unless you changed those
-fields in that row. "Add another" adds a row. New
+the organization of its domain and, for admins, the role that fits it:
+staff for your own and external organizations, client otherwise, unless
+you changed those fields in that row. A new organization typed in a row
+is a client organization for a client, an external one for staff. "Add another" adds a row. New
 people get one mail naming the projects; people who have an account are
 added to them. People the import created who are waiting to be
 activated are activated and get the invitation, naming all their
@@ -238,7 +249,8 @@ is, and the form says which row is wrong.
 **Invitations:** until someone signs in for the first time, staff see
 "Invited, not signed in yet" next to them, with who invited them and
 when. "Resend" sends the invitation again, naming the projects they are
-in now (somebody in no project has to be added to one first). "Withdraw…" removes them from all their projects and their open
+in now (somebody in no project has to be added to one first; an address
+that bounced gets none). "Withdraw…" removes them from all their projects and their open
 to-dos and deletes the account if nothing else refers to it (no
 comments, no completed to-dos); if something does, the account stays but is deactivated. People the
 import created and who were activated with the invitation mail show as
@@ -251,7 +263,8 @@ everybody who hasn't signed in yet, the oldest invitation first.
 and get no mail until someone activates them. "Inactive" on the People
 page lists them; "Activate…" (there, or on the person's page) activates
 them, with a checkbox to send the invitation mail (not to addresses that
-bounced, and not to somebody in no project: add them to one first);
+bounced, and not to somebody in no project: invite them to one instead,
+which activates them too);
 nothing else changes. "Deactivate…" is for somebody who left:
 they are signed out everywhere, their API tokens, calendar link and
 devices for push notifications are deleted and they can't sign in, while what they did stays. They stay

@@ -20,7 +20,7 @@ from biwak.checkins.models import Answer, Mode, Occurrence, mail_mode
 from biwak.forms import Form, PeopleField, PeopleSelect
 from biwak.items import editing, operations as item_ops
 from biwak.items.models import Comment, Item, Kind
-from biwak.items.views import CommentForm, item_for
+from biwak.items.views import CommentForm, item_for, restored_note
 from biwak.projects.models import knows_people_of
 from biwak.projects.views import project_for
 from biwak.reactions.operations import prefetch
@@ -459,6 +459,11 @@ def question_answer(request, pk):
     base = request.POST.get("base") or (
         editing.version(existing.item) if existing else ""
     )
+    # Answering again restores the answer from the trash: the form says
+    # what that shows clients first, a post from before asks (decided
+    # 2026-11-28, specs/access.md)
+    trashed = ops.trashed_answer(item, request.user, occurrence)
+    shows = restored_note(trashed) if trashed else ""
     if form.is_valid():
         try:
             answer = ops.answer(
@@ -467,12 +472,15 @@ def question_answer(request, pk):
                 content=form.cleaned_data["content"],
                 occurrence=occurrence,
                 base=request.POST.get("base"),
+                show_to_clients=bool(request.POST.get("show_to_clients")),
             )
         except editing.StaleEdit as exc:
             form.add_error(
                 None,
                 editing.stale_message(request.user, item.project, exc.who, exc.when),
             )
+        except ops.RestoringShows:
+            pass
         else:
             return redirect(answer)
     if existing:
@@ -487,6 +495,7 @@ def question_answer(request, pk):
             "region": f"answer-{existing.pk}-text" if existing else "",
             "form": form,
             "base": base,
+            "shows": shows,
         },
     )
 

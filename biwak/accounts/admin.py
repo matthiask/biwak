@@ -17,7 +17,7 @@ from django.utils.translation import gettext_lazy as _
 
 from biwak import admin
 from biwak.accounts.models import User
-from biwak.organizations.operations import is_external_organization
+from biwak.organizations.operations import misfit_message
 
 
 class UndeliverableFilter(admin.SimpleListFilter):
@@ -35,10 +35,9 @@ class UndeliverableFilter(admin.SimpleListFilter):
 
 class UserAdminForm(forms.ModelForm):
     """The rules of deactivating (specs/activation.md): not oneself, and an
-    active admin stays (``is_active`` and ``is_admin``); a client becomes
-    staff only in the own or an external organization (or none: an
-    individual), not in a client organization, which would become external
-    by the way (decided 2026-11-28, specs/organizations.md)"""
+    active admin stays (``is_active`` and ``is_admin``); people fit into
+    their organization's kind: a client organization has only clients, an
+    external one only staff (decided 2026-11-28, specs/organizations.md)"""
 
     class Meta:
         model = User
@@ -48,26 +47,21 @@ class UserAdminForm(forms.ModelForm):
     def clean(self):
         data = super().clean()
         user = self.instance
+        org = data.get("organization", user.organization if user.pk else None)
+        is_client = data.get("is_client", user.is_client)
+        message = misfit_message(
+            org,
+            is_client=is_client,
+            name=user if user.pk else data.get("full_name") or data.get("email"),
+        )
+        if message:
+            changed = "organization" in self.changed_data
+            self.add_error(
+                "organization" if changed or "is_client" not in data else "is_client",
+                message,
+            )
         if user.pk is None:
             return data
-        org = data.get("organization")
-        if (
-            user.is_client
-            and "is_client" in data
-            and not data["is_client"]
-            and org is not None
-            and not org.is_own
-            and not is_external_organization(org)
-        ):
-            self.add_error(
-                "is_client",
-                _(
-                    "Staff in %(organization)s would make this client"
-                    " organization an external one: choose your own"
-                    " organization or an external one too."
-                )
-                % {"organization": org},
-            )
         unticked = user.is_active and not data.get("is_active")
         if unticked and user.pk == self.actor.pk:
             self.add_error("is_active", _("You can't deactivate yourself."))
@@ -136,12 +130,14 @@ class UserAdmin(admin.ReadWriteModelAdmin):
             access_changed,
             left_own_staff,
             made_client,
+            sight,
         )
 
         if not change:
             super().save_model(request, obj, form, change)
             return
         before = activation.lock_with_admins([obj.pk])[0]
+        seen = sight([obj.pk])
         deactivating = before.is_active and not obj.is_active
         activating = not before.is_active and obj.is_active
         if before.is_active and before.is_admin and not obj.is_admin:
@@ -160,7 +156,7 @@ class UserAdmin(admin.ReadWriteModelAdmin):
             obj.organization_id,
             obj.is_client,
         ):
-            access_changed([obj.pk])
+            access_changed([obj.pk], seen=seen)
         if obj.is_client and not before.is_client:
             made_client(obj, actor=request.user)
         elif before.sees_all_access and not obj.sees_all_access:

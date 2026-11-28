@@ -20,7 +20,9 @@ from biwak.activity.notify import people_who_see
 from biwak.api_conventions import (
     ItemOut,
     PersonOut,
+    Refused,
     Title,
+    ask,
     html,
     item_out,
     page_of,
@@ -38,6 +40,7 @@ from biwak.checkins.models import (
 )
 from biwak.items.api import item_for as any_item_for
 from biwak.items.models import Item, Kind
+from biwak.items.views import restored_note
 from biwak.projects.api import project_for
 from biwak.reactions.operations import prefetch
 from biwak.reactions.schemas import ReactionOut, reactions_out
@@ -408,6 +411,12 @@ def _occurrence(item, occurrence_id):
 class AnswerIn(Schema):
     content: str
     occurrence_id: int | None = None
+    show_to_clients: bool = Field(
+        default=False,
+        description="Your answer in the trash shows clients what they didn't"
+        " see when it was trashed: answer (and restore it) anyway (else 400,"
+        " saying what it shows).",
+    )
 
 
 @router.post("checkins/{question_id}/answer/", response=AnswerOut)
@@ -427,7 +436,16 @@ def answer_create(request, question_id: int, data: AnswerIn):
             user=request.user,
             content=resolve_mentions(item, data.content, author=request.user),
             occurrence=occurrence,
+            show_to_clients=data.show_to_clients,
         )
+    except ops.RestoringShows as exc:
+        raise Refused(
+            ask(
+                "show_to_clients",
+                restored_note(exc.item),
+                _("Send “show_to_clients”: true to answer anyway."),
+            )
+        ) from exc
     except ValueError as exc:
         bad_request(str(exc))
     return answer_out(

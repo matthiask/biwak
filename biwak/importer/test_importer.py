@@ -1022,6 +1022,31 @@ class SubscribersLaterTest(ImportCase):
             subscribed | {(eve.pk,)},
         )
 
+    def test_not_who_lost_access(self):
+        # Found 2026-11-28 in verification round 3: a later run subscribed
+        # a member removed in Biwak again
+        self.run_import()
+        item = self.item("We have a camp")
+        bob = User.objects.get(email="bob@example.org")
+        project_ops.remove_member(self.project, bob, actor=self.ada)
+        self.assertFalse(Item.objects.visible_to(bob).filter(pk=item.pk).exists())
+        self.run_import(full=True)
+        self.assertFalse(Subscription.objects.filter(item=item, user=bob).exists())
+
+    def test_not_the_author_of_a_new_comment_who_lost_access(self):
+        self.run_import()
+        item = self.item("We have a camp")
+        bob = User.objects.get(email="bob@example.org")
+        project_ops.remove_member(self.project, bob, actor=self.ada)
+        data = self.client_.data
+        comments = data["/recordings/2001/comments.json"]
+        comments.append(comments[0] | {"id": 8199, "content": "<div>Again</div>"})
+        message = data["/message_boards/200/messages.json"][1]
+        message |= {"comments_count": 2, "updated_at": "2026-03-01T08:00:00.000Z"}
+        self.run_import()
+        self.assertTrue(Comment.objects.filter(item=item, content="Again").exists())
+        self.assertFalse(Subscription.objects.filter(item=item, user=bob).exists())
+
 
 class CheckinsChangedTest(ImportCase):
     """Check-in questions and answers changed in Basecamp are updated, as
@@ -1183,6 +1208,31 @@ class BiwakChangesStayTest(ImportCase):
         ops.complete(item, actor=self.ada)
         self.run_import()
         self.assertTrue(Todo.objects.get(item=item).is_completed)
+
+    def test_the_projects_fields_basecamp_didnt_change(self):
+        """Only the fields Basecamp changed since the last run (decided
+        2026-11-28 by the user, verification round 3: a change of the
+        project in Basecamp undid every field changed in Biwak)"""
+        self.run_import()
+        project_ops.update_project(
+            self.project,
+            actor=self.ada,
+            name="Kitchen",
+            description="Ours now",
+            is_all_access=True,
+        )
+        data = self.client_.data[f"/projects/{support.PROJECT}.json"]
+        data |= {"name": "Camp kitchen 2", "updated_at": "2026-03-06T08:00:00.000Z"}
+        self.run_import()
+        project = self.project
+        self.assertEqual(
+            (project.name, project.description, project.is_all_access),
+            ("Camp kitchen 2", "Ours now", True),
+        )
+        # Not again: unchanged since the last run, also with ``--full``
+        project_ops.update_project(project, actor=self.ada, name="Kitchen")
+        self.run_import(full=True)
+        self.assertEqual(self.project.name, "Kitchen")
 
     def test_an_assignment(self):
         self.run_import()
@@ -1476,6 +1526,31 @@ class TrashedTest(ImportCase):
         item.refresh_from_db()
         self.assertEqual(item.status, Status.TRASHED)
 
+    def test_restored_in_basecamp_with_since(self):
+        """``--since`` doesn't skip what the import trashed: restoring may
+        keep ``updated_at`` (found 2026-11-28 in verification round 3: it
+        stayed in the trash and was purged after 30 days)"""
+        self.run_import()
+        trashed = [
+            ("/todolists/301/todos.json", 1, "Todo", "Raise the rate for Cleo"),
+            ("/vaults/410/documents.json", 0, "Document", "Public doc"),
+            ("/message_boards/200/messages.json", 1, "Message", "We have a camp"),
+        ]
+        recs = []
+        for listing, index, bc_type, _title in trashed:
+            original = self.client_.data[listing][index]["updated_at"]
+            recs.append((self.trash_in_basecamp(listing, index, bc_type), original))
+        self.run_import()
+        for (listing, _index, bc_type, title), (rec, original) in zip(
+            trashed, recs, strict=True
+        ):
+            self.assertEqual(self.item(title).status, Status.TRASHED)
+            self.restore_in_basecamp(listing, rec, bc_type, updated_at=original)
+        self.run_import(since=at("2026-02-05T00:00:00+00:00"))
+        for _listing, _index, _bc_type, title in trashed:
+            with self.subTest(title):
+                self.assertEqual(self.item(title).status, Status.ACTIVE)
+
     def test_a_restored_list_brings_its_todos(self):
         self.run_import()
         listing = "/todosets/300/todolists.json"
@@ -1731,6 +1806,121 @@ class MovesTest(ImportCase):
         self.run_import()
         food.refresh_from_db()
         self.assertEqual(food.parent, self.item("Kitchen plan"))
+
+
+class MovedIntoTrashedTest(ImportCase):
+    """Moved in Basecamp into a list or folder in Biwak's trash: in the
+    trash with it, as new children are (found 2026-11-28 in verification
+    round 3: it stayed active inside the trashed container)"""
+
+    LATER = "2026-03-01T08:00:00.000Z"
+
+    def setUp(self):
+        super().setUp()
+        self.run_import()
+
+    def assertWithIt(self, item, container):
+        item.refresh_from_db()
+        container.refresh_from_db()
+        self.assertEqual(item.parent, container)
+        self.assertEqual(
+            (item.status, item.trashed_at), (Status.TRASHED, container.trashed_at)
+        )
+
+    def test_a_todo_into_a_trashed_list(self):
+        budget = self.item("Budget")
+        ops.trash(budget, actor=self.ada)
+        data = self.client_.data
+        rec = data["/todolists/301/todos.json"].pop(1)
+        data["/todolists/302/todos.json"].append(rec | {"updated_at": self.LATER})
+        self.run_import()
+        self.assertWithIt(self.item("Raise the rate for Cleo"), budget)
+        ops.restore(budget, actor=self.ada)
+        self.assertEqual(self.item("Raise the rate for Cleo").status, Status.ACTIVE)
+
+    def test_a_doc_into_a_trashed_folder(self):
+        private = self.item("Private")
+        ops.trash(private, actor=self.ada)
+        data = self.client_.data
+        rec = data["/vaults/410/documents.json"].pop(0)
+        data["/vaults/420/documents.json"].append(
+            rec | {"updated_at": self.LATER, "visible_to_clients": False}
+        )
+        self.run_import()
+        self.assertWithIt(self.item("Public doc"), private)
+
+
+class MovedOutOfTrashedTest(ImportCase):
+    """Moved in Basecamp out of a list or folder in Biwak's trash into an
+    active one: Basecamp's later change wins, it is restored there, by
+    nobody, unless somebody trashed it on its own in Biwak (decided
+    2026-11-28 by the user, verification round 3: it stayed in the trash
+    with the old container's ``trashed_at`` and was purged)"""
+
+    LATER = "2026-03-01T08:00:00.000Z"
+
+    def setUp(self):
+        super().setUp()
+        self.run_import()
+
+    def move_todo(self):
+        data = self.client_.data
+        rec = data["/todolists/301/todos.json"].pop(0)
+        data["/todolists/302/todos.json"].append(rec | {"updated_at": self.LATER})
+
+    def test_a_todo_out_of_a_trashed_list(self):
+        plan = self.item("Kitchen plan")
+        ops.trash(plan, actor=self.ada)
+        self.move_todo()
+        self.run_import()
+        food = self.item("Buy giraffe food")
+        self.assertEqual(food.parent, self.item("Budget"))
+        self.assertEqual((food.status, food.trashed_at), (Status.ACTIVE, None))
+        event = Event.objects.filter(item=food, action=Action.RESTORED).get()
+        self.assertEqual((event.actor, event.data["imported"]), (None, "basecamp"))
+        self.assertEqual(visibility.check(), [])
+        # The list's other to-dos stay in the trash with it
+        plan.refresh_from_db()
+        self.assertEqual(self.item("Peel potatoes").trashed_at, plan.trashed_at)
+
+    def test_not_one_trashed_on_its_own(self):
+        food = self.item("Buy giraffe food")
+        ops.trash(food, actor=self.ada)
+        food.refresh_from_db()
+        own = food.trashed_at
+        ops.trash(self.item("Kitchen plan"), actor=self.ada)
+        self.move_todo()
+        self.run_import()
+        food.refresh_from_db()
+        self.assertEqual(food.parent, self.item("Budget"))
+        self.assertEqual((food.status, food.trashed_at), (Status.TRASHED, own))
+
+    def test_into_another_trashed_list(self):
+        ops.trash(self.item("Kitchen plan"), actor=self.ada)
+        budget = self.item("Budget")
+        ops.trash(budget, actor=self.ada)
+        self.move_todo()
+        self.run_import()
+        food = self.item("Buy giraffe food")
+        budget.refresh_from_db()
+        self.assertEqual(
+            (food.status, food.trashed_at), (Status.TRASHED, budget.trashed_at)
+        )
+        ops.restore(budget, actor=self.ada)
+        self.assertEqual(self.item("Buy giraffe food").status, Status.ACTIVE)
+
+    def test_a_doc_out_of_a_trashed_folder(self):
+        ops.trash(self.item("Public"), actor=self.ada)
+        data = self.client_.data
+        rec = data["/vaults/410/documents.json"].pop(0)
+        data["/vaults/420/documents.json"].append(
+            rec | {"updated_at": self.LATER, "visible_to_clients": False}
+        )
+        self.run_import()
+        doc = self.item("Public doc")
+        self.assertEqual(doc.parent, self.item("Private"))
+        self.assertEqual((doc.status, doc.trashed_at), (Status.ACTIVE, None))
+        self.assertEqual(visibility.check(), [])
 
 
 class MovedOrLockedInBiwakTest(ImportCase):
@@ -2518,11 +2708,39 @@ class PeopleTest(ImportCase):
         self.assertEqual(cleo.organization, existing)
         finn = User.objects.get(email="finn@example.org")
         self.assertEqual(finn.organization.name, "Example Freelance")
+        self.assertEqual(finn.organization.kind, "external")
         self.assertTrue(finn.is_external)
         self.assertIn(
             "Finn Example <finn@example.org> (external, Example  Freelance)",
             report.people,
         )
+
+    def test_organizations_of_the_kind_they_fit(self):
+        """A new company's organization is a client one for clients, an
+        external one for collaborators; a company that's an organization of
+        the other kind gives none, reported (decided 2026-11-28)"""
+        organization("Example Freelance")  # a client organization
+        people = self.client_.data[f"/projects/{support.PROJECT}/people.json"]
+        people.append(
+            support.person(
+                5,
+                "Finn Example",
+                "finn@example.org",
+                company={"id": 11, "name": "Example Freelance"},
+            )
+            | {"employee": False}
+        )
+        report = self.run_import()
+        finn = User.objects.get(email="finn@example.org")
+        self.assertIsNone(finn.organization)
+        self.assertTrue(finn.is_external)
+        self.assertIn(
+            "Finn Example <finn@example.org> is external and Example Freelance a"
+            " client organization: imported without an organization",
+            report.problems,
+        )
+        cleo = User.objects.get(email="cleo@example.org")
+        self.assertEqual(cleo.organization.kind, "client")
 
     def test_employees_in_the_own_organization_which_always_exists(self):
         self.run_import()
@@ -2712,7 +2930,7 @@ class PeopleTest(ImportCase):
         people = self.client_.data[f"/projects/{support.PROJECT}/people.json"]
         people.append(support.person(7, "Finn Example", "finn@example.org"))
         self.run_import()
-        staff = User.objects.filter(organization__is_own=True)
+        staff = User.objects.filter(organization__kind="own")
         self.assertEqual(staff.count(), 3)
         self.assertEqual(len(set(staff.values_list("mark", flat=True))), 3)
         cleo = User.objects.get(email="cleo@example.org")

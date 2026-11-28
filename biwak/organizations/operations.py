@@ -1,12 +1,13 @@
 """Managing organizations (specs/organizations.md, "Managing"): the
-own staff create, rename and merge client organizations and change their
-domains; the audit log records it (the trigger on the tables). Deleting
-only organizations without people. Anything touching the own organization
-or an external organization (merging into or out of it, moving people in or
-out, inviting people into it, its domains, marking the own) and moving
-staff is for admins only: admins manage the internal team and externals,
-staff the clients (decided 2026-11-21); it decides who sees which
-projects."""
+own staff create client and external organizations, rename and merge them,
+change their kind and domains; the audit log records it (the trigger on the
+tables). Deleting only organizations without people. Who fits into an
+organization is its kind's (``Kind``, decided 2026-11-28 by the user): a
+client organization has only clients, an external one only staff. Moving
+staff and externals and anything about who belongs to the own organization
+(marking it too) are for admins only: admins manage the internal team and
+externals, staff the clients (decided 2026-11-21); it decides who sees
+which projects."""
 
 from dataclasses import dataclass, field
 
@@ -27,6 +28,7 @@ from biwak.organizations.models import (
     FREE_MAIL_DOMAINS,
     MICROSOFT_CONSUMER_TENANT,
     IdP,
+    Kind,
     Organization,
     SignIn,
     normalize_domain,
@@ -34,13 +36,21 @@ from biwak.organizations.models import (
 )
 
 
-def access_changed(people):
+def sight(people):
+    """What ``access_changed()`` compares with: call it before the change"""
+    from biwak.checkins.operations import questions_seen
+
+    return questions_seen(set(people) - {None})
+
+
+def access_changed(people, *, seen):
     """These people (IDs) may have stopped seeing all-access projects: their
     subscriptions in projects they can't open anymore go (like
     ``remove_member()``), and their open editors and pages check their
-    access again after the commit. Or started seeing them again: the
-    check-ins they're asked are subscribed again (``subscribe_asked()``).
-    Call it after the change."""
+    access again after the commit. Or started seeing them: the check-ins
+    they're asked and didn't see before (``seen``, ``sight()`` before the
+    change) are subscribed (``subscribe_asked()``). Call it after the
+    change."""
     from biwak.accounts.models import User
     from biwak.checkins.operations import subscribe_asked
     from biwak.collab import live
@@ -48,7 +58,7 @@ def access_changed(people):
 
     for user in User.objects.filter(pk__in=set(people) - {None}):
         forget_lost_access(user)
-        subscribe_asked(user)
+        subscribe_asked(user, seen=seen)
         live.check_access(user=user.pk)
 
 
@@ -110,48 +120,51 @@ def can_manage(user):
     return user.is_authenticated and user.is_active and user.sees_all_access
 
 
-def is_external_organization(org):
-    """Whether staff belong to it and it isn't the own organization: an
-    external organization (as on the People page); remembered on the
-    object, ``note_externals()`` does it for many at once"""
-    if org is None or org.is_own:
-        return False
-    if getattr(org, "_is_external", None) is None:
-        org._is_external = org.people.filter(is_client=False).exists()
-    return org._is_external
+def fit_reason(kind, *, is_client):
+    """Why a client (or staff) doesn't fit into an organization of this
+    kind, or None (decided 2026-11-28 by the user): a client organization
+    has only clients, an external one only staff, the own one both"""
+    if kind == Kind.CLIENT and not is_client:
+        return _("A client organization has only clients.")
+    if kind == Kind.EXTERNAL and is_client:
+        return _("An external organization has only staff.")
+    return None
 
 
-def external_organizations():
-    """The organizations ``is_external_organization()`` is true for"""
-    return Organization.objects.filter(is_own=False, pk__in=_staff_organizations())
+def kind_for(is_client):
+    """The kind of a new organization created for a client (or staff): the
+    one they fit into"""
+    return Kind.CLIENT if is_client else Kind.EXTERNAL
 
 
-def _staff_organizations():
-    from biwak.accounts.models import User
+def misfit_message(org, *, is_client, name):
+    """What refuses putting ``name`` (a client or staff) into ``org``, or
+    None where they fit"""
+    if org is None or org.fits(is_client=is_client):
+        return None
+    if is_client:
+        return _(
+            "%(name)s is a client and %(organization)s an external"
+            " organization, which has only staff."
+        ) % {"name": name, "organization": org}
+    return _(
+        "%(name)s is staff and %(organization)s a client organization, which"
+        " has only clients."
+    ) % {"name": name, "organization": org}
 
-    return User.objects.filter(is_client=False, organization__isnull=False).values(
-        "organization"
-    )
 
-
-def note_externals(organizations):
-    """``is_external_organization()`` for these at once, one query"""
-    organizations = [org for org in organizations if org is not None]
-    externals = set(
-        external_organizations()
-        .filter(pk__in={org.pk for org in organizations})
-        .values_list("pk", flat=True)
-    )
-    for org in organizations:
-        org._is_external = org.pk in externals
+def check_fits(org, *, is_client, name):
+    """``ValidationError`` unless a client (or staff) fits into ``org``"""
+    if message := misfit_message(org, is_client=is_client, name=name):
+        raise ValidationError(message)
 
 
 def can_touch(user, *organizations, person=None):
     """Whether the person may change who belongs to these organizations
-    (and move ``person``): admins any; other staff only client
-    organizations and only clients, not the own organization, external
-    organizations or staff (decided 2026-11-21: admins manage the internal
-    team and externals, staff the clients)"""
+    (and move ``person``): admins any; other staff only clients and not
+    in or out of the own organization or an external one, whose people are
+    staff (decided 2026-11-21: admins manage the internal team and
+    externals, staff the clients)"""
     if not can_manage(user):
         return False
     if user.is_admin:
@@ -159,8 +172,7 @@ def can_touch(user, *organizations, person=None):
     if person is not None and not person.is_client:
         return False
     return not any(
-        org is not None and (org.is_own or is_external_organization(org))
-        for org in organizations
+        org is not None and (org.is_own or org.is_external) for org in organizations
     )
 
 
@@ -290,22 +302,28 @@ class Newcomers:
         )
 
 
-def _why_not_move(actor, user, org):
+def _why_not_move(actor, user, org, kind):
     """Why ``actor`` can't move ``user`` (without an organization) into
-    ``org`` (None: a new one), or None: what ``set_organization()`` checks"""
-    if not can_touch(actor, org, person=user):
+    ``org`` (None: a new one) of ``kind``, or None: what
+    ``set_organization()`` checks"""
+    if reason := fit_reason(kind, is_client=user.is_client):
+        # People who left too (decided 2026-11-28)
+        return reason
+    if not can_touch(actor, Organization(kind=kind), person=user):
         return str(TOUCH_MESSAGE)
-    if user.is_admin and not (org is not None and org.is_own):
+    if user.is_admin and kind != Kind.OWN:
         return _("Admins are always in your own organization.")
     return None
 
 
-def newcomers(domains, *, actor, org=None):
+def newcomers(domains, *, actor, org=None, kind=None):
     """The people without an organization (inactive people and people who
     left too) with an address at one of ``domains``, the domains ``org``
-    (None: a new organization) gets; by name"""
+    (None: a new organization) gets, of ``kind`` (``org``'s if not given);
+    by name"""
     from biwak.accounts.models import User
 
+    kind = kind or (org.kind if org is not None else Kind.CLIENT)
     result = Newcomers(list(domains))
     if not result.domains:
         return result
@@ -315,7 +333,7 @@ def newcomers(domains, *, actor, org=None):
     for user in User.objects.filter(at, organization__isnull=True).order_by(
         Lower("full_name"), "email"
     ):
-        if reason := _why_not_move(actor, user, org):
+        if reason := _why_not_move(actor, user, org, kind):
             result.refused.append((user, reason))
         else:
             result.movable.append(user)
@@ -333,6 +351,8 @@ def _move_newcomers(org, domains, move, *, actor):
     refused = {user.pk: reason for user, reason in found.refused}
     for user in move:
         if user.pk in refused:
+            if fit_reason(org.kind, is_client=user.is_client):
+                raise ValidationError(refused[user.pk])
             raise PermissionError(refused[user.pk])
         if user.pk not in movable:
             raise ValidationError(
@@ -346,12 +366,56 @@ def _move_newcomers(org, domains, move, *, actor):
         set_organization(user, org, actor=actor)
 
 
+def clean_kind(kind):
+    """A client or an external organization; the own one is marked
+    (``mark_own()``)"""
+    if kind not in {Kind.CLIENT, Kind.EXTERNAL}:
+        raise ValidationError(_("Choose a client or an external organization."))
+    return Kind(kind)
+
+
+def misfits(org, kind):
+    """The people of ``org`` who wouldn't fit into it as of ``kind``"""
+    if kind == Kind.CLIENT:
+        return list(org.people.filter(is_client=False).order_by(Lower("full_name")))
+    if kind == Kind.EXTERNAL:
+        return list(org.people.filter(is_client=True).order_by(Lower("full_name")))
+    return []
+
+
+def check_kind(org, kind):
+    """``ValidationError`` naming the people of ``org`` who don't fit
+    ``kind`` (decided 2026-11-28 by the user)"""
+    if people := misfits(org, kind):
+        names = get_text_list([str(user) for user in people], _("and"))
+        if kind == Kind.CLIENT:
+            message = ngettext(
+                "%(names)s is staff, and a client organization has only"
+                " clients: move them first.",
+                "%(names)s are staff, and a client organization has only"
+                " clients: move them first.",
+                len(people),
+            )
+        else:
+            message = ngettext(
+                "%(names)s is a client, and an external organization has only"
+                " staff: move them first.",
+                "%(names)s are clients, and an external organization has only"
+                " staff: move them first.",
+                len(people),
+            )
+        raise ValidationError(message % {"names": names})
+
+
 @transaction.atomic
-def create_organization(*, name, domains=(), actor, move=()):
-    """A new organization; ``move`` are people without an organization at
-    its domains who move into it (``newcomers()``)"""
+def create_organization(*, name, domains=(), kind=Kind.CLIENT, actor, move=()):
+    """A new client or external organization (staff and admins, decided
+    2026-11-28); ``move`` are people without an organization at its domains
+    who move into it (``newcomers()``)"""
     _check_manage(actor)
-    org = Organization(name=clean_name(name), domains=clean_domains(domains))
+    org = Organization(
+        name=clean_name(name), domains=clean_domains(domains), kind=clean_kind(kind)
+    )
     org.save()
     _move_newcomers(org, org.domains, move, actor=actor)
     return org
@@ -360,20 +424,15 @@ def create_organization(*, name, domains=(), actor, move=()):
 def can_change_domains(user, org):
     """The domains of an organization with single sign-on decide whose
     sign-ins count (Google's Workspace domains, the addresses Microsoft's
-    tenant speaks for, specs/sso.md), those of an external organization who
-    is suggested for it (decided 2026-11-21), so only admins change them"""
-    return can_manage(user) and (
-        user.is_admin or not (org.sso or is_external_organization(org))
-    )
+    tenant speaks for, specs/sso.md), so only admins change them. Those of
+    an external organization no longer make anybody an external (only
+    staff fit into it, decided 2026-11-28), so they're staff's too."""
+    return can_manage(user) and (user.is_admin or not org.sso)
 
 
 def _check_domains(actor, org, domains):
-    """Admins only for organizations with single sign-on and external
-    organizations, and never none with single sign-on"""
-    if not can_change_domains(actor, org) and not org.sso:
-        raise PermissionError(
-            _("Only admins change the domains of an external organization.")
-        )
+    """Admins only for organizations with single sign-on, and never none
+    with single sign-on"""
     if not can_change_domains(actor, org):
         raise PermissionError(
             _(
@@ -393,8 +452,9 @@ def _check_domains(actor, org, domains):
 
 
 @transaction.atomic
-def update_organization(org, *, actor, name=None, domains=None, move=()):
-    """Renames (once, for everybody) and replaces the domains, what's given;
+def update_organization(org, *, actor, name=None, domains=None, kind=None, move=()):
+    """Renames (once, for everybody), changes the kind (client or external,
+    only while everybody in it fits) and replaces the domains, what's given;
     ``move`` are people without an organization at its domains who move
     into it (``newcomers()``; at any of them, also those it had: decided
     2026-11-28 by the user)"""
@@ -403,6 +463,15 @@ def update_organization(org, *, actor, name=None, domains=None, move=()):
     if name is not None and normalize_name(name) != org.name:
         org.name = clean_name(name, instance=org)
         fields.append("name")
+    if kind is not None and kind != org.kind:
+        if org.is_own:
+            raise ValidationError(
+                _("There is always your own organization: mark another one instead.")
+            )
+        kind = clean_kind(kind)
+        check_kind(org, kind)
+        org.kind = kind
+        fields.append("kind")
     if domains is not None:
         cleaned = clean_domains(domains, instance=org)
         if cleaned != org.domains:
@@ -492,6 +561,22 @@ def merge(source, target, *, actor, confirmed=False):
             )
             % {"organization": target}
         )
+    if source.kind != target.kind and not target.is_own:
+        # Who fits into either (decided 2026-11-28 by the user); everybody
+        # fits into the own one
+        raise ValidationError(
+            _(
+                "%(source)s is a client organization and %(target)s an external"
+                " one: only organizations of the same kind are merged."
+            )
+            % {"source": source, "target": target}
+            if source.kind == Kind.CLIENT
+            else _(
+                "%(source)s is an external organization and %(target)s a client"
+                " one: only organizations of the same kind are merged."
+            )
+            % {"source": source, "target": target}
+        )
     _no_admin_externals(_admins_in(source), own_after=target.is_own)
     # The domains move with the people: between the same sign-in settings
     # they counted the same way already, stricter merges are admins' anyway
@@ -516,6 +601,7 @@ def merge(source, target, *, actor, confirmed=False):
         if not confirmed:
             raise ValidationError(merge_warning(source, target), code="confirm")
     moved = list(source.people.values_list("pk", flat=True))
+    seen = sight(moved)
     source.people.update(organization=target)
     domains = [d for d in source.domains if d not in target.domains]
     if domains:
@@ -523,7 +609,7 @@ def merge(source, target, *, actor, confirmed=False):
         target.save(update_fields=["domains"])
     _relink_imported(source, target)
     source.delete()
-    access_changed(moved)
+    access_changed(moved, seen=seen)
     if target.requires_sso:
         from biwak.accounts import sso
 
@@ -533,8 +619,9 @@ def merge(source, target, *, actor, confirmed=False):
 
 @transaction.atomic
 def delete_organization(org, *, actor):
-    """Only organizations nobody belongs to, never the own organization"""
-    _check_touch(actor, org)
+    """Only organizations nobody belongs to, never the own organization; an
+    external one by staff too (nobody moves, decided 2026-11-28)"""
+    _check_manage(actor)
     if org.is_own:
         raise ValidationError(
             _("Your own organization always exists: rename it instead.")
@@ -553,6 +640,7 @@ def set_organization(user, org, *, actor):
     if user.organization_id == (org.pk if org else None):
         return user
     current = user.organization if user.organization_id else None
+    check_fits(org, is_client=user.is_client, name=user)
     _check_touch(actor, current, org, person=user)
     if current is not None and current.requires_sso and not actor.is_admin:
         # It would loosen how they sign in (decided 2026-11-21)
@@ -567,9 +655,10 @@ def set_organization(user, org, *, actor):
         # Without an organization, staff are the own organization
         _no_admin_externals([user], own_after=org is not None and org.is_own)
     was_own_staff = user.sees_all_access
+    seen = sight([user.pk])
     user.organization = org
     user.save(update_fields=["organization"])
-    access_changed([user.pk])
+    access_changed([user.pk], seen=seen)
     if was_own_staff and not user.sees_all_access:
         left_own_staff(user, actor=actor)
     return user
@@ -587,16 +676,29 @@ def mark_own(org, *, actor):
         )
     if org.is_own:
         return org
-    for old in Organization.objects.filter(is_own=True):
-        _no_admin_externals(_admins_in(old), own_after=False)
     unmarked = list(
-        Organization.objects.filter(is_own=True).values_list("people", flat=True)
+        Organization.objects.filter(kind=Kind.OWN).values_list("people", flat=True)
     )
-    Organization.objects.filter(is_own=True).update(is_own=False)
-    org.is_own = True
-    org.save(update_fields=["is_own"])
-    access_changed(unmarked)
+    seen = sight(unmarked)
+    for old in Organization.objects.filter(kind=Kind.OWN):
+        old.kind = unmarked_kind(old)
+        old.save(update_fields=["kind"])
+    org.kind = Kind.OWN
+    org.save(update_fields=["kind"])
+    access_changed(unmarked, seen=seen)
     return org
+
+
+def unmarked_kind(old):
+    """The kind the own organization ``old`` gets when another one is
+    marked: external with staff (they become externals), else client;
+    ``ValidationError`` with admins (always own staff) or with staff and
+    clients, which would fit into neither"""
+    _no_admin_externals(_admins_in(old), own_after=False)
+    if not old.people.filter(is_client=False).exists():
+        return Kind.CLIENT
+    check_kind(old, Kind.EXTERNAL)
+    return Kind.EXTERNAL
 
 
 def can_change_signin(user):

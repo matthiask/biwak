@@ -37,7 +37,8 @@ through every entry point (`AGENTS.md`).
 - **Staff** with access to a project see everything in it.
 - **Externals see only their projects** (decided 2026-11-21,
   `organizations.md`): staff whose organization isn't the own one
-  (freelancers, other agencies) and staff without an organization
+  (freelancers, other agencies: external organizations, a stored kind
+  since 2026-11-28) and staff without an organization
   (individuals) see only the projects they're members of; all-access
   projects open only to the own organization's staff. The own
   organization always exists and admins are always in it
@@ -57,7 +58,13 @@ through every entry point (`AGENTS.md`).
     person filter (and a person's entries on their page) and the
     palette's people by the projects shared as members, as for
     own staff (`people_visible_to()`). Inactive own staff count as the
-    project's people (names in histories); the old title of a list moved
+    project's people (names in histories). **Who acted is always
+    named** (decided 2026-11-28 by the user, verification round 3): the
+    history, like the feed and the timeline, names who made a change
+    also to externals who may not otherwise know them (acting counts,
+    like clients seeing who completed a to-do); only the people a change
+    is about (assignees, people asked) read "someone" when unknown. The
+    old title of a list moved
     out of sight shows in the feed only to own staff. Errors naming
     people by ID say nothing about who exists.
   - Externals don't create projects, add or invite people or manage
@@ -198,12 +205,24 @@ through every entry point (`AGENTS.md`).
     to-do trashed from an internal list shown since came back with its
     comments without a word): `visibility.shown_by_restoring()` counts
     the item and what comes back with it (not drafts) and their comments
-    when it's visible now and its `trashed` event wasn't (none counts as
-    internal), `restored_note()` says it in the moves' sentence. The
+    when it comes back visible to clients who didn't see it when it was
+    trashed (decided 2026-11-28 by the user, verification round 3: a
+    to-do trashed while visible came back without a word after its list
+    moved to another project): none did when its `trashed` event was
+    internal (none counts as internal), else the clients of the project
+    it was in then (`visibility.clients_then()`: the first `moved` event
+    after trashing, of it or what it's in, names that project; its
+    members now, as `new_clients()`). The question counts the new
+    clients. `restored_note()` says it in the moves' sentence. The
     trash page's "Restore…" opens the question (a modal, also a page;
     a post without `show_to_clients` asks too, `RestoreForm`); the
     API's `items/<id>/restore/` answers 400 with the sentence unless
     `{"show_to_clients": true}`. The CLI has no restore command.
+    Answering a check-in occurrence whose answer is in the trash
+    restores it and asks the same way (decided 2026-11-28 by the user,
+    verification round 3, `checkins.md`): the form, the API's
+    `show_to_clients`, the CLI's `--show-to-clients`; a reply by mail
+    is refused.
   Visible to-dos into an internal list say what they hide
   (`hidden_note()`, `biwak/items/views.py`) and ask again, in the
   selection's "Move…" and "Move to…" of one to-do (consistent,
@@ -261,7 +280,15 @@ its `visible` options): creating lists, folders, messages (staff),
 docs, files, check-ins and project links answers 400
 (`api_conventions.refuse_client_switch()`), so the CLI's `--visible`
 and `--clients` say so too; its visibility switch
-(`items/{id}/visibility/`) stays, like "Show to clients…". Editing a
+(`items/{id}/visibility/`) stays, like "Show to clients…" (`biwak
+items show-to-clients ITEM`, `hide-from-clients`). Showing an internal
+item through it asks first, like the page saying what clients will see
+(decided 2026-11-28 by the user, verification round 3; before, the
+command was the answer, as `--visible` is when creating): without
+`show_to_clients: true` it's a 400 with the page's sentence
+(`show_texts()`, `visibility.affected()`) and `send`, the CLI's
+`--show-to-clients` as the moves'; showing what clients see already
+and hiding don't ask, as on the page. Editing a
 link keeps its switch, as on the page. Copying a list into a project
 without clients makes an internal copy (the page, whose form offers
 the switch before the project is chosen) or is refused (the API),

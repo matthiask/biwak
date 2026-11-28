@@ -332,6 +332,35 @@ class PageTest(ByDueTestCase):
                     self.client.get("/todos/?assignee=anybody"), "Old"
                 )
 
+    def test_assigned_to_in_an_archived_project_or_a_template(self):
+        """ "Assigned to" on a project's "All to-dos" offers the people
+        assigned to its to-dos, also in an archived project or a template
+        (decided 2026-11-28 by the user, verification round 3)"""
+        self.todo("Old", todolist=self.other_list, assignees=[self.ada])
+        self.client.force_login(self.ada)
+        for change in [{"archived_at": dt.datetime.now(dt.UTC)}, {"is_template": True}]:
+            with self.subTest(change=change):
+                type(self.other).objects.filter(pk=self.other.pk).update(
+                    **{"archived_at": None, "is_template": False} | change
+                )
+                response = self.client.get(
+                    f"/projects/{self.other.pk}/todos/?assignee={self.ada.pk}"
+                )
+                self.assertEqual(response.context["form"].errors, {})
+                self.assertContains(response, "Old")
+
+    def test_assigned_to_in_a_project_offers_its_assignees(self):
+        self.todo("Mine", assignees=[self.ada])
+        self.client.force_login(self.ada)
+        response = self.client.get(f"/projects/{self.project.pk}/todos/")
+        people = [
+            key
+            for key, _label in response.context["form"].fields["assignee"].choices
+            if key.isdigit()
+        ]
+        # Bob is a member, but has no to-dos here
+        self.assertEqual(people, [str(self.ada.pk)])
+
     def test_completing_from_the_list(self):
         item = self.todo("Do it", "2026-11-18")
         self.client.force_login(self.ada)

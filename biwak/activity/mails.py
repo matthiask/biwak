@@ -401,11 +401,24 @@ def _cancelled(notifications, others):
     """The events not to tell of the unread ones: completing and reopening
     which cancel out, and moves back to where the to-do was
     (``timeline.moved_back()``, decided 2026-11-26), also a move into a
-    list and back told to the watchers of each list (``_move_partners()``)"""
-    from biwak.activity.timeline import cancelled, moved_back
+    list and back told to the watchers of each list (``_move_partners()``),
+    whoever made them, within ``timeline.MERGE_WINDOW`` of each other
+    (decided 2026-11-28 by the user, verification round 3)"""
+    from biwak.activity.timeline import MERGE_WINDOW, cancelled, moved_back
 
     events = [n.event for n in [*notifications, *others] if n.read_at is None]
-    return cancelled(events) | moved_back([*events, *_move_partners(events)])
+    moves = [*events, *_move_partners(events)]
+    return (
+        cancelled(events)
+        | moved_back(moves)
+        | moved_back(
+            moves,
+            anybody=True,
+            together=lambda older, newer: (
+                newer.created_at - older.created_at <= MERGE_WINDOW
+            ),
+        )
+    )
 
 
 def _deliverable(notifications, user, *, others=()):

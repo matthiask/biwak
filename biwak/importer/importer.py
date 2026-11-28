@@ -22,7 +22,7 @@ from django.conf import settings
 from django.contrib.contenttypes.models import ContentType
 from django.core.files.base import ContentFile
 from django.db import DatabaseError, transaction
-from django.db.models import Max
+from django.db.models import Max, Q
 from django.utils import timezone, translation
 
 from biwak import schedules
@@ -31,7 +31,7 @@ from biwak.accounts.languages import language_for
 from biwak.accounts.models import User
 from biwak.activity import mentions
 from biwak.activity.models import Action, Event, Subscription
-from biwak.activity.notify import who_can_see
+from biwak.activity.notify import people_who_see, who_can_see
 from biwak.activity.operations import importing, subscribe
 from biwak.bookmarks import operations as bookmark_ops
 from biwak.checkins import operations as checkin_ops
@@ -57,7 +57,7 @@ from biwak.items.models import (
     TodoList,
 )
 from biwak.organizations import activation, operations as org_ops
-from biwak.organizations.models import Organization, normalize_name
+from biwak.organizations.models import Kind as OrgKind, Organization, normalize_name
 from biwak.projects import operations as project_ops
 from biwak.projects.models import Project
 
@@ -593,19 +593,26 @@ class Importer(Resolver):
         return found
 
     def _in_trash(self, obj):
-        """Something new inside a list or folder in Biwak's trash is in the
-        trash too (the operations don't refuse it while importing), with the
-        container's ``trashed_at``: it comes back with it and goes with it
-        (decided 2026-11-28 by the user, verification round 2: it was
-        created active inside it)"""
+        """Something new inside a list or folder in Biwak's trash, or moved
+        there in Basecamp, is in the trash too (the operations don't refuse
+        it while importing), with the container's ``trashed_at``: it comes
+        back with it and goes with it (decided 2026-11-28 by the user,
+        verification round 2: it was created active inside it; round 3:
+        moved there it stayed active). What it contains goes with it, as
+        with ``trash()``; one trashed on its own stays as it was."""
         if not isinstance(obj, Item) or obj.parent_id is None:
             return
         parent = Item.objects.get(pk=obj.parent_id)
-        if parent.status == Status.TRASHED:
-            obj.status, obj.trashed_at = Status.TRASHED, parent.trashed_at
-            Item.objects.filter(pk=obj.pk).update(
-                status=obj.status, trashed_at=obj.trashed_at
-            )
+        if parent.status != Status.TRASHED or obj.status == Status.TRASHED:
+            return
+        obj.status, obj.trashed_at = Status.TRASHED, parent.trashed_at
+        Item.objects.filter(pk=obj.pk).update(
+            status=obj.status, trashed_at=obj.trashed_at
+        )
+        Item.objects.filter(
+            pk__in=list(Item.objects.descendants(obj).values_list("pk", flat=True)),
+            status=Status.ACTIVE,
+        ).update(status=Status.TRASHED, trashed_at=obj.trashed_at)
 
     def _unchanged(self, mapped, rec):
         """Whether the recording is as when it was last read completely"""
@@ -667,10 +674,24 @@ class Importer(Resolver):
             self._settle(bc_type, rec)
         return done
 
-    def _skip(self, rec):
-        """``--since``: what wasn't changed since isn't looked at again"""
+    def _skip(self, rec, bc_type=None):
+        """``--since``: what wasn't changed since isn't looked at again.
+        Not what the import trashed (``bc_type``: its mapping's
+        ``trashed_at``): restoring in Basecamp may keep ``updated_at``
+        (found 2026-11-28 in verification round 3: it stayed in the trash
+        and was purged)."""
         updated = parse_time(rec.get("updated_at"))
-        return bool(self.since and updated and updated < self.since)
+        if not (self.since and updated and updated < self.since):
+            return False
+        if bc_type is None:
+            return True
+        key = (bc_type, rec["id"])
+        if key not in self._mappings:
+            self._mappings[key] = ImportedObject.objects.filter(
+                basecamp_type=bc_type, basecamp_id=rec["id"]
+            ).first()
+        mapped = self._mappings[key]
+        return mapped is None or mapped.trashed_at is None
 
     # People ------------------------------------------------------------------
 
@@ -724,22 +745,39 @@ class Importer(Resolver):
         # Without a company (people removed from Basecamp have none) the
         # address's domain decides, as for invitations (decided 2026-11-23)
         by_domain = (
-            self._organization_by_domain(email)
+            self._organization_by_domain(email, client=client)
             if (client or external) and not company
             else None
         )
         if by_domain is not None and by_domain.is_own and external:
             kind = "staff"
+        # The company's organization, if it exists: only of the kind they
+        # fit into (decided 2026-11-28), else none
+        fits = True
+        if company and (client or external):
+            existing = self._existing_organization(person.get("company") or {})
+            if existing is not None and not existing.fits(is_client=client):
+                fits = False
+                self.problem(
+                    f"{name} <{email}> is {'a client' if client else 'external'}"
+                    f" and {existing.name} {'an external' if client else 'a client'}"
+                    " organization: imported without an organization"
+                )
         label = f"{name} <{email}> ({kind}{', active' if active else ''}"
-        label += f"{', ' + company if company else ''}"
+        label += f"{', ' + company if company and fits else ''}"
         label += f"{', ' + by_domain.name + ' by the address' if by_domain else ''})"
         self.report.people.append(label)
         if self.dry:
             return None
         if by_domain is not None:
             organization = by_domain
+        elif (client or external) and fits:
+            organization = self._organization(
+                person.get("company") or {},
+                kind=OrgKind.CLIENT if client else OrgKind.EXTERNAL,
+            )
         elif client or external:
-            organization = self._organization(person.get("company") or {})
+            organization = None
         else:
             organization = Organization.objects.own()
         user = User.objects.create_user(
@@ -926,14 +964,28 @@ class Importer(Resolver):
             rec["avatar_url"], accept="image/png, image/webp", cache=False
         )
 
-    def _organization(self, company):
+    def _existing_organization(self, company):
+        """The organization Basecamp's company was imported as before, else
+        the one of its name, or None; never the own organization (see
+        ``_organization()``)"""
+        cid = company.get("id")
+        name = normalize_name(company.get("name") or "")
+        if cid is not None and cid in self._own_companies():
+            return None
+        found = self._find(COMPANY, cid) if cid is not None else None
+        if found is None and name:
+            found = Organization.objects.named(name)
+        return None if found is None or found.is_own else found
+
+    def _organization(self, company, *, kind):
         """Basecamp's company as an organization: the one it was imported as
         before (merges move that, ``organizations.operations.merge()``), else
         by name (ignoring case and spaces, like the migration from texts),
-        else a new one. Never the own organization, which only admins give
-        people: the account's own company (its employees', whatever either
-        is called, decided 2026-11-22) and a company named like the own
-        organization give none."""
+        else a new one of ``kind``: client for clients, external for
+        collaborators (decided 2026-11-28). Never the own organization,
+        which only admins give people: the account's own company (its
+        employees', whatever either is called, decided 2026-11-22) and a
+        company named like the own organization give none."""
         cid = company.get("id")
         name = normalize_name(company.get("name") or "")
         if cid is not None and cid in self._own_companies():
@@ -942,20 +994,22 @@ class Importer(Resolver):
         if found is None and name:
             found = Organization.objects.named(name)
             if found is None:
-                found = Organization.objects.create(name=name)
+                found = Organization.objects.create(name=name, kind=kind)
         if found is None or found.is_own:
             return None
         if cid is not None:
             self._remember(COMPANY, cid, found)
         return found
 
-    def _organization_by_domain(self, email):
+    def _organization_by_domain(self, email, *, client):
         """The organization whose domains include the address's (free-mail
-        domains never match), if the importing person may put people there
-        (``org_ops.can_touch()``, as invitations: the own and external
-        organizations only for admins)"""
+        domains never match), if a client (or staff) fits into it and the
+        importing person may put people there (``org_ops.can_touch()``, as
+        invitations: the own and external organizations only for admins)"""
         org = org_ops.for_new_person(email)
-        if org is not None and not org_ops.can_touch(self.actor, org):
+        if org is not None and (
+            not org.fits(is_client=client) or not org_ops.can_touch(self.actor, org)
+        ):
             return None
         return org
 
@@ -1266,16 +1320,13 @@ class Importer(Resolver):
                 Project.objects.filter(pk=template.pk).update(created_at=created_at)
             return template
 
+        fields = {"name": rec["name"], "description": rec.get("description") or ""}
+
         def update(template):
-            with self._changing(rec, template, [Action.EDITED_PROJECT]):
-                project_ops.update_project(
-                    template,
-                    actor=None,
-                    name=rec["name"],
-                    description=rec.get("description") or "",
-                )
+            self._project_fields(TEMPLATE, rec, template, fields)
 
         template = self._upsert(TEMPLATE, rec, create=create, update=update)
+        self._note_fields(TEMPLATE, rec, fields)
         if (TEMPLATE, rec["id"]) in self._created:
             # Only at the first import, like projects (decided 2026-11-28)
             self._archived(template, rec)
@@ -1384,23 +1435,51 @@ class Importer(Resolver):
             )
             return project
 
+        fields = {
+            "name": rec["name"],
+            "description": rec.get("description") or "",
+            "is_all_access": bool(rec.get("all_access", True)),
+        }
+
         def update(project):
-            with self._changing(rec, project, [Action.EDITED_PROJECT]):
-                project_ops.update_project(
-                    project,
-                    actor=None,
-                    name=rec["name"],
-                    description=rec.get("description") or "",
-                    is_all_access=bool(rec.get("all_access", True)),
-                )
+            self._project_fields(PROJECT, rec, project, fields)
 
         project = self._upsert(PROJECT, rec, create=create, update=update)
+        self._note_fields(PROJECT, rec, fields)
         if (PROJECT, rec["id"]) in self._created:
             # Archived only at the first import, both ways (decided
             # 2026-11-28): after ``--archive`` Basecamp says so of the
             # project people work in, and archiving in Biwak sticks
             self._archived(project, rec)
         return project
+
+    def _project_fields(self, bc_type, rec, project, fields):
+        """A project's (or template's) fields Basecamp changed since the last
+        run, compared with what it had then (noted on the mapping,
+        ``done["fields"]``), so Biwak's changes of the others stay (decided
+        2026-11-28 by the user, verification round 3: a change of the
+        project in Basecamp undid every field changed in Biwak). Projects
+        imported before this was noted get all of them once."""
+        _mapped, done = self._done(bc_type, rec["id"])
+        seen = done.get("fields")
+        changed = {
+            name: value
+            for name, value in fields.items()
+            if seen is None or name not in seen or seen[name] != value
+        }
+        if changed:
+            with self._changing(rec, project, [Action.EDITED_PROJECT]):
+                project_ops.update_project(project, actor=None, **changed)
+
+    def _note_fields(self, bc_type, rec, fields):
+        """What Basecamp had of the project's fields, for the next run's
+        ``_project_fields()``"""
+        if self.dry:
+            return
+        mapped, done = self._done(bc_type, rec["id"])
+        if mapped is not None and done.get("fields") != fields:
+            mapped.done = done | {"fields": fields}
+            mapped.save(update_fields=["done"])
 
     def _archived(self, project, rec):
         """A new project or template archived as in Basecamp, by nobody at
@@ -1715,6 +1794,10 @@ class Importer(Resolver):
                 )
                 with importing(at=when):
                     created = ops.add_comment(item, author=author, content=content)
+                if not self._who_sees(item).filter(pk=author.pk).exists():
+                    # Commenting subscribes the author, who may have lost
+                    # access in Biwak since
+                    Subscription.objects.filter(item=item, user=author).delete()
                 Comment.objects.filter(pk=created.pk).update(
                     created_at=when,
                     updated_at=parse_time(comment.get("updated_at")) or when,
@@ -1737,15 +1820,19 @@ class Importer(Resolver):
         except api.NotFound:
             return
         users = [self._user(p) for p in data.get("subscribers", [])]
-        users = [
-            u
-            for u in users
-            if u and (not u.is_client or Item.objects.get(pk=item.pk).is_client_visible)
-        ]
+        users = list(self._who_sees(item).filter(pk__in=[u.pk for u in users if u]))
         if new:
             Subscription.objects.filter(item=item).exclude(user__in=users).delete()
         for user in users:
             subscribe(user, item, added_by=self.actor, explicit=new)
+
+    def _who_sees(self, item):
+        """Who sees the item, inactive people too (most imported people
+        are, waiting to be activated), as if they were active: only they
+        are subscribed (found 2026-11-28 in verification round 3: later
+        runs subscribed members removed in Biwak again)"""
+        item = Item.objects.get(pk=item.pk)
+        return people_who_see(item.project, item.is_client_visible, active=False)
 
     def _sync_assignees(self, item, people, actor):
         wanted = [u for u in (self._user(p) for p in people) if u]
@@ -1866,7 +1953,7 @@ class Importer(Resolver):
             self._todo(rec, item, group, parent_visible, project, "Todo")
 
     def _todo(self, rec, item, group, parent_visible, project, bc_type):
-        if self._skip(rec):
+        if self._skip(rec, bc_type):
             return
         creator = self._user(rec.get("creator"))
         if not self._inherits(rec, parent_visible, "to-do"):
@@ -1960,8 +2047,12 @@ class Importer(Resolver):
             return
         group_id = Todo.objects.get(item=todo).group_id
         if (todo.parent_id, group_id) != (todolist.pk, group.pk if group else None):
+            was_in = self._trashed_at(todo.parent_id)
             with self._changing(rec, todo, [Action.MOVED]):
                 ops.move_todo(todo, todolist=todolist, group=group, actor=None)
+            todo.refresh_from_db()
+            self._out_of_trash(todo, was_in, rec)
+            self._in_trash(todo)
 
     def _move_item(self, bc_type, item, parent, rec, project):
         """A folder, doc or file moved in Basecamp to another folder (decided
@@ -1973,8 +2064,49 @@ class Importer(Resolver):
         if (bc_type, rec["id"]) not in self._created and item.parent_id != (
             parent.pk if parent else None
         ):
+            was_in = self._trashed_at(item.parent_id)
             with self._changing(rec, item, [Action.MOVED]):
                 ops.move_item(item, parent=parent, actor=None)
+            item.refresh_from_db()
+            self._out_of_trash(item, was_in, rec)
+            self._in_trash(item)
+
+    def _trashed_at(self, pk):
+        """The ``trashed_at`` of a container (``None`` for none)"""
+        if pk is None:
+            return None
+        return Item.objects.filter(pk=pk).values_list("trashed_at", flat=True).first()
+
+    def _out_of_trash(self, item, was_in, rec):
+        """Moved in Basecamp out of a list or folder in Biwak's trash
+        (``was_in``: its ``trashed_at``), with which it was trashed: into
+        an active one it is restored, as Basecamp's later change, by
+        nobody (decided 2026-11-28 by the user, verification round 3: it
+        stayed in the trash and was purged with the old container); into
+        another one in the trash it takes that one's ``trashed_at``, as new
+        ones do (``_in_trash()``), so it comes back with it.
+        One trashed on its own (a ``trashed_at`` of its own) stays as it
+        was."""
+        if item.status != Status.TRASHED or was_in is None:
+            return
+        if item.trashed_at != was_in:
+            return
+        parent = item.parent
+        if parent is not None and parent.status == Status.TRASHED:
+            Item.objects.filter(
+                Q(pk=item.pk)
+                | Q(
+                    pk__in=list(
+                        Item.objects.descendants(item).values_list("pk", flat=True)
+                    )
+                ),
+                trashed_at=was_in,
+            ).update(trashed_at=parent.trashed_at)
+            item.trashed_at = parent.trashed_at
+            return
+        with self._changing(rec, item, [Action.TRASHED]):
+            ops.restore(item, actor=None)
+        item.refresh_from_db()
 
     def _repeat(self, rec, title):
         """Basecamp's schedule (``repetition_schedule``), which only the
@@ -2154,7 +2286,7 @@ class Importer(Resolver):
             self._message(rec, project)
 
     def _message(self, rec, project):
-        if self._skip(rec):
+        if self._skip(rec, "Message"):
             return
         creator = self._user(rec.get("creator"))
         visible = bool(rec.get("visible_to_clients"))
@@ -2349,7 +2481,7 @@ class Importer(Resolver):
         )
 
     def _document(self, rec, project, parent, parent_visible, nested, internal):
-        if self._skip(rec):
+        if self._skip(rec, "Document"):
             return
         parent, visible = self._place(
             rec, "doc", parent, parent_visible, nested, internal
@@ -2404,7 +2536,7 @@ class Importer(Resolver):
         self._follow("Document", rec, item)
 
     def _upload(self, rec, project, parent, parent_visible, nested, internal):
-        if self._skip(rec):
+        if self._skip(rec, "Upload"):
             return
         name = rec.get("filename") or rec["title"]
         folder = (rec.get("parent") or {}).get("title")
@@ -2527,7 +2659,7 @@ class Importer(Resolver):
         asked = []
         read = []
         for answer in answers:
-            if self._skip(answer):
+            if self._skip(answer, "Question::Answer"):
                 continue
             mapped, _found = self._mapping("Question::Answer", answer["id"])
             new = mapped is None or mapped.basecamp_updated_at is None
