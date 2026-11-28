@@ -158,10 +158,10 @@ def _show(rows, viewer, item):
     """The function turning a raw value of a kind into text"""
     from biwak import schedules
 
-    items = {
-        i.pk: i.title
-        for i in Item.objects.visible_to(viewer).filter(pk__in=_ids(rows, "parent_id"))
-    }
+    # Lists and folders in the trash too: the history is staff's, and the
+    # trash is theirs (found 2026-11-28, verification: "another list")
+    visible = Item.objects.visible_to(viewer, with_trashed=True)
+    items = {i.pk: i.title for i in visible.filter(pk__in=_ids(rows, "parent_id"))}
     # The groups of lists the viewer sees; of the others (a to-do moved
     # in from a project they can't open) only that they exist (found
     # 2026-11-28, verification round 2: their titles were shown)
@@ -169,9 +169,7 @@ def _show(rows, viewer, item):
         pk: title if seen else gettext("another group")
         for pk, title, seen in Group.objects
         .filter(pk__in=_ids(rows, "group_id"))
-        .annotate(
-            seen=Exists(Item.objects.visible_to(viewer).filter(pk=OuterRef("todolist")))
-        )
+        .annotate(seen=Exists(visible.filter(pk=OuterRef("todolist"))))
         .values_list("pk", "title", "seen")
     }
     projects = dict(

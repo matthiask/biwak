@@ -162,6 +162,23 @@ class HistoryTest(TestCase):
         )
         self.assertEqual((change.old, change.new), ("another list", "Shared"))
 
+    def test_lists_and_groups_in_the_trash(self):
+        """Staff see the trash: a trashed list and its group keep their
+        titles (found 2026-11-28, verification)"""
+        set_user_name(self.ada)
+        ops.move_todo(
+            self.item(), todolist=self.shared, group=self.group, actor=self.ada
+        )
+        ops.move_todo(self.item(), todolist=self.internal, actor=self.ada)
+        ops.trash(Item.objects.get(pk=self.shared.pk), actor=self.ada)
+        shown = {
+            value
+            for c in history.history(self.item(), self.ada)
+            if c.label in {"List", "Group"}
+            for value in (c.old, c.new)
+        }
+        self.assertEqual(shown, {"Internal plans", "Shared", "Later", None})
+
     def test_groups_of_lists_viewers_cant_see(self):
         """A to-do moved in from a project the viewer can't open doesn't
         show that project's columns (verification round 2)"""

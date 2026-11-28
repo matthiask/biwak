@@ -178,7 +178,9 @@ item; every item's page links to it in its "More" menu, for staff
   a visible list shows "Visible to clients: no, yes". Lists the viewer
   can't see read "another list", their groups "another group"
   (verification round 2, 2026-11-28: a to-do moved in from a project the
-  viewer can't open showed that project's column titles).
+  viewer can't open showed that project's column titles). Lists and
+  folders in the trash keep their titles: staff see the trash (fixed
+  2026-11-28, verification).
 - Assignees and people asked whom the viewer may not know (externals:
   `Project.people_known_to()`, `access.md`) or whose account is gone
   read "someone", as in the feed, the timeline and mails (decided
