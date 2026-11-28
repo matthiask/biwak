@@ -104,7 +104,11 @@ sie kennst.
   aus einer Liste oder einem Ordner in Biwaks Papierkorb verschoben hat,
   kommt aus dem Papierkorb zurück, ausser du hast es einzeln in den
   Papierkorb gelegt; was hier
-  gelöscht wurde, wird nicht wieder importiert. Der Verlauf eines
+  gelöscht wurde, wird nicht wieder importiert. Was in einer Liste
+  oder einem Ordner, die Kund:innen sehen, intern war, kommt in eine
+  interne Liste oder einen internen Ordner daneben, „… (internal)“, die
+  mit ihrer Liste oder ihrem Ordner in den Papierkorb kommen und
+  zurück. Der Verlauf eines
   importierten Eintrags beginnt mit seinem Import („Erstellt“ durch den
   Basecamp-Import, zur Zeit des Imports) und den Zuweisungen, die er
   mitbrachte; was der Import gleich danach setzt (die Zeiten aus

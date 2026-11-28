@@ -414,7 +414,16 @@ same way.
   `Kanban::Column::Internal`), not their titles (found 2026-11-28 in
   verification round 1: they kept the old names, a renamed group got a
   second one; twins made before have none and are found by the title
-  once). A folder renamed in Basecamp is renamed too (it wasn't). An internal answer to a visible
+  once). A folder renamed in Basecamp is renamed too (it wasn't).
+  **A twin follows its original into the trash and back** (decided
+  2026-11-28 by the user; found in the verification's risks: trashing a
+  list or folder in Basecamp left its twin, and what was internal,
+  active): `items.operations.trash()` and `restore()` take the items
+  registered in `FOLLOWERS` along, as they take the descendants (the
+  same `trashed_at`, so one trashed on its own stays; an event each, by
+  the same person). The importer registers `importer.models.twins()`
+  (`ImporterConfig.ready()`): the twins in the original's project,
+  found by the mappings. Trashing the twin leaves the original alone. An internal answer to a visible
   question can't move and is skipped and reported. A client's internal
   message stays internal.
 - **People** by address. Those without an account are created (never

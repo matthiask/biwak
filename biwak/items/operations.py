@@ -1465,17 +1465,37 @@ def set_visibility(item, *, visible, actor):
     )
 
 
+# Items which follow another one into the trash and back, as its
+# descendants do though they aren't in it: functions taking an item and
+# returning those (a queryset or list of items). The importer registers
+# the "(internal)" twins of lists and folders (decided 2026-11-28,
+# specs/import-basecamp.md).
+FOLLOWERS = []
+
+
+def _followers(item):
+    return [found for follow in FOLLOWERS for found in follow(item)]
+
+
 @transaction.atomic
 def trash(item, *, actor):
     """Soft and recoverable; active descendants follow, and come back with
     it, those trashed earlier stay trashed. An archived item comes back
-    archived, its public links don't."""
+    archived, its public links don't. Its followers (``FOLLOWERS``) not in
+    the trash yet go with it, with its ``trashed_at``."""
+    _trash(item, actor=actor, at=timezone.now())
+    for follower in _followers(item):
+        if follower.status != Status.TRASHED:
+            _trash(follower, actor=actor, at=item.trashed_at)
+
+
+def _trash(item, *, actor, at):
     # Its public links (and those of what's in it) end for good
     # (specs/public-links.md)
     end_links(item=item)
     item.archived_when_trashed = item.status == Status.ARCHIVED
     item.status = Status.TRASHED
-    item.trashed_at = timezone.now()
+    item.trashed_at = at
     item.save(update_fields=["status", "trashed_at", "archived_when_trashed"])
     Item.objects.filter(
         pk__in=list(Item.objects.descendants(item).values_list("pk", flat=True)),
@@ -1486,10 +1506,21 @@ def trash(item, *, actor):
 
 @transaction.atomic
 def restore(item, *, actor):
+    """Brings back what was trashed with it: its descendants and its
+    followers (``FOLLOWERS``) of the same ``trashed_at``; those trashed on
+    their own stay"""
     if item.status != Status.TRASHED:
         raise ValueError(gettext("The item isn't in the trash."))
     if item.parent_id and item.parent.status == Status.TRASHED:
         raise ValueError(gettext("Restore what it's in first."))
+    trashed_at = item.trashed_at
+    _restore(item, actor=actor)
+    for follower in _followers(item):
+        if follower.status == Status.TRASHED and follower.trashed_at == trashed_at:
+            _restore(follower, actor=actor)
+
+
+def _restore(item, *, actor):
     # A change, for what comes back with it too: a doc whose "Tell people
     # about it?" is unanswered is told an hour after this, not at once
     # (trashing isn't a way around telling)

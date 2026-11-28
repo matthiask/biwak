@@ -3673,6 +3673,105 @@ class InternalRenamedTest(ImportCase):
         self.assertEqual(self.item("Shared").kind, Kind.FOLDER)
 
 
+class InternalTwinTrashTest(ImportCase):
+    """An "(internal)" twin follows its original into the trash and back,
+    trashed in Biwak or in Basecamp (decided 2026-11-28 by the user; found
+    2026-11-28 in the verification's risks: trashing a list or folder in
+    Basecamp left its twin, with what was internal, active)"""
+
+    LATER = "2026-03-01T08:00:00.000Z"
+
+    def setUp(self):
+        super().setUp()
+        self.run_import()
+
+    def trash_in_basecamp(self, listing, index, bc_type):
+        rec = self.client_.data[listing].pop(index)
+        rec |= {"status": "trashed", "updated_at": self.LATER}
+        key = (
+            f"/projects/recordings.json?bucket={support.PROJECT}"
+            f"&status=trashed&type={bc_type}"
+        )
+        self.client_.data.setdefault(key, []).append(rec)
+        return rec
+
+    def assertTrashedWith(self, twin, original):
+        twin.refresh_from_db()
+        original.refresh_from_db()
+        self.assertEqual(
+            (twin.status, twin.trashed_at), (Status.TRASHED, original.trashed_at)
+        )
+
+    def test_a_list_trashed_in_basecamp(self):
+        self.trash_in_basecamp("/todosets/300/todolists.json", 1, "Todolist")
+        self.run_import()
+        plan, twin = self.item("Kitchen plan"), self.item("Kitchen plan (internal)")
+        self.assertTrashedWith(twin, plan)
+        self.assertEqual(self.item("Raise the rate for Cleo").status, Status.TRASHED)
+        event = Event.objects.get(item=twin, action=Action.TRASHED)
+        self.assertEqual(
+            (event.actor, event.created_at, event.data["imported"]),
+            (None, at("2026-03-01T08:00:00+00:00"), "basecamp"),
+        )
+
+    def test_a_folder_trashed_in_basecamp(self):
+        self.trash_in_basecamp("/vaults/400/vaults.json", 2, "Vault")
+        self.run_import()
+        self.assertTrashedWith(self.item("Mixed (internal)"), self.item("Mixed"))
+        self.assertEqual(
+            self.item("Internal in a public folder").status, Status.TRASHED
+        )
+
+    def test_trashed_and_restored_in_biwak(self):
+        for title in ("Kitchen plan", "Mixed"):
+            with self.subTest(title):
+                original = self.item(title)
+                twin = self.item(f"{title} (internal)")
+                ops.trash(original, actor=self.ada)
+                self.assertTrashedWith(twin, original)
+                event = Event.objects.filter(item=twin, action=Action.TRASHED).get()
+                self.assertEqual(event.actor, self.ada)
+                ops.restore(self.item(title), actor=self.ada)
+                twin.refresh_from_db()
+                self.assertEqual(twin.status, Status.ACTIVE)
+                self.assertEqual(
+                    Event.objects.get(item=twin, action=Action.RESTORED).actor,
+                    self.ada,
+                )
+
+    def test_a_twin_trashed_on_its_own_stays(self):
+        twin = self.item("Kitchen plan (internal)")
+        ops.trash(twin, actor=self.ada)
+        twin.refresh_from_db()
+        trashed_at = twin.trashed_at
+        plan = self.item("Kitchen plan")
+        ops.trash(plan, actor=self.ada)
+        ops.restore(self.item("Kitchen plan"), actor=self.ada)
+        twin.refresh_from_db()
+        self.assertEqual((twin.status, twin.trashed_at), (Status.TRASHED, trashed_at))
+
+    def test_restored_in_basecamp(self):
+        listing = "/todosets/300/todolists.json"
+        rec = self.trash_in_basecamp(listing, 1, "Todolist")
+        self.run_import()
+        key = (
+            f"/projects/recordings.json?bucket={support.PROJECT}"
+            "&status=trashed&type=Todolist"
+        )
+        self.client_.data[key].remove(rec)
+        self.client_.data[listing].append(
+            rec | {"status": "active", "updated_at": "2026-03-02T08:00:00.000Z"}
+        )
+        self.run_import()
+        self.assertEqual(self.item("Kitchen plan (internal)").status, Status.ACTIVE)
+        self.assertEqual(self.item("Raise the rate for Cleo").status, Status.ACTIVE)
+
+    def test_the_originals_only(self):
+        # Trashing the twin leaves its original alone
+        ops.trash(self.item("Kitchen plan (internal)"), actor=self.ada)
+        self.assertEqual(self.item("Kitchen plan").status, Status.ACTIVE)
+
+
 class StartDatesTest(ImportCase):
     """Basecamp's ``starts_on`` (specs/start-dates.md)"""
 
