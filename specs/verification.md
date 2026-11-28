@@ -5,8 +5,9 @@ features over time, and keeping the open findings here until they're
 fixed or decided (adapted from Workbench's `specs/verification.md`,
 decided 2026-11-28 by the user).
 
-**Status:** spec written (2026-11-28); rounds 1 and 2 run on
+**Status:** spec written (2026-11-28); rounds 1, 2 and 3 run on
 2026-11-28; round 2's questions were answered and built the same day,
+round 3's answered (to build),
 what's still open is below.
 
 ## Why
@@ -437,3 +438,116 @@ an external's `PATCH` of "People asked" drops those they weren't shown;
 moving something out of a visible folder to the top level hides it;
 `STALE_TODOS` turned on again marks what was warned before obsolete at
 once; the calendar feed's `DTSTAMP` doesn't move with the dates.
+
+### Round 3 (2026-11-28)
+
+All nine areas, an agent each, four at once, in new worktrees and
+databases (`../biwak-verify-<area>`, `biwak_verify_<area>`; round 2's
+were gone); the briefs named no hypotheses and pointed at round 2's
+fixes (`6a338101..f0e71410`) as new code. Every bug below was shown by a
+throwaway test, run again in this session before it was listed.
+
+**To fix** (verified bugs):
+
+- **To-dos:** "assigned to" on "All to-dos" of an archived project or a
+  template is "Select a valid choice" (`by_due.py`: active projects'
+  members only; templates have none). A to-do whose stored rule isn't
+  valid any more is a 500 when saving its page, with "Due date…"'s "Move
+  by" and the API's `PATCH` (`todos.md`: "no date, never an error";
+  check-ins validate only a changed rule).
+- **Notifications:** once the 30-minute cap mailed a merged edit, the
+  edits merging into the same event afterwards are never told (no mail,
+  the lantern stays read). A failing push held by the working time is
+  retried every working day: the 12 hours count from the first start of
+  the working time after it became due.
+- **Import:** something moved in Basecamp into a list or folder in
+  Biwak's trash stays active inside it (to-dos and docs). Later runs
+  subscribe people again who lost access in Biwak. `--since` skips
+  restores in Basecamp that kept `updated_at`, so the item is purged
+  after 30 days.
+- **Visibility:** answering an occurrence again restores its trashed
+  answer with internal comments without asking. A to-do trashed while
+  visible, moved with its list to another project, is restored there
+  without asking.
+- **Check-ins:** `subscribe_asked()` subscribes people asked later who
+  were never subscribed (on activating, merging or changing
+  organizations); people who get access back while the question is in
+  the trash aren't subscribed when it's restored.
+- **People:** the domain question moves staff without an organization
+  (also somebody who left) into a client organization, which then is
+  external (invitations from its domain suggest staff); "Activate with
+  the mail" says to add somebody to a project, which inactive people
+  can't be.
+- **Docs and files:** "Save as a version" with nothing typed makes
+  somebody else's whole-text save a conflict ("Ada saved a newer
+  version"); the pages' attachment upload stores empty files; the API's
+  bulk trash of a folder with something in it leaves that in the trash
+  when the folder is restored.
+- **API and CLI:** two schemas named `MoveIn`: OpenAPI documents
+  `todos/{id}/move/` with the files' fields.
+- **Who did what:** a to-do's page is a 500 when the one before it in
+  its series was completed by nobody ("Previous:").
+
+**Decided** (the user, 2026-11-28; to build, each into its part's spec):
+
+- **To-dos:** completed early, the next to-do counts from the later of
+  the due date and the series' anchor (a monthly one moved earlier gets
+  no second to-do in the same month). A rule given again to a completed
+  to-do whose next one exists starts a new series. "Assigned to" on a
+  project's "All to-dos" offers the people assigned to its to-dos.
+- **Notifications:** a move into a list and back within the window
+  cancels out whoever made the moves. "Clients see this now" refuses
+  replies to comments' mails only, not answers to a question's mail.
+  Outbox retries check the person's mail level; a bounce reported after
+  a later delivery doesn't mark the address.
+- **Import:** a person removed in Biwak who's back in Basecamp with a
+  new ID becomes a member again (new in the Basecamp project). The
+  project's fields are set only where Basecamp changed them since the
+  last run.
+- **Visibility:** restoring asks when clients who'd see it now didn't
+  when it was trashed (judged by clients, also after a move to another
+  project). Answering an occurrence whose answer is in the trash asks
+  like the trash page (the form; the API's `show_to_clients`; a reply by
+  mail is refused).
+- **Check-ins:** people asked are subscribed only when a change gives
+  them sight of the question they didn't have. Changing "People asked"
+  records an event naming who was added and removed. "Unsubscribe from
+  this" speaks of the person's mails: summaries or a mail per answer.
+- **People:** "Activate with the mail" says to invite them to a
+  project. The domain question doesn't offer staff for a client
+  organization (as the Django admin refuses it; people who left still
+  count). "Deactivate…" is enough for people waiting to be activated
+  (nothing in the Django admin). The API's `withdrawable` follows who
+  asks; resending an invitation to a bounced address says so;
+  "Reset sign-in…" ends sessions again after the commit.
+- **Docs and files:** the API's bulk move and trash drop what's inside a
+  selected folder. "Save as a version" with nothing typed marks the
+  newest version kept: no identical copy, the doc not marked changed.
+- **API and CLI:** `biwak people rename` sends the short name only with
+  `--short-name`, the API keeps it when left out. `biwak todos obsolete`
+  and `keep` with several to-dos go through a bulk endpoint, all or
+  nothing. Validation errors name the CLI's options, per command, like
+  refusals. New commands: creating a to-do list, switching an item's
+  visibility, `biwak items history`.
+- **Who did what:** the history names actors also to externals (acting
+  counts). "Someone" everywhere (the history said "somebody").
+
+**Risks** (not shown by a test): stale to-dos cast dates to timestamps
+in the database's time zone; the import dates trashing at Basecamp's
+time even when Biwak changed the item after it; comments the import adds
+to an item moved to another project subscribe authors who may not be
+members; a file shared between texts of a to-do moved alone to another
+project has its row in the old project; an internal to-do added in
+Basecamp to a visible list in Biwak's trash goes into an active
+"(internal)" twin; the trampoline doesn't map answers or card table
+columns; a reply token's `internal` is the item's state, not the mail's
+events; held summaries of somebody deactivated while away stay until
+`away_until`; a no-op save sets `updated_at`; `save_version()` doesn't
+check `read_only` (direct callers only); `doc_update`'s docstring
+predates one version per window; the newest version is made again within
+its window, so its ID (and links to it) change; a refused restore in the
+API has no `send`; `items/{id}/checklist/` lists the stored text, not
+the live one; import stamping more than 10 minutes after creating shows
+in the history; anonymous and deleted accounts show their audit names; a
+trashed list or folder reads "another list" in the history, also for
+staff.
