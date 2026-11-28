@@ -1108,8 +1108,9 @@ def _create_next(item, todo, *, actor):
     same title, notes, assignees and subscribers, the rule moved over to
     it, due on the rule's next date after today, or after the due date when
     completed early (specs/todos.md). None when the count or the end date
-    is used up, or one was made from this to-do already (reopening and
-    completing again), also one in the trash."""
+    is used up. Reopening and completing again makes none, the rule having
+    moved on; a rule given again by hand starts a new series (decided
+    2026-11-28 by the user, verification round 3)."""
     if todo.recurrence_count is not None and todo.recurrence_count <= 0:
         return None
     # The series' own date, so a postponed one doesn't shift the rest
@@ -1129,10 +1130,6 @@ def _create_next(item, todo, *, actor):
     starts_on = None
     if todo.starts_on and todo.due_on:
         starts_on = due_on - (todo.due_on - todo.starts_on)
-    # One series: also when the next one is in the trash, trashing it
-    # ended the series (decided 2026-11-28)
-    if item.following.exists():
-        return None
     todolist = item.parent
     if not takes_todos(todolist):
         # Nothing new in an archived list or project (specs/archiving.md)

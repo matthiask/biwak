@@ -242,12 +242,14 @@ groupings and "assigned by" 2026-11-21; filters on a list 2026-11-24).
   due date. In `complete()`'s transaction, created
   by the original creator with its own `created` event by whoever
   completed it.
-- **One series:** completing a to-do that already has a next one
-  creates none, so reopening and completing again never branches.
-  Reopening doesn't remove the next one. Trashing the next one ends the
-  series: it still counts as the next one (decided 2026-11-28,
-  verification round 1; since the rule moves, the completed one has
-  none left anyway, unless somebody gives it one again).
+- **One series:** the rule moved on, so reopening a completed to-do and
+  completing it again creates no next one and never branches. Reopening
+  doesn't remove the next one. Trashing the next one ends the series
+  (decided 2026-11-28, verification round 1). A rule given again by
+  hand to a completed to-do whose next one exists (in the trash too)
+  starts a new series: completing it creates a next one (decided
+  2026-11-28 by the user, verification round 3; it used to create none,
+  silently).
 - Comments and attachments stay with the completed to-do; the new one
   links to it ("Previous: completed on 3 March by Ada"). The new one's
   notes show the same files: attachments of its own (new keys, the notes

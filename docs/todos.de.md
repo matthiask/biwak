@@ -286,7 +286,8 @@ To-do über: Das erledigte wiederholt sich nicht mehr, sein Datum zu
 ändern ändert also nichts anderes. Ein erledigtes To-do wieder zu
 öffnen entfernt das nächste nicht. Das nächste in den Papierkorb zu
 legen beendet die Serie: Das vorherige noch einmal zu erledigen erstellt
-kein neues.
+kein neues. Gibst du einem erledigten To-do wieder eine Wiederholung,
+beginnt eine neue Serie.
 
 ## Die To-do-Seite
 

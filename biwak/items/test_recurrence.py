@@ -291,11 +291,35 @@ class OperationsTest(RecurrenceTestCase):
         ops.reopen(item, actor=self.ada)
         ops.complete(item, actor=self.ada)
         self.assertEqual(Item.objects.filter(todo__previous=item).count(), 1)
-        # Not even when it was given a rule again
+        # A rule given again by hand starts a new series (decided
+        # 2026-11-28 by the user, verification round 3)
         ops.reopen(item, actor=self.ada)
         ops.update_todo(item, actor=self.ada, recurrence="FREQ=DAILY")
         ops.complete(item, actor=self.ada)
-        self.assertEqual(Item.objects.filter(todo__previous=item).count(), 1)
+        self.assertEqual(Item.objects.filter(todo__previous=item).count(), 2)
+
+    def test_a_rule_given_again_starts_a_new_series(self):
+        """Decided 2026-11-28 by the user (verification round 3): the rule
+        moved on, so one there again was set by hand"""
+        item = self.todo("FREQ=WEEKLY;BYDAY=FR", "2026-11-20")
+        with at("2026-11-20 10:00"):
+            ops.complete(item, actor=self.ada)
+        ops.reopen(item, actor=self.ada)
+        ops.update_todo(
+            item,
+            actor=self.ada,
+            due_on=d("2026-12-01"),
+            recurrence="FREQ=MONTHLY;BYMONTHDAY=1",
+        )
+        with at("2026-12-01 10:00"):
+            ops.complete(item, actor=self.ada)
+        self.assertEqual(
+            sorted(Todo.objects.filter(previous=item).values_list("due_on", flat=True)),
+            [d("2026-11-27"), d("2027-01-01")],
+        )
+        # And its rule moved on to the new one
+        item.todo.refresh_from_db()
+        self.assertEqual(item.todo.recurrence, "")
 
     def test_assignees_who_cant_follow_are_left_out(self):
         item = self.todo("FREQ=DAILY", assignees=[self.ada, self.cleo])

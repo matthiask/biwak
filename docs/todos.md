@@ -240,7 +240,8 @@ are in the new one's notes too, its checklist starts again with every box untick
 to-do: the completed one doesn't repeat any more, so changing its date
 changes nothing else. Reopening a completed to-do doesn't remove the
 next one. Putting the next one in the trash ends the series: completing
-the previous one again creates no new one.
+the previous one again creates no new one. Giving a completed to-do a
+repeat again starts a new series.
 
 ## The to-dos page
 
