@@ -203,7 +203,9 @@ groupings and "assigned by" 2026-11-21; filters on a list 2026-11-24).
   the form made the series endless).
 - **Completing** a recurring to-do creates the next one in the same list
   and group, at the end, with the same title, notes, assignees and
-  subscribers; the list's watchers are subscribed as to any new to-do
+  subscribers; its checklist unticked (decided 2026-11-28 by the user,
+  verification round 2: `checklists.untick()`, the stored counts
+  follow); the list's watchers are subscribed as to any new to-do
   (decided 2026-11-28, verification round 1, `notifications.md`). **The rule moves** to it with its end date and count
   (decided 2026-11-23 by the user, as Basecamp does): the completed one
   keeps none, so changing an old to-do's due date never touches the

@@ -313,6 +313,19 @@ class OperationsTest(RecurrenceTestCase):
         self.assertTrue(new.is_client_visible)
         self.assertEqual(list(new.todo.assignees.all()), [self.cleo])
 
+    def test_the_next_one_starts_unticked(self):
+        """Its checklist starts again (decided 2026-11-28 by the user,
+        verification round 2), the stored counts too"""
+        item = self.todo(
+            "FREQ=DAILY", "2026-11-20", notes="Steps\n\n- [x] water\n- [ ] feed"
+        )
+        ops.complete(item, actor=self.ada)
+        new = self.following(item).todo
+        self.assertEqual(new.notes, "Steps\n\n- [ ] water\n- [ ] feed")
+        self.assertEqual((new.checklist_done, new.checklist_total), (0, 2))
+        item.todo.refresh_from_db()
+        self.assertEqual(item.todo.notes, "Steps\n\n- [x] water\n- [ ] feed")
+
     def test_postponing_one_keeps_the_rhythm(self):
         """The series keeps its own anchor (decided 2026-11-28 by the user,
         verification round 2): postponing one doesn't shift the rest"""

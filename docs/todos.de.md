@@ -279,7 +279,7 @@ du ein To-do von „alle drei Monate am 1.“ vom 1. Januar auf den
 2. Februar, ist das nächste trotzdem am 1. April fällig; die
 Wiederholung zu ändern zählt dann ab der Fälligkeit. Es gibt nie einen Stapel offener Kopien.
 Kommentare bleiben beim erledigten To-do, die Dateien in seinen Notizen
-stehen auch in denen des neuen, und das neue verlinkt zurück („Vorheriges: …“). Die Wiederholung geht auf das neue
+stehen auch in denen des neuen, seine Checkliste beginnt mit lauter leeren Kästchen von vorn, und das neue verlinkt zurück („Vorheriges: …“). Die Wiederholung geht auf das neue
 To-do über: Das erledigte wiederholt sich nicht mehr, sein Datum zu
 ändern ändert also nichts anderes. Ein erledigtes To-do wieder zu
 öffnen entfernt das nächste nicht. Das nächste in den Papierkorb zu

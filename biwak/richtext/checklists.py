@@ -76,3 +76,13 @@ def tick(text, index, checked=None):
     start = match.end() - 2
     parts[number] = parts[number][:start] + mark + parts[number][start + 1 :]
     return "".join(parts)
+
+
+def untick(text):
+    """The text with every checkbox open (the next to-do of a repeating
+    one, specs/todos.md); nothing else changes"""
+    found = boxes(_parse(text)) if text and "[" in text else []
+    for index, (_line, checked) in enumerate(found):
+        if checked:
+            text = tick(text, index, checked=False)
+    return text

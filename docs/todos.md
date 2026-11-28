@@ -233,7 +233,7 @@ series keeps its rhythm: postponing one to-do of "every three months on
 the 1st" from 1 January to 2 February still makes the next one due on
 1 April; changing the repeat counts from the due date then. There is never a stack of open
 copies. Comments stay with the completed to-do, the files in its notes
-are in the new one's notes too, and the new one links back ("Previous: ..."). The repeat moves to the new
+are in the new one's notes too, its checklist starts again with every box unticked, and the new one links back ("Previous: ..."). The repeat moves to the new
 to-do: the completed one doesn't repeat any more, so changing its date
 changes nothing else. Reopening a completed to-do doesn't remove the
 next one. Putting the next one in the trash ends the series: completing

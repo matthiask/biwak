@@ -1106,7 +1106,8 @@ def _create_next(item, todo, *, actor):
     Todo.objects.create(
         item=following,
         group=todo.group,
-        notes=_share_attachments(todo.notes, item, following),
+        # Its checklist starts again (decided 2026-11-28)
+        notes=checklists.untick(_share_attachments(todo.notes, item, following)),
         starts_on=starts_on,
         due_on=due_on,
         recurrence=todo.recurrence,
