@@ -424,6 +424,20 @@ class FormsTest(ViewsTestCase):
         self.assertEqual(item.creator, self.ada)
         self.assertIsNotNone(question.next_at)
 
+    def test_asking_nobody(self):
+        """Like the API (decided 2026-11-28 by the user, verification round
+        2); the form already took it, pinned here"""
+        url = reverse("question_new", args=[self.project.pk])
+        response = self.post(self.ada, url, self.data(people=[]))
+        item = Item.objects.get(title="What did you read?")
+        self.assertRedirects(response, item.get_absolute_url())
+        self.assertEqual(list(item.question.people.all()), [])
+        response = self.post(
+            self.ada, self.url("question_edit"), self.data(title="Edited", people=[])
+        )
+        self.assertRedirects(response, self.item.get_absolute_url())
+        self.assertEqual(list(self.item.question.people.all()), [])
+
     def test_creating_one_visible_to_clients_with_a_client(self):
         url = reverse("question_new", args=[self.project.pk])
         self.post(

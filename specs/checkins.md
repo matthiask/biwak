@@ -66,7 +66,10 @@ and answering, `mails.py`).
   internal question); the API's `people` carry `asked`
   (`ops.asked_ids()`: active and seeing the question, as `_recipients()`)
   and `biwak checkins show` marks them the same (CLI 0.80.0). Back, they
-  are asked again.
+  are asked again. Nobody asked is allowed, in the form as in the API
+  (decided 2026-11-28 by the user, verification round 2; the form took
+  it already, `PeopleField` isn't required: pinned by
+  `test_views.FormsTest.test_asking_nobody`).
 - **Clients** are asked only on questions visible to clients; adding
   clients to an internal question is refused, and if it turns internal
   they stay in the list but aren't asked or mailed. They learn only about
