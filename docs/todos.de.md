@@ -137,8 +137,8 @@ Beispiel, wenn jemand geht und die To-dos an jemand anderen gehen:
 - **Fälligkeit…** gibt allen dieselbe Fälligkeit („Ein Datum setzen“;
   Startdaten bleiben, also kann sie nicht vor einem davon liegen),
   verschiebt ihre Daten um eine Anzahl Tage („Verschieben um“, Startdaten
-  und „Wiederholt sich bis“ mit; To-dos ohne Fälligkeit bleiben, wie sie
-  sind) oder entfernt sie („Entfernen“, die Startdaten mit). Wer sie
+  und „Wiederholt sich bis“ mit; bei To-dos ohne Fälligkeit nur
+  „Wiederholt sich bis“) oder entfernt sie („Entfernen“, die Startdaten mit). Wer sie
   abonniert hat, erfährt es einmal für alle („Ada hat die Daten von 23
   To-dos geändert“).
 

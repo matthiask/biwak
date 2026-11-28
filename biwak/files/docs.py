@@ -3,7 +3,7 @@
 
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied
-from django.shortcuts import get_object_or_404, redirect, render
+from django.shortcuts import redirect, render
 from django.utils.translation import gettext_lazy as _
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST
@@ -254,7 +254,10 @@ def doc_version(request, pk, version_pk):
     item = item_for(request, pk, Kind.DOC)
     staff_only(request)
     versions = item.doc.versions.select_related("created_by")
-    version = get_object_or_404(versions, pk=version_pk)
+    if (version := versions.filter(pk=version_pk).first()) is None:
+        # Made again with a new ID (the newest within its window): the
+        # versions instead of a 404 (decided 2026-11-28)
+        return redirect("doc_versions", item.pk)
     before, is_latest = queries.neighbours(versions, version)
     return render(
         request,
@@ -274,7 +277,8 @@ def doc_version(request, pk, version_pk):
 def doc_version_restore(request, pk, version_pk):
     item = item_for(request, pk, Kind.DOC)
     staff_only(request)
-    version = get_object_or_404(item.doc.versions, pk=version_pk)
+    if (version := item.doc.versions.filter(pk=version_pk).first()) is None:
+        return redirect("doc_versions", item.pk)
     try:
         operations.restore_doc_version(item, version, actor=request.user)
     except operations.DocReadOnly:

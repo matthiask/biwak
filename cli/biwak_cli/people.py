@@ -3,6 +3,7 @@
 import click
 
 from biwak_cli.core import (
+    add,
     cli,
     console,
     echo_json,
@@ -465,6 +466,7 @@ def orgs_merge(org, into, confirm, as_json):
         "POST",
         f"organizations/{org}/merge/",
         json={"into_id": into, "confirm": confirm},
+        options={"confirm": add("--confirm", "merge")},
     )
     if as_json:
         return echo_json(data)

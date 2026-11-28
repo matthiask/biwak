@@ -433,6 +433,25 @@ class AnswerCacheTest(ClientCase):
         # and stored again
         self.assertEqual(self.make().get("/x.json"), [1, 2])
 
+    def test_after_a_page_fetched_again_the_next_ones_too(self):
+        """Pages expire separately: page 1 fetched again with something
+        new at the top and page 2 from the cache missed what moved onto
+        page 2 (found 2026-11-28 in the verification's risks: a person on
+        page 2 was missed and marked left)"""
+        next_url = "https://3.basecampapi.com/1000/x.json?page=2"
+        link = f'<{next_url}>; rel="next"'
+        first = self.make(ok([1, 2], Link=link))
+        pages = first.paginate("/x.json")
+        self.assertEqual([next(pages), next(pages)], [1, 2])
+        self.wall += 10  # page 2 fetched 10 seconds later
+        first.transport.responses.append(ok([3]))
+        self.assertEqual(list(pages), [3])
+        # Page 1 expired, page 2 not; in between, 0 was added at the top
+        self.wall += 3595
+        client = self.make(ok([0, 1], Link=link), ok([2, 3]))
+        self.assertEqual(list(client.paginate("/x.json")), [0, 1, 2, 3])
+        self.assertEqual(client.answer_counts, {})
+
     def test_make_client(self):
         import tempfile
         from pathlib import Path

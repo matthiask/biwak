@@ -59,7 +59,10 @@ check don't need recursive queries; keep `with_tree_fields()` off by
 default.
 
 **Trash:** soft and recoverable for 30 days; children follow their
-parent; an archived list comes back archived. Staff see a project's
+parent; an archived list comes back archived. Items registered in
+`items.operations.FOLLOWERS` follow another one the same way though
+they aren't in it: an imported list's or folder's "(internal)" twin
+(decided 2026-11-28, `import-basecamp.md`). Staff see a project's
 trash and restore from it; clients rename, archive and trash only what
 they created. Restoring into a place clients see asks first, like
 moving (`access.md`). `fairy_tasks` deletes what has been in the trash for 30

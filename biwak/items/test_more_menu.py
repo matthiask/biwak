@@ -9,10 +9,12 @@ from django.test import TestCase
 from django.urls import reverse
 
 from biwak.checkins import operations as checkin_ops
+from biwak.checkins.support import on_the_checkins_day
 from biwak.items import operations as ops
 from biwak.test_utils import person, project, tags
 
 
+@on_the_checkins_day
 class MoreMenuTest(TestCase):
     def setUp(self):
         self.ada = person("Ada")

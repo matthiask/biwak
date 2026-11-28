@@ -4,6 +4,7 @@ own staff, like the pages; the same operations"""
 import datetime as dt
 from typing import Annotated, Literal
 
+from django.core.exceptions import ValidationError
 from django.db.models import Count
 from django.db.models.functions import Lower
 from django.shortcuts import get_object_or_404
@@ -13,7 +14,7 @@ from ninja.errors import HttpError
 from pydantic import StringConstraints
 
 from biwak.accounts.models import User
-from biwak.api_conventions import PersonOut, absolute, person_out
+from biwak.api_conventions import PersonOut, Refused, absolute, ask, person_out
 from biwak.organizations import activation, operations as org_ops
 from biwak.organizations.models import Organization, normalize_name
 from biwak.projects import operations as project_ops
@@ -237,7 +238,20 @@ def organization_merge(request, organization_id: int, data: MergeIn):
     returns the one merged into. The own organization: admins only."""
     org = organization_for(request, organization_id)
     target = organization_for(request, data.into_id)
-    allowed(org_ops.merge, org, target, actor=request.user, confirmed=data.confirm)
+    try:
+        allowed(org_ops.merge, org, target, actor=request.user, confirmed=data.confirm)
+    except ValidationError as exc:
+        if getattr(exc, "code", None) != "confirm":
+            raise
+        # Says what to send, so the CLI names --confirm (found 2026-11-28,
+        # verification)
+        raise Refused(
+            ask(
+                "confirm",
+                exc.message,
+                _("Send “confirm”: true to merge them anyway."),
+            )
+        ) from exc
     return organization_out(target, people=True)
 
 

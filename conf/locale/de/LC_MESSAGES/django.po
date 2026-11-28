@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Biwak\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-28 17:25+0100\n"
+"POT-Creation-Date: 2026-11-28 19:58+0100\n"
 "PO-Revision-Date: 2026-11-22 14:00+0100\n"
 "Last-Translator: Biwak\n"
 "Language-Team: German\n"
@@ -2348,6 +2348,10 @@ msgid "Answering restores your answer from the trash and shows clients what they
 msgstr "Antworten stellt deine Antwort aus dem Papierkorb wieder her und zeigt Kund:innen, was sie nicht sahen."
 
 #: biwak/checkins/operations.py
+msgid "The first date can be at most a year in the past."
+msgstr "Das erste Datum kann höchstens ein Jahr zurückliegen."
+
+#: biwak/checkins/operations.py
 msgid "The question hasn't been asked yet."
 msgstr "Die Frage wurde noch nicht gestellt."
 
@@ -3913,6 +3917,10 @@ msgid "Restore what it's in first."
 msgstr "Stelle zuerst wieder her, worin er liegt."
 
 #: biwak/items/operations.py
+msgid "Only staff move things to the top level of a project: clients don't see it."
+msgstr "Nur Mitarbeitende verschieben etwas auf die oberste Ebene eines Projekts: Kund:innen sehen sie nicht."
+
+#: biwak/items/operations.py
 msgid "Keep"
 msgstr "Behalten"
 
@@ -4226,6 +4234,10 @@ msgstr "Nur Mitarbeitende verwalten Organisationen."
 #, python-format
 msgid "%(people)s. Send the IDs of those who move along in move_ids ([] for nobody)."
 msgstr "%(people)s. Schick die IDs derer, die mitverschoben werden, in move_ids ([] für niemanden)."
+
+#: biwak/organizations/api.py
+msgid "Send “confirm”: true to merge them anyway."
+msgstr "Sende „confirm“: true, um sie trotzdem zusammenzuführen."
 
 #: biwak/organizations/api.py
 msgid "Only admins change the names of staff."

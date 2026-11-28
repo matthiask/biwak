@@ -4,7 +4,8 @@
   `rows` (folders first, in the folder's order), `folder` (inside one, the
   first tile ".." leads to `up_url`, its parent). Every tile is a row of
   the keyboard (j/k); folders and ".." are drop targets
-  (`data-drop-folder`, the folder's ID, empty for the top level), the
+  (`data-drop-folder`, the folder's ID, empty for the top level, not for
+  clients: `drop_top`), the
   others carry `data-tile` (frontend/files.js). Tiles the person may move
   can be selected (Ctrl- and Shift-click) and dragged; `data-tiles-move`
   moves them, the bar below acts on the selection (specs/files.md, "Moving and
@@ -24,7 +25,7 @@
         href="{{ up_url }}"
         data-kb-row
         data-kb-open
-        data-drop-folder="{{ folder.parent_id|default_if_none:'' }}"
+        {% if folder.parent_id or drop_top %}data-drop-folder="{{ folder.parent_id|default_if_none:'' }}"{% endif %}
         title="{% translate 'Up to the folder above' %}"
       >
         <span class="wb-tile-visual">{% icon "arrow-90deg-up" %}</span>

@@ -453,8 +453,12 @@ def save_pending():
 
 @transaction.atomic
 def save_version(item, *, actor):
-    """ "Save as a version": what's typed so far as a version of its own"""
+    """ "Save as a version": what's typed so far as a version of its own.
+    Raises ``DocReadOnly`` for read-only docs, like the other saves
+    (decided 2026-11-28)."""
     doc = _locked(item)
+    if doc.read_only:
+        raise DocReadOnly
     return _save(item, doc, actor=actor, new_version=True)
 
 

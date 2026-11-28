@@ -7,6 +7,7 @@ from django.utils import timezone
 from biwak.activity import mentions
 from biwak.activity.mails import send_mails
 from biwak.activity.models import Mention, Notification
+from biwak.activity.operations import subscribe
 from biwak.files.models import Attachment
 from biwak.inbound import receive as receive_module, tokens
 from biwak.inbound.models import InboundMessage, InboundStatus, ReplyToken
@@ -431,6 +432,37 @@ class ShownSinceTest(ReceiveMixin, ReplyTestCase):
         ops.move_todos([self.secret], todolist=self.shared, actor=self.bea)
         message = self.receive(sample("gmail_en.eml", token))
         self.assertEqual(message.status, InboundStatus.SHOWN)
+
+    def mailed_token(self, user):
+        mail.outbox.clear()
+        with self.captureOnCommitCallbacks(execute=True):
+            send_mails(now=timezone.now() + dt.timedelta(minutes=11))
+        [message] = [m for m in mail.outbox if m.to == [user.email]]
+        return ReplyToken.objects.get(
+            token=message.extra_headers["Reply-To"].removeprefix("r-").split("@")[0]
+        )
+
+    def test_mail_with_internal_events_sent_after_showing(self):
+        """The mail quoted what happened while the item was internal (found
+        2026-11-28, verification)"""
+        subscribe(self.ada, self.secret)
+        with self.captureOnCommitCallbacks(execute=True):
+            ops.add_comment(
+                self.secret, author=self.bea, content="Cleo pays too little."
+            )
+        ops.set_visibility(self.internal, visible=True, actor=self.bea)
+        token = self.mailed_token(self.ada)
+        self.assertTrue(token.internal)
+        message = self.receive(sample("gmail_en.eml", token))
+        self.assertEqual(message.status, InboundStatus.SHOWN)
+
+    def test_staff_only_events_dont_count(self):
+        """Internal on visible items too: Biwak marking a stale to-do
+        obsolete"""
+        with self.captureOnCommitCallbacks(execute=True):
+            ops.mark_obsolete(self.todo, actor=None)
+        token = self.mailed_token(self.ada)
+        self.assertFalse(token.internal)
 
     def test_posted_while_internal_and_when_sent_visible(self):
         message = self.receive(sample("gmail_en.eml", self.token()))

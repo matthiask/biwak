@@ -153,8 +153,11 @@ def attempt(row, *, now):
     if now >= row.created_at + GIVE_UP_AFTER:
         _give_up(row, now, row.last_error)
         return GIVEN_UP
-    # Retries only: the first attempt follows the sender's own checks
-    if row.attempts and (reason := _undeliverable(row)):
+    # Retries only: the first attempt follows the sender's own checks. A
+    # 429 undoes its attempt, its error stays (found 2026-11-28,
+    # verification: the retry after it skipped the check)
+    retrying = row.attempts or row.last_error
+    if retrying and (reason := _undeliverable(row)):
         # Quietly, like expired login codes: nothing for the admins to do
         _give_up(row, now, " ".join(part for part in [reason, row.last_error] if part))
         return DROPPED
@@ -188,6 +191,25 @@ def attempt(row, *, now):
     row.last_error = ""
     row.save()
     return SENT
+
+
+def give_up_to(address, reason, *, now=None):
+    """Gives up the waiting mails to ``address`` alone, quietly, ``reason``
+    before the last error (a withdrawn invitation's account deleted: the
+    retry wouldn't find a person to check, found 2026-11-28,
+    verification); returns how many"""
+    now = now or timezone.now()
+    rows = (
+        OutgoingMail.objects
+        .pending()
+        .select_for_update()
+        .filter(recipients__len=1, recipients__0__iexact=address)
+    )
+    count = 0
+    for row in rows:
+        _give_up(row, now, " ".join(p for p in [reason, row.last_error] if p))
+        count += 1
+    return count
 
 
 def _give_up(row, now, error):

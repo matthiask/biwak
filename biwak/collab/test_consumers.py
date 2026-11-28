@@ -99,6 +99,13 @@ class YClient:
 
     async def sync(self):
         await self.communicator.send_to(bytes_data=create_sync_message(self.doc))
+        # The server's answer however long it takes (its access check, a save
+        # of others' typing ahead of it): quiet isn't proof it's done
+        step2 = bytes([YMessageType.SYNC, YSyncMessageType.SYNC_STEP2])
+        while True:
+            output = await self.receive()
+            if output["type"] == "websocket.close" or output["bytes"][:2] == step2:
+                break
         await self.drain()
 
     @property
@@ -358,6 +365,28 @@ class ConsumerTest(TransactionTestCase):
             ops.move_item, self.shared, parent=folder, actor=self.ada
         )
         await self.assertClosed(cleo)
+
+    async def test_editors_follow_the_doc_into_another_project(self):
+        """Hidden in its new project, the editors are told through that
+        project's group: the open ones joined it when the doc moved (found
+        2026-11-28, verification of the risks)"""
+        other = await database_sync_to_async(project)(
+            "Other", members=[self.ada, self.cleo]
+        )
+        cleo = await self.connect(self.cleo, self.shared)
+        ada = await self.connect(self.ada, self.shared)
+        await database_sync_to_async(ops.move_to_project)(
+            self.shared, project=other, actor=self.ada
+        )
+        await cleo.drain()
+        await ada.drain()
+        item = await database_sync_to_async(Item.objects.get)(pk=self.shared.pk)
+        await database_sync_to_async(ops.set_visibility)(
+            item, visible=False, actor=self.ada
+        )
+        await self.assertClosed(cleo)
+        await ada.type(0, "Internal: ")
+        self.assertNotIn("Internal", str(cleo))
 
     async def test_trashing_the_doc_closes_every_session(self):
         ada = await self.connect(self.ada, self.shared)

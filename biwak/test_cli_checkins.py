@@ -8,7 +8,7 @@ from pathlib import Path
 from biwak import test_cli
 from biwak.checkins import operations as ops
 from biwak.checkins.models import Mode, Occurrence, Question, QuestionMail
-from biwak.checkins.support import at
+from biwak.checkins.support import at, on_the_checkins_day
 from biwak.files.models import Attachment
 from biwak.items import operations as item_ops
 from biwak.items.models import Item
@@ -17,6 +17,7 @@ from biwak.projects.models import Membership
 from biwak.test_utils import person
 
 
+@on_the_checkins_day
 class CheckinCLITest(test_cli.CLITest):
     def setUp(self):
         super().setUp()
@@ -158,6 +159,16 @@ class CheckinCLITest(test_cli.CLITest):
                 "09:00",
             ).exit_code,
             1,
+        )
+
+        # At most a year ago (decided 2026-11-28 by the user, verification)
+        result = self.biwak(
+            "checkins", "create", self.project.pk, "Old", "--schedule", "weekly",
+            "--time", "09:00", "--from", "2020-01-06",
+        )  # fmt: skip
+        self.assertEqual(result.exit_code, 1)
+        self.assertIn(
+            "The first date can be at most a year in the past.", result.output
         )
 
         self.assertIn("Paused", self.biwak("checkins", "pause", self.item.pk).output)

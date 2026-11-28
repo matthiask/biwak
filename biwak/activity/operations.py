@@ -44,6 +44,19 @@ STAFF_ONLY = {Action.SHARED_PUBLICLY, Action.STOPPED_SHARING}
 EDIT_SESSION = dt.timedelta(minutes=10)
 
 
+def was_internal(event):
+    """Whether the event happened out of clients' sight because of its
+    item (internal then, or what it reacts to was), for replying by mail
+    (``inbound.tokens.reply_to()``): not the staff-only actions, internal
+    on visible items too (``STAFF_ONLY``, keeping a stale to-do open,
+    Biwak marking one obsolete)"""
+    if event.is_client_visible or event.action in STAFF_ONLY:
+        return False
+    if event.action == Action.KEPT:
+        return False
+    return not (event.action == Action.MARKED_OBSOLETE and event.actor_id is None)
+
+
 def _mergeable(earlier, data):
     """Whether an edit merges into the earlier edit event: always, unless
     exactly one of them is part of a batch ("Due date…" of several
@@ -124,16 +137,29 @@ def record(*, actor, action, project, item=None, internal=False, **data):
     edits only merge into an event of the same visibility, so an event
     clients see never takes in what happened while the item was internal.
     ``STAFF_ONLY`` events are internal whatever the item, and so are
-    ``internal`` ones (a reaction to a completing clients didn't see)."""
+    ``internal`` ones (a reaction to a completing clients didn't see). An
+    item's event goes to the item's project in the database too, not the
+    instance's (found 2026-11-28, verification: an edit right after a
+    move to another project was recorded in the old one)."""
     visible = False
+    project_id = project.pk
     if _noted.get():
         data["imported"] = _noted.get()
     if item is not None:
         data.setdefault("title", item.title)
+        stored = (
+            Item.objects
+            .filter(pk=item.pk)
+            .values("project_id", "is_client_visible")
+            .first()
+        )
+        if stored is not None:
+            project_id = stored["project_id"]
         visible = (
             not internal
             and action not in STAFF_ONLY
-            and Item.objects.filter(pk=item.pk, is_client_visible=True).exists()
+            and stored is not None
+            and stored["is_client_visible"]
         )
     now = _occurred_at.get() or timezone.now()
     event = None
@@ -157,7 +183,20 @@ def record(*, actor, action, project, item=None, internal=False, **data):
             notifications__sent_at__isnull=False
         )
         if group_move:
-            events = events.filter(data__has_key="group")
+            # Only into the actor's newest move of the item, and only when
+            # that one is a column move: never across a move to another
+            # list (found 2026-11-28, verification)
+            latest = (
+                Event.objects
+                .filter(item=item, actor=actor, action=action, created_at__lte=now)
+                .order_by("-created_at", "-pk")
+                .values_list("pk", "data")
+                .first()
+            )
+            if latest is None or "group" not in latest[1]:
+                events = events.none()
+            else:
+                events = events.filter(pk=latest[0])
         event = events.order_by("-created_at", "-pk").first()
         if event is not None and not _mergeable(event.data, data):
             event = None
@@ -177,7 +216,7 @@ def record(*, actor, action, project, item=None, internal=False, **data):
         event.save(update_fields=["created_at", "data"])
     else:
         event = Event.objects.create(
-            project=project,
+            project_id=project_id,
             item=item,
             actor=actor,
             action=action,
@@ -198,7 +237,7 @@ def record(*, actor, action, project, item=None, internal=False, **data):
     if action in ACCESS_CHANGES:
         from biwak.collab import live
 
-        live.check_access(project=project.pk)
+        live.check_access(project=project_id)
     if item is not None and not _quiet.get():
         from biwak.activity.notify import notify
 

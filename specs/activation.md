@@ -133,7 +133,8 @@ The form is `biwak/projects/invitations.py` with `frontend/invite.js`;
   question); when something does, it
   stays deactivated (decided 2026-11-21: through
   `activation.deactivate()`, so sessions, API tokens and calendar links
-  go too). The question says which happens and names the projects the
+  go too). A deleted account's invitation waiting in the outbox for a
+  retry is given up (fixed 2026-11-28, verification). The question says which happens and names the projects the
   withdrawing person can open, counting the others ("2 projects you
   can't open"; confirmed 2026-11-21: admins see every project anyway);
   the API answers `removed_from` (those IDs),

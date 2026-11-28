@@ -20,6 +20,11 @@ from biwak.projects import operations as project_ops
 from biwak.test_utils import bare_doc, organization, person, project
 
 
+TOP_REFUSED = (
+    "Only staff move things to the top level of a project: clients don't see it."
+)
+
+
 class APIFixture:
     def setUp(self):
         self.ada = person("Ada")
@@ -728,6 +733,18 @@ class FolderAPITest(APIFixture, TestCase):
             self.cleo, "post", f"items/{self.secret_file.pk}/move/", {"parent_id": None}
         )
         self.assertEqual(response.status_code, 404)
+        # Nor to the top level: it's internal, they'd lose it (decided
+        # 2026-11-28 by the user, verification)
+        for path, data in [
+            (f"items/{mine.pk}/move/", {"parent_id": None}),
+            (f"projects/{self.project.pk}/files/move/", {"ids": [mine.pk]}),
+        ]:
+            with self.subTest(path=path):
+                response = self.call(self.cleo, "post", path, data)
+                self.assertEqual(response.status_code, 403)
+                self.assertEqual(response.json()["detail"], TOP_REFUSED)
+                mine.refresh_from_db()
+                self.assertEqual(mine.parent, self.public)
 
 
 class DocAPITest(APIFixture, TestCase):

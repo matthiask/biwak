@@ -1,6 +1,7 @@
 from django.contrib.contenttypes.fields import GenericForeignKey
 from django.contrib.contenttypes.models import ContentType
 from django.db import models
+from django.db.models import Q
 from django.utils import timezone
 
 
@@ -49,3 +50,37 @@ class ImportedObject(models.Model):
 
     def __str__(self):
         return f"{self.basecamp_type} {self.basecamp_id}"
+
+
+# The "(internal)" twins of visible lists, card tables and folders
+# (specs/import-basecamp.md): mapped as "<type>::Internal" with their
+# original's Basecamp ID, "<type>::Internal::<project pk>" for one made in
+# another project than the original's (``Importer._twin()``)
+ORIGINALS = ("Todolist", "Kanban::Board", "Vault")
+TWINS = ("Todolist::Internal", "Vault::Internal")
+
+
+def twins(item):
+    """The twins in the item's project of a list or folder imported from
+    Basecamp: they follow it into the trash and back
+    (``items.operations.FOLLOWERS``, decided 2026-11-28)"""
+    from biwak.items.models import Item, Kind
+
+    if item.kind not in {Kind.LIST, Kind.FOLDER} or item.parent_id is not None:
+        return []
+    originals = ImportedObject.objects.filter(
+        content_type=ContentType.objects.get_for_model(Item),
+        object_id=item.pk,
+        basecamp_type__in=ORIGINALS,
+    ).values("basecamp_id")
+    kinds = Q()
+    for twin in TWINS:
+        kinds |= Q(basecamp_type=twin) | Q(basecamp_type__startswith=f"{twin}::")
+    found = ImportedObject.objects.filter(
+        kinds, basecamp_id__in=originals, deleted_at=None
+    ).values("object_id")
+    return list(
+        Item.objects.filter(pk__in=found, project_id=item.project_id).exclude(
+            pk=item.pk
+        )
+    )

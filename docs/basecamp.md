@@ -63,8 +63,8 @@ and public links all work much as you know them.
 - **Adding to-dos from text** puts everything into the list you drop it
   on: headings become groups, not new lists.
 - **Links to Basecamp** in texts lead to the imported to-do, list
-  (a group's link to the group on its list), message, file or comment
-  once it's in Biwak and you can see it, also links
+  (a group's or column's link to the group on its list), message, file,
+  check-in answer or comment once it's in Biwak and you can see it, also links
   pasted later; otherwise they lead to Basecamp.
 
 ## Getting around
@@ -93,9 +93,13 @@ and public links all work much as you know them.
   Basecamp since, also what was moved; what you changed in Biwak on something unchanged
   in Basecamp stays, and so do a project's name, description and access
   where Basecamp didn't change that one. What was put in Basecamp's trash goes into the
-  trash here; what Basecamp moved out of a list or folder in Biwak's
+  trash here (of a group, its to-dos: groups have no trash; a comment
+  stays and is listed in the import's report); what Basecamp moved out of a list or folder in Biwak's
   trash comes back out of the trash, unless you trashed it on its own;
-  what was deleted here isn't imported again. An imported
+  what was deleted here isn't imported again. What was internal in a
+  list or folder shown to clients goes into an internal one next to it,
+  "… (internal)", which goes into the trash and comes back with its
+  list or folder. An imported
   item's History starts with its import ("Created" by the Basecamp
   import, at the time of the import) and the assignments it brought;
   the import's setting of Basecamp's times, completions and visibility

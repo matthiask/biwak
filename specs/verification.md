@@ -576,3 +576,98 @@ trashed list or folder reads "another list" in the history, also for
 staff; `biwak.collab.test_consumers`'s
 `test_offline_edits_merge_on_reconnect` fails about every second run
 (also on `main` before the round).
+
+### The risks checked (2026-11-28)
+
+The open risks of rounds 1 to 3 (and round 2's "Still open"), 46 in
+all, settled by four agents (import, visibility, docs, the rest), each
+read-only in a worktree at `main`; every bug below was shown by a
+throwaway test, run again in this session.
+
+**Fixed** (verified bugs; built on 2026-11-28, each in its part's spec,
+CLI 0.84.0):
+
+- **Visibility:** `move_item()` saves the whole row (a stale instance
+  takes a trashing or a title back); `record()` takes the project from
+  the item in memory (an edit right after a move to another project is
+  recorded in the old one); a reply token is internal only when its item
+  was, also when the mail showed events from while it was internal (a
+  reply is posted, not "Clients see this now"); the API's refused
+  restore has no `send`.
+- **Import:** a check-in question's visibility isn't followed; trashing
+  a list or folder in Basecamp doesn't trash its "(internal)" twin; an
+  internal to-do new in Basecamp for a list in Biwak's trash goes into an
+  active twin; trashing is dated at Basecamp's time also after a later
+  Biwak change (the timeline says "restored" for something in the
+  trash); a file shared between texts gets its row in the old project
+  for an item moved alone; the trampoline doesn't map answers and card
+  table columns; the answer cache's pages expire separately (a person on
+  page 2 missed and marked left).
+- **Docs:** typing dropped from somebody who lost access comes back
+  through another editor's reconnect; an open editor stays in its old
+  project's channel group after the doc moves (a client sees typing in a
+  doc hidden in its new project); a storage error is stored as "no
+  preview" for good.
+- **To-dos, mail, audit:** stale to-dos compare dates in UTC; column
+  moves merge across a move to another list; the calendar feed's
+  `DTSTAMP` doesn't move with the dates; `biwak orgs merge` doesn't say
+  to add `--confirm`; after a 429 the outbox skips the check for
+  deactivated people, and a withdrawn invitation's deleted account still
+  gets its retry; a first Google sign-in is audited as anonymous;
+  `user_name_kept()` replaces a database error with "transaction
+  aborted"; a trashed list reads "another list" in staff's history.
+- **Races, cheap fixes:** `visibility.expected()` locks the root; the
+  import checks the person mappings again before marking somebody left.
+- **Tests:** `test_offline_edits_merge_on_reconnect` was a race in the
+  test (`YClient.sync()` took 0.5 s of quiet for the server's answer).
+
+**Decided and built** (the user, 2026-11-28):
+
+- Clients aren't offered the top level of a project when moving files
+  (it's internal; they lost what they moved); the API refuses it.
+- Search pages newest changed first and may miss something edited while
+  reading: accepted.
+- Imported check-in occurrences count their answers' authors as asked.
+- Check-in questions, email forwards and groups missing from Basecamp's
+  listings are trashed (Basecamp lists trashed ones apart); comments
+  trashed in Basecamp are listed in the import's report only.
+- A to-do or doc moved in Biwak to another project and made internal in
+  Basecamp goes into the "(internal)" twin in its current project.
+- An "(internal)" twin follows its original into Biwak's trash and back.
+- "Move by N days" shifts "repeats until" also without a due date, in
+  copies and in "Due date…".
+- Turning `STALE_TODOS` off withdraws the warnings: on again, they're
+  warned again first.
+- Own staff moved to an external organization leave templates' "People
+  asked" too; marking another organization as the own does the same for
+  everybody who stops being own staff.
+- A check-in's start may be at most a year in the past when set or
+  changed; due dates have no bound.
+- An unknown version of a doc redirects to its versions list (the API
+  keeps its 404).
+
+**No issue:** `check_visibility` and events (events record what was
+visible then; reading goes by the item); the live editor's 5 seconds
+(a fallback, access is checked after every change); the external's
+`PATCH` of "People asked" (fixed in round 2); no-op saves (fixed in
+round 3); held summaries of people deactivated while away (nothing is
+sent).
+
+**Accepted** (agents' recommendation): unlinked attachments are deleted
+after a day also while a form is open; `items/{id}/checklist/` lists
+the stored text (up to 30 seconds behind typing); raw audit names for
+accounts that never changed anything; import stamping more than 10
+minutes after creating (doesn't happen: nothing is fetched in between).
+`save_version()` checks `read_only` like the other saves (one line).
+
+**Still open** (found while building): a to-do move or create racing a
+visibility switch on the same list can deadlock (PostgreSQL aborts one;
+the to-do is locked before the list, the switch locks the list first);
+an "(internal)" twin follows its original into the trash only in the
+same project (a twin left behind by moving the original stays); a doc
+moved in Basecamp into an internal folder while its visible folder was
+moved to another project in Biwak stays visible there; card table
+columns missing from Basecamp aren't followed; an archived email forward
+can't be told from a trashed one (Basecamp's listing ignores
+`status=archived`), so it's trashed here too; things missing from
+Basecamp's listings are trashed now (Basecamp gives no time).

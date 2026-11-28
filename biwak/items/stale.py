@@ -19,12 +19,13 @@ from django.db.models import (
     DateTimeField,
     ExpressionWrapper,
     F,
+    Func,
     Max,
     OuterRef,
     Subquery,
     Value,
 )
-from django.db.models.functions import Cast, Coalesce, Greatest
+from django.db.models.functions import Coalesce, Greatest
 from django.urls import reverse
 from django.utils import timezone, translation
 from django.utils.formats import date_format
@@ -67,6 +68,18 @@ def _last_activity():
     )
 
 
+class LocalMidnight(Func):
+    """A date as the start of that day in the installation's time zone
+    (``TIME_ZONE``), not at midnight UTC (found 2026-11-28, verification)"""
+
+    template = "(%(expressions)s)"
+    arg_joiner = "::timestamp AT TIME ZONE "
+    output_field = DateTimeField()
+
+    def __init__(self, field):
+        super().__init__(F(field), Value(settings.TIME_ZONE))
+
+
 def open_todos():
     """Open to-dos which may get stale: not trashed, not in a template, not
     in an archived list or project, annotated with ``touched_at`` (the
@@ -86,8 +99,8 @@ def open_todos():
         .annotate(
             touched_at=Greatest(
                 F("last_activity_at"),
-                Cast("todo__due_on", DateTimeField()),
-                Cast("todo__starts_on", DateTimeField()),
+                LocalMidnight("todo__due_on"),
+                LocalMidnight("todo__starts_on"),
             ),
             stale_days=Coalesce("todo__group__stale_after", Value(STALE_AFTER)),
         )
@@ -171,10 +184,15 @@ def is_warned(item):
 
 
 def run(now=None):
-    """Clears, marks and warns; nothing unless ``STALE_TODOS``. Returns
+    """Clears, marks and warns; unless ``STALE_TODOS``, only withdraws the
+    warnings, so that turned on again they're warned again before
+    anything is marked obsolete (decided 2026-11-28 by the user). Returns
     ``(cleared, marked, warned)``."""
     if not is_on():
-        return (0, 0, 0)
+        cleared = Todo.objects.filter(stale_warned_at__isnull=False).update(
+            stale_warned_at=None
+        )
+        return (cleared, 0, 0)
     now = now or timezone.now()
     cleared = clear_warnings(now)
     marked = mark_warned(now)

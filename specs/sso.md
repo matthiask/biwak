@@ -109,7 +109,9 @@ one), so codes and passkeys keep working for staff.
   confirming a warning saying what happens to the merged people
   (passkeys removed, codes refused, tokens cut, sessions ended, calendar
   links deleted; a box to tick on the page, the API's `confirm`, `biwak
-  orgs merge --confirm`). Towards a looser one: refused for everybody,
+  orgs merge --confirm`; without it the API's 400 has `send` with
+  `confirm`, so the CLI says "Add --confirm to merge anyway.", fixed
+  2026-11-28, verification). Towards a looser one: refused for everybody,
   change the setting first. The domains move with the people without the
   admins-only rule for domains: between the same settings they counted
   the same way already.

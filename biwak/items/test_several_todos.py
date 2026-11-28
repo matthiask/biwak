@@ -85,6 +85,18 @@ class DateTodosTest(TestCase):
         self.assertEqual(dates(self.budget), (None, None))
         self.assertEqual(Event.objects.filter(action=Action.EDITED).count(), 2)
 
+    def test_move_by_moves_repeats_until_without_a_due_date(self):
+        """As copying a list does (decided 2026-11-28)"""
+        Todo.objects.filter(item=self.budget).update(
+            recurrence="FREQ=MONTHLY", recurrence_ends_on=D(2027, 6, 30)
+        )
+        ops.date_todos([self.budget], actor=self.ada, dates=ops.Dates.SHIFT, days=7)
+        budget = Todo.objects.get(item=self.budget)
+        self.assertEqual(
+            (budget.due_on, budget.recurrence_ends_on), (None, D(2027, 7, 7))
+        )
+        self.assertEqual(Event.objects.filter(action=Action.EDITED).count(), 1)
+
     def test_remove(self):
         ops.date_todos(self.all, actor=self.ada, dates=ops.Dates.REMOVE)
         for item in self.all:

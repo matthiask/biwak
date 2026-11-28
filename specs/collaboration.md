@@ -48,7 +48,11 @@ logs out or out everywhere (that login session's websockets close at
 once), every 60 seconds, and before passing on others' updates or
 taking the person's own typing when the last check is older than 5
 seconds (so losing access or a doc made read-only doesn't depend on one
-channel message, which Redis may evict; typing too since 2026-11-28). Not before every update: a
+channel message, which Redis may evict; typing too since 2026-11-28). A
+doc moved to another project takes its open editors into that
+project's channel group, out of the old one, at the check after the
+move (found 2026-11-28, verification of the risks: hidden in its new
+project, they weren't told). Not before every update: a
 few queries per keystroke of everybody. Losing access closes the session
 ("You can't see this doc anymore.", the text removed); losing only the
 right to type switches to watching.
@@ -96,7 +100,11 @@ for or removes somebody else.
   verification round 2). What people typed who can't change the doc anymore is
   dropped unless others' updates build on it; then it stays without
   credit (decided 2026-11-20), and the files it shows are linked like
-  the authors' (found 2026-11-28: the cleanup deleted them).
+  the authors' (found 2026-11-28: the cleanup deleted them). Dropped
+  means merged and deleted again, the deletion sent to the open editors
+  (found 2026-11-28, verification of the risks: left out of the state,
+  it came back through another editor's reconnect, as that person's
+  typing).
 - **Storing writes Markdown** (`collab/ytext.py`): the document
   serialized like the browser's editor would, keeping `Doc.content`
   where the document is what it says and the source of unchanged blocks
@@ -108,7 +116,9 @@ for or removes somebody else.
   lists recursed into, text diffed by characters around mentions,
   images and breaks; a merge by Yjs, so unsaved typing stays except in
   a block the edit deletes), sent to the open editors after the commit,
-  saved at once.
+  saved at once. The API's `GET items/{id}/checklist/` lists the boxes of
+  the stored text, `Doc.content`, up to 30 seconds behind the typing
+  (accepted 2026-11-28); ticking takes either text (`tick_doc()`).
 - **Line breaks are LF only** (`biwak/richtext/text.py`).
 - **The page:** "Edit" opens the editor (`/docs/<id>/edit/`), "Watch
   live" for who can't edit. A status line (connecting, saved as you
@@ -119,7 +129,8 @@ for or removes somebody else.
 - **Read-only** (`Doc.read_only`, staff on the page, `read_only` in
   `PATCH /api/v1/docs/{id}/`, `biwak docs read-only DOC [--off]`): nobody
   edits, staff neither, until staff switch it off; no event; its
-  checkboxes can't be ticked, comments still can.
+  checkboxes can't be ticked, nothing saved as a version or restored
+  (`save_version()` too, decided 2026-11-28), comments still can.
 - **Frontend:** `frontend/collab.js` is a chunk loaded on the editor
   page only: Yjs, y-websocket (cross-tab broadcasting off), the rich
   editor with y-prosemirror (its undo, per person; the others' cursors

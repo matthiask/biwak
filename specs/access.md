@@ -216,8 +216,9 @@ through every entry point (`AGENTS.md`).
     clients. `restored_note()` says it in the moves' sentence. The
     trash page's "Restore…" opens the question (a modal, also a page;
     a post without `show_to_clients` asks too, `RestoreForm`); the
-    API's `items/<id>/restore/` answers 400 with the sentence unless
-    `{"show_to_clients": true}`. The CLI has no restore command.
+    API's `items/<id>/restore/` answers 400 with the sentence and its
+    `send` (`Refused`, like the other questions, decided 2026-11-28)
+    unless `{"show_to_clients": true}`. The CLI has no restore command.
     Answering a check-in occurrence whose answer is in the trash
     restores it and asks the same way (decided 2026-11-28 by the user,
     verification round 3, `checkins.md`): the form, the API's
@@ -242,7 +243,10 @@ a plain filter on a column plus project access, with no recursive query
 on the hot path.
 
 - Recomputed for the subtree whenever a switch changes, an item moves or
-  is created, in the same transaction.
+  is created, in the same transaction. Creating and moving lock the
+  top-level item's row (`locked_root()`, decided 2026-11-28,
+  verification): one racing a switch reads its result, or the switch
+  waits and recomputes what it added.
 - Comments, files attached to texts and events follow their item.
 - **Events store whether their item was visible when they happened**
   (`Event.is_client_visible`, after the visibility review): events keep

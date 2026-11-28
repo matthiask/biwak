@@ -188,6 +188,20 @@ class OutboxTest(TestCase):
                 row.last_error, "Not sent: the recipient was deactivated. OSError: down"
             )
 
+    def test_rate_limited_then_deactivated(self):
+        """A 429 doesn't count as an attempt, the retry after it checks all
+        the same (found 2026-11-28, verification)"""
+        bob = person("Bob")
+        with failing(RateLimited()), self.assertLogs("biwak.outbox.sending"):
+            self.queue(to=bob.email)
+        bob.is_active = False
+        bob.save()
+        self.assertEqual(
+            outbox.retry(now=timezone.now() + dt.timedelta(minutes=2)),
+            {"dropped": 1},
+        )
+        self.assertEqual(mail.outbox, [])
+
     def test_retries_to_undeliverable_addresses_given_up(self):
         """Notifications, digests, check-ins and stale to-dos (what the mark
         stops, decided 2026-11-28); what somebody asked for still goes"""

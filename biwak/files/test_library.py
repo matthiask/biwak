@@ -57,6 +57,11 @@ def read(response):
     return response.content
 
 
+TOP_REFUSED = (
+    "Only staff move things to the top level of a project: clients don&#x27;t see it."
+)
+
+
 class Fixture:
     def setUp(self):
         self.ada = person("Ada")
@@ -155,6 +160,9 @@ class LibraryTest(Fixture, TestCase):
         response = self.get(self.cleo, self.public.get_absolute_url())
         self.assertEqual(response.context["up_url"], self.root())
         self.assertContains(response, "wb-tile-up")
+        # Not a drop target for clients: the top level is internal
+        self.assertNotContains(response, 'data-drop-folder=""')
+        response = self.get(self.ada, self.public.get_absolute_url())
         self.assertContains(response, 'data-drop-folder=""')
         response = self.get(self.cleo, inner.get_absolute_url())
         self.assertEqual(response.context["up_url"], self.public.get_absolute_url())
@@ -727,6 +735,23 @@ class MoveTest(Fixture, TestCase):
         )
         self.assertEqual(self.move(self.cleo, mine, other).status_code, 302)
 
+    def test_clients_arent_offered_the_top_level(self):
+        """It's internal: a client moving their own file there lost it
+        (decided 2026-11-28 by the user, verification)"""
+        mine = ops.create_upload(
+            project=self.project,
+            file=file("mine.txt"),
+            creator=self.cleo,
+            parent=self.public,
+        )
+        url = reverse("item_move", args=[mine.pk])
+        self.assertContains(self.get(self.ada, url), "Project root")
+        self.assertNotContains(self.get(self.cleo, url), "Project root")
+        response = self.move(self.cleo, mine, None)
+        self.assertContains(response, TOP_REFUSED)
+        mine.refresh_from_db()
+        self.assertEqual(mine.parent, self.public)
+
     def test_not_what_clients_cannot_see(self):
         self.assertEqual(
             self.move(self.cleo, self.secret_file, self.public).status_code, 404
@@ -855,6 +880,27 @@ class MoveSeveralTest(Fixture, TestCase):
         # Trashed with its folder, restored with it
         self.assertEqual(self.secret_file.trashed_at, self.private.trashed_at)
         self.assertEqual(Event.objects.filter(action=Action.TRASHED).count(), 1)
+
+    def test_clients_dont_move_to_the_top_level(self):
+        """Not offered, not as a drop target (decided 2026-11-28 by the
+        user, verification)"""
+        mine = ops.create_upload(
+            project=self.project,
+            file=file("mine.txt"),
+            creator=self.cleo,
+            parent=self.public,
+        )
+        top = 'data-drop-folder=""'
+        self.assertContains(self.get(self.ada, self.public.get_absolute_url()), top)
+        response = self.get(self.cleo, self.public.get_absolute_url())
+        self.assertNotContains(response, top)
+        self.assertContains(response, f'data-drop-folder="{self.public.pk}"')
+        response = self.get(self.cleo, f"{self.move_url}?{self.items(mine)}")
+        self.assertNotContains(response, "Project root")
+        response = self.client.post(self.move_url, {"folder": "", "items": [mine.pk]})
+        self.assertContains(response, TOP_REFUSED)
+        mine.refresh_from_db()
+        self.assertEqual(mine.parent, self.public)
 
     def test_clients_move_only_what_they_may(self):
         mine = ops.create_upload(
@@ -1535,6 +1581,20 @@ class PreviewTest(Fixture, TestCase):
         with patch.object(previews, "render", return_value=None) as render:
             self.assertEqual(self.preview(self.ada, item)[0].status_code, 404)
         render.assert_not_called()
+
+    def test_a_storage_error_is_not_remembered(self):
+        """Reading the file failed (a storage hiccup): an error, not "no
+        preview" for good (found 2026-11-28, verification of the risks)"""
+        item = self.upload("pic.png", content=png(), visible=True)
+        storage = item.upload.versions.get().file.storage
+
+        def broken(*args, **kwargs):
+            raise OSError("Connection reset by peer")
+
+        with patch.object(storage, "open", broken), self.assertRaises(OSError):
+            self.preview(self.ada, item)
+        # The storage is back
+        self.assertEqual(self.preview(self.ada, item)[0].status_code, 200)
 
     def test_the_failure_marker_is_deleted_with_the_file(self):
         item = self.upload("broken.png", content=b"not an image", visible=True)

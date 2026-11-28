@@ -1035,7 +1035,8 @@ def date_todos(items, *, actor, dates, due_on=None, days=0):
     copying a list (``Dates``): ``KEEP`` sets ``due_on`` on all of them
     (start dates stay, so one after it is refused, as on the to-do's
     page), ``SHIFT`` moves due dates, start dates and "repeats until" by
-    ``days`` (to-dos without a due date stay as they are), ``REMOVE``
+    ``days`` ("repeats until" also without a due date, as copying does),
+    ``REMOVE``
     removes due and start dates. Through ``update_todo()`` per to-do, so
     an event each, sharing a ``batch`` (one entry in the lantern, one mail).
     All or nothing: ``InvalidDates`` changes nothing."""
@@ -1049,14 +1050,18 @@ def date_todos(items, *, actor, dates, due_on=None, days=0):
             update_todo(item, actor=actor, due_on=None, batch=batch)
         elif dates != Dates.SHIFT:
             raise ValueError(f"Unknown dates: {dates}")
-        elif todo.due_on is not None:
-            changes = {
-                "due_on": todo.due_on + delta,
-                "starts_on": todo.starts_on and todo.starts_on + delta,
-            }
+        else:
+            changes = {}
+            if todo.due_on is not None:
+                changes = {
+                    "due_on": todo.due_on + delta,
+                    "starts_on": todo.starts_on and todo.starts_on + delta,
+                }
+            # Also without a due date, as copying does (decided 2026-11-28)
             if todo.recurrence_ends_on:
                 changes["recurrence_ends_on"] = todo.recurrence_ends_on + delta
-            update_todo(item, actor=actor, batch=batch, **changes)
+            if changes:
+                update_todo(item, actor=actor, batch=batch, **changes)
             if todo.recurrence_anchor:
                 # The whole series moves (its end too)
                 Todo.objects.filter(item=item).update(
@@ -1417,6 +1422,16 @@ def move_item(item, *, parent, actor):
         or Item.objects.descendants(item).filter(pk=parent.pk).exists()
     ):
         raise ValueError("A folder can't be moved into itself")
+    if parent is not None:
+        # Before the item, as a switch locks them
+        visibility.locked_root(parent)
+    # Locked and read again, saving only what the move changes: an instance
+    # read before somebody else's change doesn't take it back (found
+    # 2026-11-28, verification: a trashing, a title)
+    item.refresh_from_db(
+        fields=["parent", "project", "visible_to_clients"],
+        from_queryset=Item.objects.select_for_update(),
+    )
     folder_was = item.parent_id
     item.parent = parent
     item.position = _next_position(
@@ -1424,7 +1439,7 @@ def move_item(item, *, parent, actor):
     )
     if parent is not None:
         item.visible_to_clients = False
-    item.save()
+    item.save(update_fields=["parent", "position", "visible_to_clients"])
     visibility.recompute(item)
     # Where from and to by ID (None: the top level), for the timeline
     # (specs/timeline.md): the names as the reader may see them now
@@ -1450,17 +1465,37 @@ def set_visibility(item, *, visible, actor):
     )
 
 
+# Items which follow another one into the trash and back, as its
+# descendants do though they aren't in it: functions taking an item and
+# returning those (a queryset or list of items). The importer registers
+# the "(internal)" twins of lists and folders (decided 2026-11-28,
+# specs/import-basecamp.md).
+FOLLOWERS = []
+
+
+def _followers(item):
+    return [found for follow in FOLLOWERS for found in follow(item)]
+
+
 @transaction.atomic
 def trash(item, *, actor):
     """Soft and recoverable; active descendants follow, and come back with
     it, those trashed earlier stay trashed. An archived item comes back
-    archived, its public links don't."""
+    archived, its public links don't. Its followers (``FOLLOWERS``) not in
+    the trash yet go with it, with its ``trashed_at``."""
+    _trash(item, actor=actor, at=timezone.now())
+    for follower in _followers(item):
+        if follower.status != Status.TRASHED:
+            _trash(follower, actor=actor, at=item.trashed_at)
+
+
+def _trash(item, *, actor, at):
     # Its public links (and those of what's in it) end for good
     # (specs/public-links.md)
     end_links(item=item)
     item.archived_when_trashed = item.status == Status.ARCHIVED
     item.status = Status.TRASHED
-    item.trashed_at = timezone.now()
+    item.trashed_at = at
     item.save(update_fields=["status", "trashed_at", "archived_when_trashed"])
     Item.objects.filter(
         pk__in=list(Item.objects.descendants(item).values_list("pk", flat=True)),
@@ -1471,10 +1506,21 @@ def trash(item, *, actor):
 
 @transaction.atomic
 def restore(item, *, actor):
+    """Brings back what was trashed with it: its descendants and its
+    followers (``FOLLOWERS``) of the same ``trashed_at``; those trashed on
+    their own stay"""
     if item.status != Status.TRASHED:
         raise ValueError(gettext("The item isn't in the trash."))
     if item.parent_id and item.parent.status == Status.TRASHED:
         raise ValueError(gettext("Restore what it's in first."))
+    trashed_at = item.trashed_at
+    _restore(item, actor=actor)
+    for follower in _followers(item):
+        if follower.status == Status.TRASHED and follower.trashed_at == trashed_at:
+            _restore(follower, actor=actor)
+
+
+def _restore(item, *, actor):
     # A change, for what comes back with it too: a doc whose "Tell people
     # about it?" is unanswered is told an hour after this, not at once
     # (trashing isn't a way around telling)
@@ -1507,6 +1553,19 @@ CLIENTS_CREATE = {Kind.TODO, Kind.MESSAGE, Kind.ANSWER}
 
 def can_create(user, kind):
     return not user.is_client or kind in CLIENTS_CREATE
+
+
+def can_move_to_top(user):
+    """Whether the person moves folders, docs and files to the top level
+    of a project: staff. It's internal; a client moving their own file
+    there lost it (decided 2026-11-28 by the user, verification)."""
+    return not user.is_client
+
+
+def top_refused():
+    return gettext(
+        "Only staff move things to the top level of a project: clients don't see it."
+    )
 
 
 def _created_as_client(creator, item):

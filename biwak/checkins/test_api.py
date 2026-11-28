@@ -8,7 +8,7 @@ from biwak.accounts.models import APIToken
 from biwak.activity.models import Mention
 from biwak.checkins import operations as ops
 from biwak.checkins.models import Mode, Occurrence, Question, QuestionMail
-from biwak.checkins.support import CheckinTestCase
+from biwak.checkins.support import CheckinTestCase, on_the_checkins_day
 from biwak.items import operations as item_ops
 from biwak.items.models import Item
 from biwak.organizations import activation
@@ -48,6 +48,7 @@ class APITestCase(CheckinTestCase):
         return self.send("patch", user, path, data)
 
 
+@on_the_checkins_day
 class QuestionsAPITest(APITestCase):
     def test_list(self):
         data = self.get(self.ada, f"projects/{self.project.pk}/checkins/").json()
@@ -200,6 +201,43 @@ class QuestionsAPITest(APITestCase):
         self.assertEqual(data["rule"], "FREQ=WEEKLY;INTERVAL=2;BYDAY=MO")
         self.assertEqual(data["time_of_day"], "10:00:00")
         self.assertEqual([p["short_name"] for p in data["people"]], ["Bob"])
+
+    def test_the_first_date_at_most_a_year_ago(self):
+        """When it's set or changed (decided 2026-11-28 by the user,
+        verification)"""
+        response = self.post(
+            self.ada,
+            f"projects/{self.project.pk}/checkins/",
+            {
+                "title": "Old",
+                "schedule": "weekly",
+                "starts_on": "2020-01-06",
+                "time_of_day": "09:00",
+            },
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(
+            response.json()["detail"],
+            "The first date can be at most a year in the past.",
+        )
+        response = self.patch(
+            self.ada, f"checkins/{self.item.pk}/", {"starts_on": "2020-01-06"}
+        )
+        self.assertEqual(response.status_code, 400)
+        Question.objects.filter(item=self.item).update(starts_on=dt.date(2020, 1, 6))
+        response = self.patch(
+            self.ada,
+            f"checkins/{self.item.pk}/",
+            {"starts_on": "2020-01-06", "title": "Kept"},
+        )
+        self.assertEqual(response.status_code, 200, response.content)
+
+    def test_the_importer_brings_basecamps_first_date(self):
+        from biwak.activity.operations import importing
+
+        with importing():
+            item = self.question("Imported", starts_on=dt.date(2020, 1, 6))
+        self.assertEqual(item.question.starts_on, dt.date(2020, 1, 6))
 
     def test_update_keeps_people_asked_who_were_deactivated(self):
         # Kept, not added (decided 2026-11-28), like the edit form

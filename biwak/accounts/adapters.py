@@ -13,6 +13,7 @@ from django.utils.translation import gettext as _
 
 from biwak.accounts import sso
 from biwak.accounts.languages import language_for
+from biwak.accounts.middleware import set_user_name
 from biwak.accounts.models import User
 
 
@@ -159,6 +160,10 @@ class SocialAccountAdapter(DefaultSocialAccountAdapter):
                     redirect(reverse("settings") + "#sign-in")
                 ) from exc
             raise ImmediateHttpResponse(redirect(reverse("account_login"))) from exc
+        if person is not None:
+            # The request was anonymous: connecting the account on a first
+            # sign-in is the person's change (found 2026-11-28, verification)
+            set_user_name(person)
 
     def validate_disconnect(self, account, accounts):
         """Not for people whose organization requires single sign-on: it's

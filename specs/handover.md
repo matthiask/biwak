@@ -238,7 +238,9 @@ across projects, told once about dates, moving telling nobody.
     with "The start date can't be after the due date." (the existing
     rule rather than moving or dropping the start; confirmed 2026-11-22).
   - "Move by" moves due date, start date and "repeats until" (as
-    copying does); to-dos without a due date stay as they are.
+    copying does); "repeats until" also of to-dos without a due date
+    (decided 2026-11-28 by the user, verification: copying a list moved
+    it, "Due date…" didn't), which otherwise stay as they are.
   - "Remove" removes due and start dates; the repeat rule and its end
     stay (as copying).
   - Completed to-dos are dated too (as "Assign…" assigns them).

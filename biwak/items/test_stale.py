@@ -77,6 +77,20 @@ class BeingStaleTest(StaleBase):
         self.make("Overdue", age=200, due_on=days_ago(30).date())
         self.assertEqual(self.stale(), {"Long overdue"})
 
+    def test_dates_at_local_midnight(self):
+        """A due date counts from the start of its day in the installation's
+        time zone, not midnight UTC (found 2026-11-28, verification)"""
+        run_at = dt.datetime(2026, 12, 7, 0, 30, tzinfo=ZURICH)
+        day = run_at.date() - dt.timedelta(days=90)
+        self.make("Due", age=200, due_on=day)
+        self.at(
+            dt.datetime.combine(day, dt.time(0, 10), tzinfo=ZURICH),
+            lambda: ops.create_todo(
+                todolist=self.list, title="Touched", creator=self.ada
+            ),
+        )
+        self.assertEqual(self.stale(run_at), {"Due", "Touched"})
+
     def test_starting_later(self):
         self.make(
             "Later",
@@ -244,6 +258,18 @@ class DailyRunTest(StaleBase):
     def test_off(self):
         with self.settings(STALE_TODOS=False):
             self.assertEqual(self.run_at(NOW + dt.timedelta(days=30)), (0, 0, 0))
+
+    def test_turned_off_withdraws_the_warnings(self):
+        """On again, they're warned again before anything is marked
+        obsolete (decided 2026-11-28 by the user, verification)"""
+        self.run_at(NOW)
+        with self.settings(STALE_TODOS=False):
+            self.assertEqual(self.run_at(NOW + dt.timedelta(days=1)), (1, 0, 0))
+        self.assertIsNone(self.todo(self.item).stale_warned_at)
+        later = NOW + dt.timedelta(days=20)
+        self.assertEqual(self.run_at(later), (0, 0, 1))
+        self.assertEqual(self.todo(self.item).stale_warned_at, later)
+        self.assertEqual(self.run_at(later + dt.timedelta(days=14)), (0, 1, 0))
         self.assertIsNone(self.todo(self.item).stale_warned_at)
 
     def test_report_changes_nothing(self):

@@ -167,11 +167,15 @@ def merge(doc):
     """Merges the pending updates into the state; call with the doc's row
     locked. The updates of people who can't change the doc anymore are
     dropped, unless others' updates build on them (their text would be
-    lost); either way they aren't authors. Returns the text, the authors
-    (in order, without repetitions), who typed the mentions new in the
-    text, by the mentioned person's ID (the author whose updates completed
-    them), and everybody whose updates are in the text (authors and those
-    kept, whose files are linked too)."""
+    lost); either way they aren't authors. Dropped means in the state,
+    deleted, and the deletion sent to the open editors: left out, the
+    state wouldn't know them, and an editor which got them passed on
+    would send them again when it reconnects, as its person's typing
+    (found 2026-11-28, verification of the risks). Returns the text, the
+    authors (in order, without repetitions), who typed the mentions new in
+    the text, by the mentioned person's ID (the author whose updates
+    completed them), and everybody whose updates are in the text (authors
+    and those kept, whose files are linked too)."""
     state = ensure_state(doc)
     updates = list(doc.live_updates.select_related("user"))
     if not updates:
@@ -185,7 +189,7 @@ def merge(doc):
     y = ytext.ydoc(state.state)
     known = mentioned_ids(ytext.text(y))
     typed = {}
-    for user_id, run in groupby(kept, key=lambda u: u.user_id):
+    for user_id, run in groupby(updates, key=lambda u: u.user_id):
         for update in run:
             y.apply_update(bytes(update.data))
         now = mentioned_ids(ytext.text(y))
@@ -193,6 +197,10 @@ def merge(doc):
             for pk in now - known:
                 typed.setdefault(pk, authors[user_id])
         known = now
+    if len(kept) < len(updates):
+        without = ytext.ydoc(state.state, [u.data for u in kept])
+        if deletion := ytext.edit_to(y, without):
+            transaction.on_commit(lambda: send_update(doc.pk, deletion), robust=True)
     state.state = y.get_update()
     state.updated_at = timezone.now()
     state.save(update_fields=["state", "updated_at"])
