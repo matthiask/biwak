@@ -1519,6 +1519,19 @@ def can_create(user, kind):
     return not user.is_client or kind in CLIENTS_CREATE
 
 
+def can_move_to_top(user):
+    """Whether the person moves folders, docs and files to the top level
+    of a project: staff. It's internal; a client moving their own file
+    there lost it (decided 2026-11-28 by the user, verification)."""
+    return not user.is_client
+
+
+def top_refused():
+    return gettext(
+        "Only staff move things to the top level of a project: clients don't see it."
+    )
+
+
 def _created_as_client(creator, item):
     """Whether ``creator`` (a client now) created ``item`` as a client: a
     former staff member made a client (``client_since``) created what's

@@ -2,11 +2,15 @@
 {% comment %}
   The way to a page: the project (`project`), the area (`area` with its
   `area_url`: "Check-ins"), folders (`crumbs`) and the item above it
-  (`parent`).
+  (`parent`). With `drop`, the area and the folders are drop targets
+  (`frontend/files.js`), the area (the top level) only with `drop_top`.
 {% endcomment %}
 <nav class="small mb-2 wb-breadcrumbs" aria-label="{% translate 'Breadcrumbs' %}">
   <a href="{{ project.get_absolute_url }}">{{ project }}</a>
-  {% if area_url %}/ <a href="{{ area_url }}" {% if drop %}data-drop-folder=""{% endif %}>{{ area }}</a>{% endif %}
+  {% if area_url %}/ <a
+      href="{{ area_url }}"
+      {% if drop and drop_top %}data-drop-folder=""{% endif %}
+    >{{ area }}</a>{% endif %}
   {% for crumb in crumbs %}
     / <a
       href="{{ crumb.get_absolute_url }}"

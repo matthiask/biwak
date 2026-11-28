@@ -173,6 +173,8 @@ def library(request, project, folder=None):
             else reverse("project_files", args=[project.pk])
         ),
         "can_create": can_create,
+        # Clients don't drop onto the top level (``ops.can_move_to_top()``)
+        "drop_top": ops.can_move_to_top(request.user),
     }
     if folder is not None:
         context |= {"item": folder} | sidebar_context(request, folder)
@@ -299,10 +301,11 @@ class MoveForm(Confirming):
 
     folder = forms.ChoiceField(label=_("Folder"), required=False)
 
-    def __init__(self, *args, choices, current, projects=(), **kwargs):
+    def __init__(self, *args, choices, current, projects=(), top=True, **kwargs):
         super().__init__(*args, **kwargs)
         folders = [
-            ("", _("Project root")),
+            # Not for clients: it's internal (``ops.can_move_to_top()``)
+            *([("", _("Project root"))] if top else []),
             *(
                 (
                     str(target.pk),
@@ -332,6 +335,18 @@ class MoveForm(Confirming):
         self.initial["folder"] = str(current or "")
 
 
+def refused_top(request, form):
+    """Whether a post moving to the top level (no ``folder``) is refused
+    (clients, ``ops.can_move_to_top()``), the form saying so"""
+    if request.method != "POST" or request.POST.get("folder"):
+        return False
+    if ops.can_move_to_top(request.user):
+        return False
+    form.is_valid()
+    form.add_error("folder", ops.top_refused())
+    return True
+
+
 def item_move(request, pk):
     """Moves a folder, doc or file into a folder or (empty ``folder``) to
     the root: a modal on its page, also a page"""
@@ -346,10 +361,12 @@ def item_move(request, pk):
         choices=folder_choices(request.user, item.project, exclude=item),
         current=item.parent_id,
         projects=projects,
+        top=ops.can_move_to_top(request.user),
     )
     notes = NO_NOTES
     value = request.POST.get("folder", "")
-    if request.method == "POST" and value.startswith("project:"):
+    posted = request.method == "POST" and not refused_top(request, form)
+    if posted and value.startswith("project:"):
         # To the top of another project (specs/lists-across-projects.md)
         if form.is_valid():
             project = next(p for p in projects if f"project:{p.pk}" == value)
@@ -357,7 +374,7 @@ def item_move(request, pk):
             if response is not None:
                 # To the item in its new project, not back to the old one
                 return response
-    elif request.method == "POST":
+    elif posted:
         target = folder_param(request, item.project)
         # Into a folder clients see: asks first, like the switch
         clients_note = shown_items_note([item], target)
@@ -422,9 +439,10 @@ def files_move(request, pk):
         request.POST or None,
         choices=folder_choices(request.user, project, exclude=items),
         current=current.pk if current else None,
+        top=ops.can_move_to_top(request.user),
     )
     clients_note = ""
-    if request.method == "POST":
+    if request.method == "POST" and not refused_top(request, form):
         target = folder_param(request, project)
         # Into a folder clients see: asks first, like the switch; a drop
         # (``dragged``) moves nothing and gets the sentence with
@@ -445,7 +463,7 @@ def files_move(request, pk):
                 form.add_error(None, _("A folder can't be moved into itself."))
             else:
                 return redirect(library_url(project, current))
-    elif request.GET.get("folder"):
+    elif request.method == "GET" and request.GET.get("folder"):
         # Where a drop asked to: the question right away
         target = folder_param(request, project)
         form.initial["folder"] = str(target.pk)

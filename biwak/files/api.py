@@ -617,6 +617,8 @@ def item_move(request, item_id: int, data: ItemMoveIn):
     if not ops.can_change(request.user, item):
         raise HttpError(403, _("You can only move what you created."))
     folder = parent_folder(request, item.project, data.parent_id)
+    if folder is None and not ops.can_move_to_top(request.user):
+        raise HttpError(403, ops.top_refused())
     if not data.show_to_clients and (note := shown_items_note([item], folder)):
         raise Refused(
             ask(
@@ -689,6 +691,8 @@ def files_move(request, project_id: int, data: SelectionMoveIn):
         request, project, data.ids, _("You can only move what you created.")
     )
     folder = parent_folder(request, project, data.parent_id)
+    if folder is None and not ops.can_move_to_top(request.user):
+        raise HttpError(403, ops.top_refused())
     if not data.show_to_clients and (note := shown_items_note(items, folder)):
         raise Refused(
             ask(
