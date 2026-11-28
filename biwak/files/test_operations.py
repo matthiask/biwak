@@ -226,6 +226,35 @@ class DocTest(Fixture, TestCase):
         operations.update_doc(self.doc, actor=self.ada, content="Five")
         self.assertEqual([v.content for v in self.versions()], ["Five", "Three", "Two"])
 
+    def test_save_as_a_version_with_nothing_typed_keeps_the_newest(self):
+        """Decided 2026-11-28 by the user (verification round 3): it made
+        an identical copy by the saver, which made others' whole-text
+        saves a conflict"""
+        base = self.versions()[0].pk
+        updated_at = Item.objects.get(pk=self.doc.pk).updated_at
+        operations.save_version(self.doc, actor=self.ada)
+        self.assertEqual(Item.objects.get(pk=self.doc.pk).updated_at, updated_at)
+        operations.update_doc(
+            self.doc, actor=self.bob, content="One and more", base_version=base
+        )
+        self.assertEqual([v.content for v in self.versions()], ["One and more", "One"])
+        # Restoring the same text, the API's ``new_version`` alone: the same
+        for save in [
+            lambda: operations.restore_doc_version(
+                self.doc, self.versions()[0], actor=self.ada
+            ),
+            lambda: operations.update_doc(self.doc, actor=self.ada, new_version=True),
+        ]:
+            base = self.versions()[0].pk
+            updated_at = Item.objects.get(pk=self.doc.pk).updated_at
+            save()
+            self.assertEqual(len(self.versions()), 2)
+            self.assertTrue(self.versions()[0].kept)
+            self.assertEqual(Item.objects.get(pk=self.doc.pk).updated_at, updated_at)
+            operations.update_doc(
+                self.doc, actor=self.bob, content="One and more", base_version=base
+            )
+
     def test_unchanged_saves_nothing(self):
         before = Event.objects.count()
         operations.update_doc(self.doc, actor=self.bob, content="One")

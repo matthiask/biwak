@@ -269,6 +269,16 @@ def _store(item, doc, merged, *, actor, new_version):
         item.save(update_fields=["is_draft", "created_at"])
     title = doc_title(content) if content != doc.content else item.title
     renamed = title != item.title
+    latest = doc.versions.first() if new_version else None
+    if latest is not None and not renamed and content == doc.content:
+        # "Save as a version" with nothing typed since the newest version
+        # keeps that one: no identical copy, the doc not changed, nobody's
+        # whole-text save a conflict (decided 2026-11-28 by the user,
+        # verification round 3)
+        if not latest.kept:
+            latest.kept = True
+            latest.save(update_fields=["kept"])
+        return False
     if not authors or not (renamed or content != doc.content or new_version):
         return False
     changed = renamed or content != doc.content

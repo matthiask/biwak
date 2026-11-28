@@ -324,6 +324,13 @@ the content in a card (`card`, `card-body`, like the to-do's page, its
   always starts one (decided 2026-11-20), and that version is kept
   (`DocVersion.kept`): the next save starts another one
   (verification round 2, 2026-11-28: it replaced the one asked for).
+  With nothing typed since the newest version (the same text and title:
+  "Save as a version", the API's `new_version` alone, restoring the
+  newest text) it marks the newest one kept instead: no identical copy,
+  the doc not changed (`updated_at` stays), no event, and nobody's
+  whole-text save a conflict (decided 2026-11-28 by the user,
+  verification round 3: the copy was the saver's, so others' saves
+  based on the version before were refused).
   Its `edited` events go only to who changed something (decided
   2026-11-28 by the user, verification round 2: the saver got one, and
   was a co-author, for others' typing merged): with others' typing
