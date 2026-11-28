@@ -112,6 +112,14 @@ through every entry point (`AGENTS.md`).
   clients nobody by name, an ID there is refused). The
   feed API's event data (`mentioned`, `assigned`, `people`, `assignees`,
   by ID) lists only those too (`event_out()`).
+  **Pickers** neither offer nor drop them (found 2026-11-28,
+  verification round 2: they were named with avatar): the to-do's edit
+  form and `PATCH todos/{id}/` (`assignable_or_assigned()`), "Assign…"
+  and `todos/assign/` (`assignable_to_all_or_assigned()`: their ID is a
+  400 like any unknown one) and a check-in's "People asked" leave out
+  those already picked whom the reader may not know (`ops.unknown_to()`),
+  and `update_todo()`, `assign_todos(replace=True)` and the check-ins'
+  `set_people()` keep them, as the subscribers' modal does.
   Both halves of the rule (after the second visibility review):
   - **People who act in a visible place are shown by name**, members or
     not: comment authors, reactions, presence in the live editor. That

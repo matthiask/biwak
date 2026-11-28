@@ -83,6 +83,12 @@ class QuestionForm(RuleFormMixin, Form):
         asked = item.question.people.all() if item else User.objects.none()
         if not knows_people_of(actor, project):
             people = people.filter(memberships__project=project)
+        # Not those the actor may not know (a member removed from a limited
+        # project): ``operations.set_people()`` keeps them (found
+        # 2026-11-28, verification round 2)
+        asked = asked.exclude(
+            pk__in=[u.pk for u in item_ops.unknown_to(actor, project, asked)]
+        )
         people = User.objects.filter(
             Q(pk__in=people.values("pk")) | Q(pk__in=asked.values("pk"))
         )
