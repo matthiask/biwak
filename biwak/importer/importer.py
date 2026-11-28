@@ -1234,7 +1234,7 @@ class Importer(Resolver):
             return template
 
         def update(template):
-            with self._from_basecamp(rec):
+            with self._changing(rec, template, [Action.EDITED_PROJECT]):
                 project_ops.update_project(
                     template,
                     actor=None,
@@ -1316,7 +1316,7 @@ class Importer(Resolver):
             return project
 
         def update(project):
-            with self._from_basecamp(rec):
+            with self._changing(rec, project, [Action.EDITED_PROJECT]):
                 project_ops.update_project(
                     project,
                     actor=None,
@@ -1525,7 +1525,7 @@ class Importer(Resolver):
             ops.update_group(twin, title=rec["title"], **fields)
             return
         title = f"{rec['title']} (internal)"
-        with self._from_basecamp(rec):
+        with self._changing(rec, twin, [Action.EDITED]):
             if twin.kind == Kind.FOLDER:
                 file_ops.update_folder(twin, actor=None, title=title)
             else:
@@ -1561,25 +1561,38 @@ class Importer(Resolver):
         (decided 2026-11-28)."""
         return importing(at=parse_time(rec.get("updated_at")), noted="basecamp")
 
+    def _changing(self, rec, target, actions, *, when=None):
+        """Basecamp's change of ``target`` (an item, or a project or
+        template), which may undo a change made in Biwak: when the
+        target's last event of ``actions`` is newer than Basecamp's change
+        (``when``, by default its ``updated_at``), it happens now, without
+        a person, noted as the import's (decided 2026-11-27 for completing,
+        2026-11-28 by the user for every field: at Basecamp's time it would
+        sort before what it undoes); otherwise ``_from_basecamp()``"""
+        if when is None:
+            when = parse_time(rec.get("updated_at"))
+        if self._undoes_biwak(target, actions, when):
+            return self._now()
+        return self._from_basecamp(rec)
+
+    def _now(self):
+        """The import's own change, now"""
+        return importing(at=timezone.now(), noted="basecamp")
+
     def _top_visibility(self, item, visible, rec):
         """What the operations created is visible as the creator is a
-        client (messages); the importer sets what Basecamp had"""
+        client (messages); the importer sets what Basecamp had. Undoing a
+        switch in Biwak (``--full``: switching doesn't change
+        ``updated_at``) happens now (``_changing()``)."""
         item.refresh_from_db()
         if item.has_switch and item.visible_to_clients != visible:
-            # Undoing a switch in Biwak (``--full``: switching doesn't
-            # change ``updated_at``) happens now, as for completions
-            when = parse_time(rec.get("updated_at"))
-            if self._undoes_biwak(item, [Action.VISIBILITY_CHANGED], when):
-                changing = importing(at=timezone.now(), noted="basecamp")
-            else:
-                changing = self._from_basecamp(rec)
-            with changing:
+            with self._changing(rec, item, [Action.VISIBILITY_CHANGED]):
                 ops.set_visibility(item, visible=visible, actor=None)
 
     def _status(self, item, rec):
         """Lists stay archived (to-dos are completed, not archived)"""
         archived = rec.get("status") == "archived"
-        with self._from_basecamp(rec):
+        with self._changing(rec, item, [Action.ARCHIVED, Action.UNARCHIVED]):
             if archived and item.status == Status.ACTIVE:
                 ops.archive(item, actor=None)
             elif not archived and item.status == Status.ARCHIVED:
@@ -1714,7 +1727,7 @@ class Importer(Resolver):
                 author=item.creator,
                 item=item,
             )
-            with self._from_basecamp(rec):
+            with self._changing(rec, item, [Action.EDITED]):
                 ops.update_list(item, actor=None, title=rec["title"], description=text)
             self._link(item, text, item.creator)
             self._rename_twin("Todolist", rec)
@@ -1836,7 +1849,7 @@ class Importer(Resolver):
 
         def update(todo):
             text = notes(todo)
-            with self._from_basecamp(rec):
+            with self._changing(rec, todo, [Action.EDITED]):
                 ops.update_todo(
                     todo, actor=None, title=title, notes=text, **dates(), **repeat
                 )
@@ -1856,7 +1869,7 @@ class Importer(Resolver):
                     self._sync_assignees(todo, rec.get("assignees", []), todo.creator)
             else:
                 self._move_todo(todo, item, group, rec)
-                with self._from_basecamp(rec):
+                with self._changing(rec, todo, [Action.ASSIGNED, Action.UNASSIGNED]):
                     self._sync_assignees(todo, rec.get("assignees", []), None)
             self._completion(todo, rec, new=bool(created))
             self._stamp(todo, rec)
@@ -1873,7 +1886,7 @@ class Importer(Resolver):
             return
         group_id = Todo.objects.get(item=todo).group_id
         if (todo.parent_id, group_id) != (todolist.pk, group.pk if group else None):
-            with self._from_basecamp(rec):
+            with self._changing(rec, todo, [Action.MOVED]):
                 ops.move_todo(todo, todolist=todolist, group=group, actor=None)
 
     def _move_item(self, bc_type, item, parent, rec, project):
@@ -1886,7 +1899,7 @@ class Importer(Resolver):
         if (bc_type, rec["id"]) not in self._created and item.parent_id != (
             parent.pk if parent else None
         ):
-            with self._from_basecamp(rec):
+            with self._changing(rec, item, [Action.MOVED]):
                 ops.move_item(item, parent=parent, actor=None)
 
     def _repeat(self, rec, title):
@@ -1934,7 +1947,7 @@ class Importer(Resolver):
         )
         if self.dry:
             return
-        with self._from_basecamp(rec):
+        with self._changing(rec, item, [Action.EDITED]):
             ops.update_todo(item, actor=None, **repeat)
 
     def _completion(self, todo, rec, *, new=False):
@@ -1950,7 +1963,7 @@ class Importer(Resolver):
                 rec["updated_at"]
             )
             if not new and self._undoes_biwak(todo, [Action.REOPENED], when):
-                with importing(at=timezone.now(), noted="basecamp"):
+                with self._now():
                     ops.complete(todo, actor=None)
                 return
             if archived and not rec.get("completed"):
@@ -1967,25 +1980,19 @@ class Importer(Resolver):
             Todo.objects.filter(pk=todo.pk).update(completed_at=when)
         elif not (rec.get("completed") or archived) and done:
             # Basecamp doesn't say when it was reopened
-            when = parse_time(rec.get("updated_at"))
-            if self._undoes_biwak(
-                todo, [Action.COMPLETED, Action.MARKED_OBSOLETE], when
-            ):
-                with importing(at=timezone.now(), noted="basecamp"):
-                    ops.reopen(todo, actor=None)
-                return
-            with self._from_basecamp(rec):
+            with self._changing(rec, todo, [Action.COMPLETED, Action.MARKED_OBSOLETE]):
                 ops.reopen(todo, actor=None)
 
-    def _undoes_biwak(self, todo, actions, when):
-        """Whether the to-do's last ``actions`` event (reopening, or
-        completing) is newer than Basecamp's change: then Basecamp's state
-        undoes what was done in Biwak, which happens now, by Biwak, noted
-        as the Basecamp import (decided 2026-11-27); at Basecamp's time it
-        would sort before what it undoes"""
-        last = Event.objects.filter(item=todo, action__in=actions).aggregate(
-            last=Max("created_at")
-        )["last"]
+    def _undoes_biwak(self, target, actions, when):
+        """Whether the last ``actions`` event of the item (or of the project
+        or template itself) is newer than Basecamp's change: then Basecamp's
+        state undoes what was done in Biwak (``_changing()``)"""
+        events = Event.objects.filter(action__in=actions)
+        if isinstance(target, Item):
+            events = events.filter(item=target)
+        else:
+            events = events.filter(project=target, item=None)
+        last = events.aggregate(last=Max("created_at"))["last"]
         return last is not None and (when is None or last > when)
 
     # Card tables -----------------------------------------------------------------------
@@ -2010,7 +2017,7 @@ class Importer(Resolver):
             return item
 
         def update(item):
-            with self._from_basecamp(rec):
+            with self._changing(rec, item, [Action.EDITED]):
                 ops.update_list(item, actor=None, title=rec["title"])
             # Its twin is a list too
             self._rename_twin("Todolist", rec)
@@ -2100,7 +2107,7 @@ class Importer(Resolver):
 
         def update(item):
             text = content(item)
-            with self._from_basecamp(rec):
+            with self._changing(rec, item, [Action.EDITED]):
                 file_ops.update_message(
                     item,
                     actor=None,
@@ -2176,7 +2183,7 @@ class Importer(Resolver):
 
         def update(item):
             text = content(item.creator, item)
-            with self._from_basecamp(rec):
+            with self._changing(rec, item, [Action.EDITED]):
                 file_ops.update_message(
                     item,
                     actor=None,
@@ -2245,7 +2252,7 @@ class Importer(Resolver):
         def update(item):
             # Renamed in Basecamp (found 2026-11-28: neither it nor its
             # internal twin followed)
-            with self._from_basecamp(rec):
+            with self._changing(rec, item, [Action.EDITED]):
                 file_ops.update_folder(item, actor=None, title=rec["title"])
             if not nested:
                 self._rename_twin("Vault", rec)
@@ -2300,8 +2307,15 @@ class Importer(Resolver):
 
         def update(item):
             # In the creator's name: a doc's versions need an author, its
-            # edits are credited to who wrote them (collab.live.merge())
-            with importing(at=parse_time(rec.get("updated_at"))):
+            # edits are credited to who wrote them (collab.live.merge());
+            # undoing an edit made in Biwak since, now (``_changing()``)
+            if self._undoes_biwak(
+                item, [Action.EDITED], parse_time(rec.get("updated_at"))
+            ):
+                changing = self._now()
+            else:
+                changing = importing(at=parse_time(rec.get("updated_at")))
+            with changing:
                 file_ops.update_doc(
                     item,
                     actor=item.creator,
@@ -2362,7 +2376,7 @@ class Importer(Resolver):
 
         def update(item):
             text = description(item)
-            with self._from_basecamp(rec):
+            with self._changing(rec, item, [Action.EDITED]):
                 file_ops.update_upload(item, actor=None, description=text)
             self._link(item, text, creator)
 
@@ -2413,7 +2427,7 @@ class Importer(Resolver):
             return item
 
         def update(item):
-            with self._from_basecamp(rec):
+            with self._changing(rec, item, [Action.EDITED]):
                 checkin_ops.update_question(
                     item,
                     actor=None,
@@ -2521,7 +2535,7 @@ class Importer(Resolver):
                 author=item.creator,
                 item=item,
             )
-            with self._from_basecamp(rec):
+            with self._changing(rec, item, [Action.EDITED]):
                 checkin_ops.update_answer(
                     Answer.objects.get(item=item), text, actor=None
                 )

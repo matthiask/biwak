@@ -85,6 +85,17 @@ were written on what was imported before).
   reopened this (Basecamp import)" in the timeline and the feed, after
   what it undid. At Basecamp's time it sorted before the change it
   undid, in a line of the creator's, and the timeline left it out.
+  **For every field** (decided 2026-11-28 by the user, verification round
+  2: titles, notes, dates, assignees and moves were dated at Basecamp's
+  older time, before the change they undid): whatever a run overwrites
+  that was changed in Biwak after Basecamp's `updated_at` (an edit,
+  assigning, a move, the switch, archiving, a project's or template's
+  rename) happens now, noted as the import's. One helper decides,
+  `Importer._changing()`: the item's (or project's) last event of the
+  kind the change undoes, newer than Basecamp's time. A doc's edit stays
+  in its creator's name (its versions need an author), now and noted;
+  an import's edit never merges into a person's edit event, or the other
+  way round (`activity.operations._mergeable()`).
   **Basecamp's changes name nobody** (decided 2026-11-28 by the user,
   after a to-do's creator who had left months before "edited" it):
   Basecamp says when a recording changed, never who changed it, so what a

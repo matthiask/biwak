@@ -904,6 +904,94 @@ class UndoingBiwakTest(ImportCase):
         )
 
 
+class UndoingBiwakEverywhereTest(ImportCase):
+    """Every field, not only completing: overwriting what was changed in
+    Biwak after Basecamp's last change happens now, noted as the import's
+    (decided 2026-11-28 by the user, verification round 2)"""
+
+    run_again = UndoingBiwakTest.run_again
+    last_event = UndoingBiwakTest.last_event
+
+    def assertUndoneNow(self, item, action, before, actor=None):
+        event = self.last_event(item)
+        self.assertEqual(
+            (event.action, event.actor, event.data.get("imported")),
+            (action, actor, "basecamp"),
+        )
+        self.assertGreaterEqual(event.created_at, before)
+
+    def test_a_title(self):
+        self.run_import()
+        item = self.item("Raise the rate for Cleo")
+        ops.update_todo(item, actor=self.ada, title="Lower the rate")
+        before = timezone.now()
+        self.run_again()
+        item.refresh_from_db()
+        self.assertEqual(item.title, "Raise the rate for Cleo")
+        self.assertUndoneNow(item, Action.EDITED, before)
+
+    def test_assignees(self):
+        self.run_import()
+        item = self.item("Raise the rate for Cleo")
+        ops.assign(item, [self.ada], actor=self.ada)
+        before = timezone.now()
+        self.run_again()
+        self.assertEqual(list(item.todo.assignees.all()), [])
+        self.assertUndoneNow(item, Action.UNASSIGNED, before)
+
+    def test_a_move(self):
+        self.run_import()
+        item = self.item("Raise the rate for Cleo")
+        ops.move_todo(item, todolist=self.item("Budget"), actor=self.ada)
+        before = timezone.now()
+        self.run_again()
+        item.refresh_from_db()
+        self.assertEqual(item.parent, self.item("Kitchen plan (internal)"))
+        self.assertUndoneNow(item, Action.MOVED, before)
+
+    def test_a_message(self):
+        self.run_import()
+        item = self.item("We have a camp")
+        from biwak.files import operations as file_ops
+
+        file_ops.update_message(item, actor=self.ada, title="We have no camp")
+        before = timezone.now()
+        self.run_again()
+        item.refresh_from_db()
+        self.assertEqual(item.title, "We have a camp")
+        self.assertUndoneNow(item, Action.EDITED, before)
+
+    def test_a_doc_in_its_creators_name(self):
+        """Not merged into the creator's own edit, which stays theirs"""
+        from biwak.files import operations as file_ops
+
+        self.run_import()
+        item = self.item("Public doc")
+        file_ops.update_doc(item, actor=self.ada, content="# Public doc\n\nMine")
+        before = timezone.now()
+        self.run_again()
+        self.assertNotIn("Mine", item.doc.__class__.objects.get(item=item).content)
+        self.assertUndoneNow(item, Action.EDITED, before, actor=self.ada)
+        own = Event.objects.filter(item=item, action=Action.EDITED, actor=self.ada)
+        self.assertEqual(
+            [e.data.get("imported") for e in own.order_by("created_at")],
+            [None, "basecamp"],
+        )
+
+    def test_basecamps_newer_change_at_its_time(self):
+        self.run_import()
+        item = self.item("Raise the rate for Cleo")
+        ops.update_todo(item, actor=self.ada, title="Lower the rate")
+        self.client_.data["/todolists/301/todos.json"][1] |= {
+            "updated_at": (timezone.now() + dt.timedelta(minutes=1)).isoformat()
+        }
+        self.run_import()
+        event = self.last_event(item)
+        self.assertEqual(event.action, Action.EDITED)
+        self.assertIsNone(event.actor)
+        self.assertGreater(event.created_at, timezone.now())
+
+
 class CheckinsChangedTest(ImportCase):
     """Check-in questions and answers changed in Basecamp are updated, as
     Basecamp's changes (found 2026-11-28)"""

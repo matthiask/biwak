@@ -49,7 +49,12 @@ def _mergeable(earlier, data):
     exactly one of them is part of a batch ("Due date…" of several
     to-dos, told as "changed the dates of 3 to-dos"); then only when the
     other one changed nothing but fields the batch changed too, so no
-    other change is hidden in the batch's line (decided 2026-11-23)."""
+    other change is hidden in the batch's line (decided 2026-11-23). Never
+    an import's own change (``importing(noted=)``) into a person's edit or
+    the other way round: the doc's edit undoing its creator's in Biwak is
+    in the creator's name too (decided 2026-11-28)."""
+    if earlier.get("imported") != data.get("imported"):
+        return False
     if ("batch" in earlier) == ("batch" in data):
         return True
     batch, other = (earlier, data) if "batch" in earlier else (data, earlier)
