@@ -124,16 +124,29 @@ def record(*, actor, action, project, item=None, internal=False, **data):
     edits only merge into an event of the same visibility, so an event
     clients see never takes in what happened while the item was internal.
     ``STAFF_ONLY`` events are internal whatever the item, and so are
-    ``internal`` ones (a reaction to a completing clients didn't see)."""
+    ``internal`` ones (a reaction to a completing clients didn't see). An
+    item's event goes to the item's project in the database too, not the
+    instance's (found 2026-11-28, verification: an edit right after a
+    move to another project was recorded in the old one)."""
     visible = False
+    project_id = project.pk
     if _noted.get():
         data["imported"] = _noted.get()
     if item is not None:
         data.setdefault("title", item.title)
+        stored = (
+            Item.objects
+            .filter(pk=item.pk)
+            .values("project_id", "is_client_visible")
+            .first()
+        )
+        if stored is not None:
+            project_id = stored["project_id"]
         visible = (
             not internal
             and action not in STAFF_ONLY
-            and Item.objects.filter(pk=item.pk, is_client_visible=True).exists()
+            and stored is not None
+            and stored["is_client_visible"]
         )
     now = _occurred_at.get() or timezone.now()
     event = None
@@ -177,7 +190,7 @@ def record(*, actor, action, project, item=None, internal=False, **data):
         event.save(update_fields=["created_at", "data"])
     else:
         event = Event.objects.create(
-            project=project,
+            project_id=project_id,
             item=item,
             actor=actor,
             action=action,
@@ -198,7 +211,7 @@ def record(*, actor, action, project, item=None, internal=False, **data):
     if action in ACCESS_CHANGES:
         from biwak.collab import live
 
-        live.check_access(project=project.pk)
+        live.check_access(project=project_id)
     if item is not None and not _quiet.get():
         from biwak.activity.notify import notify
 

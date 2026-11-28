@@ -4,6 +4,7 @@ rest from the database"""
 
 from django.test import TestCase
 
+from biwak.activity.models import Action, Event
 from biwak.files import operations as files_ops
 from biwak.items import operations as ops
 from biwak.items.models import Item, Status
@@ -33,3 +34,18 @@ class StaleMoveTest(TestCase):
         ops.move_item(stale, parent=self.b, actor=self.ada)
         self.a.refresh_from_db()
         self.assertEqual(self.a.title, "Plans")
+
+
+class StaleProjectTest(TestCase):
+    def test_an_edit_after_a_move_to_another_project(self):
+        ada = person("Ada")
+        first = project("First", members=[ada])
+        second = project("Second", members=[ada])
+        here = ops.create_list(project=first, title="Here", creator=ada)
+        there = ops.create_list(project=second, title="There", creator=ada)
+        todo = ops.create_todo(todolist=here, title="Tent", creator=ada)
+        stale = Item.objects.get(pk=todo.pk)
+        ops.move_todos_to([Item.objects.get(pk=todo.pk)], todolist=there, actor=ada)
+        ops.update_todo(stale, actor=ada, title="Tarp")
+        event = Event.objects.get(item=todo, action=Action.EDITED)
+        self.assertEqual(event.project_id, second.pk)
