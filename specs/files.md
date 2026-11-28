@@ -238,7 +238,11 @@ the counts of the top level's folders, docs and files.
   and "Deselect" (Escape too); dragging a selected tile drags them all
   (`library.files_move`, `files_trash` taking `items`;
   `operations.move_items()`, `trash_items()`). A folder trashed with
-  something in it goes as one `trashed`, restored together.
+  something in it goes as one `trashed`, restored together. What's
+  inside a selected folder and selected too (the API can) is dropped
+  from the selection: it goes with its folder, moved or trashed
+  (decided 2026-11-28 by the user, verification round 3: trashed on its
+  own first, it stayed in the trash when the folder was restored).
 - Without JavaScript: "Move to…" per item.
 - **The API and the CLI** (decided 2026-11-28 by the user, verification
   round 2): `POST projects/{id}/files/move/` with `ids`, `parent_id`

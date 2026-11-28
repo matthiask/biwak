@@ -584,11 +584,26 @@ def update_folder(item, *, actor, title=_UNCHANGED, color=_UNCHANGED):
 
 
 @transaction.atomic
+def _outermost(items):
+    """``items`` without what's inside a folder among them: it goes with
+    its folder (decided 2026-11-28 by the user, verification round 3:
+    trashed on its own first, it stayed in the trash when the folder was
+    restored)"""
+    inside = {
+        pk
+        for folder in items
+        if folder.kind == Kind.FOLDER
+        for pk in Item.objects.descendants(folder).values_list("pk", flat=True)
+    }
+    return [item for item in items if item.pk not in inside]
+
+
 def move_items(items, *, parent, actor):
     """Moves several folders, docs and files (dragged, or the selection's
-    "Move to…") with ``move_item()``; those already there stay. All or
-    none: a folder into itself raises ``ValueError``."""
-    for item in items:
+    "Move to…") with ``move_item()``; those already there stay, what's
+    inside a folder among them goes with it. All or none: a folder into
+    itself raises ``ValueError``."""
+    for item in _outermost(items):
         if item.parent_id != (parent.pk if parent else None):
             ops.move_item(item, parent=parent, actor=actor)
 
@@ -596,8 +611,8 @@ def move_items(items, *, parent, actor):
 @transaction.atomic
 def trash_items(items, *, actor):
     """The selection's "Move to trash" (``trash()`` each; what's inside a
-    trashed folder follows it)"""
-    for item in items:
+    trashed folder follows it, also when it's selected too)"""
+    for item in _outermost(items):
         item.refresh_from_db(fields=["status"])
         if item.status != Status.TRASHED:
             ops.trash(item, actor=actor)
