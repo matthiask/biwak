@@ -64,8 +64,8 @@ answers ("Mails about answers"):
 
 - **one summary the morning after** (the default): one mail at 07:00
   with all the answers of that round (while you're away or in quiet
-  hours it waits; it doesn't come if you chose another way or
-  unsubscribed meanwhile);
+  hours it waits, and what waited comes as one mail per question; it
+  doesn't come if you chose another way or unsubscribed meanwhile);
 - **a mail for each answer**;
 - **no mails**.
 

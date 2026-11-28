@@ -463,24 +463,41 @@ def summarize_due(*, now=None):
 def send_held_summaries(*, now=None):
     """The summaries which waited, to those who may get mail now and still
     would get it (``summarize_due()``'s checks again, decided 2026-11-28:
-    in summary mode, subscribed, seeing the question, answers left);
-    returns how many people's"""
+    in summary mode, subscribed, seeing the question, answers left), one
+    mail per person and question with its occurrences one after the other
+    (decided 2026-11-28 by the user, verification round 2); returns how
+    many mails"""
     now = now or timezone.now()
     count = 0
+    waiting = {}
     for held in HeldSummary.objects.select_related(
         "user", "occurrence__question__item"
-    ).order_by("pk"):
-        if mails_held(held.user, now):
+    ).order_by("occurrence__date", "pk"):
+        key = (held.user_id, held.occurrence.question_id)
+        waiting.setdefault(key, []).append(held)
+    for rows in waiting.values():
+        user = rows[0].user
+        if mails_held(user, now):
             continue
         with transaction.atomic():
-            if not HeldSummary.objects.filter(pk=held.pk).delete()[0]:
+            # Those no other run is sending
+            mine = set(
+                HeldSummary.objects
+                .select_for_update(skip_locked=True)
+                .filter(pk__in=[h.pk for h in rows])
+                .values_list("pk", flat=True)
+            )
+            if not HeldSummary.objects.filter(pk__in=mine).delete()[0]:
                 continue
-            occurrence = held.occurrence
-            if held.user not in summary_recipients(
-                occurrence.question
-            ) or not answers_of(occurrence):
+            question = rows[0].occurrence.question
+            if user not in summary_recipients(question):
                 continue
-            mails.after_commit(mails.summary_mail, occurrence, [held.user])
+            occurrences = [
+                h.occurrence for h in rows if h.pk in mine and answers_of(h.occurrence)
+            ]
+            if not occurrences:
+                continue
+            mails.after_commit(mails.summary_mail, occurrences, [user])
         count += 1
     return count
 

@@ -37,14 +37,17 @@ def after_commit(build, occurrence, people):
     transaction has committed, if they're still active and see the question
     then (like ``biwak.activity.mails._deliverable()``) and want mails
     ("No mails" stops these too); a mail which can't
-    be sent is logged and doesn't keep the others from going out"""
+    be sent is logged and doesn't keep the others from going out.
+    ``occurrence`` may be several of one question, oldest first (the
+    summaries held while away, ``summary_mail()``)."""
     pks = [person.pk for person in people]
     transaction.on_commit(lambda: _send_all(build, occurrence, pks), robust=True)
 
 
 def _send_all(build, occurrence, pks):
+    first = occurrence[0] if isinstance(occurrence, list) else occurrence
     # As it is now, not as it was loaded
-    item = Item.objects.select_related("project").get(pk=occurrence.question.item_id)
+    item = Item.objects.select_related("project").get(pk=first.question.item_id)
     # Not to addresses which bounced (specs/mail-sending.md), not to people
     # who want no mails (decided 2026-11-21: check-ins aren't special)
     people = (
@@ -136,20 +139,42 @@ def question_mail(user, occurrence):
 
 
 def summary_mail(user, occurrence):
-    """All answers of the occurrence in one mail"""
+    """All answers of the occurrence in one mail; of several occurrences of
+    one question (a list, oldest first: the summaries held while away,
+    decided 2026-11-28) one after the other"""
     from biwak.checkins.operations import answers_of
 
-    context = _context(user, occurrence)
-    context["day"] = date_format(occurrence.date, "DATE_FORMAT")
-    context["answers"] = [
+    occurrences = occurrence if isinstance(occurrence, list) else [occurrence]
+    _first, last = occurrences[0], occurrences[-1]
+    context = _context(user, last)
+    context["occurrences"] = [
         {
-            "author": answer.author,
-            "content": answer.content,
-            "text": plain_text(answer.content, answer.item),
-            "item": answer.item,
-            "url": absolute(answer.item.get_absolute_url()),
+            "day": date_format(each.date, "DATE_FORMAT"),
+            "answers": [
+                {
+                    "author": answer.author,
+                    "content": answer.content,
+                    "text": plain_text(answer.content, answer.item),
+                    "item": answer.item,
+                    "url": absolute(answer.item.get_absolute_url()),
+                }
+                for answer in reversed(answers_of(each))
+            ],
         }
-        for answer in reversed(answers_of(occurrence))
+        for each in occurrences
     ]
-    subject = _("[%(project)s] %(title)s: answers of %(day)s") % context
-    return _build(user, occurrence, subject=subject, context=context, name="summary")
+    context["day"] = context["occurrences"][0]["day"]
+    if len(occurrences) == 1:
+        subject = _("[%(project)s] %(title)s: answers of %(day)s") % context
+    else:
+        subject = _("[%(project)s] %(title)s: answers from %(first)s to %(last)s") % (
+            context
+            | {"first": context["day"], "last": context["occurrences"][-1]["day"]}
+        )
+    message = _build(user, last, subject=subject, context=context, name="summary")
+    if len(occurrences) > 1:
+        # In the threads of all of them, answering the last
+        message.extra_headers["References"] = " ".join(
+            thread(user, each) for each in occurrences
+        )
+    return message

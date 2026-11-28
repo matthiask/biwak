@@ -40,7 +40,12 @@ own time zone per question goes (`checkins.md`, decided 2026-11-22).
   get mail again, as its own check-in mail next to the rest. Checked
   again then like `summarize_due()` (decided 2026-11-28): not after
   choosing another mode or unsubscribing, not to who can't see the
-  question any more, not when every answer was trashed meanwhile.
+  question any more, not when every answer was trashed meanwhile. **One
+  mail per question** (decided 2026-11-28 by the user, verification
+  round 2; it was one per occurrence): the occurrences that waited one
+  after the other, oldest first, the subject "answers from 22 March 2027
+  to 5 April 2027" for several (`mails.summary_mail()` with a list);
+  only the occurrences with answers left.
 - **People away aren't asked check-in questions** (decided 2026-11-22):
   no question mail, not among the occurrence's people asked, so not
   missing in it (`_ask()`; away on the occurrence's date, in the

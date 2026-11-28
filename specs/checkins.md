@@ -131,7 +131,9 @@ Traps the tests cover (`schedule.py`):
   run, decided 2026-11-28), they get no question mail and aren't
   among the occurrence's people asked, so they aren't missing; the next
   occurrence asks them again. Their summaries wait while their mails
-  wait (`HeldSummary`), checked again when they go (`quiet-hours.md`).
+  wait (`HeldSummary`), checked again when they go (`quiet-hours.md`),
+  one mail per question with the occurrences one after the other
+  (decided 2026-11-28 by the user, verification round 2).
 
 ## Summaries and replies
 
