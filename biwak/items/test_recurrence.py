@@ -160,6 +160,23 @@ class OperationsTest(RecurrenceTestCase):
             ops.complete(item, actor=self.ada)
         self.assertEqual(self.following(item).todo.due_on, d("2026-12-04"))
 
+    def test_moved_earlier_and_completed_early_makes_no_second_in_the_month(self):
+        """Counted from the later of the due date and the series' own date
+        (decided 2026-11-28 by the user, verification round 3): a monthly
+        one moved from the 1st of December to the 25th of November and
+        completed then is next due on the 1st of January, also further on
+        in a series"""
+        first = self.todo("FREQ=MONTHLY;BYMONTHDAY=1", "2026-12-01")
+        ops.update_todo(first, actor=self.ada, due_on=d("2026-11-25"))
+        with at("2026-11-25 10:00"):
+            ops.complete(first, actor=self.ada)
+        second = self.following(first)
+        self.assertEqual(second.todo.due_on, d("2027-01-01"))
+        ops.update_todo(second, actor=self.ada, due_on=d("2026-12-28"))
+        with at("2026-12-28 10:00"):
+            ops.complete(second, actor=self.ada)
+        self.assertEqual(self.following(second).todo.due_on, d("2027-02-01"))
+
     def test_without_due_date_counts_from_today(self):
         item = self.todo("FREQ=DAILY")
         with at("2026-11-20 10:00"):
@@ -359,7 +376,8 @@ class OperationsTest(RecurrenceTestCase):
                 ops.complete(biweekly, actor=self.ada)
             biweekly = self.following(biweekly)
             due.append(biweekly.todo.due_on.isoformat())
-            self.assertEqual(biweekly.todo.recurrence_anchor, d("2027-01-04"))
+            # Its own date in the series (verification round 3)
+            self.assertEqual(biweekly.todo.recurrence_anchor, biweekly.todo.due_on)
         self.assertEqual(due, ["2027-01-18", "2027-02-01"])
 
     def test_a_new_rule_counts_from_the_due_date(self):

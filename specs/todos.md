@@ -216,7 +216,11 @@ groupings and "assigned by" 2026-11-21; filters on a list 2026-11-24).
   `items/0021_recurrence_moves` cleared the rule of completed to-dos
   which had a next one. The next one is due on the rule's next date after today, or
   after the due date when completed early (decided 2026-11-20: a weekly
-  to-do due Friday and done on Wednesday is next due the Friday after).
+  to-do due Friday and done on Wednesday is next due the Friday after),
+  and after its own date in the series (its anchor) when that's later
+  (decided 2026-11-28 by the user, verification round 3: a monthly
+  to-do "on the 1st" due 1 December, moved to 25 November and completed
+  then, is next due 1 January, not a second time on 1 December).
   Never a stack of open copies. A start date keeps its distance to the
   due date (`start-dates.md`).
 - **The series keeps its rhythm** (decided 2026-11-28 by the user,
@@ -225,7 +229,10 @@ groupings and "assigned by" 2026-11-21; filters on a list 2026-11-24).
   2 weeks" shifted by the week): `Todo.recurrence_anchor` is the date
   the rule counts from (`next_date(anchor=)`), the due date when the
   rule is set or changed (a rule without a due date: the first due date
-  given, else the first next one's), carried to the next one; changing
+  given, else the first next one's); the next one's is its own due date,
+  a date of the rule, so the rhythm stays and a moved one still knows its
+  place in the series (verification round 3; before, the series' first
+  date was carried along, which gives the same dates); changing
   the due date alone or the end keeps it, removing the rule removes it
   (`ops._anchor()`). Shifting the dates ("Due date…" with "Move by",
   copying a list with shifted dates) shifts it with "repeats until";

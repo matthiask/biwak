@@ -1112,12 +1112,14 @@ def _create_next(item, todo, *, actor):
     completing again), also one in the trash."""
     if todo.recurrence_count is not None and todo.recurrence_count <= 0:
         return None
-    # After the due date when completed early: a weekly to-do due Friday
-    # and done on Wednesday is next due the Friday after
-    after = max(filter(None, [schedules.today(), todo.due_on]))
     # The series' own date, so a postponed one doesn't shift the rest
     # (decided 2026-11-28); the due date for one without
     anchor = todo.recurrence_anchor or todo.due_on
+    # After the due date when completed early: a weekly to-do due Friday
+    # and done on Wednesday is next due the Friday after; after its date
+    # in the series too, so one moved earlier makes no second one in the
+    # same month (decided 2026-11-28 by the user, verification round 3)
+    after = max(filter(None, [schedules.today(), todo.due_on, anchor]))
     due_on = schedules.next_date(todo.recurrence, after, anchor=anchor)
     if due_on is None or (
         todo.recurrence_ends_on is not None and due_on > todo.recurrence_ends_on
@@ -1156,7 +1158,9 @@ def _create_next(item, todo, *, actor):
         recurrence_count=None
         if todo.recurrence_count is None
         else todo.recurrence_count - 1,
-        recurrence_anchor=anchor or due_on,
+        # Its own date in the series, a date of the rule, so the rhythm
+        # stays and the one after counts from it (verification round 3)
+        recurrence_anchor=due_on,
         previous=item,
     )
     # Moved, not copied (decided 2026-11-23): only the newest repeats, so
