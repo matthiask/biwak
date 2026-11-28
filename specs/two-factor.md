@@ -125,7 +125,10 @@ below is what prevents that.
   the API tokens and the push devices (decided 2026-11-28; counted in
   `SignIn` and named in the question, the message and the mail since
   verification round 1), ends the sessions
-  (`UserSession.end()`, `live.check_access()`), mails through the outbox
+  (`UserSession.end()`, `live.check_access()`), now and again after the
+  commit, so a session another request made meanwhile goes too, like
+  deactivating's `end_access_now_and_after_commit()` (decided 2026-11-28
+  by the user, verification round 3), mails through the outbox
   (`accounts/sign_in_reset.txt`, `Kind.ACCOUNT`, from the actor, not
   to inactive people or bounced addresses). The page
   `/people/<id>/reset-sign-in/` (offered on the person's page and in the
