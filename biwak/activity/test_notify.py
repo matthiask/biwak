@@ -6,7 +6,7 @@ from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
 from biwak.accounts.models import NotificationLevel
-from biwak.activity import mails, mentions
+from biwak.activity import lantern, mails, mentions
 from biwak.activity.mails import _deliverable
 from biwak.activity.models import (
     Action,
@@ -620,6 +620,44 @@ class WatchingListsTest(TestCase):
             mails.send_mails(now=timezone.now() + dt.timedelta(minutes=11)), 0
         )
         self.assertFalse(Notification.objects.filter(user__in=[self.bob, eve]))
+
+    def test_moved_back_by_someone_else_tells_nobody(self):
+        """Whoever made the moves (decided 2026-11-28 by the user,
+        verification round 3: Ada's move in and Dan's move back told both
+        lists' watchers)"""
+        eve = person("Eve")
+        project_ops.add_member(self.project, eve, actor=self.ada)
+        self.watch(self.bob)
+        set_level_override(eve, NotificationLevel.EVERYTHING, item=self.other)
+
+        def there_and_back():
+            ops.move_todo(self.todo, todolist=self.other, actor=self.ada)
+            ops.move_todo(self.todo, todolist=self.board, actor=self.dan)
+
+        self.assertEqual(self.told(there_and_back) & {self.bob, eve}, {self.bob, eve})
+        for user in [self.bob, eve]:
+            unread = list(
+                Notification.objects.filter(user=user).select_related("event__item")
+            )
+            self.assertEqual(_deliverable(unread, user), [], user)
+            self.assertEqual(lantern.unread_count(user), 0, user)
+
+    def test_moved_back_by_someone_else_later_tells(self):
+        """Not within the window: news to the watchers of both lists"""
+        eve = person("Eve")
+        project_ops.add_member(self.project, eve, actor=self.ada)
+        self.watch(self.bob)
+        set_level_override(eve, NotificationLevel.EVERYTHING, item=self.other)
+        self.told(lambda: ops.move_todo(self.todo, todolist=self.other, actor=self.ada))
+        Event.objects.filter(action=Action.MOVED).update(
+            created_at=timezone.now() - dt.timedelta(hours=1)
+        )
+        self.told(lambda: ops.move_todo(self.todo, todolist=self.board, actor=self.dan))
+        for user in [self.bob, eve]:
+            unread = list(
+                Notification.objects.filter(user=user).select_related("event__item")
+            )
+            self.assertEqual(len(_deliverable(unread, user)), 1, user)
 
     def test_moving_back_later_tells(self):
         """Not within the window: the move back is news to the watchers of

@@ -70,7 +70,8 @@ Kanban. Moving a to-do into another group also tells everybody
 subscribed to it. Moving to-dos into the list from another list or
 project tells those watching it ("Ada moved 5 to-dos to Launch.", once
 for all to-dos moved together) and nobody else; a to-do moved into a
-list and back within a few minutes tells nobody. Moving a to-do within
+list and back within a few minutes tells nobody, also when somebody
+else moved it back. Moving a to-do within
 its group tells nobody. Unsubscribing from the list stops the
 watching; unsubscribing from one to-do (also with the link in its
 mail) stops hearing about it, its moves too. Other items have no level: subscribe or

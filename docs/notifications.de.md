@@ -82,7 +82,8 @@ einem anderen Projekt in die Liste zu verschieben, benachrichtigt die,
 die sie beobachten („Ada hat 5 To-dos nach Launch verschoben.“, einmal
 für alle zusammen verschobenen To-dos), und sonst niemanden; ein To-do,
 das in eine Liste und innert weniger Minuten zurück verschoben wird,
-benachrichtigt niemanden. Innerhalb
+benachrichtigt niemanden, auch wenn jemand anderes es zurückverschoben
+hat. Innerhalb
 seiner Gruppe verschoben, benachrichtigt ein To-do niemanden. Die Liste nicht mehr zu abonnieren, beendet das Beobachten;
 ein To-do nicht mehr zu abonnieren (auch mit dem Link in seinem Mail),
 beendet, dass du davon hörst, auch von seinem Verschieben.
