@@ -1965,6 +1965,7 @@ def move_to_project(item, *, project, actor):
     )
     item.save(update_fields=["project", "position"])
     visibility.recompute(item)
+    hide_past(pks)
     from biwak.collab import live as collab
 
     # The open editors of docs in it check again (specs/collaboration.md)
@@ -1990,6 +1991,16 @@ def move_to_project(item, *, project, actor):
         to_project=project.name,
         to_project_id=project.pk,
     )
+
+
+def hide_past(pks):
+    """Items arriving internal in another project take their earlier
+    events out of clients' sight (decided 2026-11-28 by the user,
+    verification round 2): shown there later, its clients don't get the
+    old project's visible past. Arriving visible keeps it (asked first)."""
+    Event.objects.filter(
+        item__in=pks, item__is_client_visible=False, is_client_visible=True
+    ).update(is_client_visible=False)
 
 
 def todos_move_people(items, project, *, visible):
@@ -2069,6 +2080,7 @@ def move_todos_to(items, *, todolist, group=None, index=None, actor):
         actor=actor,
         _from={item.pk: sources[item.project_id] for item in foreign},
     )
+    hide_past(pks)
     # One line for all in each project they left (decided 2026-11-22)
     for source_id, source in sources.items():
         record(

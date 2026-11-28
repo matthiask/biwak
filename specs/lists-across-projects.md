@@ -64,7 +64,10 @@ Templates copy lists the same way (`templates.md`).
 - **Visibility** becomes the target's top level: the item keeps its
   switch, but if it would become visible to clients of the target
   (who aren't the source's clients), the modal asks first like
-  "Show to clients…". Internal stays internal.
+  "Show to clients…". Internal stays internal, and its events from
+  before leave clients' sight (decided 2026-11-28 by the user,
+  verification round 2, `access.md`), also to-dos moved into an internal
+  list of another project.
 - **Mentions** of people not in the target stay as text, rendered as
   for non-members (`notifications.md`).
 - **Records** a `moved` event in both projects' terms ("moved Launch

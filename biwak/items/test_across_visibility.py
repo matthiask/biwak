@@ -18,7 +18,7 @@ from biwak.items.models import Comment
 from biwak.test_utils import person, project
 
 
-class MovedTest(ReceiveMixin, ReplyTestCase):
+class Moving(ReceiveMixin, ReplyTestCase):
     """Bea's visible list "Shared" with its to-do moves from Website (Ada,
     Bea, Cleo) to Shop (Ada, Bea, Dan, another client)"""
 
@@ -41,6 +41,8 @@ class MovedTest(ReceiveMixin, ReplyTestCase):
         _token, secret = APIToken.create_for(user=user, title="T", access="read")
         return {"authorization": f"Bearer {secret}"}
 
+
+class MovedTest(Moving):
     def test_pages(self):
         self.move()
         for user, status in [(self.cleo, 404), (self.dan, 200), (self.ada, 200)]:
@@ -174,3 +176,48 @@ class MovedTest(ReceiveMixin, ReplyTestCase):
             f"/api/v1/projects/{self.project.pk}/feed/", headers=self.api(self.cleo)
         )
         self.assertEqual(response.json()["results"], [])
+
+
+class ArrivingInternalTest(Moving):
+    """An item arriving internal in another project takes its earlier
+    events out of clients' sight (decided 2026-11-28 by the user,
+    verification round 2): shown there later, Shop's clients don't get
+    Website's visible past"""
+
+    def dans_feed(self):
+        self.client.force_login(self.dan)
+        return self.client.get(f"/projects/{self.shop.pk}/feed/")
+
+    def test_a_list_moved_internal(self):
+        ops.set_visibility(self.shared, visible=False, actor=self.bea)
+        self.move()
+        ops.set_visibility(self.shared, visible=True, actor=self.bea)
+        feed = self.dans_feed()
+        self.assertNotContains(feed, "Giraffe")
+        self.assertNotContains(feed, "Update the copy")
+        # What happens there afterwards shows
+        self.todo.refresh_from_db()
+        with self.captureOnCommitCallbacks(execute=True):
+            ops.add_comment(self.todo, author=self.ada, content="Zucchini")
+        self.assertContains(self.dans_feed(), "Zucchini")
+
+    def test_todos_moved_into_an_internal_list(self):
+        internal = ops.create_list(
+            project=self.shop, title="Backstage", creator=self.ada
+        )
+        with self.captureOnCommitCallbacks(execute=True):
+            ops.move_todos_to([self.todo], todolist=internal, actor=self.bea)
+        ops.set_visibility(internal, visible=True, actor=self.bea)
+        self.assertNotContains(self.dans_feed(), "Giraffe")
+        # Into a visible list, the past comes along (asked first)
+        other = ops.create_todo(
+            todolist=self.shared, title="Pick fonts", creator=self.bea
+        )
+        with self.captureOnCommitCallbacks(execute=True):
+            ops.add_comment(other, author=self.cleo, content="Quokka")
+        visible = ops.create_list(
+            project=self.shop, title="Front", creator=self.ada, visible=True
+        )
+        with self.captureOnCommitCallbacks(execute=True):
+            ops.move_todos_to([other], todolist=visible, actor=self.bea)
+        self.assertContains(self.dans_feed(), "Quokka")

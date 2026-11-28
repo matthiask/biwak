@@ -149,6 +149,14 @@ through every entry point (`AGENTS.md`).
   - Moving a top-level item to another project keeps its switch, so it
     shows nothing internal; who would newly see something visible is
     asked about already (`new_clients()`).
+  - **Arriving internal in another project takes the past out of
+    clients' sight** (decided 2026-11-28 by the user, verification
+    round 2): `move_to_project()` of an internal item and
+    `move_todos_to()` into an internal list of another project set the
+    earlier events of what arrives internal to `is_client_visible`
+    False (`ops.hide_past()`), so showing it there later doesn't give
+    the new project's clients what the old one's saw. Arriving visible
+    keeps the past (it asks first, above).
   - **Visible to-dos into another project's visible list** (the
     selection's "Move…", a new list made visible too, and the API's
     `todos/move/`) ask the same way when clients there didn't see them,

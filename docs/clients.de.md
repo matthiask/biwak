@@ -49,7 +49,9 @@ intern, bis es gezeigt wird: lieber einmal zu wenig zeigen.
   sichtbar: Die Kund:innen dieses Projekts sehen es, mit seinen
   Kommentaren und dem, was Kund:innen vorher von seiner Aktivität
   gesehen haben. „Verschieben nach…“ fragt vorher, wenn das jemand Neues
-  ist. Eine kopierte Liste ist intern, ausser du hakst „Für Kund:innen
+  ist. Was intern in einem anderen Projekt ankommt, lässt seine
+  Aktivität von vorher zurück: Zeigst du es dort später Kund:innen,
+  sehen sie nur, was seither geschah. Eine kopierte Liste ist intern, ausser du hakst „Für Kund:innen
   sichtbar“ an.
 - Es gibt keine internen Kommentare zu sichtbaren Einträgen: Was
   darunter geschrieben wird, lesen Kund:innen.
