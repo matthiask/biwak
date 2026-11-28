@@ -1006,6 +1006,24 @@ class WithdrawOnlyWhatInvitingCreatedTest(TestCase):
             {self.cleo.pk: False, self.dora.pk: True},
         )
 
+    def test_api_follows_who_asks(self):
+        """Like the pages' ``can_withdraw_invitation()``: staff withdraw
+        clients' invitations, admins everybody's (decided 2026-11-28 by the
+        user, verification round 3)"""
+        root = person("Root", is_admin=True)
+        with self.captureOnCommitCallbacks(execute=True):
+            erin, _created = project_ops.invite(
+                self.website, email="erin@example.net", actor=root, is_client=False
+            )
+        self.assertTrue(erin.created_by_invitation)
+        for user, withdrawable in [(self.ada, False), (root, True)]:
+            with self.subTest(user=user):
+                self.client.force_login(user)
+                data = self.client.get("/api/v1/invitations/").json()
+                rows = {row["person"]["id"]: row["withdrawable"] for row in data}
+                self.assertEqual(rows[erin.pk], withdrawable)
+                self.assertTrue(rows[self.dora.pk])
+
     def test_backfill(self):
         """Today's invitations stay withdrawable only when an invitation
         created the account: its insert in the audit log says so, and

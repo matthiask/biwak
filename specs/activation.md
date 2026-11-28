@@ -101,7 +101,10 @@ The form is `biwak/projects/invitations.py` with `frontend/invite.js`;
   sign in too, but get "Deactivate…" instead of "Withdraw…" on the
   invitation's row (their page has its own); withdrawing them is a 404 on
   the page and a 400 in the API ("deactivate them instead"), and
-  `invitations/` says `withdrawable`. The migration's backfill marks an
+  `invitations/` says `withdrawable`, for who asks, as the pages
+  (`can_withdraw_invitation()`: staff clients', admins everybody's;
+  decided 2026-11-28 by the user, verification round 3: it was
+  `created_by_invitation` alone). The migration's backfill marks an
   account the invitation's when the audit log's insert of it has
   `invited_at` (only inviting creates accounts with it), and, for rows
   older than the audit log, when it's invited and the import didn't
