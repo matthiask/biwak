@@ -152,7 +152,18 @@ Traps the tests cover (`schedule.py`):
   gives on or after it; "every two weeks" counts its phase from the
   first date's week (fine as it is, 2026-11-20).
 - **People** added are asked from the next occurrence; removing keeps
-  their answers.
+  their answers. **Changing them is an edit** (decided 2026-11-28 by the
+  user, verification round 3: it recorded no event): `set_people()`
+  records `edited` with `people_was` and `people` (the IDs before and
+  after; the API's people keys, filtered for the reader), a line of its
+  own in the feed ("added Dora to and removed Bob from the people asked
+  on …", only the people the reader may know, `feed.attach()`), never
+  merged with another edit (`_mergeable()`), but merging with the
+  person's next change of the people in the editing session (the first
+  `people_was` stays). It reads by acting, as edits do. The history
+  shows it from the audit log ("Asked", "No longer asked") as before.
+  Not when the question is created, nor the importer's adding who
+  answered in Basecamp (the question's events keep Basecamp's times).
 - **People away aren't asked** (decided 2026-11-22,
   `quiet-hours.md`): away on the occurrence's date (the installation's
   time zone; after downtime or a gap before midnight the day before the

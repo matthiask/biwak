@@ -121,7 +121,18 @@ def _people_of(event):
             return event.data.get("assignees", [])
         case Action.SHARED:
             return event.data.get("people", [])
+        case Action.EDITED if "people_was" in event.data:
+            # Who was added to and removed from a check-in's people asked
+            added, removed = _people_changed(event)
+            return sorted(added | removed)
     return []
+
+
+def _people_changed(event):
+    """The IDs added to and removed from a check-in's people asked"""
+    now = set(event.data.get("people", []))
+    was = set(event.data.get("people_was", []))
+    return now - was, was - now
 
 
 def _named(person, viewer):
@@ -137,7 +148,8 @@ def attach(events, user):
     """What rendering needs besides the event: the assigned people's names
     (``event.assignee_names``, also those something was shared with, and
     ``event.assignee_links``, by ID, linked to their pages where the viewer
-    may open them), the target list of moves the viewer may see
+    may open them; ``event.people_added`` and ``event.people_removed`` of
+    a check-in's people asked), the target list of moves the viewer may see
     (``event.target_list``) and the project on the item, which saves a
     query per link"""
     from biwak.organizations.people import known_ids, linked_name
@@ -163,6 +175,14 @@ def attach(events, user):
             for pk in _people_of(event)
             if pk in names
         }
+        if event.action == Action.EDITED and "people_was" in event.data:
+            added, removed = _people_changed(event)
+            event.people_added = [
+                link for pk, link in event.assignee_links.items() if pk in added
+            ]
+            event.people_removed = [
+                link for pk, link in event.assignee_links.items() if pk in removed
+            ]
     add_excerpts(events)
     add_target_lists(events, user)
 

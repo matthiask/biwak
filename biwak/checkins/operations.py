@@ -132,7 +132,7 @@ def create_question(
     question.next_at = schedule.next_fire_of(question, after=now or timezone.now())
     question.save(update_fields=["next_at"])
     items_ops.created(item, creator)
-    set_people(item, people, actor=creator)
+    set_people(item, people, actor=creator, event=False)
     # Its subscribers, who hear about the answers, are a list of their own;
     # at first the people asked and the creator (proposed 2026-11-21,
     # specs/checkins.md)
@@ -190,10 +190,15 @@ def copy_question(item, project, *, actor, now=None):
 
 
 @transaction.atomic
-def set_people(item, people, *, actor):
+def set_people(item, people, *, actor, event=True):
     """The complete set of people asked, from the next occurrence on. Only
     who gets asked: the subscribers, who hear about the answers, are a list
-    of their own (decided 2026-11-21, specs/checkins.md)."""
+    of their own (decided 2026-11-21, specs/checkins.md). A change is an
+    edit naming who was asked before and is now (``people_was`` and
+    ``people``: the feed names who was added and removed), its own line,
+    reading by acting (decided 2026-11-28 by the user, verification round
+    3); not with ``event=False``, for a question just created, nor while
+    importing."""
     question = Question.objects.select_for_update().get(item=item)
     old = set(question.people.all())
     # Those the actor may not know stay: not shown, not dropped (found
@@ -207,6 +212,19 @@ def set_people(item, people, *, actor):
     _check_people(item, people, actor=actor, kept=old)
     new = set(people)
     question.people.set(new)
+    # Not the importer's adding who answered in Basecamp: the question's
+    # events keep Basecamp's times
+    if event and new != old and not is_importing():
+        record(
+            actor=actor,
+            action=Action.EDITED,
+            project=item.project,
+            item=item,
+            fields=["people"],
+            people_was=sorted(u.pk for u in old),
+            people=sorted(u.pk for u in new),
+        )
+        read_by_acting(actor, item)
     return sorted(new - old, key=lambda u: u.pk)
 
 
