@@ -68,6 +68,8 @@ das, und „Verwalten…“ fügt weitere hinzu. Deine
 Benachrichtigungsstufe spielt hier keine Rolle: Abonniert heisst, du
 hörst von den Antworten. Antworten abonniert dich für deine eigene
 Antwort (Kommentare dazu erreichen dich), nicht für die aller.
+Gefragte, die das Projekt verlassen und zurückkommen, abonnieren die
+Frage wieder.
 
 Alle Abonnent:innen wählen auf der Seite der Frage, wie sie von
 Antworten hören („Mails zu Antworten“):

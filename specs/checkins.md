@@ -35,7 +35,14 @@ and answering, `mails.py`).
   project ("subscribing is the switch", `notifications.md`). A question
   has the subscribers card like any item; created, its subscribers are
   the people asked plus its creator; changing who's asked later leaves
-  them alone.
+  them alone. Losing access drops the subscription
+  (`forget_lost_access()`); **people asked who get access back are
+  subscribed again** (decided 2026-11-28 by the user, verification
+  round 2): added to the project again, activated again, moved into
+  another organization (`subscribe_asked()`, from `add_member()`,
+  `activation.activate()` and `organizations.access_changed()`),
+  automatically, so an earlier unsubscribing stays; not while
+  importing.
 - **Anybody who can see the question answers** (decided 2026-11-21),
   asked or not: `can_answer()` is active and `can_see()`; pages, API,
   CLI and mail replies alike. Answering subscribes the author to their

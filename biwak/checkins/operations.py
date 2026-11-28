@@ -326,6 +326,28 @@ def asked_ids(question):
     )
 
 
+def subscribe_asked(user, *, project=None):
+    """Subscribes the person to the questions they're asked and see now
+    (in ``project``, or everywhere), automatically: an earlier
+    unsubscribing stays. Losing access drops the subscription
+    (``forget_lost_access()``); getting it back, re-added to the project,
+    activated again or in another organization, brings it back (decided
+    2026-11-28 by the user, verification round 2)."""
+    if not user.is_active or is_importing():
+        # The importer brings the source's subscriptions
+        return
+    items = (
+        Item.objects
+        .visible_to(user)
+        .filter(kind=Kind.QUESTION, question__people=user)
+        .exclude(subscriptions__user=user)
+    )
+    if project is not None:
+        items = items.filter(project=project)
+    for item in items:
+        subscribe(user, item, explicit=False)
+
+
 def _answered_ids(occurrence):
     """People who answered (an answer in the trash doesn't count)"""
     answered = Answer.objects.filter(occurrence=occurrence).not_trashed()
