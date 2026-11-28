@@ -1470,6 +1470,106 @@ class MovesTest(ImportCase):
         self.assertEqual(food.parent, self.item("Kitchen plan"))
 
 
+class MovedOrLockedInBiwakTest(ImportCase):
+    """Basecamp wins also over what was moved to another project or made
+    read-only in Biwak: the import follows the item and writes on it,
+    without crashing or skipping (decided 2026-11-28 by the user,
+    verification round 2). Moves across projects aren't made by the import:
+    the item stays in its Biwak project."""
+
+    LATER = "2026-03-01T08:00:00.000Z"
+
+    def setUp(self):
+        super().setUp()
+        self.run_import()
+        self.camp = Project.objects.get(name="Camp kitchen")
+        self.other = project_ops.create_project(name="Zoo", actor=self.ada)
+
+    def test_a_todo_moved_to_another_project_and_changed_in_basecamp(self):
+        food = self.item("Buy giraffe food")
+        target = ops.create_list(project=self.other, title="Zoo list", creator=self.ada)
+        ops.move_todos_to([food], todolist=target, actor=self.ada)
+        rec = self.client_.data["/todolists/301/todos.json"][0]
+        rec |= {"updated_at": self.LATER, "title": "Buy zebra food"}
+        self.run_import()
+        food.refresh_from_db()
+        self.assertEqual((food.title, food.parent), ("Buy zebra food", target))
+        self.assertEqual(food.project, self.other)
+        # Moved in Basecamp too: it stays all the same
+        self.client_.data["/todolists/302/todos.json"].append(
+            self.client_.data["/todolists/301/todos.json"].pop(0)
+            | {"updated_at": "2026-03-02T08:00:00.000Z"}
+        )
+        self.run_import()
+        food.refresh_from_db()
+        self.assertEqual(food.parent, target)
+        self.assertEqual(visibility.check(), [])
+
+    def test_new_todos_of_a_list_moved_to_another_project(self):
+        plan = self.item("Kitchen plan")
+        ops.move_to_project(plan, project=self.other, actor=self.ada)
+        todos = self.client_.data["/todolists/301/todos.json"]
+        todos.append(todos[0] | {"id": 3099, "title": "Wash the pots"})
+        self.run_import()
+        self.assertEqual(self.item("Wash the pots").project, self.other)
+        self.assertEqual(visibility.check(), [])
+
+    def test_new_children_of_a_folder_moved_to_another_project(self):
+        public = self.item("Public")
+        ops.move_to_project(public, project=self.other, actor=self.ada)
+        data = self.client_.data
+        p410 = {"id": 410, "type": "Vault", "title": "Public"}
+        data["/vaults/410/documents.json"].append(
+            data["/vaults/410/documents.json"][0] | {"id": 4199, "title": "New doc"}
+        )
+        data["/vaults/410/uploads.json"].append(
+            data["/vaults/410/uploads.json"][0]
+            | {"id": 4198, "title": "new.png", "filename": "new.png"}
+        )
+        data["/vaults/410/vaults.json"].append(
+            data["/vaults/400/vaults.json"][0]
+            | {"id": 4197, "title": "Sub", "parent": p410}
+        )
+        for path in ("vaults", "documents", "uploads"):
+            data[f"/vaults/4197/{path}.json"] = []
+        self.run_import()
+        for title in ("New doc", "new.png", "Sub"):
+            with self.subTest(title):
+                item = self.item(title)
+                self.assertEqual((item.project, item.parent), (self.other, public))
+        self.assertEqual(visibility.check(), [])
+
+    def test_a_doc_of_a_folder_moved_away_moved_in_basecamp(self):
+        """Into a folder of the run's project: it stays in its project"""
+        public = self.item("Public")
+        ops.move_to_project(public, project=self.other, actor=self.ada)
+        data = self.client_.data
+        data["/vaults/420/documents.json"].append(
+            data["/vaults/410/documents.json"].pop(0)
+            | {"updated_at": self.LATER, "visible_to_clients": False}
+        )
+        self.run_import()
+        doc = self.item("Public doc")
+        self.assertEqual((doc.project, doc.parent), (self.other, public))
+
+    def test_a_read_only_doc_changed_in_basecamp(self):
+        from biwak.files import operations as file_ops
+
+        doc = self.item("Public doc")
+        file_ops.set_read_only(doc, read_only=True, actor=self.ada)
+        self.client_.data["/vaults/410/documents.json"][0] |= {
+            "updated_at": self.LATER,
+            "content": "<div>New text</div>",
+        }
+        self.run_import()
+        doc.refresh_from_db()
+        self.assertIn("New text", doc.doc.content)
+        self.assertTrue(doc.doc.read_only)
+        self.run_import(full=True)
+        doc.refresh_from_db()
+        self.assertTrue(doc.doc.read_only)
+
+
 class NewAttachmentsTest(ImportCase):
     """Files new in a text changed in Basecamp are linked to its item, so
     the cleanup of unlinked attachments leaves them (found 2026-11-28)"""

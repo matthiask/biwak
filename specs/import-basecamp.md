@@ -57,7 +57,21 @@ were written on what was imported before).
   moved into an internal list stayed visible to clients): a changed to-do
   moved to another list or group, a card to another column, a doc, file
   or folder to another folder is moved through the items' move
-  operations, with the new place's visibility, as Basecamp's change. **Basecamp wins**
+  operations, with the new place's visibility, as Basecamp's change.
+  **Moved to another project or read-only in Biwak** (decided 2026-11-28
+  by the user, verification round 2: a later run crashed for good): the
+  import follows the item and writes on it. What was moved to another
+  project in Biwak (a to-do, a list, a folder, a doc or file) stays
+  there and is updated there; new to-dos, docs, files and folders of a
+  list or folder moved away are created in its project (`_project_of()`,
+  as `create_todo()` uses the list's). A move in Basecamp that would take
+  it back across projects isn't made: the import never moves across
+  projects (`move_todos_to()` and `move_to_project()` add members and drop
+  assignees and subscribers, which a person decides in "Move…"), so it
+  stays in its Biwak project, also when Basecamp moved it within the
+  Basecamp project. A doc made read-only in Biwak gets Basecamp's text
+  too: `update_doc()` lets the import past `DocReadOnly`
+  (`is_importing()`), the doc stays read-only. **Basecamp wins**
   (decided 2026-11-22, for now): a recording changed in Basecamp since
   the last run (every one with `--full`) gets Basecamp's state, also
   where it was changed in Biwak meanwhile (a to-do completed in Biwak

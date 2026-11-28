@@ -1453,6 +1453,12 @@ class Importer(Resolver):
         self._moved(label, rec, internal.container, "folder")
         return internal(), False
 
+    def _project_of(self, parent, project):
+        """Where something new in ``parent`` goes: the folder may have moved
+        to another project in Biwak (decided 2026-11-28: the import follows
+        it)"""
+        return parent.project if parent is not None else project
+
     def _parent_gone(self, parent, nested):
         """Whether the folder something goes into was deleted in Biwak (a
         dry run has none for what it would create)"""
@@ -1726,7 +1732,7 @@ class Importer(Resolver):
     def _list_content(self, rec, item, visible, project):
         """Its to-dos and the groups with theirs"""
         self._container, self._container_is_board = rec, False
-        self._container_project = project
+        self._container_project = item.project if item is not None else project
         self._todos(rec["id"], item, None, visible, project)
         try:
             groups = list(self.client.paginate(f"/todolists/{rec['id']}/groups.json"))
@@ -1781,6 +1787,10 @@ class Importer(Resolver):
         if item is None and not self.dry:
             # Its list was deleted in Biwak
             return
+        if item is not None:
+            # Where the list is: it may have moved to another project in
+            # Biwak (decided 2026-11-28: the import follows it)
+            project = item.project
         title = rec["title"]
 
         def notes(todo=None):
@@ -1854,16 +1864,25 @@ class Importer(Resolver):
 
     def _move_todo(self, todo, todolist, group, rec):
         """Moved in Basecamp to another list, group or card table column
-        (decided 2026-11-28), with the new place's visibility"""
+        (decided 2026-11-28), with the new place's visibility. One moved to
+        another project in Biwak stays there (decided 2026-11-28, round 2:
+        the import follows the item; moving across projects adds members
+        and drops people, which a person decides)."""
         todo.refresh_from_db()
+        if todo.project_id != todolist.project_id:
+            return
         group_id = Todo.objects.get(item=todo).group_id
         if (todo.parent_id, group_id) != (todolist.pk, group.pk if group else None):
             with self._from_basecamp(rec):
                 ops.move_todo(todo, todolist=todolist, group=group, actor=None)
 
-    def _move_item(self, bc_type, item, parent, rec):
+    def _move_item(self, bc_type, item, parent, rec, project):
         """A folder, doc or file moved in Basecamp to another folder (decided
-        2026-11-28), with the new place's visibility"""
+        2026-11-28), with the new place's visibility; ``project``: where the
+        new place is. One in another project in Biwak (moved there, or its
+        folder) stays there, as to-dos do (``_move_todo()``)."""
+        if item.project_id != project.pk:
+            return
         if (bc_type, rec["id"]) not in self._created and item.parent_id != (
             parent.pk if parent else None
         ):
@@ -2005,7 +2024,7 @@ class Importer(Resolver):
         if ("Kanban::Board", rec["id"]) in self._gone:
             return
         self._container, self._container_is_board = rec, True
-        self._container_project = project
+        self._container_project = item.project if item is not None else project
         self._preload(COLUMN, rec.get("lists", []))
         for column in rec.get("lists", []):
             self._group(column, item, visible, project, rec_type=COLUMN, cards=True)
@@ -2208,6 +2227,7 @@ class Importer(Resolver):
         )
         if self._parent_gone(parent, nested):
             return
+        project = self._project_of(parent, project)
         creator = self._user(rec.get("creator"))
         if not nested and visible:
             internal = self._internal_folder(rec, project, creator)
@@ -2232,7 +2252,7 @@ class Importer(Resolver):
 
         item = self._upsert("Vault", rec, create=create, update=update, follow=True)
         if item is not None and self._touch("Vault", rec):
-            self._move_item("Vault", item, parent, rec)
+            self._move_item("Vault", item, parent, rec, project)
             self._top_visibility(item, visible, rec)
             self._stamp(item, rec)
         self._follow("Vault", rec, item, comments=False)
@@ -2255,6 +2275,7 @@ class Importer(Resolver):
         )
         if self._parent_gone(parent, nested):
             return
+        project = self._project_of(parent, project)
         creator = self._user(rec.get("creator"))
 
         def content(item=None):
@@ -2289,7 +2310,7 @@ class Importer(Resolver):
 
         item = self._upsert("Document", rec, create=create, update=update, follow=True)
         if item is not None and self._touch("Document", rec):
-            self._move_item("Document", item, parent, rec)
+            self._move_item("Document", item, parent, rec, project)
             self._top_visibility(item, visible, rec)
             self._stamp(item, rec)
         self._follow("Document", rec, item)
@@ -2307,6 +2328,7 @@ class Importer(Resolver):
         )
         if self._parent_gone(parent, nested):
             return
+        project = self._project_of(parent, project)
         creator = self._user(rec.get("creator"))
 
         def description(item=None):
@@ -2351,7 +2373,7 @@ class Importer(Resolver):
         except _Skip:
             return
         if item is not None and self._touch("Upload", rec):
-            self._move_item("Upload", item, parent, rec)
+            self._move_item("Upload", item, parent, rec, project)
             self._top_visibility(item, visible, rec)
             self._stamp(item, rec)
         self._follow("Upload", rec, item)
