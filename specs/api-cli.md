@@ -34,6 +34,8 @@ API first: everything the web interface does is possible through the API
   "unarchived" event on a project never archived). The CLI repeating a
   request after logging in again sends its files from their start (they
   were uploaded empty).
+  Empty uploads are a 400, as the pages' forms refuse them (decided
+  2026-11-28 by the user, verification round 2).
 - Projects and members as on the web (`create_project()`,
   `joinable_projects()` in `biwak/projects/operations.py`): staff create
   projects (the creator becomes a member, no event); admins list

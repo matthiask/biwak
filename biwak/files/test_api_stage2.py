@@ -13,6 +13,7 @@ from biwak.activity.models import Action, Event, Mention, Notification
 from biwak.activity.operations import subscribe
 from biwak.collab import live
 from biwak.files import attachments, operations
+from biwak.files.models import Attachment
 from biwak.items import operations as ops
 from biwak.items.models import Folder, Item, MessageCategory
 from biwak.projects import operations as project_ops
@@ -989,6 +990,28 @@ class FileAPITest(APIFixture, TestCase):
 
         with patch.object(attachments, "MAX_SIZE", 2):
             self.assertEqual(self.post_file(self.ada).status_code, 413)
+
+    def test_empty_uploads_are_refused(self):
+        """As the pages' forms refuse them (decided 2026-11-28 by the user,
+        verification round 2): files, versions and attachments"""
+        for path in [
+            f"projects/{self.project.pk}/files/",
+            f"files/{self.shared_file.pk}/versions/",
+            f"projects/{self.project.pk}/attachments/",
+        ]:
+            with self.subTest(path=path):
+                response = self.client.post(
+                    f"/api/v1/{path}",
+                    {"file": SimpleUploadedFile("empty.txt", b"")},
+                    headers=self.headers(self.ada),
+                )
+                self.assertEqual(response.status_code, 400, response.content)
+                self.assertEqual(
+                    response.json(), {"detail": "The submitted file is empty."}
+                )
+        self.assertFalse(Item.objects.filter(title="empty.txt").exists())
+        self.assertEqual(self.shared_file.upload.versions.count(), 1)
+        self.assertFalse(Attachment.objects.filter(name="empty.txt").exists())
 
     def test_detail(self):
         for user in [self.ada, self.cleo]:

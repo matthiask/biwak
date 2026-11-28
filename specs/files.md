@@ -419,6 +419,9 @@ move, `PATCH folders/{id}/` with `title` and `ordering`), the top level
 (`GET`/`PATCH projects/{id}/files/` with `ordering`), docs (get, update
 with `base_version`, versions; a `title` alone is a 400, the title is the
 text's first line), files (upload, replace, versions, download URL).
+Empty uploads (files, versions, attachments) are a 400 ("The submitted
+file is empty."), as the pages' forms refuse them (decided 2026-11-28 by
+the user, verification round 2: the API stored them).
 
 CLI: `--attach FILE` on commands writing texts (appended at the end),
 `biwak messages --project ID [--order latest|newest]`, `biwak messages show|create`,

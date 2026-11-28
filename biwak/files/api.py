@@ -7,6 +7,7 @@ import datetime as dt
 from types import SimpleNamespace
 from typing import Literal
 
+from django import forms
 from django.db.models import Prefetch, Value
 from django.db.models.functions import Coalesce
 from django.shortcuts import get_object_or_404
@@ -98,12 +99,20 @@ def attachment_for(request, key):
     )
 
 
+def refuse_empty(file):
+    """Empty uploads are a 400, as the pages' forms refuse them (decided
+    2026-11-28 by the user, verification round 2)"""
+    if not file.size:
+        raise HttpError(400, str(forms.FileField.default_error_messages["empty"]))
+
+
 @router.post("projects/{project_id}/attachments/", response={201: AttachmentOut})
 def attachment_upload(request, project_id: int, file: File[UploadedFile]):
     """Uploads a file (multipart, field ``file``, at most 100 MB); insert
     its ``markdown`` into a text. Saving the text links it to the item;
     until then only you see it, and it's deleted after a day."""
     project = project_for(request, project_id)
+    refuse_empty(file)
     try:
         attachment = attachments.upload(
             project=project, file=file, uploaded_by=request.user
@@ -934,6 +943,7 @@ def file_create(request, project_id: int, file: File[UploadedFile], data: Form[F
     folder = parent_folder(request, project, data.parent_id)
     _staff_creates(request, Kind.FILE)
     refuse_client_switch(project, data.visible_to_clients)
+    refuse_empty(file)
     try:
         item = ops.create_upload(
             project=project,
@@ -994,6 +1004,7 @@ def file_replace(request, file_id: int, file: File[UploadedFile]):
     item = item_for(request, file_id, Kind.FILE)
     if not ops.can_change(request.user, item):
         raise HttpError(403, _("You can only change files you uploaded."))
+    refuse_empty(file)
     try:
         operations.replace_upload(item, file, actor=request.user)
     except attachments.UploadError as exc:
