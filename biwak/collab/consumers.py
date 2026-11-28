@@ -178,11 +178,15 @@ class DocConsumer(AsyncWebsocketConsumer):
         ]:
             await self.channel_layer.group_add(group, self.channel_name)
             self.groups_joined.append(group)
-        # Once more: a change before joining told nobody
-        self.mode = await database_sync_to_async(self._access)()
-        if self.mode is None:
-            await self.refuse()
-            return
+        # Once more: a change before joining told nobody (again after
+        # joining another project's group: the doc moved meanwhile)
+        while True:
+            self.mode, project_id = await database_sync_to_async(self._access)()
+            if self.mode is None:
+                await self.refuse()
+                return
+            if not await self.follow(project_id):
+                break
         await self.send_mode()
         await self.mark()
         self.check_task = asyncio.create_task(self.check_periodically())
@@ -368,14 +372,35 @@ class DocConsumer(AsyncWebsocketConsumer):
             await self.refuse()
             return
         self.checked_at = asyncio.get_running_loop().time()
-        mode = await database_sync_to_async(self._access)()
+        mode, project_id = await database_sync_to_async(self._access)()
         if mode is None:
             await self.refuse()
+            return
+        if await self.follow(project_id):
+            # Once more: a change in the new project before joining its
+            # group told nobody
+            await self.access_check()
             return
         if mode != self.mode:
             self.mode = mode
             await self.send_mode()
         await self.mark()
+
+    async def follow(self, project_id):
+        """Joins the group of the doc's project after it moved, leaving the
+        old one: the changes there concern it now (found 2026-11-28,
+        verification of the risks: hidden in its new project, the open
+        editors weren't told). Returns whether it moved."""
+        if project_id == self.project_id:
+            return False
+        old = live.project_group(self.project_id)
+        new = live.project_group(project_id)
+        await self.channel_layer.group_add(new, self.channel_name)
+        self.groups_joined.append(new)
+        await self.channel_layer.group_discard(old, self.channel_name)
+        self.groups_joined.remove(old)
+        self.project_id = project_id
+        return True
 
     async def refuse(self):
         """Closes the session: nothing goes out anymore, the editor doesn't
@@ -396,9 +421,17 @@ class DocConsumer(AsyncWebsocketConsumer):
         await super().send(text_data=text_data, bytes_data=bytes_data, close=close)
 
     def _access(self):
+        """The mode and the doc's project (None, None when the doc is gone
+        for the person)"""
         # The person as they are now: deactivated, a client now
         self.user.refresh_from_db()
-        return live.access(self.user, self.pk, session_key=self.session_key)
+        mode = live.access(self.user, self.pk, session_key=self.session_key)
+        project_id = (
+            Item.objects.filter(pk=self.pk).values_list("project_id", flat=True).first()
+        )
+        if mode is None or project_id is None:
+            return None, None
+        return mode, project_id
 
     async def send_have(self):
         """The state vector of the doc as the server has it now"""

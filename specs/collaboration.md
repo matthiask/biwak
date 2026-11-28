@@ -48,7 +48,11 @@ logs out or out everywhere (that login session's websockets close at
 once), every 60 seconds, and before passing on others' updates or
 taking the person's own typing when the last check is older than 5
 seconds (so losing access or a doc made read-only doesn't depend on one
-channel message, which Redis may evict; typing too since 2026-11-28). Not before every update: a
+channel message, which Redis may evict; typing too since 2026-11-28). A
+doc moved to another project takes its open editors into that
+project's channel group, out of the old one, at the check after the
+move (found 2026-11-28, verification of the risks: hidden in its new
+project, they weren't told). Not before every update: a
 few queries per keystroke of everybody. Losing access closes the session
 ("You can't see this doc anymore.", the text removed); losing only the
 right to type switches to watching.
