@@ -593,19 +593,26 @@ class Importer(Resolver):
         return found
 
     def _in_trash(self, obj):
-        """Something new inside a list or folder in Biwak's trash is in the
-        trash too (the operations don't refuse it while importing), with the
-        container's ``trashed_at``: it comes back with it and goes with it
-        (decided 2026-11-28 by the user, verification round 2: it was
-        created active inside it)"""
+        """Something new inside a list or folder in Biwak's trash, or moved
+        there in Basecamp, is in the trash too (the operations don't refuse
+        it while importing), with the container's ``trashed_at``: it comes
+        back with it and goes with it (decided 2026-11-28 by the user,
+        verification round 2: it was created active inside it; round 3:
+        moved there it stayed active). What it contains goes with it, as
+        with ``trash()``; one trashed on its own stays as it was."""
         if not isinstance(obj, Item) or obj.parent_id is None:
             return
         parent = Item.objects.get(pk=obj.parent_id)
-        if parent.status == Status.TRASHED:
-            obj.status, obj.trashed_at = Status.TRASHED, parent.trashed_at
-            Item.objects.filter(pk=obj.pk).update(
-                status=obj.status, trashed_at=obj.trashed_at
-            )
+        if parent.status != Status.TRASHED or obj.status == Status.TRASHED:
+            return
+        obj.status, obj.trashed_at = Status.TRASHED, parent.trashed_at
+        Item.objects.filter(pk=obj.pk).update(
+            status=obj.status, trashed_at=obj.trashed_at
+        )
+        Item.objects.filter(
+            pk__in=list(Item.objects.descendants(obj).values_list("pk", flat=True)),
+            status=Status.ACTIVE,
+        ).update(status=Status.TRASHED, trashed_at=obj.trashed_at)
 
     def _unchanged(self, mapped, rec):
         """Whether the recording is as when it was last read completely"""
@@ -1962,6 +1969,8 @@ class Importer(Resolver):
         if (todo.parent_id, group_id) != (todolist.pk, group.pk if group else None):
             with self._changing(rec, todo, [Action.MOVED]):
                 ops.move_todo(todo, todolist=todolist, group=group, actor=None)
+            todo.refresh_from_db()
+            self._in_trash(todo)
 
     def _move_item(self, bc_type, item, parent, rec, project):
         """A folder, doc or file moved in Basecamp to another folder (decided
@@ -1975,6 +1984,7 @@ class Importer(Resolver):
         ):
             with self._changing(rec, item, [Action.MOVED]):
                 ops.move_item(item, parent=parent, actor=None)
+            self._in_trash(item)
 
     def _repeat(self, rec, title):
         """Basecamp's schedule (``repetition_schedule``), which only the

@@ -606,7 +606,12 @@ text reused the first item's row and showed a plain "attachment"). **Links to
   folders were created active inside it, `refuse_closed()` is off while
   importing): they arrive trashed, with the container's `trashed_at`
   (`Importer._in_trash()`), so they come back when it's restored and go
-  when it's purged, like its other children.
+  when it's purged, like its other children. **Moved there in Basecamp**
+  the same (found 2026-11-28 in verification round 3: a to-do, doc, file
+  or folder moved into a list or folder in Biwak's trash stayed active
+  inside it): after the move it is in the trash with the container's
+  `trashed_at`, and what it contains with it; one trashed on its own
+  stays as it was.
   What was deleted in Biwak (from the trash after 30 days, or in the
   admin) **isn't imported again**: its mapping stays, marked deleted
   (`deleted_at`), nothing in it is imported either (new to-dos of a
