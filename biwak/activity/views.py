@@ -524,6 +524,13 @@ def unsubscribe(request, token):
     # Only who may still see it learns the title, with the names the
     # mail's recipient may know (not who's logged in, if anybody)
     seen = can_see(user, item)
+    # A check-in's question: the link stops the summaries, the person
+    # asked is still asked (decided 2026-11-28 by the user, verification
+    # round 2: staff take them off "People asked")
+    from biwak.checkins.operations import asked_ids
+
+    question = item.kind == Kind.QUESTION
+    asked = question and seen and user.pk in asked_ids(item.question)
     if seen:
         with mentions.reading_as(user):
             title = mentions.title(item.title, item)
@@ -533,6 +540,8 @@ def unsubscribe(request, token):
         {
             "done": done,
             "assigned": assigned,
+            "question": question,
+            "asked": asked,
             "title": title,
             "item": item,
             "can_open": seen,

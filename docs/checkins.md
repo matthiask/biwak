@@ -69,6 +69,10 @@ answers ("Mails about answers"):
 - **a mail for each answer**;
 - **no mails**.
 
+"Unsubscribe from this" in the question's mail or the summary stops the
+summaries. If you're asked, you're still asked and get the question's
+mail; a staff member can take you off "People asked".
+
 With "No mails" in your settings you get no check-in mails at all,
 neither the questions nor the answers; the check-ins waiting for you
 show on Home.

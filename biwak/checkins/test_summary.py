@@ -110,6 +110,39 @@ class SummaryTest(CheckinTestCase):
         self.summarize()
         self.assertEqual([m.to for m in self.summaries()], [[self.ada.email]])
 
+    def test_the_question_mails_unsubscribe_link(self):
+        """Stops the summaries; the page says honestly that the person is
+        still asked and who can take them off (decided 2026-11-28 by the
+        user, verification round 2: it said "You won't get mails about …
+        any more")"""
+        from biwak.activity.mails import unsubscribe_token
+
+        url = f"/unsubscribe/{unsubscribe_token(self.bob, self.item)}/"
+        response = self.client.get(url)
+        self.assertContains(response, "Stop getting the summaries of the answers")
+        self.assertContains(response, "You're still asked")
+        response = self.client.post(url)
+        self.assertContains(response, "You won't get the summaries")
+        self.assertContains(response, "You're still asked")
+        self.assertContains(response, "staff member can take you off")
+        self.assertNotContains(response, "You won't get mails about")
+        ops.answer(self.item, user=self.ada, content="One")
+        self.summarize()
+        self.assertEqual([m.to for m in self.summaries()], [[self.ada.email]])
+        # Still asked
+        self.assertEqual(self.run_at("2027-03-29 09:00")["asked"], 1)
+        self.assertIn([self.bob.email], [m.to for m in self.sent()])
+        # Not asked: nothing about being asked
+        dora = person("Dora")
+        from biwak.projects import operations as project_ops
+
+        project_ops.add_member(self.project, dora, actor=self.ada)
+        subscribe(dora, self.item)
+        url = f"/unsubscribe/{unsubscribe_token(dora, self.item)}/"
+        response = self.client.post(url)
+        self.assertContains(response, "You won't get the summaries")
+        self.assertNotContains(response, "still asked")
+
     def test_not_with_no_mails(self):
         """ "No mails" stops the summary too (decided 2026-11-21)"""
         self.bob.mail_delivery = MailDelivery.NONE

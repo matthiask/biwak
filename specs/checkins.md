@@ -146,6 +146,14 @@ Traps the tests cover (`schedule.py`):
   subscribers; everybody else gets nothing per answer unless mentioned.
   "Each" counts only while the person is subscribed to the question (decided 2026-11-21): a choice left from before
   unsubscribing doesn't bring the answers back.
+- **"Unsubscribe from this"** in the question mail (and the summary)
+  unsubscribes from the question: the summaries stop, as before. The
+  page says so honestly (decided 2026-11-28 by the user, verification
+  round 2; it said "You won't get mails about … any more"): "You won't
+  get the summaries of the answers …", and to people asked
+  (`asked_ids()`) that they're still asked and get the question's mail,
+  a staff member can take them off "People asked" (like the page for
+  assigned to-dos).
 - **Replying** to the question mail answers that occurrence
   (`reply_headers()` in `biwak/checkins/mails.py`, `notifications.md`);
   the summary has no `Reply-To`.

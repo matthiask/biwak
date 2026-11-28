@@ -18,6 +18,37 @@
             >{% if title %}{{ title }}{% else %}{% translate "Open the to-do" %}{% endif %}</a>
           </p>
         {% endif %}
+      {% elif question %}
+        {% comment %}
+          A check-in's question: the summaries stop, the person asked is
+          still asked (decided 2026-11-28, specs/checkins.md)
+        {% endcomment %}
+        <h1 class="h4">
+          {% if done %}{% translate "Unsubscribed" %}{% else %}{% translate "Unsubscribe?" %}{% endif %}
+        </h1>
+        <p>
+          {% if done %}
+            {% if title %}
+              {% blocktranslate %}You won't get the summaries of the answers to “{{ title }}” any more, unless somebody mentions you.{% endblocktranslate %}
+            {% else %}
+              {% translate "You won't get the summaries of the answers any more, unless somebody mentions you." %}
+            {% endif %}
+          {% elif title %}
+            {% blocktranslate %}Stop getting the summaries of the answers to “{{ title }}”?{% endblocktranslate %}
+          {% else %}
+            {% translate "Stop getting the summaries of the answers?" %}
+          {% endif %}
+        </p>
+        {% if asked %}
+          <p>
+            {% translate "You're still asked the question and get its mail. A staff member can take you off “People asked”." %}
+          </p>
+        {% endif %}
+        {% if not done %}
+          <form method="post">
+            <button type="submit" class="btn btn-primary">{% translate "Unsubscribe" %}</button>
+          </form>
+        {% endif %}
       {% elif done %}
         <h1 class="h4">{% translate "Unsubscribed" %}</h1>
         <p>

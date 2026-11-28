@@ -79,6 +79,11 @@ Antworten hören („Mails zu Antworten“):
 - **eine Mail pro Antwort**;
 - **keine Mails**.
 
+„Nicht mehr abonnieren“ in der Mail der Frage oder der Zusammenfassung
+beendet die Zusammenfassungen. Wirst du gefragt, wirst du weiterhin
+gefragt und bekommst die Mail der Frage; Mitarbeitende können dich aus
+„Gefragte Personen“ entfernen.
+
 Mit „Keine Mails“ in deinen Einstellungen bekommst du gar keine
 Check-in-Mails, weder die Fragen noch die Antworten; die Check-ins, die
 auf dich warten, stehen auf dem Start.
