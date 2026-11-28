@@ -4133,10 +4133,10 @@ msgstr "Du darfst %(names)s nicht ändern: Nur Admins ändern Mitarbeitende."
 
 #: biwak/organizations/activation.py
 #, python-format
-msgid "%(names)s isn't in any project, so the invitation mail would name none: add them to a project first, or activate them without the mail."
-msgid_plural "%(names)s aren't in any project, so the invitation mail would name none: add them to a project first, or activate them without the mail."
-msgstr[0] "%(names)s ist in keinem Projekt, die Einladungsmail würde also keines nennen: Füge die Person zuerst einem Projekt hinzu oder aktiviere sie ohne die Mail."
-msgstr[1] "%(names)s sind in keinem Projekt, die Einladungsmail würde also keines nennen: Füge sie zuerst einem Projekt hinzu oder aktiviere sie ohne die Mail."
+msgid "%(names)s isn't in any project, so the invitation mail would name none: invite them to a project instead, or activate them without the mail."
+msgid_plural "%(names)s aren't in any project, so the invitation mail would name none: invite them to a project instead, or activate them without the mail."
+msgstr[0] "%(names)s ist in keinem Projekt, die Einladungsmail würde also keines nennen: Lade die Person stattdessen in ein Projekt ein oder aktiviere sie ohne die Mail."
+msgstr[1] "%(names)s sind in keinem Projekt, die Einladungsmail würde also keines nennen: Lade sie stattdessen in ein Projekt ein oder aktiviere sie ohne die Mail."
 
 #: biwak/organizations/activation.py
 msgid "The last active admin can't be deactivated."

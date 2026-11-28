@@ -133,6 +133,15 @@ class NoProjectTest(Base):
         with self.assertRaisesMessage(activation.ActivationError, "Dora Example"):
             activation.activate([self.cleo, self.dora], actor=self.ada, mail=True)
         self.assertFalse(self.active(self.cleo))
+        # People waiting can't be added to a project, inviting activates
+        # them (decided 2026-11-28 by the user, verification round 3)
+        with self.assertRaisesMessage(
+            activation.ActivationError,
+            "Dora Example isn't in any project, so the invitation mail would"
+            " name none: invite them to a project instead, or activate them"
+            " without the mail.",
+        ):
+            activation.activate([self.dora], actor=self.ada, mail=True)
         activation.activate([self.dora], actor=self.ada)
         self.assertTrue(self.active(self.dora))
 

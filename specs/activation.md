@@ -147,9 +147,12 @@ in Basecamp are created active (decided 2026-11-22,
   mail would name none, so `activate()` refuses (`ActivationError`, all
   or nothing: the page's form error, the API's 400, the CLI's message)
   "Dora Example isn't in any project, so the invitation mail would name
-  none: add them to a project first, or activate them without the
-  mail." Without the mail it works; bounced addresses get no mail, so
-  they aren't refused.
+  none: invite them to a project instead, or activate them without the
+  mail." Inactive people can't be added to a project, inviting them to
+  one activates them and sends the mail naming it (decided 2026-11-28 by
+  the user, verification round 3: it said "add them to a project first").
+  Without the mail it works; bounced addresses get no mail, so they
+  aren't refused.
 - No event in the feed (it isn't about a project); the audit log records
   the change.
 

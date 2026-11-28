@@ -66,7 +66,9 @@ def activate(users, *, actor, mail=False):
     _check(actor, users)
     if mail:
         # The mail would name nothing (decided 2026-11-28); bounced
-        # addresses get none anyway
+        # addresses get none anyway. Inactive people can't be added to a
+        # project, inviting them activates them (decided 2026-11-28,
+        # verification round 3)
         nowhere = [
             user
             for user in users
@@ -78,10 +80,10 @@ def activate(users, *, actor, mail=False):
             raise ActivationError(
                 ngettext(
                     "%(names)s isn't in any project, so the invitation mail"
-                    " would name none: add them to a project first, or"
+                    " would name none: invite them to a project instead, or"
                     " activate them without the mail.",
                     "%(names)s aren't in any project, so the invitation mail"
-                    " would name none: add them to a project first, or"
+                    " would name none: invite them to a project instead, or"
                     " activate them without the mail.",
                     len(nowhere),
                 )
