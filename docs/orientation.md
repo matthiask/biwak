@@ -86,7 +86,9 @@ New projects can start from a template, a project kept for that
   pinned), the folders with their docs and files. Not comments or
   history. What's visible to clients in the template is visible in the
   new project; the form says which. Assignees and the people asked
-  are kept: those who wouldn't see the new project become its members. Changing the
+  are kept: those who wouldn't see the new project become its members.
+  Staff moved to an external organization are taken off the templates'
+  to-dos. Changing the
   template later changes no project made from it.
 - **A list from a template:** "New list" offers "From a template…":
   pick a list of any template, then give it a title (fill in what the

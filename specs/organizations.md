@@ -92,7 +92,10 @@ moving people without an organization along 2026-11-23.
   2026-11-28, verification round 1): staff made a client also lose
   what a client can't see, their assignments on open to-dos
   (`unassign()`, like being removed from a project) and subscriptions,
-  and leave their teams (`org_ops.made_client()`). A client becomes
+  and leave their teams (`org_ops.made_client()`). Own staff moved to
+  an external organization (or none) are unassigned from the templates'
+  open to-dos (`left_own_staff()`, decided 2026-11-28 by the user,
+  verification round 2; `templates.md`). A client becomes
   staff only in the own organization, an external one or none (an
   individual, an external then); in a client organization the form
   refuses ("would make this client organization an external one"),

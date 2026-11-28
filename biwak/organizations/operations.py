@@ -76,6 +76,25 @@ def made_client(user, *, actor):
     TeamMember.objects.filter(user=user).delete()
 
 
+def left_own_staff(user, *, actor):
+    """Own staff moved to an external organization (or none: an individual
+    external) are unassigned from the open to-dos of templates
+    (``unassign()``), which externals don't see, so projects made from them
+    don't add them as members (decided 2026-11-28 by the user, verification
+    round 2; ``made_client()`` does it for staff made clients)"""
+    from biwak.items import operations as item_ops
+    from biwak.items.models import Item, Kind
+
+    todos = Item.objects.filter(
+        kind=Kind.TODO,
+        project__is_template=True,
+        todo__assignees=user,
+        todo__completed_at__isnull=True,
+    ).order_by("pk")
+    for item in todos.select_related("todo", "project"):
+        item_ops.unassign(item, [user], actor=actor)
+
+
 def can_manage(user):
     """Own staff; externals and clients don't learn which
     organizations and people there are"""
@@ -538,9 +557,12 @@ def set_organization(user, org, *, actor):
     if user.is_admin:
         # Without an organization, staff are the own organization
         _no_admin_externals([user], own_after=org is not None and org.is_own)
+    was_own_staff = user.sees_all_access
     user.organization = org
     user.save(update_fields=["organization"])
     access_changed([user.pk])
+    if was_own_staff and not user.sees_all_access:
+        left_own_staff(user, actor=actor)
     return user
 
 

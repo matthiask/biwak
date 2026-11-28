@@ -264,3 +264,77 @@ class CLITest(test_cli.CLITest):
         result = self.biwak("orgs", "move", self.cleo.pk, "--json")
         self.assertEqual(result.exit_code, 0, result.output)
         self.assertIsNone(json.loads(result.stdout)["organization_id"])
+
+
+class StaffMovedOutTest(TestCase):
+    """Own staff moved to an external organization (or none) are unassigned
+    in templates, so projects made from them don't add them (decided
+    2026-11-28 by the user, verification round 2), like ``made_client()``"""
+
+    def setUp(self):
+        from biwak.items import operations as item_ops
+
+        self.own = organization("Example Team", is_own=True)
+        self.root = person("Root", is_admin=True)
+        self.bob = person("Bob")
+        self.agency = organization("Example Agency")
+        self.template = project_ops.create_template(name="Web project", actor=self.root)
+        todolist = item_ops.create_list(
+            project=self.template, title="Onboarding", creator=self.root
+        )
+        self.kickoff = item_ops.create_todo(
+            todolist=todolist,
+            title="Kick-off",
+            creator=self.root,
+            assignees=[self.bob, self.root],
+        )
+        website = project("Website", members=[self.bob])
+        self.work = item_ops.create_todo(
+            todolist=item_ops.create_list(
+                project=website, title="Launch", creator=self.root
+            ),
+            title="Copy",
+            creator=self.root,
+            assignees=[self.bob],
+        )
+
+    def assignees(self, item):
+        return set(item.todo.assignees.all())
+
+    def check(self):
+        self.assertEqual(self.assignees(self.kickoff), {self.root})
+        # Their project's to-dos keep them (they're a member)
+        self.assertEqual(self.assignees(self.work), {self.bob})
+        new = project_ops.create_from_template(
+            self.template, name="Shop", actor=self.root
+        )
+        self.assertFalse(new.is_member(self.bob))
+
+    def test_the_operation(self):
+        org_ops.set_organization(self.bob, self.agency, actor=self.root)
+        self.check()
+
+    def test_none_is_an_external_too(self):
+        org_ops.set_organization(self.bob, None, actor=self.root)
+        self.check()
+
+    def test_another_own_organization_change_keeps_them(self):
+        org_ops.set_organization(self.bob, self.own, actor=self.root)
+        self.assertEqual(self.assignees(self.kickoff), {self.bob, self.root})
+
+    def test_the_django_admin(self):
+        self.client.force_login(self.root)
+        data = {
+            "email": self.bob.email,
+            "full_name": self.bob.full_name,
+            "short_name": "",
+            "language": "",
+            "organization": self.agency.pk,
+            "is_active": "on",
+            "is_admin": "",
+            "mail_undeliverable_at_0": "",
+            "mail_undeliverable_at_1": "",
+        }
+        response = self.client.post(f"/admin/accounts/user/{self.bob.pk}/change/", data)
+        self.assertEqual(response.status_code, 302)
+        self.check()
