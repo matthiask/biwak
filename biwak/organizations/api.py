@@ -112,9 +112,8 @@ def people_to_move(request, move_ids, domains, *, name, org=None):
         return users
     if domains is None:
         return []
-    before = org.domains if org is not None else []
     found = org_ops.newcomers(
-        [d for d in org_ops.clean_domains(domains, instance=org) if d not in before],
+        org_ops.clean_domains(domains, instance=org),
         actor=request.user,
         org=org,
     )

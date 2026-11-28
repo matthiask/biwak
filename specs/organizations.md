@@ -32,7 +32,10 @@ moving people without an organization along 2026-11-23.
   the user 2026-11-23: after adding `feinheit.ch` to an organization,
   many people who left with such addresses stayed without one, so own
   staff showed as externals; domains were only used for invitations).
-  When an organization is created or gets a domain it didn't have, the
+  When an organization is created or saved (also with domains it had
+  before: decided 2026-11-28 by the user, verification round 2, since
+  people imported or left before a domain was set stayed without an
+  organization and nothing asked again; it was only new domains), the
   people **without an organization** whose address is at one of the new
   domains (`org_ops.newcomers()`: inactive people and people who left
   too; never people in another organization) are offered, once, before
@@ -258,7 +261,8 @@ manage none (`access.md`).
 - **API** (`biwak/organizations/api.py`), own staff only, with the
   pages' rules: `GET|POST /api/v1/organizations/`, `GET|PATCH|DELETE
   /api/v1/organizations/{id}/` (with its people and the read-only sign-in
-  setting; `move_ids` for people without an organization at new domains,
+  setting; `move_ids` for people without an organization at its domains, asked
+  whenever `domains` is sent,
   above), `POST /api/v1/organizations/{id}/merge/` (`into_id`,
   `confirm`, `sso.md`), `PUT /api/v1/people/{id}/organization/`
   (`organization_id`, null for none). People carry `organization` (the

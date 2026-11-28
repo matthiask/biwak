@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Biwak\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-28 14:31+0100\n"
+"POT-Creation-Date: 2026-11-28 14:41+0100\n"
 "PO-Revision-Date: 2026-11-22 14:00+0100\n"
 "Last-Translator: Biwak\n"
 "Language-Team: German\n"
@@ -4309,8 +4309,8 @@ msgstr "Admins sind immer in der eigenen Organisation."
 
 #: biwak/organizations/operations.py
 #, python-format
-msgid "%(name)s can't move along: only people without an organization with an address at a new domain do."
-msgstr "%(name)s kann nicht mitverschoben werden: nur Personen ohne Organisation mit einer Adresse bei einer neuen Domain."
+msgid "%(name)s can't move along: only people without an organization with an address at one of its domains do."
+msgstr "%(name)s kann nicht mitverschoben werden: nur Personen ohne Organisation mit einer Adresse bei einer ihrer Domains."
 
 #: biwak/organizations/operations.py
 msgid "Only admins change the domains of an external organization."

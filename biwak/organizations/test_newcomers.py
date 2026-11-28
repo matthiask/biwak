@@ -1,5 +1,6 @@
-"""People without an organization moving along when an organization gets
-new domains (decided 2026-11-23, specs/organizations.md, "Domains")"""
+"""People without an organization moving along when an organization is
+saved with domains matching their addresses (decided 2026-11-23 for new
+domains, 2026-11-28 for all of them: specs/organizations.md, "Domains")"""
 
 import datetime as dt
 import json
@@ -97,8 +98,8 @@ class OperationsTest(Case):
         self.assertIsNone(self.organization_of(self.finn))
 
     def test_update_moves_them(self):
-        # Only people without an organization at a new domain
-        for user in [self.cleo, self.hal]:
+        # Only people without an organization at one of its domains
+        for user in [self.hal]:
             with self.subTest(user=user), self.assertRaises(ValidationError):
                 org_ops.update_organization(
                     self.shop,
@@ -115,6 +116,11 @@ class OperationsTest(Case):
         )
         self.assertEqual(self.organization_of(self.ivy), self.shop)
         self.assertIsNone(self.organization_of(self.cleo))
+        # At a domain it had before too (decided 2026-11-28 by the user,
+        # verification round 2: people imported or left before the domain
+        # was set stayed without one)
+        org_ops.update_organization(self.shop, actor=self.ada, move=[self.cleo])
+        self.assertEqual(self.organization_of(self.cleo), self.shop)
         # Staff who left, into the own organization by an admin
         org_ops.update_organization(
             self.own, domains=["team.example"], actor=self.root, move=[self.finn]
@@ -188,9 +194,24 @@ class PagesTest(Case):
         self.assertEqual(response.content.decode().count("checked"), 2)
         self.assertIsNone(self.organization_of(self.finn))
 
-    def test_without_newcomers_or_unchanged_domains_no_question(self):
+    def test_unchanged_domains_ask_too(self):
+        """Every save asks about people without an organization at its
+        domains, also ones it had (decided 2026-11-28 by the user)"""
         response = self.edit(self.shop, {"domains": "shop.example"})
+        self.assertContains(
+            response,
+            "One person with an address at shop.example has no organization."
+            " Move them to Example Shop too?",
+        )
+        response = self.edit(
+            self.shop,
+            {"domains": "shop.example", "offered": str(self.cleo.pk), "move": []},
+        )
         assert_modal_redirect(self, response)
+        self.assertIsNone(self.organization_of(self.cleo))
+
+    def test_without_newcomers_no_question(self):
+        self.cleo.delete()
         response = self.edit(self.shop, {"domains": "shop.example nobody.example"})
         assert_modal_redirect(self, response)
 
