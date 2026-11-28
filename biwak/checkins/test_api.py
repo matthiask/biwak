@@ -391,7 +391,7 @@ class QuestionsAPITest(APITestCase):
             "put",
             self.ada,
             f"items/{self.item.pk}/visibility/",
-            {"visible_to_clients": True},
+            {"visible_to_clients": True, "show_to_clients": True},
         )
         self.assertEqual(
             self.get(self.cleo, f"checkins/{self.item.pk}/").status_code, 200

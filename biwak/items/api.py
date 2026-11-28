@@ -58,6 +58,7 @@ from biwak.items.views import (
     changeable_list,
     item_for,
     restored_note,
+    show_texts,
     shown_note,
     todos_to_move,
 )
@@ -1457,16 +1458,34 @@ def subscriber_add(request, item_id: int, data: SubscribersIn):
 
 class SwitchIn(Schema):
     visible_to_clients: bool
+    # Asks first like "Show to clients…" (specs/access.md)
+    show_to_clients: bool = Field(
+        default=False,
+        description="Showing an internal item: show it, what's in it and the"
+        " comments to clients (else 400, saying what it shows).",
+    )
 
 
 @router.put("items/{item_id}/visibility/", response=ItemOut)
 def visibility_switch(request, item_id: int, data: SwitchIn):
-    """The visibility switch, staff only, on items which have one"""
+    """The visibility switch, staff only, on items which have one. Showing
+    an internal item asks first like the page's "Show to clients…": a 400
+    saying what clients will see without ``show_to_clients``; hiding
+    doesn't ask."""
     if request.user.is_client:
         raise HttpError(403, _("Only staff can change what clients see."))
     item = item_for(request, item_id)
     if not item.has_switch:
         bad_request(str(SWITCH_MESSAGE))
+    asks = data.visible_to_clients and not data.show_to_clients
+    if asks and not item.is_client_visible:
+        raise Refused(
+            ask(
+                "show_to_clients",
+                show_texts(item)[1],
+                _("Send “show_to_clients”: true to show it anyway."),
+            )
+        )
     ops.set_visibility(item, visible=data.visible_to_clients, actor=request.user)
     return item_out(item_for(request, item_id))
 

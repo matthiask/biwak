@@ -179,21 +179,32 @@ def items_history(item, as_json):
     return None
 
 
-def switch(item, *, visible):
+def switch(item, *, visible, show_to_clients=False):
     """The item's visibility switch (staff), as "Show to clients…" and
-    "Hide from clients" in its "More" menu"""
+    "Hide from clients" in its "More" menu; showing asks first as there"""
     return request(
-        "PUT", f"items/{item}/visibility/", json={"visible_to_clients": visible}
+        "PUT",
+        f"items/{item}/visibility/",
+        json={"visible_to_clients": visible, "show_to_clients": show_to_clients},
+        options={"show_to_clients": add("--show-to-clients", "show it")},
     )
 
 
 @items.command("show-to-clients")
 @click.argument("item", type=int)
+@click.option(
+    "--show-to-clients",
+    is_flag=True,
+    help="Show an internal ITEM although clients will see it, what's in it"
+    " and the comments.",
+)
 @json_option
-def items_show(item, as_json):
+def items_show(item, show_to_clients, as_json):
     """Show the list, message, folder, doc, file or check-in ITEM at the top
-    of its project to clients, with everything in it and the comments"""
-    data = switch(item, visible=True)
+    of its project to clients, with everything in it and the comments. An
+    internal one: the error says what clients will see, --show-to-clients
+    shows it."""
+    data = switch(item, visible=True, show_to_clients=show_to_clients)
     if as_json:
         return echo_json(data)
     click.echo(f"#{data['id']} {data['title']} is visible to clients. [clients]")

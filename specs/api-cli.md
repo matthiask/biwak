@@ -44,9 +44,9 @@ API first: everything the web interface does is possible through the API
   `PermissionDenied`) says "You may not do this." (decided 2026-11-28 by
   the user, verification round 2: it answered `{"detail": ""}`).
   A refusal saying what to send to go ahead (`confirm`,
-  `show_to_clients` of the moves, `visible_to_clients` in a project
-  without clients) also answers `send`, a list of `field`, `value` and
-  `reason` (`Refused` and `ask()` in `biwak/api_conventions.py`), so
+  `show_to_clients` of the moves and of the visibility switch,
+  `visible_to_clients` in a project without clients) also answers
+  `send`, a list of `field`, `value` and `reason` (`Refused` and `ask()` in `biwak/api_conventions.py`), so
   that the CLI names its own options instead of the fields ("Add
   --confirm to move anyway.", "Leave out --clients."; `request(options=)`
   in `cli/biwak_cli/core.py`; decided 2026-11-28 by the user,
@@ -147,7 +147,9 @@ decided 2026-11-22 (`cli-style.md`):
   What any item has goes to `items` too: `items history ITEM` (staff,
   decided 2026-11-28 by the user, verification round 3) and
   `items show-to-clients|hide-from-clients ITEM` (the visibility switch,
-  named as its entries in the "More" menu; `biwak lists create PROJECT
+  named as its entries in the "More" menu; showing an internal item asks
+  first as the page does, `--show-to-clients` goes ahead, decided
+  2026-11-28 by the user, verification round 3; `biwak lists create PROJECT
   TITLE [--description] [--visible]` too, decided 2026-11-28 by the user,
   verification round 3: the API had them, the CLI didn't).
 - **Top level** only what isn't a thing: `login`, `logout`, `me`,

@@ -972,7 +972,20 @@ class CLIListsAndVisibilityTest(CLITest):
         internal = ops.create_list(
             project=self.project, title="Internal", creator=self.ada
         )
+        # Showing asks first, like "Show to clients…" (decided 2026-11-28 by
+        # the user, verification round 3)
         result = self.biwak("items", "show-to-clients", internal.pk)
+        self.assertEqual(result.exit_code, 1)
+        self.assertEqual(
+            result.output,
+            "400: Makes this list, 0 to-dos and 0 comments visible to 1 client."
+            " Add --show-to-clients to show it anyway.\n",
+        )
+        internal.refresh_from_db()
+        self.assertFalse(internal.is_client_visible)
+        result = self.biwak(
+            "items", "show-to-clients", internal.pk, "--show-to-clients"
+        )
         self.assertEqual(result.exit_code, 0, result.output)
         self.assertIn(
             f"#{internal.pk} Internal is visible to clients. [clients]", result.output
