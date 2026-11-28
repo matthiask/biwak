@@ -527,8 +527,10 @@ text reused the first item's row and showed a plain "attachment"). **Links to
   answers' `group_on`. A later run updates a changed question's title
   and schedule (it stays paused) and a changed answer's text, as
   Basecamp's changes (found 2026-11-28 in verification round 1: neither
-  was updated). The question's visibility isn't followed (open: its
-  answers have their own in Basecamp).
+  was updated). The question's visibility is followed like a message's
+  (found 2026-11-28 in the verification's risks: it wasn't, so an
+  internal answer to a question made internal landed visible to
+  clients).
 - **Email forwards** (decided 2026-11-23 by the user): each forward
   becomes an internal message (also when a client forwarded it) in the
   category "Email forwards" with 📨, created when missing like the

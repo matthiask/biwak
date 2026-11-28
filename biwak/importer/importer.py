@@ -2646,6 +2646,14 @@ class Importer(Resolver):
         item = self._upsert("Question", rec, create=create, update=update, follow=True)
         if ("Question", rec["id"]) in self._gone:
             return
+        if (
+            item is not None
+            and self._touch("Question", rec)
+            and ("Question", rec["id"]) not in self._created
+        ):
+            # Followed like messages' and lists' (found 2026-11-28: an
+            # internal answer landed visible to clients); created with it
+            self._top_visibility(item, visible, rec)
         answers = list(self.client.paginate(f"/questions/{rec['id']}/answers.json"))
         self._preload("Question::Answer", answers)
         if item is not None:

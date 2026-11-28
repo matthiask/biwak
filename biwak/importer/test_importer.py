@@ -1076,6 +1076,35 @@ class CheckinsChangedTest(ImportCase):
             (None, at("2026-03-01T08:00:00+00:00"), "basecamp"),
         )
 
+    def test_a_question_made_internal(self):
+        # Found 2026-11-28 (verification): an internal answer landed
+        # visible to clients
+        self.run_import()
+        data = self.client_.data
+        data["/questionnaires/500/questions.json"][0] |= {
+            "visible_to_clients": False,
+            "updated_at": self.LATER,
+        }
+        answers = data["/questions/5001/answers.json"]
+        answers.append(
+            answers[0]
+            | {
+                "id": 5199,
+                "visible_to_clients": False,
+                "group_on": "2026-03-01",
+                "created_at": self.LATER,
+                "updated_at": self.LATER,
+                "content": "<div>Internal answer</div>",
+            }
+        )
+        self.run_import()
+        question = self.item("What did you cook today?", Kind.QUESTION)
+        self.assertFalse(question.is_client_visible)
+        new = Item.objects.get(kind=Kind.ANSWER, answer__content="Internal answer")
+        self.assertFalse(new.is_client_visible)
+        event = Event.objects.get(item=question, action=Action.VISIBILITY_CHANGED)
+        self.assertEqual((event.actor, event.data["imported"]), (None, "basecamp"))
+
     def test_an_answer(self):
         self.run_import()
         entry = support.file_entry(7201, "cake.png")
