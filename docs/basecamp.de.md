@@ -100,7 +100,9 @@ sie kennst.
   hast, das in Basecamp gleich geblieben ist, bleibt, ebenso Name,
   Beschreibung und Zugang eines Projekts, wo Basecamp genau das nicht
   geändert hat. Was in Basecamp in
-  den Papierkorb kam, kommt auch hier in den Papierkorb; was Basecamp
+  den Papierkorb kam, kommt auch hier in den Papierkorb (bei einer
+  Gruppe ihre To-dos: Gruppen haben keinen Papierkorb; ein Kommentar
+  bleibt und steht im Bericht des Imports); was Basecamp
   aus einer Liste oder einem Ordner in Biwaks Papierkorb verschoben hat,
   kommt aus dem Papierkorb zurück, ausser du hast es einzeln in den
   Papierkorb gelegt; was hier

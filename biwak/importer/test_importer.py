@@ -567,10 +567,12 @@ class QueriesTest(ImportCase):
         # change to the operations would break.
         with CaptureQueriesContext(connection) as queries:
             self.run_import()
-        # (1,421 before the "(internal)" twins looked at their originals'
-        # trash, one query each, and imported occurrences counted their
-        # answers' authors as asked, one query each)
-        self.assertLessEqual(len(queries.captured_queries), 1427)
+        # (1,424 measured before the "(internal)" twins looked at their
+        # originals' trash, one query each, imported occurrences counted
+        # their answers' authors as asked, one query each, and the
+        # project's questions and forwards were compared with Basecamp's
+        # listings, 2026-11-28)
+        self.assertLessEqual(len(queries.captured_queries), 1432)
 
     def test_an_interrupted_run_leaves_the_activity_as_far_as_it_got(self):
         def fail(path):
@@ -1749,6 +1751,140 @@ class TrashedTest(ImportCase):
         # Still after a project's mappings were read again
         self.run_import()
         self.assertEqual(Item.objects.count(), before)
+
+
+class MissingFromListingsTest(ImportCase):
+    """Check-in questions, email forwards and groups missing from Basecamp's
+    listings were trashed there (the recordings' listing refuses their
+    types): trashed here, by nobody, and restored when they come back;
+    comments missing are only listed (decided 2026-11-28 by the user)"""
+
+    QUESTIONS = "/questionnaires/500/questions.json"
+    FORWARDS = f"/buckets/{support.PROJECT}/inboxes/900/forwards.json"
+
+    def setUp(self):
+        super().setUp()
+        self.run_import()
+
+    def assertTrashedNow(self, item, before):
+        item.refresh_from_db()
+        self.assertEqual(item.status, Status.TRASHED)
+        event = Event.objects.get(item=item, action=Action.TRASHED)
+        self.assertEqual((event.actor, event.data["imported"]), (None, "basecamp"))
+        self.assertGreaterEqual(event.created_at, before)
+
+    def test_a_question_and_a_forward(self):
+        data = self.client_.data
+        question = data[self.QUESTIONS].pop(0)
+        forward = data[self.FORWARDS].pop(0)
+        before = timezone.now()
+        report = self.run_import()
+        cook = self.item("What did you cook today?", Kind.QUESTION)
+        delivery = self.item("Delivery on Monday")
+        self.assertTrashedNow(cook, before)
+        self.assertTrashedNow(delivery, before)
+        self.assertIn(
+            "Trashed in Basecamp, trashed here:\n"
+            "  check-in question: What did you cook today?\n"
+            "  email forward: Delivery on Monday",
+            report.as_text(),
+        )
+        # Once: restoring it in Biwak sticks
+        ops.restore(delivery, actor=self.ada)
+        self.run_import()
+        delivery.refresh_from_db()
+        self.assertEqual(delivery.status, Status.ACTIVE)
+        # Back in Basecamp: restored, also with --since
+        data[self.QUESTIONS].insert(0, question)
+        report = self.run_import(since=at("2026-11-01T00:00:00+00:00"))
+        cook.refresh_from_db()
+        self.assertEqual(cook.status, Status.ACTIVE)
+        self.assertIn(
+            "Restored in Basecamp, restored here:\n"
+            "  check-in question: What did you cook today?",
+            report.as_text(),
+        )
+        data[self.FORWARDS].insert(0, forward)
+        self.run_import()
+        delivery.refresh_from_db()
+        self.assertEqual(delivery.status, Status.ACTIVE)
+
+    def test_an_archived_question_isnt_missing(self):
+        data = self.client_.data
+        data[f"{self.QUESTIONS}?status=archived"] = [
+            data[self.QUESTIONS].pop(0) | {"status": "archived"}
+        ]
+        self.run_import()
+        cook = self.item("What did you cook today?", Kind.QUESTION)
+        self.assertNotEqual(cook.status, Status.TRASHED)
+
+    def test_not_from_a_listing_not_read(self):
+        data = self.client_.data
+        data[self.QUESTIONS] = []
+        for tool in data[f"/projects/{support.PROJECT}.json"]["dock"]:
+            if tool["name"] == "questionnaire":
+                tool["enabled"] = False
+        del data[self.FORWARDS]
+        self.run_import()
+        for title, kind in (
+            ("What did you cook today?", Kind.QUESTION),
+            ("Delivery on Monday", Kind.MESSAGE),
+        ):
+            with self.subTest(title):
+                self.assertNotEqual(self.item(title, kind).status, Status.TRASHED)
+
+    def test_a_group_takes_its_todos_along(self):
+        data = self.client_.data
+        grouped = data["/todolists/3014/todos.json"]
+        grouped.append(
+            grouped[0]
+            | {"id": 3016, "title": "Wash the pots", "visible_to_clients": False}
+        )
+        self.run_import()
+        group_rec = data["/todolists/301/groups.json"].pop(0)
+        report = self.run_import()
+        week = Group.objects.get(todolist=self.item("Kitchen plan").todolist)
+        self.assertEqual(week.title, "Week 1")
+        for title in ("Peel potatoes", "Wash the pots"):
+            with self.subTest(title):
+                self.assertEqual(self.item(title).status, Status.TRASHED)
+        self.assertIn("  group: Week 1", report.as_text())
+        # Back in Basecamp, also with --since
+        data["/todolists/301/groups.json"].append(group_rec)
+        self.run_import(since=at("2026-11-01T00:00:00+00:00"))
+        for title in ("Peel potatoes", "Wash the pots"):
+            with self.subTest(title):
+                item = self.item(title)
+                self.assertEqual(item.status, Status.ACTIVE)
+                self.assertEqual(item.todo.group.title, "Week 1")
+
+    def test_comments_are_only_listed(self):
+        data = self.client_.data
+        data["/recordings/2001/comments.json"] = []
+        data["/message_boards/200/messages.json"][1] |= {
+            "comments_count": 0,
+            "updated_at": "2026-03-01T08:00:00.000Z",
+        }
+        report = self.run_import()
+        self.assertTrue(Comment.objects.filter(content__contains="Great").exists())
+        self.assertIn(
+            "Comments trashed in Basecamp, kept here:\n"
+            "  We have a camp: Bob Example, Great",
+            report.as_text(),
+        )
+
+    def test_a_dry_run_only_lists_them(self):
+        self.client_.data[self.QUESTIONS].pop(0)
+        report = self.run_import(dry_run=True)
+        self.assertIn(
+            "Trashed in Basecamp, to trash here:\n"
+            "  check-in question: What did you cook today?",
+            report.as_text(),
+        )
+        self.assertNotEqual(
+            self.item("What did you cook today?", Kind.QUESTION).status,
+            Status.TRASHED,
+        )
 
 
 class NewInTrashedTest(ImportCase):

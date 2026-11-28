@@ -640,11 +640,32 @@ item moved alone to another project got its row in the old one). **Links to
   leave trashed recordings out; `/projects/recordings.json?type=T&bucket=B&status=trashed`
   lists them (the Basecamp CLI's `recordings --status trashed`), a request
   per type and project on every run: lists, to-dos, cards, messages,
-  folders, docs, files and check-in answers (`importer.TRASHED`). Not
-  comments (Biwak can't trash one), groups and columns (Basecamp lists
-  groups as `Todolist`, Biwak has no trash for groups), check-in questions
-  and email forwards (the listing refuses their types). The report lists
-  them ("Trashed in Basecamp, trashed here:", a dry run "to trash here").
+  folders, docs, files and check-in answers (`importer.TRASHED`). The
+  report lists them ("Trashed in Basecamp, trashed here:", a dry run "to
+  trash here"). **Missing from Basecamp's listings** (decided 2026-11-28
+  by the user; the recordings' listing refuses their types, and Basecamp
+  lists groups as `Todolist`): check-in questions
+  (`questionnaires/ID/questions.json`), email forwards (`forwards.json`)
+  and groups (`todolists/ID/groups.json`) imported before and missing
+  from their listing were trashed there (`importer.MISSING`,
+  `Importer._missing()`, `_missing_groups()`): trashed here, now (Basecamp
+  doesn't say when), by nobody, once (the mapping's `trashed_at`), and
+  restored when they're listed again, as the others. Only from a listing
+  read completely: a tool switched off and skipped, or a listing not
+  found, concludes nothing; `--since` skips only leaves, never these
+  listings. Archived questions and groups aren't missing: their
+  `status=archived` listing is asked when something is (one request).
+  Archived forwards can't be told apart (the listing ignores
+  `status=archived`): one archived in Basecamp is trashed here too. A
+  forward moved to another project in Biwak isn't followed (its
+  project's listing is compared with its project's mappings). Biwak has
+  no trash for groups: a group's imported to-dos are trashed, those in
+  its twin in the "(internal)" list too, the group stays; they come back
+  with their own mappings when the group is listed again. Not columns
+  (the card table's record lists them). **Comments** missing from a
+  recording's comments (read completely, or a count of none) were
+  trashed in Basecamp: only listed in the report ("Comments trashed in
+  Basecamp, kept here:"), they stay (Biwak can't trash a comment).
   **Restored in Basecamp** after the import trashed it (decided
   2026-11-28 by the user, verification round 2: it stayed in the trash,
   was deleted after 30 days and never imported again): restored here, as

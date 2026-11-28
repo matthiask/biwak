@@ -125,6 +125,17 @@ TRASHED = {
     "Question::Answer": "check-in answer",
 }
 
+# What is trashed in Biwak when missing from its listing, read completely
+# (decided 2026-11-28 by the user): the recordings' listing refuses their
+# types, and Basecamp's listings leave trashed recordings out
+MISSING = {
+    "Question": "check-in question",
+    "Inbox::Forward": "email forward",
+    GROUP: "group",
+}
+# The tools whose listings these are
+MISSING_TOOLS = {"questionnaire": "Question", "inbox": "Inbox::Forward"}
+
 # Mappings whose object is made again when it was deleted in Biwak: not
 # recordings (people, companies) and files in texts, which a text changed
 # in Basecamp needs. Everything else deleted in Biwak isn't imported again
@@ -199,6 +210,9 @@ class Report:
         # Restored in Basecamp after an earlier run trashed them: restored
         # (dry: to restore)
         self.restored = []
+        # Imported comments missing from their recording's comments in
+        # Basecamp (trashed there): only listed (decided 2026-11-28)
+        self.comments_trashed = []
         # Internal items inside containers visible to clients, which go
         # into internal containers of their own
         self.internal = []
@@ -284,6 +298,7 @@ class Report:
                 else "Restored in Basecamp, restored here:",
                 self.restored,
             ),
+            ("Comments trashed in Basecamp, kept here:", self.comments_trashed),
             ("Archived in Basecamp, skipped:", self.archived),
             (
                 "Projects to archive in Basecamp:"
@@ -410,6 +425,7 @@ class Importer(Resolver):
         # and of those created in this one
         self._skipped = set()
         self._created = set()
+        self._created_items = set()  # their Biwak items' IDs
         # (Basecamp type, ID) of those deleted in Biwak: nothing in them is
         # imported either
         self._gone = set()
@@ -442,6 +458,11 @@ class Importer(Resolver):
         # (Basecamp type, ID) of the group or column being imported, for its
         # twin in the internal list
         self._group_key = None
+        # The project's listings of what ``MISSING`` names: Basecamp type:
+        # the IDs listed, None when one wasn't read completely; and where
+        # their archived ones are listed
+        self._listed = {}
+        self._archived_listings = defaultdict(list)
 
     # Reporting -----------------------------------------------------------
 
@@ -588,6 +609,8 @@ class Importer(Resolver):
         with transaction.atomic():
             if found is None:
                 found = create()
+                if isinstance(found, Item):
+                    self._created_items.add(found.pk)
                 self._in_trash(found)
                 self._remember(bc_type, rec["id"], found)
                 self._created.add((bc_type, rec["id"]))
@@ -1280,6 +1303,7 @@ class Importer(Resolver):
     def _finish(self, bucket_id, project):
         """What follows a project's or template's tools"""
         self._trashed_recordings(bucket_id)
+        self._missing(project)
         self._archived_recordings(bucket_id)
         if not self.dry:
             self._bookmarks(project)
@@ -1385,21 +1409,85 @@ class Importer(Resolver):
                 mapped, item = self._mapping(bc_type, rec["id"])
                 if item is None or mapped.trashed_at is not None:
                     continue
-                trash = item.status != Status.TRASHED
-                if trash:
-                    self.report.trashed.append(f"{label}: {item.title}")
-                if self.dry:
+                # Now when it undoes a restore in Biwak after Basecamp's
+                # time (found 2026-11-28 in the verification's risks: the
+                # timeline said "restored" of what was in the trash)
+                self._trash(
+                    mapped,
+                    item,
+                    label,
+                    lambda rec=rec, item=item: self._changing(
+                        rec, item, [Action.RESTORED]
+                    ),
+                )
+
+    def _trash(self, mapped, item, label, changing):
+        """Trashes what Basecamp trashed, as its change (``changing()``,
+        the context), once: the mapping remembers it (``trashed_at``), so
+        restoring it in Biwak sticks. ``label``: for the report, None to
+        leave it out."""
+        trash = item.status != Status.TRASHED
+        if trash and label:
+            self.report.trashed.append(f"{label}: {item.title}")
+        if self.dry:
+            return
+        with transaction.atomic():
+            if trash:
+                with changing():
+                    ops.trash(item, actor=None)
+            mapped.trashed_at = timezone.now()
+            mapped.save(update_fields=["trashed_at"])
+
+    def _listing(self, bc_type, records):
+        """Notes a listing of ``MISSING``'s ``bc_type`` read completely
+        (its ``records``), or one not read (None)"""
+        listed = self._listed.get(bc_type, set())
+        if records is None or listed is None:
+            self._listed[bc_type] = None
+        else:
+            self._listed[bc_type] = listed | {rec["id"] for rec in records}
+
+    def _missing(self, project):
+        """Check-in questions and email forwards of the project missing
+        from Basecamp's listings, read completely, were trashed there
+        (decided 2026-11-28 by the user): trashed here, now (Basecamp
+        doesn't say when), by nobody, once, as what the recordings'
+        listing has (``_trashed_recordings()``); restored when they're
+        listed again (``_restored()``). Archived questions aren't missing:
+        their listing is asked when something is."""
+        for bc_type, listed in self._listed.items():
+            if listed is None:
+                continue
+            gone = list(
+                ImportedObject.objects
+                .filter(
+                    basecamp_type=bc_type,
+                    content_type=ContentType.objects.get_for_model(Item),
+                    object_id__in=Item.objects.filter(project=project).values("pk"),
+                    deleted_at=None,
+                    trashed_at=None,
+                )
+                .exclude(basecamp_id__in=listed)
+                .order_by("pk")
+            )
+            archived = self._archived_ids(bc_type) if gone else set()
+            for bc_id in (m.basecamp_id for m in gone):
+                if bc_id in archived:
                     continue
-                with transaction.atomic():
-                    if trash:
-                        # Now when it undoes a restore in Biwak after
-                        # Basecamp's time (found 2026-11-28 in the
-                        # verification's risks: the timeline said
-                        # "restored" of what was in the trash)
-                        with self._changing(rec, item, [Action.RESTORED]):
-                            ops.trash(item, actor=None)
-                    mapped.trashed_at = timezone.now()
-                    mapped.save(update_fields=["trashed_at"])
+                mapped, item = self._mapping(bc_type, bc_id)
+                if item is not None:
+                    self._trash(mapped, item, MISSING[bc_type], self._now)
+
+    def _archived_ids(self, bc_type):
+        found = set()
+        for path in self._archived_listings[bc_type]:
+            try:
+                found |= {
+                    rec["id"] for rec in self.client.paginate(path, status="archived")
+                }
+            except api.NotFound:
+                pass
+        return found
 
     def _restored(self, bc_type, mapped, item, rec):
         """Restored in Basecamp after the import trashed it (decided
@@ -1409,7 +1497,15 @@ class Importer(Resolver):
         Biwak after the import did. Inside a container trashed in Biwak it
         stays in the trash and comes back with the container. Either way
         the mapping forgets the trashing, so trashing it in Basecamp again
-        is followed."""
+        is followed. A group (not an item) only forgets it: its to-dos
+        come back with their own mappings (``_missing_groups()``)."""
+        label = TRASHED.get(bc_type) or MISSING.get(bc_type, bc_type)
+        if not isinstance(item, Item):
+            self.report.restored.append(f"{label}: {item.title}")
+            if not self.dry:
+                mapped.trashed_at = None
+                mapped.save(update_fields=["trashed_at"])
+            return
         last = (
             Event.objects
             .filter(item=item, action=Action.TRASHED)
@@ -1422,9 +1518,7 @@ class Importer(Resolver):
             and last.data.get("imported") == "basecamp"
         )
         if restore:
-            self.report.restored.append(
-                f"{TRASHED.get(bc_type, bc_type)}: {item.title}"
-            )
+            self.report.restored.append(f"{label}: {item.title}")
         if self.dry:
             return
         with transaction.atomic():
@@ -1527,6 +1621,7 @@ class Importer(Resolver):
         """The tools we import (the schedule, chat and pings aren't); switched-off ones only with ``include_disabled``, otherwise
         the report tells what's in them"""
         tools = []
+        self._listed, self._archived_listings = {}, defaultdict(list)
         for tool in rec.get("dock", []):
             if tool["name"] not in TOOL_NAMES:
                 continue
@@ -1534,6 +1629,9 @@ class Importer(Resolver):
                 tools.append(tool)
             else:
                 self._switched_off(tool)
+                if bc_type := MISSING_TOOLS.get(tool["name"]):
+                    # Not read: nothing is missing from it
+                    self._listing(bc_type, None)
         self._several(tools)
         for tool in tools:
             self.say(f"  {TOOL_NAMES[tool['name']]}")
@@ -1858,6 +1956,8 @@ class Importer(Resolver):
             return False
         count = comment_count(rec)
         if count == 0:
+            # None: those imported were trashed
+            self._comments_gone(item, bc_type, [])
             return True
         path = path or f"/recordings/{rec['id']}/comments.json"
         try:
@@ -1872,6 +1972,7 @@ class Importer(Resolver):
                 comments = list(self.client.paginate(path, newer_than=timezone.now()))
         except api.NotFound:
             return True
+        self._comments_gone(item, bc_type, comments)
         self._preload(bc_type, comments)
         complete = True
         for comment in comments:
@@ -1911,6 +2012,31 @@ class Importer(Resolver):
 
             self._upsert(bc_type, comment, create=create)
         return complete
+
+    def _comments_gone(self, item, bc_type, comments):
+        """Imported comments of the item missing from its comments in
+        Basecamp, read completely, were trashed there: only listed in the
+        report (decided 2026-11-28 by the user), they stay. Not asked for
+        an item made in this run, which has none."""
+        if item is None or item.pk in self._created_items:
+            return
+        gone = ImportedObject.objects.filter(
+            basecamp_type=bc_type,
+            content_type=ContentType.objects.get_for_model(Comment),
+            object_id__in=Comment.objects.filter(item=item).values("pk"),
+            deleted_at=None,
+        ).exclude(basecamp_id__in=[comment["id"] for comment in comments])
+        for comment in (
+            Comment.objects
+            .filter(pk__in=gone.values("object_id"))
+            .select_related("author")
+            .order_by("created_at", "pk")
+        ):
+            text = " ".join(comment.content.split())
+            text = text if len(text) <= 60 else text[:59] + "\N{HORIZONTAL ELLIPSIS}"
+            self.report.comments_trashed.append(
+                f"{item.title}: {comment.author}, {text}"
+            )
 
     def _subscriptions(self, rec, item, *, new):
         """Subscribers as in Basecamp, who can see the item, until the
@@ -2017,9 +2143,74 @@ class Importer(Resolver):
             groups = list(self.client.paginate(f"/todolists/{rec['id']}/groups.json"))
         except api.NotFound:
             groups = []
+        else:
+            self._missing_groups(rec["id"], item, groups)
         self._preload(GROUP, groups)
         for group_rec in sorted(groups, key=lambda r: r.get("position", 0)):
             self._group(group_rec, item, visible, project, rec_type=GROUP)
+
+    def _missing_groups(self, list_id, item, groups):
+        """Groups of the list missing from Basecamp's listing, read
+        completely, were trashed there with their to-dos (decided
+        2026-11-28 by the user): Biwak has no trash for groups, so their
+        imported to-dos are trashed (also those in the group's twin in the
+        "(internal)" list), now, by nobody, once each, the group stays; when
+        it's listed again, its to-dos come back with their own mappings
+        (``_restored()``). Archived groups aren't missing: their listing
+        is asked when something is."""
+        if item is None or item.pk in self._created_items:
+            return
+        listed = {rec["id"] for rec in groups}
+        gone = list(
+            ImportedObject.objects
+            .filter(
+                basecamp_type=GROUP,
+                content_type=ContentType.objects.get_for_model(Group),
+                object_id__in=Group.objects.filter(todolist=item.todolist).values("pk"),
+                deleted_at=None,
+                trashed_at=None,
+            )
+            .exclude(basecamp_id__in=listed)
+            .order_by("pk")
+        )
+        if not gone:
+            return
+        try:
+            listed |= {
+                rec["id"]
+                for rec in self.client.paginate(
+                    f"/todolists/{list_id}/groups.json", status="archived"
+                )
+            }
+        except api.NotFound:
+            pass
+        for mapped in gone:
+            if mapped.basecamp_id in listed:
+                continue
+            twins = ImportedObject.objects.filter(
+                Q(basecamp_type=GROUP + INTERNAL)
+                | Q(basecamp_type__startswith=f"{GROUP}{INTERNAL}::"),
+                basecamp_id=mapped.basecamp_id,
+            ).values("object_id")
+            groups = Group.objects.filter(Q(pk=mapped.object_id) | Q(pk__in=twins))
+            group = groups.filter(pk=mapped.object_id).first()
+            if group is None:
+                continue
+            self.report.trashed.append(f"{MISSING[GROUP]}: {group.title}")
+            todos = Item.objects.filter(todo__group__in=groups).values("pk")
+            for todo_mapped in ImportedObject.objects.filter(
+                basecamp_type="Todo",
+                content_type=ContentType.objects.get_for_model(Item),
+                object_id__in=todos,
+                deleted_at=None,
+                trashed_at=None,
+            ).order_by("pk"):
+                todo = Item.objects.get(pk=todo_mapped.object_id)
+                self._trash(todo_mapped, todo, None, self._now)
+            if not self.dry:
+                mapped.trashed_at = timezone.now()
+                mapped.save(update_fields=["trashed_at"])
+                self._mappings[GROUP, mapped.basecamp_id] = mapped
 
     def _group(self, rec, item, visible, project, *, rec_type, cards=False):
         todolist = item.todolist if item is not None else None
@@ -2457,7 +2648,11 @@ class Importer(Resolver):
                 )
             )
         except api.NotFound:
+            self._listing("Inbox::Forward", None)
             return
+        # Archived forwards can't be found (the listing ignores
+        # ``status=archived``): one archived in Basecamp is missing too
+        self._listing("Inbox::Forward", forwards)
         self._preload("Inbox::Forward", forwards)
         for rec in sorted(forwards, key=lambda r: r["created_at"]):
             self._forward(bucket_id, rec, project)
@@ -2466,7 +2661,7 @@ class Importer(Resolver):
         """By the forwarder, with the line about the original sender as
         when filing a forwarded mail (specs/forwarding.md), internal, in
         ``FORWARDS_CATEGORY``"""
-        if self._skip(rec):
+        if self._skip(rec, "Inbox::Forward"):
             return
         creator = self._user(rec.get("creator"))
         created = parse_time(rec["created_at"])
@@ -2714,9 +2909,10 @@ class Importer(Resolver):
     # Check-ins ------------------------------------------------------------------------------------
 
     def _questionnaire(self, questionnaire_id, project):
-        questions = list(
-            self.client.paginate(f"/questionnaires/{questionnaire_id}/questions.json")
-        )
+        path = f"/questionnaires/{questionnaire_id}/questions.json"
+        questions = list(self.client.paginate(path))
+        self._listing("Question", questions)
+        self._archived_listings["Question"].append(path)
         self._preload("Question", questions)
         for rec in questions:
             self._question(rec, project)
