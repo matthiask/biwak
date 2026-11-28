@@ -8,6 +8,7 @@ from django.urls import reverse
 from biwak.accounts.models import APIToken
 from biwak.items import operations as ops, visibility
 from biwak.items.models import Item
+from biwak.projects.models import Membership
 from biwak.test_cli import CLITest
 from biwak.test_utils import assert_modal, assert_modal_redirect, person, project
 
@@ -408,6 +409,52 @@ class ShowingRestoreTest(Fixture, TestCase):
         # Without a body, as before, when it shows nothing new
         response = self.api(f"items/{self.tent.pk}/restore/", None)
         self.assertEqual(response.status_code, 200, response.content)
+
+
+class ShowingRestoreAfterMoveTest(Fixture, TestCase):
+    """Restoring asks when clients who'd see it now didn't see it when it
+    was trashed (decided 2026-11-28 by the user, verification round 3):
+    Tent was trashed while Cleo saw it, its list moved to a project where
+    only Bob is a client"""
+
+    ASKS = "Makes 1 to-do and 1 comment visible to 1 client."
+
+    def setUp(self):
+        super().setUp()
+        ops.add_comment(self.tent, author=self.ada, content="Bring the poles")
+        ops.trash(self.tent, actor=self.ada)
+        self.bob = person("Bob", client=True, organization="Other Client Ltd")
+        self.second = project("Second", members=[self.ada, self.bob])
+        ops.move_to_project(self.shared, project=self.second, actor=self.ada)
+        self.tent.refresh_from_db()
+        self.url = reverse("item_restore", args=[self.tent.pk])
+
+    def test_what_it_shows(self):
+        self.assertEqual(
+            visibility.shown_by_restoring(self.tent),
+            {"items": 1, "comments": 1, "clients": 1},
+        )
+        # Cleo, who saw it when it was trashed, is no new client there
+        Membership.objects.create(project=self.second, user=self.cleo)
+        self.assertEqual(visibility.shown_by_restoring(self.tent)["clients"], 1)
+
+    def test_back_where_clients_saw_it(self):
+        ops.move_to_project(self.shared, project=self.project, actor=self.ada)
+        self.tent.refresh_from_db()
+        self.assertIsNone(visibility.shown_by_restoring(self.tent))
+
+    def test_entry_points(self):
+        trash = self.client.get(reverse("project_trash", args=[self.second.pk]))
+        self.assertRegex(trash.content.decode(), rf'href="{self.url}"\s+data-modal')
+        response = self.client.post(self.url)
+        self.assertContains(response, self.ASKS)
+        self.tent.refresh_from_db()
+        self.assertEqual(self.tent.status, "trashed")
+        response = self.api(f"items/{self.tent.pk}/restore/", {})
+        self.assertEqual(response.status_code, 400)
+        self.assertIn(self.ASKS, response.json()["detail"])
+        response = self.api(f"items/{self.tent.pk}/restore/", {"show_to_clients": True})
+        self.assertEqual(response.status_code, 200)
 
 
 class ShowingMovesCLITest(CLITest):
