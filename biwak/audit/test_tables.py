@@ -33,6 +33,35 @@ class UserNameTest(TestCase):
         (change,) = LoggedAction.objects.filter(table_name="items_messagecategory")
         self.assertEqual(change.user_name, f"user-{jurg.pk}-Jurg")
 
+    def test_a_database_error_stays(self):
+        """``user_name_kept()`` doesn't hide it behind "current transaction
+        is aborted" (found 2026-11-28, verification)"""
+        from django.db import DataError, connection, transaction
+
+        from biwak.accounts.middleware import set_user_name, user_name_kept
+
+        with (
+            self.assertRaises(DataError),
+            transaction.atomic(),
+            user_name_kept(),
+        ):
+            set_user_name("Someone")
+            with connection.cursor() as cursor:
+                cursor.execute("SELECT 1/0")
+
+    def test_kept_after_other_errors(self):
+        from django.db import connection
+
+        from biwak.accounts.middleware import set_user_name, user_name_kept
+
+        set_user_name("Before")
+        with self.assertRaises(ValueError), user_name_kept():
+            set_user_name("Someone")
+            raise ValueError
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT current_setting('application_name')")
+            self.assertEqual(cursor.fetchone(), ("Before",))
+
 
 class SignInTablesTest(TestCase):
     def test_addresses_and_linked_accounts(self):

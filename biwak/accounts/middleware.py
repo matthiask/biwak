@@ -22,14 +22,32 @@ def set_user_name(user):
 @contextmanager
 def user_name_kept():
     """Whatever ``set_user_name()`` sets inside goes again afterwards, for
-    a job saving on behalf of others (``files.operations.save_live()``)"""
+    a job saving on behalf of others (``files.operations.save_live()``).
+    Not in a transaction a database error aborted: resetting would
+    replace the error with "current transaction is aborted" (found
+    2026-11-28, verification), and rolling it back takes the name back
+    anyway."""
     with connections["default"].cursor() as cursor:
         cursor.execute("SELECT current_setting('application_name')")
         (before,) = cursor.fetchone()
     try:
         yield
-    finally:
-        set_user_name(before)
+    except BaseException:
+        if not _aborted():
+            set_user_name(before)
+        raise
+    set_user_name(before)
+
+
+def _aborted():
+    """Whether the connection's transaction failed and awaits its rollback"""
+    from psycopg.pq import TransactionStatus
+
+    connection = connections["default"].connection
+    return (
+        connection is not None
+        and connection.info.transaction_status == TransactionStatus.INERROR
+    )
 
 
 def language_middleware(get_response):

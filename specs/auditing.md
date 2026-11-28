@@ -41,7 +41,10 @@ forever.
   names who typed it, whoever caused the save (a pause, a viewer
   opening the page, `fairy_tasks`): one person as usual, several by
   their short names ("Bob, Ada", decided 2026-11-28); the job's own name
-  comes back afterwards (`user_name_kept()`). The same for every other
+  comes back afterwards (`user_name_kept()`; not in a transaction a
+  database error aborted, whose rollback takes it back anyway: resetting
+  there hid the error behind "current transaction is aborted", fixed
+  2026-11-28, verification). The same for every other
   save merging somebody else's typing ("Save as a version", restoring a
   version, a save through the API, a tick: `files.operations._save()`;
   verification round 2, 2026-11-28: those were logged as who caused
