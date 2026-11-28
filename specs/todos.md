@@ -339,7 +339,10 @@ see, `/projects/<pk>/todos/` per project; "To-dos" in the top bar.
 - Per person, their assigned open to-dos with a due date as all-day
   events (from the start date, `start-dates.md`) at `/calendar/<token>.ics` (`icalendar`): title, link, "project
   / list" as the description, no notes (the URL travels through
-  calendar servers), `UID` `todo-ID@biwak`, not busy.
+  calendar servers), `UID` `todo-ID@biwak`, not busy. `DTSTAMP` is
+  when the to-do last changed, its latest event (fixed 2026-11-28,
+  verification: `updated_at` stayed when only its dates changed, RFC 5545
+  wants the last revision).
 - The token is secret (`CalendarToken`, not in the audit log), shown on
   `/accounts/calendar/` with "Copy" and "Make a new link" (POST; the old
   one stops working). No login for the feed; it shows only what the

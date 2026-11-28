@@ -605,6 +605,25 @@ class FeedTest(ByDueTestCase):
         event = next(iter(calendar.walk("VEVENT")))
         self.assertIn("/todos/", str(event["url"]))
 
+    def test_dtstamp_moves_with_the_dates(self):
+        """DTSTAMP is when the to-do last changed (RFC 5545): a new due date
+        is an event and doesn't touch ``updated_at`` (found 2026-11-28,
+        verification)"""
+        link = self.link(self.ada)
+
+        def dtstamp():
+            calendar = Calendar.from_ical(self.feed(link).content)
+            return next(iter(calendar.walk("VEVENT")))["DTSTAMP"].dt
+
+        with at("2026-12-07 03:00"):
+            todo = self.todo("Mine", "2026-12-20", assignees=[self.ada])
+        self.assertEqual(dtstamp(), dt.datetime(2026, 12, 7, 2, 0, tzinfo=dt.UTC))
+        with at("2026-12-09 03:00"):
+            ops.update_todo(
+                Item.objects.get(pk=todo.pk), actor=self.ada, due_on=d("2026-12-24")
+            )
+        self.assertEqual(dtstamp(), dt.datetime(2026, 12, 9, 2, 0, tzinfo=dt.UTC))
+
     def test_a_new_link_replaces_the_old_one(self):
         old = self.link(self.ada)
         new = CalendarToken.renew(self.ada)

@@ -5,7 +5,8 @@ import datetime as dt
 from django import forms
 from django.contrib.auth.decorators import login_not_required
 from django.core.paginator import Paginator
-from django.db.models import Exists, OuterRef
+from django.db.models import Exists, Max, OuterRef, Subquery
+from django.db.models.functions import Coalesce, Greatest
 from django.http import Http404, HttpResponse
 from django.shortcuts import render
 from django.utils import translation
@@ -19,6 +20,7 @@ from biwak.accounts.languages import language_for
 from biwak.accounts.models import CalendarToken, User
 from biwak.activity import mentions
 from biwak.activity.mentions import known_to
+from biwak.activity.models import Event
 from biwak.api_conventions import absolute
 from biwak.forms import Form
 from biwak.items import due, glance
@@ -201,6 +203,18 @@ def project_todos(request, pk):
 # The iCal feed ----------------------------------------------------------
 
 
+def _changed_at():
+    """The item's latest change: its latest event, or ``updated_at``"""
+    latest = Subquery(
+        Event.objects
+        .filter(item=OuterRef("pk"))
+        .values("item")
+        .annotate(latest=Max("created_at"))
+        .values("latest")[:1]
+    )
+    return Greatest("updated_at", Coalesce(latest, "updated_at"))
+
+
 def calendar_for(user):
     """The person's open to-dos with a due date as all-day events, until the
     due date (from the start date if any); mentions
@@ -209,7 +223,12 @@ def calendar_for(user):
     calendar.add("prodid", "-//Biwak//To-dos//EN")
     calendar.add("version", "2.0")
     calendar.add("x-wr-calname", "Biwak")
-    qs = due.todos(user, assignee="me").filter(todo__due_on__isnull=False)
+    qs = (
+        due
+        .todos(user, assignee="me")
+        .filter(todo__due_on__isnull=False)
+        .annotate(changed_at=_changed_at())
+    )
     with mentions.reading_as(user):
         for item in qs.order_by("todo__due_on", "pk"):
             event = CalendarEvent()
@@ -218,7 +237,9 @@ def calendar_for(user):
             # From the start date when there's one (specs/start-dates.md)
             event.add("dtstart", item.todo.starts_on or item.todo.due_on)
             event.add("dtend", item.todo.due_on + dt.timedelta(days=1))
-            event.add("dtstamp", item.updated_at)
+            # When it was last revised (RFC 5545): changing its dates is an
+            # event, it doesn't touch ``updated_at`` (found 2026-11-28)
+            event.add("dtstamp", item.changed_at)
             event.add("transp", "TRANSPARENT")
             event.add("url", absolute(item.get_absolute_url()))
             todolist = mentions.plain(item.parent.title, item.parent)
