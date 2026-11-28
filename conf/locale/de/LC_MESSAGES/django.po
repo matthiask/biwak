@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Biwak\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-28 12:42+0100\n"
+"POT-Creation-Date: 2026-11-28 14:08+0100\n"
 "PO-Revision-Date: 2026-11-22 14:00+0100\n"
 "Last-Translator: Biwak\n"
 "Language-Team: German\n"
@@ -3075,6 +3075,10 @@ msgstr "Die Antwortadresse ist nicht mehr gültig. Antworte auf eine neuere Bena
 #: biwak/inbound/receive.py
 msgid "You can't see or answer what you replied to any more."
 msgstr "Du kannst das, worauf du geantwortet hast, nicht mehr sehen oder beantworten."
+
+#: biwak/inbound/receive.py
+msgid "Nothing was found to post above the quoted mail. Write your reply above it."
+msgstr "Über der zitierten Mail wurde nichts zum Veröffentlichen gefunden. Schreib deine Antwort darüber."
 
 #: biwak/inbound/receive.py
 msgid "Your reply couldn't be posted"

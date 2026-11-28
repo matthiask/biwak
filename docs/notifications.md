@@ -228,9 +228,10 @@ lantern.
 When a mail ends with "Reply to this mail to comment." or "Reply to
 this mail to answer.", your reply is posted as your comment, or as your
 answer to a check-in. Reply from the address the mail was sent to.
-Quoted text and signatures are cut off. If a reply can't be posted
-(another address, an expired reply address, you can't see the item any
-more) you get one short mail saying why. A mail's reply address works
+Quoted text and signatures are cut off: write above the quoted mail. If
+a reply can't be posted (another address, an expired reply address, you
+can't see the item any more, nothing written above the quoted mail) you
+get one short mail saying why. A mail's reply address works
 for six months. Replying works only where the installation has it
 switched on.
 

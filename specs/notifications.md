@@ -526,7 +526,8 @@ the webhook `/inbound/resend/`, `./manage.py receive_mail`.
   empty envelope sender, `X-Autoreply`, `X-Autorespond`,
   `multipart/report`), never answered; unknown tokens dropped; more than
   20 mails per token and hour dropped; then sender, authentication,
-  token valid, access. Only these four get a short answer, at most once
+  token valid, access, and nothing left to post (below). Only these five
+  get a short answer, at most once
   per token (`error_sent_at`): to `From` only when the receiving server
   confirmed it, else to the token's person; nothing about the item,
   `Auto-Submitted: auto-replied`, no `Reply-To`.
@@ -543,8 +544,11 @@ the webhook `/inbound/resend/`, `./manage.py receive_mail`.
   German), "-----Original Message-----", forwarding markers and `-- `;
   phones' last lines; then `email-reply-parser`. HTML-only mails are
   turned into text, cut where clients' quotes start. Signatures without
-  a delimiter stay. Nothing written (only quotes, no attachments):
-  nothing posted, no answer.
+  a delimiter stay. Nothing written (only quotes, no attachments, or
+  written below the quote, cut at its header): nothing posted, and the
+  short answer of the checks above, "Nothing was found to post above the
+  quoted mail." (decided 2026-11-28 by the user, verification round 2;
+  `InboundStatus.EMPTY` was silent).
 - **Attachments** become the comment's (`files.md`): every part with a
   file name, except inline parts under 20 KB (signature logos, decided
   2026-11-21). Larger than 25 MB left out, with a line in the comment

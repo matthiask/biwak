@@ -267,9 +267,10 @@ Endet eine Mail mit „Antworte auf diese Mail, um zu kommentieren.“ oder
 „Antworte auf diese Mail, um zu antworten.“, wird deine Antwort als dein
 Kommentar veröffentlicht oder als deine Antwort auf einen Check-in.
 Antworte von der Adresse, an die die Mail ging. Zitierter Text und
-Signaturen werden abgeschnitten. Lässt sich eine Antwort nicht
-veröffentlichen (eine andere Adresse, eine abgelaufene Antwortadresse,
-du kannst den Eintrag nicht mehr sehen), bekommst du eine kurze Mail,
+Signaturen werden abgeschnitten: Schreib über der zitierten Mail. Lässt
+sich eine Antwort nicht veröffentlichen (eine andere Adresse, eine
+abgelaufene Antwortadresse, du kannst den Eintrag nicht mehr sehen,
+über der zitierten Mail steht nichts), bekommst du eine kurze Mail,
 die sagt, warum. Die Antwortadresse einer Mail funktioniert sechs
 Monate. Antworten geht nur, wo die Installation es eingeschaltet hat.
 
