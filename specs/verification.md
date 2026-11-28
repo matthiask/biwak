@@ -6,8 +6,8 @@ fixed or decided (adapted from Workbench's `specs/verification.md`,
 decided 2026-11-28 by the user).
 
 **Status:** spec written (2026-11-28); rounds 1 and 2 run on
-2026-11-28. Round 2's open findings and questions are below: the user
-hasn't answered the questions yet.
+2026-11-28. Round 2's questions were answered the same day; what was
+decided and what's left to fix are below.
 
 ## Why
 
@@ -350,83 +350,77 @@ the code: the mail reply below the quote, the tick's version). Fixed
   typed nothing gives them an `edited` event when others' typing is
   merged.
 
-**Questions** (asked 2026-11-28, open; the first proposal is what we
-would do):
+**Decided, to build** (the user, 2026-11-28; each goes into its part's
+spec when built):
 
-- **Import:**
-  1. Items the import can't write on (a to-do or folder moved to another
-     project in Biwak, a doc made read-only) stop this and every later
-     run (`_move_todo()`, the creates with `parent=` in another project,
-     `update_doc()` raising `DocReadOnly`): skip, list under "Problems",
-     go on?
-  2. Trashed and restored in Basecamp stays in Biwak's trash, is purged
-     after 30 days and never imported again: restore, unless trashed in
-     Biwak too?
-  3. A change in Basecamp deletes subscriptions made in Biwak and
-     subscribes again who unsubscribed: only add, respecting
-     unsubscriptions?
-  4. Undoing an edit made in Biwak (title, notes, dates, assignees, the
-     list) is dated before the edit: "now", like completions (decided
-     2026-11-27 for those)?
-  5. New Basecamp to-dos in a list internal in Basecamp and shown in
-     Biwak are visible at once: keep, or an "(internal)" twin?
-  6. New Basecamp to-dos in a list in Biwak's trash arrive active:
-     import them trashed? A to-do moved in Biwak to an internal list (to
-     hide it) goes back with any change in Basecamp (by "Basecamp wins").
-- **To-dos:** moving the due date of a to-do repeating every N weeks or
-  months shifts the series for good (the anchor is the current due date;
-  three of production's seven distinct rules are quarterly): a stored
-  anchor? "All to-dos" of an archived project or a template says
-  "Nothing to do." (`due.todos()`): show them, or drop the links? Ticked
-  boxes are copied ticked into the next repeating to-do: untick?
-- **Visibility:** a to-do visible in one project, moved internal into
-  another, renamed and shown there shows the new clients its events from
-  the first project: hide the past when an item arrives internal? A
-  reply by mail to a notification from when the item was internal is
-  posted visibly now: keep, or refuse? "New list" in the selection's
-  "Move…" into a project without clients makes a visible list. Restoring
-  from the trash into a list shown meanwhile asks nothing. Admins' "All
-  public links" lists titles of limited projects (decided 2026-11-22,
-  still wanted?).
-- **Notifications:** a to-do moved into a watched list and back out
-  still tells its watchers, and they stay subscribed (also to to-dos
-  moving on: drop the automatic subscription when a to-do leaves the
-  list?); a reply by mail written below or between the quote is dropped
-  silently (`strip._cut()`): keep the unquoted lines after the header?
-  Assigned and unassigned within 10 minutes still mails "assigned you";
-  a push due just outside the working time is dropped, not sent at its
-  start; a thread that never rests for 10 minutes is never mailed (no
-  cap); a later delivery doesn't clear the undeliverable mark; a watcher
+- **Import:** Basecamp wins also over items moved to another project in
+  Biwak and over read-only docs: the import follows the item and writes
+  on the doc as the import (no crash, no skipping). Restored in Basecamp
+  after the import trashed it: restored here, by nobody, unless somebody
+  trashed it in Biwak since. Subscribers on later runs: only added,
+  never removed, not who unsubscribed in Biwak. Undoing any change made
+  in Biwak after Basecamp's last one happens now, noted as the import's
+  (like completions, 2026-11-27). New Basecamp children of a list or
+  folder in Biwak's trash arrive trashed.
+- **To-dos:** a repeating series keeps its own anchor, so postponing one
+  to-do doesn't shift the ones after it (existing series backfilled from
+  their due date). "All to-dos" of an archived project or a template
+  shows its to-dos (page and API, with a project given). The next to-do
+  of a repeating one starts with its boxes unticked.
+- **Visibility:** an item arriving internal in another project takes
+  its earlier events out of clients' sight. A reply by mail through a
+  mail sent while the item was internal is refused once clients see it
+  ("clients see this now, reply in the app"). "New list" in "Move…" into
+  a project without clients is internal. Restoring from the trash into a
+  place clients see asks first, like moving.
+- **Notifications:** a move into a list and back within the window
+  tells nobody, the watchers of both lists; subscriptions stay. A reply
+  by mail that ends up empty gets the one-line answer that it couldn't
+  be posted. Pushes are judged when they'd go: one held by the working
+  time goes at its start. A busy thread is mailed at the latest 30
+  minutes after its oldest waiting change. A later successful delivery
+  clears the undeliverable mark.
+- **People:** "Deactivate…" for people waiting to be activated (marks
+  them left); "Withdraw" only for accounts inviting created; resending
+  an invitation to somebody in no project is refused; own staff moved to
+  an external organization are unassigned in templates; a former staff
+  member made a client changes only what clients may create.
+- **Docs:** one version per 10-minute window, whoever types (everybody
+  a co-author; "Save as a version" still starts one). Archiving a list
+  ends its to-dos' public links, and none are made there.
+- **Check-ins:** the question mail's "Unsubscribe from this" stops the
+  summaries and says the person is still asked (a staff member can take
+  them off). Summaries held while away go as one mail per question. An
+  occurrence of a question in the trash waits unsummarized until it's
+  restored or purged. An answer's author is linked only where the viewer
+  can open their answers. People asked who get access back are
+  subscribed again. The form allows asking nobody, like the API.
+- **API and CLI:** empty uploads are a 400; refusals without a text say
+  "You may not do this."; the CLI names its own options where the API
+  says what to send; `todos show` says "Biwak" for a completion by
+  nobody; `biwak messages` reads page by page up to `--limit` and prints
+  a list (the from-mail skill follows). Added: archiving and unarchiving
+  projects and editing check-in questions in the CLI; ticking a box, a
+  doc's "Tell people", marking lantern entries unread, renaming a person
+  and the files' bulk move and trash in the API (and CLI).
+- **Who did what:** the history leaves out the import's own stamping
+  right after creating an item; API tokens' `key_hash` and push
+  devices' `endpoint` are left out of the audit log; "Save as a version"
+  gives an `edited` event only to who changed something.
+
+**Decided, no change** (the user, 2026-11-28):
+
+- New Basecamp to-dos in a list internal in Basecamp but shown in Biwak
+  are visible: Biwak's switch wins. A move made in Biwak is undone by a
+  change in Basecamp ("Basecamp wins", as above).
+- Admins' "All public links" keeps listing limited projects' links:
+  "Admins should get the visibility they need to actually protect the
+  data they are responsible for."
+- Assigned and unassigned again within 10 minutes still tells. A watcher
   who unsubscribed from a repeating to-do is subscribed to the next one.
-- **People:** somebody waiting to be activated who'll never come can't
-  be deactivated; "Withdraw" is offered for imported people activated
-  with the mail; resending an invitation to somebody in no project sends
-  a bare "invited you to Biwak"; own staff made externals stay assigned
-  in templates (and are added to every project made from them); a former
-  staff member made a client still changes the visible lists and docs
-  they created.
-- **Docs:** two people taking turns get a version per turn; to-dos in an
-  archived list keep and get public links; `tell_unanswered()` tells
-  about a doc whose project was archived within the hour.
-- **Check-ins:** "Unsubscribe from this" in the question mail only ends
-  the summaries and says otherwise: explain on the page, as for assigned
-  to-dos? Summaries held while away go out one mail per occurrence; a
-  question in the trash at 07:00 and restored afterwards never sends
-  that summary; a client's link on an answer's author who isn't a member
-  is a 404; people asked who come back aren't subscribed again; the form
-  requires somebody asked, the API doesn't.
-- **API and CLI:** refuse empty uploads like the page? A default text
-  for 403s without one; the CLI repeating the API's words ("Send
-  “show_to_clients”: true"); what the web does without an endpoint or a
-  command (ticking, a doc's "Tell people", marking unread, renaming a
-  person, the files' bulk move and trash; archiving projects and editing
-  check-ins in the CLI); `todos show` says "somebody" for a completion
-  by nobody.
-- **Who did what:** the history shows "Basecamp import" creating
-  imported items and "Completed" twice; API tokens' `key_hash` and push
-  endpoints stay in the audit log's `row_data`; the next repeating
-  to-do's `created` event names who completed the last one, its creator
-  is the first one's.
+- A doc whose project was archived within the hour is still told about.
+- The next repeating to-do's `created` event names who completed the
+  last one.
 
 **Risks** (not shown by a test): a switch and a create or move at the
 same moment can leave the stored visibility wrong until
