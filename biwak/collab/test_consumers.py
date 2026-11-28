@@ -99,6 +99,13 @@ class YClient:
 
     async def sync(self):
         await self.communicator.send_to(bytes_data=create_sync_message(self.doc))
+        # The server's answer however long it takes (its access check, a save
+        # of others' typing ahead of it): quiet isn't proof it's done
+        step2 = bytes([YMessageType.SYNC, YSyncMessageType.SYNC_STEP2])
+        while True:
+            output = await self.receive()
+            if output["type"] == "websocket.close" or output["bytes"][:2] == step2:
+                break
         await self.drain()
 
     @property
