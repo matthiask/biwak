@@ -405,6 +405,34 @@ class QuietTest(PushBase):
         self.webpush.side_effect = None
         self.assertEqual(push.send_due(at("2026-11-23 08:10")), 1)
 
+    def test_failing_is_given_up_after_the_ttl(self):
+        """The 12 hours count from the first start of the working time
+        after it became due, not from each working day's (found
+        2026-11-28, verification round 3: it was tried again every
+        working day); not pushed at all once they passed"""
+        self.quiet_mention("2026-11-20 10:00")
+        self.webpush.side_effect = WebPushException(
+            "failed", response=Mock(status_code=500)
+        )
+        with self.assertLogs("biwak.activity.push", "WARNING"):
+            self.assertEqual(push.send_due(at("2026-11-20 10:15")), 0)
+            self.assertEqual(push.send_due(at("2026-11-20 17:59")), 0)
+        self.webpush.reset_mock()
+        self.assertEqual(push.send_due(at("2026-11-24 09:00")), 0)
+        self.webpush.assert_not_called()
+
+    def test_held_due_counts_from_the_working_times_start(self):
+        """Due just after the working time's end: the 12 hours count from
+        the next start"""
+        self.quiet_mention("2026-11-20 17:55")
+        self.webpush.side_effect = WebPushException(
+            "failed", response=Mock(status_code=500)
+        )
+        with self.assertLogs("biwak.activity.push", "WARNING"):
+            self.assertEqual(push.send_due(at("2026-11-23 08:00")), 0)
+        self.webpush.side_effect = None
+        self.assertEqual(push.send_due(at("2026-11-23 17:00")), 1)
+
 
 class FailuresTest(PushBase):
     def failing(self, status):
@@ -476,5 +504,10 @@ class FailuresTest(PushBase):
         self.webpush.side_effect = ConnectionError("unreachable")
         self.mention(self.bob)
         with self.assertLogs("biwak.activity.push", "ERROR"):
-            self.assertEqual(push.send_due(self.later(13 * 60)), 0)
+            self.assertEqual(push.send_due(self.later()), 0)
+        self.assertIsNone(Notification.objects.get(user=self.bob).pushed_at)
+        # Not even tried once the 12 hours passed (decided 2026-11-28)
+        self.webpush.reset_mock()
+        self.assertEqual(push.send_due(self.later(13 * 60)), 0)
+        self.webpush.assert_not_called()
         self.assertIsNotNone(Notification.objects.get(user=self.bob).pushed_at)
