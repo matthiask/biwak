@@ -235,7 +235,9 @@ against a real account 2026-11-22) and whoever was imported from it
   being activated (`activation.deactivatable()`). "Deactivate…" is on
   their page, their row under "Inactive" and in the palette; the API and
   the CLI take them too. The question says they move to the people who
-  left.
+  left. That's enough: the Django admin offers nothing for them, since
+  "is active" is unticked already (decided 2026-11-28 by the user,
+  verification round 3).
 - **Ends access at once:** sessions (`UserSession.end()`), API tokens,
   calendar links and push devices (decided 2026-11-28) are deleted; open websockets close through
   `sso.session_alive()` after `live.check_access(user=…)` told them to
