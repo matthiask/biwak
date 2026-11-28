@@ -150,8 +150,9 @@ by default, follows the cursor).
 
 The audit log (`biwak/audit/`) records every change with who made it; a
 page per item condenses it (`biwak/activity/history.py`, like
-Governance's history): `/items/<pk>/history/` and `GET
-/api/v1/items/{id}/history/`, newest first, complete, for every kind of
+Governance's history): `/items/<pk>/history/`, `GET
+/api/v1/items/{id}/history/` and `biwak items history ITEM` (decided
+2026-11-28 by the user, verification round 3), newest first, complete, for every kind of
 item; every item's page links to it in its "More" menu, for staff
 (decided 2026-11-22, not a button of its own), and the palette offers it.
 
