@@ -258,6 +258,18 @@ class DailyRunTest(StaleBase):
     def test_off(self):
         with self.settings(STALE_TODOS=False):
             self.assertEqual(self.run_at(NOW + dt.timedelta(days=30)), (0, 0, 0))
+
+    def test_turned_off_withdraws_the_warnings(self):
+        """On again, they're warned again before anything is marked
+        obsolete (decided 2026-11-28 by the user, verification)"""
+        self.run_at(NOW)
+        with self.settings(STALE_TODOS=False):
+            self.assertEqual(self.run_at(NOW + dt.timedelta(days=1)), (1, 0, 0))
+        self.assertIsNone(self.todo(self.item).stale_warned_at)
+        later = NOW + dt.timedelta(days=20)
+        self.assertEqual(self.run_at(later), (0, 0, 1))
+        self.assertEqual(self.todo(self.item).stale_warned_at, later)
+        self.assertEqual(self.run_at(later + dt.timedelta(days=14)), (0, 1, 0))
         self.assertIsNone(self.todo(self.item).stale_warned_at)
 
     def test_report_changes_nothing(self):

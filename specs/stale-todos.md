@@ -172,7 +172,10 @@ is internal (`record(internal=True)`), so clients see the to-do as
 obsolete but aren't told.
 
 `STALE_TODOS = True` in settings turns it on (off by default, also in
-tests but those of this part). `./manage.py stale_todos` lists what is
+tests but those of this part). Turned off, the daily run withdraws the
+warnings (clears `stale_warned_at`, so their unsent mails are dropped):
+turned on again, they're warned again before anything is marked
+obsolete (decided 2026-11-28 by the user, verification). `./manage.py stale_todos` lists what is
 stale now, changing nothing; run it in production before turning it on.
 Per project the counts (stale, warned, to warn), then each stale to-do,
 the oldest first: its ID, title, list and group, why ("Nothing since 3

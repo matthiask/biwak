@@ -184,10 +184,15 @@ def is_warned(item):
 
 
 def run(now=None):
-    """Clears, marks and warns; nothing unless ``STALE_TODOS``. Returns
+    """Clears, marks and warns; unless ``STALE_TODOS``, only withdraws the
+    warnings, so that turned on again they're warned again before
+    anything is marked obsolete (decided 2026-11-28 by the user). Returns
     ``(cleared, marked, warned)``."""
     if not is_on():
-        return (0, 0, 0)
+        cleared = Todo.objects.filter(stale_warned_at__isnull=False).update(
+            stale_warned_at=None
+        )
+        return (cleared, 0, 0)
     now = now or timezone.now()
     cleared = clear_warnings(now)
     marked = mark_warned(now)
