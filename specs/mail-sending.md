@@ -49,7 +49,10 @@ coming in are `notifications.md`.
   deactivated."), whatever the kind, sign-in mails (invitations, "Reset
   sign-in…") too; or, for the kinds the mark stops (notifications,
   digests, check-ins, stale to-dos), every recipient's address marked
-  undeliverable ("Not sent: the address was marked undeliverable.").
+  undeliverable ("Not sent: the address was marked undeliverable.") or
+  every recipient switched to "No mails" ("Not sent: the recipient
+  switched to no mails.", decided 2026-11-28 by the user, verification
+  round 3; a switch to the digest leaves a mail already written alone).
   Addresses that aren't a person's never stop a mail. The first attempt
   after the commit doesn't check: its sender just did.
 - **Only bookkeeping is kept** (decided 2026-11-21): once the transport

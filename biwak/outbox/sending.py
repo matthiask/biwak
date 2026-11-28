@@ -103,34 +103,39 @@ GIVEN_UP = "given-up"
 EXPIRED = "expired"
 DROPPED = "dropped"
 
-# The kinds an address marked undeliverable stops (specs/mail-sending.md);
-# what somebody asked for (login codes, invitations, refused replies) and
-# sign-in mails still go
+# The kinds an address marked undeliverable stops (specs/mail-sending.md),
+# and "No mails" (``MailDelivery.NONE``, decided 2026-11-28); what somebody
+# asked for (login codes, invitations, refused replies) and sign-in mails
+# still go
 STOPPED_BY_UNDELIVERABLE = {Kind.NOTIFICATION, Kind.DIGEST, Kind.CHECKIN, Kind.STALE}
 
 
 def _undeliverable(row):
     """Why the row isn't to be tried again, or "": every recipient is a
     person deactivated since, or one whose address was marked undeliverable
-    (for the kinds that stops; decided 2026-11-28). Addresses which aren't
-    a person's don't stop anything."""
+    or who switched to "No mails" (for the kinds that stops; decided
+    2026-11-28). Addresses which aren't a person's don't stop anything."""
     from django.db.models.functions import Lower
 
-    from biwak.accounts.models import User
+    from biwak.accounts.models import MailDelivery, User
 
     addresses = {address.lower() for address in row.recipients}
     people = list(
         User.objects
         .annotate(address=Lower("email"))
         .filter(address__in=addresses)
-        .values_list("address", "is_active", "mail_undeliverable_at")
+        .values_list("address", "is_active", "mail_undeliverable_at", "mail_delivery")
     )
     if not addresses or {address for address, *_rest in people} != addresses:
         return ""
-    if not any(active for _address, active, _at in people):
+    if not any(active for _address, active, *_rest in people):
         return "Not sent: the recipient was deactivated."
-    if row.kind in STOPPED_BY_UNDELIVERABLE and all(at for *_rest, at in people):
+    if row.kind not in STOPPED_BY_UNDELIVERABLE:
+        return ""
+    if all(at for _address, _active, at, _delivery in people):
         return "Not sent: the address was marked undeliverable."
+    if all(delivery == MailDelivery.NONE for *_rest, delivery in people):
+        return "Not sent: the recipient switched to no mails."
     return ""
 
 
