@@ -584,7 +584,8 @@ all, settled by four agents (import, visibility, docs, the rest), each
 read-only in a worktree at `main`; every bug below was shown by a
 throwaway test, run again in this session.
 
-**To fix** (verified bugs):
+**Fixed** (verified bugs; built on 2026-11-28, each in its part's spec,
+CLI 0.84.0):
 
 - **Visibility:** `move_item()` saves the whole row (a stale instance
   takes a trashing or a title back); `record()` takes the project from
@@ -620,7 +621,7 @@ throwaway test, run again in this session.
 - **Tests:** `test_offline_edits_merge_on_reconnect` was a race in the
   test (`YClient.sync()` took 0.5 s of quiet for the server's answer).
 
-**Decided** (the user, 2026-11-28):
+**Decided and built** (the user, 2026-11-28):
 
 - Clients aren't offered the top level of a project when moving files
   (it's internal; they lost what they moved); the API refuses it.
@@ -658,3 +659,15 @@ the stored text (up to 30 seconds behind typing); raw audit names for
 accounts that never changed anything; import stamping more than 10
 minutes after creating (doesn't happen: nothing is fetched in between).
 `save_version()` checks `read_only` like the other saves (one line).
+
+**Still open** (found while building): a to-do move or create racing a
+visibility switch on the same list can deadlock (PostgreSQL aborts one;
+the to-do is locked before the list, the switch locks the list first);
+an "(internal)" twin follows its original into the trash only in the
+same project (a twin left behind by moving the original stays); a doc
+moved in Basecamp into an internal folder while its visible folder was
+moved to another project in Biwak stays visible there; card table
+columns missing from Basecamp aren't followed; an archived email forward
+can't be told from a trashed one (Basecamp's listing ignores
+`status=archived`), so it's trashed here too; things missing from
+Basecamp's listings are trashed now (Basecamp gives no time).
