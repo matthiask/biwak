@@ -3,7 +3,7 @@
 For moving an existing team over: reads the Basecamp API and creates
 projects, people and items.
 
-**Status:** built (2026-11-21), the download cache 2026-11-22, fewer queries 2026-11-23, email forwards 2026-11-23, the answer cache 2026-11-23, organizations by domain 2026-11-23, renewing the token 2026-11-27. Not built: other people's bookmarks (the API
+**Status:** built (2026-11-21), the download cache 2026-11-22, fewer queries 2026-11-23, email forwards 2026-11-23, the answer cache 2026-11-23, organizations by domain 2026-11-23, renewing the token 2026-11-27, verification round 2's decisions (moved, read-only, restored, subscribers, undoing now, new in the trash) 2026-11-28. Not built: other people's bookmarks (the API
 only gives the token owner's). Dropped (decided 2026-11-23):
 `--lazy-files` (fetching old attachments when first opened: nothing to
 fetch once the Basecamp account is cancelled) and the import as a job in
@@ -57,7 +57,21 @@ were written on what was imported before).
   moved into an internal list stayed visible to clients): a changed to-do
   moved to another list or group, a card to another column, a doc, file
   or folder to another folder is moved through the items' move
-  operations, with the new place's visibility, as Basecamp's change. **Basecamp wins**
+  operations, with the new place's visibility, as Basecamp's change.
+  **Moved to another project or read-only in Biwak** (decided 2026-11-28
+  by the user, verification round 2: a later run crashed for good): the
+  import follows the item and writes on it. What was moved to another
+  project in Biwak (a to-do, a list, a folder, a doc or file) stays
+  there and is updated there; new to-dos, docs, files and folders of a
+  list or folder moved away are created in its project (`_project_of()`,
+  as `create_todo()` uses the list's). A move in Basecamp that would take
+  it back across projects isn't made: the import never moves across
+  projects (`move_todos_to()` and `move_to_project()` add members and drop
+  assignees and subscribers, which a person decides in "Move…"), so it
+  stays in its Biwak project, also when Basecamp moved it within the
+  Basecamp project. A doc made read-only in Biwak gets Basecamp's text
+  too: `update_doc()` lets the import past `DocReadOnly`
+  (`is_importing()`), the doc stays read-only. **Basecamp wins**
   (decided 2026-11-22, for now): a recording changed in Basecamp since
   the last run (every one with `--full`) gets Basecamp's state, also
   where it was changed in Biwak meanwhile (a to-do completed in Biwak
@@ -71,6 +85,17 @@ were written on what was imported before).
   reopened this (Basecamp import)" in the timeline and the feed, after
   what it undid. At Basecamp's time it sorted before the change it
   undid, in a line of the creator's, and the timeline left it out.
+  **For every field** (decided 2026-11-28 by the user, verification round
+  2: titles, notes, dates, assignees and moves were dated at Basecamp's
+  older time, before the change they undid): whatever a run overwrites
+  that was changed in Biwak after Basecamp's `updated_at` (an edit,
+  assigning, a move, the switch, archiving, a project's or template's
+  rename) happens now, noted as the import's. One helper decides,
+  `Importer._changing()`: the item's (or project's) last event of the
+  kind the change undoes, newer than Basecamp's time. A doc's edit stays
+  in its creator's name (its versions need an author), now and noted;
+  an import's edit never merges into a person's edit event, or the other
+  way round (`activity.operations._mergeable()`).
   **Basecamp's changes name nobody** (decided 2026-11-28 by the user,
   after a to-do's creator who had left months before "edited" it):
   Basecamp says when a recording changed, never who changed it, so what a
@@ -116,7 +141,13 @@ were written on what was imported before).
   back either (found 2026-11-27: every rerun set Basecamp's `updated_at`
   again, also on items changed in Biwak since). Changed subscriptions don't
   change `updated_at`, so they come along only with `--full`, which reads
-  everything. `ImportedObject`'s `basecamp_updated_at` and `basecamp_comments_count` (cards say
+  everything. **Later runs only add subscribers** (decided 2026-11-28 by
+  the user, verification round 2: a later run removed everybody not
+  subscribed in Basecamp and subscribed again who unsubscribed in Biwak):
+  the first import sets Basecamp's subscribers (until the recording was
+  read completely once: a run stopped before its subscribers sets them
+  the next time), later runs add who is new there, never remove anybody, and skip who unsubscribed in Biwak
+  (`Unsubscription`, `subscribe(explicit=False)`). `ImportedObject`'s `basecamp_updated_at` and `basecamp_comments_count` (cards say
   `comment_count`), stored once the recording's comments and subscribers
   are done, so an interrupted run reads it again; rows from before have
   none and are read completely once. The children of containers (lists,
@@ -557,6 +588,25 @@ text reused the first item's row and showed a plain "attachment"). **Links to
   groups as `Todolist`, Biwak has no trash for groups), check-in questions
   and email forwards (the listing refuses their types). The report lists
   them ("Trashed in Basecamp, trashed here:", a dry run "to trash here").
+  **Restored in Basecamp** after the import trashed it (decided
+  2026-11-28 by the user, verification round 2: it stayed in the trash,
+  was deleted after 30 days and never imported again): restored here, as
+  Basecamp's change (by nobody, now when Basecamp's `updated_at` is older
+  than the trashing, `_changing()`), and the mapping's `trashed_at`
+  cleared, so trashing it in Basecamp again is followed. Not when
+  somebody trashed it in Biwak after the import did (its last trashing
+  isn't the import's): it stays in the trash, the mapping is cleared all
+  the same. Inside a list or folder trashed in Biwak it stays in the
+  trash and comes back with it (its `trashed_at` the container's). Found
+  by the listings before the check for changes (restoring may keep
+  `updated_at`); the report lists them ("Restored in Basecamp, restored
+  here:", a dry run "to restore here").
+  **New in a list or folder in Biwak's trash** (decided 2026-11-28 by the
+  user, verification round 2: new Basecamp to-dos, docs, files and
+  folders were created active inside it, `refuse_closed()` is off while
+  importing): they arrive trashed, with the container's `trashed_at`
+  (`Importer._in_trash()`), so they come back when it's restored and go
+  when it's purged, like its other children.
   What was deleted in Biwak (from the trash after 30 days, or in the
   admin) **isn't imported again**: its mapping stays, marked deleted
   (`deleted_at`), nothing in it is imported either (new to-dos of a

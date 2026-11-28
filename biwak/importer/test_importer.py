@@ -904,6 +904,125 @@ class UndoingBiwakTest(ImportCase):
         )
 
 
+class UndoingBiwakEverywhereTest(ImportCase):
+    """Every field, not only completing: overwriting what was changed in
+    Biwak after Basecamp's last change happens now, noted as the import's
+    (decided 2026-11-28 by the user, verification round 2)"""
+
+    run_again = UndoingBiwakTest.run_again
+    last_event = UndoingBiwakTest.last_event
+
+    def assertUndoneNow(self, item, action, before, actor=None):
+        event = self.last_event(item)
+        self.assertEqual(
+            (event.action, event.actor, event.data.get("imported")),
+            (action, actor, "basecamp"),
+        )
+        self.assertGreaterEqual(event.created_at, before)
+
+    def test_a_title(self):
+        self.run_import()
+        item = self.item("Raise the rate for Cleo")
+        ops.update_todo(item, actor=self.ada, title="Lower the rate")
+        before = timezone.now()
+        self.run_again()
+        item.refresh_from_db()
+        self.assertEqual(item.title, "Raise the rate for Cleo")
+        self.assertUndoneNow(item, Action.EDITED, before)
+
+    def test_assignees(self):
+        self.run_import()
+        item = self.item("Raise the rate for Cleo")
+        ops.assign(item, [self.ada], actor=self.ada)
+        before = timezone.now()
+        self.run_again()
+        self.assertEqual(list(item.todo.assignees.all()), [])
+        self.assertUndoneNow(item, Action.UNASSIGNED, before)
+
+    def test_a_move(self):
+        self.run_import()
+        item = self.item("Raise the rate for Cleo")
+        ops.move_todo(item, todolist=self.item("Budget"), actor=self.ada)
+        before = timezone.now()
+        self.run_again()
+        item.refresh_from_db()
+        self.assertEqual(item.parent, self.item("Kitchen plan (internal)"))
+        self.assertUndoneNow(item, Action.MOVED, before)
+
+    def test_a_message(self):
+        self.run_import()
+        item = self.item("We have a camp")
+        from biwak.files import operations as file_ops
+
+        file_ops.update_message(item, actor=self.ada, title="We have no camp")
+        before = timezone.now()
+        self.run_again()
+        item.refresh_from_db()
+        self.assertEqual(item.title, "We have a camp")
+        self.assertUndoneNow(item, Action.EDITED, before)
+
+    def test_a_doc_in_its_creators_name(self):
+        """Not merged into the creator's own edit, which stays theirs"""
+        from biwak.files import operations as file_ops
+
+        self.run_import()
+        item = self.item("Public doc")
+        file_ops.update_doc(item, actor=self.ada, content="# Public doc\n\nMine")
+        before = timezone.now()
+        self.run_again()
+        self.assertNotIn("Mine", item.doc.__class__.objects.get(item=item).content)
+        self.assertUndoneNow(item, Action.EDITED, before, actor=self.ada)
+        own = Event.objects.filter(item=item, action=Action.EDITED, actor=self.ada)
+        self.assertEqual(
+            [e.data.get("imported") for e in own.order_by("created_at")],
+            [None, "basecamp"],
+        )
+
+    def test_basecamps_newer_change_at_its_time(self):
+        self.run_import()
+        item = self.item("Raise the rate for Cleo")
+        ops.update_todo(item, actor=self.ada, title="Lower the rate")
+        self.client_.data["/todolists/301/todos.json"][1] |= {
+            "updated_at": (timezone.now() + dt.timedelta(minutes=1)).isoformat()
+        }
+        self.run_import()
+        event = self.last_event(item)
+        self.assertEqual(event.action, Action.EDITED)
+        self.assertIsNone(event.actor)
+        self.assertGreater(event.created_at, timezone.now())
+
+
+class SubscribersLaterTest(ImportCase):
+    """Later runs only add Basecamp's subscribers: nobody is removed, and
+    who unsubscribed in Biwak isn't subscribed again (decided 2026-11-28
+    by the user, verification round 2)"""
+
+    def test_only_added(self):
+        from biwak.activity import operations as activity_ops
+
+        self.run_import()
+        item = self.item("We have a camp")
+        bob = User.objects.get(email="bob@example.org")
+        dan = person("Dan")
+        activity_ops.unsubscribe(bob, item)
+        activity_ops.subscribe(dan, item)
+        subscribed = set(Subscription.objects.filter(item=item).values_list("user"))
+        # Cleo unsubscribed in Basecamp, Eve subscribed
+        data = self.client_.data
+        data["/recordings/2001/subscription.json"]["subscribers"] = [
+            support.ADA,
+            support.BOB,
+            support.EVE,
+        ]
+        data["/projects/100/people.json"].append(support.EVE)
+        self.run_import(full=True)
+        eve = User.objects.get(email=support.EVE["email_address"])
+        self.assertEqual(
+            set(Subscription.objects.filter(item=item).values_list("user")),
+            subscribed | {(eve.pk,)},
+        )
+
+
 class CheckinsChangedTest(ImportCase):
     """Check-in questions and answers changed in Basecamp are updated, as
     Basecamp's changes (found 2026-11-28)"""
@@ -1268,6 +1387,7 @@ class TrashedTest(ImportCase):
     them."""
 
     LATER = "2026-03-01T08:00:00.000Z"
+    LATER2 = "2026-03-02T08:00:00.000Z"
 
     def trash_in_basecamp(self, listing, index, bc_type):
         rec = self.client_.data[listing].pop(index)
@@ -1318,6 +1438,90 @@ class TrashedTest(ImportCase):
         item.refresh_from_db()
         self.assertEqual(item.status, Status.ACTIVE)
 
+    def restore_in_basecamp(self, listing, rec, bc_type, **changes):
+        key = (
+            f"/projects/recordings.json?bucket={support.PROJECT}"
+            f"&status=trashed&type={bc_type}"
+        )
+        self.client_.data[key].remove(rec)
+        self.client_.data[listing].append(rec | {"status": "active"} | changes)
+
+    def test_restored_in_basecamp_is_restored_here(self):
+        """Also when Basecamp's restoring kept its time: now then, after
+        the trashing (decided 2026-11-28 by the user, verification round 2:
+        it stayed in the trash and was deleted for good)"""
+        self.run_import()
+        listing = "/todolists/301/todos.json"
+        original = self.client_.data[listing][1]["updated_at"]
+        rec = self.trash_in_basecamp(listing, 1, "Todo")
+        self.run_import()
+        item = self.item("Raise the rate for Cleo")
+        self.restore_in_basecamp(listing, rec, "Todo", updated_at=original)
+        before = timezone.now()
+        report = self.run_import()
+        item.refresh_from_db()
+        self.assertEqual(item.status, Status.ACTIVE)
+        event = Event.objects.get(item=item, action=Action.RESTORED)
+        self.assertEqual((event.actor, event.data["imported"]), (None, "basecamp"))
+        self.assertGreaterEqual(event.created_at, before)
+        self.assertIn(
+            "Restored in Basecamp, restored here:\n  to-do: Raise the rate for Cleo",
+            report.as_text(),
+        )
+        mapped = ImportedObject.objects.get(basecamp_type="Todo", basecamp_id=3013)
+        self.assertIsNone(mapped.trashed_at)
+        # Trashed in Basecamp again: followed again
+        self.trash_in_basecamp(listing, 1, "Todo")
+        self.run_import()
+        item.refresh_from_db()
+        self.assertEqual(item.status, Status.TRASHED)
+
+    def test_a_restored_list_brings_its_todos(self):
+        self.run_import()
+        listing = "/todosets/300/todolists.json"
+        rec = self.trash_in_basecamp(listing, 1, "Todolist")
+        self.run_import()
+        self.restore_in_basecamp(listing, rec, "Todolist", updated_at=self.LATER2)
+        self.run_import()
+        self.assertEqual(self.item("Kitchen plan").status, Status.ACTIVE)
+        self.assertEqual(self.item("Buy giraffe food").status, Status.ACTIVE)
+        event = Event.objects.get(
+            item=self.item("Kitchen plan"), action=Action.RESTORED
+        )
+        self.assertEqual(event.created_at, at("2026-03-02T08:00:00+00:00"))
+
+    def test_trashed_in_biwak_since_stays(self):
+        self.run_import()
+        listing = "/todolists/301/todos.json"
+        rec = self.trash_in_basecamp(listing, 1, "Todo")
+        self.run_import()
+        item = self.item("Raise the rate for Cleo")
+        ops.restore(item, actor=self.ada)
+        ops.trash(item, actor=self.ada)
+        self.restore_in_basecamp(listing, rec, "Todo", updated_at=self.LATER2)
+        self.run_import()
+        item.refresh_from_db()
+        self.assertEqual(item.status, Status.TRASHED)
+        mapped = ImportedObject.objects.get(basecamp_type="Todo", basecamp_id=3013)
+        self.assertIsNone(mapped.trashed_at)
+
+    def test_restored_into_a_list_trashed_in_biwak(self):
+        """It comes back with the list"""
+        self.run_import()
+        listing = "/todolists/301/todos.json"
+        rec = self.trash_in_basecamp(listing, 1, "Todo")
+        self.run_import()
+        plan = self.item("Kitchen plan (internal)")
+        ops.trash(plan, actor=self.ada)
+        self.restore_in_basecamp(listing, rec, "Todo", updated_at=self.LATER2)
+        self.run_import()
+        item = self.item("Raise the rate for Cleo")
+        self.assertEqual(item.status, Status.TRASHED)
+        plan.refresh_from_db()
+        ops.restore(plan, actor=self.ada)
+        item.refresh_from_db()
+        self.assertEqual(item.status, Status.ACTIVE)
+
     def test_a_dry_run_only_lists_them(self):
         self.run_import()
         self.trash_in_basecamp("/todolists/301/todos.json", 1, "Todo")
@@ -1360,6 +1564,65 @@ class TrashedTest(ImportCase):
         # Still after a project's mappings were read again
         self.run_import()
         self.assertEqual(Item.objects.count(), before)
+
+
+class NewInTrashedTest(ImportCase):
+    """New Basecamp children of a list or folder in Biwak's trash arrive
+    trashed, and come back or go with it (decided 2026-11-28 by the user,
+    verification round 2: they were created active inside it)"""
+
+    def setUp(self):
+        super().setUp()
+        self.run_import()
+
+    def assertWithIt(self, item, container):
+        item.refresh_from_db()
+        container.refresh_from_db()
+        self.assertEqual(
+            (item.status, item.trashed_at), (Status.TRASHED, container.trashed_at)
+        )
+
+    def test_a_todo_of_a_trashed_list(self):
+        plan = self.item("Kitchen plan")
+        ops.trash(plan, actor=self.ada)
+        todos = self.client_.data["/todolists/301/todos.json"]
+        todos.append(todos[0] | {"id": 3099, "title": "Wash the pots"})
+        self.run_import()
+        pots = self.item("Wash the pots")
+        self.assertWithIt(pots, plan)
+        ops.restore(plan, actor=self.ada)
+        pots.refresh_from_db()
+        self.assertEqual(pots.status, Status.ACTIVE)
+
+    def test_docs_files_and_folders_of_a_trashed_folder(self):
+        public = self.item("Public")
+        ops.trash(public, actor=self.ada)
+        data = self.client_.data
+        p410 = {"id": 410, "type": "Vault", "title": "Public"}
+        data["/vaults/410/documents.json"].append(
+            data["/vaults/410/documents.json"][0] | {"id": 4199, "title": "New doc"}
+        )
+        data["/vaults/410/uploads.json"].append(
+            data["/vaults/410/uploads.json"][0]
+            | {"id": 4198, "title": "new.png", "filename": "new.png"}
+        )
+        data["/vaults/410/vaults.json"].append(
+            data["/vaults/400/vaults.json"][0]
+            | {"id": 4197, "title": "Sub", "parent": p410}
+        )
+        data["/vaults/4197/vaults.json"] = []
+        data["/vaults/4197/uploads.json"] = []
+        data["/vaults/4197/documents.json"] = [
+            data["/vaults/410/documents.json"][0]
+            | {"id": 4196, "title": "Deep new doc"}
+        ]
+        self.run_import()
+        for title in ("New doc", "new.png", "Sub", "Deep new doc"):
+            with self.subTest(title):
+                self.assertWithIt(self.item(title), public)
+        self.assertEqual(list(ops.trashed_roots(Item.objects.all())), [public])
+        ops.purge_trash(now=timezone.now() + dt.timedelta(days=31))
+        self.assertFalse(Item.objects.filter(title="Deep new doc").exists())
 
 
 class MovesTest(ImportCase):
@@ -1468,6 +1731,106 @@ class MovesTest(ImportCase):
         self.run_import()
         food.refresh_from_db()
         self.assertEqual(food.parent, self.item("Kitchen plan"))
+
+
+class MovedOrLockedInBiwakTest(ImportCase):
+    """Basecamp wins also over what was moved to another project or made
+    read-only in Biwak: the import follows the item and writes on it,
+    without crashing or skipping (decided 2026-11-28 by the user,
+    verification round 2). Moves across projects aren't made by the import:
+    the item stays in its Biwak project."""
+
+    LATER = "2026-03-01T08:00:00.000Z"
+
+    def setUp(self):
+        super().setUp()
+        self.run_import()
+        self.camp = Project.objects.get(name="Camp kitchen")
+        self.other = project_ops.create_project(name="Zoo", actor=self.ada)
+
+    def test_a_todo_moved_to_another_project_and_changed_in_basecamp(self):
+        food = self.item("Buy giraffe food")
+        target = ops.create_list(project=self.other, title="Zoo list", creator=self.ada)
+        ops.move_todos_to([food], todolist=target, actor=self.ada)
+        rec = self.client_.data["/todolists/301/todos.json"][0]
+        rec |= {"updated_at": self.LATER, "title": "Buy zebra food"}
+        self.run_import()
+        food.refresh_from_db()
+        self.assertEqual((food.title, food.parent), ("Buy zebra food", target))
+        self.assertEqual(food.project, self.other)
+        # Moved in Basecamp too: it stays all the same
+        self.client_.data["/todolists/302/todos.json"].append(
+            self.client_.data["/todolists/301/todos.json"].pop(0)
+            | {"updated_at": "2026-03-02T08:00:00.000Z"}
+        )
+        self.run_import()
+        food.refresh_from_db()
+        self.assertEqual(food.parent, target)
+        self.assertEqual(visibility.check(), [])
+
+    def test_new_todos_of_a_list_moved_to_another_project(self):
+        plan = self.item("Kitchen plan")
+        ops.move_to_project(plan, project=self.other, actor=self.ada)
+        todos = self.client_.data["/todolists/301/todos.json"]
+        todos.append(todos[0] | {"id": 3099, "title": "Wash the pots"})
+        self.run_import()
+        self.assertEqual(self.item("Wash the pots").project, self.other)
+        self.assertEqual(visibility.check(), [])
+
+    def test_new_children_of_a_folder_moved_to_another_project(self):
+        public = self.item("Public")
+        ops.move_to_project(public, project=self.other, actor=self.ada)
+        data = self.client_.data
+        p410 = {"id": 410, "type": "Vault", "title": "Public"}
+        data["/vaults/410/documents.json"].append(
+            data["/vaults/410/documents.json"][0] | {"id": 4199, "title": "New doc"}
+        )
+        data["/vaults/410/uploads.json"].append(
+            data["/vaults/410/uploads.json"][0]
+            | {"id": 4198, "title": "new.png", "filename": "new.png"}
+        )
+        data["/vaults/410/vaults.json"].append(
+            data["/vaults/400/vaults.json"][0]
+            | {"id": 4197, "title": "Sub", "parent": p410}
+        )
+        for path in ("vaults", "documents", "uploads"):
+            data[f"/vaults/4197/{path}.json"] = []
+        self.run_import()
+        for title in ("New doc", "new.png", "Sub"):
+            with self.subTest(title):
+                item = self.item(title)
+                self.assertEqual((item.project, item.parent), (self.other, public))
+        self.assertEqual(visibility.check(), [])
+
+    def test_a_doc_of_a_folder_moved_away_moved_in_basecamp(self):
+        """Into a folder of the run's project: it stays in its project"""
+        public = self.item("Public")
+        ops.move_to_project(public, project=self.other, actor=self.ada)
+        data = self.client_.data
+        data["/vaults/420/documents.json"].append(
+            data["/vaults/410/documents.json"].pop(0)
+            | {"updated_at": self.LATER, "visible_to_clients": False}
+        )
+        self.run_import()
+        doc = self.item("Public doc")
+        self.assertEqual((doc.project, doc.parent), (self.other, public))
+
+    def test_a_read_only_doc_changed_in_basecamp(self):
+        from biwak.files import operations as file_ops
+
+        doc = self.item("Public doc")
+        file_ops.set_read_only(doc, read_only=True, actor=self.ada)
+        self.client_.data["/vaults/410/documents.json"][0] |= {
+            "updated_at": self.LATER,
+            "content": "<div>New text</div>",
+        }
+        self.run_import()
+        doc.refresh_from_db()
+        self.assertIn("New text", doc.doc.content)
+        self.assertTrue(doc.doc.read_only)
+        self.run_import(full=True)
+        doc.refresh_from_db()
+        self.assertTrue(doc.doc.read_only)
 
 
 class NewAttachmentsTest(ImportCase):

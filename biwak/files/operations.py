@@ -18,6 +18,7 @@ from biwak.activity import mentions
 from biwak.activity.models import Action
 from biwak.activity.notify import told_by_default
 from biwak.activity.operations import (
+    is_importing,
     read_by_acting,
     record,
     share,
@@ -328,9 +329,11 @@ def update_doc(
     someone else, or when ``new_version`` asks for one. Raises
     ``DocReadOnly`` for read-only docs, and ``DocConflict`` when
     ``base_version`` (the newest version when the text was read) isn't the
-    newest anymore and somebody else made or typed in a newer one."""
+    newest anymore and somebody else made or typed in a newer one. The
+    Basecamp import writes on read-only docs too (``is_importing()``,
+    decided 2026-11-28: Basecamp wins); the doc stays read-only."""
     doc = _locked(item)
-    if doc.read_only:
+    if doc.read_only and not is_importing():
         raise DocReadOnly
     if base_version is not None:
         # Also a version of the actor's with somebody else's typing merged

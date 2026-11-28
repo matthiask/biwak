@@ -195,6 +195,9 @@ class Report:
         self.archived_projects = []  # archived in Basecamp after the import
         # Trashed in Basecamp since an earlier run: trashed (dry: to trash)
         self.trashed = []
+        # Restored in Basecamp after an earlier run trashed them: restored
+        # (dry: to restore)
+        self.restored = []
         # Internal items inside containers visible to clients, which go
         # into internal containers of their own
         self.internal = []
@@ -273,6 +276,12 @@ class Report:
                 if self.dry_run
                 else "Trashed in Basecamp, trashed here:",
                 self.trashed,
+            ),
+            (
+                "Restored in Basecamp, to restore here:"
+                if self.dry_run
+                else "Restored in Basecamp, restored here:",
+                self.restored,
             ),
             ("Archived in Basecamp, skipped:", self.archived),
             (
@@ -560,6 +569,10 @@ class Importer(Resolver):
             self._count(bc_type, "deleted")
             self._gone.add((bc_type, rec["id"]))
             return None
+        if found is not None and mapped.trashed_at is not None:
+            # Before the check for changes: restoring may keep Basecamp's
+            # ``updated_at``
+            self._restored(bc_type, mapped, found, rec)
         if found is not None and self._unchanged(mapped, rec):
             self._count(bc_type, "unchanged")
             self._skipped.add((bc_type, rec["id"]))
@@ -570,6 +583,7 @@ class Importer(Resolver):
         with transaction.atomic():
             if found is None:
                 found = create()
+                self._in_trash(found)
                 self._remember(bc_type, rec["id"], found)
                 self._created.add((bc_type, rec["id"]))
             elif update is not None:
@@ -577,6 +591,21 @@ class Importer(Resolver):
             if not follow:
                 self._settle(bc_type, rec)
         return found
+
+    def _in_trash(self, obj):
+        """Something new inside a list or folder in Biwak's trash is in the
+        trash too (the operations don't refuse it while importing), with the
+        container's ``trashed_at``: it comes back with it and goes with it
+        (decided 2026-11-28 by the user, verification round 2: it was
+        created active inside it)"""
+        if not isinstance(obj, Item) or obj.parent_id is None:
+            return
+        parent = Item.objects.get(pk=obj.parent_id)
+        if parent.status == Status.TRASHED:
+            obj.status, obj.trashed_at = Status.TRASHED, parent.trashed_at
+            Item.objects.filter(pk=obj.pk).update(
+                status=obj.status, trashed_at=obj.trashed_at
+            )
 
     def _unchanged(self, mapped, rec):
         """Whether the recording is as when it was last read completely"""
@@ -628,7 +657,11 @@ class Importer(Resolver):
         elif comments:
             complete = self._comments(rec, item)
         if subscriptions and item is not None:
-            self._subscriptions(rec, item)
+            mapped = self._mappings.get((bc_type, rec["id"]))
+            # Never read completely: new, or a run stopped before its
+            # subscribers (rows from before the state was stored too)
+            new = mapped is None or mapped.basecamp_updated_at is None
+            self._subscriptions(rec, item, new=new)
         done = item is not None and complete
         if done and settle:
             self._settle(bc_type, rec)
@@ -1234,7 +1267,7 @@ class Importer(Resolver):
             return template
 
         def update(template):
-            with self._from_basecamp(rec):
+            with self._changing(rec, template, [Action.EDITED_PROJECT]):
                 project_ops.update_project(
                     template,
                     actor=None,
@@ -1282,6 +1315,42 @@ class Importer(Resolver):
                     mapped.trashed_at = timezone.now()
                     mapped.save(update_fields=["trashed_at"])
 
+    def _restored(self, bc_type, mapped, item, rec):
+        """Restored in Basecamp after the import trashed it (decided
+        2026-11-28 by the user, verification round 2: it stayed in the
+        trash, was deleted after 30 days and never imported again):
+        restored here, as Basecamp's change, unless somebody trashed it in
+        Biwak after the import did. Inside a container trashed in Biwak it
+        stays in the trash and comes back with the container. Either way
+        the mapping forgets the trashing, so trashing it in Basecamp again
+        is followed."""
+        last = (
+            Event.objects
+            .filter(item=item, action=Action.TRASHED)
+            .order_by("-created_at", "-pk")
+            .first()
+        )
+        restore = (
+            item.status == Status.TRASHED
+            and last is not None
+            and last.data.get("imported") == "basecamp"
+        )
+        if restore:
+            self.report.restored.append(
+                f"{TRASHED.get(bc_type, bc_type)}: {item.title}"
+            )
+        if self.dry:
+            return
+        with transaction.atomic():
+            parent = item.parent
+            if restore and parent is not None and parent.status == Status.TRASHED:
+                Item.objects.filter(pk=item.pk).update(trashed_at=parent.trashed_at)
+            elif restore:
+                with self._changing(rec, item, [Action.TRASHED]):
+                    ops.restore(item, actor=None)
+            mapped.trashed_at = None
+            mapped.save(update_fields=["trashed_at"])
+
     def _archived_recordings(self, project_id):
         """Archived messages, docs, files and questions aren't imported
         (specs/archiving.md); the report lists the messages, docs and files,
@@ -1316,7 +1385,7 @@ class Importer(Resolver):
             return project
 
         def update(project):
-            with self._from_basecamp(rec):
+            with self._changing(rec, project, [Action.EDITED_PROJECT]):
                 project_ops.update_project(
                     project,
                     actor=None,
@@ -1453,6 +1522,12 @@ class Importer(Resolver):
         self._moved(label, rec, internal.container, "folder")
         return internal(), False
 
+    def _project_of(self, parent, project):
+        """Where something new in ``parent`` goes: the folder may have moved
+        to another project in Biwak (decided 2026-11-28: the import follows
+        it)"""
+        return parent.project if parent is not None else project
+
     def _parent_gone(self, parent, nested):
         """Whether the folder something goes into was deleted in Biwak (a
         dry run has none for what it would create)"""
@@ -1519,7 +1594,7 @@ class Importer(Resolver):
             ops.update_group(twin, title=rec["title"], **fields)
             return
         title = f"{rec['title']} (internal)"
-        with self._from_basecamp(rec):
+        with self._changing(rec, twin, [Action.EDITED]):
             if twin.kind == Kind.FOLDER:
                 file_ops.update_folder(twin, actor=None, title=title)
             else:
@@ -1555,25 +1630,38 @@ class Importer(Resolver):
         (decided 2026-11-28)."""
         return importing(at=parse_time(rec.get("updated_at")), noted="basecamp")
 
+    def _changing(self, rec, target, actions, *, when=None):
+        """Basecamp's change of ``target`` (an item, or a project or
+        template), which may undo a change made in Biwak: when the
+        target's last event of ``actions`` is newer than Basecamp's change
+        (``when``, by default its ``updated_at``), it happens now, without
+        a person, noted as the import's (decided 2026-11-27 for completing,
+        2026-11-28 by the user for every field: at Basecamp's time it would
+        sort before what it undoes); otherwise ``_from_basecamp()``"""
+        if when is None:
+            when = parse_time(rec.get("updated_at"))
+        if self._undoes_biwak(target, actions, when):
+            return self._now()
+        return self._from_basecamp(rec)
+
+    def _now(self):
+        """The import's own change, now"""
+        return importing(at=timezone.now(), noted="basecamp")
+
     def _top_visibility(self, item, visible, rec):
         """What the operations created is visible as the creator is a
-        client (messages); the importer sets what Basecamp had"""
+        client (messages); the importer sets what Basecamp had. Undoing a
+        switch in Biwak (``--full``: switching doesn't change
+        ``updated_at``) happens now (``_changing()``)."""
         item.refresh_from_db()
         if item.has_switch and item.visible_to_clients != visible:
-            # Undoing a switch in Biwak (``--full``: switching doesn't
-            # change ``updated_at``) happens now, as for completions
-            when = parse_time(rec.get("updated_at"))
-            if self._undoes_biwak(item, [Action.VISIBILITY_CHANGED], when):
-                changing = importing(at=timezone.now(), noted="basecamp")
-            else:
-                changing = self._from_basecamp(rec)
-            with changing:
+            with self._changing(rec, item, [Action.VISIBILITY_CHANGED]):
                 ops.set_visibility(item, visible=visible, actor=None)
 
     def _status(self, item, rec):
         """Lists stay archived (to-dos are completed, not archived)"""
         archived = rec.get("status") == "archived"
-        with self._from_basecamp(rec):
+        with self._changing(rec, item, [Action.ARCHIVED, Action.UNARCHIVED]):
             if archived and item.status == Status.ACTIVE:
                 ops.archive(item, actor=None)
             elif not archived and item.status == Status.ARCHIVED:
@@ -1636,8 +1724,12 @@ class Importer(Resolver):
             self._upsert(bc_type, comment, create=create)
         return complete
 
-    def _subscriptions(self, rec, item):
-        """Subscribers as in Basecamp, who can see the item"""
+    def _subscriptions(self, rec, item, *, new):
+        """Subscribers as in Basecamp, who can see the item, until the
+        recording was read completely once. Later runs (not ``new``) only
+        add them: nobody is removed, and who unsubscribed in Biwak isn't
+        subscribed again (decided 2026-11-28 by the user,
+        verification round 2: Biwak's subscriptions were replaced)."""
         if self.dry or not rec.get("subscription_url"):
             return
         try:
@@ -1650,9 +1742,10 @@ class Importer(Resolver):
             for u in users
             if u and (not u.is_client or Item.objects.get(pk=item.pk).is_client_visible)
         ]
-        Subscription.objects.filter(item=item).exclude(user__in=users).delete()
+        if new:
+            Subscription.objects.filter(item=item).exclude(user__in=users).delete()
         for user in users:
-            subscribe(user, item, added_by=self.actor)
+            subscribe(user, item, added_by=self.actor, explicit=new)
 
     def _sync_assignees(self, item, people, actor):
         wanted = [u for u in (self._user(p) for p in people) if u]
@@ -1708,7 +1801,7 @@ class Importer(Resolver):
                 author=item.creator,
                 item=item,
             )
-            with self._from_basecamp(rec):
+            with self._changing(rec, item, [Action.EDITED]):
                 ops.update_list(item, actor=None, title=rec["title"], description=text)
             self._link(item, text, item.creator)
             self._rename_twin("Todolist", rec)
@@ -1726,7 +1819,7 @@ class Importer(Resolver):
     def _list_content(self, rec, item, visible, project):
         """Its to-dos and the groups with theirs"""
         self._container, self._container_is_board = rec, False
-        self._container_project = project
+        self._container_project = item.project if item is not None else project
         self._todos(rec["id"], item, None, visible, project)
         try:
             groups = list(self.client.paginate(f"/todolists/{rec['id']}/groups.json"))
@@ -1781,6 +1874,10 @@ class Importer(Resolver):
         if item is None and not self.dry:
             # Its list was deleted in Biwak
             return
+        if item is not None:
+            # Where the list is: it may have moved to another project in
+            # Biwak (decided 2026-11-28: the import follows it)
+            project = item.project
         title = rec["title"]
 
         def notes(todo=None):
@@ -1826,7 +1923,7 @@ class Importer(Resolver):
 
         def update(todo):
             text = notes(todo)
-            with self._from_basecamp(rec):
+            with self._changing(rec, todo, [Action.EDITED]):
                 ops.update_todo(
                     todo, actor=None, title=title, notes=text, **dates(), **repeat
                 )
@@ -1846,7 +1943,7 @@ class Importer(Resolver):
                     self._sync_assignees(todo, rec.get("assignees", []), todo.creator)
             else:
                 self._move_todo(todo, item, group, rec)
-                with self._from_basecamp(rec):
+                with self._changing(rec, todo, [Action.ASSIGNED, Action.UNASSIGNED]):
                     self._sync_assignees(todo, rec.get("assignees", []), None)
             self._completion(todo, rec, new=bool(created))
             self._stamp(todo, rec)
@@ -1854,20 +1951,29 @@ class Importer(Resolver):
 
     def _move_todo(self, todo, todolist, group, rec):
         """Moved in Basecamp to another list, group or card table column
-        (decided 2026-11-28), with the new place's visibility"""
+        (decided 2026-11-28), with the new place's visibility. One moved to
+        another project in Biwak stays there (decided 2026-11-28, round 2:
+        the import follows the item; moving across projects adds members
+        and drops people, which a person decides)."""
         todo.refresh_from_db()
+        if todo.project_id != todolist.project_id:
+            return
         group_id = Todo.objects.get(item=todo).group_id
         if (todo.parent_id, group_id) != (todolist.pk, group.pk if group else None):
-            with self._from_basecamp(rec):
+            with self._changing(rec, todo, [Action.MOVED]):
                 ops.move_todo(todo, todolist=todolist, group=group, actor=None)
 
-    def _move_item(self, bc_type, item, parent, rec):
+    def _move_item(self, bc_type, item, parent, rec, project):
         """A folder, doc or file moved in Basecamp to another folder (decided
-        2026-11-28), with the new place's visibility"""
+        2026-11-28), with the new place's visibility; ``project``: where the
+        new place is. One in another project in Biwak (moved there, or its
+        folder) stays there, as to-dos do (``_move_todo()``)."""
+        if item.project_id != project.pk:
+            return
         if (bc_type, rec["id"]) not in self._created and item.parent_id != (
             parent.pk if parent else None
         ):
-            with self._from_basecamp(rec):
+            with self._changing(rec, item, [Action.MOVED]):
                 ops.move_item(item, parent=parent, actor=None)
 
     def _repeat(self, rec, title):
@@ -1915,7 +2021,7 @@ class Importer(Resolver):
         )
         if self.dry:
             return
-        with self._from_basecamp(rec):
+        with self._changing(rec, item, [Action.EDITED]):
             ops.update_todo(item, actor=None, **repeat)
 
     def _completion(self, todo, rec, *, new=False):
@@ -1931,7 +2037,7 @@ class Importer(Resolver):
                 rec["updated_at"]
             )
             if not new and self._undoes_biwak(todo, [Action.REOPENED], when):
-                with importing(at=timezone.now(), noted="basecamp"):
+                with self._now():
                     ops.complete(todo, actor=None)
                 return
             if archived and not rec.get("completed"):
@@ -1948,25 +2054,19 @@ class Importer(Resolver):
             Todo.objects.filter(pk=todo.pk).update(completed_at=when)
         elif not (rec.get("completed") or archived) and done:
             # Basecamp doesn't say when it was reopened
-            when = parse_time(rec.get("updated_at"))
-            if self._undoes_biwak(
-                todo, [Action.COMPLETED, Action.MARKED_OBSOLETE], when
-            ):
-                with importing(at=timezone.now(), noted="basecamp"):
-                    ops.reopen(todo, actor=None)
-                return
-            with self._from_basecamp(rec):
+            with self._changing(rec, todo, [Action.COMPLETED, Action.MARKED_OBSOLETE]):
                 ops.reopen(todo, actor=None)
 
-    def _undoes_biwak(self, todo, actions, when):
-        """Whether the to-do's last ``actions`` event (reopening, or
-        completing) is newer than Basecamp's change: then Basecamp's state
-        undoes what was done in Biwak, which happens now, by Biwak, noted
-        as the Basecamp import (decided 2026-11-27); at Basecamp's time it
-        would sort before what it undoes"""
-        last = Event.objects.filter(item=todo, action__in=actions).aggregate(
-            last=Max("created_at")
-        )["last"]
+    def _undoes_biwak(self, target, actions, when):
+        """Whether the last ``actions`` event of the item (or of the project
+        or template itself) is newer than Basecamp's change: then Basecamp's
+        state undoes what was done in Biwak (``_changing()``)"""
+        events = Event.objects.filter(action__in=actions)
+        if isinstance(target, Item):
+            events = events.filter(item=target)
+        else:
+            events = events.filter(project=target, item=None)
+        last = events.aggregate(last=Max("created_at"))["last"]
         return last is not None and (when is None or last > when)
 
     # Card tables -----------------------------------------------------------------------
@@ -1991,7 +2091,7 @@ class Importer(Resolver):
             return item
 
         def update(item):
-            with self._from_basecamp(rec):
+            with self._changing(rec, item, [Action.EDITED]):
                 ops.update_list(item, actor=None, title=rec["title"])
             # Its twin is a list too
             self._rename_twin("Todolist", rec)
@@ -2005,7 +2105,7 @@ class Importer(Resolver):
         if ("Kanban::Board", rec["id"]) in self._gone:
             return
         self._container, self._container_is_board = rec, True
-        self._container_project = project
+        self._container_project = item.project if item is not None else project
         self._preload(COLUMN, rec.get("lists", []))
         for column in rec.get("lists", []):
             self._group(column, item, visible, project, rec_type=COLUMN, cards=True)
@@ -2081,7 +2181,7 @@ class Importer(Resolver):
 
         def update(item):
             text = content(item)
-            with self._from_basecamp(rec):
+            with self._changing(rec, item, [Action.EDITED]):
                 file_ops.update_message(
                     item,
                     actor=None,
@@ -2157,7 +2257,7 @@ class Importer(Resolver):
 
         def update(item):
             text = content(item.creator, item)
-            with self._from_basecamp(rec):
+            with self._changing(rec, item, [Action.EDITED]):
                 file_ops.update_message(
                     item,
                     actor=None,
@@ -2208,6 +2308,7 @@ class Importer(Resolver):
         )
         if self._parent_gone(parent, nested):
             return
+        project = self._project_of(parent, project)
         creator = self._user(rec.get("creator"))
         if not nested and visible:
             internal = self._internal_folder(rec, project, creator)
@@ -2225,14 +2326,14 @@ class Importer(Resolver):
         def update(item):
             # Renamed in Basecamp (found 2026-11-28: neither it nor its
             # internal twin followed)
-            with self._from_basecamp(rec):
+            with self._changing(rec, item, [Action.EDITED]):
                 file_ops.update_folder(item, actor=None, title=rec["title"])
             if not nested:
                 self._rename_twin("Vault", rec)
 
         item = self._upsert("Vault", rec, create=create, update=update, follow=True)
         if item is not None and self._touch("Vault", rec):
-            self._move_item("Vault", item, parent, rec)
+            self._move_item("Vault", item, parent, rec, project)
             self._top_visibility(item, visible, rec)
             self._stamp(item, rec)
         self._follow("Vault", rec, item, comments=False)
@@ -2255,6 +2356,7 @@ class Importer(Resolver):
         )
         if self._parent_gone(parent, nested):
             return
+        project = self._project_of(parent, project)
         creator = self._user(rec.get("creator"))
 
         def content(item=None):
@@ -2279,8 +2381,15 @@ class Importer(Resolver):
 
         def update(item):
             # In the creator's name: a doc's versions need an author, its
-            # edits are credited to who wrote them (collab.live.merge())
-            with importing(at=parse_time(rec.get("updated_at"))):
+            # edits are credited to who wrote them (collab.live.merge());
+            # undoing an edit made in Biwak since, now (``_changing()``)
+            if self._undoes_biwak(
+                item, [Action.EDITED], parse_time(rec.get("updated_at"))
+            ):
+                changing = self._now()
+            else:
+                changing = importing(at=parse_time(rec.get("updated_at")))
+            with changing:
                 file_ops.update_doc(
                     item,
                     actor=item.creator,
@@ -2289,7 +2398,7 @@ class Importer(Resolver):
 
         item = self._upsert("Document", rec, create=create, update=update, follow=True)
         if item is not None and self._touch("Document", rec):
-            self._move_item("Document", item, parent, rec)
+            self._move_item("Document", item, parent, rec, project)
             self._top_visibility(item, visible, rec)
             self._stamp(item, rec)
         self._follow("Document", rec, item)
@@ -2307,6 +2416,7 @@ class Importer(Resolver):
         )
         if self._parent_gone(parent, nested):
             return
+        project = self._project_of(parent, project)
         creator = self._user(rec.get("creator"))
 
         def description(item=None):
@@ -2340,7 +2450,7 @@ class Importer(Resolver):
 
         def update(item):
             text = description(item)
-            with self._from_basecamp(rec):
+            with self._changing(rec, item, [Action.EDITED]):
                 file_ops.update_upload(item, actor=None, description=text)
             self._link(item, text, creator)
 
@@ -2351,7 +2461,7 @@ class Importer(Resolver):
         except _Skip:
             return
         if item is not None and self._touch("Upload", rec):
-            self._move_item("Upload", item, parent, rec)
+            self._move_item("Upload", item, parent, rec, project)
             self._top_visibility(item, visible, rec)
             self._stamp(item, rec)
         self._follow("Upload", rec, item)
@@ -2391,7 +2501,7 @@ class Importer(Resolver):
             return item
 
         def update(item):
-            with self._from_basecamp(rec):
+            with self._changing(rec, item, [Action.EDITED]):
                 checkin_ops.update_question(
                     item,
                     actor=None,
@@ -2499,7 +2609,7 @@ class Importer(Resolver):
                 author=item.creator,
                 item=item,
             )
-            with self._from_basecamp(rec):
+            with self._changing(rec, item, [Action.EDITED]):
                 checkin_ops.update_answer(
                     Answer.objects.get(item=item), text, actor=None
                 )
