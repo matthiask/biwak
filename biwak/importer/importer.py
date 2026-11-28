@@ -22,7 +22,7 @@ from django.conf import settings
 from django.contrib.contenttypes.models import ContentType
 from django.core.files.base import ContentFile
 from django.db import DatabaseError, transaction
-from django.db.models import Max
+from django.db.models import Max, Q
 from django.utils import timezone, translation
 
 from biwak import schedules
@@ -2047,9 +2047,11 @@ class Importer(Resolver):
             return
         group_id = Todo.objects.get(item=todo).group_id
         if (todo.parent_id, group_id) != (todolist.pk, group.pk if group else None):
+            was_in = self._trashed_at(todo.parent_id)
             with self._changing(rec, todo, [Action.MOVED]):
                 ops.move_todo(todo, todolist=todolist, group=group, actor=None)
             todo.refresh_from_db()
+            self._out_of_trash(todo, was_in, rec)
             self._in_trash(todo)
 
     def _move_item(self, bc_type, item, parent, rec, project):
@@ -2062,9 +2064,49 @@ class Importer(Resolver):
         if (bc_type, rec["id"]) not in self._created and item.parent_id != (
             parent.pk if parent else None
         ):
+            was_in = self._trashed_at(item.parent_id)
             with self._changing(rec, item, [Action.MOVED]):
                 ops.move_item(item, parent=parent, actor=None)
+            item.refresh_from_db()
+            self._out_of_trash(item, was_in, rec)
             self._in_trash(item)
+
+    def _trashed_at(self, pk):
+        """The ``trashed_at`` of a container (``None`` for none)"""
+        if pk is None:
+            return None
+        return Item.objects.filter(pk=pk).values_list("trashed_at", flat=True).first()
+
+    def _out_of_trash(self, item, was_in, rec):
+        """Moved in Basecamp out of a list or folder in Biwak's trash
+        (``was_in``: its ``trashed_at``), with which it was trashed: into
+        an active one it is restored, as Basecamp's later change, by
+        nobody (decided 2026-11-28 by the user, verification round 3: it
+        stayed in the trash and was purged with the old container); into
+        another one in the trash it takes that one's ``trashed_at``, as new
+        ones do (``_in_trash()``), so it comes back with it.
+        One trashed on its own (a ``trashed_at`` of its own) stays as it
+        was."""
+        if item.status != Status.TRASHED or was_in is None:
+            return
+        if item.trashed_at != was_in:
+            return
+        parent = item.parent
+        if parent is not None and parent.status == Status.TRASHED:
+            Item.objects.filter(
+                Q(pk=item.pk)
+                | Q(
+                    pk__in=list(
+                        Item.objects.descendants(item).values_list("pk", flat=True)
+                    )
+                ),
+                trashed_at=was_in,
+            ).update(trashed_at=parent.trashed_at)
+            item.trashed_at = parent.trashed_at
+            return
+        with self._changing(rec, item, [Action.TRASHED]):
+            ops.restore(item, actor=None)
+        item.refresh_from_db()
 
     def _repeat(self, rec, title):
         """Basecamp's schedule (``repetition_schedule``), which only the

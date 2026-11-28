@@ -1850,6 +1850,79 @@ class MovedIntoTrashedTest(ImportCase):
         self.assertWithIt(self.item("Public doc"), private)
 
 
+class MovedOutOfTrashedTest(ImportCase):
+    """Moved in Basecamp out of a list or folder in Biwak's trash into an
+    active one: Basecamp's later change wins, it is restored there, by
+    nobody, unless somebody trashed it on its own in Biwak (decided
+    2026-11-28 by the user, verification round 3: it stayed in the trash
+    with the old container's ``trashed_at`` and was purged)"""
+
+    LATER = "2026-03-01T08:00:00.000Z"
+
+    def setUp(self):
+        super().setUp()
+        self.run_import()
+
+    def move_todo(self):
+        data = self.client_.data
+        rec = data["/todolists/301/todos.json"].pop(0)
+        data["/todolists/302/todos.json"].append(rec | {"updated_at": self.LATER})
+
+    def test_a_todo_out_of_a_trashed_list(self):
+        plan = self.item("Kitchen plan")
+        ops.trash(plan, actor=self.ada)
+        self.move_todo()
+        self.run_import()
+        food = self.item("Buy giraffe food")
+        self.assertEqual(food.parent, self.item("Budget"))
+        self.assertEqual((food.status, food.trashed_at), (Status.ACTIVE, None))
+        event = Event.objects.filter(item=food, action=Action.RESTORED).get()
+        self.assertEqual((event.actor, event.data["imported"]), (None, "basecamp"))
+        self.assertEqual(visibility.check(), [])
+        # The list's other to-dos stay in the trash with it
+        plan.refresh_from_db()
+        self.assertEqual(self.item("Peel potatoes").trashed_at, plan.trashed_at)
+
+    def test_not_one_trashed_on_its_own(self):
+        food = self.item("Buy giraffe food")
+        ops.trash(food, actor=self.ada)
+        food.refresh_from_db()
+        own = food.trashed_at
+        ops.trash(self.item("Kitchen plan"), actor=self.ada)
+        self.move_todo()
+        self.run_import()
+        food.refresh_from_db()
+        self.assertEqual(food.parent, self.item("Budget"))
+        self.assertEqual((food.status, food.trashed_at), (Status.TRASHED, own))
+
+    def test_into_another_trashed_list(self):
+        ops.trash(self.item("Kitchen plan"), actor=self.ada)
+        budget = self.item("Budget")
+        ops.trash(budget, actor=self.ada)
+        self.move_todo()
+        self.run_import()
+        food = self.item("Buy giraffe food")
+        budget.refresh_from_db()
+        self.assertEqual(
+            (food.status, food.trashed_at), (Status.TRASHED, budget.trashed_at)
+        )
+        ops.restore(budget, actor=self.ada)
+        self.assertEqual(self.item("Buy giraffe food").status, Status.ACTIVE)
+
+    def test_a_doc_out_of_a_trashed_folder(self):
+        ops.trash(self.item("Public"), actor=self.ada)
+        data = self.client_.data
+        rec = data["/vaults/410/documents.json"].pop(0)
+        data["/vaults/420/documents.json"].append(
+            rec | {"updated_at": self.LATER, "visible_to_clients": False}
+        )
+        self.run_import()
+        doc = self.item("Public doc")
+        self.assertEqual(doc.parent, self.item("Private"))
+        self.assertEqual((doc.status, doc.trashed_at), (Status.ACTIVE, None))
+        self.assertEqual(visibility.check(), [])
+
+
 class MovedOrLockedInBiwakTest(ImportCase):
     """Basecamp wins also over what was moved to another project or made
     read-only in Biwak: the import follows the item and writes on it,
