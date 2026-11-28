@@ -1,7 +1,18 @@
-"""Signing out ends pushes on that browser (specs/web-push.md)"""
+"""Signing in names the person for the audit log; signing out ends pushes
+on that browser (specs/web-push.md)"""
 
-from django.contrib.auth.signals import user_logged_out
+from django.contrib.auth.signals import user_logged_in, user_logged_out
 from django.dispatch import receiver
+
+
+@receiver(user_logged_in)
+def logged_in(sender, request, user, **kwargs):
+    """The request was anonymous so far (``user_middleware``): what follows
+    signing in is the person's change (specs/auditing.md, found 2026-11-28,
+    verification)"""
+    from biwak.accounts.middleware import set_user_name
+
+    set_user_name(user)
 
 
 @receiver(user_logged_out)

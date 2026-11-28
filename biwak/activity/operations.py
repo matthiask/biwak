@@ -183,7 +183,20 @@ def record(*, actor, action, project, item=None, internal=False, **data):
             notifications__sent_at__isnull=False
         )
         if group_move:
-            events = events.filter(data__has_key="group")
+            # Only into the actor's newest move of the item, and only when
+            # that one is a column move: never across a move to another
+            # list (found 2026-11-28, verification)
+            latest = (
+                Event.objects
+                .filter(item=item, actor=actor, action=action, created_at__lte=now)
+                .order_by("-created_at", "-pk")
+                .values_list("pk", "data")
+                .first()
+            )
+            if latest is None or "group" not in latest[1]:
+                events = events.none()
+            else:
+                events = events.filter(pk=latest[0])
         event = events.order_by("-created_at", "-pk").first()
         if event is not None and not _mergeable(event.data, data):
             event = None

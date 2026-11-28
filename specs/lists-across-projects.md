@@ -121,7 +121,8 @@ Templates copy lists the same way (`templates.md`).
   assignees kept are subscribed to their to-dos (assigned means
   subscribed) without being told; mentions in notes stay text and tell
   nobody; the list's view (list or board), the groups' order and the
-  repeat count come along. "Move by" moves "repeats until" too,
+  repeat count come along. "Move by" moves "repeats until" too, also without a due date (as
+  "Due date…" does since 2026-11-28),
   "Remove" keeps it. Lists in the trash don't count for the "(copy)"
   clash, archived ones do; the suffix is in the copier's language.
 - **Who** (decided 2026-11-22): "Copy…" is staff only (like creating

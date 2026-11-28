@@ -160,6 +160,13 @@ Traps the tests cover (`schedule.py`):
 - **A first date that doesn't match the rule:** the first date the rule
   gives on or after it; "every two weeks" counts its phase from the
   first date's week (fine as it is, 2026-11-20).
+- **A first date at most a year in the past** when it's set or changed
+  (decided 2026-11-28 by the user, verification: a typo in the year
+  would count the rule from long ago): `check_starts_on()` in
+  `create_question()` and `update_question()`, so the form, the API and
+  the CLI say "The first date can be at most a year in the past."; an
+  existing question keeps its date when edited, the importer brings
+  Basecamp's. To-dos' due dates have no bound.
 - **People** added are asked from the next occurrence; removing keeps
   their answers. **Changing them is an edit** (decided 2026-11-28 by the
   user, verification round 3: it recorded no event): `set_people()`

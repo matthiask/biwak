@@ -2348,6 +2348,10 @@ msgid "Answering restores your answer from the trash and shows clients what they
 msgstr "Antworten stellt deine Antwort aus dem Papierkorb wieder her und zeigt Kund:innen, was sie nicht sahen."
 
 #: biwak/checkins/operations.py
+msgid "The first date can be at most a year in the past."
+msgstr "Das erste Datum kann höchstens ein Jahr zurückliegen."
+
+#: biwak/checkins/operations.py
 msgid "The question hasn't been asked yet."
 msgstr "Die Frage wurde noch nicht gestellt."
 
@@ -4230,6 +4234,10 @@ msgstr "Nur Mitarbeitende verwalten Organisationen."
 #, python-format
 msgid "%(people)s. Send the IDs of those who move along in move_ids ([] for nobody)."
 msgstr "%(people)s. Schick die IDs derer, die mitverschoben werden, in move_ids ([] für niemanden)."
+
+#: biwak/organizations/api.py
+msgid "Send “confirm”: true to merge them anyway."
+msgstr "Sende „confirm“: true, um sie trotzdem zusammenzuführen."
 
 #: biwak/organizations/api.py
 msgid "Only admins change the names of staff."

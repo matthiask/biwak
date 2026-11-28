@@ -478,6 +478,8 @@ def withdraw_invitation(user, *, actor):
     if referred_to:
         activation.deactivate([user], actor=actor)
     else:
+        # Nobody to check when retrying: what waits for them goes now
+        outbox.give_up_to(user.email, "Not sent: the invitation was withdrawn.")
         user.delete()
     return Withdrawn(projects, deleted=not referred_to, deactivated=referred_to)
 

@@ -28,7 +28,10 @@ forever.
   `user-<id>-…` (`set_user_name()`, the short name without accents:
   PostgreSQL keeps only ASCII in `application_name`, "Jürg" is "Jurg";
   the history finds the person by the ID), `user-0-anonymous` without a
-  sign-in; jobs name themselves: "Send mails", "Fairy tasks", "Inbound mail"
+  sign-in, the person from the moment they sign in (`user_logged_in`)
+  or, signing in with Google or Microsoft, once allauth found them
+  (`pre_social_login`: linking the account on the first sign-in is
+  theirs; fixed 2026-11-28, verification); jobs name themselves: "Send mails", "Fairy tasks", "Inbound mail"
   (the webhook, until an incoming mail's sender is known), "Mail
   delivery" (its delivery events), "Basecamp import" (names without
   the mail provider's, decided 2026-11-28); other commands and migrations are "manage.py <command>"
@@ -41,7 +44,10 @@ forever.
   names who typed it, whoever caused the save (a pause, a viewer
   opening the page, `fairy_tasks`): one person as usual, several by
   their short names ("Bob, Ada", decided 2026-11-28); the job's own name
-  comes back afterwards (`user_name_kept()`). The same for every other
+  comes back afterwards (`user_name_kept()`; not in a transaction a
+  database error aborted, whose rollback takes it back anyway: resetting
+  there hid the error behind "current transaction is aborted", fixed
+  2026-11-28, verification). The same for every other
   save merging somebody else's typing ("Save as a version", restoring a
   version, a save through the API, a tick: `files.operations._save()`;
   verification round 2, 2026-11-28: those were logged as who caused

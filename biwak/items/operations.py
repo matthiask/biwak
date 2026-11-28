@@ -1035,7 +1035,8 @@ def date_todos(items, *, actor, dates, due_on=None, days=0):
     copying a list (``Dates``): ``KEEP`` sets ``due_on`` on all of them
     (start dates stay, so one after it is refused, as on the to-do's
     page), ``SHIFT`` moves due dates, start dates and "repeats until" by
-    ``days`` (to-dos without a due date stay as they are), ``REMOVE``
+    ``days`` ("repeats until" also without a due date, as copying does),
+    ``REMOVE``
     removes due and start dates. Through ``update_todo()`` per to-do, so
     an event each, sharing a ``batch`` (one entry in the lantern, one mail).
     All or nothing: ``InvalidDates`` changes nothing."""
@@ -1049,14 +1050,18 @@ def date_todos(items, *, actor, dates, due_on=None, days=0):
             update_todo(item, actor=actor, due_on=None, batch=batch)
         elif dates != Dates.SHIFT:
             raise ValueError(f"Unknown dates: {dates}")
-        elif todo.due_on is not None:
-            changes = {
-                "due_on": todo.due_on + delta,
-                "starts_on": todo.starts_on and todo.starts_on + delta,
-            }
+        else:
+            changes = {}
+            if todo.due_on is not None:
+                changes = {
+                    "due_on": todo.due_on + delta,
+                    "starts_on": todo.starts_on and todo.starts_on + delta,
+                }
+            # Also without a due date, as copying does (decided 2026-11-28)
             if todo.recurrence_ends_on:
                 changes["recurrence_ends_on"] = todo.recurrence_ends_on + delta
-            update_todo(item, actor=actor, batch=batch, **changes)
+            if changes:
+                update_todo(item, actor=actor, batch=batch, **changes)
             if todo.recurrence_anchor:
                 # The whole series moves (its end too)
                 Todo.objects.filter(item=item).update(

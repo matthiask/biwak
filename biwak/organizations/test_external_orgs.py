@@ -318,9 +318,14 @@ class CLITest(test_cli.CLITest):
 class StaffMovedOutTest(TestCase):
     """Own staff moved to an external organization (or none) are unassigned
     in templates, so projects made from them don't add them (decided
-    2026-11-28 by the user, verification round 2), like ``made_client()``"""
+    2026-11-28 by the user, verification round 2), like ``made_client()``,
+    and leave the people asked of their check-ins (decided 2026-11-28 by
+    the user, verification)"""
 
     def setUp(self):
+        import datetime as dt
+
+        from biwak.checkins import operations as checkin_ops
         from biwak.items import operations as item_ops
 
         self.own = organization("Example Team", is_own=True)
@@ -337,6 +342,15 @@ class StaffMovedOutTest(TestCase):
             creator=self.root,
             assignees=[self.bob, self.root],
         )
+        self.question = checkin_ops.create_question(
+            project=self.template,
+            title="What did you do?",
+            creator=self.root,
+            rule="FREQ=WEEKLY;BYDAY=MO",
+            starts_on=dt.date.today(),
+            time_of_day=dt.time(9),
+            people=[self.bob, self.root],
+        )
         website = project("Website", members=[self.bob])
         self.work = item_ops.create_todo(
             todolist=item_ops.create_list(
@@ -350,8 +364,12 @@ class StaffMovedOutTest(TestCase):
     def assignees(self, item):
         return set(item.todo.assignees.all())
 
+    def asked(self, question):
+        return set(question.question.people.all())
+
     def check(self):
         self.assertEqual(self.assignees(self.kickoff), {self.root})
+        self.assertEqual(self.asked(self.question), {self.root})
         # Their project's to-dos keep them (they're a member)
         self.assertEqual(self.assignees(self.work), {self.bob})
         new = project_ops.create_from_template(
@@ -370,6 +388,17 @@ class StaffMovedOutTest(TestCase):
     def test_another_own_organization_change_keeps_them(self):
         org_ops.set_organization(self.bob, self.own, actor=self.root)
         self.assertEqual(self.assignees(self.kickoff), {self.bob, self.root})
+        self.assertEqual(self.asked(self.question), {self.bob, self.root})
+
+    def test_marking_another_organization_as_the_own(self):
+        """Everybody who stops being own staff (decided 2026-11-28 by the
+        user, verification)"""
+        User.objects.filter(pk=self.root.pk).update(organization=self.agency)
+        org_ops.mark_own(self.agency, actor=self.root)
+        self.bob.refresh_from_db()
+        self.assertTrue(self.bob.is_external)
+        self.root = User.objects.get(pk=self.root.pk)
+        self.check()
 
     def test_the_django_admin(self):
         self.client.force_login(self.root)

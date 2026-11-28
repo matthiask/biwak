@@ -10,6 +10,7 @@ runs in threads or on requests.
 import datetime as dt
 import logging
 
+from dateutil.relativedelta import relativedelta
 from django.db import transaction
 from django.db.models import Exists, OuterRef
 from django.utils import timezone
@@ -113,6 +114,21 @@ def _newer():
 
 # Questions -------------------------------------------------------------------
 
+# How far back a question's first date may be set (decided 2026-11-28 by the
+# user, verification): a typo in the year would ask from long ago
+STARTS_AT_MOST = relativedelta(years=1)
+
+
+def check_starts_on(starts_on, *, was=None, now=None):
+    """``ValueError`` for a first date more than a year before ``now``'s
+    day, when it's set or changed: existing questions keep theirs, and the
+    importer brings Basecamp's"""
+    if starts_on == was or is_importing():
+        return
+    today = timezone.localdate(now) if now else schedules.today()
+    if starts_on < today - STARTS_AT_MOST:
+        raise ValueError(gettext("The first date can be at most a year in the past."))
+
 
 @transaction.atomic
 def create_question(
@@ -128,8 +144,10 @@ def create_question(
     now=None,
 ):
     """Asks the first time on or after ``starts_on`` at ``time_of_day``
-    (later than ``now``)"""
+    (later than ``now``); ``starts_on`` at most a year ago
+    (``check_starts_on()``)"""
     rule = schedules.validate(rule)
+    check_starts_on(starts_on, now=now)
     item = items_ops.create_item(
         project=project,
         kind=Kind.QUESTION,
@@ -258,10 +276,13 @@ def update_question(
 ):
     """Changes what's given. A new
     schedule counts from now: today's time of day only if it's still ahead,
-    and a date already asked isn't asked again."""
+    and a date already asked isn't asked again. A new ``starts_on`` at most
+    a year ago (``check_starts_on()``)."""
     question = (
         Question.objects.select_for_update().select_related("item").get(item=item)
     )
+    if starts_on is not _UNCHANGED:
+        check_starts_on(starts_on, was=question.starts_on, now=now)
     changed = []
     if title is not _UNCHANGED and title != item.title:
         item.title = title

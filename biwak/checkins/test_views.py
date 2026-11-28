@@ -621,6 +621,31 @@ class FormsTest(ViewsTestCase):
             self.assertEqual(response.status_code, 200, data)
             self.assertFalse(Item.objects.filter(title="Bad").exists(), data)
 
+    def test_the_first_date_at_most_a_year_ago(self):
+        """When it's set or changed; an existing one stays (decided
+        2026-11-28 by the user, verification)"""
+        last_year = dt.date.today() - ops.STARTS_AT_MOST
+        url = reverse("question_new", args=[self.project.pk])
+        too_early = (last_year - dt.timedelta(days=1)).isoformat()
+        response = self.post(self.ada, url, self.data(starts_on=too_early))
+        self.assertContains(
+            response, "The first date can be at most a year in the past."
+        )
+        self.assertFalse(Item.objects.filter(title="What did you read?").exists())
+        response = self.post(self.ada, url, self.data(starts_on=last_year.isoformat()))
+        self.assertEqual(response.status_code, 302)
+        long_ago = dt.date(2020, 1, 6)
+        Question.objects.filter(item=self.item).update(starts_on=long_ago)
+        edit = self.url("question_edit", self.item)
+        response = self.post(
+            self.ada, edit, self.data(title="Kept", starts_on=long_ago.isoformat())
+        )
+        self.assertRedirects(response, self.item.get_absolute_url())
+        response = self.post(self.ada, edit, self.data(starts_on="2020-01-13"))
+        self.assertContains(
+            response, "The first date can be at most a year in the past."
+        )
+
     def test_clients_cant_create_or_edit(self):
         url = reverse("question_new", args=[self.project.pk])
         self.assertEqual(self.get(self.cleo, url).status_code, 403)

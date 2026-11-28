@@ -7,6 +7,7 @@ from django.test import TestCase, override_settings
 from biwak.accounts.models import APIToken, User
 from biwak.organizations import operations as org_ops
 from biwak.organizations.models import Organization
+from biwak.test_cli import CLITest
 from biwak.test_utils import MODAL, SSO_PROVIDERS, organization, person
 
 
@@ -138,6 +139,7 @@ class MergingTest(SSOTestCase):
             {"into_id": self.acme.pk},
         )
         self.assertEqual(response.status_code, 400)
+        self.assertEqual([s["field"] for s in response.json()["send"]], ["confirm"])
         # Confirmed
         response = self.merge_page(self.root, {"into": self.acme.pk, "confirm": "on"})
         self.assertEqual(response.status_code, 200)
@@ -157,3 +159,20 @@ class MergingTest(SSOTestCase):
         )
         self.assertEqual(response.status_code, 400)
         self.assertTrue(Organization.objects.filter(pk=self.other.pk).exists())
+
+
+@override_settings(SOCIALACCOUNT_PROVIDERS=SSO_PROVIDERS)
+class MergingCLITest(CLITest):
+    def test_merge_says_to_confirm(self):
+        """The refusal names --confirm (found 2026-11-28, verification)"""
+        root = person("Root", is_admin=True)
+        acme = organization("Acme Ltd", domains=["acme.example"])
+        old = organization("Acme Old", domains=["acme-old.example"])
+        org_ops.set_signin(acme, signin="sso_required", idp="google", actor=root)
+        result = self.biwak("orgs", "merge", old.pk, acme.pk, user=root)
+        self.assertEqual(result.exit_code, 1)
+        self.assertIn("will sign in only with Google", result.output)
+        self.assertIn("Add --confirm to merge anyway.", result.output)
+        result = self.biwak("orgs", "merge", old.pk, acme.pk, "--confirm", user=root)
+        self.assertEqual(result.exit_code, 0, result.output)
+        self.assertFalse(Organization.objects.filter(pk=old.pk).exists())

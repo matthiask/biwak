@@ -22,6 +22,8 @@ from django.contrib.sessions.middleware import SessionMiddleware
 from django.test import RequestFactory, TestCase, override_settings
 
 from biwak.accounts.microsoft.views import EntraOAuth2Adapter
+from biwak.accounts.middleware import set_user_name
+from biwak.audit.models import LoggedAction
 from biwak.organizations import operations as org_ops
 from biwak.organizations.models import Organization
 from biwak.test_utils import SSO_PROVIDERS, organization, person
@@ -190,6 +192,25 @@ class GoogleTest(SocialTestCase):
         self.assert_signed_in(request, self.ada)
         self.assertEqual(response["Location"], settings.LOGIN_REDIRECT_URL)
         self.assertTrue(SocialAccount.objects.filter(user=self.ada).exists())
+
+    def test_the_first_sign_in_is_the_persons_change(self):
+        """Linking the account isn't audited as anonymous (found 2026-11-28,
+        verification)"""
+        LoggedAction.objects.all().delete()
+        # What ``user_middleware`` sets for the callback's anonymous request
+        set_user_name("user-0-anonymous")
+        request, _response = self.sign_in(
+            "google", google_claims("ada@example.org", hd="example.org")
+        )
+        self.assert_signed_in(request, self.ada)
+        self.assertEqual(
+            list(
+                LoggedAction.objects.filter(
+                    table_name="socialaccount_socialaccount"
+                ).values_list("action", "user_name")
+            ),
+            [("I", f"user-{self.ada.pk}-Ada")],
+        )
 
     def test_hd_has_to_be_one_of_the_domains_exactly(self):
         """Case doesn't matter; suffixes, subdomains, spaces do"""

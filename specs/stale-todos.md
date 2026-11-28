@@ -72,6 +72,10 @@ project) is stale when the latest of these is more than its group's
   comment is enough to keep one), from their due date;
 - its **start date**: one starting later was put aside on purpose.
 
+Dates count from the start of their day in the installation's time zone
+(`TIME_ZONE`), like every other date (fixed 2026-11-28, verification:
+they were compared at midnight UTC, an hour or two late).
+
 What that makes count, with the code as it is (decided 2026-11-26:
 whatever needs no special cases): editing, ticking a box in its notes
 (an edit, `tick()`), commenting (also by mail), assigning and
@@ -168,7 +172,10 @@ is internal (`record(internal=True)`), so clients see the to-do as
 obsolete but aren't told.
 
 `STALE_TODOS = True` in settings turns it on (off by default, also in
-tests but those of this part). `./manage.py stale_todos` lists what is
+tests but those of this part). Turned off, the daily run withdraws the
+warnings (clears `stale_warned_at`, so their unsent mails are dropped):
+turned on again, they're warned again before anything is marked
+obsolete (decided 2026-11-28 by the user, verification). `./manage.py stale_todos` lists what is
 stale now, changing nothing; run it in production before turning it on.
 Per project the counts (stale, warned, to warn), then each stale to-do,
 the oldest first: its ID, title, list and group, why ("Nothing since 3

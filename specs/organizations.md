@@ -128,7 +128,9 @@ moving people without an organization along 2026-11-23; the kind stored
   and leave their teams (`org_ops.made_client()`). Own staff moved to
   an external organization (or none) are unassigned from the templates'
   open to-dos (`left_own_staff()`, decided 2026-11-28 by the user,
-  verification round 2; `templates.md`). A client becomes
+  verification round 2; `templates.md`) and leave the people asked of
+  their check-ins; `mark_own()` does the same for everybody who stops
+  being own staff (decided 2026-11-28 by the user, verification). A client becomes
   staff only in the own organization, an external one or none (an
   individual, an external then), staff a client only in the own
   organization, a client one or none; the form refuses the other kind
