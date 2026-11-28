@@ -730,8 +730,8 @@ def todo_overview(
     the to-dos the person assigned to somebody, ``due_group`` one
     of the groups of the page. ``started=true`` only those which have
     started (or have no start date), ``false`` only those starting later
-    (specs/start-dates.md); without it all. Archived projects and lists
-    are left out.
+    (specs/start-dates.md); without it all. Archived lists are left out,
+    archived projects and templates unless ``project_id`` names one.
     Clients only ever get what is visible to them."""
     project = project_for(request, project_id) if project_id is not None else None
     assignee = _assignee(assignee)

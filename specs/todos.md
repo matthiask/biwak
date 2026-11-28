@@ -289,7 +289,11 @@ see, `/projects/<pk>/todos/` per project; "To-dos" in the top bar.
     (`items.due.sections()`; Home uses the same).
   Completed to-dos are never grouped.
 - **Left out:** trashed to-dos, archived projects and archived lists
-  (also in the API and the calendar feed).
+  (also in the API and the calendar feed). **A project's own page
+  shows them** (decided 2026-11-28 by the user, verification round 2):
+  "All to-dos" of an archived project or a template, and the API's
+  `todos/?project_id=` of one, list its to-dos (archived lists still
+  left out); across projects they stay out (`due.todos()`).
 - Rows complete in place (the list's toggle, `next` back to the page).
 - **Completing says what it does** (decided 2026-11-22): the rows, the
   to-do's page, the palette and Shift+x post `done=1` (Complete) or `done=0`

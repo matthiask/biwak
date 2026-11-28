@@ -318,8 +318,8 @@ Die Filter wirken, sobald du sie änderst:
 „Mir zugewiesen“ oben (wenn jemand anderes gewählt ist) zeigt wieder
 deine To-dos, mit den anderen Filtern. Dein Browser merkt sich die
 Filter; „Filter zurücksetzen“ (da, wenn ein Filter gesetzt ist) vergisst
-sie. To-dos archivierter Projekte und archivierter Listen erscheinen
-hier nicht.
+sie. To-dos archivierter Listen erscheinen hier nicht, die archivierter
+Projekte und von Vorlagen nur auf der Seite ihres eigenen Projekts.
 
 ## Der Kalender
 
