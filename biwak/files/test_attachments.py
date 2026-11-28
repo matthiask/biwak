@@ -434,6 +434,15 @@ class ViewsTest(Fixture, TestCase):
         self.client.force_login(self.bob)
         self.assertEqual(self.status(data["url"]), 200)
 
+    def test_empty_files_are_refused(self):
+        """Like the API's (decided 2026-11-28 by the user, verification
+        round 2; found in round 3: the pages' upload stored them)"""
+        self.client.force_login(self.ada)
+        response = self.post_file(name="empty.txt", content=b"")
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.json(), {"detail": "The submitted file is empty."})
+        self.assertFalse(Attachment.objects.exists())
+
     def test_client(self):
         self.client.force_login(self.cleo)
         response = self.post_file(name="from-cleo.png")

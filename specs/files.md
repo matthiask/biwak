@@ -452,7 +452,9 @@ DOC [--also IDS] [--note TEXT]`; `docs show` says when it's asked
 (decided 2026-11-28 by the user, verification round 2).
 Empty uploads (files, versions, attachments) are a 400 ("The submitted
 file is empty."), as the pages' forms refuse them (decided 2026-11-28 by
-the user, verification round 2: the API stored them).
+the user, verification round 2: the API stored them); the pages'
+attachment upload too (`frontend/attachments.js` shows the message;
+found 2026-11-28, verification round 3: it stored them).
 
 CLI: `--attach FILE` on commands writing texts (appended at the end),
 `biwak messages --project ID [--order latest|newest]`, `biwak messages show|create`,
