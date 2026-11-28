@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Biwak\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-28 14:44+0100\n"
+"POT-Creation-Date: 2026-11-28 16:01+0100\n"
 "PO-Revision-Date: 2026-11-22 14:00+0100\n"
 "Last-Translator: Biwak\n"
 "Language-Team: German\n"
@@ -4333,6 +4333,10 @@ msgstr "Nicht dabei: %(names)s. %(reason)s"
 #: biwak/organizations/operations.py
 msgid "Admins are always in your own organization."
 msgstr "Admins sind immer in der eigenen Organisation."
+
+#: biwak/organizations/operations.py
+msgid "Staff would make this client organization an external one."
+msgstr "Mitarbeitende würden diese Organisation von Kund:innen zu einer externen machen."
 
 #: biwak/organizations/operations.py
 #, python-format

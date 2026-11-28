@@ -297,6 +297,15 @@ def _why_not_move(actor, user, org):
         return str(TOUCH_MESSAGE)
     if user.is_admin and not (org is not None and org.is_own):
         return _("Admins are always in your own organization.")
+    if (
+        not user.is_client
+        and org is not None
+        and not org.is_own
+        and not is_external_organization(org)
+    ):
+        # As the Django admin refuses it (decided 2026-11-28): staff are
+        # how an organization becomes external, people who left too
+        return _("Staff would make this client organization an external one.")
     return None
 
 

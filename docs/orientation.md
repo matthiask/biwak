@@ -199,7 +199,8 @@ address is invited. Whenever you save an organization with domains, the
 form asks before saving whether the people without an organization who
 have an address at one of them move into it too, all ticked (inactive people and
 people who left included); people you may not move (staff, unless
-you're an admin) are left out.
+you're an admin) are left out, and staff never move into a client
+organization, which would make it an external one.
 
 **Marks:** everybody has a mark next to their name: their photo, or a
 small drawing (an ibex, a tent, a fox, …) in white on their color.

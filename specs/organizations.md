@@ -45,7 +45,10 @@ moving people without an organization along 2026-11-23.
   is `set_organization()` with its checks: the people the actor may not
   move (staff for others than admins, anybody into the own or an
   external organization for others than admins, an admin into another
-  than the own) aren't offered, the question says so ("Left out: Finn
+  than the own, and staff into a client organization, which would make
+  it an external one, also people who left, as the Django admin refuses
+  it: decided 2026-11-28 by the user, verification round 3) aren't
+  offered, the question says so ("Left out: Finn
   Example." and the reason); with nobody to offer it saves without
   asking. The form remembers whom it asked (`offered`); when the domains
   change in between and others would be offered, it asks again, the new

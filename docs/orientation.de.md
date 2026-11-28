@@ -227,7 +227,8 @@ eine Organisation mit Domains, fragt das Formular vorher, ob die
 Personen ohne Organisation mit einer Adresse bei einer davon auch
 dazukommen, alle angekreuzt (inaktive und ehemalige Personen
 eingeschlossen); wen du nicht verschieben darfst (Mitarbeitende, ausser
-du bist Admin), fehlt in der Liste.
+du bist Admin), fehlt in der Liste, und Mitarbeitende kommen nie in die
+Organisation von Kund:innen, weil sie sonst eine externe würde.
 
 **Profilbilder:** Alle haben ein Profilbild neben ihrem Namen: ihr Foto
 oder eine kleine Zeichnung (ein Steinbock, ein Zelt, ein Fuchs, …) in

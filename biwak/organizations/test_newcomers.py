@@ -128,6 +128,33 @@ class OperationsTest(Case):
         self.assertEqual(self.organization_of(self.finn), self.own)
         self.assertIsNone(self.organization_of(self.gus))
 
+    def test_no_staff_into_a_client_organization(self):
+        """Staff (also somebody who left) would make a client organization
+        an external one: not offered, refused, as in the Django admin
+        (decided 2026-11-28 by the user, verification round 3)"""
+        acme = organization("Acme Ltd")
+        person("Cleo", client=True, organization=acme)
+        found = org_ops.newcomers(["team.example"], actor=self.root, org=acme)
+        self.assertEqual(found.movable, [self.gus])
+        self.assertIn(
+            "Left out: Finn Example. Staff would make this client organization"
+            " an external one.",
+            found.left_out(),
+        )
+        with self.assertRaises(PermissionError):
+            org_ops.update_organization(
+                acme, actor=self.root, domains=["team.example"], move=[self.finn]
+            )
+        self.assertIsNone(self.organization_of(self.finn))
+        acme = Organization.objects.get(pk=acme.pk)
+        self.assertFalse(org_ops.is_external_organization(acme))
+        # Into an external organization they still move
+        agency = external().organization
+        org_ops.update_organization(
+            agency, actor=self.root, domains=["team.example"], move=[self.finn]
+        )
+        self.assertEqual(self.organization_of(self.finn), agency)
+
 
 class PagesTest(Case):
     def edit(self, org, data, *, user=None):
