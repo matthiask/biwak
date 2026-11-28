@@ -179,6 +179,39 @@ def items_history(item, as_json):
     return None
 
 
+def switch(item, *, visible):
+    """The item's visibility switch (staff), as "Show to clients…" and
+    "Hide from clients" in its "More" menu"""
+    return request(
+        "PUT", f"items/{item}/visibility/", json={"visible_to_clients": visible}
+    )
+
+
+@items.command("show-to-clients")
+@click.argument("item", type=int)
+@json_option
+def items_show(item, as_json):
+    """Show the list, message, folder, doc, file or check-in ITEM at the top
+    of its project to clients, with everything in it and the comments"""
+    data = switch(item, visible=True)
+    if as_json:
+        return echo_json(data)
+    click.echo(f"#{data['id']} {data['title']} is visible to clients. [clients]")
+    return None
+
+
+@items.command("hide-from-clients")
+@click.argument("item", type=int)
+@json_option
+def items_hide(item, as_json):
+    """Make ITEM internal again, with everything in it"""
+    data = switch(item, visible=False)
+    if as_json:
+        return echo_json(data)
+    click.echo(f"#{data['id']} {data['title']} is internal.")
+    return None
+
+
 @folders.command("update")
 @click.argument("folder_id", metavar="FOLDER", type=int)
 @click.option("--title", help="The new name.")

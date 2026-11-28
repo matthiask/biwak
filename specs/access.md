@@ -279,7 +279,9 @@ its `visible` options): creating lists, folders, messages (staff),
 docs, files, check-ins and project links answers 400
 (`api_conventions.refuse_client_switch()`), so the CLI's `--visible`
 and `--clients` say so too; its visibility switch
-(`items/{id}/visibility/`) stays, like "Show to clients…". Editing a
+(`items/{id}/visibility/`) stays, like "Show to clients…" (`biwak
+items show-to-clients ITEM`, `hide-from-clients`; the command is the
+answer, as `--visible` is when creating: the API asks nothing). Editing a
 link keeps its switch, as on the page. Copying a list into a project
 without clients makes an internal copy (the page, whose form offers
 the switch before the project is chosen) or is refused (the API),

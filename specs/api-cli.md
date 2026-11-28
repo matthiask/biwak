@@ -9,6 +9,10 @@ API first: everything the web interface does is possible through the API
 ## API
 
 - django-ninja under `/api/v1/`, OpenAPI schema published.
+  The schemas' class names are unique across the apps: the OpenAPI
+  components are named by them, and one of two `MoveIn` documented
+  `todos/{id}/move/` with the files' fields (fixed 2026-11-28,
+  verification round 3; `biwak/test_api.py` checks).
 - Authentication: personal API tokens (created and revoked by the
   person, read-only or read-write; `biwak/accounts/models.py`, page at
   `/accounts/api-tokens/`), and a browser-based login for the CLI that
@@ -47,6 +51,14 @@ API first: everything the web interface does is possible through the API
   --confirm to move anyway.", "Leave out --clients."; `request(options=)`
   in `cli/biwak_cli/core.py`; decided 2026-11-28 by the user,
   verification round 2).
+  What the schema refuses (422) the CLI names by the command's options
+  and arguments too (`--due: Input should be a valid date…`, not
+  `due_on: …`; `NAME: …` for `people rename`): the running command's
+  parameter of the field's name, also without `_id` or `_on`
+  (`time_of_day` is `--time`, `due_on` `--due`), and `request(fields=)`
+  where a command calls a field something else (`days` is `--shift`;
+  `_names()` in `cli/biwak_cli/core.py`; decided 2026-11-28 by the user,
+  verification round 3). A field no parameter names keeps the API's name.
 - Projects and members as on the web (`create_project()`,
   `joinable_projects()` in `biwak/projects/operations.py`): staff create
   projects (the creator becomes a member, no event); admins list
@@ -133,7 +145,11 @@ decided 2026-11-22 (`cli-style.md`):
   `subscriptions add|remove ITEM`, `public-links create|delete ITEM`,
   `reactions create ITEM`, `bookmarks create|delete`, `items move ITEM`.
   What any item has goes to `items` too: `items history ITEM` (staff,
-  decided 2026-11-28 by the user, verification round 3).
+  decided 2026-11-28 by the user, verification round 3) and
+  `items show-to-clients|hide-from-clients ITEM` (the visibility switch,
+  named as its entries in the "More" menu; `biwak lists create PROJECT
+  TITLE [--description] [--visible]` too, decided 2026-11-28 by the user,
+  verification round 3: the API had them, the CLI didn't).
 - **Top level** only what isn't a thing: `login`, `logout`, `me`,
   `search`, `feed`, `lantern`, `away`, `settings`, `notifications`.
 - **No aliases** for old names: `MINIMUM` refuses older CLIs instead.

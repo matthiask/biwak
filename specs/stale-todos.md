@@ -42,6 +42,10 @@ like GitHub's "Close as not planned").
   question: reopening undoes it) and in the palette, the API
   (`POST /api/v1/todos/{id}/obsolete/`, like `complete/`), the CLI
   (`biwak todos obsolete ID…`). The rows' checkbox stays "done".
+  Several at once go through `POST /api/v1/todos/obsolete/` (`ids`), all
+  or nothing like `todos/assign/`, and `biwak todos obsolete A B` uses it
+  (decided 2026-11-28 by the user, verification round 3: a request per
+  to-do stopped halfway).
 - **Shown:** completed rows and the to-do's page show "Obsolete" (muted
   and struck through like done ones, with the word as a badge) and
   "Marked as obsolete by Ada on 3 March", or "Marked as obsolete after
@@ -129,7 +133,10 @@ obsolete:
   banner on the to-do's page for staff while warned ("Nothing happened
   since 3 May. It will be marked as obsolete on 10 December." and
   "Keep open"), the palette, the API (`POST
-  /api/v1/todos/{id}/keep/`) and the CLI (`biwak todos keep ID…`).
+  /api/v1/todos/{id}/keep/`) and the CLI (`biwak todos keep ID…`);
+  several at once through `POST /api/v1/todos/keep/` (`ids`), all or
+  nothing: a completed one among them keeps none (decided 2026-11-28 by
+  the user, verification round 3).
   Keeping records an event `kept` (`Action.KEPT`, in the feed and
   history, internal, telling nobody, in `notify.SILENT`) and starts the
   clock again; any other activity does too.

@@ -59,11 +59,13 @@ biwak checkins answer QUESTION "Busy with the launch"
 biwak checkins update QUESTION --time 08:30 --people 3 --people 7
 biwak messages create PROJECT "Kick-off" "We start Monday" --also 12
 biwak docs tell DOC --also 12 --note "Please have a look"
+biwak lists create PROJECT "Launch"
 biwak lists copy LIST --to PROJECT --shift 7
 biwak projects --templates
 biwak projects create "Website" --template 5 --member 12
 biwak items move ITEM --to PROJECT --confirm
 biwak items history ITEM
+biwak items show-to-clients ITEM
 biwak projects archive PROJECT
 biwak files move 31 32 --project PROJECT --folder 30
 biwak files trash 33 34 --project PROJECT
@@ -93,7 +95,13 @@ the same notifications.
 Where the pages would ask first (a move showing clients something,
 people added or dropped by a move to another project), a command stops
 and says why, and which of its options goes ahead anyway
-(`--show-to-clients`, `--confirm`).
+(`--show-to-clients`, `--confirm`). What it can't take is named by the
+option or argument it came from (`--due: Input should be a valid
+date…`).
+
+A command given several IDs (`biwak todos assign 12 13 14`, `biwak todos
+obsolete 12 13`, `biwak todos keep 12 13`, `biwak files move 31 32`)
+changes all of them or, when one of them can't be changed, none.
 
 Teams are a shortcut of the web pages: a team's name in a text or
 among the assignees sent through the CLI, the API or a reply by mail

@@ -34,8 +34,8 @@ from biwak_cli.core import (
 @json_option
 @click.pass_context
 def lists(ctx, project, archived, as_json):
-    """To-do lists; without a command those of --project. Copy, archive and
-    unarchive lists, add to-dos from text."""
+    """To-do lists; without a command those of --project. Create, copy,
+    archive and unarchive lists, add to-dos from text."""
     if ctx.invoked_subcommand is not None:
         return None
     need(project, "--project")
@@ -46,6 +46,31 @@ def lists(ctx, project, archived, as_json):
     for item in data:
         t.add_row(str(item["id"]), link(item["title"], item.get("url")), clients(item))
     console.print(t)
+    return None
+
+
+@lists.command("create")
+@click.argument("project", type=int)
+@click.argument("title")
+@click.option("--description", default="", help="Markdown.")
+@click.option("--visible", is_flag=True, help="Visible to clients.")
+@json_option
+def list_create(project, title, description, visible, as_json):
+    """Create a to-do list titled TITLE in PROJECT (staff)"""
+    data = request(
+        "POST",
+        f"projects/{project}/lists/",
+        json={
+            "title": title,
+            "description": description,
+            "visible_to_clients": visible,
+        },
+        options=VISIBLE,
+    )
+    if as_json:
+        return echo_json(data)
+    shown = " [clients]" if data["visible_to_clients"] else ""
+    click.echo(f"Created #{data['id']} {data['title']}: {data['url']}{shown}")
     return None
 
 
@@ -178,7 +203,13 @@ def list_copy(list_id, project, title, shift, no_dates, visible, as_json):
         body |= {"dates": "shift", "days": shift}
     elif no_dates:
         body["dates"] = "remove"
-    data = request("POST", f"lists/{list_id}/copy/", json=body, options=VISIBLE)
+    data = request(
+        "POST",
+        f"lists/{list_id}/copy/",
+        json=body,
+        options=VISIBLE,
+        fields={"days": "--shift"},
+    )
     if as_json:
         return echo_json(data)
     shown = " [clients]" if data["visible_to_clients"] else ""
@@ -666,7 +697,12 @@ def todo_dates(todo_ids, due, shift, remove, as_json):
         changes = {"dates": "shift", "days": shift}
     else:
         changes = {"dates": "remove"}
-    data = request("POST", "todos/dates/", json={"ids": list(todo_ids), **changes})
+    data = request(
+        "POST",
+        "todos/dates/",
+        json={"ids": list(todo_ids), **changes},
+        fields={"days": "--shift"},
+    )
     if as_json:
         return echo_json(data)
     for dated in data:
@@ -721,12 +757,22 @@ def todo_done(todo_id, as_json):
     return None
 
 
+def _at_once(action, todo_ids):
+    """The to-dos after the action: one with its own endpoint, several in
+    one request, all or nothing (decided 2026-11-28 by the user,
+    verification round 3)"""
+    if len(todo_ids) == 1:
+        return [request("POST", f"todos/{todo_ids[0]}/{action}/")]
+    return request("POST", f"todos/{action}/", json={"ids": list(todo_ids)})
+
+
 @todos.command("obsolete")
 @click.argument("todo_ids", metavar="TODO...", type=int, nargs=-1, required=True)
 @json_option
 def todo_obsolete(todo_ids, as_json):
-    """Mark TODOs as obsolete: completed, but not done; reopen undoes it"""
-    done = [request("POST", f"todos/{todo_id}/obsolete/") for todo_id in todo_ids]
+    """Mark TODOs as obsolete: completed, but not done; reopen undoes it.
+    Several at once: all or nothing"""
+    done = _at_once("obsolete", todo_ids)
     if as_json:
         return echo_json(done)
     for data in done:
@@ -739,8 +785,8 @@ def todo_obsolete(todo_ids, as_json):
 @json_option
 def todo_keep(todo_ids, as_json):
     """Keep TODOs open: a stale to-do isn't marked obsolete (any activity
-    does the same)"""
-    kept = [request("POST", f"todos/{todo_id}/keep/") for todo_id in todo_ids]
+    does the same). Several at once: all or nothing"""
+    kept = _at_once("keep", todo_ids)
     if as_json:
         return echo_json(kept)
     for data in kept:

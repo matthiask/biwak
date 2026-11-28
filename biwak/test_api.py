@@ -451,3 +451,50 @@ class APITest(TestCase):
                 }
             ],
         )
+
+    # Found 2026-11-28, verification round 3 -------------------------------
+
+    def test_the_schema_documents_each_endpoint_with_its_own_fields(self):
+        """Two schemas named ``MoveIn``: the OpenAPI schema documented
+        ``todos/{id}/move/`` with the files' fields"""
+        from biwak.api import api
+
+        schema = api.get_openapi_schema()
+        body = schema["paths"]["/api/v1/todos/{todo_id}/move/"]["post"]
+        ref = body["requestBody"]["content"]["application/json"]["schema"]["$ref"]
+        name = ref.rsplit("/", 1)[-1]
+        self.assertIn("list_id", schema["components"]["schemas"][name]["properties"])
+
+    def test_no_two_schemas_share_a_name(self):
+        """The OpenAPI schema's components are named by the classes: one of
+        two with the same name documents both endpoints"""
+        import typing
+        from collections import defaultdict
+
+        from pydantic import BaseModel
+
+        from biwak.api import api
+
+        models = set()
+
+        def walk(annotation):
+            if isinstance(annotation, type) and issubclass(annotation, BaseModel):
+                if annotation in models:
+                    return
+                models.add(annotation)
+                for field in annotation.model_fields.values():
+                    walk(field.annotation)
+            for argument in typing.get_args(annotation):
+                walk(argument)
+
+        for _prefix, router in api._routers:
+            for path_view in router.path_operations.values():
+                for operation in path_view.operations:
+                    for model in operation.models:
+                        walk(model)
+                    for response in (operation.response_models or {}).values():
+                        walk(response)
+        names = defaultdict(set)
+        for model in models:
+            names[model.__name__].add(f"{model.__module__}.{model.__qualname__}")
+        self.assertEqual({k: v for k, v in names.items() if len(v) > 1}, {})

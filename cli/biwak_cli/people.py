@@ -92,7 +92,8 @@ def people_deactivate(ids, as_json):
 @click.argument("person_id", metavar="PERSON", type=int)
 @click.argument("name")
 @click.option(
-    "--short-name", default="", help="How they're listed (default: the first name)."
+    "--short-name",
+    help="How they're listed; empty: the first name (left out: kept).",
 )
 @json_option
 def people_rename(person_id, name, short_name, as_json):
@@ -101,7 +102,9 @@ def people_rename(person_id, name, short_name, as_json):
     data = request(
         "PUT",
         f"people/{person_id}/name/",
-        json={"full_name": name, "short_name": short_name},
+        json={"full_name": name}
+        | ({} if short_name is None else {"short_name": short_name}),
+        fields={"full_name": "NAME"},
     )
     if as_json:
         return echo_json(data)

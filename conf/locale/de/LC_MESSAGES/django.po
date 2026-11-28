@@ -3314,6 +3314,13 @@ msgid "Send the due date."
 msgstr "Sende die Fälligkeit."
 
 #: biwak/items/api.py
+#, python-format
+msgid "%(count)s of the selected to-dos is completed, and completed to-dos can't be kept open. Nothing was changed."
+msgid_plural "%(count)s of the selected to-dos are completed, and completed to-dos can't be kept open. Nothing was changed."
+msgstr[0] "%(count)s der ausgewählten To-dos ist erledigt, und erledigte To-dos können nicht offen gelassen werden. Nichts wurde geändert."
+msgstr[1] "%(count)s der ausgewählten To-dos sind erledigt, und erledigte To-dos können nicht offen gelassen werden. Nichts wurde geändert."
+
+#: biwak/items/api.py
 msgid "Only staff move to-dos into other projects."
 msgstr "Nur Mitarbeitende verschieben To-dos in andere Projekte."
 

@@ -252,9 +252,12 @@ class NameIn(Schema):
     full_name: Annotated[
         str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)
     ]
-    short_name: Annotated[
-        str, StringConstraints(strip_whitespace=True, max_length=30)
-    ] = Field("", description="How they're listed; empty: the first name.")
+    short_name: (
+        Annotated[str, StringConstraints(strip_whitespace=True, max_length=30)] | None
+    ) = Field(
+        None,
+        description="How they're listed; empty: the first name; left out: kept.",
+    )
 
 
 @router.put("people/{person_id}/name/", response=PersonOut)
@@ -273,7 +276,8 @@ def person_name(request, person_id: int, data: NameIn):
         user = get_object_or_404(known_people(request.user), pk=person_id)
         if not activation.can_change(request.user, user):
             raise HttpError(403, _("Only admins change the names of staff."))
-    accounts_ops.set_name(user, full_name=data.full_name, short_name=data.short_name)
+    short_name = user.short_name if data.short_name is None else data.short_name
+    accounts_ops.set_name(user, full_name=data.full_name, short_name=short_name)
     return person_out(user)
 
 
