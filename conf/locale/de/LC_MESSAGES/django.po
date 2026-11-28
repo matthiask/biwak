@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Biwak\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-28 16:32+0100\n"
+"POT-Creation-Date: 2026-11-28 16:34+0100\n"
 "PO-Revision-Date: 2026-11-22 14:00+0100\n"
 "Last-Translator: Biwak\n"
 "Language-Team: German\n"
@@ -7027,6 +7027,24 @@ msgstr "Nicht mehr abonniert"
 #: biwak/templates/activity/unsubscribe.html
 msgid "Unsubscribe?"
 msgstr "Nicht mehr abonnieren?"
+
+#: biwak/templates/activity/unsubscribe.html
+#, python-format
+msgid "You won't get mails about the answers to “%(title)s” any more, unless somebody mentions you."
+msgstr "Du erhältst keine Mails zu den Antworten auf „%(title)s“ mehr, ausser jemand erwähnt dich."
+
+#: biwak/templates/activity/unsubscribe.html
+msgid "You won't get mails about the answers any more, unless somebody mentions you."
+msgstr "Du erhältst keine Mails zu den Antworten mehr, ausser jemand erwähnt dich."
+
+#: biwak/templates/activity/unsubscribe.html
+#, python-format
+msgid "Stop getting mails about the answers to “%(title)s”?"
+msgstr "Keine Mails zu den Antworten auf „%(title)s“ mehr erhalten?"
+
+#: biwak/templates/activity/unsubscribe.html
+msgid "Stop getting mails about the answers?"
+msgstr "Keine Mails zu den Antworten mehr erhalten?"
 
 #: biwak/templates/activity/unsubscribe.html
 #, python-format

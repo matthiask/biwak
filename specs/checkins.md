@@ -202,7 +202,10 @@ Traps the tests cover (`schedule.py`):
   get the summaries of the answers …", and to people asked
   (`asked_ids()`) that they're still asked and get the question's mail,
   a staff member can take them off "People asked" (like the page for
-  assigned to-dos).
+  assigned to-dos). It speaks of the person's mails (decided 2026-11-28
+  by the user, verification round 3): the summaries, or for who chose
+  "a mail for each answer" (or "no mails") "You won't get mails about
+  the answers …".
 - **Replying** to the question mail answers that occurrence
   (`reply_headers()` in `biwak/checkins/mails.py`, `notifications.md`);
   the summary has no `Reply-To`.

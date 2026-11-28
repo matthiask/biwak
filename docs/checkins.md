@@ -76,7 +76,7 @@ While a question is in the trash, or all of a round's answers are, its
 summary waits; restored, it goes out.
 
 "Unsubscribe from this" in the question's mail or the summary stops the
-summaries. If you're asked, you're still asked and get the question's
+summaries, or the mails about each answer if you chose those. If you're asked, you're still asked and get the question's
 mail; a staff member can take you off "People asked".
 
 With "No mails" in your settings you get no check-in mails at all,

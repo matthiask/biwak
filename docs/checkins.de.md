@@ -88,7 +88,8 @@ Solange eine Frage im Papierkorb ist, oder alle Antworten einer Runde,
 wartet ihre Zusammenfassung; wiederhergestellt, geht sie hinaus.
 
 „Nicht mehr abonnieren“ in der Mail der Frage oder der Zusammenfassung
-beendet die Zusammenfassungen. Wirst du gefragt, wirst du weiterhin
+beendet die Zusammenfassungen, oder die Mails zu jeder Antwort, wenn du
+die gewählt hast. Wirst du gefragt, wirst du weiterhin
 gefragt und bekommst die Mail der Frage; Mitarbeitende können dich aus
 „Gefragte Personen“ entfernen.
 
