@@ -422,7 +422,10 @@ versions.
   enlarged) of images (Pillow) and PDFs' first page (pypdfium2, no
   system packages), made on the first request and stored as
   `preview/preview.webp` in the file's directory (decided 2026-11-20).
-  Broken files have none (404, logged). Only the current version's.
+  Broken files have none (404, logged, remembered: not parsed again).
+  A storage error while reading the file is an error (500), not
+  remembered (found 2026-11-28, verification of the risks: it was "no
+  preview" for good). Only the current version's.
 
 ## Who may change what
 

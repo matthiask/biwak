@@ -1536,6 +1536,20 @@ class PreviewTest(Fixture, TestCase):
             self.assertEqual(self.preview(self.ada, item)[0].status_code, 404)
         render.assert_not_called()
 
+    def test_a_storage_error_is_not_remembered(self):
+        """Reading the file failed (a storage hiccup): an error, not "no
+        preview" for good (found 2026-11-28, verification of the risks)"""
+        item = self.upload("pic.png", content=png(), visible=True)
+        storage = item.upload.versions.get().file.storage
+
+        def broken(*args, **kwargs):
+            raise OSError("Connection reset by peer")
+
+        with patch.object(storage, "open", broken), self.assertRaises(OSError):
+            self.preview(self.ada, item)
+        # The storage is back
+        self.assertEqual(self.preview(self.ada, item)[0].status_code, 200)
+
     def test_the_failure_marker_is_deleted_with_the_file(self):
         item = self.upload("broken.png", content=b"not an image", visible=True)
         version = item.upload.versions.get()
