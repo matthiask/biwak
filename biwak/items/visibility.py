@@ -14,8 +14,21 @@ def expected(item):
     """The effective visibility computed from the tree"""
     if item.parent_id is None:
         return item.visible_to_clients and item.has_switch
-    root = Item.objects.ancestors(item).filter(parent=None).get()
+    root = locked_root(item)
     return root.visible_to_clients and root.has_switch
+
+
+def locked_root(item):
+    """The item's top-level ancestor (or the item at the top level) read
+    again, its row locked until the end of the transaction: a create or
+    move racing a switch reads the switch's result, or the switch waits for
+    it and recomputes what it added (found 2026-11-28, verification). The
+    root before what's in it, as a switch locks them."""
+    pk = item.pk
+    if item.parent_id is not None:
+        root = Item.objects.ancestors(item).filter(parent=None)
+        pk = root.values_list("pk", flat=True).get()
+    return Item.objects.select_for_update().get(pk=pk)
 
 
 def recompute(item):

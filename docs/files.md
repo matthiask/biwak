@@ -64,7 +64,8 @@ next one. A plain click opens the tile as always. With a selection a bar
 shows "Move to…", "Move to trash" and "Deselect" (or press Escape);
 dragging one of the selected tiles moves them all. Moving something
 internal into a folder clients see asks first and says what they will
-see. You move what you may change; clients only what they added.
+see. You move what you may change; clients only what they added, and
+only into folders, since clients don't see the top level.
 
 Staff choose the order of a folder's contents with "Order…" in its
 "More" menu (for the top level in the "More" menu of "Docs and files"):

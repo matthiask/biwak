@@ -76,7 +76,8 @@ und „Auswahl aufheben“ (oder drücke Escape); eine der gewählten Kacheln
 zu ziehen verschiebt sie alle. Etwas Internes in einen Ordner zu
 verschieben, den Kund:innen sehen, fragt vorher und sagt, was sie sehen
 werden. Du verschiebst, was du ändern darfst; Kund:innen nur, was sie
-hinzugefügt haben.
+hinzugefügt haben, und nur in Ordner, da sie die oberste Ebene nicht
+sehen.
 
 Mitarbeitende wählen die Reihenfolge des Inhalts eines Ordners mit
 „Reihenfolge…“ in seinem Menü „Mehr“ (für die oberste Ebene im Menü

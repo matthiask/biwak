@@ -1542,11 +1542,12 @@ def item_restore(request, item_id: int, data: RestoreIn | None = None):
         Item.objects.visible_to(request.user, with_trashed=True), pk=item_id
     )
     if not (data and data.show_to_clients) and (note := restored_note(item)):
-        bad_request(
-            " ".join([
+        raise Refused(
+            ask(
+                "show_to_clients",
                 note,
                 _("Send “show_to_clients”: true to restore it anyway."),
-            ])
+            )
         )
     try:
         ops.restore(item, actor=request.user)

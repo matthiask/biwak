@@ -440,7 +440,11 @@ versions.
   could otherwise rewrite an agreed brief), replace or rename only files
   they or clients of the same organization uploaded (`User.organization`
   set and equal, decided 2026-11-21), and move only what they may change.
-  A client's item moved to the top level becomes internal.
+  The top level is internal: clients aren't offered it as a place to
+  move to, nor as a drop target; a post or the API moving there is
+  refused, 403 (`ops.can_move_to_top()`; decided 2026-11-28 by the
+  user, verification: a client moving their own file out of a visible
+  folder lost it).
 - Older versions of docs and files (pages, API, downloads) are staff
   only: they can hold what was internal before the item was shown.
 - Mentions in messages, docs and files: the forms offer `@` (new ones

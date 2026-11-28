@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Biwak\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-28 17:25+0100\n"
+"POT-Creation-Date: 2026-11-28 19:58+0100\n"
 "PO-Revision-Date: 2026-11-22 14:00+0100\n"
 "Last-Translator: Biwak\n"
 "Language-Team: German\n"
@@ -3911,6 +3911,10 @@ msgstr "Der Eintrag ist nicht im Papierkorb."
 #: biwak/items/operations.py
 msgid "Restore what it's in first."
 msgstr "Stelle zuerst wieder her, worin er liegt."
+
+#: biwak/items/operations.py
+msgid "Only staff move things to the top level of a project: clients don't see it."
+msgstr "Nur Mitarbeitende verschieben etwas auf die oberste Ebene eines Projekts: Kund:innen sehen sie nicht."
 
 #: biwak/items/operations.py
 msgid "Keep"

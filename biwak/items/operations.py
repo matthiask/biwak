@@ -1417,6 +1417,16 @@ def move_item(item, *, parent, actor):
         or Item.objects.descendants(item).filter(pk=parent.pk).exists()
     ):
         raise ValueError("A folder can't be moved into itself")
+    if parent is not None:
+        # Before the item, as a switch locks them
+        visibility.locked_root(parent)
+    # Locked and read again, saving only what the move changes: an instance
+    # read before somebody else's change doesn't take it back (found
+    # 2026-11-28, verification: a trashing, a title)
+    item.refresh_from_db(
+        fields=["parent", "project", "visible_to_clients"],
+        from_queryset=Item.objects.select_for_update(),
+    )
     folder_was = item.parent_id
     item.parent = parent
     item.position = _next_position(
@@ -1424,7 +1434,7 @@ def move_item(item, *, parent, actor):
     )
     if parent is not None:
         item.visible_to_clients = False
-    item.save()
+    item.save(update_fields=["parent", "position", "visible_to_clients"])
     visibility.recompute(item)
     # Where from and to by ID (None: the top level), for the timeline
     # (specs/timeline.md): the names as the reader may see them now
@@ -1507,6 +1517,19 @@ CLIENTS_CREATE = {Kind.TODO, Kind.MESSAGE, Kind.ANSWER}
 
 def can_create(user, kind):
     return not user.is_client or kind in CLIENTS_CREATE
+
+
+def can_move_to_top(user):
+    """Whether the person moves folders, docs and files to the top level
+    of a project: staff. It's internal; a client moving their own file
+    there lost it (decided 2026-11-28 by the user, verification)."""
+    return not user.is_client
+
+
+def top_refused():
+    return gettext(
+        "Only staff move things to the top level of a project: clients don't see it."
+    )
 
 
 def _created_as_client(creator, item):

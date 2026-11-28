@@ -553,7 +553,11 @@ def item_mail(user, item, notifications):
         from_name=sender_name(entries[-1]["event"]),
         headers={"In-Reply-To": thread, "References": thread}
         | unsubscribe_headers(context["unsubscribe_url"])
-        | (reply_to(user, item) if item.is_commentable else {}),
+        | (
+            reply_to(user, item, events=[n.event for n in notifications])
+            if item.is_commentable
+            else {}
+        ),
     )
 
 
