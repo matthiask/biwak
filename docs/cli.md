@@ -92,7 +92,9 @@ the same notifications.
 Where the pages would ask first (a move showing clients something,
 people added or dropped by a move to another project), a command stops
 and says why, and which of its options goes ahead anyway
-(`--show-to-clients`, `--confirm`).
+(`--show-to-clients`, `--confirm`). What it can't take is named by the
+option or argument it came from (`--due: Input should be a valid
+date…`).
 
 A command given several IDs (`biwak todos assign 12 13 14`, `biwak todos
 obsolete 12 13`, `biwak todos keep 12 13`, `biwak files move 31 32`)

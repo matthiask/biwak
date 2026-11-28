@@ -178,7 +178,13 @@ def list_copy(list_id, project, title, shift, no_dates, visible, as_json):
         body |= {"dates": "shift", "days": shift}
     elif no_dates:
         body["dates"] = "remove"
-    data = request("POST", f"lists/{list_id}/copy/", json=body, options=VISIBLE)
+    data = request(
+        "POST",
+        f"lists/{list_id}/copy/",
+        json=body,
+        options=VISIBLE,
+        fields={"days": "--shift"},
+    )
     if as_json:
         return echo_json(data)
     shown = " [clients]" if data["visible_to_clients"] else ""
@@ -666,7 +672,12 @@ def todo_dates(todo_ids, due, shift, remove, as_json):
         changes = {"dates": "shift", "days": shift}
     else:
         changes = {"dates": "remove"}
-    data = request("POST", "todos/dates/", json={"ids": list(todo_ids), **changes})
+    data = request(
+        "POST",
+        "todos/dates/",
+        json={"ids": list(todo_ids), **changes},
+        fields={"days": "--shift"},
+    )
     if as_json:
         return echo_json(data)
     for dated in data:

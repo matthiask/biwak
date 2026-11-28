@@ -104,6 +104,7 @@ def people_rename(person_id, name, short_name, as_json):
         f"people/{person_id}/name/",
         json={"full_name": name}
         | ({} if short_name is None else {"short_name": short_name}),
+        fields={"full_name": "NAME"},
     )
     if as_json:
         return echo_json(data)

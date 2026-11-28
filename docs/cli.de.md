@@ -96,7 +96,8 @@ Wo die Seiten zuerst fragen würden (ein Verschieben zeigt Kund:innen
 etwas, ein Verschieben in ein anderes Projekt fügt Leute hinzu oder
 entfernt sie), hält ein Befehl an und sagt, weshalb, und mit welcher
 seiner Optionen es trotzdem weitergeht (`--show-to-clients`,
-`--confirm`).
+`--confirm`). Was er nicht annehmen kann, benennt er mit der Option oder
+dem Argument, aus dem es kam (`--due: Input should be a valid date…`).
 
 Ein Befehl mit mehreren IDs (`biwak todos assign 12 13 14`, `biwak todos
 obsolete 12 13`, `biwak todos keep 12 13`, `biwak files move 31 32`)

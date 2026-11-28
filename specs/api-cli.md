@@ -51,6 +51,14 @@ API first: everything the web interface does is possible through the API
   --confirm to move anyway.", "Leave out --clients."; `request(options=)`
   in `cli/biwak_cli/core.py`; decided 2026-11-28 by the user,
   verification round 2).
+  What the schema refuses (422) the CLI names by the command's options
+  and arguments too (`--due: Input should be a valid date…`, not
+  `due_on: …`; `NAME: …` for `people rename`): the running command's
+  parameter of the field's name, also without `_id` or `_on`
+  (`time_of_day` is `--time`, `due_on` `--due`), and `request(fields=)`
+  where a command calls a field something else (`days` is `--shift`;
+  `_names()` in `cli/biwak_cli/core.py`; decided 2026-11-28 by the user,
+  verification round 3). A field no parameter names keeps the API's name.
 - Projects and members as on the web (`create_project()`,
   `joinable_projects()` in `biwak/projects/operations.py`): staff create
   projects (the creator becomes a member, no event); admins list

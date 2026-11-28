@@ -891,6 +891,45 @@ class CLIRefusalsNameOptionsTest(CLITest):
                 )
 
 
+class CLIInvalidNamesOptionsTest(CLITest):
+    """What the API's schema refuses (422) names the command's options and
+    arguments, not the API's fields (decided 2026-11-28 by the user,
+    verification round 3)"""
+
+    def invalid(self, *args):
+        result = self.biwak(*args)
+        self.assertEqual(result.exit_code, 1, result.output)
+        return result.output
+
+    def test_options(self):
+        todo = ops.create_todo(todolist=self.list, title="Tent", creator=self.ada)
+        output = self.invalid(
+            "todos", "create", self.list.pk, "Stove", "--due", "2026-13-01"
+        )
+        self.assertTrue(output.startswith("--due: "), output)
+        output = self.invalid("todos", "update", todo.pk, "--starts", "someday")
+        self.assertTrue(output.startswith("--starts: "), output)
+        output = self.invalid("todos", "dates", todo.pk, "--shift", "99999")
+        self.assertTrue(output.startswith("--shift: "), output)
+        output = self.invalid(
+            "lists", "copy", self.list.pk, "--to", self.project.pk, "--shift", "99999"
+        )
+        self.assertTrue(output.startswith("--shift: "), output)
+        question = self.biwak(
+            "checkins", "create", self.project.pk, "How?", "--schedule", "weekly",
+            "--time", "09:00", "--json",
+        ).stdout  # fmt: skip
+        question_id = json.loads(question)["id"]
+        output = self.invalid("checkins", "update", question_id, "--time", "25:00")
+        self.assertTrue(output.startswith("--time: "), output)
+
+    def test_arguments(self):
+        output = self.invalid("people", "rename", self.ada.pk, " ")
+        self.assertTrue(output.startswith("NAME: "), output)
+        output = self.invalid("todos", "create", self.list.pk, " ")
+        self.assertTrue(output.startswith("TITLE: "), output)
+
+
 class CLITimesTest(CLITest):
     """The API's timestamps in the installation's time zone, which the API
     names in a header; the machine's without it (decided 2026-11-28 by the
