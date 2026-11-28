@@ -347,7 +347,7 @@ class StaffMovedOutTest(TestCase):
             title="What did you do?",
             creator=self.root,
             rule="FREQ=WEEKLY;BYDAY=MO",
-            starts_on=dt.date(2026, 12, 7),
+            starts_on=dt.date.today(),
             time_of_day=dt.time(9),
             people=[self.bob, self.root],
         )

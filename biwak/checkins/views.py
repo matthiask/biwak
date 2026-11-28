@@ -71,6 +71,16 @@ class QuestionForm(RuleFormMixin, Form):
         "people",
     ]
 
+    def clean_starts_on(self):
+        starts_on = self.cleaned_data["starts_on"]
+        try:
+            ops.check_starts_on(
+                starts_on, was=self.item.question.starts_on if self.item else None
+            )
+        except ValueError as exc:
+            raise forms.ValidationError(str(exc)) from exc
+        return starts_on
+
     def __init__(self, *args, project, actor, item=None, **kwargs):
         super().__init__(*args, **kwargs)
         self.item = item
