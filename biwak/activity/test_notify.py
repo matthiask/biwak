@@ -286,25 +286,26 @@ class NotifyTest(TestCase):
         # Still one, unsent notification, moved forward
         notification = Notification.objects.get()
         self.assertGreater(notification.created_at, first.created_at)
-        # Sent: the session goes on without telling Bob again
+        # Sent (the 30-minute cap): what follows is a new event, Bob is told
+        # again (decided 2026-11-28, verification round 3)
         Notification.objects.update(sent_at=timezone.now())
-        self.told(lambda: ops.update_todo(self.todo, actor=self.ada, title="Three"))
-        self.assertEqual(Notification.objects.count(), 1)
-        # Unless he's mentioned now
-        self.told(
-            lambda: ops.update_todo(
-                self.todo, actor=self.ada, notes=mentions.syntax(self.bob)
-            )
+        told = self.told(
+            lambda: ops.update_todo(self.todo, actor=self.ada, title="Three")
         )
-        self.assertEqual(Notification.objects.filter(user=self.bob).count(), 2)
-        self.assertEqual(Event.objects.filter(action=Action.EDITED).count(), 1)
+        self.assertEqual(told, {self.bob})
+        self.assertEqual(Event.objects.filter(action=Action.EDITED).count(), 2)
+        self.assertEqual(Notification.objects.filter(sent_at=None).count(), 1)
+        # Which merges as usual
+        self.told(lambda: ops.update_todo(self.todo, actor=self.ada, title="Four"))
+        self.assertEqual(Event.objects.filter(action=Action.EDITED).count(), 2)
+        self.assertEqual(Notification.objects.count(), 2)
         # After 10 minutes, or by someone else, a new event
         Event.objects.filter(action=Action.EDITED).update(
             created_at=timezone.now() - dt.timedelta(minutes=11)
         )
-        ops.update_todo(self.todo, actor=self.ada, title="Four")
-        ops.update_todo(self.todo, actor=self.bob, title="Five")
-        self.assertEqual(Event.objects.filter(action=Action.EDITED).count(), 3)
+        ops.update_todo(self.todo, actor=self.ada, title="Five")
+        ops.update_todo(self.todo, actor=self.bob, title="Six")
+        self.assertEqual(Event.objects.filter(action=Action.EDITED).count(), 4)
 
     def test_a_mention_removed_within_a_merged_edit_doesnt_count(self):
         """The event's mentions follow the text after its last merged

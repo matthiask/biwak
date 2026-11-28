@@ -33,7 +33,11 @@ another list, to its watchers** (decided 2026-11-28,
 within 10 minutes of their last one updates that event's time instead of
 creating a new one, even when others' events came in between (never a
 later one: an import's edit at Basecamp's time left the person's edit of
-today alone, verification round 2, 2026-11-28); a merged
+today alone, verification round 2, 2026-11-28), and never one mailed to
+somebody already (the 30-minute cap or the digest went out while the
+person kept editing): what follows is a new event, unread again and
+mailed by the usual rules (decided 2026-11-28, verification round 3:
+the edits after the capped mail were never told); a merged
 edit tells nobody again who was told already, except people mentioned in
 it for the first time. Its `mentioned` follows the text after its last
 change (consistent, 2026-11-28, `mentions.update()`): somebody mentioned
