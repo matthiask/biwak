@@ -426,7 +426,7 @@ def show_todo(data):
         reactions = show_reactions(completion["reactions"]) or "no reactions"
         by = completion["completed_by"]
         click.echo(
-            f"Completed by {names([by]) if by else 'somebody'},"
+            f"Completed by {names([by]) if by else 'Biwak'},"
             f" {completion['completed_at'][:16]} (event {completion['id']}):"
             f" {reactions}"
         )

@@ -68,7 +68,8 @@ API first: everything the web interface does is possible through the API
   stale to-do obsolete, the importer) are named "Biwak" in the CLI, as
   on the pages; the skills say so (fixed 2026-11-28, CLI 0.76.0; older
   CLIs crash on them in `feed` and `lantern`, `MINIMUM` stays: updating
-  helps them as much).
+  helps them as much). `todos show` too for a completion by nobody (it
+  said "somebody"; decided 2026-11-28 by the user, verification round 2).
 - No webhooks (decided 2026-11-22: no use case now); specified before
   building when one comes up.
 

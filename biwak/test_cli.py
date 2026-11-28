@@ -18,7 +18,7 @@ from rich.color import ColorSystem
 
 from biwak import api_conventions, cli_version
 from biwak.accounts.models import APIToken
-from biwak.activity.models import LevelOverride
+from biwak.activity.models import Action, Event, LevelOverride
 from biwak.activity.operations import subscribe
 from biwak.files.models import Attachment
 from biwak.items import operations as ops
@@ -781,6 +781,16 @@ class CLIEventsWithoutActorTest(CLITest):
         result = self.biwak("lantern")
         self.assertEqual(result.exit_code, 0, result.output)
         self.assertRegex(result.output, r"Biwak +marked obsolete")
+
+    def test_todos_show(self):
+        """A completion by nobody (the importer; decided 2026-11-28 by the
+        user, verification round 2: it said "somebody")"""
+        todo = ops.create_todo(todolist=self.list, title="Done", creator=self.cleo)
+        ops.complete(todo, actor=self.cleo)
+        Event.objects.filter(item=todo, action=Action.COMPLETED).update(actor=None)
+        result = self.biwak("todos", "show", todo.pk)
+        self.assertEqual(result.exit_code, 0, result.output)
+        self.assertIn("Completed by Biwak,", result.output)
 
 
 class CLIRefusalsNameOptionsTest(CLITest):
