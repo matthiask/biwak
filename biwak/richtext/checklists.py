@@ -58,6 +58,20 @@ def count(text):
     return sum(checked for _line, checked in found), len(found)
 
 
+def listed(text):
+    """``[(checked, first line's text)]`` of the checkboxes, in reading
+    order (the API's ``items/{id}/checklist/``)"""
+    if not text or "[" not in text:
+        return []
+    lines = _LINES.split(text)[::2]
+    result = []
+    for line, checked in boxes(_parse(text)):
+        match = _BOX.match(lines[line]) if line < len(lines) else None
+        label = lines[line][match.end() :] if match else lines[line]
+        result.append((checked, label.strip()))
+    return result
+
+
 def tick(text, index, checked=None):
     """The text with checkbox ``index`` toggled (or set to ``checked``);
     ``NoCheckbox`` if there's none, or the line isn't what the parser said

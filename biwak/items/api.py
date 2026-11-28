@@ -47,6 +47,7 @@ from biwak.items.models import (
     STALE_AFTER_LONG,
     SWITCH_MESSAGE,
     Assignment,
+    Comment,
     Group,
     Item,
     Kind,
@@ -63,6 +64,7 @@ from biwak.projects.api import project_for
 from biwak.reactions.models import Reaction
 from biwak.reactions.operations import prefetch
 from biwak.reactions.schemas import ReactionOut, reactions_out
+from biwak.richtext import checklists
 
 
 router = Router(tags=["items"])
@@ -1205,6 +1207,103 @@ def comment_create(request, item_id: int, data: CommentIn):
 class SubscriptionOut(Schema):
     item_id: int
     subscribed: bool
+
+
+# Ticking a box in place (decided 2026-11-28 by the user, verification
+# round 2: the pages' ``items/<id>/tick/``)
+
+
+class BoxOut(Schema):
+    index: int
+    checked: bool
+    text: str = Field(description="The rest of the box's line, as Markdown.")
+
+
+class ChecklistOut(Schema):
+    version: str = Field(
+        description="The text's version, to send back when ticking: a"
+        " changed text is a 409."
+    )
+    boxes: list[BoxOut]
+    checklist_done: int
+    checklist_total: int
+
+
+def checklist_out(text):
+    boxes = checklists.listed(text)
+    return {
+        "version": checklists.text_hash(text),
+        "boxes": [
+            {"index": index, "checked": checked, "text": label}
+            for index, (checked, label) in enumerate(boxes)
+        ],
+        "checklist_done": sum(checked for checked, _label in boxes),
+        "checklist_total": len(boxes),
+    }
+
+
+def _comment(item, comment_id):
+    if comment_id is None:
+        return None
+    return get_object_or_404(Comment, pk=comment_id, item=item)
+
+
+@router.get("items/{item_id}/checklist/", response=ChecklistOut)
+def checklist_detail(request, item_id: int, comment_id: int | None = None):
+    """The checkboxes of the item's text (to-dos' notes, messages, docs,
+    files' descriptions, check-in answers), or of its comment
+    ``comment_id``, with the text's version"""
+    item = item_for(request, item_id)
+    comment = _comment(item, comment_id)
+    return checklist_out(comment.content if comment else ops.text_of(item))
+
+
+class TickIn(Schema):
+    index: int = Field(description="The box, counted from 0 in reading order.")
+    checked: bool | None = Field(
+        None, description="Ticks it (true) or unticks it (false); null toggles."
+    )
+    version: str = Field(description="The ``version`` of the text you saw.")
+    comment_id: int | None = Field(None, description="A box of this comment.")
+
+
+@router.post("items/{item_id}/tick/", response=ChecklistOut)
+def item_tick(request, item_id: int, data: TickIn):
+    """Ticks a box without editing the whole text, as the pages do: an edit
+    like any other, by whoever may change the text (to-dos: everybody who
+    sees them). A text changed since ``version``, an open edit form or a
+    read-only doc is a 409; no such box a 400."""
+    from biwak.files.operations import DocReadOnly
+    from biwak.items import editing
+
+    item = item_for(request, item_id)
+    comment = _comment(item, data.comment_id)
+    if comment is None and item.kind == Kind.DOC and item.doc.read_only:
+        # As the API's doc saves say (the pages disable the boxes)
+        raise HttpError(409, _("The doc is read-only."))
+    try:
+        text = ops.tick(
+            item,
+            actor=request.user,
+            index=data.index,
+            version=data.version,
+            comment=comment,
+            checked=data.checked,
+        )
+    except editing.BeingEdited as exc:
+        raise HttpError(
+            409, editing.being_edited_message(request.user, item.project, exc.users)
+        ) from exc
+    except ops.ChecklistConflict as exc:
+        raise HttpError(
+            409,
+            editing.changed_message(request.user, item.project, exc.who, exc.when),
+        ) from exc
+    except DocReadOnly as exc:
+        raise HttpError(409, _("The doc is read-only.")) from exc
+    except checklists.NoCheckbox:
+        bad_request(_("There's no such checkbox."))
+    return checklist_out(text)
 
 
 @router.get("items/{item_id}/subscription/", response=SubscriptionOut)

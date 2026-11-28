@@ -905,6 +905,53 @@ class CLITimesTest(CLITest):
             )
 
 
+class CLIChecklistsTest(CLITest):
+    """Ticking a box in place (decided 2026-11-28 by the user,
+    verification round 2)"""
+
+    def setUp(self):
+        super().setUp()
+        self.todo = ops.create_todo(
+            todolist=self.list,
+            title="Pack",
+            creator=self.ada,
+            notes="- [ ] tent\n- [x] stove",
+        )
+
+    def test_list_and_tick(self):
+        output = self.biwak("checklists", "--item", self.todo.pk).output
+        self.assertIn("0 [ ] tent", output)
+        self.assertIn("1 [x] stove", output)
+        self.assertIn("Version: ", output)
+        result = self.biwak("checklists", "tick", self.todo.pk, 0)
+        self.assertEqual(result.exit_code, 0, result.output)
+        self.assertIn("Ticked 0 of #", result.output)
+        self.todo.todo.refresh_from_db()
+        self.assertEqual(self.todo.todo.notes, "- [x] tent\n- [x] stove")
+        data = json.loads(
+            self.biwak(
+                "checklists", "tick", self.todo.pk, 1, "--uncheck", "--json"
+            ).stdout
+        )
+        self.assertEqual(data["checklist_done"], 1)
+        # A version from before: the text changed since
+        result = self.biwak(
+            "checklists", "tick", self.todo.pk, 0, "--version", "0123456789abcdef"
+        )
+        self.assertEqual(result.exit_code, 1)
+        self.assertIn("409: Changed by you", result.output)
+
+    def test_a_comments_boxes(self):
+        comment = ops.add_comment(self.todo, author=self.ada, content="- [ ] call")
+        args = ("--comment", comment.pk)
+        self.assertIn(
+            "0 [ ] call", self.biwak("checklists", "--item", self.todo.pk, *args).output
+        )
+        self.biwak("checklists", "tick", self.todo.pk, 0, *args)
+        comment.refresh_from_db()
+        self.assertEqual(comment.content, "- [x] call")
+
+
 class CLIImageTest(CLITest):
     def picture(self):
         from biwak.accounts.test_images import picture

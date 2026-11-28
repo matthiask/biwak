@@ -111,6 +111,7 @@ decided 2026-11-22 (`cli-style.md`):
   `biwak messages`, `biwak docs`, `biwak files`, `biwak folders`,
   `biwak checkins`, `biwak links`, `biwak members`, `biwak projects`,
   `biwak people`, `biwak teams`, `biwak bookmarks`, `biwak invitations`,
+  `biwak checklists` (an item's boxes, `editor.md`),
   `biwak public-links`, `biwak forwarded`, `biwak orgs`, `biwak devices`
   (push notifications', `web-push.md`).
 - **The group alone lists** (`invoke_without_command`, as `gov

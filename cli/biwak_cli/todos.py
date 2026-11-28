@@ -780,6 +780,67 @@ def todo_comment(todo_id, text, attach, as_json):
     return None
 
 
+@cli.group(invoke_without_command=True)
+@click.option("--item", "item_id", type=int, help="The item's ID.")
+@click.option("--comment", "comment_id", type=int, help="This comment's boxes.")
+@json_option
+@click.pass_context
+def checklists(ctx, item_id, comment_id, as_json):
+    """Checkboxes of texts (to-dos' notes, messages, docs, files, check-in
+    answers); without a command those of --item, numbered from 0, and the
+    text's version"""
+    if ctx.invoked_subcommand is not None:
+        return None
+    need(item_id, "--item")
+    params = {"comment_id": comment_id} if comment_id else {}
+    data = request("GET", f"items/{item_id}/checklist/", params=params)
+    if as_json:
+        return echo_json(data)
+    for box in data["boxes"]:
+        click.echo(f"{box['index']} [{'x' if box['checked'] else ' '}] {box['text']}")
+    click.echo(f"Version: {data['version']}")
+    return None
+
+
+@checklists.command("tick")
+@click.argument("item_id", metavar="ITEM", type=int)
+@click.argument("index", type=int)
+@click.option("--uncheck", is_flag=True, help="Untick it instead.")
+@click.option("--comment", "comment_id", type=int, help="A box of this comment.")
+@click.option(
+    "--version",
+    help="The version listed with the boxes: refused if the text changed"
+    " since (default: the text as it is now).",
+)
+@json_option
+def checklists_tick(item_id, index, uncheck, comment_id, version, as_json):
+    """Tick box INDEX (from `biwak checklists --item ITEM`) of ITEM's text
+    or of a comment, without editing the rest: an edit like any other"""
+    if version is None:
+        params = {"comment_id": comment_id} if comment_id else {}
+        version = request("GET", f"items/{item_id}/checklist/", params=params)[
+            "version"
+        ]
+    data = request(
+        "POST",
+        f"items/{item_id}/tick/",
+        json={
+            "index": index,
+            "checked": not uncheck,
+            "version": version,
+            "comment_id": comment_id,
+        },
+    )
+    if as_json:
+        return echo_json(data)
+    done = "Unticked" if uncheck else "Ticked"
+    click.echo(
+        f"{done} {index} of #{item_id}: {data['checklist_done']} of"
+        f" {data['checklist_total']} done."
+    )
+    return None
+
+
 @cli.group()
 def reactions():
     """Reactions on to-dos, comments and to-dos getting completed"""

@@ -47,6 +47,8 @@ biwak todos --mine --started
 biwak todos create LIST "Order the tent" --due 2026-12-01 --starts 2026-11-28 --assign 3
 biwak lists add-from-text LIST plan.md --preview
 biwak todos complete TODO
+biwak checklists --item TODO
+biwak checklists tick TODO 2
 biwak todos --assignee 7
 biwak todos --list LIST --mine
 biwak todos --list LIST --group none

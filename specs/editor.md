@@ -33,7 +33,16 @@ toolbar on every Markdown field; pasting rich text keeps the structure.
   who sees them, since to-dos are shared work; else `can_change()`),
   others see disabled boxes. Comments: their author and staff, no event.
   The peek, old doc versions and read-only docs can't be ticked. The API
-  has no tick endpoint: `PATCH` the text.
+  ticks the same way (decided 2026-11-28 by the user, verification round
+  2; before, only `PATCH` of the text): `GET items/{id}/checklist/`
+  (`?comment_id=`) lists the boxes (index, checked, the line's text)
+  and the text's `version`, `POST items/{id}/tick/` with `index`,
+  `checked` (null toggles), `version` and `comment_id` answers the same
+  for the new text; a changed text, an open edit form and a read-only
+  doc are 409s, no such box a 400. CLI: `biwak checklists --item ITEM
+  [--comment ID]`, `biwak checklists tick ITEM INDEX [--uncheck]
+  [--comment ID] [--version V]` (without `--version` the text as it is
+  now).
 
 ## Ticking while someone edits
 

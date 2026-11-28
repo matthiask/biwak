@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Biwak\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-28 14:12+0100\n"
+"POT-Creation-Date: 2026-11-28 14:19+0100\n"
 "PO-Revision-Date: 2026-11-22 14:00+0100\n"
 "Last-Translator: Biwak\n"
 "Language-Team: German\n"
@@ -2472,7 +2472,7 @@ msgstr "Nur Mitarbeitende machen Dokumente schreibgeschützt."
 msgid "The title is the text's first line."
 msgstr "Der Titel ist die erste Zeile des Texts."
 
-#: biwak/files/api.py biwak/files/docs.py
+#: biwak/files/api.py biwak/files/docs.py biwak/items/api.py
 msgid "The doc is read-only."
 msgstr "Das Dokument ist schreibgeschützt."
 
@@ -3255,6 +3255,10 @@ msgstr "Listen und Ordner haben keine Kommentare."
 #: biwak/items/api.py
 msgid "The comment is empty."
 msgstr "Der Kommentar ist leer."
+
+#: biwak/items/api.py
+msgid "There's no such checkbox."
+msgstr "Dieses Kästchen gibt es nicht."
 
 #: biwak/items/api.py
 msgid "Send at least one person."
