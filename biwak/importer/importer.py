@@ -674,10 +674,24 @@ class Importer(Resolver):
             self._settle(bc_type, rec)
         return done
 
-    def _skip(self, rec):
-        """``--since``: what wasn't changed since isn't looked at again"""
+    def _skip(self, rec, bc_type=None):
+        """``--since``: what wasn't changed since isn't looked at again.
+        Not what the import trashed (``bc_type``: its mapping's
+        ``trashed_at``): restoring in Basecamp may keep ``updated_at``
+        (found 2026-11-28 in verification round 3: it stayed in the trash
+        and was purged)."""
         updated = parse_time(rec.get("updated_at"))
-        return bool(self.since and updated and updated < self.since)
+        if not (self.since and updated and updated < self.since):
+            return False
+        if bc_type is None:
+            return True
+        key = (bc_type, rec["id"])
+        if key not in self._mappings:
+            self._mappings[key] = ImportedObject.objects.filter(
+                basecamp_type=bc_type, basecamp_id=rec["id"]
+            ).first()
+        mapped = self._mappings[key]
+        return mapped is None or mapped.trashed_at is None
 
     # People ------------------------------------------------------------------
 
@@ -1881,7 +1895,7 @@ class Importer(Resolver):
             self._todo(rec, item, group, parent_visible, project, "Todo")
 
     def _todo(self, rec, item, group, parent_visible, project, bc_type):
-        if self._skip(rec):
+        if self._skip(rec, bc_type):
             return
         creator = self._user(rec.get("creator"))
         if not self._inherits(rec, parent_visible, "to-do"):
@@ -2172,7 +2186,7 @@ class Importer(Resolver):
             self._message(rec, project)
 
     def _message(self, rec, project):
-        if self._skip(rec):
+        if self._skip(rec, "Message"):
             return
         creator = self._user(rec.get("creator"))
         visible = bool(rec.get("visible_to_clients"))
@@ -2367,7 +2381,7 @@ class Importer(Resolver):
         )
 
     def _document(self, rec, project, parent, parent_visible, nested, internal):
-        if self._skip(rec):
+        if self._skip(rec, "Document"):
             return
         parent, visible = self._place(
             rec, "doc", parent, parent_visible, nested, internal
@@ -2422,7 +2436,7 @@ class Importer(Resolver):
         self._follow("Document", rec, item)
 
     def _upload(self, rec, project, parent, parent_visible, nested, internal):
-        if self._skip(rec):
+        if self._skip(rec, "Upload"):
             return
         name = rec.get("filename") or rec["title"]
         folder = (rec.get("parent") or {}).get("title")
@@ -2545,7 +2559,7 @@ class Importer(Resolver):
         asked = []
         read = []
         for answer in answers:
-            if self._skip(answer):
+            if self._skip(answer, "Question::Answer"):
                 continue
             mapped, _found = self._mapping("Question::Answer", answer["id"])
             new = mapped is None or mapped.basecamp_updated_at is None

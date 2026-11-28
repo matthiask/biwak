@@ -606,7 +606,10 @@ text reused the first item's row and showed a plain "attachment"). **Links to
   the same. Inside a list or folder trashed in Biwak it stays in the
   trash and comes back with it (its `trashed_at` the container's). Found
   by the listings before the check for changes (restoring may keep
-  `updated_at`); the report lists them ("Restored in Basecamp, restored
+  `updated_at`), and before `--since`'s: a leaf whose mapping has
+  `trashed_at` isn't skipped (found 2026-11-28 in verification round 3:
+  `--since` skipped it, so it stayed in the trash and was purged after
+  30 days); the report lists them ("Restored in Basecamp, restored
   here:", a dry run "to restore here").
   **New in a list or folder in Biwak's trash** (decided 2026-11-28 by the
   user, verification round 2: new Basecamp to-dos, docs, files and

@@ -1501,6 +1501,31 @@ class TrashedTest(ImportCase):
         item.refresh_from_db()
         self.assertEqual(item.status, Status.TRASHED)
 
+    def test_restored_in_basecamp_with_since(self):
+        """``--since`` doesn't skip what the import trashed: restoring may
+        keep ``updated_at`` (found 2026-11-28 in verification round 3: it
+        stayed in the trash and was purged after 30 days)"""
+        self.run_import()
+        trashed = [
+            ("/todolists/301/todos.json", 1, "Todo", "Raise the rate for Cleo"),
+            ("/vaults/410/documents.json", 0, "Document", "Public doc"),
+            ("/message_boards/200/messages.json", 1, "Message", "We have a camp"),
+        ]
+        recs = []
+        for listing, index, bc_type, _title in trashed:
+            original = self.client_.data[listing][index]["updated_at"]
+            recs.append((self.trash_in_basecamp(listing, index, bc_type), original))
+        self.run_import()
+        for (listing, _index, bc_type, title), (rec, original) in zip(
+            trashed, recs, strict=True
+        ):
+            self.assertEqual(self.item(title).status, Status.TRASHED)
+            self.restore_in_basecamp(listing, rec, bc_type, updated_at=original)
+        self.run_import(since=at("2026-02-05T00:00:00+00:00"))
+        for _listing, _index, _bc_type, title in trashed:
+            with self.subTest(title):
+                self.assertEqual(self.item(title).status, Status.ACTIVE)
+
     def test_a_restored_list_brings_its_todos(self):
         self.run_import()
         listing = "/todosets/300/todolists.json"
