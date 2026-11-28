@@ -100,13 +100,22 @@
                     <div class="small text-body-secondary">{{ user.email }}</div>
                   </div>
                 </div>
-                {% if user.can_activate %}
-                  <a
-                    class="btn btn-sm btn-quiet"
-                    href="{% url 'person_activate' user.pk %}?next={{ request.get_full_path|urlencode }}"
-                    data-modal
-                  >{% translate "Activate…" %}</a>
-                {% endif %}
+                <div class="d-flex gap-2">
+                  {% if user.can_activate %}
+                    <a
+                      class="btn btn-sm btn-quiet"
+                      href="{% url 'person_activate' user.pk %}?next={{ request.get_full_path|urlencode }}"
+                      data-modal
+                    >{% translate "Activate…" %}</a>
+                  {% endif %}
+                  {% if user.can_deactivate %}
+                    <a
+                      class="btn btn-sm btn-quiet"
+                      href="{% url 'person_deactivate' user.pk %}?next={{ request.get_full_path|urlencode }}"
+                      data-modal
+                    >{% translate "Deactivate…" %}</a>
+                  {% endif %}
+                </div>
               </div>
             {% endfor %}
           </div>

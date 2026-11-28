@@ -272,6 +272,66 @@ class DeactivateTest(Base):
         self.assertFalse(self.active(self.ada))
 
 
+class WaitingTest(Base):
+    """Deactivating people waiting to be activated marks them left without
+    activating them (decided 2026-11-28 by the user, verification round 2)"""
+
+    def test_marks_them_left(self):
+        done = activation.deactivate([self.cleo], actor=self.ada)
+        self.assertEqual(done, [self.cleo])
+        self.cleo.refresh_from_db()
+        self.assertFalse(self.cleo.is_active)
+        self.assertEqual(self.cleo.left_at, timezone.localdate())
+        self.assertFalse(self.cleo.left_in_basecamp)
+
+    def test_people_who_left_are_skipped(self):
+        day = timezone.localdate() - timezone.timedelta(days=3)
+        User.objects.filter(pk=self.cleo.pk).update(left_at=day)
+        self.assertEqual(activation.deactivate([self.cleo], actor=self.ada), [])
+        self.cleo.refresh_from_db()
+        self.assertEqual(self.cleo.left_at, day)
+
+    def test_staff_waiting_by_admins_only(self):
+        with self.assertRaises(PermissionError):
+            activation.deactivate([self.staffer], actor=self.ada)
+        activation.deactivate([self.staffer], actor=self.root)
+        self.staffer.refresh_from_db()
+        self.assertIsNotNone(self.staffer.left_at)
+
+    def test_offered_on_the_page_the_list_and_the_palette(self):
+        self.client.force_login(self.ada)
+        url = f"/people/{self.cleo.pk}/deactivate/"
+        self.assertContains(self.client.get(f"/people/{self.cleo.pk}/"), url)
+        self.assertContains(self.client.get("/people/?inactive=1"), url)
+        actions = palette_data(self.client.get(f"/people/{self.cleo.pk}/"))["actions"]
+        self.assertIn(url, [a.get("url") for a in actions])
+        # Not for those staff may not change
+        self.assertNotContains(
+            self.client.get("/people/?inactive=1"),
+            f"/people/{self.staffer.pk}/deactivate/",
+        )
+        response = self.client.post(url, {"next": "/people/?inactive=1"})
+        self.assertRedirects(
+            response, "/people/?inactive=1", fetch_redirect_response=False
+        )
+        self.cleo.refresh_from_db()
+        self.assertIsNotNone(self.cleo.left_at)
+        self.assertFalse(self.cleo.is_active)
+        self.assertContains(self.client.get("/people/?left=1"), self.cleo.email)
+        # Not offered again once they left
+        self.assertNotContains(self.client.get(f"/people/{self.cleo.pk}/"), url)
+
+    def test_api(self):
+        self.client.force_login(self.ada)
+        response = self.client.post(
+            f"/api/v1/people/{self.cleo.pk}/deactivate/",
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(response.json()["is_active"])
+        self.assertEqual(response.json()["left_at"], str(timezone.localdate()))
+
+
 class PagesTest(Base):
     def modal(self, url, **data):
         method = self.client.post if data else self.client.get
@@ -354,7 +414,8 @@ class PagesTest(Base):
         self.client.force_login(self.ada)
         page = self.client.get(f"/people/{self.cleo.pk}/")
         self.assertContains(page, "Activate…")
-        self.assertNotContains(page, "Deactivate…")
+        # Waiting to be activated: marked left (decided 2026-11-28)
+        self.assertContains(page, "Deactivate…")
         self.assertNotContains(
             self.client.get(f"/people/{self.staffer.pk}/"), "Activate…"
         )

@@ -197,8 +197,15 @@ against a real account 2026-11-22) and whoever was imported from it
   active admin (an error on the page, 400 in the API). The rows of the
   people and of every active admin are locked first, in the order of
   their IDs (`lock_with_admins()`), so two requests can't each deactivate
-  an admin the other counted on. Already inactive people are skipped
+  an admin the other counted on. People who left already are skipped
   quietly.
+- **People waiting to be activated** (inactive, no `left_at`) can be
+  deactivated too (decided 2026-11-28 by the user, verification round
+  2): they get `left_at` and move to "People who left" without ever
+  being activated (`activation.deactivatable()`). "Deactivate…" is on
+  their page, their row under "Inactive" and in the palette; the API and
+  the CLI take them too. The question says they move to the people who
+  left.
 - **Ends access at once:** sessions (`UserSession.end()`), API tokens,
   calendar links and push devices (decided 2026-11-28) are deleted; open websockets close through
   `sso.session_alive()` after `live.check_access(user=…)` told them to

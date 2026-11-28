@@ -294,7 +294,10 @@ Push-Benachrichtigungen werden gelöscht, und sie kann sich
 nicht mehr anmelden, während bleibt, was sie getan hat. Ihre To-dos
 bleiben ihr zugewiesen, als inaktiv markiert, bis jemand sie übergibt;
 Erwähnungen zeigen ihren Namen, ebenfalls als inaktiv markiert, neu
-erwähnen kann man sie aber nicht.
+erwähnen kann man sie aber nicht. Auch wer darauf wartet, aktiviert
+zu werden, lässt sich deaktivieren („Deaktivieren…“ unter „Inaktiv“ oder
+auf der Seite der Person): Die Person kommt zu „Ehemalige“, ohne
+je aktiviert zu werden.
 Die Frage vor dem Deaktivieren sagt, wie viele offene To-dos sie hat
 (der Link zeigt sie auf der To-do-Seite, wo „Zuweisen…“ sie übergibt)
 und in welchen Projekten sie die einzige aktive Mitarbeiterin oder der

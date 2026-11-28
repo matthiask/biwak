@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Biwak\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-28 12:42+0100\n"
+"POT-Creation-Date: 2026-11-28 14:24+0100\n"
 "PO-Revision-Date: 2026-11-22 14:00+0100\n"
 "Last-Translator: Biwak\n"
 "Language-Team: German\n"
@@ -4411,6 +4411,10 @@ msgid "They are signed out everywhere, their API tokens and calendar link are de
 msgstr "Die Person wird überall abgemeldet, ihre API-Tokens und ihr Kalenderlink werden gelöscht, und sie kann sich erst wieder anmelden, wenn jemand sie wieder aktiviert. Was sie gemacht hat, bleibt."
 
 #: biwak/organizations/people.py
+msgid "They aren't activated and move to the people who left. What they did stays. They can still be activated from their page."
+msgstr "Die Person wird nicht aktiviert und kommt zu den Ehemaligen. Was sie gemacht hat, bleibt. Aktivieren lässt sie sich weiterhin auf ihrer Seite."
+
+#: biwak/organizations/people.py
 msgid "Deactivate"
 msgstr "Deaktivieren"
 
@@ -4921,7 +4925,8 @@ msgstr "Aktivieren…"
 msgid "Edit the name…"
 msgstr "Namen bearbeiten…"
 
-#: biwak/palette/actions.py biwak/templates/organizations/person.html
+#: biwak/palette/actions.py biwak/templates/organizations/people.html
+#: biwak/templates/organizations/person.html
 msgid "Deactivate…"
 msgstr "Deaktivieren…"
 

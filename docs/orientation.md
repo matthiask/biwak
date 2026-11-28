@@ -252,7 +252,9 @@ they are signed out everywhere, their API tokens, calendar link and
 devices for push notifications are deleted and they can't sign in, while what they did stays. They stay
 assigned to their to-dos, marked as inactive, until someone hands them
 over; mentions of them show their name, marked as inactive too, but they
-can't be mentioned anew. The question before deactivating says how many open to-dos they
+can't be mentioned anew. Somebody waiting to be activated can be
+deactivated too ("Deactivate…" under "Inactive" or on their page): they
+move to "People who left" without ever being activated. The question before deactivating says how many open to-dos they
 have (the link lists them on the to-dos page, where "Assign…" hands
 them over) and which projects they're the only active staff member of,
 counting only projects you can open; it never stops you. Staff change clients, admins also staff and

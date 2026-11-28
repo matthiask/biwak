@@ -113,7 +113,11 @@ def decorate(user, viewer):
     user.show_left = user.left_at is not None and project_ops.can_manage_members(viewer)
     # Activating and deactivating (specs/activation.md)
     user.can_activate = not user.is_active and activation.can_change(viewer, user)
-    user.can_deactivate = user.is_active and activation.can_deactivate(viewer, user)
+    # Also for people waiting to be activated: marks them left (decided
+    # 2026-11-28)
+    user.can_deactivate = activation.deactivatable(user) and activation.can_deactivate(
+        viewer, user
+    )
     # Correcting a name ("NACHNAME VORNAME"), the same split (decided
     # 2026-11-21); one's own in the settings
     user.can_rename = user.pk != viewer.pk and activation.can_change(viewer, user)
@@ -397,6 +401,12 @@ def person_deactivate(request, pk):
             "They are signed out everywhere, their API tokens and calendar"
             " link are deleted, and they can't sign in until somebody"
             " activates them again. What they did stays."
+        )
+        if who.is_active
+        # Waiting to be activated (decided 2026-11-28)
+        else _(
+            "They aren't activated and move to the people who left. What they"
+            " did stays. They can still be activated from their page."
         ),
         cancel_url=back(request, who),
         submit_label=_("Deactivate"),

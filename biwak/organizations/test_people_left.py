@@ -44,9 +44,11 @@ class OperationsTest(Base):
         self.assertEqual(self.left_at(self.chris), timezone.localdate())
         self.assertFalse(self.chris.is_active)
 
-    def test_deactivating_somebody_inactive_changes_nothing(self):
+    def test_deactivating_marks_waiting_people_left(self):
+        # Decided 2026-11-28 by the user: waiting people are marked left;
+        # the day of those who left stays
         activation.deactivate([self.wade, self.lena], actor=self.ada)
-        self.assertIsNone(self.left_at(self.wade))
+        self.assertEqual(self.left_at(self.wade), timezone.localdate())
         self.assertEqual(self.left_at(self.lena), LEFT_ON)
 
     def test_activating_clears_it(self):
