@@ -643,7 +643,11 @@ text reused the first item's row and showed a plain "attachment"). **Links to
   folders were created active inside it, `refuse_closed()` is off while
   importing): they arrive trashed, with the container's `trashed_at`
   (`Importer._in_trash()`), so they come back when it's restored and go
-  when it's purged, like its other children. **Moved there in Basecamp**
+  when it's purged, like its other children. An "(internal)" twin made
+  for one in the trash is in the trash with it, with its `trashed_at`,
+  and so is what goes into it (found 2026-11-28 in the verification's
+  risks: an internal to-do went into an active twin; `Importer._twin()`).
+  **Moved there in Basecamp**
   the same (found 2026-11-28 in verification round 3: a to-do, doc, file
   or folder moved into a list or folder in Biwak's trash stayed active
   inside it): after the move it is in the trash with the container's

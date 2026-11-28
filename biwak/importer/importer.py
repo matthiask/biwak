@@ -1585,7 +1585,7 @@ class Importer(Resolver):
                     self._stamp(item, container)
                     return item
 
-                found.append(self._upsert("Vault::Internal", container, create=create))
+                found.append(self._twin("Vault::Internal", container, "Vault", create))
             return found[0]
 
         get.container = container
@@ -1634,14 +1634,38 @@ class Importer(Resolver):
                 self._stamp(item, container)
                 return item
 
-            self._internal_lists[key] = self._upsert(
-                "Todolist::Internal", container, create=create
+            self._internal_lists[key] = self._twin(
+                "Todolist::Internal", container, bc_type, create
             )
         item = self._internal_lists[key]
         self._moved("to-do", todo_rec, container, "list")
         if item is None or group is None:
             return item, None
         return item, self._internal_group(item, group)
+
+    def _twin(self, bc_type, container, original_type, create):
+        """The internal twin of a visible list, card table or folder
+        (``original_type``, its type): ``_upsert()``. One made for an
+        original in Biwak's trash is in the trash with it, with its
+        ``trashed_at``, and comes back with it (found 2026-11-28 in the
+        verification's risks: an internal to-do went into an active twin;
+        the twins follow their originals, ``importer.models.twins()``)."""
+        original = self._find(original_type, container["id"])
+
+        def made():
+            item = create()
+            if (
+                original is not None
+                and original.status == Status.TRASHED
+                and original.project_id == item.project_id
+            ):
+                item.status, item.trashed_at = Status.TRASHED, original.trashed_at
+                Item.objects.filter(pk=item.pk).update(
+                    status=item.status, trashed_at=item.trashed_at
+                )
+            return item
+
+        return self._upsert(bc_type, container, create=made)
 
     def _internal_group(self, item, group):
         """The twin of the group being imported in the internal list ``item``:

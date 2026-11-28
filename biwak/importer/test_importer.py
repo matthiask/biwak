@@ -3772,6 +3772,47 @@ class InternalTwinTrashTest(ImportCase):
         self.assertEqual(self.item("Kitchen plan").status, Status.ACTIVE)
 
 
+class NewTwinInTrashTest(ImportCase):
+    """The "(internal)" twin made for a list or folder in Biwak's trash is
+    in the trash with it (found 2026-11-28 in the verification's risks: an
+    internal to-do went into an active twin)"""
+
+    def assertTrashedWith(self, item, original):
+        item.refresh_from_db()
+        self.assertEqual(
+            (item.status, item.trashed_at), (Status.TRASHED, original.trashed_at)
+        )
+
+    def test_a_todo(self):
+        todos = self.client_.data["/todolists/301/todos.json"]
+        leaky = todos.pop(1)
+        self.run_import()
+        self.assertFalse(Item.objects.filter(title="Kitchen plan (internal)").exists())
+        plan = self.item("Kitchen plan")
+        ops.trash(plan, actor=self.ada)
+        plan.refresh_from_db()
+        todos.append(leaky)
+        self.run_import()
+        twin = self.item("Kitchen plan (internal)")
+        self.assertTrashedWith(twin, plan)
+        self.assertTrashedWith(self.item("Raise the rate for Cleo"), plan)
+        ops.restore(plan, actor=self.ada)
+        self.assertEqual(self.item("Raise the rate for Cleo").status, Status.ACTIVE)
+
+    def test_a_doc(self):
+        self.run_import()
+        public = self.item("Public")
+        ops.trash(public, actor=self.ada)
+        public.refresh_from_db()
+        docs = self.client_.data["/vaults/410/documents.json"]
+        docs.append(
+            docs[0] | {"id": 4199, "title": "Secret doc", "visible_to_clients": False}
+        )
+        self.run_import()
+        self.assertTrashedWith(self.item("Public (internal)"), public)
+        self.assertTrashedWith(self.item("Secret doc"), public)
+
+
 class StartDatesTest(ImportCase):
     """Basecamp's ``starts_on`` (specs/start-dates.md)"""
 
