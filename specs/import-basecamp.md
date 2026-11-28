@@ -247,7 +247,11 @@ were written on what was imported before).
   a dry run and the run after it;
   `--no-cache` neither). Keyed by the SHA-256 of who asks and the URL:
   what an answer contains depends on who asks (addresses only for
-  administrators). Who asks is the token's person
+  administrators). A listing's pages are cached one by one; once a page
+  is asked again, the following ones are asked too (found 2026-11-28 in
+  the verification's risks: page 1 expired and page 2 not, so what moved
+  onto page 2 in between was missed, a person marked left). Who asks is
+  the token's person
   (`/my/profile.json`, asked at the start of every run, never from the
   cache; decided 2026-11-27, it was the token: a renewed token found
   nothing); the token itself isn't stored. Errors aren't cached,
