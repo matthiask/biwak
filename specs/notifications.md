@@ -553,7 +553,10 @@ the webhook `/inbound/resend/`, `./manage.py receive_mail`.
   mail was sent (tokens from before the migration
   `inbound/0003_reply_token_internal` are False, behaving as they did);
   once clients see the item, a reply is `InboundStatus.SHOWN`, answered
-  like the others: "Clients see this now: reply in the app." Replying to a question already answered
+  like the others: "Clients see this now: reply in the app." Only
+  replies to comments' mails: an answer to a check-in question's mail
+  (the token's `occurrence`) goes through (decided 2026-11-28 by the
+  user, verification round 3). Replying to a question already answered
   changes the answer.
 - **Posting** goes through `add_comment()` (or the answer), mentions
   resolved as above.

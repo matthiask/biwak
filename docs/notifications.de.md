@@ -277,7 +277,7 @@ Signaturen werden abgeschnitten: Schreib über der zitierten Mail. Lässt
 sich eine Antwort nicht veröffentlichen (eine andere Adresse, eine
 abgelaufene Antwortadresse, du kannst den Eintrag nicht mehr sehen,
 Kund:innen sehen ihn jetzt, aber nicht, als die Mail verschickt wurde,
-über der zitierten Mail steht nichts), bekommst du eine kurze Mail,
+ausser bei einer Antwort auf einen Check-in, über der zitierten Mail steht nichts), bekommst du eine kurze Mail,
 die sagt, warum. Die Antwortadresse einer Mail funktioniert sechs
 Monate. Antworten geht nur, wo die Installation es eingeschaltet hat.
 
