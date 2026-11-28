@@ -77,8 +77,11 @@ of what's needed:
   open to-dos (`org_ops.left_own_staff()`, from `set_organization()` and
   the Django admin; decided 2026-11-28 by the user, verification round
   2), as staff made clients are (`made_client()`), so projects made from
-  them don't add them. Marking another organization as the own one
-  doesn't (it changes the whole team).
+  them don't add them; they leave the people asked of the templates'
+  check-ins too (`set_people()`, an edit of the question), and marking
+  another organization as the own one does the same for everybody who
+  stops being own staff (`mark_own()`; both decided 2026-11-28 by the
+  user, verification).
 - **Client visibility** is copied (decided 2026-11-22): a template
   prepares what the client sees from day one, e.g. a welcome message.
   The new project form says what clients will see ("Visible to

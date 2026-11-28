@@ -100,9 +100,25 @@ def left_own_staff(user, *, actor):
     external) are unassigned from the open to-dos of templates
     (``unassign()``), which externals don't see, so projects made from them
     don't add them as members (decided 2026-11-28 by the user, verification
-    round 2; ``made_client()`` does it for staff made clients)"""
+    round 2; ``made_client()`` does it for staff made clients), and leave
+    the people asked of the templates' check-ins (``set_people()``, decided
+    2026-11-28 by the user, verification). Also for everybody who stops
+    being own staff when another organization is marked as the own
+    (``mark_own()``)."""
+    from biwak.checkins import operations as checkin_ops
+    from biwak.checkins.models import Question
     from biwak.items import operations as item_ops
     from biwak.items.models import Item, Kind
+
+    questions = (
+        Question.objects
+        .filter(item__project__is_template=True, people=user)
+        .select_related("item__project")
+        .order_by("pk")
+    )
+    for question in questions:
+        people = [p for p in question.people.all() if p != user]
+        checkin_ops.set_people(question.item, people, actor=actor)
 
     todos = Item.objects.filter(
         kind=Kind.TODO,
@@ -668,6 +684,8 @@ def set_organization(user, org, *, actor):
 def mark_own(org, *, actor):
     """Marks the own organization (admins only); exactly one
     is marked (decided 2026-11-21), so another one loses it"""
+    from biwak.accounts.models import User, own_staff
+
     if not (actor.is_authenticated and actor.is_admin):
         raise PermissionError(_("Only admins mark your own organization."))
     if org is None:
@@ -680,12 +698,21 @@ def mark_own(org, *, actor):
         Organization.objects.filter(kind=Kind.OWN).values_list("people", flat=True)
     )
     seen = sight(unmarked)
+    own_before = set(User.objects.filter(own_staff()).values_list("pk", flat=True))
     for old in Organization.objects.filter(kind=Kind.OWN):
         old.kind = unmarked_kind(old)
         old.save(update_fields=["kind"])
     org.kind = Kind.OWN
     org.save(update_fields=["kind"])
     access_changed(unmarked, seen=seen)
+    # Who stops being own staff leaves the templates as when moved to an
+    # external organization (decided 2026-11-28 by the user, verification);
+    # as the actor is now: their organization in memory has the old kind
+    actor = User.objects.select_related("organization").get(pk=actor.pk)
+    for user in (
+        User.objects.filter(pk__in=own_before).exclude(own_staff()).order_by("pk")
+    ):
+        left_own_staff(user, actor=actor)
     return org
 
 
