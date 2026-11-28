@@ -377,7 +377,7 @@ class ShowingRestoreTest(Fixture, TestCase):
     def test_the_page_asks(self):
         trash = self.client.get(reverse("project_trash", args=[self.project.pk]))
         # The one asking opens the question, the other restores at once
-        self.assertContains(trash, f'href="{self.url}" data-modal')
+        self.assertRegex(trash.content.decode(), rf'href="{self.url}"\s+data-modal')
         response = self.client.get(self.url, headers={"HX-Modal": "true"})
         assert_modal(self, response, title="Restore and show to clients?")
         self.assertContains(response, self.ASKS)
