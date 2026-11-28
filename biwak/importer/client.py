@@ -283,21 +283,23 @@ class BasecampClient:
             raise ApiError(f"{url}: status {response.status}")
         return response
 
-    def _answer(self, url, newer_than=None):
-        """``(body, link)`` of a JSON answer, from the ``AnswerCache``
-        while fresh and not fetched before ``newer_than``"""
+    def _answer(self, url, newer_than=None, *, fresh=False):
+        """``(body, link, cached)`` of a JSON answer, from the
+        ``AnswerCache`` while fresh and not fetched before ``newer_than``;
+        ``fresh``: asked in any case"""
         if (
-            self.answers is not None
+            not fresh
+            and self.answers is not None
             and (cached := self.answers.get(self.identity, url, newer_than=newer_than))
             is not None
         ):
             self.answer_counts["cached"] += 1
-            return cached
+            return *cached, True
         response = self._json(url)
         link = _header(response, "Link") or ""
         if self.answers is not None:
             self.answers.put(self.identity, url, response.body, link)
-        return response.body, link
+        return response.body, link, False
 
     def get(self, path, **params):
         return json.loads(self._answer(self._url(path, params))[0])
@@ -305,10 +307,15 @@ class BasecampClient:
     def paginate(self, path, *, newer_than=None, **params):
         """All items of a collection, following the ``Link: rel="next"``.
         ``newer_than``: a cached answer fetched before isn't used (what the
-        importer knows changed since, found 2026-11-28)."""
+        importer knows changed since, found 2026-11-28). Once a page was
+        asked, the next ones are asked too: pages of different times miss
+        what moved between them (found 2026-11-28 in the verification's
+        risks: page 1 expired, page 2 not, a person on page 2 missed)."""
         url = self._url(path, params)
+        fresh = False
         while url:
-            body, link = self._answer(url, newer_than)
+            body, link, cached = self._answer(url, newer_than, fresh=fresh)
+            fresh = fresh or not cached
             yield from json.loads(body)
             found = re.search(r'<([^>]+)>;\s*rel="next"', link)
             url = found[1] if found else None

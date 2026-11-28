@@ -114,6 +114,25 @@ class TrampolineTest(TestCase):
         response = self.follow(f"{BC}/todolists/9003", self.cleo)
         self.assertEqual(response["Location"], f"{BC}/todolists/9003")
 
+    def test_answers_and_columns(self):
+        """Found 2026-11-28 in the verification's risks: they led to
+        Basecamp. A column to its list at the group, like a group."""
+        imported(self.todo, "Question::Answer", 9004)
+        group = ops.create_group(todolist=self.todolist.todolist, title="Doing")
+        imported(group, "Kanban::Column", 9005)
+        for href, url in (
+            (f"{BC}/question_answers/9004", self.todo.get_absolute_url()),
+            (
+                f"{BC}/card_tables/columns/9005",
+                f"{self.todolist.get_absolute_url()}#group-{group.pk}",
+            ),
+        ):
+            with self.subTest(href):
+                self.assertRedirects(
+                    self.follow(href), url, fetch_redirect_response=False
+                )
+                self.assertEqual(self.follow(href, self.cleo)["Location"], href)
+
     def test_to_basecamp_when_not_imported_or_not_visible(self):
         """Both look the same: nothing tells whether it was imported"""
         for href, user in (

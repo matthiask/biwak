@@ -7,6 +7,7 @@ import re
 from unittest import mock
 from urllib.parse import unquote
 
+from django.contrib.contenttypes.models import ContentType
 from django.core import mail
 from django.core.management import CommandError, call_command
 from django.db import connection
@@ -566,7 +567,12 @@ class QueriesTest(ImportCase):
         # change to the operations would break.
         with CaptureQueriesContext(connection) as queries:
             self.run_import()
-        self.assertLessEqual(len(queries.captured_queries), 1421)
+        # (1,424 measured before the "(internal)" twins looked at their
+        # originals' trash, one query each, imported occurrences counted
+        # their answers' authors as asked, one query each, and the
+        # project's questions and forwards were compared with Basecamp's
+        # listings, 2026-11-28)
+        self.assertLessEqual(len(queries.captured_queries), 1432)
 
     def test_an_interrupted_run_leaves_the_activity_as_far_as_it_got(self):
         def fail(path):
@@ -1076,6 +1082,93 @@ class CheckinsChangedTest(ImportCase):
             (None, at("2026-03-01T08:00:00+00:00"), "basecamp"),
         )
 
+    def test_a_question_made_internal(self):
+        # Found 2026-11-28 (verification): an internal answer landed
+        # visible to clients
+        self.run_import()
+        data = self.client_.data
+        data["/questionnaires/500/questions.json"][0] |= {
+            "visible_to_clients": False,
+            "updated_at": self.LATER,
+        }
+        answers = data["/questions/5001/answers.json"]
+        answers.append(
+            answers[0]
+            | {
+                "id": 5199,
+                "visible_to_clients": False,
+                "group_on": "2026-03-01",
+                "created_at": self.LATER,
+                "updated_at": self.LATER,
+                "content": "<div>Internal answer</div>",
+            }
+        )
+        self.run_import()
+        question = self.item("What did you cook today?", Kind.QUESTION)
+        self.assertFalse(question.is_client_visible)
+        new = Item.objects.get(kind=Kind.ANSWER, answer__content="Internal answer")
+        self.assertFalse(new.is_client_visible)
+        event = Event.objects.get(item=question, action=Action.VISIBILITY_CHANGED)
+        self.assertEqual((event.actor, event.data["imported"]), (None, "basecamp"))
+
+    def test_occurrences_count_their_answers_authors_as_asked(self):
+        """Decided 2026-11-28 by the user: nobody was asked"""
+        self.run_import()
+
+        def asked():
+            return {
+                occurrence.date.isoformat(): self.names(occurrence.asked.all())
+                for occurrence in Occurrence.objects.filter(
+                    question__item__title="What did you cook today?"
+                )
+            }
+
+        self.assertEqual(
+            asked(),
+            {
+                "2026-02-12": {"Ada Example", "Bob Example"},
+                "2026-02-13": {"Ada Example"},
+            },
+        )
+        # An answer arriving later too
+        answers = self.client_.data["/questions/5001/answers.json"]
+        answers.append(
+            answers[0]
+            | {
+                "id": 5199,
+                "creator": support.BOB,
+                "group_on": "2026-02-13",
+                "created_at": self.LATER,
+                "updated_at": self.LATER,
+            }
+        )
+        self.run_import()
+        self.assertEqual(asked()["2026-02-13"], {"Ada Example", "Bob Example"})
+
+    def test_imported_before_by_the_migration(self):
+        from importlib import import_module
+
+        from django.apps import apps
+
+        migration = import_module(
+            "biwak.importer.migrations.0005_answers_authors_asked"
+        )
+        self.run_import()
+        for occurrence in Occurrence.objects.all():
+            occurrence.asked.clear()
+        migration.forwards(apps, None)
+        self.assertEqual(
+            {
+                (answer.occurrence_id, answer.author_id)
+                for answer in Answer.objects.all()
+            },
+            {
+                (occurrence.pk, user.pk)
+                for occurrence in Occurrence.objects.all()
+                for user in occurrence.asked.all()
+            },
+        )
+
     def test_an_answer(self):
         self.run_import()
         entry = support.file_entry(7201, "cake.png")
@@ -1478,6 +1571,25 @@ class TrashedTest(ImportCase):
         self.assertEqual(self.item("Kitchen plan").status, Status.TRASHED)
         self.assertEqual(self.item("Buy giraffe food").status, Status.TRASHED)
 
+    def test_now_when_restored_in_biwak_after_it(self):
+        """Found 2026-11-28 in the verification's risks: at Basecamp's
+        older time, the timeline said "restored" of what was in the
+        trash"""
+        self.run_import()
+        item = self.item("Raise the rate for Cleo")
+        ops.trash(item, actor=self.ada)
+        ops.restore(self.item("Raise the rate for Cleo"), actor=self.ada)
+        self.trash_in_basecamp("/todolists/301/todos.json", 1, "Todo")
+        before = timezone.now()
+        self.run_import()
+        item.refresh_from_db()
+        self.assertEqual(item.status, Status.TRASHED)
+        event = Event.objects.get(
+            item=item, action=Action.TRASHED, data__imported="basecamp"
+        )
+        self.assertEqual(event.actor, None)
+        self.assertGreaterEqual(event.created_at, before)
+
     def test_once_restoring_in_biwak_sticks(self):
         self.run_import()
         self.trash_in_basecamp("/todolists/301/todos.json", 1, "Todo")
@@ -1639,6 +1751,140 @@ class TrashedTest(ImportCase):
         # Still after a project's mappings were read again
         self.run_import()
         self.assertEqual(Item.objects.count(), before)
+
+
+class MissingFromListingsTest(ImportCase):
+    """Check-in questions, email forwards and groups missing from Basecamp's
+    listings were trashed there (the recordings' listing refuses their
+    types): trashed here, by nobody, and restored when they come back;
+    comments missing are only listed (decided 2026-11-28 by the user)"""
+
+    QUESTIONS = "/questionnaires/500/questions.json"
+    FORWARDS = f"/buckets/{support.PROJECT}/inboxes/900/forwards.json"
+
+    def setUp(self):
+        super().setUp()
+        self.run_import()
+
+    def assertTrashedNow(self, item, before):
+        item.refresh_from_db()
+        self.assertEqual(item.status, Status.TRASHED)
+        event = Event.objects.get(item=item, action=Action.TRASHED)
+        self.assertEqual((event.actor, event.data["imported"]), (None, "basecamp"))
+        self.assertGreaterEqual(event.created_at, before)
+
+    def test_a_question_and_a_forward(self):
+        data = self.client_.data
+        question = data[self.QUESTIONS].pop(0)
+        forward = data[self.FORWARDS].pop(0)
+        before = timezone.now()
+        report = self.run_import()
+        cook = self.item("What did you cook today?", Kind.QUESTION)
+        delivery = self.item("Delivery on Monday")
+        self.assertTrashedNow(cook, before)
+        self.assertTrashedNow(delivery, before)
+        self.assertIn(
+            "Trashed in Basecamp, trashed here:\n"
+            "  check-in question: What did you cook today?\n"
+            "  email forward: Delivery on Monday",
+            report.as_text(),
+        )
+        # Once: restoring it in Biwak sticks
+        ops.restore(delivery, actor=self.ada)
+        self.run_import()
+        delivery.refresh_from_db()
+        self.assertEqual(delivery.status, Status.ACTIVE)
+        # Back in Basecamp: restored, also with --since
+        data[self.QUESTIONS].insert(0, question)
+        report = self.run_import(since=at("2026-11-01T00:00:00+00:00"))
+        cook.refresh_from_db()
+        self.assertEqual(cook.status, Status.ACTIVE)
+        self.assertIn(
+            "Restored in Basecamp, restored here:\n"
+            "  check-in question: What did you cook today?",
+            report.as_text(),
+        )
+        data[self.FORWARDS].insert(0, forward)
+        self.run_import()
+        delivery.refresh_from_db()
+        self.assertEqual(delivery.status, Status.ACTIVE)
+
+    def test_an_archived_question_isnt_missing(self):
+        data = self.client_.data
+        data[f"{self.QUESTIONS}?status=archived"] = [
+            data[self.QUESTIONS].pop(0) | {"status": "archived"}
+        ]
+        self.run_import()
+        cook = self.item("What did you cook today?", Kind.QUESTION)
+        self.assertNotEqual(cook.status, Status.TRASHED)
+
+    def test_not_from_a_listing_not_read(self):
+        data = self.client_.data
+        data[self.QUESTIONS] = []
+        for tool in data[f"/projects/{support.PROJECT}.json"]["dock"]:
+            if tool["name"] == "questionnaire":
+                tool["enabled"] = False
+        del data[self.FORWARDS]
+        self.run_import()
+        for title, kind in (
+            ("What did you cook today?", Kind.QUESTION),
+            ("Delivery on Monday", Kind.MESSAGE),
+        ):
+            with self.subTest(title):
+                self.assertNotEqual(self.item(title, kind).status, Status.TRASHED)
+
+    def test_a_group_takes_its_todos_along(self):
+        data = self.client_.data
+        grouped = data["/todolists/3014/todos.json"]
+        grouped.append(
+            grouped[0]
+            | {"id": 3016, "title": "Wash the pots", "visible_to_clients": False}
+        )
+        self.run_import()
+        group_rec = data["/todolists/301/groups.json"].pop(0)
+        report = self.run_import()
+        week = Group.objects.get(todolist=self.item("Kitchen plan").todolist)
+        self.assertEqual(week.title, "Week 1")
+        for title in ("Peel potatoes", "Wash the pots"):
+            with self.subTest(title):
+                self.assertEqual(self.item(title).status, Status.TRASHED)
+        self.assertIn("  group: Week 1", report.as_text())
+        # Back in Basecamp, also with --since
+        data["/todolists/301/groups.json"].append(group_rec)
+        self.run_import(since=at("2026-11-01T00:00:00+00:00"))
+        for title in ("Peel potatoes", "Wash the pots"):
+            with self.subTest(title):
+                item = self.item(title)
+                self.assertEqual(item.status, Status.ACTIVE)
+                self.assertEqual(item.todo.group.title, "Week 1")
+
+    def test_comments_are_only_listed(self):
+        data = self.client_.data
+        data["/recordings/2001/comments.json"] = []
+        data["/message_boards/200/messages.json"][1] |= {
+            "comments_count": 0,
+            "updated_at": "2026-03-01T08:00:00.000Z",
+        }
+        report = self.run_import()
+        self.assertTrue(Comment.objects.filter(content__contains="Great").exists())
+        self.assertIn(
+            "Comments trashed in Basecamp, kept here:\n"
+            "  We have a camp: Bob Example, Great",
+            report.as_text(),
+        )
+
+    def test_a_dry_run_only_lists_them(self):
+        self.client_.data[self.QUESTIONS].pop(0)
+        report = self.run_import(dry_run=True)
+        self.assertIn(
+            "Trashed in Basecamp, to trash here:\n"
+            "  check-in question: What did you cook today?",
+            report.as_text(),
+        )
+        self.assertNotEqual(
+            self.item("What did you cook today?", Kind.QUESTION).status,
+            Status.TRASHED,
+        )
 
 
 class NewInTrashedTest(ImportCase):
@@ -2005,6 +2251,75 @@ class MovedOrLockedInBiwakTest(ImportCase):
         doc = self.item("Public doc")
         self.assertEqual((doc.project, doc.parent), (self.other, public))
 
+    def test_a_todo_moved_away_made_internal_in_basecamp(self):
+        """Into the "(internal)" twin in its project, made there (decided
+        2026-11-28 by the user: it stayed visible to clients)"""
+        food = self.item("Buy giraffe food")
+        target = ops.create_list(project=self.other, title="Zoo list", creator=self.ada)
+        ops.set_visibility(target, visible=True, actor=self.ada)
+        ops.move_todos_to([food], todolist=target, actor=self.ada)
+        rec = self.client_.data["/todolists/301/todos.json"][0]
+        rec |= {"updated_at": self.LATER, "visible_to_clients": False}
+        self.run_import()
+        food.refresh_from_db()
+        twin = food.parent
+        self.assertEqual(
+            (twin.title, twin.project, twin.is_client_visible),
+            ("Kitchen plan (internal)", self.other, False),
+        )
+        self.assertFalse(food.is_client_visible)
+        # The twin in the run's project stays where it is
+        home = Item.objects.get(title="Kitchen plan (internal)", project=self.camp)
+        self.assertEqual(home.children.get().title, "Raise the rate for Cleo")
+        # Found there again; renamed with its original
+        self.client_.data["/todosets/300/todolists.json"][1] |= {
+            "title": "Kitchen",
+            "updated_at": self.LATER,
+        }
+        rec["updated_at"] = "2026-03-02T08:00:00.000Z"
+        self.run_import()
+        self.assertEqual(
+            set(
+                Item.objects.filter(title="Kitchen (internal)").values_list(
+                    "project__name", flat=True
+                )
+            ),
+            {"Camp kitchen", "Zoo"},
+        )
+        self.assertEqual(visibility.check(), [])
+
+    def test_a_doc_of_a_folder_moved_away_made_internal_in_basecamp(self):
+        public = self.item("Public")
+        ops.move_to_project(public, project=self.other, actor=self.ada)
+        self.client_.data["/vaults/410/documents.json"][0] |= {
+            "updated_at": self.LATER,
+            "visible_to_clients": False,
+        }
+        self.run_import()
+        doc = self.item("Public doc")
+        self.assertEqual(
+            (doc.parent.title, doc.project, doc.is_client_visible),
+            ("Public (internal)", self.other, False),
+        )
+        # It follows its original there
+        ops.trash(public, actor=self.ada)
+        self.assertEqual(self.item("Public (internal)").status, Status.TRASHED)
+
+    def test_new_internal_docs_of_a_folder_moved_away(self):
+        """Not into the twin in the run's project"""
+        mixed = self.item("Mixed")
+        ops.move_to_project(mixed, project=self.other, actor=self.ada)
+        docs = self.client_.data["/vaults/430/documents.json"]
+        docs.append(docs[0] | {"id": 4399, "title": "Secret doc"})
+        self.run_import()
+        doc = self.item("Secret doc")
+        self.assertEqual(
+            (doc.parent.title, doc.project), ("Mixed (internal)", self.other)
+        )
+        self.assertEqual(
+            self.item("Internal in a public folder").parent.project, self.camp
+        )
+
     def test_a_read_only_doc_changed_in_basecamp(self):
         from biwak.files import operations as file_ops
 
@@ -2126,6 +2441,24 @@ class SharedAttachmentTest(ImportCase):
         with self.captureOnCommitCallbacks(execute=True):
             in_message.delete()
         self.assertTrue(in_todo.file.storage.exists(in_todo.file.name))
+
+    def test_an_item_moved_to_another_project(self):
+        """The row in the item's project (found 2026-11-28 in the
+        verification's risks: in the old one)"""
+        self.run_import()
+        zoo = project_ops.create_project(name="Zoo", actor=self.ada)
+        target = ops.create_list(project=zoo, title="Zoo list", creator=self.ada)
+        food = self.item("Buy giraffe food")
+        ops.move_todos_to([food], todolist=target, actor=self.ada)
+        logo = support.file_entry(7001, "menu.png")
+        self.client_.data["/todolists/301/todos.json"][0] |= {
+            "updated_at": "2026-03-01T08:00:00.000Z",
+            "description": f"<div>Same file.{support.image(logo)}</div>",
+            "description_attachments": [logo],
+        }
+        self.run_import()
+        _food, (row,) = self.rows("Buy giraffe food")
+        self.assertEqual(row.project, zoo)
 
 
 class CachedCommentsTest(ImportCase):
@@ -3086,6 +3419,39 @@ class PeopleWhoLeftTest(ImportCase):
             {support.CLEO["id"], 33},
         )
 
+    def test_mapped_meanwhile_by_another_run(self):
+        """The mappings are read once per run; another run may map
+        somebody's new Basecamp ID in between (a race found 2026-11-28 in
+        the verification's risks): asked again before marking anybody"""
+        self.run_import()
+        cleo = User.objects.get(email="cleo@example.org")
+        again = support.person(
+            33,
+            "Cleo Example",
+            "cleo@example.org",
+            client=True,
+            company={"id": 10, "name": "Example Client Ltd"},
+        )
+        data = self.client_.data
+        data["/people.json"] = [
+            p for p in data["/people.json"] if p["id"] != support.CLEO["id"]
+        ] + [again]
+        original = Importer._people_who_left
+
+        def meanwhile(importer):
+            ImportedObject.objects.create(
+                basecamp_type="Person",
+                basecamp_id=33,
+                content_type=ContentType.objects.get_for_model(User),
+                object_id=cleo.pk,
+            )
+            original(importer)
+
+        with mock.patch.object(Importer, "_people_who_left", meanwhile):
+            report = self.run_import()
+        self.assertEqual(report.left, [])
+        self.assertIsNone(self.left_at("cleo@example.org"))
+
     def test_deactivated_in_biwak_stays_whatever_basecamp_lists(self):
         from biwak.organizations import activation
 
@@ -3642,6 +4008,146 @@ class InternalRenamedTest(ImportCase):
         )
         # The folder itself too, like lists
         self.assertEqual(self.item("Shared").kind, Kind.FOLDER)
+
+
+class InternalTwinTrashTest(ImportCase):
+    """An "(internal)" twin follows its original into the trash and back,
+    trashed in Biwak or in Basecamp (decided 2026-11-28 by the user; found
+    2026-11-28 in the verification's risks: trashing a list or folder in
+    Basecamp left its twin, with what was internal, active)"""
+
+    LATER = "2026-03-01T08:00:00.000Z"
+
+    def setUp(self):
+        super().setUp()
+        self.run_import()
+
+    def trash_in_basecamp(self, listing, index, bc_type):
+        rec = self.client_.data[listing].pop(index)
+        rec |= {"status": "trashed", "updated_at": self.LATER}
+        key = (
+            f"/projects/recordings.json?bucket={support.PROJECT}"
+            f"&status=trashed&type={bc_type}"
+        )
+        self.client_.data.setdefault(key, []).append(rec)
+        return rec
+
+    def assertTrashedWith(self, twin, original):
+        twin.refresh_from_db()
+        original.refresh_from_db()
+        self.assertEqual(
+            (twin.status, twin.trashed_at), (Status.TRASHED, original.trashed_at)
+        )
+
+    def test_a_list_trashed_in_basecamp(self):
+        self.trash_in_basecamp("/todosets/300/todolists.json", 1, "Todolist")
+        self.run_import()
+        plan, twin = self.item("Kitchen plan"), self.item("Kitchen plan (internal)")
+        self.assertTrashedWith(twin, plan)
+        self.assertEqual(self.item("Raise the rate for Cleo").status, Status.TRASHED)
+        event = Event.objects.get(item=twin, action=Action.TRASHED)
+        self.assertEqual(
+            (event.actor, event.created_at, event.data["imported"]),
+            (None, at("2026-03-01T08:00:00+00:00"), "basecamp"),
+        )
+
+    def test_a_folder_trashed_in_basecamp(self):
+        self.trash_in_basecamp("/vaults/400/vaults.json", 2, "Vault")
+        self.run_import()
+        self.assertTrashedWith(self.item("Mixed (internal)"), self.item("Mixed"))
+        self.assertEqual(
+            self.item("Internal in a public folder").status, Status.TRASHED
+        )
+
+    def test_trashed_and_restored_in_biwak(self):
+        for title in ("Kitchen plan", "Mixed"):
+            with self.subTest(title):
+                original = self.item(title)
+                twin = self.item(f"{title} (internal)")
+                ops.trash(original, actor=self.ada)
+                self.assertTrashedWith(twin, original)
+                event = Event.objects.filter(item=twin, action=Action.TRASHED).get()
+                self.assertEqual(event.actor, self.ada)
+                ops.restore(self.item(title), actor=self.ada)
+                twin.refresh_from_db()
+                self.assertEqual(twin.status, Status.ACTIVE)
+                self.assertEqual(
+                    Event.objects.get(item=twin, action=Action.RESTORED).actor,
+                    self.ada,
+                )
+
+    def test_a_twin_trashed_on_its_own_stays(self):
+        twin = self.item("Kitchen plan (internal)")
+        ops.trash(twin, actor=self.ada)
+        twin.refresh_from_db()
+        trashed_at = twin.trashed_at
+        plan = self.item("Kitchen plan")
+        ops.trash(plan, actor=self.ada)
+        ops.restore(self.item("Kitchen plan"), actor=self.ada)
+        twin.refresh_from_db()
+        self.assertEqual((twin.status, twin.trashed_at), (Status.TRASHED, trashed_at))
+
+    def test_restored_in_basecamp(self):
+        listing = "/todosets/300/todolists.json"
+        rec = self.trash_in_basecamp(listing, 1, "Todolist")
+        self.run_import()
+        key = (
+            f"/projects/recordings.json?bucket={support.PROJECT}"
+            "&status=trashed&type=Todolist"
+        )
+        self.client_.data[key].remove(rec)
+        self.client_.data[listing].append(
+            rec | {"status": "active", "updated_at": "2026-03-02T08:00:00.000Z"}
+        )
+        self.run_import()
+        self.assertEqual(self.item("Kitchen plan (internal)").status, Status.ACTIVE)
+        self.assertEqual(self.item("Raise the rate for Cleo").status, Status.ACTIVE)
+
+    def test_the_originals_only(self):
+        # Trashing the twin leaves its original alone
+        ops.trash(self.item("Kitchen plan (internal)"), actor=self.ada)
+        self.assertEqual(self.item("Kitchen plan").status, Status.ACTIVE)
+
+
+class NewTwinInTrashTest(ImportCase):
+    """The "(internal)" twin made for a list or folder in Biwak's trash is
+    in the trash with it (found 2026-11-28 in the verification's risks: an
+    internal to-do went into an active twin)"""
+
+    def assertTrashedWith(self, item, original):
+        item.refresh_from_db()
+        self.assertEqual(
+            (item.status, item.trashed_at), (Status.TRASHED, original.trashed_at)
+        )
+
+    def test_a_todo(self):
+        todos = self.client_.data["/todolists/301/todos.json"]
+        leaky = todos.pop(1)
+        self.run_import()
+        self.assertFalse(Item.objects.filter(title="Kitchen plan (internal)").exists())
+        plan = self.item("Kitchen plan")
+        ops.trash(plan, actor=self.ada)
+        plan.refresh_from_db()
+        todos.append(leaky)
+        self.run_import()
+        twin = self.item("Kitchen plan (internal)")
+        self.assertTrashedWith(twin, plan)
+        self.assertTrashedWith(self.item("Raise the rate for Cleo"), plan)
+        ops.restore(plan, actor=self.ada)
+        self.assertEqual(self.item("Raise the rate for Cleo").status, Status.ACTIVE)
+
+    def test_a_doc(self):
+        self.run_import()
+        public = self.item("Public")
+        ops.trash(public, actor=self.ada)
+        public.refresh_from_db()
+        docs = self.client_.data["/vaults/410/documents.json"]
+        docs.append(
+            docs[0] | {"id": 4199, "title": "Secret doc", "visible_to_clients": False}
+        )
+        self.run_import()
+        self.assertTrashedWith(self.item("Public (internal)"), public)
+        self.assertTrashedWith(self.item("Secret doc"), public)
 
 
 class StartDatesTest(ImportCase):

@@ -67,8 +67,8 @@ sie kennst.
 - **To-dos aus Text hinzufügen** legt alles in die Liste, auf die du ihn
   ziehst: Überschriften werden Gruppen, nicht neue Listen.
 - **Links auf Basecamp** in Texten führen zum importierten To-do, zur
-  Liste (der Link einer Gruppe zur Gruppe auf ihrer Liste), zur
-  Mitteilung, Datei oder zum Kommentar, sobald es in Biwak ist und du
+  Liste (der Link einer Gruppe oder Spalte zur Gruppe auf ihrer Liste),
+  zur Mitteilung, Datei, Check-in-Antwort oder zum Kommentar, sobald es in Biwak ist und du
   es sehen kannst, auch später eingefügte Links; sonst führen sie zu
   Basecamp.
 
@@ -100,11 +100,17 @@ sie kennst.
   hast, das in Basecamp gleich geblieben ist, bleibt, ebenso Name,
   Beschreibung und Zugang eines Projekts, wo Basecamp genau das nicht
   geändert hat. Was in Basecamp in
-  den Papierkorb kam, kommt auch hier in den Papierkorb; was Basecamp
+  den Papierkorb kam, kommt auch hier in den Papierkorb (bei einer
+  Gruppe ihre To-dos: Gruppen haben keinen Papierkorb; ein Kommentar
+  bleibt und steht im Bericht des Imports); was Basecamp
   aus einer Liste oder einem Ordner in Biwaks Papierkorb verschoben hat,
   kommt aus dem Papierkorb zurück, ausser du hast es einzeln in den
   Papierkorb gelegt; was hier
-  gelöscht wurde, wird nicht wieder importiert. Der Verlauf eines
+  gelöscht wurde, wird nicht wieder importiert. Was in einer Liste
+  oder einem Ordner, die Kund:innen sehen, intern war, kommt in eine
+  interne Liste oder einen internen Ordner daneben, „… (internal)“, die
+  mit ihrer Liste oder ihrem Ordner in den Papierkorb kommen und
+  zurück. Der Verlauf eines
   importierten Eintrags beginnt mit seinem Import („Erstellt“ durch den
   Basecamp-Import, zur Zeit des Imports) und den Zuweisungen, die er
   mitbrachte; was der Import gleich danach setzt (die Zeiten aus

@@ -3,7 +3,7 @@
 For moving an existing team over: reads the Basecamp API and creates
 projects, people and items.
 
-**Status:** built (2026-11-21), the download cache 2026-11-22, fewer queries 2026-11-23, email forwards 2026-11-23, the answer cache 2026-11-23, organizations by domain 2026-11-23, renewing the token 2026-11-27, verification round 2's decisions (moved, read-only, restored, subscribers, undoing now, new in the trash) 2026-11-28, round 3's (moved into and out of the trash, subscribers who see the item, `--since` and restores, the project's fields) 2026-11-28. Not built: other people's bookmarks (the API
+**Status:** built (2026-11-21), the download cache 2026-11-22, fewer queries 2026-11-23, email forwards 2026-11-23, the answer cache 2026-11-23, organizations by domain 2026-11-23, renewing the token 2026-11-27, verification round 2's decisions (moved, read-only, restored, subscribers, undoing now, new in the trash) 2026-11-28, round 3's (moved into and out of the trash, subscribers who see the item, `--since` and restores, the project's fields) 2026-11-28, the verification's risks (questions' visibility, twins in the trash and in other projects, trashing dated now, shared files' projects, links to answers and columns, the answer cache's pages, people mapped meanwhile, occurrences' people asked, questions, forwards and groups missing from the listings) 2026-11-28. Not built: other people's bookmarks (the API
 only gives the token owner's). Dropped (decided 2026-11-23):
 `--lazy-files` (fetching old attachments when first opened: nothing to
 fetch once the Basecamp account is cancelled) and the import as a job in
@@ -69,7 +69,14 @@ were written on what was imported before).
   projects (`move_todos_to()` and `move_to_project()` add members and drop
   assignees and subscribers, which a person decides in "Move…"), so it
   stays in its Biwak project, also when Basecamp moved it within the
-  Basecamp project. **A project's fields** (name, description,
+  Basecamp project. **Made internal in Basecamp** inside a visible list
+  or folder (decided 2026-11-28 by the user; it stayed visible to
+  clients), a to-do, doc or file moved to another project in Biwak (or
+  in a list or folder moved there) goes into the "(internal)" twin in
+  its current project, made there when missing
+  (`Importer._twin()`: mapped as "<type>::Internal::<project pk>", its
+  groups the same), never across projects; the twin in the run's
+  project stays as it is. **A project's fields** (name, description,
   `is_all_access`; a template's name and description) are set only where
   Basecamp changed that field since the last run (decided 2026-11-28 by
   the user, verification round 3: a change of the project in Basecamp
@@ -240,7 +247,11 @@ were written on what was imported before).
   a dry run and the run after it;
   `--no-cache` neither). Keyed by the SHA-256 of who asks and the URL:
   what an answer contains depends on who asks (addresses only for
-  administrators). Who asks is the token's person
+  administrators). A listing's pages are cached one by one; once a page
+  is asked again, the following ones are asked too (found 2026-11-28 in
+  the verification's risks: page 1 expired and page 2 not, so what moved
+  onto page 2 in between was missed, a person marked left). Who asks is
+  the token's person
   (`/my/profile.json`, asked at the start of every run, never from the
   cache; decided 2026-11-27, it was the token: a renewed token found
   nothing); the token itself isn't stored. Errors aren't cached,
@@ -414,7 +425,16 @@ same way.
   `Kanban::Column::Internal`), not their titles (found 2026-11-28 in
   verification round 1: they kept the old names, a renamed group got a
   second one; twins made before have none and are found by the title
-  once). A folder renamed in Basecamp is renamed too (it wasn't). An internal answer to a visible
+  once). A folder renamed in Basecamp is renamed too (it wasn't).
+  **A twin follows its original into the trash and back** (decided
+  2026-11-28 by the user; found in the verification's risks: trashing a
+  list or folder in Basecamp left its twin, and what was internal,
+  active): `items.operations.trash()` and `restore()` take the items
+  registered in `FOLLOWERS` along, as they take the descendants (the
+  same `trashed_at`, so one trashed on its own stays; an event each, by
+  the same person). The importer registers `importer.models.twins()`
+  (`ImporterConfig.ready()`): the twins in the original's project,
+  found by the mappings. Trashing the twin leaves the original alone. An internal answer to a visible
   question can't move and is skipped and reported. A client's internal
   message stays internal.
 - **People** by address. Those without an account are created (never
@@ -476,7 +496,10 @@ same way.
   matched by the address and mapped to the same person, so both are;
   who is among the account's people under any of their IDs hasn't left
   (found 2026-11-28 in verification round 1: marked left and cleared in
-  every run, listed under both headings).
+  every run, listed under both headings). The people's mappings are
+  asked again before anybody is marked: another run may have mapped a
+  new ID meanwhile (a race, found 2026-11-28 in the verification's
+  risks).
 - **Marks:** imported people get a drawn mark like everybody when
   they're created (`people.md`, "Stage 2: drawn marks"), counted with
   the organization's people who haven't left, so those imported
@@ -500,7 +523,9 @@ cleanup deleted them a day later). A file in texts of several items (or
 projects) is downloaded once and gets a row per item sharing the stored
 file (`Importer._own_attachment()`, as the next to-do of a repeating
 one, `files.md`; found 2026-11-28 in verification round 1: the second
-text reused the first item's row and showed a plain "attachment"). **Links to
+text reused the first item's row and showed a plain "attachment"), in
+the item's project (found 2026-11-28 in the verification's risks: an
+item moved alone to another project got its row in the old one). **Links to
   recordings** (on `3.basecamp.com` and `app.basecamp.com`) keep
   Basecamp's address in the stored text and are shown as links to a
   trampoline, `/basecamp/?to=<address>` (`render_markdown()`,
@@ -509,7 +534,9 @@ text reused the first item's row and showed a plain "attachment"). **Links to
   comment's anchor, `#__recording_ID`, to the imported comment; a
   group's link, `todolists/ID` like a list's, to its list at the group,
   `#group-PK`, found 2026-11-28 in verification round 1: they led to
-  Basecamp), else to Basecamp. Nothing is looked up to show a text; whatever was imported
+  Basecamp; a card table column's, `card_tables/columns/ID`, the same,
+  and a check-in answer's, `question_answers/ID`, to the answer, found
+  2026-11-28 in the verification's risks), else to Basecamp. Nothing is looked up to show a text; whatever was imported
   first, links pasted later work too, and a link doesn't tell whether
   its target is in Biwak ("not imported" and "not visible" both lead to
   Basecamp). Only Basecamp's addresses of recordings (else 404: no open
@@ -524,11 +551,15 @@ text reused the first item's row and showed a plain "attachment"). **Links to
   (Basecamp's has none; confirmed 2026-11-21), `start_date` the first
   date. Imported **paused**, so Biwak doesn't start mailing people
   unasked. Occurrences come from the
-  answers' `group_on`. A later run updates a changed question's title
+  answers' `group_on`, and count their answers' authors as asked
+  (`Occurrence.asked`; decided 2026-11-28 by the user: they asked
+  nobody; those imported before by `importer` 0005). A later run updates a changed question's title
   and schedule (it stays paused) and a changed answer's text, as
   Basecamp's changes (found 2026-11-28 in verification round 1: neither
-  was updated). The question's visibility isn't followed (open: its
-  answers have their own in Basecamp).
+  was updated). The question's visibility is followed like a message's
+  (found 2026-11-28 in the verification's risks: it wasn't, so an
+  internal answer to a question made internal landed visible to
+  clients).
 - **Email forwards** (decided 2026-11-23 by the user): each forward
   becomes an internal message (also when a client forwarded it) in the
   category "Email forwards" with 📨, created when missing like the
@@ -601,16 +632,40 @@ text reused the first item's row and showed a plain "attachment"). **Links to
 - **Trashed and deleted** (decided 2026-11-28 by the user, found in
   verification round 1: both were ignored or came back): what is trashed
   in Basecamp after it was imported is trashed in Biwak, as Basecamp's
-  change (at its `updated_at`, by nobody), once: the mapping remembers it
+  change (at its `updated_at`, by nobody; now when it was restored in
+  Biwak after that, `_changing()`, found 2026-11-28 in the
+  verification's risks: the timeline said "restored" of what was in the
+  trash), once: the mapping remembers it
   (`trashed_at`), so restoring it in Biwak sticks. Basecamp's listings
   leave trashed recordings out; `/projects/recordings.json?type=T&bucket=B&status=trashed`
   lists them (the Basecamp CLI's `recordings --status trashed`), a request
   per type and project on every run: lists, to-dos, cards, messages,
-  folders, docs, files and check-in answers (`importer.TRASHED`). Not
-  comments (Biwak can't trash one), groups and columns (Basecamp lists
-  groups as `Todolist`, Biwak has no trash for groups), check-in questions
-  and email forwards (the listing refuses their types). The report lists
-  them ("Trashed in Basecamp, trashed here:", a dry run "to trash here").
+  folders, docs, files and check-in answers (`importer.TRASHED`). The
+  report lists them ("Trashed in Basecamp, trashed here:", a dry run "to
+  trash here"). **Missing from Basecamp's listings** (decided 2026-11-28
+  by the user; the recordings' listing refuses their types, and Basecamp
+  lists groups as `Todolist`): check-in questions
+  (`questionnaires/ID/questions.json`), email forwards (`forwards.json`)
+  and groups (`todolists/ID/groups.json`) imported before and missing
+  from their listing were trashed there (`importer.MISSING`,
+  `Importer._missing()`, `_missing_groups()`): trashed here, now (Basecamp
+  doesn't say when), by nobody, once (the mapping's `trashed_at`), and
+  restored when they're listed again, as the others. Only from a listing
+  read completely: a tool switched off and skipped, or a listing not
+  found, concludes nothing; `--since` skips only leaves, never these
+  listings. Archived questions and groups aren't missing: their
+  `status=archived` listing is asked when something is (one request).
+  Archived forwards can't be told apart (the listing ignores
+  `status=archived`): one archived in Basecamp is trashed here too. A
+  forward moved to another project in Biwak isn't followed (its
+  project's listing is compared with its project's mappings). Biwak has
+  no trash for groups: a group's imported to-dos are trashed, those in
+  its twin in the "(internal)" list too, the group stays; they come back
+  with their own mappings when the group is listed again. Not columns
+  (the card table's record lists them). **Comments** missing from a
+  recording's comments (read completely, or a count of none) were
+  trashed in Basecamp: only listed in the report ("Comments trashed in
+  Basecamp, kept here:"), they stay (Biwak can't trash a comment).
   **Restored in Basecamp** after the import trashed it (decided
   2026-11-28 by the user, verification round 2: it stayed in the trash,
   was deleted after 30 days and never imported again): restored here, as
@@ -632,7 +687,11 @@ text reused the first item's row and showed a plain "attachment"). **Links to
   folders were created active inside it, `refuse_closed()` is off while
   importing): they arrive trashed, with the container's `trashed_at`
   (`Importer._in_trash()`), so they come back when it's restored and go
-  when it's purged, like its other children. **Moved there in Basecamp**
+  when it's purged, like its other children. An "(internal)" twin made
+  for one in the trash is in the trash with it, with its `trashed_at`,
+  and so is what goes into it (found 2026-11-28 in the verification's
+  risks: an internal to-do went into an active twin; `Importer._twin()`).
+  **Moved there in Basecamp**
   the same (found 2026-11-28 in verification round 3: a to-do, doc, file
   or folder moved into a list or folder in Biwak's trash stayed active
   inside it): after the move it is in the trash with the container's
