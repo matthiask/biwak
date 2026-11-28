@@ -227,7 +227,8 @@ eine Organisation mit Domains, fragt das Formular vorher, ob die
 Personen ohne Organisation mit einer Adresse bei einer davon auch
 dazukommen, alle angekreuzt (inaktive und ehemalige Personen
 eingeschlossen); wen du nicht verschieben darfst (Mitarbeitende, ausser
-du bist Admin), fehlt in der Liste.
+du bist Admin), fehlt in der Liste, und Mitarbeitende kommen nie in die
+Organisation von Kund:innen, weil sie sonst eine externe würde.
 
 **Profilbilder:** Alle haben ein Profilbild neben ihrem Namen: ihr Foto
 oder eine kleine Zeichnung (ein Steinbock, ein Zelt, ein Fuchs, …) in
@@ -274,7 +275,8 @@ niemand eingeladen, und das Formular sagt, welche Zeile falsch ist.
 Mitarbeitende „Eingeladen, noch nicht angemeldet“ daneben, mit wer
 eingeladen hat und wann. „Erneut senden“ schickt die Einladung nochmals
 und nennt die Projekte, in denen die Person jetzt ist (wer in keinem
-Projekt ist, muss zuerst einem hinzugefügt werden). „Zurückziehen…“
+Projekt ist, muss zuerst einem hinzugefügt werden; an eine Adresse, deren
+Mails zurückkamen, geht keine). „Zurückziehen…“
 entfernt sie aus allen ihren Projekten und von deren offenen To-dos und
 löscht das Konto, wenn nichts anderes darauf verweist (keine Kommentare,
 keine erledigten To-dos);
@@ -291,8 +293,8 @@ können sich nicht anmelden und bekommen keine Mails, bis sie jemand
 aktiviert. „Inaktiv“ auf der Seite Personen zeigt sie; „Aktivieren…“
 (dort oder auf der Seite der Person) aktiviert sie, mit einer Checkbox,
 um die Einladungsmail zu senden (nicht an Adressen, deren Mails
-zurückkamen, und nicht an jemanden ohne Projekt: Füge die Person zuerst
-einem hinzu); sonst ändert sich nichts. „Deaktivieren…“ ist für
+zurückkamen, und nicht an jemanden ohne Projekt: Lade die Person
+stattdessen in eines ein, das aktiviert sie auch); sonst ändert sich nichts. „Deaktivieren…“ ist für
 jemanden, der nicht mehr dabei ist: Die Person wird überall abgemeldet,
 ihre API-Tokens, ihr Kalenderlink und ihre Geräte für
 Push-Benachrichtigungen werden gelöscht, und sie kann sich

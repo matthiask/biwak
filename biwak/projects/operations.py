@@ -344,11 +344,18 @@ def resend_invitation(user, *, actor):
     """The invitation mail again, naming the projects the person is in now
     (no limit in code, decided 2026-11-21); after the commit.
     ``InvitationError`` for somebody in no project that isn't archived,
-    like activating with the mail (decided 2026-11-28)."""
+    like activating with the mail (decided 2026-11-28), and for an address
+    that bounced, which gets no mail (decided 2026-11-28, verification
+    round 3)."""
     if not can_manage_invitation(actor, user):
         raise PermissionError(
             "Only staff resend invitations of clients not signed in, admins"
             " everybody's."
+        )
+    if user.mail_undeliverable_at is not None:
+        raise InvitationError(
+            _("Mail to %(email)s bounced: no invitation mail was sent.")
+            % {"email": user.email}
         )
     projects = list(invitation_projects(user))
     if not projects:

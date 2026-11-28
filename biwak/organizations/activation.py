@@ -66,7 +66,9 @@ def activate(users, *, actor, mail=False):
     _check(actor, users)
     if mail:
         # The mail would name nothing (decided 2026-11-28); bounced
-        # addresses get none anyway
+        # addresses get none anyway. Inactive people can't be added to a
+        # project, inviting them activates them (decided 2026-11-28,
+        # verification round 3)
         nowhere = [
             user
             for user in users
@@ -78,10 +80,10 @@ def activate(users, *, actor, mail=False):
             raise ActivationError(
                 ngettext(
                     "%(names)s isn't in any project, so the invitation mail"
-                    " would name none: add them to a project first, or"
+                    " would name none: invite them to a project instead, or"
                     " activate them without the mail.",
                     "%(names)s aren't in any project, so the invitation mail"
-                    " would name none: add them to a project first, or"
+                    " would name none: invite them to a project instead, or"
                     " activate them without the mail.",
                     len(nowhere),
                 )
@@ -345,9 +347,18 @@ def reset_sign_in(user, *, actor):
     # Pushes go to devices somebody else may have (decided 2026-11-28),
     # counted like the rest
     PushSubscription.objects.filter(user=user).delete()
-    for session in UserSession.objects.filter(user=user):
-        session.end()
-    live.check_access(user=user.pk)
+
+    def end_sessions():
+        for session in UserSession.objects.filter(user=user):
+            session.end()
+        live.check_access(user=user.pk)
+
+    # Now, and again after the commit: what other requests made meanwhile
+    # (they didn't see the reset yet) goes too, like deactivating's
+    # ``end_access_now_and_after_commit()`` (decided 2026-11-28,
+    # verification round 3)
+    end_sessions()
+    transaction.on_commit(end_sessions)
     if gets_reset_mail(user):
         send_sign_in_reset(user, removed, actor=actor)
     return removed

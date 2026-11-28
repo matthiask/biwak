@@ -1006,6 +1006,24 @@ class WithdrawOnlyWhatInvitingCreatedTest(TestCase):
             {self.cleo.pk: False, self.dora.pk: True},
         )
 
+    def test_api_follows_who_asks(self):
+        """Like the pages' ``can_withdraw_invitation()``: staff withdraw
+        clients' invitations, admins everybody's (decided 2026-11-28 by the
+        user, verification round 3)"""
+        root = person("Root", is_admin=True)
+        with self.captureOnCommitCallbacks(execute=True):
+            erin, _created = project_ops.invite(
+                self.website, email="erin@example.net", actor=root, is_client=False
+            )
+        self.assertTrue(erin.created_by_invitation)
+        for user, withdrawable in [(self.ada, False), (root, True)]:
+            with self.subTest(user=user):
+                self.client.force_login(user)
+                data = self.client.get("/api/v1/invitations/").json()
+                rows = {row["person"]["id"]: row["withdrawable"] for row in data}
+                self.assertEqual(rows[erin.pk], withdrawable)
+                self.assertTrue(rows[self.dora.pk])
+
     def test_backfill(self):
         """Today's invitations stay withdrawable only when an invitation
         created the account: its insert in the audit log says so, and
@@ -1105,4 +1123,49 @@ class ResendNowhereTest(TestCase):
             response = self.client.post(f"/api/v1/invitations/{self.dora.pk}/resend/")
         self.assertEqual(response.status_code, 400)
         self.assertIn("isn't in any project", response.json()["detail"])
+        self.assertEqual(len(mail.outbox), 0)
+
+
+class ResendBouncedTest(TestCase):
+    """Resending an invitation to an address that bounced says so, like
+    activating with the mail, instead of "Sent again." (decided 2026-11-28
+    by the user, verification round 3)"""
+
+    def setUp(self):
+        self.ada = person("Ada")
+        self.website = project("Website", members=[self.ada])
+        with self.captureOnCommitCallbacks(execute=True):
+            self.dora, _created = project_ops.invite(
+                self.website, email="dora@example.net", actor=self.ada
+            )
+        User.objects.filter(pk=self.dora.pk).update(
+            mail_undeliverable_at=dt.datetime(2026, 11, 1, tzinfo=dt.UTC)
+        )
+        self.dora.refresh_from_db()
+        mail.outbox = []
+        self.bounced = "Mail to dora@example.net bounced: no invitation mail was sent."
+
+    def test_the_operation(self):
+        with (
+            self.captureOnCommitCallbacks(execute=True),
+            self.assertRaisesMessage(project_ops.InvitationError, self.bounced),
+        ):
+            project_ops.resend_invitation(self.dora, actor=self.ada)
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_the_page(self):
+        self.client.force_login(self.ada)
+        url = reverse("invitation_resend", args=[self.dora.pk])
+        with self.captureOnCommitCallbacks(execute=True):
+            response = self.client.post(url, follow=True)
+        self.assertContains(response, "bounced: no invitation mail was sent.")
+        self.assertNotContains(response, "Sent again.")
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_api(self):
+        self.client.force_login(self.ada)
+        with self.captureOnCommitCallbacks(execute=True):
+            response = self.client.post(f"/api/v1/invitations/{self.dora.pk}/resend/")
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.json()["detail"], self.bounced)
         self.assertEqual(len(mail.outbox), 0)

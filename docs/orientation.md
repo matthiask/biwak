@@ -199,7 +199,8 @@ address is invited. Whenever you save an organization with domains, the
 form asks before saving whether the people without an organization who
 have an address at one of them move into it too, all ticked (inactive people and
 people who left included); people you may not move (staff, unless
-you're an admin) are left out.
+you're an admin) are left out, and staff never move into a client
+organization, which would make it an external one.
 
 **Marks:** everybody has a mark next to their name: their photo, or a
 small drawing (an ibex, a tent, a fox, …) in white on their color.
@@ -238,7 +239,8 @@ is, and the form says which row is wrong.
 **Invitations:** until someone signs in for the first time, staff see
 "Invited, not signed in yet" next to them, with who invited them and
 when. "Resend" sends the invitation again, naming the projects they are
-in now (somebody in no project has to be added to one first). "Withdraw…" removes them from all their projects and their open
+in now (somebody in no project has to be added to one first; an address
+that bounced gets none). "Withdraw…" removes them from all their projects and their open
 to-dos and deletes the account if nothing else refers to it (no
 comments, no completed to-dos); if something does, the account stays but is deactivated. People the
 import created and who were activated with the invitation mail show as
@@ -251,7 +253,8 @@ everybody who hasn't signed in yet, the oldest invitation first.
 and get no mail until someone activates them. "Inactive" on the People
 page lists them; "Activate…" (there, or on the person's page) activates
 them, with a checkbox to send the invitation mail (not to addresses that
-bounced, and not to somebody in no project: add them to one first);
+bounced, and not to somebody in no project: invite them to one instead,
+which activates them too);
 nothing else changes. "Deactivate…" is for somebody who left:
 they are signed out everywhere, their API tokens, calendar link and
 devices for push notifications are deleted and they can't sign in, while what they did stays. They stay

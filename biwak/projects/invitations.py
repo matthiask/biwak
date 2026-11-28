@@ -223,7 +223,7 @@ def invitation_resend(request, pk):
     try:
         project_ops.resend_invitation(user, actor=request.user)
     except project_ops.InvitationError as exc:
-        # In no project (decided 2026-11-28)
+        # In no project, or the address bounced (decided 2026-11-28)
         messages.error(request, str(exc))
     else:
         messages.success(request, _("Sent again."))

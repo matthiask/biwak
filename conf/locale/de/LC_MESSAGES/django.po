@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Biwak\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-28 14:44+0100\n"
+"POT-Creation-Date: 2026-11-28 16:04+0100\n"
 "PO-Revision-Date: 2026-11-22 14:00+0100\n"
 "Last-Translator: Biwak\n"
 "Language-Team: German\n"
@@ -4133,10 +4133,10 @@ msgstr "Du darfst %(names)s nicht ändern: Nur Admins ändern Mitarbeitende."
 
 #: biwak/organizations/activation.py
 #, python-format
-msgid "%(names)s isn't in any project, so the invitation mail would name none: add them to a project first, or activate them without the mail."
-msgid_plural "%(names)s aren't in any project, so the invitation mail would name none: add them to a project first, or activate them without the mail."
-msgstr[0] "%(names)s ist in keinem Projekt, die Einladungsmail würde also keines nennen: Füge die Person zuerst einem Projekt hinzu oder aktiviere sie ohne die Mail."
-msgstr[1] "%(names)s sind in keinem Projekt, die Einladungsmail würde also keines nennen: Füge sie zuerst einem Projekt hinzu oder aktiviere sie ohne die Mail."
+msgid "%(names)s isn't in any project, so the invitation mail would name none: invite them to a project instead, or activate them without the mail."
+msgid_plural "%(names)s aren't in any project, so the invitation mail would name none: invite them to a project instead, or activate them without the mail."
+msgstr[0] "%(names)s ist in keinem Projekt, die Einladungsmail würde also keines nennen: Lade die Person stattdessen in ein Projekt ein oder aktiviere sie ohne die Mail."
+msgstr[1] "%(names)s sind in keinem Projekt, die Einladungsmail würde also keines nennen: Lade sie stattdessen in ein Projekt ein oder aktiviere sie ohne die Mail."
 
 #: biwak/organizations/activation.py
 msgid "The last active admin can't be deactivated."
@@ -4335,6 +4335,10 @@ msgid "Admins are always in your own organization."
 msgstr "Admins sind immer in der eigenen Organisation."
 
 #: biwak/organizations/operations.py
+msgid "Staff would make this client organization an external one."
+msgstr "Mitarbeitende würden diese Organisation von Kund:innen zu einer externen machen."
+
+#: biwak/organizations/operations.py
 #, python-format
 msgid "%(name)s can't move along: only people without an organization with an address at one of its domains do."
 msgstr "%(name)s kann nicht mitverschoben werden: nur Personen ohne Organisation mit einer Adresse bei einer ihrer Domains."
@@ -4478,7 +4482,7 @@ msgstr "%(name)s wurde aktiviert."
 msgid "The invitation mail is on its way."
 msgstr "Die Einladungsmail ist unterwegs."
 
-#: biwak/organizations/people.py
+#: biwak/organizations/people.py biwak/projects/operations.py
 #, python-format
 msgid "Mail to %(email)s bounced: no invitation mail was sent."
 msgstr "Mail an %(email)s kam zurück: Es wurde keine Einladungsmail gesendet."
