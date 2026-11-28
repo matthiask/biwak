@@ -72,6 +72,10 @@ project) is stale when the latest of these is more than its group's
   comment is enough to keep one), from their due date;
 - its **start date**: one starting later was put aside on purpose.
 
+Dates count from the start of their day in the installation's time zone
+(`TIME_ZONE`), like every other date (fixed 2026-11-28, verification:
+they were compared at midnight UTC, an hour or two late).
+
 What that makes count, with the code as it is (decided 2026-11-26:
 whatever needs no special cases): editing, ticking a box in its notes
 (an edit, `tick()`), commenting (also by mail), assigning and

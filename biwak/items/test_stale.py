@@ -77,6 +77,20 @@ class BeingStaleTest(StaleBase):
         self.make("Overdue", age=200, due_on=days_ago(30).date())
         self.assertEqual(self.stale(), {"Long overdue"})
 
+    def test_dates_at_local_midnight(self):
+        """A due date counts from the start of its day in the installation's
+        time zone, not midnight UTC (found 2026-11-28, verification)"""
+        run_at = dt.datetime(2026, 12, 7, 0, 30, tzinfo=ZURICH)
+        day = run_at.date() - dt.timedelta(days=90)
+        self.make("Due", age=200, due_on=day)
+        self.at(
+            dt.datetime.combine(day, dt.time(0, 10), tzinfo=ZURICH),
+            lambda: ops.create_todo(
+                todolist=self.list, title="Touched", creator=self.ada
+            ),
+        )
+        self.assertEqual(self.stale(run_at), {"Due", "Touched"})
+
     def test_starting_later(self):
         self.make(
             "Later",
