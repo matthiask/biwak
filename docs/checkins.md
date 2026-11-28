@@ -35,7 +35,10 @@ When the question is due, everybody asked gets a mail with a link to
 the answer form. Anybody who can see the question may answer too, asked
 or not ("Answer" on the question's page). Open the link, write your answer (Markdown, with
 mentions and attachments) and "Save the answer". When the mail says
-"Reply to this mail to answer.", replying to it answers too. Answering again changes your answer. A check-in waiting for
+"Reply to this mail to answer.", replying to it answers too. Answering again changes your answer, and brings it back from the trash;
+when that shows clients what they didn't see (comments made while the
+question was internal), the form says so first and a reply by mail isn't
+posted. A check-in waiting for
 you shows on Home and on the project's page.
 
 There are no reminders: the mail is the only time you are asked. Who

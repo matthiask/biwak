@@ -45,8 +45,9 @@ intern, bis es gezeigt wird: lieber einmal zu wenig zeigen.
   verschieben (auch durch Ziehen) fragt vorher, wie „Kund:innen
   zeigen…“ („Macht 2 To-dos und 5 Kommentare für 3 Kund:innen
   sichtbar.“). Ebenso, etwas aus dem Papierkorb wiederherzustellen, das
-  Kund:innen nicht sahen, als es in den Papierkorb kam, an einen Ort,
-  den sie jetzt sehen („Wiederherstellen…“).
+  Kund:innen jetzt sehen, die es nicht sahen, als es in den Papierkorb
+  kam, auch nachdem es in ein anderes Projekt verschoben wurde
+  („Wiederherstellen…“).
 - Etwas Sichtbares in ein anderes Projekt zu verschieben lässt es
   sichtbar: Die Kund:innen dieses Projekts sehen es, mit seinen
   Kommentaren und dem, was Kund:innen vorher von seiner Aktivität

@@ -198,12 +198,24 @@ through every entry point (`AGENTS.md`).
     to-do trashed from an internal list shown since came back with its
     comments without a word): `visibility.shown_by_restoring()` counts
     the item and what comes back with it (not drafts) and their comments
-    when it's visible now and its `trashed` event wasn't (none counts as
-    internal), `restored_note()` says it in the moves' sentence. The
+    when it comes back visible to clients who didn't see it when it was
+    trashed (decided 2026-11-28 by the user, verification round 3: a
+    to-do trashed while visible came back without a word after its list
+    moved to another project): none did when its `trashed` event was
+    internal (none counts as internal), else the clients of the project
+    it was in then (`visibility.clients_then()`: the first `moved` event
+    after trashing, of it or what it's in, names that project; its
+    members now, as `new_clients()`). The question counts the new
+    clients. `restored_note()` says it in the moves' sentence. The
     trash page's "Restore…" opens the question (a modal, also a page;
     a post without `show_to_clients` asks too, `RestoreForm`); the
     API's `items/<id>/restore/` answers 400 with the sentence unless
     `{"show_to_clients": true}`. The CLI has no restore command.
+    Answering a check-in occurrence whose answer is in the trash
+    restores it and asks the same way (decided 2026-11-28 by the user,
+    verification round 3, `checkins.md`): the form, the API's
+    `show_to_clients`, the CLI's `--show-to-clients`; a reply by mail
+    is refused.
   Visible to-dos into an internal list say what they hide
   (`hidden_note()`, `biwak/items/views.py`) and ask again, in the
   selection's "Move…" and "Move to…" of one to-do (consistent,

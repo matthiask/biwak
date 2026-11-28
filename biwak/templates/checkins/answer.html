@@ -18,6 +18,13 @@
           {% csrf_token %}
           {% if existing %}<input type="hidden" name="base" value="{{ base }}">{% endif %}
           <input type="hidden" name="occurrence" value="{{ occurrence.pk }}">
+          {% if shows %}
+            <div class="alert alert-warning">
+              {% translate "Your answer is in the trash. Answering restores it with its comments." %}
+              {{ shows }}
+            </div>
+            <input type="hidden" name="show_to_clients" value="1">
+          {% endif %}
           {% include "files/_attach_button.html" %}
           {{ form }}
           <button
@@ -25,7 +32,7 @@
             class="btn btn-primary"
             {% if existing %}{% include "files/_save_attrs.html" with region=region %}{% endif %}
           >
-            {% if existing %}{% translate "Save the answer" %}{% else %}{% translate "Answer" %}{% endif %}
+            {% if existing %}{% translate "Save the answer" %}{% elif shows %}{% translate "Answer and show to clients" %}{% else %}{% translate "Answer" %}{% endif %}
           </button>
           <a
             href="{{ item.get_absolute_url }}"

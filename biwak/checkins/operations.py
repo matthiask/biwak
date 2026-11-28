@@ -38,7 +38,7 @@ from biwak.checkins.models import (
     QuestionMail,
 )
 from biwak.files import attachments
-from biwak.items import editing, operations as items_ops
+from biwak.items import editing, operations as items_ops, visibility
 from biwak.items.models import Item, Kind, Status
 from biwak.projects.models import knows_people_of
 
@@ -54,6 +54,22 @@ _UNCHANGED = object()
 
 class NotAllowed(Exception):
     """The person isn't asked this question (views and the API answer 403)"""
+
+
+class RestoringShows(ValueError):
+    """Answering again restores the answer from the trash, which shows
+    clients what they didn't see when it was trashed: asks first, like the
+    trash page (decided 2026-11-28, specs/access.md); ``item`` is the
+    answer in the trash"""
+
+    def __init__(self, item):
+        self.item = item
+        super().__init__(
+            gettext(
+                "Answering restores your answer from the trash and shows"
+                " clients what they didn't see."
+            )
+        )
 
 
 # Who -------------------------------------------------------------------------
@@ -591,11 +607,12 @@ def _occurrence(item, occurrence):
 
 
 @transaction.atomic
-def answer(item, *, user, content, occurrence=None, base=None):
+def answer(item, *, user, content, occurrence=None, base=None, show_to_clients=False):
     """The person's answer to the occurrence (default: the latest): creates
     it, or changes the one they gave (``Answer`` is unique per occurrence
     and person); answering brings an answer from the trash
-    back. ``NotAllowed`` unless they see the question. The author is
+    back, ``RestoringShows`` unless ``show_to_clients`` when that shows
+    clients what they didn't see. ``NotAllowed`` unless they see the question. The author is
     subscribed to their own answer (``create_item()``), so comments on it
     reach them; not to the question, whose subscribers stay the deliberate
     list (decided 2026-11-21, specs/checkins.md)."""
@@ -616,6 +633,8 @@ def answer(item, *, user, content, occurrence=None, base=None):
         return answer_item
     answer_item = existing.item
     if answer_item.status == Status.TRASHED:
+        if not show_to_clients and visibility.shown_by_restoring(answer_item):
+            raise RestoringShows(answer_item)
         items_ops.restore(answer_item, actor=user)
     update_answer(existing, content, actor=user, base=base)
     read_by_acting(user, item, answer_item)
@@ -638,6 +657,13 @@ def add_occurrence(item, *, date, asked_at, people=()):
     if was_created:
         occurrence.asked.set(people)
     return occurrence
+
+
+def trashed_answer(item, user, occurrence):
+    """The person's answer to the occurrence when it's in the trash"""
+    return Item.objects.filter(
+        answer__occurrence=occurrence, answer__author=user, status=Status.TRASHED
+    ).first()
 
 
 def create_answer(question_item, user, content, occurrence):
