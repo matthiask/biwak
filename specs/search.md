@@ -43,6 +43,9 @@ In `biwak/search/`.
   united (each using its index), then `Item.objects.visible_to(user)`
   filters: comments are found through their item, trashed items never
   show. Cursor paginated (`?before=` on the page, `cursor` in the API).
+  Paging by `updated_at` may miss an item edited while somebody reads
+  the pages (it jumps to the top, before the cursor): accepted (decided
+  2026-11-28 by the user, verification).
   Fast enough on a few hundred thousand items (measured 2026-11-20: 15
   to 130 ms for realistic words).
 - **Excerpts:** `ts_headline` for the page's results in one query,
