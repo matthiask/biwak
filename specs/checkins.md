@@ -143,7 +143,15 @@ Traps the tests cover (`schedule.py`):
   question; none for an occurrence without answers; later answers
   aren't sent. An occurrence that was asked gets its summary also when
   the project is archived or the question paused meanwhile (decided
-  2026-11-28: it was asked).
+  2026-11-28: it was asked). **An occurrence whose answers are all in
+  the trash waits unsummarized** (decided 2026-11-28 by the user,
+  verification round 2: the 07:00 run marked it summarized and mailed
+  nobody, so restoring never sent it): the question in the trash (its
+  answers go with it) or each answer trashed by itself
+  (`waits_in_the_trash()`), until they're restored (the summary goes
+  with the next run, whatever the time) or purged (then there's nothing
+  to send; purging the question deletes its occurrences). Held
+  summaries wait the same way.
 - **`each`** goes through the normal notifications to the question's
   subscribers; everybody else gets nothing per answer unless mentioned.
   "Each" counts only while the person is subscribed to the question (decided 2026-11-21): a choice left from before

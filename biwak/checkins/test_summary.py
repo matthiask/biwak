@@ -193,10 +193,24 @@ class SummaryTest(CheckinTestCase):
             self.assertNotIn("Secret", message.body)
             self.assertIn("Fine", message.body)
 
-    def test_none_when_all_answers_are_trashed(self):
+    def test_waits_while_all_answers_are_trashed(self):
+        """Until an answer is restored or purged, like a question in the
+        trash (consistent, decided 2026-11-28 by the user, verification
+        round 2: it was summarized with nothing and never sent)"""
         answer = ops.answer(self.item, user=self.ada, content="Oops")
         item_ops.trash(answer, actor=self.ada)
-        self.assertEqual(self.summarize(), 1)
+        self.assertEqual(self.summarize(), 0)
+        self.assertEqual(self.summaries(), [])
+        item_ops.restore(answer, actor=self.ada)
+        self.assertEqual(self.summarize("2027-03-23 15:00"), 1)
+        self.assertEqual(len(self.summaries()), 2)
+
+    def test_none_once_the_trashed_answers_are_purged(self):
+        answer = ops.answer(self.item, user=self.ada, content="Oops")
+        item_ops.trash(answer, actor=self.ada)
+        self.assertEqual(self.summarize(), 0)
+        item_ops.purge_trash(now=at("2027-05-01 12:00"))
+        self.assertEqual(self.summarize("2027-05-02 07:00"), 1)
         self.assertEqual(self.summaries(), [])
 
     def test_clients_only_on_visible_questions(self):
@@ -289,11 +303,26 @@ class SummaryTest(CheckinTestCase):
         self.summarize()
         self.assertEqual(len(self.summaries()), 2)
 
-    def test_not_for_a_trashed_question(self):
+    def test_a_trashed_question_waits_until_restored(self):
+        """Unsummarized until it's restored or purged (decided 2026-11-28
+        by the user, verification round 2: it was marked summarized and
+        never sent)"""
         ops.answer(self.item, user=self.ada, content="One")
         item_ops.trash(self.item, actor=self.ada)
-        self.assertEqual(self.summarize(), 1)
+        self.assertEqual(self.summarize(), 0)
         self.assertEqual(self.summaries(), [])
+        self.occurrence.refresh_from_db()
+        self.assertIsNone(self.occurrence.summarized_at)
+        item_ops.restore(self.item, actor=self.ada)
+        self.assertEqual(self.summarize("2027-03-24 10:00"), 1)
+        self.assertEqual(len(self.summaries()), 2)
+
+    def test_a_trashed_question_purged(self):
+        ops.answer(self.item, user=self.ada, content="One")
+        item_ops.trash(self.item, actor=self.ada)
+        self.assertEqual(self.summarize(), 0)
+        item_ops.purge_trash(now=at("2027-05-01 12:00"))
+        self.assertFalse(Occurrence.objects.exists())
 
     def test_late_runs_send_it(self):
         ops.answer(self.item, user=self.ada, content="One")

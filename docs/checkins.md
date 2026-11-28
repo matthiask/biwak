@@ -69,6 +69,9 @@ answers ("Mails about answers"):
 - **a mail for each answer**;
 - **no mails**.
 
+While a question is in the trash, or all of a round's answers are, its
+summary waits; restored, it goes out.
+
 "Unsubscribe from this" in the question's mail or the summary stops the
 summaries. If you're asked, you're still asked and get the question's
 mail; a staff member can take you off "People asked".

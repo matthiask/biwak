@@ -7,7 +7,7 @@ import datetime as dt
 from biwak.activity.operations import unsubscribe
 from biwak.checkins import operations as ops
 from biwak.checkins.models import Answer, HeldSummary, Mode, Occurrence
-from biwak.checkins.support import CheckinTestCase
+from biwak.checkins.support import CheckinTestCase, at
 from biwak.items import operations as items_ops
 
 
@@ -167,5 +167,27 @@ class HeldSummaryCheckedWhenSentTest(CheckinTestCase):
         self.assertEqual(self.back(), [])
 
     def test_every_answer_trashed_meanwhile(self):
-        items_ops.trash(Answer.objects.get().item, actor=self.ada)
-        self.assertEqual(self.back(), [])
+        """Waits until an answer is restored or purged (consistent with a
+        question in the trash, decided 2026-11-28 by the user,
+        verification round 2)"""
+        answer = Answer.objects.get().item
+        items_ops.trash(answer, actor=self.ada)
+        self.run_at("2027-03-25 00:00")
+        self.assertEqual(self.recipients(), [])
+        self.assertTrue(HeldSummary.objects.filter(user=self.bob).exists())
+        items_ops.restore(answer, actor=self.ada)
+        self.assertEqual(self.back(), [self.bob.email])
+
+    def test_the_question_trashed_meanwhile(self):
+        """Waits until it's restored (or purged with it)"""
+        items_ops.trash(self.item, actor=self.ada)
+        self.run_at("2027-03-25 00:00")
+        self.assertEqual(self.recipients(), [])
+        self.assertTrue(HeldSummary.objects.filter(user=self.bob).exists())
+        items_ops.restore(self.item, actor=self.ada)
+        self.assertEqual(self.back(), [self.bob.email])
+
+    def test_the_question_purged_meanwhile(self):
+        items_ops.trash(self.item, actor=self.ada)
+        items_ops.purge_trash(now=at("2027-05-01 12:00"))
+        self.assertFalse(HeldSummary.objects.exists())

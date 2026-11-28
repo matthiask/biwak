@@ -40,7 +40,9 @@ own time zone per question goes (`checkins.md`, decided 2026-11-22).
   get mail again, as its own check-in mail next to the rest. Checked
   again then like `summarize_due()` (decided 2026-11-28): not after
   choosing another mode or unsubscribing, not to who can't see the
-  question any more, not when every answer was trashed meanwhile. **One
+  question any more; while every answer is in the trash (the
+  question's too) it keeps waiting, until restored or purged (decided
+  2026-11-28 by the user, verification round 2: it was dropped). **One
   mail per question** (decided 2026-11-28 by the user, verification
   round 2; it was one per occurrence): the occurrences that waited one
   after the other, oldest first, the subject "answers from 22 March 2027
