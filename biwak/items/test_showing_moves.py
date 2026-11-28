@@ -400,6 +400,12 @@ class ShowingRestoreTest(Fixture, TestCase):
         self.assertEqual(response.status_code, 400)
         self.assertIn(self.ASKS, response.json()["detail"])
         self.assertIn("show_to_clients", response.json()["detail"])
+        # What to send, like the other questions (found 2026-11-28,
+        # verification)
+        self.assertEqual(
+            [field["field"] for field in response.json()["send"]],
+            ["show_to_clients"],
+        )
         self.assertEqual(self.status(self.budget), "trashed")
         response = self.api(
             f"items/{self.budget.pk}/restore/", {"show_to_clients": True}
