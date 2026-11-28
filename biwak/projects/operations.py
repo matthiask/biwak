@@ -202,6 +202,7 @@ def _invitee(email, *, actor, full_name, is_client, organization):
         organization=organization,
         invited_by=actor,
         invited_at=timezone.now(),
+        created_by_invitation=True,
     )
     return user, True
 
@@ -320,6 +321,14 @@ def can_manage_invitation(actor, user):
     return user.is_invited and activation.can_change(actor, user)
 
 
+def can_withdraw_invitation(actor, user):
+    """``can_manage_invitation()`` for an account inviting created
+    (``User.created_by_invitation``); people activated with the mail (the
+    import's) are deactivated instead (decided 2026-11-28 by the user,
+    verification round 2)"""
+    return user.created_by_invitation and can_manage_invitation(actor, user)
+
+
 def resend_invitation(user, *, actor):
     """The invitation mail again, naming the projects the person is in now
     (no limit in code, decided 2026-11-21); after the commit"""
@@ -408,7 +417,8 @@ def withdraw_invitation(user, *, actor):
     (``withdrawal()``); the account goes too, or is deactivated
     (``activation.deactivate()``, decided 2026-11-21: sessions, tokens and
     calendar links go). Staff for clients, admins
-    for everybody, while the person hasn't signed in. The feed's "added"
+    for everybody, while the person hasn't signed in; only accounts inviting
+    created (``InvitationError`` else, decided 2026-11-28). The feed's "added"
     events stay. Returns ``Withdrawn``."""
     from biwak.organizations import activation
 
@@ -416,6 +426,14 @@ def withdraw_invitation(user, *, actor):
         raise PermissionError(
             "Only staff withdraw invitations of clients not signed in, admins"
             " everybody's."
+        )
+    if not user.created_by_invitation:
+        raise InvitationError(
+            _(
+                "%(name)s's account wasn't created by an invitation, it was"
+                " activated with the invitation mail: deactivate them instead."
+            )
+            % {"name": user.display_name}
         )
     projects = withdrawal(user, actor=actor).projects
     for project in projects:

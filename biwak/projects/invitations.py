@@ -243,8 +243,12 @@ def withdrawn_projects(withdrawn, *, actor):
 
 
 def invitation_withdraw(request, pk):
-    """The question, then withdrawing: a modal, also a page"""
+    """The question, then withdrawing: a modal, also a page; 404 for an
+    account inviting didn't create (deactivated instead, decided
+    2026-11-28)"""
     user = invitation_for(request, pk)
+    if not user.created_by_invitation:
+        raise Http404
     withdrawn = project_ops.withdrawal(user, actor=request.user)
     if request.method == "POST":
         withdrawn = project_ops.withdraw_invitation(user, actor=request.user)

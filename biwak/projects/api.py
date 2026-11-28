@@ -567,6 +567,10 @@ class InvitationOut(Schema):
     email: str
     invited_by: PersonOut | None
     invited_at: dt.datetime
+    # Whether the invitation can be withdrawn: the account was created by
+    # inviting; people activated with the mail are deactivated instead
+    # (decided 2026-11-28)
+    withdrawable: bool
     # The projects they're in now, which a resent invitation names
     project_ids: list[int]
 
@@ -579,6 +583,7 @@ def invitation_out(user, reader):
         "email": user.email,
         "invited_by": person_out(user.invited_by),
         "invited_at": user.invited_at,
+        "withdrawable": user.created_by_invitation,
         "project_ids": list(
             project_ops
             .invitation_projects(user)
@@ -638,7 +643,12 @@ def invitation_withdraw(request, person_id: int):
     """Withdraws the invitation while the person hasn't signed in: removed
     from all their projects, the account deleted or deactivated"""
     user = invitation_for(request, person_id)
-    withdrawn = project_ops.withdraw_invitation(user, actor=request.user)
+    try:
+        withdrawn = project_ops.withdraw_invitation(user, actor=request.user)
+    except project_ops.InvitationError as exc:
+        # Activated with the mail, not created by inviting (decided
+        # 2026-11-28): deactivated instead
+        raise HttpError(400, str(exc)) from exc
     removed_from, others = withdrawn.for_actor(request.user)
     return {
         "removed_from": [p.pk for p in removed_from],

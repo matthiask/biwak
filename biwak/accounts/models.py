@@ -175,6 +175,12 @@ class User(AbstractBaseUser):
         verbose_name=_("invited by"),
     )
     invited_at = models.DateTimeField(_("invited at"), null=True, blank=True)
+    # The account was created by inviting (``invite_people()``), not by the
+    # import and activated with the mail: only such invitations can be
+    # withdrawn (decided 2026-11-28 by the user, verification round 2)
+    created_by_invitation = models.BooleanField(
+        _("created by an invitation"), default=False
+    )
     # The day the person left (specs/activation.md, "People who left"): set
     # by deactivating and by the importer for people Basecamp no longer has,
     # cleared by activating. Inactive people without it wait to be activated.

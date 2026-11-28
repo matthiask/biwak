@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Biwak\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-28 14:24+0100\n"
+"POT-Creation-Date: 2026-11-28 14:27+0100\n"
 "PO-Revision-Date: 2026-11-22 14:00+0100\n"
 "Last-Translator: Biwak\n"
 "Language-Team: German\n"
@@ -523,6 +523,10 @@ msgstr "eingeladen von"
 #: biwak/accounts/models.py
 msgid "invited at"
 msgstr "eingeladen am"
+
+#: biwak/accounts/models.py
+msgid "created by an invitation"
+msgstr "mit einer Einladung angelegt"
 
 #: biwak/accounts/models.py
 msgid "left on"
@@ -4925,7 +4929,8 @@ msgstr "Aktivieren…"
 msgid "Edit the name…"
 msgstr "Namen bearbeiten…"
 
-#: biwak/palette/actions.py biwak/templates/organizations/people.html
+#: biwak/palette/actions.py biwak/templates/organizations/_invitation.html
+#: biwak/templates/organizations/people.html
 #: biwak/templates/organizations/person.html
 msgid "Deactivate…"
 msgstr "Deaktivieren…"
@@ -5248,6 +5253,11 @@ msgstr "Nur Admins fügen Personen der eigenen Organisation oder einer externen 
 #: biwak/projects/operations.py
 msgid "This address is in another row too."
 msgstr "Diese Adresse steht auch in einer anderen Zeile."
+
+#: biwak/projects/operations.py
+#, python-format
+msgid "%(name)s's account wasn't created by an invitation, it was activated with the invitation mail: deactivate them instead."
+msgstr "Das Konto von %(name)s wurde nicht mit einer Einladung angelegt, sondern mit der Einladungsmail aktiviert: Deaktiviere die Person stattdessen."
 
 #: biwak/projects/operations.py
 #, python-format

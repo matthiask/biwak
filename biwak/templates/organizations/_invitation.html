@@ -3,7 +3,10 @@
   An invitation (specs/activation.md, "Inviting"): "Invited, not signed in
   yet" and who invited the person and when for the staff managing members
   (``person.show_invitation``); Resend and Withdraw… for those who may
-  (``person.manage_invitation``: staff for clients, admins for everybody).
+  (``person.manage_invitation``: staff for clients, admins for everybody),
+  Withdraw… only for accounts inviting created, Deactivate… instead for
+  people activated with the mail (``people.invitation_actions()``, decided
+  2026-11-28), not where the page has its own (``no_deactivate``).
   ``next`` is where to come back to.
 {% endcomment %}
 {% if person.show_invitation %}
@@ -22,11 +25,19 @@
         <input type="hidden" name="next" value="{{ next }}">
         <button type="submit" class="btn btn-sm btn-quiet">{% translate "Resend" %}</button>
       </form>
-      <a
-        class="btn btn-sm btn-quiet"
-        href="{% url 'invitation_withdraw' person.pk %}?next={{ next|urlencode }}"
-        data-modal
-      >{% translate "Withdraw…" %}</a>
+      {% if person.withdraw_invitation %}
+        <a
+          class="btn btn-sm btn-quiet"
+          href="{% url 'invitation_withdraw' person.pk %}?next={{ next|urlencode }}"
+          data-modal
+        >{% translate "Withdraw…" %}</a>
+      {% elif person.deactivate_invitation and not no_deactivate %}
+        <a
+          class="btn btn-sm btn-quiet"
+          href="{% url 'person_deactivate' person.pk %}?next={{ next|urlencode }}"
+          data-modal
+        >{% translate "Deactivate…" %}</a>
+      {% endif %}
     {% endif %}
   </div>
 {% endif %}

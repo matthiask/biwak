@@ -109,6 +109,7 @@ def decorate(user, viewer):
     user.show_invitation = user.is_invited and project_ops.can_manage_members(viewer)
     # Resend and Withdraw: staff for clients, admins for everybody
     user.manage_invitation = project_ops.can_manage_invitation(viewer, user)
+    invitation_actions(user, viewer)
     # "left on 3 Mar 2025" for own staff, not clients (decided 2026-11-22)
     user.show_left = user.left_at is not None and project_ops.can_manage_members(viewer)
     # Activating and deactivating (specs/activation.md)
@@ -129,6 +130,19 @@ def decorate(user, viewer):
         and accounts_ops.can_set_away(viewer, user)
     )
     return user
+
+
+def invitation_actions(user, viewer):
+    """Withdraw… for accounts inviting created, Deactivate… instead for
+    people activated with the mail (decided 2026-11-28 by the user,
+    verification round 2): ``withdraw_invitation`` and
+    ``deactivate_invitation`` for ``organizations/_invitation.html``"""
+    user.withdraw_invitation = project_ops.can_withdraw_invitation(viewer, user)
+    user.deactivate_invitation = (
+        project_ops.can_manage_invitation(viewer, user)
+        and not user.withdraw_invitation
+        and activation.can_deactivate(viewer, user)
+    )
 
 
 def own_label(viewer, organization):

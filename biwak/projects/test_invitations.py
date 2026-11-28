@@ -924,3 +924,138 @@ class APITest(TestCase):
         )
         # LevelOverride rows went with the account
         self.assertFalse(LevelOverride.objects.filter(user_id=dora.pk).exists())
+
+
+class WithdrawOnlyWhatInvitingCreatedTest(TestCase):
+    """ "Withdraw" only for accounts inviting created; people activated with
+    the mail (imported ones) get "Deactivate…" instead (decided 2026-11-28
+    by the user, verification round 2)"""
+
+    def setUp(self):
+        from biwak.organizations import activation
+
+        self.ada = person("Ada")
+        self.website = project("Website", members=[self.ada])
+        # Imported, waiting, then activated with the mail
+        self.cleo = person("Cleo", client=True, is_active=False)
+        Membership.objects.create(project=self.website, user=self.cleo)
+        with self.captureOnCommitCallbacks(execute=True):
+            activation.activate([self.cleo], actor=self.ada, mail=True)
+            self.dora, _created = project_ops.invite(
+                self.website, email="dora@example.net", actor=self.ada
+            )
+        self.cleo.refresh_from_db()
+        mail.outbox = []
+
+    def test_the_operation(self):
+        self.assertTrue(self.cleo.is_invited)
+        self.assertFalse(self.cleo.created_by_invitation)
+        self.assertTrue(self.dora.created_by_invitation)
+        self.assertTrue(project_ops.can_manage_invitation(self.ada, self.cleo))
+        self.assertFalse(project_ops.can_withdraw_invitation(self.ada, self.cleo))
+        self.assertTrue(project_ops.can_withdraw_invitation(self.ada, self.dora))
+        with self.assertRaises(project_ops.InvitationError):
+            project_ops.withdraw_invitation(self.cleo, actor=self.ada)
+        self.assertTrue(self.website.is_member(self.cleo))
+
+    def test_waiting_people_invited_again_arent_withdrawable(self):
+        eve = person("Eve", client=True, is_active=False)
+        with self.captureOnCommitCallbacks(execute=True):
+            project_ops.invite(self.website, email=eve.email, actor=self.ada)
+        eve.refresh_from_db()
+        self.assertTrue(eve.is_invited)
+        self.assertFalse(project_ops.can_withdraw_invitation(self.ada, eve))
+
+    def test_pages_offer_deactivate_instead(self):
+        self.client.force_login(self.ada)
+        withdraw = reverse("invitation_withdraw", args=[self.cleo.pk])
+        deactivate = reverse("person_deactivate", args=[self.cleo.pk])
+        for url in [
+            reverse("person", args=[self.cleo.pk]),
+            reverse("people") + "?invited=1",
+            reverse("project_people", args=[self.website.pk]),
+        ]:
+            with self.subTest(url=url):
+                response = self.client.get(url)
+                self.assertContains(
+                    response, reverse("invitation_resend", args=[self.cleo.pk])
+                )
+                self.assertNotContains(response, withdraw)
+                self.assertContains(response, deactivate)
+        for url in [
+            reverse("people") + "?invited=1",
+            reverse("project_people", args=[self.website.pk]),
+        ]:
+            self.assertContains(
+                self.client.get(url),
+                reverse("invitation_withdraw", args=[self.dora.pk]),
+            )
+        self.assertEqual(self.client.get(withdraw).status_code, 404)
+        self.assertEqual(self.client.post(withdraw).status_code, 404)
+        self.assertTrue(self.website.is_member(self.cleo))
+
+    def test_api(self):
+        self.client.force_login(self.ada)
+        response = self.client.delete(f"/api/v1/invitations/{self.cleo.pk}/")
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("deactivate", response.json()["detail"])
+        self.assertTrue(self.website.is_member(self.cleo))
+        data = self.client.get("/api/v1/invitations/").json()
+        self.assertEqual(
+            {row["person"]["id"]: row["withdrawable"] for row in data},
+            {self.cleo.pk: False, self.dora.pk: True},
+        )
+
+    def test_backfill(self):
+        """Today's invitations stay withdrawable only when an invitation
+        created the account: its insert in the audit log says so, and
+        without one, the account isn't an import's"""
+        import importlib
+
+        from django.contrib.contenttypes.models import ContentType
+        from django.db import connection
+        from django.utils import timezone
+
+        from biwak.audit.models import LoggedAction
+        from biwak.importer.models import ImportedObject
+
+        backfill = importlib.import_module(
+            "biwak.accounts.migrations.0030_created_by_invitation"
+        ).backfill
+
+        def imported(user, basecamp_id):
+            ImportedObject.objects.create(
+                basecamp_id=basecamp_id,
+                basecamp_type="Person",
+                content_type=ContentType.objects.get_for_model(User),
+                object_id=user.pk,
+            )
+
+        def no_audit_rows(user):
+            LoggedAction.objects.filter(
+                table_name="accounts_user", row_data__id=str(user.pk)
+            ).delete()
+
+        with self.captureOnCommitCallbacks(execute=True):
+            fred, _created = project_ops.invite(
+                self.website, email="fred@example.net", actor=self.ada
+            )
+        gina = person("Gina", client=True, invited_at=timezone.now())
+        # Invited, met by the import later: the audit log's insert tells
+        imported(self.dora, 1)
+        # Invited, no audit log rows, not imported
+        no_audit_rows(fred)
+        # Imported and activated with the mail, no audit log rows
+        imported(gina, 2)
+        no_audit_rows(gina)
+        User.objects.update(created_by_invitation=False)
+        with connection.schema_editor() as schema_editor:
+            backfill(None, schema_editor)
+        self.assertEqual(
+            set(
+                User.objects.filter(created_by_invitation=True).values_list(
+                    "email", flat=True
+                )
+            ),
+            {"dora@example.net", "fred@example.net"},
+        )

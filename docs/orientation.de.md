@@ -276,7 +276,10 @@ und nennt die Projekte, in denen die Person jetzt ist. „Zurückziehen…“
 entfernt sie aus allen ihren Projekten und von deren offenen To-dos und
 löscht das Konto, wenn nichts anderes darauf verweist (keine Kommentare,
 keine erledigten To-dos);
-verweist etwas darauf, bleibt das Konto, wird aber deaktiviert.
+verweist etwas darauf, bleibt das Konto, wird aber deaktiviert. Wen der
+Import angelegt hat und wer mit der Einladungsmail aktiviert wurde, gilt
+auch als eingeladen, aber diese Einladung lässt sich nicht zurückziehen:
+Angeboten wird stattdessen „Deaktivieren…“.
 Mitarbeitende senden und ziehen Einladungen von Kund:innen zurück,
 Admins die von allen. „Eingeladen“ auf der Seite Personen zeigt alle,
 die sich noch nicht angemeldet haben, die älteste Einladung zuerst.

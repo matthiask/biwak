@@ -238,7 +238,10 @@ is, and the form says which row is wrong.
 when. "Resend" sends the invitation again, naming the projects they are
 in now. "Withdraw…" removes them from all their projects and their open
 to-dos and deletes the account if nothing else refers to it (no
-comments, no completed to-dos); if something does, the account stays but is deactivated. Staff resend and withdraw clients' invitations,
+comments, no completed to-dos); if something does, the account stays but is deactivated. People the
+import created and who were activated with the invitation mail show as
+invited too, but their invitation can't be withdrawn: "Deactivate…"
+is offered instead. Staff resend and withdraw clients' invitations,
 admins everybody's. "Invited" on the People page lists
 everybody who hasn't signed in yet, the oldest invitation first.
 
