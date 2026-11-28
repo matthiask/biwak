@@ -992,6 +992,37 @@ class UndoingBiwakEverywhereTest(ImportCase):
         self.assertGreater(event.created_at, timezone.now())
 
 
+class SubscribersLaterTest(ImportCase):
+    """Later runs only add Basecamp's subscribers: nobody is removed, and
+    who unsubscribed in Biwak isn't subscribed again (decided 2026-11-28
+    by the user, verification round 2)"""
+
+    def test_only_added(self):
+        from biwak.activity import operations as activity_ops
+
+        self.run_import()
+        item = self.item("We have a camp")
+        bob = User.objects.get(email="bob@example.org")
+        dan = person("Dan")
+        activity_ops.unsubscribe(bob, item)
+        activity_ops.subscribe(dan, item)
+        subscribed = set(Subscription.objects.filter(item=item).values_list("user"))
+        # Cleo unsubscribed in Basecamp, Eve subscribed
+        data = self.client_.data
+        data["/recordings/2001/subscription.json"]["subscribers"] = [
+            support.ADA,
+            support.BOB,
+            support.EVE,
+        ]
+        data["/projects/100/people.json"].append(support.EVE)
+        self.run_import(full=True)
+        eve = User.objects.get(email=support.EVE["email_address"])
+        self.assertEqual(
+            set(Subscription.objects.filter(item=item).values_list("user")),
+            subscribed | {(eve.pk,)},
+        )
+
+
 class CheckinsChangedTest(ImportCase):
     """Check-in questions and answers changed in Basecamp are updated, as
     Basecamp's changes (found 2026-11-28)"""

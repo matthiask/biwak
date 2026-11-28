@@ -628,7 +628,7 @@ class Importer(Resolver):
         elif comments:
             complete = self._comments(rec, item)
         if subscriptions and item is not None:
-            self._subscriptions(rec, item)
+            self._subscriptions(rec, item, new=(bc_type, rec["id"]) in self._created)
         done = item is not None and complete
         if done and settle:
             self._settle(bc_type, rec)
@@ -1655,8 +1655,11 @@ class Importer(Resolver):
             self._upsert(bc_type, comment, create=create)
         return complete
 
-    def _subscriptions(self, rec, item):
-        """Subscribers as in Basecamp, who can see the item"""
+    def _subscriptions(self, rec, item, *, new):
+        """Subscribers as in Basecamp, who can see the item. Later runs
+        (not ``new``) only add them: nobody is removed, and who unsubscribed
+        in Biwak isn't subscribed again (decided 2026-11-28 by the user,
+        verification round 2: Biwak's subscriptions were replaced)."""
         if self.dry or not rec.get("subscription_url"):
             return
         try:
@@ -1669,9 +1672,10 @@ class Importer(Resolver):
             for u in users
             if u and (not u.is_client or Item.objects.get(pk=item.pk).is_client_visible)
         ]
-        Subscription.objects.filter(item=item).exclude(user__in=users).delete()
+        if new:
+            Subscription.objects.filter(item=item).exclude(user__in=users).delete()
         for user in users:
-            subscribe(user, item, added_by=self.actor)
+            subscribe(user, item, added_by=self.actor, explicit=new)
 
     def _sync_assignees(self, item, people, actor):
         wanted = [u for u in (self._user(p) for p in people) if u]

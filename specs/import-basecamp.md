@@ -141,7 +141,12 @@ were written on what was imported before).
   back either (found 2026-11-27: every rerun set Basecamp's `updated_at`
   again, also on items changed in Biwak since). Changed subscriptions don't
   change `updated_at`, so they come along only with `--full`, which reads
-  everything. `ImportedObject`'s `basecamp_updated_at` and `basecamp_comments_count` (cards say
+  everything. **Later runs only add subscribers** (decided 2026-11-28 by
+  the user, verification round 2: a later run removed everybody not
+  subscribed in Basecamp and subscribed again who unsubscribed in Biwak):
+  the first import sets Basecamp's subscribers, later runs add who is new
+  there, never remove anybody, and skip who unsubscribed in Biwak
+  (`Unsubscription`, `subscribe(explicit=False)`). `ImportedObject`'s `basecamp_updated_at` and `basecamp_comments_count` (cards say
   `comment_count`), stored once the recording's comments and subscribers
   are done, so an interrupted run reads it again; rows from before have
   none and are read completely once. The children of containers (lists,
