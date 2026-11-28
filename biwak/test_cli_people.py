@@ -41,6 +41,18 @@ class PeopleCLITest(test_cli.CLITest):
         self.assertEqual(result.exit_code, 1)
         self.assertIn("403: Only admins change the names of staff.", result.output)
 
+    def test_rename_keeps_the_short_name(self):
+        """Sent only with ``--short-name`` (decided 2026-11-28 by the user,
+        verification round 3: renaming cleared it)"""
+        self.cleo.short_name = "C."
+        self.cleo.save()
+        Membership.objects.create(project=self.project, user=self.cleo)
+        output = self.biwak("people", "rename", self.cleo.pk, "Cleo Example").output
+        self.assertIn("Cleo Example (C.)", output)
+        self.biwak("people", "rename", self.cleo.pk, "Cleo E", "--short-name", "")
+        self.cleo.refresh_from_db()
+        self.assertEqual((self.cleo.full_name, self.cleo.short_name), ("Cleo E", ""))
+
     def test_list_inactive(self):
         output = self.biwak("people", "--inactive").output
         self.assertIn("cleo@example.org", output)
