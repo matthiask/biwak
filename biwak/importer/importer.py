@@ -657,7 +657,11 @@ class Importer(Resolver):
         elif comments:
             complete = self._comments(rec, item)
         if subscriptions and item is not None:
-            self._subscriptions(rec, item, new=(bc_type, rec["id"]) in self._created)
+            mapped = self._mappings.get((bc_type, rec["id"]))
+            # Never read completely: new, or a run stopped before its
+            # subscribers (rows from before the state was stored too)
+            new = mapped is None or mapped.basecamp_updated_at is None
+            self._subscriptions(rec, item, new=new)
         done = item is not None and complete
         if done and settle:
             self._settle(bc_type, rec)
@@ -1721,9 +1725,10 @@ class Importer(Resolver):
         return complete
 
     def _subscriptions(self, rec, item, *, new):
-        """Subscribers as in Basecamp, who can see the item. Later runs
-        (not ``new``) only add them: nobody is removed, and who unsubscribed
-        in Biwak isn't subscribed again (decided 2026-11-28 by the user,
+        """Subscribers as in Basecamp, who can see the item, until the
+        recording was read completely once. Later runs (not ``new``) only
+        add them: nobody is removed, and who unsubscribed in Biwak isn't
+        subscribed again (decided 2026-11-28 by the user,
         verification round 2: Biwak's subscriptions were replaced)."""
         if self.dry or not rec.get("subscription_url"):
             return
