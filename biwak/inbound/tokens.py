@@ -33,16 +33,20 @@ def address(token):
     return f"r-{token.token}@{settings.REPLY_DOMAIN}"
 
 
-def reply_to(user, item, *, occurrence=None):
+def reply_to(user, item, *, occurrence=None, events=()):
     """The ``Reply-To`` header of one mail with a new token, or nothing
-    while replying is off"""
+    while replying is off. The token is internal when the item is, or
+    when one of the ``events`` the mail shows happened while it was
+    (``was_internal()``, found 2026-11-28, verification)."""
+    from biwak.activity.operations import was_internal
+
     if not enabled():
         return {}
     token = ReplyToken.objects.create(
         user=user,
         item=item,
         occurrence=occurrence,
-        internal=not item.is_client_visible,
+        internal=not item.is_client_visible or any(map(was_internal, events)),
     )
     return {"Reply-To": address(token)}
 

@@ -44,6 +44,19 @@ STAFF_ONLY = {Action.SHARED_PUBLICLY, Action.STOPPED_SHARING}
 EDIT_SESSION = dt.timedelta(minutes=10)
 
 
+def was_internal(event):
+    """Whether the event happened out of clients' sight because of its
+    item (internal then, or what it reacts to was), for replying by mail
+    (``inbound.tokens.reply_to()``): not the staff-only actions, internal
+    on visible items too (``STAFF_ONLY``, keeping a stale to-do open,
+    Biwak marking one obsolete)"""
+    if event.is_client_visible or event.action in STAFF_ONLY:
+        return False
+    if event.action == Action.KEPT:
+        return False
+    return not (event.action == Action.MARKED_OBSOLETE and event.actor_id is None)
+
+
 def _mergeable(earlier, data):
     """Whether an edit merges into the earlier edit event: always, unless
     exactly one of them is part of a batch ("Due date…" of several

@@ -550,7 +550,10 @@ the webhook `/inbound/resend/`, `./manage.py receive_mail`.
   (decided 2026-11-28 by the user, verification round 2: the mail and
   the reply quoting it showed what was internal then).
   `ReplyToken.internal` stores whether the item was internal when the
-  mail was sent (tokens from before the migration
+  mail was sent, or the mail showed events from while it was (decided
+  2026-11-28, verification: a mail sent just after showing the item
+  quoted the internal comment; staff-only actions, internal on visible
+  items too, don't count: `was_internal()`) (tokens from before the migration
   `inbound/0003_reply_token_internal` are False, behaving as they did);
   once clients see the item, a reply is `InboundStatus.SHOWN`, answered
   like the others: "Clients see this now: reply in the app." Only
