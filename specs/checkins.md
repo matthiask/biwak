@@ -53,7 +53,11 @@ and answering, `mails.py`).
   subscribes nobody (deactivating kept their subscriptions; what they
   lost meanwhile comes back with what gives them sight again). An
   inactive person who gains sight (moved into another organization)
-  isn't subscribed: inactive people can't be.
+  isn't subscribed: inactive people can't be. The question in the trash
+  counts as seen (decided 2026-11-28, verification round 3: who got
+  access back while it was there wasn't subscribed when it was
+  restored); they're subscribed then, and hear about it once it's
+  restored.
 - **Anybody who can see the question answers** (decided 2026-11-21),
   asked or not: `can_answer()` is active and `can_see()`; pages, API,
   CLI and mail replies alike. Answering subscribes the author to their

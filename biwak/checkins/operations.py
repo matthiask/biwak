@@ -345,7 +345,9 @@ def questions_seen(people, *, project=None):
     for user in User.objects.filter(pk__in={getattr(p, "pk", p) for p in people}):
         if not user.is_active:
             user.is_active = True
-        items = Item.objects.visible_to(user).filter(
+        # In the trash too: sight gained while it's there is sight once
+        # it's restored (decided 2026-11-28, verification round 3)
+        items = Item.objects.visible_to(user, with_trashed=True).filter(
             kind=Kind.QUESTION, question__people=user
         )
         if project is not None:

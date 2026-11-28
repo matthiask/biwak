@@ -808,3 +808,14 @@ class AccessBackTest(CheckinTestCase):
             actor=root,
         )
         self.assertFalse(self.subscribed(self.cleo, shared))
+
+    def test_access_back_while_in_the_trash(self):
+        """She gained sight of it while it was in the trash: subscribed,
+        so she is once it's restored"""
+        shared = self.question("Shared", visible=True, people=[self.ada, self.cleo])
+        item_ops.trash(shared, actor=self.ada)
+        project_ops.remove_member(self.project, self.cleo, actor=self.ada)
+        self.assertFalse(self.subscribed(self.cleo, shared))
+        project_ops.add_member(self.project, self.cleo, actor=self.ada)
+        item_ops.restore(shared, actor=self.ada)
+        self.assertTrue(self.subscribed(self.cleo, shared))
