@@ -1318,6 +1318,34 @@ class SelectionAPITest(APIFixture, TestCase):
         self.assertEqual({i["status"] for i in response.json()}, {"trashed"})
         self.assertEqual(Item.objects.filter(pk__in=ids, status="trashed").count(), 2)
 
+    def test_what_is_inside_a_selected_folder_goes_with_it(self):
+        """Decided 2026-11-28 by the user (verification round 3): trashed
+        on its own first, it stayed in the trash when the folder was
+        restored; moved on its own, it left the folder"""
+        folder = ops.create_folder(
+            project=self.project, title="Minutes", creator=self.ada
+        )
+        ops.move_item(self.shared_doc, parent=folder, actor=self.ada)
+        ids = [self.shared_doc.pk, folder.pk]
+        response = self.call(
+            self.ada,
+            "post",
+            f"projects/{self.project.pk}/files/move/",
+            {"ids": ids, "parent_id": self.private.pk},
+        )
+        self.assertEqual(response.status_code, 200, response.content)
+        self.shared_doc.refresh_from_db()
+        self.assertEqual(self.shared_doc.parent, folder)
+        response = self.call(
+            self.ada, "post", f"projects/{self.project.pk}/files/trash/", {"ids": ids}
+        )
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual({i["status"] for i in response.json()}, {"trashed"})
+        folder.refresh_from_db()
+        ops.restore(folder, actor=self.ada)
+        self.shared_doc.refresh_from_db()
+        self.assertEqual(self.shared_doc.status, "active")
+
     def test_who_may(self):
         """Those one may change, all or nothing; 404 for what one doesn't
         see or isn't in the project"""

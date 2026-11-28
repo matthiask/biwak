@@ -361,10 +361,10 @@ class LiveTest(TestCase):
         self.assertTrue(version.kept)
         self.assertEqual(version.created_by, self.bob)
         self.assertEqual(list(version.coauthors.all()), [])
-        # Nothing typed: a version of the saver's, no event
+        # Nothing typed: the newest is kept, no copy, no event (decided
+        # 2026-11-28 by the user, verification round 3)
         operations.save_version(self.item, actor=self.ada)
-        version = self.doc.versions.first()
-        self.assertEqual(version.created_by, self.ada)
+        self.assertEqual(self.doc.versions.first(), version)
         self.assertEqual(
             Event.objects.filter(item=self.item, action="edited").count(), 1
         )

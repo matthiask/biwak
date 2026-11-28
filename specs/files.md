@@ -238,7 +238,11 @@ the counts of the top level's folders, docs and files.
   and "Deselect" (Escape too); dragging a selected tile drags them all
   (`library.files_move`, `files_trash` taking `items`;
   `operations.move_items()`, `trash_items()`). A folder trashed with
-  something in it goes as one `trashed`, restored together.
+  something in it goes as one `trashed`, restored together. What's
+  inside a selected folder and selected too (the API can) is dropped
+  from the selection: it goes with its folder, moved or trashed
+  (decided 2026-11-28 by the user, verification round 3: trashed on its
+  own first, it stayed in the trash when the folder was restored).
 - Without JavaScript: "Move to…" per item.
 - **The API and the CLI** (decided 2026-11-28 by the user, verification
   round 2): `POST projects/{id}/files/move/` with `ids`, `parent_id`
@@ -324,6 +328,13 @@ the content in a card (`card`, `card-body`, like the to-do's page, its
   always starts one (decided 2026-11-20), and that version is kept
   (`DocVersion.kept`): the next save starts another one
   (verification round 2, 2026-11-28: it replaced the one asked for).
+  With nothing typed since the newest version (the same text and title:
+  "Save as a version", the API's `new_version` alone, restoring the
+  newest text) it marks the newest one kept instead: no identical copy,
+  the doc not changed (`updated_at` stays), no event, and nobody's
+  whole-text save a conflict (decided 2026-11-28 by the user,
+  verification round 3: the copy was the saver's, so others' saves
+  based on the version before were refused).
   Its `edited` events go only to who changed something (decided
   2026-11-28 by the user, verification round 2: the saver got one, and
   was a co-author, for others' typing merged): with others' typing
@@ -445,7 +456,9 @@ DOC [--also IDS] [--note TEXT]`; `docs show` says when it's asked
 (decided 2026-11-28 by the user, verification round 2).
 Empty uploads (files, versions, attachments) are a 400 ("The submitted
 file is empty."), as the pages' forms refuse them (decided 2026-11-28 by
-the user, verification round 2: the API stored them).
+the user, verification round 2: the API stored them); the pages'
+attachment upload too (`frontend/attachments.js` shows the message;
+found 2026-11-28, verification round 3: it stored them).
 
 CLI: `--attach FILE` on commands writing texts (appended at the end),
 `biwak messages --project ID [--order latest|newest]`, `biwak messages show|create`,
