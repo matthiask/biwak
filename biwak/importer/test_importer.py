@@ -1209,6 +1209,31 @@ class BiwakChangesStayTest(ImportCase):
         self.run_import()
         self.assertTrue(Todo.objects.get(item=item).is_completed)
 
+    def test_the_projects_fields_basecamp_didnt_change(self):
+        """Only the fields Basecamp changed since the last run (decided
+        2026-11-28 by the user, verification round 3: a change of the
+        project in Basecamp undid every field changed in Biwak)"""
+        self.run_import()
+        project_ops.update_project(
+            self.project,
+            actor=self.ada,
+            name="Kitchen",
+            description="Ours now",
+            is_all_access=True,
+        )
+        data = self.client_.data[f"/projects/{support.PROJECT}.json"]
+        data |= {"name": "Camp kitchen 2", "updated_at": "2026-03-06T08:00:00.000Z"}
+        self.run_import()
+        project = self.project
+        self.assertEqual(
+            (project.name, project.description, project.is_all_access),
+            ("Camp kitchen 2", "Ours now", True),
+        )
+        # Not again: unchanged since the last run, also with ``--full``
+        project_ops.update_project(project, actor=self.ada, name="Kitchen")
+        self.run_import(full=True)
+        self.assertEqual(self.project.name, "Kitchen")
+
     def test_an_assignment(self):
         self.run_import()
         item = self.item("Raise the rate for Cleo")

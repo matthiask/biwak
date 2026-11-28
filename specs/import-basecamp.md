@@ -3,7 +3,7 @@
 For moving an existing team over: reads the Basecamp API and creates
 projects, people and items.
 
-**Status:** built (2026-11-21), the download cache 2026-11-22, fewer queries 2026-11-23, email forwards 2026-11-23, the answer cache 2026-11-23, organizations by domain 2026-11-23, renewing the token 2026-11-27, verification round 2's decisions (moved, read-only, restored, subscribers, undoing now, new in the trash) 2026-11-28. Not built: other people's bookmarks (the API
+**Status:** built (2026-11-21), the download cache 2026-11-22, fewer queries 2026-11-23, email forwards 2026-11-23, the answer cache 2026-11-23, organizations by domain 2026-11-23, renewing the token 2026-11-27, verification round 2's decisions (moved, read-only, restored, subscribers, undoing now, new in the trash) 2026-11-28, round 3's (moved into the trash, subscribers who see the item, `--since` and restores, the project's fields) 2026-11-28. Not built: other people's bookmarks (the API
 only gives the token owner's). Dropped (decided 2026-11-23):
 `--lazy-files` (fetching old attachments when first opened: nothing to
 fetch once the Basecamp account is cancelled) and the import as a job in
@@ -69,7 +69,15 @@ were written on what was imported before).
   projects (`move_todos_to()` and `move_to_project()` add members and drop
   assignees and subscribers, which a person decides in "Move…"), so it
   stays in its Biwak project, also when Basecamp moved it within the
-  Basecamp project. A doc made read-only in Biwak gets Basecamp's text
+  Basecamp project. **A project's fields** (name, description,
+  `is_all_access`; a template's name and description) are set only where
+  Basecamp changed that field since the last run (decided 2026-11-28 by
+  the user, verification round 3: a change of the project in Basecamp
+  undid every field changed in Biwak): the project's mapping notes what
+  Basecamp had (`done["fields"]`, `Importer._project_fields()`), so
+  Biwak's change of a field stays until Basecamp changes that one.
+  Projects imported before this was noted get all of them once at their
+  next changed run, as before. A doc made read-only in Biwak gets Basecamp's text
   too: `update_doc()` lets the import past `DocReadOnly`
   (`is_importing()`), the doc stays read-only. **Basecamp wins**
   (decided 2026-11-22, for now): a recording changed in Basecamp since
@@ -312,7 +320,11 @@ project. Waiting for Basecamp's account export to confirm the plan.
   "Only at the first import" was the first idea; the user pointed out
   that an interrupted first import would have lost the rest for good.
   Projects imported before this was noted get everybody once more at
-  their next run. People who left the Basecamp project stay members.
+  their next run. People who left the Basecamp project stay members. A
+  person removed in Biwak who is back in Basecamp with a new ID (removed
+  and added again there) becomes a member again, as somebody new in the
+  Basecamp project (decided 2026-11-28 by the user, verification round 3:
+  no change).
 - **Archived projects** depend on the export: if it makes a browsable
   archive easily, archived projects may not be imported at all;
   otherwise a cutoff by `updated_at` (open).

@@ -1287,16 +1287,13 @@ class Importer(Resolver):
                 Project.objects.filter(pk=template.pk).update(created_at=created_at)
             return template
 
+        fields = {"name": rec["name"], "description": rec.get("description") or ""}
+
         def update(template):
-            with self._changing(rec, template, [Action.EDITED_PROJECT]):
-                project_ops.update_project(
-                    template,
-                    actor=None,
-                    name=rec["name"],
-                    description=rec.get("description") or "",
-                )
+            self._project_fields(TEMPLATE, rec, template, fields)
 
         template = self._upsert(TEMPLATE, rec, create=create, update=update)
+        self._note_fields(TEMPLATE, rec, fields)
         if (TEMPLATE, rec["id"]) in self._created:
             # Only at the first import, like projects (decided 2026-11-28)
             self._archived(template, rec)
@@ -1405,23 +1402,51 @@ class Importer(Resolver):
             )
             return project
 
+        fields = {
+            "name": rec["name"],
+            "description": rec.get("description") or "",
+            "is_all_access": bool(rec.get("all_access", True)),
+        }
+
         def update(project):
-            with self._changing(rec, project, [Action.EDITED_PROJECT]):
-                project_ops.update_project(
-                    project,
-                    actor=None,
-                    name=rec["name"],
-                    description=rec.get("description") or "",
-                    is_all_access=bool(rec.get("all_access", True)),
-                )
+            self._project_fields(PROJECT, rec, project, fields)
 
         project = self._upsert(PROJECT, rec, create=create, update=update)
+        self._note_fields(PROJECT, rec, fields)
         if (PROJECT, rec["id"]) in self._created:
             # Archived only at the first import, both ways (decided
             # 2026-11-28): after ``--archive`` Basecamp says so of the
             # project people work in, and archiving in Biwak sticks
             self._archived(project, rec)
         return project
+
+    def _project_fields(self, bc_type, rec, project, fields):
+        """A project's (or template's) fields Basecamp changed since the last
+        run, compared with what it had then (noted on the mapping,
+        ``done["fields"]``), so Biwak's changes of the others stay (decided
+        2026-11-28 by the user, verification round 3: a change of the
+        project in Basecamp undid every field changed in Biwak). Projects
+        imported before this was noted get all of them once."""
+        _mapped, done = self._done(bc_type, rec["id"])
+        seen = done.get("fields")
+        changed = {
+            name: value
+            for name, value in fields.items()
+            if seen is None or name not in seen or seen[name] != value
+        }
+        if changed:
+            with self._changing(rec, project, [Action.EDITED_PROJECT]):
+                project_ops.update_project(project, actor=None, **changed)
+
+    def _note_fields(self, bc_type, rec, fields):
+        """What Basecamp had of the project's fields, for the next run's
+        ``_project_fields()``"""
+        if self.dry:
+            return
+        mapped, done = self._done(bc_type, rec["id"])
+        if mapped is not None and done.get("fields") != fields:
+            mapped.done = done | {"fields": fields}
+            mapped.save(update_fields=["done"])
 
     def _archived(self, project, rec):
         """A new project or template archived as in Basecamp, by nobody at
