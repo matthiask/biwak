@@ -1,5 +1,7 @@
 from django.core.exceptions import ValidationError
+from django.db import connection
 from django.test import TestCase
+from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
 from biwak.accounts.models import APIToken
@@ -276,6 +278,24 @@ class VisibilityTest(TestCase):
         ops.move_item(internal, parent=None, actor=self.ada)
         self.assertNotIn(doc, self.visible(self.cleo))
         self.assertEqual(visibility.check(), [])
+
+    def test_the_root_is_locked(self):
+        """A create or move racing a switch reads the switch's result: the
+        root's row is locked (found 2026-11-28, verification)"""
+        folder = ops.create_folder(
+            project=self.project, title="Specs", creator=self.ada
+        )
+        sub = ops.create_folder(
+            project=self.project, title="Old", creator=self.ada, parent=folder
+        )
+        with CaptureQueriesContext(connection) as queries:
+            visibility.expected(sub)
+        self.assertTrue(
+            any(
+                "FOR UPDATE" in query["sql"] and str(folder.pk) in query["sql"]
+                for query in queries
+            )
+        )
 
     def test_moving_todo_between_lists(self):
         shared = ops.create_list(

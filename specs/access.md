@@ -243,7 +243,10 @@ a plain filter on a column plus project access, with no recursive query
 on the hot path.
 
 - Recomputed for the subtree whenever a switch changes, an item moves or
-  is created, in the same transaction.
+  is created, in the same transaction. Creating and moving lock the
+  top-level item's row (`locked_root()`, decided 2026-11-28,
+  verification): one racing a switch reads its result, or the switch
+  waits and recomputes what it added.
 - Comments, files attached to texts and events follow their item.
 - **Events store whether their item was visible when they happened**
   (`Event.is_client_visible`, after the visibility review): events keep

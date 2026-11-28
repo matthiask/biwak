@@ -1417,6 +1417,9 @@ def move_item(item, *, parent, actor):
         or Item.objects.descendants(item).filter(pk=parent.pk).exists()
     ):
         raise ValueError("A folder can't be moved into itself")
+    if parent is not None:
+        # Before the item, as a switch locks them
+        visibility.locked_root(parent)
     # Locked and read again, saving only what the move changes: an instance
     # read before somebody else's change doesn't take it back (found
     # 2026-11-28, verification: a trashing, a title)
