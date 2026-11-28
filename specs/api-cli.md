@@ -9,6 +9,10 @@ API first: everything the web interface does is possible through the API
 ## API
 
 - django-ninja under `/api/v1/`, OpenAPI schema published.
+  The schemas' class names are unique across the apps: the OpenAPI
+  components are named by them, and one of two `MoveIn` documented
+  `todos/{id}/move/` with the files' fields (fixed 2026-11-28,
+  verification round 3; `biwak/test_api.py` checks).
 - Authentication: personal API tokens (created and revoked by the
   person, read-only or read-write; `biwak/accounts/models.py`, page at
   `/accounts/api-tokens/`), and a browser-based login for the CLI that

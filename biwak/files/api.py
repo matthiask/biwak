@@ -584,7 +584,7 @@ def folder_create(request, project_id: int, data: FolderIn):
     return Status(201, item_out(item))
 
 
-class MoveIn(Schema):
+class ItemMoveIn(Schema):
     # null: the root
     parent_id: int | None = None
     # Another project: to its top level (specs/lists-across-projects.md)
@@ -600,7 +600,7 @@ class MoveIn(Schema):
 
 
 @router.post("items/{item_id}/move/", response=ItemOut)
-def item_move(request, item_id: int, data: MoveIn):
+def item_move(request, item_id: int, data: ItemMoveIn):
     """Moves a folder, doc or file into a folder or to the root; the
     visibility follows the new place. Clients only move what they created,
     into folders they see. With ``project_id`` of another project, a

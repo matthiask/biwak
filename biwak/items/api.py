@@ -1075,7 +1075,7 @@ def todo_reopen(request, todo_id: int):
     return todo_out(item_for(request, todo_id, Kind.TODO), request.user)
 
 
-class MoveIn(Schema):
+class TodoMoveIn(Schema):
     list_id: int | None = None
     group_id: int | None = None
     index: int | None = None
@@ -1083,7 +1083,7 @@ class MoveIn(Schema):
 
 
 @router.post("todos/{todo_id}/move/", response=TodoOut)
-def todo_move(request, todo_id: int, data: MoveIn):
+def todo_move(request, todo_id: int, data: TodoMoveIn):
     """Into a list (default: its own) and group (default: ungrouped), at an
     index (default: the end). Clients can't move to-dos into lists they
     don't see; completed ones don't move (400)."""
