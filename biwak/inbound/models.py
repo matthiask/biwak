@@ -104,6 +104,9 @@ class InboundStatus(models.TextChoices):
     NO_ACCESS = "no_access", _("no access")
     # Sent while internal, visible to clients now (ReplyToken.internal)
     SHOWN = "shown", _("shown to clients since")
+    # Answering again would restore an answer in the trash that shows
+    # clients what they didn't see (decided 2026-11-28, specs/access.md)
+    RESTORING_SHOWS = "restoring_shows", _("restoring would show clients more")
 
 
 class InboundMessage(models.Model):

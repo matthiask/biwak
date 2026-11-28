@@ -211,6 +211,11 @@ through every entry point (`AGENTS.md`).
     a post without `show_to_clients` asks too, `RestoreForm`); the
     API's `items/<id>/restore/` answers 400 with the sentence unless
     `{"show_to_clients": true}`. The CLI has no restore command.
+    Answering a check-in occurrence whose answer is in the trash
+    restores it and asks the same way (decided 2026-11-28 by the user,
+    verification round 3, `checkins.md`): the form, the API's
+    `show_to_clients`, the CLI's `--show-to-clients`; a reply by mail
+    is refused.
   Visible to-dos into an internal list say what they hide
   (`hidden_note()`, `biwak/items/views.py`) and ask again, in the
   selection's "Move…" and "Move to…" of one to-do (consistent,

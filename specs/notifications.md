@@ -545,7 +545,11 @@ the webhook `/inbound/resend/`, `./manage.py receive_mail`.
   `inbound/0003_reply_token_internal` are False, behaving as they did);
   once clients see the item, a reply is `InboundStatus.SHOWN`, answered
   like the others: "Clients see this now: reply in the app." Replying to a question already answered
-  changes the answer.
+  changes the answer; when the answer is in the trash and restoring it
+  shows clients what they didn't see, the reply is
+  `InboundStatus.RESTORING_SHOWS` (decided 2026-11-28, `checkins.md`):
+  "Your answer is in the trash and would show clients what they didn't
+  see: answer in the app."
 - **Posting** goes through `add_comment()` (or the answer), mentions
   resolved as above.
 - **Stripping** (`strip.py`): cut at the first quote header ("On …

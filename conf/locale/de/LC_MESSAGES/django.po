@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Biwak\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-28 14:44+0100\n"
+"POT-Creation-Date: 2026-11-28 16:12+0100\n"
 "PO-Revision-Date: 2026-11-22 14:00+0100\n"
 "Last-Translator: Biwak\n"
 "Language-Team: German\n"
@@ -2222,6 +2222,10 @@ msgstr "Die Antwort ist leer."
 msgid "You can't answer this question."
 msgstr "Du kannst diese Frage nicht beantworten."
 
+#: biwak/checkins/api.py
+msgid "Send “show_to_clients”: true to answer anyway."
+msgstr "Sende „show_to_clients“: true, um trotzdem zu antworten."
+
 #: biwak/checkins/apps.py
 msgid "check-ins"
 msgstr "Check-ins"
@@ -2340,6 +2344,10 @@ msgstr "zurückgehaltene Zusammenfassung"
 #: biwak/checkins/models.py
 msgid "held summaries"
 msgstr "zurückgehaltene Zusammenfassungen"
+
+#: biwak/checkins/operations.py
+msgid "Answering restores your answer from the trash and shows clients what they didn't see."
+msgstr "Antworten stellt deine Antwort aus dem Papierkorb wieder her und zeigt Kund:innen, was sie nicht sahen."
 
 #: biwak/checkins/operations.py
 msgid "The question hasn't been asked yet."
@@ -3101,6 +3109,10 @@ msgid "shown to clients since"
 msgstr "seither Kund:innen gezeigt"
 
 #: biwak/inbound/models.py
+msgid "restoring would show clients more"
+msgstr "Wiederherstellen würde Kund:innen mehr zeigen"
+
+#: biwak/inbound/models.py
 msgid "provider"
 msgstr "Anbieter"
 
@@ -3151,6 +3163,10 @@ msgstr "Du kannst das, worauf du geantwortet hast, nicht mehr sehen oder beantwo
 #: biwak/inbound/receive.py
 msgid "Clients see this now: reply in the app."
 msgstr "Kund:innen sehen das jetzt: Antworte in der App."
+
+#: biwak/inbound/receive.py
+msgid "Your answer is in the trash and would show clients what they didn't see: answer in the app."
+msgstr "Deine Antwort ist im Papierkorb und würde Kund:innen zeigen, was sie nicht sahen: antworte in der App."
 
 #: biwak/inbound/receive.py
 msgid "Nothing was found to post above the quoted mail. Write your reply above it."
@@ -7131,8 +7147,16 @@ msgid "Check-ins"
 msgstr "Check-ins"
 
 #: biwak/templates/checkins/answer.html
+msgid "Your answer is in the trash. Answering restores it with its comments."
+msgstr "Deine Antwort ist im Papierkorb. Antworten stellt sie mit ihren Kommentaren wieder her."
+
+#: biwak/templates/checkins/answer.html
 msgid "Save the answer"
 msgstr "Antwort speichern"
+
+#: biwak/templates/checkins/answer.html
+msgid "Answer and show to clients"
+msgstr "Antworten und Kund:innen zeigen"
 
 #: biwak/templates/checkins/answer.html
 #: biwak/templates/checkins/mails/question.html

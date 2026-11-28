@@ -49,7 +49,16 @@ and answering, `mails.py`).
   asked or not: `can_answer()` is active and `can_see()`; pages, API,
   CLI and mail replies alike. Answering subscribes the author to their
   own answer, not to the question. One answer per person and occurrence;
-  answering again changes it (also from the trash).
+  answering again changes it (also from the trash). Restoring it that
+  way asks like the trash page when it shows clients something new
+  (`visibility.shown_by_restoring()`; decided 2026-11-28 by the user,
+  verification round 3: an internal comment came back to clients
+  without a word): `answer()` raises `RestoringShows` unless
+  `show_to_clients`; the form says it first (`trashed_answer()`,
+  "Answer and show to clients", a post without `show_to_clients` asks),
+  the API answers `Refused` asking for `show_to_clients`, the CLI's
+  `biwak checkins answer --show-to-clients`, a reply by mail is refused
+  (`InboundStatus.RESTORING_SHOWS`, one line in the answer).
 - **"People asked" is the people picker** (decided 2026-11-22, the
   user: choosing several at once; `PeopleField` with
   `offer_teams()`, `teams.md`), offering who sees the question once
