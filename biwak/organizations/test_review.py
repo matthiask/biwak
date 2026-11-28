@@ -137,7 +137,9 @@ class HistoryTest(ReviewTestCase):
                 if c.kind == "assigned"
             }
 
-        self.assertEqual(shown(self.pia), {"Pia Example", "Bob Example", "somebody"})
+        # "someone", like the feed and the mails (decided 2026-11-28,
+        # verification round 3: it said "somebody")
+        self.assertEqual(shown(self.pia), {"Pia Example", "Bob Example", "someone"})
         self.assertEqual(
             shown(self.ada), {"Pia Example", "Bob Example", "Paul Example"}
         )

@@ -174,6 +174,11 @@ item; every item's page links to it in its "More" menu, for staff
   can't see read "another list", their groups "another group"
   (verification round 2, 2026-11-28: a to-do moved in from a project the
   viewer can't open showed that project's column titles).
+- Assignees and people asked whom the viewer may not know (externals:
+  `Project.people_known_to()`, `access.md`) or whose account is gone
+  read "someone", as in the feed, the timeline and mails (decided
+  2026-11-28, verification round 3: the history said "somebody";
+  "someone" everywhere).
 - Only the item's own rows: comments have their place on the page,
   files' versions are `files.md`'s, the timeline (`timeline.md`)
   shows the events between comments. Events say what happened, the
