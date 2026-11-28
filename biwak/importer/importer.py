@@ -1366,7 +1366,11 @@ class Importer(Resolver):
                     continue
                 with transaction.atomic():
                     if trash:
-                        with self._from_basecamp(rec):
+                        # Now when it undoes a restore in Biwak after
+                        # Basecamp's time (found 2026-11-28 in the
+                        # verification's risks: the timeline said
+                        # "restored" of what was in the trash)
+                        with self._changing(rec, item, [Action.RESTORED]):
                             ops.trash(item, actor=None)
                     mapped.trashed_at = timezone.now()
                     mapped.save(update_fields=["trashed_at"])

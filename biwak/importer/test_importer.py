@@ -1507,6 +1507,25 @@ class TrashedTest(ImportCase):
         self.assertEqual(self.item("Kitchen plan").status, Status.TRASHED)
         self.assertEqual(self.item("Buy giraffe food").status, Status.TRASHED)
 
+    def test_now_when_restored_in_biwak_after_it(self):
+        """Found 2026-11-28 in the verification's risks: at Basecamp's
+        older time, the timeline said "restored" of what was in the
+        trash"""
+        self.run_import()
+        item = self.item("Raise the rate for Cleo")
+        ops.trash(item, actor=self.ada)
+        ops.restore(self.item("Raise the rate for Cleo"), actor=self.ada)
+        self.trash_in_basecamp("/todolists/301/todos.json", 1, "Todo")
+        before = timezone.now()
+        self.run_import()
+        item.refresh_from_db()
+        self.assertEqual(item.status, Status.TRASHED)
+        event = Event.objects.get(
+            item=item, action=Action.TRASHED, data__imported="basecamp"
+        )
+        self.assertEqual(event.actor, None)
+        self.assertGreaterEqual(event.created_at, before)
+
     def test_once_restoring_in_biwak_sticks(self):
         self.run_import()
         self.trash_in_basecamp("/todolists/301/todos.json", 1, "Todo")

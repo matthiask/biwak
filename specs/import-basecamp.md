@@ -619,7 +619,10 @@ text reused the first item's row and showed a plain "attachment"). **Links to
 - **Trashed and deleted** (decided 2026-11-28 by the user, found in
   verification round 1: both were ignored or came back): what is trashed
   in Basecamp after it was imported is trashed in Biwak, as Basecamp's
-  change (at its `updated_at`, by nobody), once: the mapping remembers it
+  change (at its `updated_at`, by nobody; now when it was restored in
+  Biwak after that, `_changing()`, found 2026-11-28 in the
+  verification's risks: the timeline said "restored" of what was in the
+  trash), once: the mapping remembers it
   (`trashed_at`), so restoring it in Biwak sticks. Basecamp's listings
   leave trashed recordings out; `/projects/recordings.json?type=T&bucket=B&status=trashed`
   lists them (the Basecamp CLI's `recordings --status trashed`), a request
