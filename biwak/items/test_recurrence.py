@@ -125,6 +125,23 @@ class OperationsTest(RecurrenceTestCase):
                 self.assertTrue(item.todo.is_completed)
                 self.assertIsNone(self.following(item))
 
+    def test_a_stored_rule_which_isnt_valid_stays_when_saving_else(self):
+        """Such a rule gives no date, never an error (found 2026-11-28,
+        verification round 3): only a changed rule is validated, as for
+        check-ins"""
+        item = self.todo("FREQ=DAILY", "2026-11-20")
+        Todo.objects.filter(item=item).update(recurrence="FREQ=DAILY;INTERVAL=0")
+        ops.update_todo(item, actor=self.ada, recurrence_ends_on=d("2027-01-01"))
+        ops.date_todos([item], actor=self.ada, dates=ops.Dates.SHIFT, days=7)
+        todo = Todo.objects.get(item=item)
+        self.assertEqual(
+            (todo.recurrence, todo.recurrence_ends_on, todo.due_on),
+            ("FREQ=DAILY;INTERVAL=0", d("2027-01-08"), d("2026-11-27")),
+        )
+        # Given again, it's refused
+        with self.assertRaises(schedules.InvalidRule):
+            ops.update_todo(item, actor=self.ada, recurrence="FREQ=DAILY;INTERVAL=-1")
+
     def test_without_a_rule_nothing_happens(self):
         item = self.todo("")
         ops.complete(item, actor=self.ada)
@@ -142,6 +159,23 @@ class OperationsTest(RecurrenceTestCase):
         with at("2026-11-25 10:00"):
             ops.complete(item, actor=self.ada)
         self.assertEqual(self.following(item).todo.due_on, d("2026-12-04"))
+
+    def test_moved_earlier_and_completed_early_makes_no_second_in_the_month(self):
+        """Counted from the later of the due date and the series' own date
+        (decided 2026-11-28 by the user, verification round 3): a monthly
+        one moved from the 1st of December to the 25th of November and
+        completed then is next due on the 1st of January, also further on
+        in a series"""
+        first = self.todo("FREQ=MONTHLY;BYMONTHDAY=1", "2026-12-01")
+        ops.update_todo(first, actor=self.ada, due_on=d("2026-11-25"))
+        with at("2026-11-25 10:00"):
+            ops.complete(first, actor=self.ada)
+        second = self.following(first)
+        self.assertEqual(second.todo.due_on, d("2027-01-01"))
+        ops.update_todo(second, actor=self.ada, due_on=d("2026-12-28"))
+        with at("2026-12-28 10:00"):
+            ops.complete(second, actor=self.ada)
+        self.assertEqual(self.following(second).todo.due_on, d("2027-02-01"))
 
     def test_without_due_date_counts_from_today(self):
         item = self.todo("FREQ=DAILY")
@@ -257,11 +291,35 @@ class OperationsTest(RecurrenceTestCase):
         ops.reopen(item, actor=self.ada)
         ops.complete(item, actor=self.ada)
         self.assertEqual(Item.objects.filter(todo__previous=item).count(), 1)
-        # Not even when it was given a rule again
+        # A rule given again by hand starts a new series (decided
+        # 2026-11-28 by the user, verification round 3)
         ops.reopen(item, actor=self.ada)
         ops.update_todo(item, actor=self.ada, recurrence="FREQ=DAILY")
         ops.complete(item, actor=self.ada)
-        self.assertEqual(Item.objects.filter(todo__previous=item).count(), 1)
+        self.assertEqual(Item.objects.filter(todo__previous=item).count(), 2)
+
+    def test_a_rule_given_again_starts_a_new_series(self):
+        """Decided 2026-11-28 by the user (verification round 3): the rule
+        moved on, so one there again was set by hand"""
+        item = self.todo("FREQ=WEEKLY;BYDAY=FR", "2026-11-20")
+        with at("2026-11-20 10:00"):
+            ops.complete(item, actor=self.ada)
+        ops.reopen(item, actor=self.ada)
+        ops.update_todo(
+            item,
+            actor=self.ada,
+            due_on=d("2026-12-01"),
+            recurrence="FREQ=MONTHLY;BYMONTHDAY=1",
+        )
+        with at("2026-12-01 10:00"):
+            ops.complete(item, actor=self.ada)
+        self.assertEqual(
+            sorted(Todo.objects.filter(previous=item).values_list("due_on", flat=True)),
+            [d("2026-11-27"), d("2027-01-01")],
+        )
+        # And its rule moved on to the new one
+        item.todo.refresh_from_db()
+        self.assertEqual(item.todo.recurrence, "")
 
     def test_assignees_who_cant_follow_are_left_out(self):
         item = self.todo("FREQ=DAILY", assignees=[self.ada, self.cleo])
@@ -342,7 +400,8 @@ class OperationsTest(RecurrenceTestCase):
                 ops.complete(biweekly, actor=self.ada)
             biweekly = self.following(biweekly)
             due.append(biweekly.todo.due_on.isoformat())
-            self.assertEqual(biweekly.todo.recurrence_anchor, d("2027-01-04"))
+            # Its own date in the series (verification round 3)
+            self.assertEqual(biweekly.todo.recurrence_anchor, biweekly.todo.due_on)
         self.assertEqual(due, ["2027-01-18", "2027-02-01"])
 
     def test_a_new_rule_counts_from_the_due_date(self):
@@ -487,6 +546,17 @@ class PagesTest(RecurrenceTestCase):
         self.client.post(url, data | {"recurrence_frequency": ""})
         item.todo.refresh_from_db()
         self.assertEqual((item.todo.recurrence, item.todo.recurrence_count), ("", None))
+
+    def test_saving_keeps_a_stored_rule_which_isnt_valid(self):
+        item = self.todo("FREQ=DAILY", "2026-11-20")
+        Todo.objects.filter(item=item).update(recurrence="FREQ=DAILY;INTERVAL=0")
+        self.client.force_login(self.ada)
+        url = item.get_absolute_url()
+        data = {"form": "todo", "title": "Other", "recurrence_keep": "1"}
+        self.assertRedirects(self.client.post(url, data), url)
+        item.refresh_from_db()
+        self.assertEqual(item.title, "Other")
+        self.assertEqual(item.todo.recurrence, "FREQ=DAILY;INTERVAL=0")
 
     def test_saving_keeps_rules_the_widget_cant_show(self):
         """Rules from the API or the CLI: saving the form with a new title
@@ -860,6 +930,15 @@ class APITest(RecurrenceTestCase):
             response.json()["recurrence"],
             "FREQ=MONTHLY;BYMONTHDAY=28,29,30;BYSETPOS=-1",
         )
+
+    def test_a_stored_rule_which_isnt_valid_stays(self):
+        item = self.todo("FREQ=DAILY", "2026-11-20")
+        Todo.objects.filter(item=item).update(recurrence="FREQ=DAILY;INTERVAL=0")
+        data = {"recurrence_ends_on": "2027-01-01"}
+        response = self.send("patch", f"todos/{item.pk}/", self.ada, data)
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(response.json()["recurrence"], "FREQ=DAILY;INTERVAL=0")
+        self.assertEqual(response.json()["recurrence_ends_on"], "2027-01-01")
 
     def test_postponing_through_the_api_keeps_the_rhythm(self):
         response = self.send(

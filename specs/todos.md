@@ -177,7 +177,10 @@ groupings and "assigned by" 2026-11-21; filters on a list 2026-11-24).
   `INTERVAL` 1 to 99, no day 0 in `BYMONTHDAY` or `BYSETPOS`, at least
   two dates, nothing shorter than daily, no `DTSTART`, `COUNT` or
   `UNTIL`. A stored rule which isn't valid gives no date, never an error
-  or a hang (`INTERVAL=0` made dateutil loop forever).
+  or a hang (`INTERVAL=0` made dateutil loop forever). Only a changed
+  rule is validated: saving the page, "Due date…" or the API's `PATCH`
+  with something else keeps the stored one as it is (found 2026-11-28,
+  verification round 3: they were a 500; as for check-ins).
 - **Canonical form** (decided 2026-11-21): `validate()` normalizes what
   the API, the CLI or the importer send (`FREQ`, `INTERVAL`, `BYMONTH`,
   `BYDAY`, `BYMONTHDAY`, `BYSETPOS`, `WKST`; days in week order, numbers
@@ -213,7 +216,11 @@ groupings and "assigned by" 2026-11-21; filters on a list 2026-11-24).
   `items/0021_recurrence_moves` cleared the rule of completed to-dos
   which had a next one. The next one is due on the rule's next date after today, or
   after the due date when completed early (decided 2026-11-20: a weekly
-  to-do due Friday and done on Wednesday is next due the Friday after).
+  to-do due Friday and done on Wednesday is next due the Friday after),
+  and after its own date in the series (its anchor) when that's later
+  (decided 2026-11-28 by the user, verification round 3: a monthly
+  to-do "on the 1st" due 1 December, moved to 25 November and completed
+  then, is next due 1 January, not a second time on 1 December).
   Never a stack of open copies. A start date keeps its distance to the
   due date (`start-dates.md`).
 - **The series keeps its rhythm** (decided 2026-11-28 by the user,
@@ -222,7 +229,10 @@ groupings and "assigned by" 2026-11-21; filters on a list 2026-11-24).
   2 weeks" shifted by the week): `Todo.recurrence_anchor` is the date
   the rule counts from (`next_date(anchor=)`), the due date when the
   rule is set or changed (a rule without a due date: the first due date
-  given, else the first next one's), carried to the next one; changing
+  given, else the first next one's); the next one's is its own due date,
+  a date of the rule, so the rhythm stays and a moved one still knows its
+  place in the series (verification round 3; before, the series' first
+  date was carried along, which gives the same dates); changing
   the due date alone or the end keeps it, removing the rule removes it
   (`ops._anchor()`). Shifting the dates ("Due date…" with "Move by",
   copying a list with shifted dates) shifts it with "repeats until";
@@ -232,12 +242,14 @@ groupings and "assigned by" 2026-11-21; filters on a list 2026-11-24).
   due date. In `complete()`'s transaction, created
   by the original creator with its own `created` event by whoever
   completed it.
-- **One series:** completing a to-do that already has a next one
-  creates none, so reopening and completing again never branches.
-  Reopening doesn't remove the next one. Trashing the next one ends the
-  series: it still counts as the next one (decided 2026-11-28,
-  verification round 1; since the rule moves, the completed one has
-  none left anyway, unless somebody gives it one again).
+- **One series:** the rule moved on, so reopening a completed to-do and
+  completing it again creates no next one and never branches. Reopening
+  doesn't remove the next one. Trashing the next one ends the series
+  (decided 2026-11-28, verification round 1). A rule given again by
+  hand to a completed to-do whose next one exists (in the trash too)
+  starts a new series: completing it creates a next one (decided
+  2026-11-28 by the user, verification round 3; it used to create none,
+  silently).
 - Comments and attachments stay with the completed to-do; the new one
   links to it ("Previous: completed on 3 March by Ada"). The new one's
   notes show the same files: attachments of its own (new keys, the notes
@@ -266,7 +278,12 @@ see, `/projects/<pk>/todos/` per project; "To-dos" in the top bar.
 - **Filters** (GET, applying themselves and remembered, `ui.md`):
   project, assigned to (across projects the empty choice is "Me", since
   everybody's open to-dos get huge, and "Anybody" is
-  `assignee=anybody`; in a project the default is anybody's; "Nobody
+  `assignee=anybody`; in a project the default is anybody's, and its
+  people are those assigned to its to-dos (trashed ones left out), like a
+  list's filter, also in an archived project or a template, which have
+  no members or aren't active (decided 2026-11-28 by the user,
+  verification round 3; across projects the members of the active
+  projects); "Nobody
   active" is nobody or only deactivated people), assigned by (anybody or
   me: to anybody else, Basecamp's "assigned by me"; decided 2026-11-22: a
   to-do I assigned to myself and Bob counts, Bob being another, one only

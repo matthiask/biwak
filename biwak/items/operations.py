@@ -152,10 +152,16 @@ def create_group(*, todolist, title, color="", stale_after=STALE_AFTER):
     )
 
 
-def _recurrence_fields(recurrence, ends_on, count):
+def _recurrence_fields(recurrence, ends_on, count, *, stored=""):
     """The validated recurrence fields of a to-do; without a rule neither an
-    end date nor a count. Raises ``schedules.InvalidRule``."""
-    rule = schedules.validate(recurrence) if recurrence else ""
+    end date nor a count. Raises ``schedules.InvalidRule``. The ``stored``
+    rule as it is: it may not be valid any more (it gives no date, never an
+    error; found 2026-11-28, verification round 3), and changing something
+    else keeps it, as for check-ins."""
+    if recurrence and recurrence == stored:
+        rule = stored
+    else:
+        rule = schedules.validate(recurrence) if recurrence else ""
     return {
         "recurrence": rule,
         "recurrence_ends_on": ends_on if rule else None,
@@ -962,7 +968,8 @@ def update_todo(
             name: getattr(todo, name) if value is _UNCHANGED else value
             for name, value in given.items()
         }
-        for name, value in _recurrence_fields(*merged.values()).items():
+        fields_now = _recurrence_fields(*merged.values(), stored=todo.recurrence)
+        for name, value in fields_now.items():
             if getattr(todo, name) != value:
                 setattr(todo, name, value)
                 fields.append(name)
@@ -1101,16 +1108,19 @@ def _create_next(item, todo, *, actor):
     same title, notes, assignees and subscribers, the rule moved over to
     it, due on the rule's next date after today, or after the due date when
     completed early (specs/todos.md). None when the count or the end date
-    is used up, or one was made from this to-do already (reopening and
-    completing again), also one in the trash."""
+    is used up. Reopening and completing again makes none, the rule having
+    moved on; a rule given again by hand starts a new series (decided
+    2026-11-28 by the user, verification round 3)."""
     if todo.recurrence_count is not None and todo.recurrence_count <= 0:
         return None
-    # After the due date when completed early: a weekly to-do due Friday
-    # and done on Wednesday is next due the Friday after
-    after = max(filter(None, [schedules.today(), todo.due_on]))
     # The series' own date, so a postponed one doesn't shift the rest
     # (decided 2026-11-28); the due date for one without
     anchor = todo.recurrence_anchor or todo.due_on
+    # After the due date when completed early: a weekly to-do due Friday
+    # and done on Wednesday is next due the Friday after; after its date
+    # in the series too, so one moved earlier makes no second one in the
+    # same month (decided 2026-11-28 by the user, verification round 3)
+    after = max(filter(None, [schedules.today(), todo.due_on, anchor]))
     due_on = schedules.next_date(todo.recurrence, after, anchor=anchor)
     if due_on is None or (
         todo.recurrence_ends_on is not None and due_on > todo.recurrence_ends_on
@@ -1120,10 +1130,6 @@ def _create_next(item, todo, *, actor):
     starts_on = None
     if todo.starts_on and todo.due_on:
         starts_on = due_on - (todo.due_on - todo.starts_on)
-    # One series: also when the next one is in the trash, trashing it
-    # ended the series (decided 2026-11-28)
-    if item.following.exists():
-        return None
     todolist = item.parent
     if not takes_todos(todolist):
         # Nothing new in an archived list or project (specs/archiving.md)
@@ -1149,7 +1155,9 @@ def _create_next(item, todo, *, actor):
         recurrence_count=None
         if todo.recurrence_count is None
         else todo.recurrence_count - 1,
-        recurrence_anchor=anchor or due_on,
+        # Its own date in the series, a date of the rule, so the rhythm
+        # stays and the one after counts from it (verification round 3)
+        recurrence_anchor=due_on,
         previous=item,
     )
     # Moved, not copied (decided 2026-11-23): only the newest repeats, so

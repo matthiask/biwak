@@ -276,15 +276,18 @@ heute (oder nach der Fälligkeit, wenn du es früher erledigst). Ein
 Beginn behält seinen Abstand: Beginnt es vier Tage vor der Fälligkeit,
 tut es das nächste auch. Die Serie behält ihren Rhythmus: Verschiebst
 du ein To-do von „alle drei Monate am 1.“ vom 1. Januar auf den
-2. Februar, ist das nächste trotzdem am 1. April fällig; die
-Wiederholung zu ändern zählt dann ab der Fälligkeit. Es gibt nie einen Stapel offener Kopien.
+2. Februar, ist das nächste trotzdem am 1. April fällig, und
+verschiebst du eines von „monatlich am 1.“ vom 1. Dezember auf den
+25. November und erledigst es dann, ist das nächste am 1. Januar fällig;
+die Wiederholung zu ändern zählt dann ab der Fälligkeit. Es gibt nie einen Stapel offener Kopien.
 Kommentare bleiben beim erledigten To-do, die Dateien in seinen Notizen
 stehen auch in denen des neuen, seine Checkliste beginnt mit lauter leeren Kästchen von vorn, und das neue verlinkt zurück („Vorheriges: …“). Die Wiederholung geht auf das neue
 To-do über: Das erledigte wiederholt sich nicht mehr, sein Datum zu
 ändern ändert also nichts anderes. Ein erledigtes To-do wieder zu
 öffnen entfernt das nächste nicht. Das nächste in den Papierkorb zu
 legen beendet die Serie: Das vorherige noch einmal zu erledigen erstellt
-kein neues.
+kein neues. Gibst du einem erledigten To-do wieder eine Wiederholung,
+beginnt eine neue Serie.
 
 ## Die To-do-Seite
 
@@ -302,7 +305,8 @@ Die Filter wirken, sobald du sie änderst:
   deine eigenen, oder alle, niemand aktiv (niemand oder nur Personen,
   die nicht mehr dabei sind) oder eine Person (Kund:innen: ich, alle,
   niemand aktiv); die To-dos eines Projekts zeigen standardmässig die
-  von allen. Ehemalige stehen unter „Inaktiv“, damit sich ihre offenen
+  von allen und bieten die Personen an, denen seine To-dos zugewiesen
+  sind. Ehemalige stehen unter „Inaktiv“, damit sich ihre offenen
   To-dos finden und übergeben lassen;
 - **zugewiesen von**: „Ich“ zeigt die To-dos, die du anderen gegeben
   hast, zugewiesen an irgendwen ausser dir, ausser du wählst, an wen
