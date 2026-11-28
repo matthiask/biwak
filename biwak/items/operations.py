@@ -152,10 +152,16 @@ def create_group(*, todolist, title, color="", stale_after=STALE_AFTER):
     )
 
 
-def _recurrence_fields(recurrence, ends_on, count):
+def _recurrence_fields(recurrence, ends_on, count, *, stored=""):
     """The validated recurrence fields of a to-do; without a rule neither an
-    end date nor a count. Raises ``schedules.InvalidRule``."""
-    rule = schedules.validate(recurrence) if recurrence else ""
+    end date nor a count. Raises ``schedules.InvalidRule``. The ``stored``
+    rule as it is: it may not be valid any more (it gives no date, never an
+    error; found 2026-11-28, verification round 3), and changing something
+    else keeps it, as for check-ins."""
+    if recurrence and recurrence == stored:
+        rule = stored
+    else:
+        rule = schedules.validate(recurrence) if recurrence else ""
     return {
         "recurrence": rule,
         "recurrence_ends_on": ends_on if rule else None,
@@ -962,7 +968,8 @@ def update_todo(
             name: getattr(todo, name) if value is _UNCHANGED else value
             for name, value in given.items()
         }
-        for name, value in _recurrence_fields(*merged.values()).items():
+        fields_now = _recurrence_fields(*merged.values(), stored=todo.recurrence)
+        for name, value in fields_now.items():
             if getattr(todo, name) != value:
                 setattr(todo, name, value)
                 fields.append(name)

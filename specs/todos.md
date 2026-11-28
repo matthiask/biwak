@@ -177,7 +177,10 @@ groupings and "assigned by" 2026-11-21; filters on a list 2026-11-24).
   `INTERVAL` 1 to 99, no day 0 in `BYMONTHDAY` or `BYSETPOS`, at least
   two dates, nothing shorter than daily, no `DTSTART`, `COUNT` or
   `UNTIL`. A stored rule which isn't valid gives no date, never an error
-  or a hang (`INTERVAL=0` made dateutil loop forever).
+  or a hang (`INTERVAL=0` made dateutil loop forever). Only a changed
+  rule is validated: saving the page, "Due date…" or the API's `PATCH`
+  with something else keeps the stored one as it is (found 2026-11-28,
+  verification round 3: they were a 500; as for check-ins).
 - **Canonical form** (decided 2026-11-21): `validate()` normalizes what
   the API, the CLI or the importer send (`FREQ`, `INTERVAL`, `BYMONTH`,
   `BYDAY`, `BYMONTHDAY`, `BYSETPOS`, `WKST`; days in week order, numbers

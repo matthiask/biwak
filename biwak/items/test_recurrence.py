@@ -125,6 +125,23 @@ class OperationsTest(RecurrenceTestCase):
                 self.assertTrue(item.todo.is_completed)
                 self.assertIsNone(self.following(item))
 
+    def test_a_stored_rule_which_isnt_valid_stays_when_saving_else(self):
+        """Such a rule gives no date, never an error (found 2026-11-28,
+        verification round 3): only a changed rule is validated, as for
+        check-ins"""
+        item = self.todo("FREQ=DAILY", "2026-11-20")
+        Todo.objects.filter(item=item).update(recurrence="FREQ=DAILY;INTERVAL=0")
+        ops.update_todo(item, actor=self.ada, recurrence_ends_on=d("2027-01-01"))
+        ops.date_todos([item], actor=self.ada, dates=ops.Dates.SHIFT, days=7)
+        todo = Todo.objects.get(item=item)
+        self.assertEqual(
+            (todo.recurrence, todo.recurrence_ends_on, todo.due_on),
+            ("FREQ=DAILY;INTERVAL=0", d("2027-01-08"), d("2026-11-27")),
+        )
+        # Given again, it's refused
+        with self.assertRaises(schedules.InvalidRule):
+            ops.update_todo(item, actor=self.ada, recurrence="FREQ=DAILY;INTERVAL=-1")
+
     def test_without_a_rule_nothing_happens(self):
         item = self.todo("")
         ops.complete(item, actor=self.ada)
@@ -487,6 +504,17 @@ class PagesTest(RecurrenceTestCase):
         self.client.post(url, data | {"recurrence_frequency": ""})
         item.todo.refresh_from_db()
         self.assertEqual((item.todo.recurrence, item.todo.recurrence_count), ("", None))
+
+    def test_saving_keeps_a_stored_rule_which_isnt_valid(self):
+        item = self.todo("FREQ=DAILY", "2026-11-20")
+        Todo.objects.filter(item=item).update(recurrence="FREQ=DAILY;INTERVAL=0")
+        self.client.force_login(self.ada)
+        url = item.get_absolute_url()
+        data = {"form": "todo", "title": "Other", "recurrence_keep": "1"}
+        self.assertRedirects(self.client.post(url, data), url)
+        item.refresh_from_db()
+        self.assertEqual(item.title, "Other")
+        self.assertEqual(item.todo.recurrence, "FREQ=DAILY;INTERVAL=0")
 
     def test_saving_keeps_rules_the_widget_cant_show(self):
         """Rules from the API or the CLI: saving the form with a new title
@@ -860,6 +888,15 @@ class APITest(RecurrenceTestCase):
             response.json()["recurrence"],
             "FREQ=MONTHLY;BYMONTHDAY=28,29,30;BYSETPOS=-1",
         )
+
+    def test_a_stored_rule_which_isnt_valid_stays(self):
+        item = self.todo("FREQ=DAILY", "2026-11-20")
+        Todo.objects.filter(item=item).update(recurrence="FREQ=DAILY;INTERVAL=0")
+        data = {"recurrence_ends_on": "2027-01-01"}
+        response = self.send("patch", f"todos/{item.pk}/", self.ada, data)
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(response.json()["recurrence"], "FREQ=DAILY;INTERVAL=0")
+        self.assertEqual(response.json()["recurrence_ends_on"], "2027-01-01")
 
     def test_postponing_through_the_api_keeps_the_rhythm(self):
         response = self.send(
