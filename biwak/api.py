@@ -5,6 +5,7 @@ from django.contrib.auth.decorators import login_required
 from django.core.exceptions import BadRequest, PermissionDenied, ValidationError
 from django.core.validators import ProhibitNullCharactersValidator
 from django.db import DataError, connection, transaction
+from django.utils.translation import gettext_lazy
 from ninja import NinjaAPI
 
 from biwak.accounts.api import router as accounts_router
@@ -62,17 +63,22 @@ def data_error(request, exc):
     )
 
 
-def _shared_check(status):
+def _shared_check(status, default=""):
     """Checks shared with the pages (``changeable_list()``,
-    ``todos_to_move()``) answer with their message"""
+    ``todos_to_move()``) answer with their message, or ``default`` without
+    one (decided 2026-11-28 by the user, verification round 2: a bare
+    ``PermissionDenied`` answered ``{"detail": ""}``)"""
 
     def handler(request, exc):
-        return api.create_response(request, {"detail": str(exc)}, status=status)
+        detail = str(exc) or str(default)
+        return api.create_response(request, {"detail": detail}, status=status)
 
     return handler
 
 
-api.add_exception_handler(PermissionDenied, _shared_check(403))
+api.add_exception_handler(
+    PermissionDenied, _shared_check(403, gettext_lazy("You may not do this."))
+)
 api.add_exception_handler(BadRequest, _shared_check(400))
 
 

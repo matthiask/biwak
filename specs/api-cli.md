@@ -36,6 +36,9 @@ API first: everything the web interface does is possible through the API
   were uploaded empty).
   Empty uploads are a 400, as the pages' forms refuse them (decided
   2026-11-28 by the user, verification round 2).
+  A refusal without a text of its own (an operation's bare
+  `PermissionDenied`) says "You may not do this." (decided 2026-11-28 by
+  the user, verification round 2: it answered `{"detail": ""}`).
 - Projects and members as on the web (`create_project()`,
   `joinable_projects()` in `biwak/projects/operations.py`): staff create
   projects (the creator becomes a member, no event); admins list

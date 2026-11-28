@@ -398,3 +398,16 @@ class APITest(TestCase):
         self.assertEqual(
             sorted(invitation["project_ids"]), sorted([self.project.pk, limited.pk])
         )
+
+    def test_a_refusal_without_a_text_says_so(self):
+        """Operations raising a bare ``PermissionDenied`` answered
+        ``{"detail": ""}`` (decided 2026-11-28 by the user, verification
+        round 2)"""
+        response = self.send(
+            "put",
+            f"people/{self.cleo.pk}/away/",
+            self.api(self.ada),
+            {"until": "2099-01-01"},
+        )
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(response.json(), {"detail": "You may not do this."})
