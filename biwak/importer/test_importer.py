@@ -7,6 +7,7 @@ import re
 from unittest import mock
 from urllib.parse import unquote
 
+from django.contrib.contenttypes.models import ContentType
 from django.core import mail
 from django.core.management import CommandError, call_command
 from django.db import connection
@@ -3220,6 +3221,39 @@ class PeopleWhoLeftTest(ImportCase):
             ),
             {support.CLEO["id"], 33},
         )
+
+    def test_mapped_meanwhile_by_another_run(self):
+        """The mappings are read once per run; another run may map
+        somebody's new Basecamp ID in between (a race found 2026-11-28 in
+        the verification's risks): asked again before marking anybody"""
+        self.run_import()
+        cleo = User.objects.get(email="cleo@example.org")
+        again = support.person(
+            33,
+            "Cleo Example",
+            "cleo@example.org",
+            client=True,
+            company={"id": 10, "name": "Example Client Ltd"},
+        )
+        data = self.client_.data
+        data["/people.json"] = [
+            p for p in data["/people.json"] if p["id"] != support.CLEO["id"]
+        ] + [again]
+        original = Importer._people_who_left
+
+        def meanwhile(importer):
+            ImportedObject.objects.create(
+                basecamp_type="Person",
+                basecamp_id=33,
+                content_type=ContentType.objects.get_for_model(User),
+                object_id=cleo.pk,
+            )
+            original(importer)
+
+        with mock.patch.object(Importer, "_people_who_left", meanwhile):
+            report = self.run_import()
+        self.assertEqual(report.left, [])
+        self.assertIsNone(self.left_at("cleo@example.org"))
 
     def test_deactivated_in_biwak_stays_whatever_basecamp_lists(self):
         from biwak.organizations import activation

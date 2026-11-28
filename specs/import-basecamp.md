@@ -496,7 +496,10 @@ same way.
   matched by the address and mapped to the same person, so both are;
   who is among the account's people under any of their IDs hasn't left
   (found 2026-11-28 in verification round 1: marked left and cleared in
-  every run, listed under both headings).
+  every run, listed under both headings). The people's mappings are
+  asked again before anybody is marked: another run may have mapped a
+  new ID meanwhile (a race, found 2026-11-28 in the verification's
+  risks).
 - **Marks:** imported people get a drawn mark like everybody when
   they're created (`people.md`, "Stage 2: drawn marks"), counted with
   the organization's people who haven't left, so those imported

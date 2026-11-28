@@ -902,6 +902,23 @@ class Importer(Resolver):
             elif user is None or user.pk not in present:
                 gone[pid] = user
         users = [user for user in gone.values() if user is not None]
+        if users:
+            # Asked again: another run may have mapped one of their new IDs
+            # since this one read the mappings (a race found 2026-11-28 in
+            # the verification's risks)
+            mapped = set(
+                ImportedObject.objects.filter(
+                    basecamp_type=PERSON,
+                    basecamp_id__in=self._account_people,
+                    object_id__in=[user.pk for user in users],
+                ).values_list("object_id", flat=True)
+            )
+            gone = {
+                pid: user
+                for pid, user in gone.items()
+                if user is None or user.pk not in mapped
+            }
+            users = [user for user in users if user.pk not in mapped]
         if self.dry:
             marked = {
                 user.pk for user in users if not user.is_active and user.left_at is None
