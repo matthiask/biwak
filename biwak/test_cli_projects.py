@@ -41,6 +41,25 @@ class ProjectsCLITest(test_cli.CLITest):
         self.assertIn("20", self.biwak("projects").output)
         self.assertEqual(self.biwak("projects", "--order", "x").exit_code, 2)
 
+    def test_archive_and_unarchive(self):
+        """The API had ``archived`` (decided 2026-11-28 by the user,
+        verification round 2)"""
+        output = self.biwak("projects", "archive", self.zebra.pk).output
+        self.assertEqual(output, f"Archived #{self.zebra.pk} Zebra.\n")
+        self.zebra.refresh_from_db()
+        self.assertIsNotNone(self.zebra.archived_at)
+        data = json.loads(
+            self.biwak("projects", "unarchive", self.zebra.pk, "--json").stdout
+        )
+        self.assertEqual(data["id"], self.zebra.pk)
+        self.zebra.refresh_from_db()
+        self.assertIsNone(self.zebra.archived_at)
+        cleo = person("Cleo", client=True)
+        Membership.objects.create(project=self.zebra, user=cleo)
+        result = self.biwak("projects", "archive", self.zebra.pk, user=cleo)
+        self.assertEqual(result.exit_code, 1)
+        self.assertIn("Only staff can change projects.", result.output)
+
 
 class ProjectGapsCLITest(test_cli.CLITest):
     def setUp(self):

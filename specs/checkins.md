@@ -165,4 +165,7 @@ Traps the tests cover (`schedule.py`):
   questions ("due") on the project page and Home.
 - API: questions, occurrences with answers (cursor-paginated), answering,
   the mail mode, `GET /api/v1/me/checkins/due/`. CLI: `biwak checkins
-  --project PROJECT`, `biwak checkins show|answer|due|create|pause|resume|mail`.
+  --project PROJECT`, `biwak checkins show|answer|due|create|update|pause|resume|mail`
+  (`update`: the fields given, `--people` replaces those asked,
+  `--nobody` asks nobody; decided 2026-11-28 by the user, verification
+  round 2: the API had it, the CLI hadn't).

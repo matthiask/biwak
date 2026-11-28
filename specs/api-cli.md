@@ -125,7 +125,7 @@ decided 2026-11-22 (`cli-style.md`):
   `lists copy|archive|unarchive|add-from-text`, `messages pin`, `files
   upload|replace|download`, `folders move|order`, `docs read-only`,
   `checkins answer|due|pause|resume|mail`, `members add|invite|remove`,
-  `projects join`, `orgs merge|move`, `people
+  `projects join|archive|unarchive`, `orgs merge|move`, `people
   activate|deactivate|reset-sign-in`, `invitations resend|withdraw`,
   `forwarded file`, `devices test|delete`).
 - **Actions on any item** go to the group of what they make:

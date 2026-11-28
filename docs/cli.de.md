@@ -55,11 +55,13 @@ biwak todos assign 12 13 14 --to 7 --replace
 biwak todos comment TODO "Der Plan" --attach plan.pdf
 biwak checkins due
 biwak checkins answer QUESTION "Mit dem Launch beschäftigt"
+biwak checkins update QUESTION --time 08:30 --people 3 --people 7
 biwak messages create PROJECT "Kick-off" "Wir beginnen am Montag" --also 12
 biwak lists copy LIST --to PROJECT --shift 7
 biwak projects --templates
 biwak projects create "Website" --template 5 --member 12
 biwak items move ITEM --to PROJECT --confirm
+biwak projects archive PROJECT
 biwak search Zelt
 biwak forwarded file 21 --todo LIST
 biwak invitations create dora@example.net eve@example.net --project 4 --project 7

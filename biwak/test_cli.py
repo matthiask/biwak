@@ -108,9 +108,12 @@ class CLITest(TestCase):
             )
         return Response(response)
 
-    def biwak(self, *args, access="write", input=None, terminal=False):
-        """``terminal``: as in a terminal with colors and links"""
-        _token, token = APIToken.create_for(user=self.ada, title="T", access=access)
+    def biwak(self, *args, access="write", input=None, terminal=False, user=None):
+        """``terminal``: as in a terminal with colors and links; as ``user``
+        (Ada without)"""
+        _token, token = APIToken.create_for(
+            user=user or self.ada, title="T", access=access
+        )
         biwak_cli.core.write_config({"url": "http://testserver", "token": token})
         system = ColorSystem.TRUECOLOR if terminal else None
         with patch.object(biwak_cli.core.console, "_color_system", system):

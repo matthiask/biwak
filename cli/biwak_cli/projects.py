@@ -235,6 +235,30 @@ def project_edit(project_id, name, description, limited, color, as_json):
     return None
 
 
+@projects.command("archive")
+@click.argument("project_id", metavar="ID", type=int)
+@json_option
+def project_archive(project_id, as_json):
+    """Archive the project ID (staff): readable, but out of the way"""
+    data = request("PATCH", f"projects/{project_id}/", json={"archived": True})
+    if as_json:
+        return echo_json(data)
+    click.echo(f"Archived #{data['id']} {data['name']}.")
+    return None
+
+
+@projects.command("unarchive")
+@click.argument("project_id", metavar="ID", type=int)
+@json_option
+def project_unarchive(project_id, as_json):
+    """Bring the project ID back from the archive (staff)"""
+    data = request("PATCH", f"projects/{project_id}/", json={"archived": False})
+    if as_json:
+        return echo_json(data)
+    click.echo(f"Brought #{data['id']} {data['name']} back from the archive.")
+    return None
+
+
 @projects.command("join")
 @click.argument("project_id", metavar="ID", type=int)
 @json_option

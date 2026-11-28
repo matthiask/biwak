@@ -17,6 +17,7 @@ from biwak_cli.core import (
     paginate,
     request,
     table,
+    terminate,
     when,
     with_attachments,
 )
@@ -202,6 +203,54 @@ def checkin_add(
     if as_json:
         return echo_json(data)
     click.echo(f"Added #{data['id']} {data['title']}.")
+    return None
+
+
+@checkins.command("update")
+@click.argument("question_id", metavar="QUESTION", type=int)
+@click.option("--title")
+@click.option(
+    "--schedule",
+    metavar="RULE",
+    help="As for create; a new schedule counts from now (or --from).",
+)
+@click.option("--time", "time_of_day", help="HH:MM, in the installation's time zone.")
+@click.option("--from", "starts_on", help="YYYY-MM-DD, the first date.")
+@click.option(
+    "--people",
+    multiple=True,
+    type=int,
+    help="A person's ID, repeatable: the new people asked, replacing them.",
+)
+@click.option("--nobody", is_flag=True, help="Ask nobody.")
+@json_option
+def checkin_update(
+    question_id, title, schedule, time_of_day, starts_on, people, nobody, as_json
+):
+    """Change the question QUESTION (staff): what's given changes"""
+    if nobody and people:
+        raise click.UsageError("--people and --nobody don't go together.")
+    body = {
+        field: value
+        for field, value in [
+            ("title", title),
+            ("schedule", schedule),
+            ("time_of_day", time_of_day),
+            ("starts_on", starts_on),
+        ]
+        if value is not None
+    }
+    if people or nobody:
+        body["people"] = list(people)
+    if not body:
+        terminate("Nothing to change.")
+    data = request("PATCH", f"checkins/{question_id}/", json=body)
+    if as_json:
+        return echo_json(data)
+    click.echo(f"#{data['id']} {data['title']}")
+    click.echo(f"Asked: {data['schedule_description']}, {data['time_of_day'][:5]}")
+    click.echo(f"People asked: {people_asked(data['people']) or 'nobody'}")
+    click.echo(f"Next: {when(data['next_at']) or 'paused'}")
     return None
 
 
