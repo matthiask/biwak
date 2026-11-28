@@ -66,7 +66,10 @@ and answering, `mails.py`).
   the project's members among the people asked (the page's people and
   "hasn't answered yet", the API's `people` and `missing`, a person's
   answers: 404 for a non-member, `Project.people_known_to()`; decided
-  2026-11-20).
+  2026-11-20). An answer's author is linked to their answers only where
+  the viewer can open them (decided 2026-11-28 by the user, verification
+  round 2: a client's link on a non-member's answer was a 404), the
+  answer itself shows as before.
 - People are asked whatever their level. No default time of
   day (the form asks). 5 occurrences per page.
 

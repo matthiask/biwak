@@ -335,6 +335,13 @@ def question(request, pk):
         key=lambda u: (u.full_name or u.email).lower(),
     )
     missing = ops.missing(latest) if is_latest_page and latest else []
+    # Authors linked only where the viewer can open their answers
+    # (``question_person()``: clients only the members'; decided 2026-11-28
+    # by the user, verification round 2)
+    authors = {
+        answer.author_id for found in answers.values() for answer, *_rest in found
+    }
+    known = item.project.known_ids(user)
     return render(
         request,
         "checkins/question.html",
@@ -352,6 +359,7 @@ def question(request, pk):
                 if any(a.author_id == user.pk for a, _c, _f in answers[o.pk])
             },
             "people": people,
+            "linked": authors if known is None else authors & known,
             # Who isn't asked is marked (decided 2026-11-28)
             "asked": ops.asked_ids(question),
             "mode": mail_mode(user, item),

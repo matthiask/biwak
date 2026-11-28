@@ -87,8 +87,12 @@
                 <div class="card-body">
                   <div class="small text-body-secondary mb-1">
                     {% avatar answer.author %}
-                    <a href="{% url 'question_person' item.pk answer.author_id %}"><strong
-                      >{{ answer.author.display_name }}</strong></a>
+                    {% if answer.author_id in linked %}
+                      <a href="{% url 'question_person' item.pk answer.author_id %}"><strong
+                        >{{ answer.author.display_name }}</strong></a>
+                    {% else %}
+                      <strong>{{ answer.author.display_name }}</strong>
+                    {% endif %}
                     · {{ answer.item.created_at|moment }}
                     {% if answer.author_id == request.user.pk %}
                       ·

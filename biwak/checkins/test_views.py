@@ -266,6 +266,22 @@ class PagesTest(ViewsTestCase):
         url = self.url("question_person", self.shared, self.ada.pk)
         self.assertEqual(self.get(self.cleo, url).status_code, 200)
 
+    def test_an_authors_link_only_where_their_answers_open(self):
+        """A non-member answering (staff of an all-access project) isn't
+        linked for clients, whose link would be a 404 (decided 2026-11-28
+        by the user, verification round 2)"""
+        outsider = person("Dora")
+        ops.answer(self.shared, user=outsider, content="From outside")
+        ops.answer(self.shared, user=self.ada, content="From inside")
+        outsiders = self.url("question_person", self.shared, outsider.pk)
+        adas = self.url("question_person", self.shared, self.ada.pk)
+        response = self.get(self.cleo, self.shared.get_absolute_url())
+        self.assertContains(response, "From outside")
+        self.assertNotContains(response, f'href="{outsiders}"')
+        self.assertContains(response, f'href="{adas}"')
+        response = self.get(self.ada, self.shared.get_absolute_url())
+        self.assertContains(response, f'href="{outsiders}"')
+
     def test_a_person_answers_over_time(self):
         ops.answer(self.item, user=self.ada, content="Now")
         self.run_at("2027-03-29 09:00")
