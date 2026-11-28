@@ -230,7 +230,8 @@ def create_todo(
 ):
     """``todolist`` is the list's item; ``InvalidDates`` for a start date
     without a due date or after it, ``ValueError`` for an archived list or
-    one in an archived project (``refuse_closed()``)"""
+    one in an archived project (``refuse_closed()``). A rule counts from
+    the due date (``recurrence_anchor``)."""
     check_dates(starts_on, due_on)
     refuse_closed(todolist)
     TodoList.objects.select_for_update().get(item=todolist)
@@ -251,6 +252,7 @@ def create_todo(
         starts_on=starts_on,
         due_on=due_on,
         **_recurrence_fields(recurrence, recurrence_ends_on, recurrence_count),
+        recurrence_anchor=due_on if recurrence else None,
     )
     attachments.link(item, notes, actor=creator)
     event = created(item, creator)
@@ -857,6 +859,24 @@ def _set_dates(todo, due_on, starts_on):
     return changed
 
 
+def _anchor(todo, *, renewed):
+    """The series counts from its own date (decided 2026-11-28 by the
+    user, verification round 2): a new rule from the due date, a rule
+    without one from the first due date given; changing the due date
+    alone keeps it, so postponing one to-do doesn't shift the rest.
+    Sets ``recurrence_anchor``, the fields changed."""
+    if not todo.recurrence:
+        anchor = None
+    elif renewed or todo.recurrence_anchor is None:
+        anchor = todo.due_on
+    else:
+        anchor = todo.recurrence_anchor
+    if anchor == todo.recurrence_anchor:
+        return []
+    todo.recurrence_anchor = anchor
+    return ["recurrence_anchor"]
+
+
 @transaction.atomic
 def update_todo(
     item,
@@ -914,8 +934,9 @@ def update_todo(
             if getattr(todo, name) != value:
                 setattr(todo, name, value)
                 fields.append(name)
-    if fields:
-        todo.save(update_fields=fields)
+    anchor = _anchor(todo, renewed="recurrence" in fields)
+    if fields or anchor:
+        todo.save(update_fields=fields + anchor)
     if edited or fields:
         # Edits merge into one event per editing session (record()); what
         # changed and the new title and due date, for the timeline
@@ -995,6 +1016,11 @@ def date_todos(items, *, actor, dates, due_on=None, days=0):
             if todo.recurrence_ends_on:
                 changes["recurrence_ends_on"] = todo.recurrence_ends_on + delta
             update_todo(item, actor=actor, batch=batch, **changes)
+            if todo.recurrence_anchor:
+                # The whole series moves (its end too)
+                Todo.objects.filter(item=item).update(
+                    recurrence_anchor=todo.recurrence_anchor + delta
+                )
 
 
 @transaction.atomic
@@ -1048,7 +1074,10 @@ def _create_next(item, todo, *, actor):
     # After the due date when completed early: a weekly to-do due Friday
     # and done on Wednesday is next due the Friday after
     after = max(filter(None, [schedules.today(), todo.due_on]))
-    due_on = schedules.next_date(todo.recurrence, after, anchor=todo.due_on)
+    # The series' own date, so a postponed one doesn't shift the rest
+    # (decided 2026-11-28); the due date for one without
+    anchor = todo.recurrence_anchor or todo.due_on
+    due_on = schedules.next_date(todo.recurrence, after, anchor=anchor)
     if due_on is None or (
         todo.recurrence_ends_on is not None and due_on > todo.recurrence_ends_on
     ):
@@ -1085,6 +1114,7 @@ def _create_next(item, todo, *, actor):
         recurrence_count=None
         if todo.recurrence_count is None
         else todo.recurrence_count - 1,
+        recurrence_anchor=anchor or due_on,
         previous=item,
     )
     # Moved, not copied (decided 2026-11-23): only the newest repeats, so
@@ -1092,7 +1122,15 @@ def _create_next(item, todo, *, actor):
     todo.recurrence = ""
     todo.recurrence_ends_on = None
     todo.recurrence_count = None
-    todo.save(update_fields=["recurrence", "recurrence_ends_on", "recurrence_count"])
+    todo.recurrence_anchor = None
+    todo.save(
+        update_fields=[
+            "recurrence",
+            "recurrence_ends_on",
+            "recurrence_count",
+            "recurrence_anchor",
+        ]
+    )
     for subscription in item.subscriptions.select_related("user"):
         if subscription.user.is_active:
             subscribe(subscription.user, following, added_by=subscription.added_by)
@@ -1811,14 +1849,17 @@ def copy_list(
         due_on = todo.due_on
         starts_on = todo.starts_on
         ends_on = todo.recurrence_ends_on
+        anchor = todo.recurrence_anchor
         if dates == Dates.SHIFT:
             delta = dt.timedelta(days=days)
             due_on = due_on and due_on + delta
             starts_on = starts_on and starts_on + delta
             ends_on = ends_on and ends_on + delta
+            anchor = anchor and anchor + delta
         elif dates == Dates.REMOVE:
-            # A start date needs a due date (start-dates.md)
-            due_on = starts_on = None
+            # A start date needs a due date (start-dates.md); the series
+            # counts from the first one given
+            due_on = starts_on = anchor = None
         Todo.objects.create(
             item=new,
             group=group,
@@ -1828,6 +1869,7 @@ def copy_list(
             recurrence=todo.recurrence,
             recurrence_ends_on=ends_on,
             recurrence_count=todo.recurrence_count,
+            recurrence_anchor=anchor,
         )
         assignees = [
             a.user_id for a in todo.assignment_set.all() if a.user_id in staying_ids

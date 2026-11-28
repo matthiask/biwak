@@ -213,7 +213,21 @@ groupings and "assigned by" 2026-11-21; filters on a list 2026-11-24).
   after the due date when completed early (decided 2026-11-20: a weekly
   to-do due Friday and done on Wednesday is next due the Friday after).
   Never a stack of open copies. A start date keeps its distance to the
-  due date (`start-dates.md`). In `complete()`'s transaction, created
+  due date (`start-dates.md`).
+- **The series keeps its rhythm** (decided 2026-11-28 by the user,
+  verification round 2: postponing one to-do of "every 3 months on the
+  1st" from 1 January to 2 February made the next one 1 May, and "every
+  2 weeks" shifted by the week): `Todo.recurrence_anchor` is the date
+  the rule counts from (`next_date(anchor=)`), the due date when the
+  rule is set or changed (a rule without a due date: the first due date
+  given, else the first next one's), carried to the next one; changing
+  the due date alone or the end keeps it, removing the rule removes it
+  (`ops._anchor()`). Shifting the dates ("Due date…" with "Move by",
+  copying a list with shifted dates) shifts it with "repeats until";
+  copying without dates drops it. The importer goes through the same
+  operations (the due date, not Basecamp's `start_date`). Migration
+  `items/0027_recurrence_anchor` backfilled existing rules from their
+  due date. In `complete()`'s transaction, created
   by the original creator with its own `created` event by whoever
   completed it.
 - **One series:** completing a to-do that already has a next one

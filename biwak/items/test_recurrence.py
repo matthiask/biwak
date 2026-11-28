@@ -313,6 +313,95 @@ class OperationsTest(RecurrenceTestCase):
         self.assertTrue(new.is_client_visible)
         self.assertEqual(list(new.todo.assignees.all()), [self.cleo])
 
+    def test_postponing_one_keeps_the_rhythm(self):
+        """The series keeps its own anchor (decided 2026-11-28 by the user,
+        verification round 2): postponing one doesn't shift the rest"""
+        quarterly = self.todo("FREQ=MONTHLY;INTERVAL=3;BYMONTHDAY=1", "2027-01-01")
+        ops.update_todo(quarterly, actor=self.ada, due_on=d("2027-02-02"))
+        with at("2027-02-02 12:00"):
+            ops.complete(quarterly, actor=self.ada)
+        self.assertEqual(self.following(quarterly).todo.due_on, d("2027-04-01"))
+        biweekly = self.todo("FREQ=WEEKLY;INTERVAL=2;BYDAY=MO", "2027-01-04")
+        ops.update_todo(biweekly, actor=self.ada, due_on=d("2027-01-11"))
+        due = []
+        for today in ["2027-01-11", "2027-01-18"]:
+            with at(f"{today} 12:00"):
+                ops.complete(biweekly, actor=self.ada)
+            biweekly = self.following(biweekly)
+            due.append(biweekly.todo.due_on.isoformat())
+            self.assertEqual(biweekly.todo.recurrence_anchor, d("2027-01-04"))
+        self.assertEqual(due, ["2027-01-18", "2027-02-01"])
+
+    def test_a_new_rule_counts_from_the_due_date(self):
+        item = self.todo("", "2027-01-04")
+        ops.update_todo(
+            item, actor=self.ada, recurrence="FREQ=WEEKLY;INTERVAL=2;BYDAY=MO"
+        )
+        item.todo.refresh_from_db()
+        self.assertEqual(item.todo.recurrence_anchor, d("2027-01-04"))
+        ops.update_todo(item, actor=self.ada, due_on=d("2027-01-11"))
+        # Its end alone keeps the anchor, another rule doesn't
+        ops.update_todo(item, actor=self.ada, recurrence_count=5)
+        item.todo.refresh_from_db()
+        self.assertEqual(item.todo.recurrence_anchor, d("2027-01-04"))
+        ops.update_todo(
+            item, actor=self.ada, recurrence="FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,TU"
+        )
+        item.todo.refresh_from_db()
+        self.assertEqual(item.todo.recurrence_anchor, d("2027-01-11"))
+        with at("2027-01-11 12:00"):
+            ops.complete(item, actor=self.ada)
+        self.assertEqual(self.following(item).todo.due_on, d("2027-01-12"))
+        # Removing the rule removes the anchor
+        other = self.todo("FREQ=DAILY", "2027-01-04")
+        ops.update_todo(other, actor=self.ada, recurrence="")
+        other.todo.refresh_from_db()
+        self.assertIsNone(other.todo.recurrence_anchor)
+
+    def test_without_a_due_date_the_first_due_date_is_the_anchor(self):
+        item = self.todo("FREQ=WEEKLY;INTERVAL=2;BYDAY=MO")
+        self.assertIsNone(item.todo.recurrence_anchor)
+        ops.update_todo(item, actor=self.ada, due_on=d("2027-01-04"))
+        ops.update_todo(item, actor=self.ada, due_on=d("2027-01-11"))
+        item.todo.refresh_from_db()
+        self.assertEqual(item.todo.recurrence_anchor, d("2027-01-04"))
+        # Without any, the first next one's due date
+        dateless = self.todo("FREQ=WEEKLY;INTERVAL=2;BYDAY=MO")
+        with at("2027-01-06 12:00"):
+            ops.complete(dateless, actor=self.ada)
+        new = self.following(dateless)
+        self.assertEqual(new.todo.due_on, d("2027-01-18"))
+        self.assertEqual(new.todo.recurrence_anchor, d("2027-01-18"))
+
+    def test_shifting_the_dates_shifts_the_anchor(self):
+        """ "Due date…" shifting and copying with shifted dates move the
+        whole series, "repeats until" too"""
+        item = self.todo("FREQ=WEEKLY;INTERVAL=2;BYDAY=MO", "2027-01-04")
+        ops.date_todos([item], actor=self.ada, dates=ops.Dates.SHIFT, days=7)
+        item.todo.refresh_from_db()
+        self.assertEqual(item.todo.recurrence_anchor, d("2027-01-11"))
+        ops.date_todos(
+            [item], actor=self.ada, dates=ops.Dates.KEEP, due_on=d("2027-01-18")
+        )
+        item.todo.refresh_from_db()
+        self.assertEqual(item.todo.recurrence_anchor, d("2027-01-11"))
+        for dates, anchor in [
+            (ops.Dates.KEEP, d("2027-01-11")),
+            (ops.Dates.SHIFT, d("2027-01-18")),
+            (ops.Dates.REMOVE, None),
+        ]:
+            with self.subTest(dates=dates):
+                copy = ops.copy_list(
+                    self.list,
+                    project=self.project,
+                    title="Chores",
+                    actor=self.ada,
+                    dates=dates,
+                    days=7,
+                )
+                todo = Todo.objects.get(item__parent=copy)
+                self.assertEqual(todo.recurrence_anchor, anchor)
+
     def test_update_and_validation(self):
         item = self.todo("")
         ops.update_todo(
@@ -759,6 +848,20 @@ class APITest(RecurrenceTestCase):
             "FREQ=MONTHLY;BYMONTHDAY=28,29,30;BYSETPOS=-1",
         )
 
+    def test_postponing_through_the_api_keeps_the_rhythm(self):
+        response = self.send(
+            "post",
+            f"lists/{self.list.pk}/todos/",
+            self.ada,
+            {"title": "Report", "due_on": "2027-01-01", "recurrence": "quarterly"},
+        )
+        pk = response.json()["id"]
+        self.send("patch", f"todos/{pk}/", self.ada, {"due_on": "2027-02-02"})
+        with at("2027-02-02 12:00"):
+            self.send("post", f"todos/{pk}/complete/", self.ada)
+        new = self.following(Item.objects.get(pk=pk))
+        self.assertEqual(new.todo.due_on, d("2027-04-01"))
+
     def test_preset_follows_the_new_due_date(self):
         item = self.todo("")
         response = self.send(
@@ -878,3 +981,27 @@ class RuleMovesMigrationTest(RecurrenceTestCase):
             },
         )
         self.assertIsNone(Todo.objects.get(item=old).recurrence_count)
+
+
+class AnchorMigrationTest(RecurrenceTestCase):
+    def test_repeating_todos_count_from_their_due_date(self):
+        """The series keeps its own anchor (decided 2026-11-28): those from
+        before count from their due date, as they did"""
+        from importlib import import_module
+
+        from django.apps import apps
+
+        migration = import_module("biwak.items.migrations.0027_recurrence_anchor")
+        dated = self.todo("FREQ=DAILY", "2026-11-20")
+        dateless = self.todo("FREQ=DAILY")
+        plain = self.todo("", "2026-11-20")
+        Todo.objects.update(recurrence_anchor=None)
+        migration.forwards(apps, None)
+        anchors = dict(
+            Todo.objects.filter(item__in=[dated, dateless, plain]).values_list(
+                "item", "recurrence_anchor"
+            )
+        )
+        self.assertEqual(
+            anchors, {dated.pk: d("2026-11-20"), dateless.pk: None, plain.pk: None}
+        )

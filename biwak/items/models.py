@@ -435,6 +435,12 @@ class Todo(Checklist, Detail):
     # none; completing creates the next to-do
     recurrence = models.CharField(_("repeats"), max_length=200, blank=True)
     recurrence_ends_on = models.DateField(_("repeats until"), null=True, blank=True)
+    # The date the series counts from (decided 2026-11-28 by the user,
+    # verification round 2): the due date when the rule was set, carried to
+    # the next one, so postponing one doesn't shift the rest
+    recurrence_anchor = models.DateField(
+        _("repeats counting from"), null=True, blank=True, editable=False
+    )
     # How many more to-dos are created after this one, None: no limit
     recurrence_count = models.PositiveIntegerField(
         _("repeats left"), null=True, blank=True

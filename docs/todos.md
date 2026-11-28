@@ -228,7 +228,10 @@ Completing a repeating to-do creates the next one at the end of the
 same list and group, with the same title, notes, assignees (deactivated
 ones too) and subscribers, and whoever watches the list, due on the rule's next date after today (or after the due
 date, when you complete it early). A start date keeps its distance:
-starting four days before the due date, the next one does too. There is never a stack of open
+starting four days before the due date, the next one does too. The
+series keeps its rhythm: postponing one to-do of "every three months on
+the 1st" from 1 January to 2 February still makes the next one due on
+1 April; changing the repeat counts from the due date then. There is never a stack of open
 copies. Comments stay with the completed to-do, the files in its notes
 are in the new one's notes too, and the new one links back ("Previous: ..."). The repeat moves to the new
 to-do: the completed one doesn't repeat any more, so changing its date

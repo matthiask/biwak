@@ -274,7 +274,10 @@ Zugewiesenen (auch deaktivierten) und Abonnent:innen und allen, die die
 Liste beobachten, fällig am nächsten Datum der Regel nach
 heute (oder nach der Fälligkeit, wenn du es früher erledigst). Ein
 Beginn behält seinen Abstand: Beginnt es vier Tage vor der Fälligkeit,
-tut es das nächste auch. Es gibt nie einen Stapel offener Kopien.
+tut es das nächste auch. Die Serie behält ihren Rhythmus: Verschiebst
+du ein To-do von „alle drei Monate am 1.“ vom 1. Januar auf den
+2. Februar, ist das nächste trotzdem am 1. April fällig; die
+Wiederholung zu ändern zählt dann ab der Fälligkeit. Es gibt nie einen Stapel offener Kopien.
 Kommentare bleiben beim erledigten To-do, die Dateien in seinen Notizen
 stehen auch in denen des neuen, und das neue verlinkt zurück („Vorheriges: …“). Die Wiederholung geht auf das neue
 To-do über: Das erledigte wiederholt sich nicht mehr, sein Datum zu
