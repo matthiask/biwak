@@ -2,13 +2,15 @@
 own staff, like the pages; the same operations"""
 
 import datetime as dt
+from typing import Annotated
 
 from django.db.models import Count
 from django.db.models.functions import Lower
 from django.shortcuts import get_object_or_404
 from django.utils.translation import gettext as _
-from ninja import Router, Schema, Status
+from ninja import Field, Router, Schema, Status
 from ninja.errors import HttpError
+from pydantic import StringConstraints
 
 from biwak.accounts.models import User
 from biwak.api_conventions import PersonOut, absolute, person_out
@@ -240,6 +242,39 @@ def person_organization(request, person_id: int, data: PersonOrganizationIn):
     if data.organization_id is not None:
         org = organization_for(request, data.organization_id)
     allowed(org_ops.set_organization, user, org, actor=request.user)
+    return person_out(user)
+
+
+# Renaming (decided 2026-11-28 by the user, verification round 2: the
+# pages' "Edit the name…")
+
+
+class NameIn(Schema):
+    full_name: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)
+    ]
+    short_name: Annotated[
+        str, StringConstraints(strip_whitespace=True, max_length=30)
+    ] = Field("", description="How they're listed; empty: the first name.")
+
+
+@router.put("people/{person_id}/name/", response=PersonOut)
+def person_name(request, person_id: int, data: NameIn):
+    """Sets the person's name as "Edit the name…" does: staff correct
+    clients' names, admins everybody's; everybody their own, as in the
+    settings"""
+    from biwak.accounts import operations as accounts_ops
+    from biwak.organizations.people import known_people
+
+    if person_id == request.user.pk:
+        user = request.user
+    else:
+        if not project_ops.can_manage_members(request.user):
+            raise HttpError(404, _("Not found."))
+        user = get_object_or_404(known_people(request.user), pk=person_id)
+        if not activation.can_change(request.user, user):
+            raise HttpError(403, _("Only admins change the names of staff."))
+    accounts_ops.set_name(user, full_name=data.full_name, short_name=data.short_name)
     return person_out(user)
 
 

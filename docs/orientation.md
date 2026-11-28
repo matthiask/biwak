@@ -185,7 +185,7 @@ Names in the activity, a to-do's timeline and elsewhere open the
 person's page.
 Your own name is in Settings; "Edit the name…" on a person's page
 corrects somebody else's (staff correct clients' names, admins
-everybody's).
+everybody's); `biwak people rename` does the same.
 Clients only see members of their projects; externals see the people of
 their projects, including staff who open them without being members.
 Staff manage organizations from the People page: clients' organizations

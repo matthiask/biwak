@@ -213,7 +213,7 @@ für den Rest. Namen in der Aktivität, im Verlauf eines To-dos und
 anderswo öffnen die Seite der Person. Deinen eigenen Namen änderst du
 in den Einstellungen; „Namen bearbeiten…“ auf der Seite einer Person
 korrigiert den Namen von jemand anderem (Mitarbeitende korrigieren die
-Namen von Kund:innen, Admins alle). Kund:innen sehen nur Mitglieder
+Namen von Kund:innen, Admins alle); `biwak people rename` tut dasselbe. Kund:innen sehen nur Mitglieder
 ihrer Projekte; Externe sehen die Personen ihrer Projekte, auch
 Mitarbeitende, die sie öffnen, ohne Mitglied zu sein. Mitarbeitende
 verwalten Organisationen auf der Seite Personen: die Organisationen

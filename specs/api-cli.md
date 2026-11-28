@@ -127,7 +127,7 @@ decided 2026-11-22 (`cli-style.md`):
   upload|replace|download`, `folders move|order`, `docs read-only|tell`,
   `checkins answer|due|pause|resume|mail`, `members add|invite|remove`,
   `projects join|archive|unarchive`, `orgs merge|move`, `people
-  activate|deactivate|reset-sign-in`, `invitations resend|withdraw`,
+  activate|deactivate|reset-sign-in|rename`, `invitations resend|withdraw`,
   `forwarded file`, `devices test|delete`).
 - **Actions on any item** go to the group of what they make:
   `subscriptions add|remove ITEM`, `public-links create|delete ITEM`,
