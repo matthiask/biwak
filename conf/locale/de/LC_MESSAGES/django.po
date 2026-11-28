@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Biwak\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-28 14:37+0100\n"
+"POT-Creation-Date: 2026-11-28 14:44+0100\n"
 "PO-Revision-Date: 2026-11-22 14:00+0100\n"
 "Last-Translator: Biwak\n"
 "Language-Team: German\n"
@@ -1370,28 +1370,13 @@ msgstr "%(actor)s hat es verschoben."
 
 #: biwak/activity/mails.py
 #, python-format
-msgid "%(actor)s answered."
-msgstr "%(actor)s hat geantwortet."
+msgid "%(actor)s removed %(people)s."
+msgstr "%(actor)s hat %(people)s entfernt."
 
 #: biwak/activity/mails.py
 #, python-format
-msgid "%(actor)s added it."
-msgstr "%(actor)s hat es hinzugefügt."
-
-#: biwak/activity/mails.py
-#, python-format
-msgid "%(actor)s changed it."
-msgstr "%(actor)s hat es geändert."
-
-#: biwak/activity/mails.py
-#, python-format
-msgid "%(actor)s completed it."
-msgstr "%(actor)s hat es erledigt."
-
-#: biwak/activity/mails.py
-#, python-format
-msgid "%(actor)s reopened it."
-msgstr "%(actor)s hat es wieder geöffnet."
+msgid "%(actor)s removed someone."
+msgstr "%(actor)s hat jemanden entfernt."
 
 #: biwak/activity/mails.py
 #, python-format
@@ -1415,13 +1400,28 @@ msgstr "%(actor)s hat es jemandem zugewiesen."
 
 #: biwak/activity/mails.py
 #, python-format
-msgid "%(actor)s removed %(people)s."
-msgstr "%(actor)s hat %(people)s entfernt."
+msgid "%(actor)s answered."
+msgstr "%(actor)s hat geantwortet."
 
 #: biwak/activity/mails.py
 #, python-format
-msgid "%(actor)s removed someone."
-msgstr "%(actor)s hat jemanden entfernt."
+msgid "%(actor)s added it."
+msgstr "%(actor)s hat es hinzugefügt."
+
+#: biwak/activity/mails.py
+#, python-format
+msgid "%(actor)s changed it."
+msgstr "%(actor)s hat es geändert."
+
+#: biwak/activity/mails.py
+#, python-format
+msgid "%(actor)s completed it."
+msgstr "%(actor)s hat es erledigt."
+
+#: biwak/activity/mails.py
+#, python-format
+msgid "%(actor)s reopened it."
+msgstr "%(actor)s hat es wieder geöffnet."
 
 #: biwak/activity/mails.py
 #, python-format
@@ -3786,6 +3786,10 @@ msgstr "Mitautor:innen"
 #: biwak/items/models.py
 msgid "kept"
 msgstr "behalten"
+
+#: biwak/items/models.py
+msgid "saves"
+msgstr "Speicherungen"
 
 #: biwak/items/models.py
 msgid "doc version"

@@ -308,17 +308,24 @@ the content in a card (`card`, `card-body`, like the to-do's page, its
   the importer) puts `# <title>` and an empty line in front
   (`with_heading()`); the importer's second run doesn't add it twice.
 - **Versions:** `DocVersion(doc, title, content, created_by,
-  created_at)`; the newest always equals the doc. A save updates it when
-  by the same person within 10 minutes, else starts a new one; "Save as
-  a version" always does (decided 2026-11-20), and that version is kept
-  (`DocVersion.kept`): the saver's next save starts another one
+  created_at)`; the newest always equals the doc. **One version per 10
+  minutes, whoever types** (decided 2026-11-28 by the user, verification
+  round 2; before, somebody else's save started a new one): any save
+  within 10 minutes of the newest version's start updates it, else a new
+  one starts; who started it stays its `created_by`, everybody else
+  whose typing it holds is one of its `coauthors`. "Save as a version"
+  always starts one (decided 2026-11-20), and that version is kept
+  (`DocVersion.kept`): the next save starts another one
   (verification round 2, 2026-11-28: it replaced the one asked for). Unchanged saves do
   nothing. Restoring saves the old title and content as a new version.
-  A whole-text save over somebody else's newer version is refused
-  (`base_version`, 409 in the API; also within the other's ten-minute
-  window), also over the saver's own version with somebody else's typing
-  merged into it (decided 2026-11-28: versions remember those others as
-  `coauthors`; the version list still names who started it).
+  A whole-text save is refused when somebody else typed since the text
+  was read (`base_version`, 409 in the API), also within the same
+  version and merged into the saver's own typing, and not when only the
+  saver changed anything since (found 2026-11-28, verification round 2:
+  a co-author who did nothing since was named): `DocVersion.saves`
+  notes for everybody who typed in a version the version their last save
+  made (`_typed_since()`); versions from before it count their creator
+  and co-authors.
 - **New docs are drafts** (decided 2026-11-21): "New doc" is a link
   making a draft and opening the editor with the cursor in its empty
   heading (`# `), which says "Title" in grey: a placeholder, not text,

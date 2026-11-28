@@ -817,8 +817,14 @@ class ReadOnlyTest(Fixture, TestCase):
 class VersionsTest(Fixture, TestCase):
     def setUp(self):
         super().setUp()
-        operations.update_doc(self.shared, actor=self.bob, content="Two")
-        operations.update_doc(self.shared, actor=self.ada, content="Three")
+        # Versions of their own: one per window, whoever types (decided
+        # 2026-11-28)
+        operations.update_doc(
+            self.shared, actor=self.bob, content="Two", new_version=True
+        )
+        operations.update_doc(
+            self.shared, actor=self.ada, content="Three", new_version=True
+        )
         self.versions = list(self.shared.doc.versions.all())  # newest first
 
     def test_staff_see_the_list_and_the_versions(self):

@@ -625,6 +625,12 @@ class DocVersion(models.Model):
     )
     # "Save as a version": the next save doesn't update it
     kept = models.BooleanField(_("kept"), default=False)
+    # Who typed in it when: ``{person's ID: the version's ID their last save
+    # made}`` (a save updating the version makes a new row), so a whole-text
+    # save from an older version is refused only for typing of others
+    # since (found 2026-11-28, verification round 2). Empty for versions
+    # from before; their creator and co-authors count then.
+    saves = models.JSONField(_("saves"), default=dict, blank=True)
     created_at = models.DateTimeField(_("created at"), default=timezone.now)
 
     class Meta:

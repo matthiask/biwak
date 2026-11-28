@@ -28,8 +28,9 @@ meeting notes. No office suite.
 - **No locks** (decided 2026-11-21): docs are never locked, also not if
   the live editor were ever turned off; at most a heads-up that someone
   else is editing (`editor.md`). What remains is the refusal of a
-  whole-text save over somebody else's newer version (`base_version`,
-  409 in the API; the CLI sends it) and the read-only option.
+  whole-text save over somebody else's typing since the text was read
+  (`base_version`, 409 in the API; the CLI sends it; `files.md`) and the
+  read-only option.
 
 ## Who
 
@@ -90,8 +91,9 @@ for or removes somebody else.
   `Doc.content` through the doc operations: an `edited` event per
   person whose updates it merges (one per editing session of 10
   minutes), mentions credited to who typed them, a version by the rules
-  of `files.md` (with several authors kept by whoever started it within
-  its 10 minutes). What people typed who can't change the doc anymore is
+  of `files.md` (one per 10 minutes, whoever types: kept by whoever
+  started it, the others co-authors; decided 2026-11-28 by the user,
+  verification round 2). What people typed who can't change the doc anymore is
   dropped unless others' updates build on it; then it stays without
   credit (decided 2026-11-20), and the files it shows are linked like
   the authors' (found 2026-11-28: the cleanup deleted them).

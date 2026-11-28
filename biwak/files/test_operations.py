@@ -198,11 +198,20 @@ class DocTest(Fixture, TestCase):
             operations.update_doc(self.doc, actor=self.ada, content="Two")
         self.assertEqual([v.content for v in self.versions()], ["Two", "One"])
 
-    def test_a_new_version_by_somebody_else(self):
+    def test_one_version_per_window_whoever_types(self):
+        """Decided 2026-11-28 by the user (verification round 2): anybody's
+        save within the window updates the version, everybody whose typing
+        it holds is its creator or a co-author"""
         operations.update_doc(self.doc, actor=self.bob, content="Two")
+        (version,) = self.versions()
+        self.assertEqual(version.content, "Two")
+        self.assertEqual(version.created_by, self.ada)
+        self.assertEqual(set(version.coauthors.all()), {self.bob})
+        with time_machine.travel(timezone.now() + dt.timedelta(minutes=11)):
+            operations.update_doc(self.doc, actor=self.bob, content="Three")
         self.assertEqual(
             [(v.content, v.created_by) for v in self.versions()],
-            [("Two", self.bob), ("One", self.ada)],
+            [("Three", self.bob), ("Two", self.ada)],
         )
 
     def test_save_as_a_version(self):
@@ -263,7 +272,7 @@ class DocTest(Fixture, TestCase):
         self.assertEqual(empty.doc.content, "# Empty\n\n")
 
     def test_restoring_saves_the_old_content_as_a_new_version(self):
-        operations.update_doc(self.doc, actor=self.bob, content="Two")
+        operations.update_doc(self.doc, actor=self.bob, content="Two", new_version=True)
         old = self.versions()[1]
         operations.restore_doc_version(self.doc, old, actor=self.ada)
         self.doc.doc.refresh_from_db()
@@ -304,7 +313,8 @@ class DocTest(Fixture, TestCase):
             operations.update_doc(
                 self.doc, actor=self.ada, content="Ada's", base_version=base
             )
-        self.assertEqual(raised.exception.version.created_by, self.bob)
+        # Bob typed in Ada's version (one per window, decided 2026-11-28)
+        self.assertEqual(raised.exception.author, self.bob)
         self.doc.doc.refresh_from_db()
         self.assertEqual(self.doc.doc.content, "Bob's")
         # With the newest version as the base it works
@@ -364,6 +374,33 @@ class DocTest(Fixture, TestCase):
                     self.doc, actor=self.bob, content="Bob's", base_version=base
                 )
             self.assertEqual(raised.exception.author, self.ada)
+
+    def test_no_conflict_when_only_the_saver_changed_anything_since(self):
+        """Found 2026-11-28 (verification round 2): refused naming a
+        co-author who did nothing since the text was read"""
+        operations.update_doc(self.doc, actor=self.bob, content="Two")
+        base = self.versions()[0].pk
+        self.type(self.ada, "Two!")
+        operations.save_live(self.doc.pk)
+        self.assertEqual(len(self.versions()), 1)
+        operations.update_doc(
+            self.doc, actor=self.ada, content="Three", base_version=base
+        )
+        self.doc.doc.refresh_from_db()
+        self.assertEqual(self.doc.doc.content, "Three")
+
+    def test_conflict_when_somebody_typed_since_even_replaced_again(self):
+        """Bob's save since the text was read, and Ada's own after it in
+        the same version: still Bob's newer typing"""
+        base = self.versions()[0].pk
+        operations.update_doc(self.doc, actor=self.bob, content="Bob's")
+        operations.update_doc(self.doc, actor=self.ada, content="Bob's, Ada's")
+        self.assertEqual(len(self.versions()), 1)
+        with self.assertRaises(operations.DocConflict) as raised:
+            operations.update_doc(
+                self.doc, actor=self.ada, content="Ada's", base_version=base
+            )
+        self.assertEqual(raised.exception.author, self.bob)
 
     def test_a_newer_version_by_the_same_person_is_no_conflict(self):
         base = self.versions()[0].pk

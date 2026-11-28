@@ -799,14 +799,15 @@ class DocAPITest(APIFixture, TestCase):
         )
         # The title is the text's first line: a title next to it is ignored
         self.assertEqual(response.json()["title"], "Three")
-        self.assertEqual(self.shared_doc.doc.versions.count(), 2)
+        # One version per window, whoever types (decided 2026-11-28)
+        self.assertEqual(self.shared_doc.doc.versions.count(), 1)
         response = self.call(
             self.bob, "patch", f"docs/{did}/", {"content": "Four", "new_version": True}
         )
-        self.assertEqual(self.shared_doc.doc.versions.count(), 3)
+        self.assertEqual(self.shared_doc.doc.versions.count(), 2)
         with time_machine.travel(timezone.now() + dt.timedelta(minutes=11)):
             self.call(self.bob, "patch", f"docs/{did}/", {"content": "Five"})
-        self.assertEqual(self.shared_doc.doc.versions.count(), 4)
+        self.assertEqual(self.shared_doc.doc.versions.count(), 3)
 
     def test_a_title_alone_is_refused_for_docs(self):
         response = self.call(
@@ -899,7 +900,9 @@ class DocAPITest(APIFixture, TestCase):
 
     def test_versions_are_for_staff(self):
         did = self.shared_doc.pk
-        self.call(self.bob, "patch", f"docs/{did}/", {"content": "Two"})
+        self.call(
+            self.bob, "patch", f"docs/{did}/", {"content": "Two", "new_version": True}
+        )
         versions = self.call(self.ada, "get", f"docs/{did}/versions/").json()
         self.assertEqual([v["is_current"] for v in versions], [True, False])
         old = versions[1]["id"]
@@ -916,7 +919,9 @@ class DocAPITest(APIFixture, TestCase):
 
     def test_restoring(self):
         did = self.shared_doc.pk
-        self.call(self.bob, "patch", f"docs/{did}/", {"content": "Two"})
+        self.call(
+            self.bob, "patch", f"docs/{did}/", {"content": "Two", "new_version": True}
+        )
         old = self.shared_doc.doc.versions.last().pk
         response = self.call(self.ada, "post", f"docs/{did}/versions/{old}/restore/")
         self.assertEqual(response.json()["content"], "One")

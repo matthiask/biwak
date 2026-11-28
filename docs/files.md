@@ -107,8 +107,9 @@ people with "Manage…" next to the subscribers.
   and keys as every text field (bold, italic, links, headings, lists).
   Someone who can see the doc but not change it can "Watch live".
 - **Versions** (staff): saving creates a version when the last one is
-  older than ten minutes or by somebody else, and "Save as a version"
-  makes one on request. Open an older version and "Restore this
+  older than ten minutes; within ten minutes everybody's typing goes
+  into the same version, which names who started it and the others who
+  typed in it. "Save as a version" makes one on request. Open an older version and "Restore this
   version" saves its text as a new version.
 - Staff can make a doc read-only ("Make read-only"); nobody can edit
   it until it's made editable again.
