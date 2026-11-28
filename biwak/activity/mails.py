@@ -348,14 +348,44 @@ def done_neighbours(queryset, notifications):
     )
 
 
+def _move_partners(events):
+    """The moves of the to-dos ``events`` moved into another list, by
+    anybody, within ``timeline.MERGE_WINDOW`` of them, which aren't among
+    ``events``: a move into a list tells its watchers, the move back the
+    other list's, so each holds one half of it (decided 2026-11-28 by the
+    user, verification round 2). One query, none without such moves."""
+    from biwak.activity.models import Event
+    from biwak.activity.notify import moved_in
+    from biwak.activity.timeline import MERGE_WINDOW
+
+    moves = [e for e in events if moved_in(e)]
+    if not moves:
+        return []
+    near = Q()
+    for event in moves:
+        near |= Q(
+            item_id=event.item_id,
+            created_at__range=(
+                event.created_at - MERGE_WINDOW,
+                event.created_at + MERGE_WINDOW,
+            ),
+        )
+    return list(
+        Event.objects.filter(near, action=Action.MOVED).exclude(
+            pk__in=[e.pk for e in events]
+        )
+    )
+
+
 def _cancelled(notifications, others):
     """The events not to tell of the unread ones: completing and reopening
-    which cancel out, and moves between a list's groups back to where the
-    to-do was (``timeline.moved_back()``, decided 2026-11-26)"""
+    which cancel out, and moves back to where the to-do was
+    (``timeline.moved_back()``, decided 2026-11-26), also a move into a
+    list and back told to the watchers of each list (``_move_partners()``)"""
     from biwak.activity.timeline import cancelled, moved_back
 
     events = [n.event for n in [*notifications, *others] if n.read_at is None]
-    return cancelled(events) | moved_back(events)
+    return cancelled(events) | moved_back([*events, *_move_partners(events)])
 
 
 def _deliverable(notifications, user, *, others=()):

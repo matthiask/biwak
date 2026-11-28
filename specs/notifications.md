@@ -234,7 +234,13 @@ subscribed to a list with "everything" as their level for it
 - Moves merge like edits (`record()`); a person's moves back to where
   the to-do was aren't mailed or shown in the lantern
   (`timeline.moved_back()` in `mails._cancelled()`, like completing and
-  reopening).
+  reopening). **A move into a list and back within the window tells
+  nobody** (decided 2026-11-28 by the user, verification round 2): the
+  target list's watchers hear the move in, the other list's the move
+  back, so each holds one half; `mails._move_partners()` counts the
+  to-do's moves within `timeline.MERGE_WINDOW` (10 minutes) of the
+  reader's own, told or not, in the lantern and in mails. The
+  subscriptions the move gave stay (decided).
 - The unsubscribe link of a new to-do's mail unsubscribes from the
   to-do, since they're subscribed to it (`unsubscribe_url()`), like a
   post in a followed folder; the list stays subscribed (confirmed by
