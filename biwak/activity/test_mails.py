@@ -241,7 +241,11 @@ class MailsTest(MailsBase):
         """Not mailed while the item is trashed, but kept (decided
         2026-11-28): restoring brings them back unread in the lantern, not
         mailed late"""
-        self.act(lambda: ops.add_comment(self.todo, author=self.ada, content="Hi"))
+        self.act(
+            lambda: ops.add_comment(
+                self.todo, author=self.ada, content="Bring the pegs"
+            )
+        )
         self.act(lambda: ops.trash(self.todo, actor=self.ada))
         self.assertEqual(lantern.unread_count(self.bob), 0)
         self.assertEqual(self.send(timezone.now() + dt.timedelta(minutes=11)), 0)
@@ -255,7 +259,7 @@ class MailsTest(MailsBase):
         self.send(timezone.now() + dt.timedelta(minutes=22))
         (message,) = mail.outbox
         self.assertIn("restored", message.body)
-        self.assertNotIn("Hi", message.body)
+        self.assertNotIn("Bring the pegs", message.body)
 
     def test_invisible_for_now_in_no_digest(self):
         """Hidden from clients before the digest: in no digest, then or
