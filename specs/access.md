@@ -281,8 +281,14 @@ docs, files, check-ins and project links answers 400
 (`api_conventions.refuse_client_switch()`), so the CLI's `--visible`
 and `--clients` say so too; its visibility switch
 (`items/{id}/visibility/`) stays, like "Show to clients…" (`biwak
-items show-to-clients ITEM`, `hide-from-clients`; the command is the
-answer, as `--visible` is when creating: the API asks nothing). Editing a
+items show-to-clients ITEM`, `hide-from-clients`). Showing an internal
+item through it asks first, like the page saying what clients will see
+(decided 2026-11-28 by the user, verification round 3; before, the
+command was the answer, as `--visible` is when creating): without
+`show_to_clients: true` it's a 400 with the page's sentence
+(`show_texts()`, `visibility.affected()`) and `send`, the CLI's
+`--show-to-clients` as the moves'; showing what clients see already
+and hiding don't ask, as on the page. Editing a
 link keeps its switch, as on the page. Copying a list into a project
 without clients makes an internal copy (the page, whose form offers
 the switch before the project is chosen) or is refused (the API),

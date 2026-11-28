@@ -95,9 +95,9 @@ tut, was die Seiten tun: Es hält dieselben Ereignisse fest und sendet
 dieselben Benachrichtigungen. Die Ausgabe der CLI und ihre Hilfe sind
 auf Englisch.
 
-Wo die Seiten zuerst fragen würden (ein Verschieben zeigt Kund:innen
-etwas, ein Verschieben in ein anderes Projekt fügt Leute hinzu oder
-entfernt sie), hält ein Befehl an und sagt, weshalb, und mit welcher
+Wo die Seiten zuerst fragen würden (etwas Kund:innen zeigen, ein
+Verschieben zeigt Kund:innen etwas, ein Verschieben in ein anderes
+Projekt fügt Leute hinzu oder entfernt sie), hält ein Befehl an und sagt, weshalb, und mit welcher
 seiner Optionen es trotzdem weitergeht (`--show-to-clients`,
 `--confirm`). Was er nicht annehmen kann, benennt er mit der Option oder
 dem Argument, aus dem es kam (`--due: Input should be a valid date…`).

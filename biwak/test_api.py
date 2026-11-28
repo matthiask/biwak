@@ -278,7 +278,7 @@ class APITest(TestCase):
             "put",
             f"items/{self.internal.pk}/visibility/",
             headers,
-            {"visible_to_clients": True},
+            {"visible_to_clients": True, "show_to_clients": True},
         )
         self.assertTrue(response.json()["visible_to_clients"])
         self.assertIn(self.secret, Item.objects.visible_to(self.cleo))
@@ -291,6 +291,43 @@ class APITest(TestCase):
         self.assertEqual(response.status_code, 400)
         # Files and check-ins have switches too
         self.assertIn("files and check-ins", response.json()["detail"])
+
+    def test_showing_asks_first(self):
+        """Like the page's "Show to clients…", which says what clients will
+        see; hiding, and showing what clients see already, doesn't ask
+        (decided 2026-11-28 by the user, verification round 3)"""
+        headers = self.api(self.ada)
+        path = f"items/{self.internal.pk}/visibility/"
+        response = self.send("put", path, headers, {"visible_to_clients": True})
+        self.assertEqual(response.status_code, 400)
+        reason = "Makes this list, 1 to-do and 0 comments visible to 1 client."
+        self.assertEqual(
+            response.json(),
+            {
+                "detail": f"{reason} Send “show_to_clients”: true to show it anyway.",
+                "send": [{"field": "show_to_clients", "value": True, "reason": reason}],
+            },
+        )
+        self.internal.refresh_from_db()
+        self.assertFalse(self.internal.is_client_visible)
+        response = self.send(
+            "put", path, headers, {"visible_to_clients": True, "show_to_clients": True}
+        )
+        self.assertTrue(response.json()["visible_to_clients"])
+        # Visible already: nothing to ask
+        response = self.send("put", path, headers, {"visible_to_clients": True})
+        self.assertEqual(response.status_code, 200)
+        # Hiding never asks
+        response = self.send("put", path, headers, {"visible_to_clients": False})
+        self.assertFalse(response.json()["visible_to_clients"])
+        # Clients can't, asked or not
+        response = self.send(
+            "put",
+            f"items/{self.shared.pk}/visibility/",
+            self.api(self.cleo),
+            {"visible_to_clients": True, "show_to_clients": True},
+        )
+        self.assertEqual(response.status_code, 403)
 
     def test_subscription(self):
         headers = self.api(self.ada)
