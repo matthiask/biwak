@@ -93,7 +93,12 @@ The form is `biwak/projects/invitations.py` with `frontend/invite.js`;
   message, the API's 400, the CLI's message) "Dora Example isn't in any
   project, so the invitation mail would name none: add them to a project
   first.", and the pages don't offer "Resend" then
-  (`can_resend_invitation()`).
+  (`can_resend_invitation()`). **Not to an address that bounced**
+  (`mail_undeliverable_at`; decided 2026-11-28 by the user, verification
+  round 3: it said "Sent again." and the mail went to the outbox):
+  refused the same way, "Mail to dora@example.net bounced: no invitation
+  mail was sent.", as activating with the mail says; "Resend" stays
+  offered.
 - **Withdraw only what inviting created** (decided 2026-11-28 by the
   user, verification round 2): `User.created_by_invitation`, set by
   `invite_people()` when it creates the account. People activated with

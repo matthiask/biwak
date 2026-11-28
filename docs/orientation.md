@@ -239,7 +239,8 @@ is, and the form says which row is wrong.
 **Invitations:** until someone signs in for the first time, staff see
 "Invited, not signed in yet" next to them, with who invited them and
 when. "Resend" sends the invitation again, naming the projects they are
-in now (somebody in no project has to be added to one first). "Withdraw…" removes them from all their projects and their open
+in now (somebody in no project has to be added to one first; an address
+that bounced gets none). "Withdraw…" removes them from all their projects and their open
 to-dos and deletes the account if nothing else refers to it (no
 comments, no completed to-dos); if something does, the account stays but is deactivated. People the
 import created and who were activated with the invitation mail show as
