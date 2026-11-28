@@ -1111,7 +1111,7 @@ class Importer(Resolver):
                 return None
             try:
                 known = attachments.upload(
-                    project=text["project"],
+                    project=self._text_project(text),
                     file=ContentFile(data, name=name),
                     uploaded_by=text["author"],
                 )
@@ -1137,10 +1137,11 @@ class Importer(Resolver):
         if item is not None and known.item_id == item.pk:
             self._count(ATTACHMENT, "updated")
             return known
+        project = self._text_project(text)
         if (
             known.item_id is None
             and known.uploaded_by_id == (author.pk if author else None)
-            and known.project_id == text["project"].pk
+            and known.project_id == project.pk
         ):
             # Not linked yet: the text being converted (or the one before
             # it, for the same new item) has it
@@ -1153,7 +1154,7 @@ class Importer(Resolver):
             return found
         self._count(ATTACHMENT, "created")
         return Attachment.objects.create(
-            project=text["project"],
+            project=project,
             item=item,
             key=new_key(),
             file=known.file.name,
@@ -1162,6 +1163,14 @@ class Importer(Resolver):
             content_type=known.content_type,
             uploaded_by=author,
         )
+
+    def _text_project(self, text):
+        """Where the files of a text go: its item's project, which may have
+        been moved alone to another project in Biwak (found 2026-11-28 in
+        the verification's risks: the row went into the old one), else the
+        project given for a new item"""
+        item = text["item"]
+        return item.project if item is not None else text["project"]
 
     def _link(self, item, text, author):
         """Links the files of a text changed in Basecamp: the operations link

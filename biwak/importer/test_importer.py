@@ -2244,6 +2244,24 @@ class SharedAttachmentTest(ImportCase):
             in_message.delete()
         self.assertTrue(in_todo.file.storage.exists(in_todo.file.name))
 
+    def test_an_item_moved_to_another_project(self):
+        """The row in the item's project (found 2026-11-28 in the
+        verification's risks: in the old one)"""
+        self.run_import()
+        zoo = project_ops.create_project(name="Zoo", actor=self.ada)
+        target = ops.create_list(project=zoo, title="Zoo list", creator=self.ada)
+        food = self.item("Buy giraffe food")
+        ops.move_todos_to([food], todolist=target, actor=self.ada)
+        logo = support.file_entry(7001, "menu.png")
+        self.client_.data["/todolists/301/todos.json"][0] |= {
+            "updated_at": "2026-03-01T08:00:00.000Z",
+            "description": f"<div>Same file.{support.image(logo)}</div>",
+            "description_attachments": [logo],
+        }
+        self.run_import()
+        _food, (row,) = self.rows("Buy giraffe food")
+        self.assertEqual(row.project, zoo)
+
 
 class CachedCommentsTest(ImportCase):
     """A recording's listing may be fresher than its comments' cached answer
