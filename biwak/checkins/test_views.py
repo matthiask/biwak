@@ -10,7 +10,7 @@ from biwak.accounts.models import APIToken
 from biwak.activity.models import Event
 from biwak.checkins import operations as ops
 from biwak.checkins.models import Mode, Occurrence, Question, QuestionMail
-from biwak.checkins.support import CheckinTestCase
+from biwak.checkins.support import CheckinTestCase, on_the_checkins_day
 from biwak.items import operations as item_ops
 from biwak.items.models import Item
 from biwak.organizations import activation
@@ -430,6 +430,7 @@ class PagesTest(ViewsTestCase):
         self.assertEqual(Event.objects.count(), count)
 
 
+@on_the_checkins_day
 class FormsTest(ViewsTestCase):
     def data(self, **kwargs):
         return {

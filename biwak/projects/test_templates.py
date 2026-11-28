@@ -10,7 +10,7 @@ from django.test import TestCase
 from biwak.activity import feed, notify
 from biwak.activity.models import Action, Event, Mention, Notification, Subscription
 from biwak.checkins import operations as checkin_ops
-from biwak.checkins.support import MONDAY_9
+from biwak.checkins.support import MONDAY_9, on_the_checkins_day
 from biwak.files import attachments, operations as file_ops
 from biwak.files.models import Attachment
 from biwak.items import due, operations as ops
@@ -340,6 +340,7 @@ class FromTemplateTest(Fixture, TestCase):
         self.assertEqual(events[0].template_name, "")
 
 
+@on_the_checkins_day
 class QuestionsFromTemplateTest(Fixture, TestCase):
     """Check-in questions are copied with their schedules and the people
     asked (decided 2026-11-22)"""

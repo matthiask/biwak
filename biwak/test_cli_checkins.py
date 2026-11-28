@@ -8,7 +8,7 @@ from pathlib import Path
 from biwak import test_cli
 from biwak.checkins import operations as ops
 from biwak.checkins.models import Mode, Occurrence, Question, QuestionMail
-from biwak.checkins.support import at
+from biwak.checkins.support import at, on_the_checkins_day
 from biwak.files.models import Attachment
 from biwak.items import operations as item_ops
 from biwak.items.models import Item
@@ -17,6 +17,7 @@ from biwak.projects.models import Membership
 from biwak.test_utils import person
 
 
+@on_the_checkins_day
 class CheckinCLITest(test_cli.CLITest):
     def setUp(self):
         super().setUp()

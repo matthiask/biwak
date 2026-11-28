@@ -8,7 +8,7 @@ from biwak.accounts.models import APIToken
 from biwak.activity.models import Mention
 from biwak.checkins import operations as ops
 from biwak.checkins.models import Mode, Occurrence, Question, QuestionMail
-from biwak.checkins.support import CheckinTestCase
+from biwak.checkins.support import CheckinTestCase, on_the_checkins_day
 from biwak.items import operations as item_ops
 from biwak.items.models import Item
 from biwak.organizations import activation
@@ -48,6 +48,7 @@ class APITestCase(CheckinTestCase):
         return self.send("patch", user, path, data)
 
 
+@on_the_checkins_day
 class QuestionsAPITest(APITestCase):
     def test_list(self):
         data = self.get(self.ada, f"projects/{self.project.pk}/checkins/").json()
