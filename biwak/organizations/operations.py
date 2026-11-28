@@ -314,7 +314,7 @@ def _move_newcomers(org, domains, move, *, actor):
             raise ValidationError(
                 _(
                     "%(name)s can't move along: only people without an"
-                    " organization with an address at a new domain do."
+                    " organization with an address at one of its domains do."
                 )
                 % {"name": user}
             )
@@ -371,11 +371,11 @@ def _check_domains(actor, org, domains):
 @transaction.atomic
 def update_organization(org, *, actor, name=None, domains=None, move=()):
     """Renames (once, for everybody) and replaces the domains, what's given;
-    ``move`` are people without an organization at its new domains who
-    move into it (``newcomers()``)"""
+    ``move`` are people without an organization at its domains who move
+    into it (``newcomers()``; at any of them, also those it had: decided
+    2026-11-28 by the user)"""
     _check_manage(actor)
     fields = []
-    before = list(org.domains)
     if name is not None and normalize_name(name) != org.name:
         org.name = clean_name(name, instance=org)
         fields.append("name")
@@ -394,7 +394,7 @@ def update_organization(org, *, actor, name=None, domains=None, move=()):
         sso.enforce_required_now_and_after_commit(
             org.people.values_list("pk", flat=True)
         )
-    _move_newcomers(org, [d for d in org.domains if d not in before], move, actor=actor)
+    _move_newcomers(org, org.domains, move, actor=actor)
     return org
 
 

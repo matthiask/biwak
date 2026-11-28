@@ -74,10 +74,11 @@ def organization_detail(request, pk):
 
 
 class OrganizationForm(Form):
-    """Its name and domains. New domains matching the addresses of people
-    without an organization ask once before saving whether they move along
-    (decided 2026-11-23): ``asking`` after ``is_valid()``, ``question()``
-    is the form asking, with them all ticked (``offered``, ``move``)."""
+    """Its name and domains. Domains matching the addresses of people
+    without an organization ask before saving whether they move along
+    (decided 2026-11-23 for new domains, 2026-11-28 for all of them):
+    ``asking`` after ``is_valid()``, ``question()`` is the form asking,
+    with them all ticked (``offered``, ``move``)."""
 
     name = forms.CharField(label=gettext_lazy("Name"), max_length=200)
     domains = forms.CharField(
@@ -134,12 +135,10 @@ class OrganizationForm(Form):
         return {int(pk) for pk in str(value or "").split() if pk.isdigit()}
 
     def _new_domains(self, domains):
-        before = self.instance.domains if self.instance is not None else []
-        return [
-            domain
-            for domain in dict.fromkeys(domains)
-            if domain and domain not in before
-        ]
+        """All of them: also domains it had (decided 2026-11-28 by the user,
+        verification round 2: people imported or left before a domain was
+        set stayed without an organization, nothing asked again)"""
+        return [domain for domain in dict.fromkeys(domains) if domain]
 
     def _ask(self, newcomers):
         name = normalize_name(
