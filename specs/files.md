@@ -316,7 +316,12 @@ the content in a card (`card`, `card-body`, like the to-do's page, its
   whose typing it holds is one of its `coauthors`. "Save as a version"
   always starts one (decided 2026-11-20), and that version is kept
   (`DocVersion.kept`): the next save starts another one
-  (verification round 2, 2026-11-28: it replaced the one asked for). Unchanged saves do
+  (verification round 2, 2026-11-28: it replaced the one asked for).
+  Its `edited` events go only to who changed something (decided
+  2026-11-28 by the user, verification round 2: the saver got one, and
+  was a co-author, for others' typing merged): with others' typing
+  pending they're its authors and get the events, with nothing pending
+  the version is the saver's and records no event. Unchanged saves do
   nothing. Restoring saves the old title and content as a new version.
   A whole-text save is refused when somebody else typed since the text
   was read (`base_version`, 409 in the API), also within the same

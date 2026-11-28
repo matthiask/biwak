@@ -246,8 +246,12 @@ def _save(item, doc, *, actor=None, new_version=False, name_authors=False):
 def _store(item, doc, merged, *, actor, new_version):
     """``_save()`` once the audit log's name is set"""
     content, authors, typed, typists = merged
-    if actor is not None and actor not in authors:
-        authors.append(actor)
+    # Events go to who changed something; who only saved (others' typing
+    # as a version, found 2026-11-28, verification round 2) gets none, and
+    # is the version's author only when nobody typed
+    editors = list(authors)
+    if actor is not None and not authors:
+        authors = [actor]
     published = False
     if item.is_draft:
         if ops.is_blank(content):
@@ -293,7 +297,7 @@ def _store(item, doc, merged, *, actor, new_version):
                 item=item,
                 quiet=True,
             )
-            for author in authors
+            for author in editors
         ]
     else:
         # What changed, for the timeline (specs/timeline.md): nothing for
@@ -310,25 +314,26 @@ def _store(item, doc, merged, *, actor, new_version):
                 item=item,
                 fields=fields,
             )
-            for author in authors
+            for author in editors
         ]
-    # Mentions to who typed them, the rest (a title, an API edit) to the
-    # first author
-    by_author = dict(zip(authors, events, strict=True))
-    mentions.update(
-        item,
-        f"{item.title}\n\n{content}",
-        actor=authors[0],
-        event=events[0],
-        previous=previous,
-        credit={pk: (author, by_author[author]) for pk, author in typed.items()},
-    )
+    if events:
+        # Mentions to who typed them, the rest (a title, an API edit) to
+        # the first author
+        by_author = dict(zip(editors, events, strict=True))
+        mentions.update(
+            item,
+            f"{item.title}\n\n{content}",
+            actor=editors[0],
+            event=events[0],
+            previous=previous,
+            credit={pk: (author, by_author[author]) for pk, author in typed.items()},
+        )
     _save_version(
         doc, title=item.title, content=content, authors=authors, force=new_version
     )
     if changed:
-        # Whoever typed or saved it edited the doc (specs/lantern.md)
-        for author in authors:
+        # Whoever typed it edited the doc (specs/lantern.md)
+        for author in editors:
             read_by_acting(author, item)
     return True
 

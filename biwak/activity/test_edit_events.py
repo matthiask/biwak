@@ -144,9 +144,10 @@ class ItemEditEventsTest(TestCase):
         update_doc(item, actor=self.ada, content="# Plan\n\nTents")
         self.assertEqual(self.data()["fields"], ["title", "content"])
         Event.objects.filter(action=Action.EDITED).delete()
-        # "Save as a version" changes nothing
+        # "Save as a version" changes nothing: no event (found 2026-11-28,
+        # verification round 2: only who changed something gets one)
         save_version(item, actor=self.ada)
-        self.assertEqual(self.data()["fields"], [])
+        self.assertFalse(Event.objects.filter(action=Action.EDITED).exists())
 
     def test_files(self):
         from django.core.files.base import ContentFile
