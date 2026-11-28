@@ -193,6 +193,25 @@ def attempt(row, *, now):
     return SENT
 
 
+def give_up_to(address, reason, *, now=None):
+    """Gives up the waiting mails to ``address`` alone, quietly, ``reason``
+    before the last error (a withdrawn invitation's account deleted: the
+    retry wouldn't find a person to check, found 2026-11-28,
+    verification); returns how many"""
+    now = now or timezone.now()
+    rows = (
+        OutgoingMail.objects
+        .pending()
+        .select_for_update()
+        .filter(recipients__len=1, recipients__0__iexact=address)
+    )
+    count = 0
+    for row in rows:
+        _give_up(row, now, " ".join(p for p in [reason, row.last_error] if p))
+        count += 1
+    return count
+
+
 def _give_up(row, now, error):
     row.given_up_at = now
     row.next_attempt_at = None

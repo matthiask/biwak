@@ -565,6 +565,32 @@ class InvitationsVisibleTest(TestCase):
             Event.objects.filter(action=Action.ADDED, data__user=self.dora.pk).exists()
         )
 
+    def test_withdrawing_gives_up_the_waiting_invitation(self):
+        """The account deleted, the invitation waiting for a retry isn't
+        sent (found 2026-11-28, verification)"""
+        from biwak.outbox import sending as outbox
+        from biwak.outbox.models import OutgoingMail
+        from biwak.outbox.test_sending import failing
+
+        with (
+            failing(),
+            self.assertLogs("biwak.outbox.sending", "WARNING"),
+            self.captureOnCommitCallbacks(execute=True),
+        ):
+            fred, _created = project_ops.invite(
+                self.website, email="fred@example.net", actor=self.ada
+            )
+        withdrawn = project_ops.withdraw_invitation(fred, actor=self.ada)
+        self.assertTrue(withdrawn.deleted)
+        mail.outbox.clear()
+        outbox.retry(now=dt.datetime.now(dt.UTC) + dt.timedelta(minutes=2))
+        self.assertEqual(mail.outbox, [])
+        row = OutgoingMail.objects.get(recipients=["fred@example.net"])
+        self.assertIsNotNone(row.given_up_at)
+        self.assertEqual(
+            row.last_error, "Not sent: the invitation was withdrawn. OSError: down"
+        )
+
     def test_a_team_doesnt_keep_the_account(self):
         """Teams aren't among what keeps it (specs/activation.md; found
         2026-11-28, verification round 2)"""
