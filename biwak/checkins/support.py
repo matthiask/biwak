@@ -3,6 +3,7 @@
 import datetime as dt
 from zoneinfo import ZoneInfo
 
+import time_machine
 from django.core import mail
 from django.test import TestCase, override_settings
 
@@ -21,6 +22,14 @@ MONDAY_9 = {
 def at(text, tz=ZURICH):
     """A moment from local wall clock time"""
     return dt.datetime.fromisoformat(text).replace(tzinfo=tz)
+
+
+def on_the_checkins_day(cls):
+    """Pins a test class to Friday 19 March 2027, 12:00 in Zurich, the day
+    ``CheckinTestCase``'s question is created: questions with fixed first
+    dates made through the pages, the API, the CLI or without ``now`` stay
+    within the year ``check_starts_on()`` allows, whenever the tests run"""
+    return time_machine.travel(at("2027-03-19 12:00"))(cls)
 
 
 def local(moment, tz=ZURICH):

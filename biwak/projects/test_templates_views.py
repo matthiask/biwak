@@ -6,7 +6,7 @@ from django.urls import reverse
 
 from biwak.activity.models import Action, Event
 from biwak.checkins import operations as checkin_ops
-from biwak.checkins.support import MONDAY_9
+from biwak.checkins.support import MONDAY_9, on_the_checkins_day
 from biwak.items import operations as ops
 from biwak.items.models import Item, Kind
 from biwak.palette.test_actions import palette_data
@@ -25,6 +25,7 @@ class Base(Fixture):
         Membership.objects.create(project=self.template, user=self.pia)
 
 
+@on_the_checkins_day
 class TemplatesPageTest(Base, TestCase):
     def test_staff(self):
         self.client.force_login(self.bob)

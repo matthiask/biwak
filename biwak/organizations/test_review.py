@@ -11,7 +11,7 @@ from biwak.activity.models import Action, Event, Subscription
 from biwak.activity.operations import importing, subscribe
 from biwak.audit.models import LoggedAction
 from biwak.checkins import operations as checkin_ops
-from biwak.checkins.support import MONDAY_9
+from biwak.checkins.support import MONDAY_9, on_the_checkins_day
 from biwak.items import operations as ops
 from biwak.organizations import operations as org_ops
 from biwak.projects.models import Membership
@@ -49,6 +49,7 @@ class ReviewTestCase(TestCase):
         )
 
 
+@on_the_checkins_day
 class CheckinFormTest(ReviewTestCase):
     def data(self, people):
         return {
@@ -83,6 +84,7 @@ class CheckinFormTest(ReviewTestCase):
             checkin_ops.set_people(item, [self.ada, self.paul], actor=self.pia)
 
 
+@on_the_checkins_day
 class CheckinAPITest(ReviewTestCase):
     def call(self, user, data):
         _token, secret = APIToken.create_for(user=user, title="T", access="write")

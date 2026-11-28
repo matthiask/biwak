@@ -8,6 +8,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from biwak.accounts.models import APIToken
+from biwak.checkins.support import on_the_checkins_day
 from biwak.items.models import Item
 from biwak.items.visibility import clients_of
 from biwak.projects.models import Membership
@@ -100,6 +101,7 @@ class ClientSwitchTest(TestCase):
         self.assertContains(response, "Show to clients")
 
 
+@on_the_checkins_day
 class ClientSwitchAPITest(TestCase):
     """The API refuses what the pages don't offer (decided 2026-11-28,
     verification round 1); its visibility switch stays, like "Show to

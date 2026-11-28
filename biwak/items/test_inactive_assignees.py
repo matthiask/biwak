@@ -6,7 +6,7 @@ from django.urls import reverse
 
 from biwak.activity.models import Subscription
 from biwak.checkins import operations as checkin_ops
-from biwak.checkins.support import MONDAY_9
+from biwak.checkins.support import MONDAY_9, on_the_checkins_day
 from biwak.items import operations as ops
 from biwak.items.models import Item, Kind
 from biwak.organizations import activation
@@ -178,6 +178,7 @@ class InactiveAssigneesTest(TestCase):
         self.assertFalse(Subscription.objects.filter(item=copy, user=self.gil).exists())
 
 
+@on_the_checkins_day
 class InactiveInTemplatesTest(TestCase):
     """A template's assignees and people asked who were deactivated stay on
     the new project's to-dos and questions, unsubscribed (decided 2026-11-28)"""
