@@ -60,12 +60,14 @@ def messages(ctx, project, limit, order, as_json):
     if ctx.invoked_subcommand is not None:
         return None
     need(project, "--project")
-    params = {"page_size": limit} | ({"order": order} if order else {})
-    data = request("GET", f"projects/{project}/messages/", params=params)
+    params = {"order": order} if order else {}
+    # Page by page up to --limit (decided 2026-11-28 by the user,
+    # verification round 2: one page, --json printed the page object)
+    data = paginate(f"projects/{project}/messages/", params, limit=limit)
     if as_json:
         return echo_json(data)
     t = table("ID", "", "Category", "Message", "By", "Date", "Comments", "")
-    for message in data["results"]:
+    for message in data:
         category = message["category"]
         t.add_row(
             str(message["id"]),

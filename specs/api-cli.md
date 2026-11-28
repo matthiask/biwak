@@ -85,7 +85,9 @@ A Python package in `cli/` (`biwak_cli`), the command is `biwak`:
   marking what clients can see.
 - Lists with cursor pagination are read page by page (`paginate()` in
   `cli/biwak_cli/core.py`): complete, or up to `--limit` where a command
-  has one.
+  has one; `--json` prints the list. `biwak messages --project` too
+  (decided 2026-11-28 by the user, verification round 2: it read one
+  page and printed the page object; the from-mail skill reads it so).
 - The server checks the CLI's version (`biwak/cli_version.py`, header
   `X-Biwak-CLI`) and refuses CLIs older than `MINIMUM`; bump
   `cli/pyproject.toml` with new commands.

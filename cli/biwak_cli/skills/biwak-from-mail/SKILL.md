@@ -50,7 +50,10 @@ The project, by name, and what's in it:
     biwak search <words> --json
     biwak lists --project <project> --json
     biwak members --project <project> --json
-    biwak messages --project <project> --order newest --json
+    biwak messages --project <project> --order newest --limit 50 --json
+
+`biwak messages` gives a list of the newest messages, up to `--limit`
+(25 without it).
 
 `biwak search` finds earlier to-dos and messages about the same thing
 (the sender's name, the subject's words): if one exists, propose a

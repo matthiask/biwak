@@ -49,9 +49,7 @@ class FilesCLITest(test_cli.CLITest):
         data = json.loads(
             self.biwak("messages", "--project", self.project.pk, "--json").stdout
         )
-        self.assertEqual(
-            [m["title"] for m in data["results"]], ["Kick-off", "Internal"]
-        )
+        self.assertEqual([m["title"] for m in data], ["Kick-off", "Internal"])
         output = self.biwak("messages", "show", shared.pk, "--comments").output
         self.assertIn("We start **Monday**", output)
         self.assertIn("(pinned)", output)
@@ -77,7 +75,22 @@ class FilesCLITest(test_cli.CLITest):
                 args = ["messages", "--project", self.project.pk, "--json"]
                 args += ["--order", order] if order else []
                 data = json.loads(self.cli_as(user, *args))
-                self.assertEqual([m["title"] for m in data["results"]], expected)
+                self.assertEqual([m["title"] for m in data], expected)
+
+    def test_messages_page_by_page_up_to_the_limit(self):
+        """Read page by page up to ``--limit``, a plain list with ``--json``
+        like every other list (decided 2026-11-28 by the user, verification
+        round 2: one page only, the page object)"""
+        for n in range(5):
+            ops.create_message(project=self.project, title=f"M{n}", creator=self.ada)
+        args = ["messages", "--project", self.project.pk, "--order", "newest"]
+        with patch.object(biwak_cli.core, "MAX_PAGE_SIZE", 2):
+            data = json.loads(self.biwak(*args, "--limit", 3, "--json").stdout)
+            self.assertEqual([m["title"] for m in data], ["M4", "M3", "M2"])
+            output = self.biwak(*args, "--limit", 4).output
+        for title in ["M4", "M3", "M2", "M1"]:
+            self.assertIn(title, output)
+        self.assertNotIn("M0", output)
 
     def test_post(self):
         result = self.biwak(
