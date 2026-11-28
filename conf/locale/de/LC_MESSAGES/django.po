@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Biwak\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-28 14:09+0100\n"
+"POT-Creation-Date: 2026-11-28 14:14+0100\n"
 "PO-Revision-Date: 2026-11-22 14:00+0100\n"
 "Last-Translator: Biwak\n"
 "Language-Team: German\n"
@@ -2973,6 +2973,10 @@ msgid "revoked at"
 msgstr "widerrufen am"
 
 #: biwak/inbound/models.py
+msgid "internal when sent"
+msgstr "beim Versand intern"
+
+#: biwak/inbound/models.py
 msgid "error sent at"
 msgstr "Fehler gesendet am"
 
@@ -3029,6 +3033,10 @@ msgid "no access"
 msgstr "kein Zugriff"
 
 #: biwak/inbound/models.py
+msgid "shown to clients since"
+msgstr "seither Kund:innen gezeigt"
+
+#: biwak/inbound/models.py
 msgid "provider"
 msgstr "Anbieter"
 
@@ -3075,6 +3083,10 @@ msgstr "Die Antwortadresse ist nicht mehr gültig. Antworte auf eine neuere Bena
 #: biwak/inbound/receive.py
 msgid "You can't see or answer what you replied to any more."
 msgstr "Du kannst das, worauf du geantwortet hast, nicht mehr sehen oder beantworten."
+
+#: biwak/inbound/receive.py
+msgid "Clients see this now: reply in the app."
+msgstr "Kund:innen sehen das jetzt: Antworte in der App."
 
 #: biwak/inbound/receive.py
 msgid "Your reply couldn't be posted"

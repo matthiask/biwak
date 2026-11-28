@@ -8,8 +8,8 @@ from biwak.activity import mentions
 from biwak.activity.mails import send_mails
 from biwak.activity.models import Mention, Notification
 from biwak.files.models import Attachment
-from biwak.inbound import receive as receive_module
-from biwak.inbound.models import InboundMessage, InboundStatus
+from biwak.inbound import receive as receive_module, tokens
+from biwak.inbound.models import InboundMessage, InboundStatus, ReplyToken
 from biwak.inbound.support import ReplyTestCase
 from biwak.inbound.support_mails import ReceiveMixin, sample
 from biwak.items import operations as ops
@@ -386,6 +386,52 @@ class VisibilityTest(ReceiveMixin, ReplyTestCase):
         token = self.token(self.ada, self.shared)
         self.assert_no_access(token, "gmail_en.eml")
         self.assertFalse(Comment.objects.exists())
+
+
+class ShownSinceTest(ReceiveMixin, ReplyTestCase):
+    """A reply through a mail sent while the item was internal is refused
+    once clients see it (decided 2026-11-28 by the user, verification
+    round 2): the mail quoted what was internal then"""
+
+    def setUp(self):
+        super().setUp()
+        self.internal = ops.create_list(
+            project=self.project, title="Internal", creator=self.bea
+        )
+        self.secret = ops.create_todo(
+            todolist=self.internal, title="Raise the rate", creator=self.bea
+        )
+
+    def token(self, user=None, item=None, **kwargs):
+        tokens.reply_to(user or self.ada, item or self.secret)
+        return ReplyToken.objects.latest("pk")
+
+    def test_refused_once_clients_see_it(self):
+        token = self.token()
+        self.assertTrue(token.internal)
+        ops.set_visibility(self.internal, visible=True, actor=self.bea)
+        message = self.receive(sample("gmail_en.eml", token))
+        self.assertEqual(message.status, InboundStatus.SHOWN)
+        self.assertFalse(Comment.objects.exists())
+        [answer] = mail.outbox
+        self.assertEqual(answer.to, [self.ada.email])
+        self.assertIn("Clients see this now", answer.body)
+        self.assertIn("reply in the app", answer.body)
+        self.assertNotIn("Raise the rate", answer.body)
+
+    def test_moved_into_a_visible_list(self):
+        token = self.token()
+        ops.move_todos([self.secret], todolist=self.shared, actor=self.bea)
+        message = self.receive(sample("gmail_en.eml", token))
+        self.assertEqual(message.status, InboundStatus.SHOWN)
+
+    def test_posted_while_internal_and_when_sent_visible(self):
+        message = self.receive(sample("gmail_en.eml", self.token()))
+        self.assertEqual(message.status, InboundStatus.POSTED)
+        token = self.token(item=self.todo)
+        self.assertFalse(token.internal)
+        message = self.receive(sample("gmail_en.eml", token))
+        self.assertEqual(message.status, InboundStatus.POSTED)
 
 
 class TokenTest(ReceiveMixin, ReplyTestCase):

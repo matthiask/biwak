@@ -520,13 +520,20 @@ the webhook `/inbound/resend/`, `./manage.py receive_mail`.
   empty envelope sender, `X-Autoreply`, `X-Autorespond`,
   `multipart/report`), never answered; unknown tokens dropped; more than
   20 mails per token and hour dropped; then sender, authentication,
-  token valid, access. Only these four get a short answer, at most once
+  token valid, access, shown since (below). Only these five get a short answer, at most once
   per token (`error_sent_at`): to `From` only when the receiving server
   confirmed it, else to the token's person; nothing about the item,
   `Auto-Submitted: auto-replied`, no `Reply-To`.
 - **Access** means now: active, the item in `visible_to()` (not
   trashed), commentable; for check-ins `can_answer()`. A reply to a
-  visible item is visible. Replying to a question already answered
+  visible item is visible. **Sent internal, visible now:** refused
+  (decided 2026-11-28 by the user, verification round 2: the mail and
+  the reply quoting it showed what was internal then).
+  `ReplyToken.internal` stores whether the item was internal when the
+  mail was sent (tokens from before the migration
+  `inbound/0003_reply_token_internal` are False, behaving as they did);
+  once clients see the item, a reply is `InboundStatus.SHOWN`, answered
+  like the others: "Clients see this now: reply in the app." Replying to a question already answered
   changes the answer.
 - **Posting** goes through `add_comment()` (or the answer), mentions
   resolved as above.
