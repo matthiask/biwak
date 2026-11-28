@@ -220,8 +220,13 @@ def back(request, user):
 @require_POST
 def invitation_resend(request, pk):
     user = invitation_for(request, pk)
-    project_ops.resend_invitation(user, actor=request.user)
-    messages.success(request, _("Sent again."))
+    try:
+        project_ops.resend_invitation(user, actor=request.user)
+    except project_ops.InvitationError as exc:
+        # In no project (decided 2026-11-28)
+        messages.error(request, str(exc))
+    else:
+        messages.success(request, _("Sent again."))
     return redirect(back(request, user))
 
 

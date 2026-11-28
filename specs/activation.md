@@ -86,7 +86,14 @@ The form is `biwak/projects/invitations.py` with `frontend/invite.js`;
   on the pages, the API and the CLI.
 - **Resend** sends the mail again from the person resending, naming the
   projects they're in now (not archived); "Sent again."; no limit
-  (decided 2026-11-21); `invited_by` and `invited_at` stay.
+  (decided 2026-11-21); `invited_by` and `invited_at` stay. **Not to
+  somebody in no project** (none that isn't archived; decided 2026-11-28
+  by the user, verification round 2), like activating with the mail:
+  `resend_invitation()` refuses (`InvitationError`: the page's error
+  message, the API's 400, the CLI's message) "Dora Example isn't in any
+  project, so the invitation mail would name none: add them to a project
+  first.", and the pages don't offer "Resend" then
+  (`can_resend_invitation()`).
 - **Withdraw only what inviting created** (decided 2026-11-28 by the
   user, verification round 2): `User.created_by_invitation`, set by
   `invite_people()` when it creates the account. People activated with

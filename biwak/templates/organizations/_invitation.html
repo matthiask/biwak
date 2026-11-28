@@ -20,11 +20,13 @@
       {% endif %}
     </span>
     {% if person.manage_invitation %}
-      <form method="post" action="{% url 'invitation_resend' person.pk %}">
-        {% csrf_token %}
-        <input type="hidden" name="next" value="{{ next }}">
-        <button type="submit" class="btn btn-sm btn-quiet">{% translate "Resend" %}</button>
-      </form>
+      {% if person.resend_invitation %}
+        <form method="post" action="{% url 'invitation_resend' person.pk %}">
+          {% csrf_token %}
+          <input type="hidden" name="next" value="{{ next }}">
+          <button type="submit" class="btn btn-sm btn-quiet">{% translate "Resend" %}</button>
+        </form>
+      {% endif %}
       {% if person.withdraw_invitation %}
         <a
           class="btn btn-sm btn-quiet"

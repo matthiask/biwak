@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Biwak\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-28 14:27+0100\n"
+"POT-Creation-Date: 2026-11-28 14:29+0100\n"
 "PO-Revision-Date: 2026-11-22 14:00+0100\n"
 "Last-Translator: Biwak\n"
 "Language-Team: German\n"
@@ -5253,6 +5253,11 @@ msgstr "Nur Admins fügen Personen der eigenen Organisation oder einer externen 
 #: biwak/projects/operations.py
 msgid "This address is in another row too."
 msgstr "Diese Adresse steht auch in einer anderen Zeile."
+
+#: biwak/projects/operations.py
+#, python-format
+msgid "%(name)s isn't in any project, so the invitation mail would name none: add them to a project first."
+msgstr "%(name)s ist in keinem Projekt, die Einladungsmail würde also keines nennen: Füge die Person zuerst einem Projekt hinzu."
 
 #: biwak/projects/operations.py
 #, python-format

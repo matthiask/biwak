@@ -329,16 +329,34 @@ def can_withdraw_invitation(actor, user):
     return user.created_by_invitation and can_manage_invitation(actor, user)
 
 
+def can_resend_invitation(actor, user):
+    """``can_manage_invitation()`` for somebody in a project (not archived):
+    the mail would name none (decided 2026-11-28 by the user, verification
+    round 2)"""
+    return can_manage_invitation(actor, user) and invitation_projects(user).exists()
+
+
 def resend_invitation(user, *, actor):
     """The invitation mail again, naming the projects the person is in now
-    (no limit in code, decided 2026-11-21); after the commit"""
+    (no limit in code, decided 2026-11-21); after the commit.
+    ``InvitationError`` for somebody in no project that isn't archived,
+    like activating with the mail (decided 2026-11-28)."""
     if not can_manage_invitation(actor, user):
         raise PermissionError(
             "Only staff resend invitations of clients not signed in, admins"
             " everybody's."
         )
+    projects = list(invitation_projects(user))
+    if not projects:
+        raise InvitationError(
+            _(
+                "%(name)s isn't in any project, so the invitation mail would"
+                " name none: add them to a project first."
+            )
+            % {"name": user.display_name}
+        )
     # Through the outbox: sent once this commits
-    send_invitation(list(invitation_projects(user)), user, actor=actor)
+    send_invitation(projects, user, actor=actor)
 
 
 def _referred_to(user, *, leaving=()):

@@ -1059,3 +1059,50 @@ class WithdrawOnlyWhatInvitingCreatedTest(TestCase):
             ),
             {"dora@example.net", "fred@example.net"},
         )
+
+
+class ResendNowhereTest(TestCase):
+    """Resending an invitation to somebody in no project (none that isn't
+    archived) is refused, like activating with the mail (decided 2026-11-28
+    by the user, verification round 2)"""
+
+    def setUp(self):
+        self.ada = person("Ada")
+        self.website = project("Website", members=[self.ada])
+        with self.captureOnCommitCallbacks(execute=True):
+            self.dora, _created = project_ops.invite(
+                self.website, email="dora@example.net", actor=self.ada
+            )
+        Membership.objects.filter(user=self.dora).delete()
+        mail.outbox = []
+
+    def test_the_operation(self):
+        with self.assertRaises(project_ops.InvitationError) as cm:
+            project_ops.resend_invitation(self.dora, actor=self.ada)
+        self.assertIn("isn't in any project", str(cm.exception))
+        # An archived project counts as none
+        archived = project("Old", members=[self.dora])
+        archived.archived_at = dt.datetime(2026, 1, 1, tzinfo=dt.UTC)
+        archived.save()
+        with self.assertRaises(project_ops.InvitationError):
+            project_ops.resend_invitation(self.dora, actor=self.ada)
+
+    def test_the_page_hides_resend_and_refuses(self):
+        self.client.force_login(self.ada)
+        url = reverse("invitation_resend", args=[self.dora.pk])
+        for page in [reverse("person", args=[self.dora.pk]), "/people/?invited=1"]:
+            response = self.client.get(page)
+            self.assertContains(response, "Invited, not signed in yet")
+            self.assertNotContains(response, url)
+        with self.captureOnCommitCallbacks(execute=True):
+            response = self.client.post(url, follow=True)
+        self.assertContains(response, "isn&#x27;t in any project")
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_api(self):
+        self.client.force_login(self.ada)
+        with self.captureOnCommitCallbacks(execute=True):
+            response = self.client.post(f"/api/v1/invitations/{self.dora.pk}/resend/")
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("isn't in any project", response.json()["detail"])
+        self.assertEqual(len(mail.outbox), 0)

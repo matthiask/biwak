@@ -134,10 +134,16 @@ def decorate(user, viewer):
 
 def invitation_actions(user, viewer):
     """Withdraw… for accounts inviting created, Deactivate… instead for
-    people activated with the mail (decided 2026-11-28 by the user,
-    verification round 2): ``withdraw_invitation`` and
-    ``deactivate_invitation`` for ``organizations/_invitation.html``"""
+    people activated with the mail, Resend only for somebody in a project
+    (decided 2026-11-28 by the user, verification round 2):
+    ``withdraw_invitation``, ``deactivate_invitation`` and
+    ``resend_invitation`` for ``organizations/_invitation.html``, after
+    ``show_invitation``"""
     user.withdraw_invitation = project_ops.can_withdraw_invitation(viewer, user)
+    # Not for somebody in no project (decided 2026-11-28)
+    user.resend_invitation = user.show_invitation and project_ops.can_resend_invitation(
+        viewer, user
+    )
     user.deactivate_invitation = (
         project_ops.can_manage_invitation(viewer, user)
         and not user.withdraw_invitation

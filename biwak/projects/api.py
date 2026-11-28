@@ -622,7 +622,11 @@ def invitation_resend(request, person_id: int):
     """Sends the invitation mail again, naming the projects the person is
     in now"""
     user = invitation_for(request, person_id)
-    project_ops.resend_invitation(user, actor=request.user)
+    try:
+        project_ops.resend_invitation(user, actor=request.user)
+    except project_ops.InvitationError as exc:
+        # In no project (decided 2026-11-28)
+        raise HttpError(400, str(exc)) from exc
     return invitation_out(user, request.user)
 
 

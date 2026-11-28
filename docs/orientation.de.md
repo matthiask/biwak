@@ -272,7 +272,8 @@ niemand eingeladen, und das Formular sagt, welche Zeile falsch ist.
 **Einladungen:** Bis sich jemand zum ersten Mal anmeldet, sehen
 Mitarbeitende „Eingeladen, noch nicht angemeldet“ daneben, mit wer
 eingeladen hat und wann. „Erneut senden“ schickt die Einladung nochmals
-und nennt die Projekte, in denen die Person jetzt ist. „Zurückziehen…“
+und nennt die Projekte, in denen die Person jetzt ist (wer in keinem
+Projekt ist, muss zuerst einem hinzugefügt werden). „Zurückziehen…“
 entfernt sie aus allen ihren Projekten und von deren offenen To-dos und
 löscht das Konto, wenn nichts anderes darauf verweist (keine Kommentare,
 keine erledigten To-dos);
