@@ -181,6 +181,11 @@ class User(AbstractBaseUser):
     created_by_invitation = models.BooleanField(
         _("created by an invitation"), default=False
     )
+    # When staff were made a client (``org_ops.made_client()``): of what
+    # they created before, they change only what clients create
+    # (``items.operations.can_change()``, decided 2026-11-28 by the user,
+    # verification round 2); empty for clients from the start
+    client_since = models.DateTimeField(_("client since"), null=True, blank=True)
     # The day the person left (specs/activation.md, "People who left"): set
     # by deactivating and by the importer for people Basecamp no longer has,
     # cleared by activating. Inactive people without it wait to be activated.

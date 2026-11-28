@@ -14,6 +14,7 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.db.models import Q
 from django.db.models.functions import Lower
+from django.utils import timezone
 from django.utils.text import get_text_list
 from django.utils.translation import (
     gettext as _,
@@ -59,6 +60,10 @@ def made_client(user, *, actor):
     from biwak.items.models import Item, Kind
     from biwak.teams.models import TeamMember
 
+    # What they created as staff stays out of what they change
+    # (``items.operations.can_change()``, decided 2026-11-28)
+    user.client_since = timezone.now()
+    user.save(update_fields=["client_since"])
     seen = Item.objects.filter(
         is_client_visible=True,
         project__memberships__user=user,

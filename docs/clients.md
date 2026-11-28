@@ -71,7 +71,9 @@ Staff never have to guess:
   can assign members of the project only.
 - Answer check-ins they are asked.
 - Change what they created. They can replace files they or clients of
-  their organization uploaded.
+  their organization uploaded. Somebody who was staff before keeps
+  changing only the to-dos and messages they created then, not lists,
+  folders, docs or files.
 
 Clients can't create lists, folders, docs or files, pin messages, use
 the visibility switch, share publicly, or see internal items, history

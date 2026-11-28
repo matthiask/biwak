@@ -1428,18 +1428,33 @@ def can_create(user, kind):
     return not user.is_client or kind in CLIENTS_CREATE
 
 
+def _created_as_client(creator, item):
+    """Whether ``creator`` (a client now) created ``item`` as a client: a
+    former staff member made a client (``client_since``) created what's
+    older as staff"""
+    return creator.client_since is None or item.created_at >= creator.client_since
+
+
 def can_change(user, item):
     """Staff change everything they see; clients what they created
     (renaming, archiving, trashing; to-dos' fields stay open to everybody
     who sees them). Files also what a client of the same organization
-    uploaded; an empty organization never matches (decided 2026-11-21)."""
-    if not user.is_client or item.creator_id == user.pk:
+    uploaded; an empty organization never matches (decided 2026-11-21).
+    A former staff member made a client changes of what they created as
+    staff only what clients create (decided 2026-11-28 by the user,
+    verification round 2)."""
+    if not user.is_client:
+        return True
+    if item.creator_id == user.pk and (
+        item.kind in CLIENTS_CREATE or _created_as_client(user, item)
+    ):
         return True
     return bool(
         item.kind == Kind.FILE
         and user.organization_id is not None
         and item.creator.is_client
         and item.creator.organization_id == user.organization_id
+        and _created_as_client(item.creator, item)
     )
 
 

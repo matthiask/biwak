@@ -82,7 +82,10 @@ Mitarbeitende müssen nie raten:
   Projekts.
 - Check-ins beantworten, bei denen sie gefragt werden.
 - Ändern, was sie erstellt haben. Sie können Dateien ersetzen, die sie
-  oder Kund:innen ihrer Organisation hochgeladen haben.
+  oder Kund:innen ihrer Organisation hochgeladen haben. Wer vorher
+  Mitarbeiter:in war, ändert von dem, was sie oder er damals erstellt
+  hat, nur noch To-dos und Mitteilungen, keine Listen, Ordner,
+  Dokumente oder Dateien.
 
 Kund:innen können keine Listen, Ordner, Dokumente oder Dateien
 erstellen, keine Mitteilungen anheften, den Sichtbarkeitsschalter nicht

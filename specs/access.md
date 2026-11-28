@@ -79,7 +79,14 @@ through every entry point (`AGENTS.md`).
   place itself is hidden), and clients don't get the forms
   (`ops.can_create()`, after the visibility review). Anything else
   clients change only if they created it (`can_change()`), also what they
-  created before that rule.
+  created before that rule. **A former staff member made a client**
+  changes of what they created as staff only what clients create
+  (to-dos, comments, messages; decided 2026-11-28 by the user,
+  verification round 2): `User.client_since`, set by
+  `org_ops.made_client()`, backfilled from the audit log (the last time
+  `is_client` was ticked); what they created since counts as a client's,
+  and their files from before aren't their organization's clients'
+  uploads either.
 - **To-dos are shared work:** clients change every field of a visible
   to-do (title, notes, assignees, due date, repeat rule), also of to-dos
   staff created (decided 2026-11-20; `can_change()` covers renaming,
