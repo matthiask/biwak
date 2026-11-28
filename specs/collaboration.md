@@ -116,7 +116,9 @@ for or removes somebody else.
   lists recursed into, text diffed by characters around mentions,
   images and breaks; a merge by Yjs, so unsaved typing stays except in
   a block the edit deletes), sent to the open editors after the commit,
-  saved at once.
+  saved at once. The API's `GET items/{id}/checklist/` lists the boxes of
+  the stored text, `Doc.content`, up to 30 seconds behind the typing
+  (accepted 2026-11-28); ticking takes either text (`tick_doc()`).
 - **Line breaks are LF only** (`biwak/richtext/text.py`).
 - **The page:** "Edit" opens the editor (`/docs/<id>/edit/`), "Watch
   live" for who can't edit. A status line (connecting, saved as you

@@ -67,7 +67,9 @@ its item's.
   a form left open across a move uploads into the old project (decided
   2026-11-28, the moved items' events say where from). Once linked
   an attachment stays with its item. Unlinked ones are visible only to
-  their uploader; `fairy_tasks` deletes them after a day. Lists' and
+  their uploader; `fairy_tasks` deletes them after a day, also while
+  the form or offline editor they were uploaded from is still open
+  (accepted 2026-11-28). Lists' and
   projects' descriptions offer no files on the pages; lists' descriptions
   link what's in them anyway (the import brings Basecamp's, found
   2026-11-28).
