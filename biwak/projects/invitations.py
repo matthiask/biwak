@@ -112,7 +112,8 @@ def invite_people(request, project=None):
     if form.is_valid():
         rows = form.rows.person_rows()
         try:
-            # New organizations only with the invitations
+            # New organizations only with the invitations, of the kind
+            # the person fits into
             with transaction.atomic():
                 invited = project_ops.invite_people(
                     form.cleaned_data["projects"],
@@ -121,7 +122,12 @@ def invite_people(request, project=None):
                             "email": row.cleaned_data["email"],
                             "full_name": row.cleaned_data["full_name"],
                             "is_client": row.cleaned_data.get("is_client", True),
-                            "organization": row.organization(request.user),
+                            "organization": row.organization(
+                                request.user,
+                                kind=org_ops.kind_for(
+                                    row.cleaned_data.get("is_client", True)
+                                ),
+                            ),
                         }
                         for row in rows
                     ],
@@ -168,8 +174,9 @@ def invite_people(request, project=None):
 def invite_address(request):
     """What a row fills in from its address (specs/activation.md, "Filled
     in from the address", invite.js): the domain's organization if the
-    inviter may put people into it, and for admins the role, staff for the
-    own and external organizations. For those who may open the form."""
+    inviter may put people into it, and for admins the role, which follows
+    the organization's kind: staff for the own and external organizations.
+    For those who may open the form."""
     if not project_ops.can_manage_members(request.user):
         raise PermissionDenied
     email = request.GET.get("email", "").strip()
@@ -180,9 +187,7 @@ def invite_address(request):
     org = org_ops.for_new_person(email)
     role = None
     if request.user.is_admin:
-        staff = org is not None and (
-            org.is_own or org_ops.is_external_organization(org)
-        )
+        staff = org is not None and (org.is_own or org.is_external)
         role = "staff" if staff else "client"
     if org is not None and not org_ops.can_touch(request.user, org):
         org = None

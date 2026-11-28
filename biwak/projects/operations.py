@@ -188,16 +188,20 @@ def _invitee(email, *, actor, full_name, is_client, organization):
         return user, False
     if not is_client and not actor.is_admin:
         raise InvitationError(_("Only admins can invite staff."))
+    if message := org_ops.misfit_message(
+        organization, is_client=is_client, name=full_name.strip() or email
+    ):
+        # Who fits is the organization's kind (decided 2026-11-28)
+        raise InvitationError(message)
     if organization is not None and not org_ops.can_touch(actor, organization):
-        raise InvitationError(
-            _(
-                "Only admins add people to your own organization or an external"
-                " organization."
-            )
-        )
+        raise InvitationError(_("Only admins add people to your own organization."))
     organization = org_ops.for_new_person(email, organization)
-    if organization is not None and not org_ops.can_touch(actor, organization):
-        # Suggested by the domain only: not for others than admins
+    if organization is not None and (
+        not organization.fits(is_client=is_client)
+        or not org_ops.can_touch(actor, organization)
+    ):
+        # Suggested by the domain only: not where they don't fit, nor for
+        # others than admins into the own or an external organization
         organization = None
     user = User.objects.create_user(
         email,

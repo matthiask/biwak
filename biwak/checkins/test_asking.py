@@ -754,7 +754,7 @@ class AccessBackTest(CheckinTestCase):
         root = person("Root", is_admin=True)
         item = self.question("Team", people=[self.ada, dora])
         self.assertTrue(self.subscribed(dora, item))
-        agency = organization("Example External Agency")
+        agency = organization("Example External Agency", kind="external")
         org_ops.set_organization(dora, agency, actor=root)
         self.assertFalse(self.subscribed(dora, item))
         from biwak.organizations.models import Organization

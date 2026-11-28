@@ -57,7 +57,7 @@ from biwak.items.models import (
     TodoList,
 )
 from biwak.organizations import activation, operations as org_ops
-from biwak.organizations.models import Organization, normalize_name
+from biwak.organizations.models import Kind as OrgKind, Organization, normalize_name
 from biwak.projects import operations as project_ops
 from biwak.projects.models import Project
 
@@ -724,22 +724,39 @@ class Importer(Resolver):
         # Without a company (people removed from Basecamp have none) the
         # address's domain decides, as for invitations (decided 2026-11-23)
         by_domain = (
-            self._organization_by_domain(email)
+            self._organization_by_domain(email, client=client)
             if (client or external) and not company
             else None
         )
         if by_domain is not None and by_domain.is_own and external:
             kind = "staff"
+        # The company's organization, if it exists: only of the kind they
+        # fit into (decided 2026-11-28), else none
+        fits = True
+        if company and (client or external):
+            existing = self._existing_organization(person.get("company") or {})
+            if existing is not None and not existing.fits(is_client=client):
+                fits = False
+                self.problem(
+                    f"{name} <{email}> is {'a client' if client else 'external'}"
+                    f" and {existing.name} {'an external' if client else 'a client'}"
+                    " organization: imported without an organization"
+                )
         label = f"{name} <{email}> ({kind}{', active' if active else ''}"
-        label += f"{', ' + company if company else ''}"
+        label += f"{', ' + company if company and fits else ''}"
         label += f"{', ' + by_domain.name + ' by the address' if by_domain else ''})"
         self.report.people.append(label)
         if self.dry:
             return None
         if by_domain is not None:
             organization = by_domain
+        elif (client or external) and fits:
+            organization = self._organization(
+                person.get("company") or {},
+                kind=OrgKind.CLIENT if client else OrgKind.EXTERNAL,
+            )
         elif client or external:
-            organization = self._organization(person.get("company") or {})
+            organization = None
         else:
             organization = Organization.objects.own()
         user = User.objects.create_user(
@@ -926,14 +943,28 @@ class Importer(Resolver):
             rec["avatar_url"], accept="image/png, image/webp", cache=False
         )
 
-    def _organization(self, company):
+    def _existing_organization(self, company):
+        """The organization Basecamp's company was imported as before, else
+        the one of its name, or None; never the own organization (see
+        ``_organization()``)"""
+        cid = company.get("id")
+        name = normalize_name(company.get("name") or "")
+        if cid is not None and cid in self._own_companies():
+            return None
+        found = self._find(COMPANY, cid) if cid is not None else None
+        if found is None and name:
+            found = Organization.objects.named(name)
+        return None if found is None or found.is_own else found
+
+    def _organization(self, company, *, kind):
         """Basecamp's company as an organization: the one it was imported as
         before (merges move that, ``organizations.operations.merge()``), else
         by name (ignoring case and spaces, like the migration from texts),
-        else a new one. Never the own organization, which only admins give
-        people: the account's own company (its employees', whatever either
-        is called, decided 2026-11-22) and a company named like the own
-        organization give none."""
+        else a new one of ``kind``: client for clients, external for
+        collaborators (decided 2026-11-28). Never the own organization,
+        which only admins give people: the account's own company (its
+        employees', whatever either is called, decided 2026-11-22) and a
+        company named like the own organization give none."""
         cid = company.get("id")
         name = normalize_name(company.get("name") or "")
         if cid is not None and cid in self._own_companies():
@@ -942,20 +973,22 @@ class Importer(Resolver):
         if found is None and name:
             found = Organization.objects.named(name)
             if found is None:
-                found = Organization.objects.create(name=name)
+                found = Organization.objects.create(name=name, kind=kind)
         if found is None or found.is_own:
             return None
         if cid is not None:
             self._remember(COMPANY, cid, found)
         return found
 
-    def _organization_by_domain(self, email):
+    def _organization_by_domain(self, email, *, client):
         """The organization whose domains include the address's (free-mail
-        domains never match), if the importing person may put people there
-        (``org_ops.can_touch()``, as invitations: the own and external
-        organizations only for admins)"""
+        domains never match), if a client (or staff) fits into it and the
+        importing person may put people there (``org_ops.can_touch()``, as
+        invitations: the own and external organizations only for admins)"""
         org = org_ops.for_new_person(email)
-        if org is not None and not org_ops.can_touch(self.actor, org):
+        if org is not None and (
+            not org.fits(is_client=client) or not org_ops.can_touch(self.actor, org)
+        ):
             return None
         return org
 

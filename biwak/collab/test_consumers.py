@@ -434,7 +434,7 @@ class ConsumerTest(TransactionTestCase):
         bob = await self.connect(self.bob, self.shared)
 
         def unmark():
-            own.is_own = False
+            own.kind = "external"
             own.save()
 
         await database_sync_to_async(self.on_commit)(unmark)

@@ -285,14 +285,14 @@ def orgs(ctx, as_json):
     data = request("GET", "organizations/")
     if as_json:
         return echo_json(data)
-    t = table("ID", "Organization", "People", "Domains", "")
+    t = table("ID", "Organization", "Kind", "People", "Domains")
     for org in data:
         t.add_row(
             str(org["id"]),
             link(org["name"], org.get("url")),
+            org_kind(org),
             str(org["people_count"]),
             ", ".join(org["domains"]),
-            "own" if org["is_own"] else "",
         )
     console.print(t)
     return None
@@ -308,9 +308,23 @@ SIGN_IN = {
 SIGN_IN_PROVIDERS = {"google": "Google", "microsoft": "Microsoft"}
 
 
+KINDS = {
+    "own": "your own organization",
+    "client": "client organization",
+    "external": "external organization",
+}
+
+
+def org_kind(data):
+    """The kind: own, client or external; servers before the stored kind
+    sent only is_own"""
+    return data.get("kind") or ("own" if data["is_own"] else "")
+
+
 def show_org(data):
-    own = ", your own organization" if data["is_own"] else ""
-    echo_linked(link(data["name"], data.get("url")), f" ({data['id']}{own})")
+    kind = KINDS.get(org_kind(data))
+    kind = f", {kind}" if kind else ""
+    echo_linked(link(data["name"], data.get("url")), f" ({data['id']}{kind})")
     if data["domains"]:
         click.echo(f"Domains: {', '.join(data['domains'])}")
     signin = data.get("signin")
@@ -357,21 +371,33 @@ def with_move(payload, move, move_nobody):
     return payload
 
 
+KIND_CHOICE = click.Choice(["client", "external"])
+
+
 @orgs.command("create")
 @click.argument("name")
+@click.option(
+    "--kind",
+    type=KIND_CHOICE,
+    default="client",
+    show_default=True,
+    help="Who belongs to it: only clients, or only staff (externals).",
+)
 @click.option(
     "--domain", "domains", multiple=True, help="e.g. example.org, repeatable."
 )
 @move_options
 @json_option
-def orgs_add(name, domains, move, move_nobody, as_json):
-    """Create an organization. When people without an organization have
-    addresses at its domains, it asks first: repeat with --move ID for
-    each who moves along, or --move-nobody."""
+def orgs_add(name, kind, domains, move, move_nobody, as_json):
+    """Create a client or an external organization. When people without an
+    organization have addresses at its domains, it asks first: repeat with
+    --move ID for each who moves along, or --move-nobody."""
     data = request(
         "POST",
         "organizations/",
-        json=with_move({"name": name, "domains": list(domains)}, move, move_nobody),
+        json=with_move(
+            {"name": name, "kind": kind, "domains": list(domains)}, move, move_nobody
+        ),
     )
     if as_json:
         return echo_json(data)
@@ -384,6 +410,11 @@ def orgs_add(name, domains, move, move_nobody, as_json):
 @click.argument("org", type=int)
 @click.option("--name", help="The new name, for everybody.")
 @click.option(
+    "--kind",
+    type=KIND_CHOICE,
+    help="Client or external, while everybody in it fits.",
+)
+@click.option(
     "--domain",
     "domains",
     multiple=True,
@@ -392,14 +423,16 @@ def orgs_add(name, domains, move, move_nobody, as_json):
 @click.option("--no-domains", is_flag=True, help="Remove all domains.")
 @move_options
 @json_option
-def orgs_edit(org, name, domains, no_domains, move, move_nobody, as_json):
-    """Rename the organization with ID ORG or replace its domains. When
-    people without an organization have addresses at a new domain, it asks
-    first: repeat with --move ID for each who moves along, or
-    --move-nobody."""
+def orgs_edit(org, name, kind, domains, no_domains, move, move_nobody, as_json):
+    """Rename the organization with ID ORG, change its kind or replace its
+    domains. When people without an organization have addresses at a new
+    domain, it asks first: repeat with --move ID for each who moves along,
+    or --move-nobody."""
     payload = {}
     if name is not None:
         payload["name"] = name
+    if kind is not None:
+        payload["kind"] = kind
     if domains or no_domains:
         payload["domains"] = list(domains)
     data = request(

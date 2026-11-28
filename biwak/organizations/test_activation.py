@@ -807,7 +807,9 @@ class DjangoAdminTest(TestCase):
         ada = person("Ada")
         website = project("Website", members=[ada])
         todolist = item_ops.create_list(project=website, title="Launch", creator=ada)
-        agency = Organization.objects.create(name="Example External Agency")
+        agency = Organization.objects.create(
+            name="Example External Agency", kind="external"
+        )
         for name, changes in [
             ("Bob", {"organization": agency.pk}),
             ("Gil", {"is_client": "on"}),

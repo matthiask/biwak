@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Biwak\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-28 16:04+0100\n"
+"POT-Creation-Date: 2026-11-28 16:34+0100\n"
 "PO-Revision-Date: 2026-11-22 14:00+0100\n"
 "Last-Translator: Biwak\n"
 "Language-Team: German\n"
@@ -25,11 +25,6 @@ msgstr "Mail unzustellbar"
 #: biwak/accounts/admin.py biwak/activity/history.py
 msgid "yes"
 msgstr "ja"
-
-#: biwak/accounts/admin.py
-#, python-format
-msgid "Staff in %(organization)s would make this client organization an external one: choose your own organization or an external one too."
-msgstr "Mitarbeitende in %(organization)s würden diese Organisation von Kund:innen zu einer externen machen: Wähle auch die eigene Organisation oder eine externe."
 
 #: biwak/accounts/admin.py biwak/organizations/activation.py
 msgid "You can't deactivate yourself."
@@ -1060,7 +1055,8 @@ msgid "Starts today"
 msgstr "Beginnt heute"
 
 #: biwak/activity/digest.py biwak/activity/notify.py biwak/activity/timeline.py
-#: biwak/items/across.py biwak/projects/template_views.py
+#: biwak/items/across.py biwak/organizations/operations.py
+#: biwak/projects/template_views.py
 msgid "and"
 msgstr "und"
 
@@ -1970,7 +1966,7 @@ msgstr "es"
 msgid "this"
 msgstr "dies"
 
-#: biwak/activity/views.py biwak/search/views.py
+#: biwak/activity/views.py biwak/organizations/views.py biwak/search/views.py
 msgid "Kind"
 msgstr "Art"
 
@@ -2169,7 +2165,8 @@ msgstr "Lesezeichen"
 msgid "URL"
 msgstr "URL"
 
-#: biwak/bookmarks/models.py biwak/items/models.py biwak/outbox/models.py
+#: biwak/bookmarks/models.py biwak/items/models.py
+#: biwak/organizations/models.py biwak/outbox/models.py
 msgid "kind"
 msgstr "Art"
 
@@ -4238,6 +4235,18 @@ msgid "There's no organization called “%(name)s”: check the spelling, or tic
 msgstr "Es gibt keine Organisation namens „%(name)s“: Prüfe die Schreibweise oder kreuze „Erstellen“ an, um sie hinzuzufügen."
 
 #: biwak/organizations/models.py
+msgid "your own organization"
+msgstr "eigene Organisation"
+
+#: biwak/organizations/models.py
+msgid "client organization"
+msgstr "Organisation von Kund:innen"
+
+#: biwak/organizations/models.py
+msgid "external organization"
+msgstr "externe Organisation"
+
+#: biwak/organizations/models.py
 msgid "Codes and passkeys"
 msgstr "Codes und Passkeys"
 
@@ -4266,12 +4275,8 @@ msgid "Inviting an address of these domains suggests the organization."
 msgstr "Wer eine Adresse dieser Domains einlädt, bekommt die Organisation vorgeschlagen."
 
 #: biwak/organizations/models.py
-msgid "your own organization"
-msgstr "eigene Organisation"
-
-#: biwak/organizations/models.py
-msgid "Its staff see all-access projects; staff of other organizations (externals) only the projects they're members of."
-msgstr "Die Mitarbeitenden dieser Organisation sehen offene Projekte; Mitarbeitende anderer Organisationen (Externe) nur die Projekte, in denen sie Mitglied sind."
+msgid "A client organization has only clients, an external one only staff, who see only the projects they're members of; your own organization's staff see all-access projects."
+msgstr "Zu einer Organisation von Kund:innen gehören nur Kund:innen, zu einer externen nur Mitarbeitende, die nur die Projekte sehen, in denen sie Mitglied sind; die Mitarbeitenden der eigenen Organisation sehen Projekte für alle."
 
 #: biwak/organizations/models.py
 msgid "sign-in"
@@ -4288,6 +4293,24 @@ msgstr "Microsoft-Tenant-ID"
 #: biwak/organizations/models.py
 msgid "requires a second factor"
 msgstr "verlangt einen zweiten Faktor"
+
+#: biwak/organizations/operations.py
+msgid "A client organization has only clients."
+msgstr "Zu einer Organisation von Kund:innen gehören nur Kund:innen."
+
+#: biwak/organizations/operations.py
+msgid "An external organization has only staff."
+msgstr "Zu einer externen Organisation gehören nur Mitarbeitende."
+
+#: biwak/organizations/operations.py
+#, python-format
+msgid "%(name)s is a client and %(organization)s an external organization, which has only staff."
+msgstr "%(name)s ist Kund:in und %(organization)s eine externe Organisation, zu der nur Mitarbeitende gehören."
+
+#: biwak/organizations/operations.py
+#, python-format
+msgid "%(name)s is staff and %(organization)s a client organization, which has only clients."
+msgstr "%(name)s gehört zu den Mitarbeitenden und %(organization)s ist eine Organisation von Kund:innen, zu der nur Kund:innen gehören."
 
 #: biwak/organizations/operations.py
 #, python-format
@@ -4335,17 +4358,27 @@ msgid "Admins are always in your own organization."
 msgstr "Admins sind immer in der eigenen Organisation."
 
 #: biwak/organizations/operations.py
-msgid "Staff would make this client organization an external one."
-msgstr "Mitarbeitende würden diese Organisation von Kund:innen zu einer externen machen."
-
-#: biwak/organizations/operations.py
 #, python-format
 msgid "%(name)s can't move along: only people without an organization with an address at one of its domains do."
 msgstr "%(name)s kann nicht mitverschoben werden: nur Personen ohne Organisation mit einer Adresse bei einer ihrer Domains."
 
 #: biwak/organizations/operations.py
-msgid "Only admins change the domains of an external organization."
-msgstr "Nur Admins ändern die Domains einer externen Organisation."
+msgid "Choose a client or an external organization."
+msgstr "Wähle eine Organisation von Kund:innen oder eine externe."
+
+#: biwak/organizations/operations.py
+#, python-format
+msgid "%(names)s is staff, and a client organization has only clients: move them first."
+msgid_plural "%(names)s are staff, and a client organization has only clients: move them first."
+msgstr[0] "%(names)s gehört zu den Mitarbeitenden, und zu einer Organisation von Kund:innen gehören nur Kund:innen: verschiebe die Person zuerst."
+msgstr[1] "%(names)s gehören zu den Mitarbeitenden, und zu einer Organisation von Kund:innen gehören nur Kund:innen: verschiebe sie zuerst."
+
+#: biwak/organizations/operations.py
+#, python-format
+msgid "%(names)s is a client, and an external organization has only staff: move them first."
+msgid_plural "%(names)s are clients, and an external organization has only staff: move them first."
+msgstr[0] "%(names)s ist Kund:in, und zu einer externen Organisation gehören nur Mitarbeitende: verschiebe die Person zuerst."
+msgstr[1] "%(names)s sind Kund:innen, und zu einer externen Organisation gehören nur Mitarbeitende: verschiebe sie zuerst."
 
 #: biwak/organizations/operations.py
 #, python-format
@@ -4375,6 +4408,16 @@ msgstr "Eine Organisation kann nicht mit sich selbst zusammengeführt werden."
 #, python-format
 msgid "Your own organization always exists: merge %(organization)s into it instead."
 msgstr "Die eigene Organisation gibt es immer: Führe stattdessen %(organization)s mit ihr zusammen."
+
+#: biwak/organizations/operations.py
+#, python-format
+msgid "%(source)s is a client organization and %(target)s an external one: only organizations of the same kind are merged."
+msgstr "%(source)s ist eine Organisation von Kund:innen und %(target)s eine externe: Zusammengeführt werden nur Organisationen derselben Art."
+
+#: biwak/organizations/operations.py
+#, python-format
+msgid "%(source)s is an external organization and %(target)s a client one: only organizations of the same kind are merged."
+msgstr "%(source)s ist eine externe Organisation und %(target)s eine von Kund:innen: Zusammengeführt werden nur Organisationen derselben Art."
 
 #: biwak/organizations/operations.py
 #, python-format
@@ -4582,6 +4625,14 @@ msgid "Name"
 msgstr "Name"
 
 #: biwak/organizations/views.py
+msgid "Client organization: only clients"
+msgstr "Organisation von Kund:innen: nur Kund:innen"
+
+#: biwak/organizations/views.py
+msgid "External organization: only staff, who see only the projects they're members of"
+msgstr "Externe Organisation: nur Mitarbeitende, die nur die Projekte sehen, in denen sie Mitglied sind"
+
+#: biwak/organizations/views.py
 msgid "Email domains"
 msgstr "Mail-Domains"
 
@@ -4593,10 +4644,6 @@ msgstr "Getrennt durch Leerzeichen oder Kommas, z. B. example.org. Wer eine Adre
 #, python-format
 msgid "It signs in with %(provider)s: only admins change its domains."
 msgstr "Die Organisation meldet sich mit %(provider)s an: Nur Admins ändern ihre Domains."
-
-#: biwak/organizations/views.py
-msgid "An external organization: only admins change its domains."
-msgstr "Eine externe Organisation: Nur Admins ändern ihre Domains."
 
 #: biwak/organizations/views.py biwak/palette/actions.py
 #: biwak/templates/organizations/organization_list.html
@@ -5347,8 +5394,8 @@ msgid "Only admins can invite staff."
 msgstr "Nur Admins können Mitarbeitende einladen."
 
 #: biwak/projects/operations.py
-msgid "Only admins add people to your own organization or an external organization."
-msgstr "Nur Admins fügen Personen der eigenen Organisation oder einer externen Organisation hinzu."
+msgid "Only admins add people to your own organization."
+msgstr "Nur Admins fügen Personen der eigenen Organisation hinzu."
 
 #: biwak/projects/operations.py
 msgid "This address is in another row too."
@@ -8117,8 +8164,12 @@ msgid "Its staff see all-access projects. Only admins move people in or out."
 msgstr "Die Mitarbeitenden dieser Organisation sehen offene Projekte. Nur Admins verschieben Personen hinein oder hinaus."
 
 #: biwak/templates/organizations/organization_detail.html
-msgid "Its staff are external: they only see the projects they're members of."
-msgstr "Die Mitarbeitenden dieser Organisation sind extern und sehen nur die Projekte, in denen sie Mitglied sind."
+msgid "An external organization: only staff belong to it, and they only see the projects they're members of."
+msgstr "Eine externe Organisation: Zu ihr gehören nur Mitarbeitende, und sie sehen nur die Projekte, in denen sie Mitglied sind."
+
+#: biwak/templates/organizations/organization_detail.html
+msgid "A client organization: only clients belong to it."
+msgstr "Eine Organisation von Kund:innen: Zu ihr gehören nur Kund:innen."
 
 #: biwak/templates/organizations/organization_detail.html
 msgid "Sign-in: codes and passkeys."
@@ -8143,8 +8194,8 @@ msgid "External"
 msgstr "Extern"
 
 #: biwak/templates/organizations/organization_list.html
-msgid "The organizations people belong to: clients' companies, your own and those of externals. Staff of other organizations only see the projects they're members of."
-msgstr "Die Organisationen, zu denen Personen gehören: die Firmen der Kund:innen, die eigene und die der Externen. Mitarbeitende anderer Organisationen sehen nur die Projekte, in denen sie Mitglied sind."
+msgid "The organizations people belong to: clients' companies, which have only clients, your own and those of externals, which have only staff. Staff of other organizations only see the projects they're members of."
+msgstr "Die Organisationen, zu denen Personen gehören: die Firmen der Kund:innen, zu denen nur Kund:innen gehören, die eigene und die der Externen, zu denen nur Mitarbeitende gehören. Mitarbeitende anderer Organisationen sehen nur die Projekte, in denen sie Mitglied sind."
 
 #: biwak/templates/organizations/organization_list.html
 #, python-format
@@ -8822,6 +8873,16 @@ msgstr "Öffentlich geteilt bis %(date)s"
 #, python-format
 msgid "Color: %(color)s"
 msgstr "Farbe: %(color)s"
+
+#, python-format
+#~ msgid "Staff in %(organization)s would make this client organization an external one: choose your own organization or an external one too."
+#~ msgstr "Mitarbeitende in %(organization)s würden diese Organisation von Kund:innen zu einer externen machen: Wähle auch die eigene Organisation oder eine externe."
+
+#~ msgid "Its staff see all-access projects; staff of other organizations (externals) only the projects they're members of."
+#~ msgstr "Die Mitarbeitenden dieser Organisation sehen offene Projekte; Mitarbeitende anderer Organisationen (Externe) nur die Projekte, in denen sie Mitglied sind."
+
+#~ msgid "Staff would make this client organization an external one."
+#~ msgstr "Mitarbeitende würden diese Organisation von Kund:innen zu einer externen machen."
 
 #~ msgid "unknown"
 #~ msgstr "unbekannt"

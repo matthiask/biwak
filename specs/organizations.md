@@ -13,14 +13,38 @@ already says "Externe", so English follows: "externals" for the people,
 the code, API and CLI too.
 
 **Status:** built (2026-11-21), `biwak/organizations/`; new domains
-moving people without an organization along 2026-11-23.
+moving people without an organization along 2026-11-23; the kind stored
+2026-11-28.
 
 ## The model (decided 2026-11-21)
 
-- `Organization(name, domains, is_own)` and `User.organization`, a
+- `Organization(name, domains, kind)` and `User.organization`, a
   foreign key, empty allowed, protected (an organization with people
   isn't deleted). Names are unique ignoring case (stored with single
-  spaces); at most one is marked as own. In the audit log.
+  spaces); at most one is of the kind own. In the audit log.
+- **The kind is stored** (decided by the user 2026-11-28; it was derived
+  from the people, so an organization changed kind as a side effect of
+  moving somebody): `kind` is `own`, `client` or `external` (`Kind`;
+  `org.is_own`, `org.is_external`). **Who fits** (`org.fits()`,
+  `org_ops.misfit_message()`): a client organization has only clients,
+  an external one only staff (externals), the own one both. Moving
+  somebody into an organization they don't fit, inviting into it with
+  the other role, making a person client or staff while in an
+  organization of the other kind and merging organizations of different
+  kinds (but into the own one, where everybody fits: "merge others into
+  it") are refused with a message saying why (`ValidationError`, 400 in
+  the API) on the pages, the API, the CLI and the Django admin. "The
+  kind is chosen, people follow it": staff and admins create client and
+  external organizations (client by default, also in the API for older
+  CLIs) and change an organization's kind (the edit modal, the API's
+  `kind`, `biwak orgs update --kind`, the Django admin), refused for
+  everybody while people in it (inactive people and people who left
+  too) don't fit the new kind, naming them (`check_kind()`). The own
+  organization's kind isn't chosen: it's marked (below). The migration
+  filled it from the old derivation: own where marked, external where
+  staff belonged to it, client otherwise; people who didn't fit then
+  (clients in an organization with staff) stay until somebody moves
+  them.
 - **Domains** (`example.org`): zero or more per organization, stored
   lowercase, unique across organizations. Inviting `someone@example.org`
   suggests "Example Ltd" (`for_new_person()`). Free-mail domains
@@ -42,14 +66,15 @@ moving people without an organization along 2026-11-23.
   saving: the form shows "4 people with addresses at feinheit.ch have
   no organization. Move them to Feinheit too?" with each of them by
   name and address, all ticked; unticked, they stay without one. Moving
-  is `set_organization()` with its checks: the people the actor may not
-  move (staff for others than admins, anybody into the own or an
-  external organization for others than admins, an admin into another
-  than the own, and staff into a client organization, which would make
-  it an external one, also people who left, as the Django admin refuses
-  it: decided 2026-11-28 by the user, verification round 3) aren't
-  offered, the question says so ("Left out: Finn
-  Example." and the reason); with nobody to offer it saves without
+  is `set_organization()` with its checks: the people who don't fit its
+  kind (staff into a client organization, clients into an external one,
+  also people who left; a new organization's kind is the one chosen in
+  the form: decided 2026-11-28 by the user, which replaced the exception
+  that let a new organization without people take staff) and the people
+  the actor may not move (staff for others than admins, anybody into the
+  own or an external organization for others than admins, an admin into
+  another than the own) aren't offered, the question says so ("Left out:
+  Finn Example." and the reason); with nobody to offer it saves without
   asking. The form remembers whom it asked (`offered`); when the domains
   change in between and others would be offered, it asks again, the new
   ones ticked, those unticked staying so. The operations take `move=`
@@ -63,19 +88,21 @@ moving people without an organization along 2026-11-23.
 - **No organization is an individual:** staff without one (freelancers)
   are externals, clients without one are fine.
 - **Externals** are staff not in the own organization (`User.is_external`;
-  own staff: `own_staff()`, not clients, `organization__is_own`). An
-  external organization is one with staff that isn't the own
-  (`is_external_organization()`, `external_organizations()`; no stored
-  mark). Externals see only the projects they're members of and know all
+  own staff: `own_staff()`, not clients, `organization__kind="own"`). An
+  external organization is one of the kind external
+  (`Organization.objects.external()`). Externals see only the projects they're members of and know all
   of those projects' people (`access.md`); they edit and archive the
   projects they're in and change members' notification choices on the
   people page, like other staff.
 - **The own organization always exists:** `Organization.objects.own()`
   creates "Our organization" if none is marked, for admins to rename;
   `createsuperuser` puts the admin there. It can't be deleted, merged into
-  another one or unmarked; the mark only moves (in the Django admin,
-  `mark_own()`) while no admin would be left out. In practice: rename it,
-  or merge others into it.
+  another one or unmarked; the mark only moves (in the Django admin, the
+  kind own, `mark_own()`) while no admin would be left out. The one
+  unmarked becomes an external organization when staff belong to it,
+  else a client one; with staff and clients it's refused, naming the
+  clients (`unmarked_kind()`, decided 2026-11-28). In practice: rename
+  it, or merge others into it.
 - **Admins are always own staff:** every change that would make an admin
   an external is refused with a message saying what to do first: ticking
   "is admin" on an external (`User.clean()`, the Django admin), moving an
@@ -103,10 +130,11 @@ moving people without an organization along 2026-11-23.
   open to-dos (`left_own_staff()`, decided 2026-11-28 by the user,
   verification round 2; `templates.md`). A client becomes
   staff only in the own organization, an external one or none (an
-  individual, an external then); in a client organization the form
-  refuses ("would make this client organization an external one"),
-  since that's how an organization becomes external, which is decided
-  by moving people (`can_touch()`).
+  individual, an external then), staff a client only in the own
+  organization, a client one or none; the form refuses the other kind
+  ("Cleo Example is staff and Example Ltd a client organization, which
+  has only clients."), also for another organization chosen there, and
+  takes both changed at once (decided 2026-11-28, `UserAdminForm`).
 - **The display** "Ada, Example Ltd", with the organization's current
   name, for clients and externals, not own staff; also in the `@` list.
 - **Files:** "clients of the same organization replace, rename and move
@@ -117,24 +145,34 @@ moving people without an organization along 2026-11-23.
 **Admins manage the internal team and externals, staff the clients**
 (decided by the user):
 `org_ops.can_touch(user, *organizations, person=)` refuses others than
-admins for the own and external organizations and for moving staff (which
-is how an organization becomes external). It guards moving people in
-or out (pages, API, CLI), merging into or out of them (the merge modal
-and the palette's "Merge…" don't offer external organizations to staff),
-deleting, inviting into them (the invitation form, the new-project rows,
-the API's `organization_id`; the domain's suggestion of the own or an
-external organization is dropped for staff), and their domains
-(`can_change_domains()`, the field disabled for staff). Renaming the own
-or an external organization stays all staff's (confirmed by the user
-2026-11-22). Staff keep everything for client organizations: create,
-rename, merge (in the audit log), delete only without people. Externals
-manage none (`access.md`).
+admins for moving staff and externals and for the own organization,
+which decide who sees what: moving people in or out of the own and
+external organizations (whose people are staff) and moving staff
+anywhere (pages, API, CLI), merging into or out of them (the merge
+modal and the palette's "Merge…" don't offer them to staff), inviting
+into the own one (the invitation form, the new-project rows, the API's
+`organization_id`; the domain's suggestion of the own or an external
+organization is dropped for staff). With the kind stored (decided
+2026-11-28) what existed only because moving staff decided the kind is
+dropped: staff delete external organizations without people (nobody
+moves), change the domains of external organizations (only staff fit
+there, whom only admins invite and move, so the domains make nobody an
+external; `can_change_domains()` keeps them admins' only with single
+sign-on), and create external organizations and change kinds. Inviting
+a client into an external organization is refused for not fitting,
+before asking who may. Renaming the own or an external organization
+stays all staff's (confirmed by the user 2026-11-22). Staff keep
+everything for client organizations: create, rename, merge (in the
+audit log), delete only without people. Externals manage none
+(`access.md`).
 
 - **Pages** (`/organizations/`, own staff only; linked from the People
   page, a project's people page and the palette's "Go to
   organizations"): the list with people and domains, an organization's
-  page with its people, and modals to create, edit (name and domains),
-  merge ("Merge…": people and domains move, the other one is deleted),
+  page with its people and its kind, and modals to create, edit (name,
+  kind: "Client organization: only clients" or "External organization:
+  only staff, …", not for the own one; and domains), merge (only into
+  one of the same kind or the own one) ("Merge…": people and domains move, the other one is deleted),
   delete and move a person ("Change organization",
   `/people/ID/organization/`, shown only where allowed).
 - **Picking an organization** (`biwak/organizations/forms.py`): a text
@@ -144,7 +182,9 @@ manage none (`access.md`).
   which stays the browser's own suggestions without JavaScript; what's
   typed stays, Enter chooses only a name moved to with the keys; a new
   name asks "Create 'Exmaple Ltd'?" and creates it only once ticked,
-  together with the invitation, which catches most typos. Inviting
+  together with the invitation, which catches most typos; it's of the kind the person fits into, a
+  client organization for a client, an external one for staff
+  (`org_ops.kind_for()`, decided 2026-11-28). Inviting
   leaves an empty field to the address's domain; a domain of the own
   organization is suggested for admins only. People who exist keep their
   organization.
@@ -162,7 +202,8 @@ manage none (`access.md`).
 - **`/people/`, "People" in the navigation** and "Go to people" in the
   palette; the way into the organizations pages.
 - **Order:** the own organization first, then the other organizations by
-  name, each marked as a client or external organization, then people
+  name, each marked as a client or external organization by its kind,
+  then people
   without an organization (freelancers, individual clients). Headings
   link to the organization's page for own staff. The own organization
   is marked "Your own organization" only for its people; clients and
@@ -204,7 +245,8 @@ manage none (`access.md`).
   (externals included), all ticked, own staff to tick (externals come with
   their organization), and three rows to invite people without an
   account (address, name, organization: the domain's if left empty, else
-  the only one involved; invited as clients). Leaving an address selects
+  the only client organization involved; invited as clients, so the rows
+  offer only the client organizations involved, decided 2026-11-28). Leaving an address selects
   the domain's organization if it's one of those involved and the
   inviter may put people there (as in `activation.md`, "Filled in from
   the address", decided 2026-11-22), else "By the address's domain"; only
@@ -269,21 +311,28 @@ manage none (`access.md`).
   /api/v1/organizations/{id}/` (with its people and the read-only sign-in
   setting; `move_ids` for people without an organization at its domains, asked
   whenever `domains` is sent,
-  above), `POST /api/v1/organizations/{id}/merge/` (`into_id`,
+  above; `kind`, "client" or "external", "client" when not sent, and
+  changed with PATCH while everybody fits, 400 naming who doesn't;
+  organizations carry `kind` and, for older CLIs, `is_own` too), `POST /api/v1/organizations/{id}/merge/` (`into_id`,
   `confirm`, `sso.md`), `PUT /api/v1/people/{id}/organization/`
   (`organization_id`, null for none). People carry `organization` (the
   name) and `organization_id`; invitations take `organization_id` or an
   existing `organization` by name (400 for an unknown one: create it
   first), else the address's domain decides.
 - **CLI:** `biwak orgs [show|create|update|merge|delete|move]` (`create`
-  and `update` with `--move ID`, `--move-nobody`), `biwak members
+  and `update` with `--move ID`, `--move-nobody` and `--kind
+  client|external`; the list and `show` say the kind), `biwak members
   invite … --organization NAME | --organization-id ID`; `biwak members`
   shows the organization.
 - **The importer** (`biwak/importer/importer.py`): Basecamp's companies
   become organizations by name (ignoring case and spaces); clients and
-  collaborators (staff who aren't Basecamp employees) get theirs, which
-  makes collaborators externals; employees the own organization. The dry
+  collaborators (staff who aren't Basecamp employees) get theirs, a new
+  one a client organization for a client, an external one for a
+  collaborator (decided 2026-11-28); somebody whose company is an
+  organization of the other kind gets none, and the report says so (a
+  collaborator without one is an external too). Employees get the own
+  organization. The dry
   run says "external" and the company. Clients and collaborators without
-  a company get the organization of their address's domain, as
-  invitations do (decided by the user 2026-11-23, `import-basecamp.md`). It assigns and mentions as in
+  a company get the organization of their address's domain where they
+  fit, as invitations do (decided by the user 2026-11-23, `import-basecamp.md`). It assigns and mentions as in
   Basecamp, also for a creator who's an external now.

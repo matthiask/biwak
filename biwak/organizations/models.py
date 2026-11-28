@@ -1,6 +1,6 @@
-"""Organizations people belong to (specs/organizations.md): the clients'
-companies, the own organization (``is_own``) and externals'. Staff of an
-organization other than the own one are externals and see only
+"""Organizations people belong to (specs/organizations.md), of a kind
+(``Kind``): the own organization, the clients' companies and the externals'.
+Staff of an organization other than the own one are externals and see only
 the projects they're members of (specs/access.md)."""
 
 import re
@@ -78,7 +78,7 @@ def own_values():
     memo = _own_pk.get()
     if memo is not None and "own" in memo:
         return memo["own"]
-    own = Organization.objects.filter(is_own=True).values_list("pk", "name").first()
+    own = Organization.objects.filter(kind=Kind.OWN).values_list("pk", "name").first()
     own = own or (None, "")
     if memo is not None:
         memo["own"] = own
@@ -113,6 +113,15 @@ def own_middleware(get_response):
     return middleware
 
 
+class Kind(models.TextChoices):
+    """What an organization is, stored (decided 2026-11-28 by the user, it
+    was derived from its people): who fits into it (``fits()``)"""
+
+    OWN = "own", _("your own organization")
+    CLIENT = "client", _("client organization")
+    EXTERNAL = "external", _("external organization")
+
+
 class SignIn(models.TextChoices):
     """How an organization's people sign in (specs/sso.md)"""
 
@@ -141,14 +150,17 @@ class OrganizationQuerySet(models.QuerySet):
         (decided 2026-11-21): created as "Our organization" if none is
         marked, signing in with Google allowed as for staff before
         (specs/sso.md)"""
-        own = self.filter(is_own=True).first()
+        own = self.filter(kind=Kind.OWN).first()
         if own is None:
             own = self.named(OWN_NAME) or Organization(
                 name=OWN_NAME, signin=SignIn.SSO_ALLOWED, idp=IdP.GOOGLE
             )
-            own.is_own = True
+            own.kind = Kind.OWN
             own.save()
         return own
+
+    def external(self):
+        return self.filter(kind=Kind.EXTERNAL)
 
     def named(self, name):
         """The organization of this name, ignoring case and spaces, or None"""
@@ -171,12 +183,15 @@ class Organization(models.Model):
         default=list,
         help_text=_("Inviting an address of these domains suggests the organization."),
     )
-    is_own = models.BooleanField(
-        _("your own organization"),
-        default=False,
+    kind = models.CharField(
+        _("kind"),
+        max_length=20,
+        choices=Kind,
+        default=Kind.CLIENT,
         help_text=_(
-            "Its staff see all-access projects; staff of other organizations"
-            " (externals) only the projects they're members of."
+            "A client organization has only clients, an external one only"
+            " staff, who see only the projects they're members of; your own"
+            " organization's staff see all-access projects."
         ),
     )
     # Single sign-on (specs/sso.md): admins only
@@ -203,8 +218,8 @@ class Organization(models.Model):
         constraints = [
             models.UniqueConstraint(Lower("name"), name="unique_organization_name"),
             models.UniqueConstraint(
-                fields=["is_own"],
-                condition=Q(is_own=True),
+                fields=["kind"],
+                condition=Q(kind="own"),
                 name="one_own_organization",
             ),
             models.CheckConstraint(
@@ -235,6 +250,24 @@ class Organization(models.Model):
         result = super().delete(*args, **kwargs)
         forget_own()
         return result
+
+    @property
+    def is_own(self):
+        return self.kind == Kind.OWN
+
+    @property
+    def is_external(self):
+        return self.kind == Kind.EXTERNAL
+
+    def fits(self, *, is_client):
+        """Whether a client (or staff) may belong to it (decided 2026-11-28
+        by the user): a client organization has only clients, an external
+        one only staff, the own one both"""
+        if self.kind == Kind.CLIENT:
+            return is_client
+        if self.kind == Kind.EXTERNAL:
+            return not is_client
+        return True
 
     @property
     def sso(self):

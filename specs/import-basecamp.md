@@ -421,7 +421,11 @@ same way.
   externals). Existing people keep theirs. A company is the organization
   it was imported as before (by Basecamp's company ID, `Company` in the
   mapping), else the one of its name (ignoring case and spaces), else a
-  new one. **The account's own company** (its employees') never becomes
+  new one: a client organization for a client, an external one for a
+  collaborator (the kind is stored, decided 2026-11-28,
+  `organizations.md`). Somebody whose company is an organization of the
+  other kind (a client of an external one, a collaborator of a client
+  one) gets none, and the report names them as a problem. **The account's own company** (its employees') never becomes
   an organization, whatever it or the own organization is called
   (decided 2026-11-22: renaming the own organization made every run
   create the company again); its collaborators are externals without
@@ -432,9 +436,9 @@ same way.
   the own organization's domain who left were imported as individual
   externals): a new client or collaborator without a company gets the
   organization whose domains include the address's, as invitations do
-  (`org_ops.for_new_person()`; free-mail domains never match; the own
-  and external organizations only when an admin imports,
-  `org_ops.can_touch()`). A collaborator who gets the own organization
+  (`org_ops.for_new_person()`; free-mail domains never match; only where
+  they fit its kind; the own and external organizations only when an
+  admin imports, `org_ops.can_touch()`). A collaborator who gets the own organization
   so is own staff, still inactive like collaborators (waiting to be
   activated). The dry run says so after the kind: "Gus Example
   <gus@team.example> (staff, Example Team by the address)". People with

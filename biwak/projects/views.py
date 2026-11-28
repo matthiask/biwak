@@ -19,7 +19,7 @@ from biwak.items import glance, operations as ops, visibility
 from biwak.items.models import Item, Kind, Status
 from biwak.modals import form_response
 from biwak.organizations import operations as org_ops
-from biwak.organizations.models import Organization
+from biwak.organizations.models import Kind as OrgKind, Organization
 from biwak.organizations.people import invitation_actions, project_groups
 from biwak.projects import operations as project_ops, template_views
 from biwak.projects.models import Project
@@ -124,8 +124,8 @@ class NewProjectForm(ProjectForm):
         super().__init__(*args, **kwargs)
         self.actor = actor
         self.stage = step or self.data.get("step") or ORGANIZATIONS
-        self.fields["organizations"].queryset = Organization.objects.filter(
-            is_own=False
+        self.fields["organizations"].queryset = Organization.objects.exclude(
+            kind=OrgKind.OWN
         )
         templates = templates_for(actor).filter(archived_at__isnull=True)
         if templates.exists():
@@ -207,9 +207,11 @@ class InviteRow(Form):
 
     def __init__(self, *args, organizations, **kwargs):
         super().__init__(*args, **kwargs)
-        self.chosen = organizations
+        # Invited as clients: into the client organizations involved only
+        # (decided 2026-11-28)
+        self.chosen = [org for org in organizations if org.kind == OrgKind.CLIENT]
         self.fields["organization"].queryset = Organization.objects.filter(
-            pk__in=[org.pk for org in organizations]
+            pk__in=[org.pk for org in self.chosen]
         )
 
     def clean(self):

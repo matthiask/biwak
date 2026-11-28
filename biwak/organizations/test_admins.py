@@ -16,7 +16,7 @@ class AdminsTest(TestCase):
         self.own = organization("Example Team", is_own=True)
         self.root = person("Root", is_admin=True, organization=self.own)
         self.other_admin = person("Ora", is_admin=True)  # the own one too
-        self.agency = organization("Example Agency")
+        self.agency = organization("Example Agency", kind="external")
 
     def test_no_admin_externals(self):
         pia = external("Pia")
@@ -118,17 +118,17 @@ class AdminsTest(TestCase):
         self.client.force_login(self.root)
         response = self.client.post(
             f"/admin/organizations/organization/{self.own.pk}/change/",
-            {"name": "Example Team", "domains": ""},
+            {"name": "Example Team", "domains": "", "kind": "client"},
         )
         self.assertEqual(response.status_code, 200)
         self.own.refresh_from_db()
         self.assertTrue(self.own.is_own)
         response = self.client.post(
             f"/admin/organizations/organization/{self.agency.pk}/change/",
-            {"name": "Example Agency", "domains": "", "is_own": "on"},
+            {"name": "Example Agency", "domains": "", "kind": "own"},
         )
         self.assertContains(response, "no admin")
-        self.assertEqual(Organization.objects.get(is_own=True), self.own)
+        self.assertEqual(Organization.objects.get(kind="own"), self.own)
 
 
 class IndividualsTest(TestCase):
@@ -147,7 +147,7 @@ class IndividualsTest(TestCase):
 
         root = User.objects.create_superuser("root@example.org")
         self.assertTrue(root.organization.is_own)
-        self.assertEqual(Organization.objects.get(is_own=True).name, "Our organization")
+        self.assertEqual(Organization.objects.get(kind="own").name, "Our organization")
 
     def test_inviting_staff_without_a_choice(self):
         from biwak.projects import operations as project_ops
@@ -165,22 +165,3 @@ class IndividualsTest(TestCase):
             camp, email="hal@example.net", is_client=False, organization=own, actor=root
         )
         self.assertFalse(hal.is_external)
-
-    def test_the_migration(self):
-        from importlib import import_module
-
-        from django.apps import apps
-
-        from biwak.accounts.models import User
-
-        Organization.objects.filter(is_own=True).delete()
-        bob = person("Bob", organization=None)
-        cleo = person("Cleo", client=True, organization=None)
-        migration = import_module(
-            "biwak.organizations.migrations.0003_own_organization"
-        )
-        migration.own_organization(apps, None)
-        own = Organization.objects.get(is_own=True)
-        self.assertEqual(own.name, "Our organization")
-        self.assertEqual(User.objects.get(pk=bob.pk).organization, own)
-        self.assertIsNone(User.objects.get(pk=cleo.pk).organization)

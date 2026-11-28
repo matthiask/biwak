@@ -413,6 +413,7 @@ class SwitchingTest(RequiredTestCase):
             {
                 "name": "Acme Ltd",
                 "domains": "acme.example",
+                "kind": "client",
                 "signin": "sso_required",
                 "idp": "google",
                 "tenant_id": "",
