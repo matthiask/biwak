@@ -127,7 +127,8 @@ for or removes somebody else.
 - **Read-only** (`Doc.read_only`, staff on the page, `read_only` in
   `PATCH /api/v1/docs/{id}/`, `biwak docs read-only DOC [--off]`): nobody
   edits, staff neither, until staff switch it off; no event; its
-  checkboxes can't be ticked, comments still can.
+  checkboxes can't be ticked, nothing saved as a version or restored
+  (`save_version()` too, decided 2026-11-28), comments still can.
 - **Frontend:** `frontend/collab.js` is a chunk loaded on the editor
   page only: Yjs, y-websocket (cross-tab broadcasting off), the rich
   editor with y-prosemirror (its undo, per person; the others' cursors
