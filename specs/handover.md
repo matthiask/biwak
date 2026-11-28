@@ -193,7 +193,10 @@ across projects, told once about dates, moving telling nobody.
   language), renamed later (confirmed 2026-11-22). Visible to clients
   when every list the to-dos come from is, else internal
   (`new_list_visible()`, decided 2026-11-23: client-visible to-dos
-  shouldn't silently disappear for clients).
+  shouldn't silently disappear for clients). Internal in a project
+  without clients (decided 2026-11-28 by the user, verification round
+  2: "No clients, no switch", `access.md`, as everywhere else;
+  `offers_client_switch()`), so the dialog says it hides them.
 - **Across projects** (`ops.move_todos_to()`, built 2026-11-22):
   to-dos from other projects come along with comments, reactions,
   events and attachments (their project updated), completed ones too;

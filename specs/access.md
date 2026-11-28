@@ -239,7 +239,9 @@ and `--clients` say so too; its visibility switch
 link keeps its switch, as on the page. Copying a list into a project
 without clients makes an internal copy (the page, whose form offers
 the switch before the project is chosen) or is refused (the API),
-decided 2026-11-28. Tests:
+decided 2026-11-28. The selection's "Move…" into "New list" of a
+project without clients makes an internal list (decided 2026-11-28 by
+the user, verification round 2, `new_list_visible()`). Tests:
 `biwak/projects/test_client_switch.py`.
 
 ## Making it obvious

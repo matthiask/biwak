@@ -263,6 +263,26 @@ class ShowingAcrossProjectsTest(Fixture, TestCase):
         self.assertEqual(self.tent.project, self.other)
         self.assertTrue(self.tent.is_client_visible)
 
+    def test_a_new_list_in_a_project_without_clients_is_internal(self):
+        """No clients, no switch (decided 2026-11-28 by the user,
+        verification round 2), as everywhere else; moving says it hides
+        them"""
+        quiet = project("Quiet", members=[self.ada])
+        url = reverse("todos_move_selected") + f"?items={self.tent.pk}"
+        data = {
+            "project": quiet.pk,
+            "shown": quiet.pk,
+            "target": "new",
+            "index": "end",
+            "confirmed": f"{quiet.pk}:new",
+        }
+        response = self.client.post(url, data, headers={"HX-Modal": "true"})
+        assert_modal_redirect(self, response)
+        self.tent.refresh_from_db()
+        self.assertEqual(self.tent.project, quiet)
+        self.assertFalse(self.tent.parent.is_client_visible)
+        self.assertFalse(self.tent.is_client_visible)
+
     def test_no_new_clients_nothing_asked(self):
         self.other.memberships.filter(user=self.dot).delete()
         response = self.api(

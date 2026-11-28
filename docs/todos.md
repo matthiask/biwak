@@ -98,7 +98,8 @@ somebody leaves and their to-dos go to someone else:
   groups, to the top or the end, next to each other. Staff first choose
   the project, also another one, then the list, or "New list" (named
   after the list they come from, or "Moved to-dos"; rename it later),
-  visible to clients when the lists they come from are. Before to-dos
+  visible to clients when the lists they come from are and the project
+  has clients. Before to-dos
   clients see go into an internal list, the form says clients won't
   see them any more; before internal ones go into a list clients see,
   or visible ones into another project whose clients didn't see them,

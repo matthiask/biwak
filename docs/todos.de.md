@@ -120,7 +120,7 @@ Beispiel, wenn jemand geht und die To-dos an jemand anderen gehen:
   wählen zuerst das Projekt, auch ein anderes, dann die Liste oder „Neue
   Liste“ (benannt nach der Liste, aus der sie kommen, oder „Verschobene
   To-dos“; später umbenennen), für Kund:innen sichtbar, wenn die Listen,
-  aus denen sie kommen, es sind. Bevor To-dos, die Kund:innen sehen, in
+  aus denen sie kommen, es sind und das Projekt Kund:innen hat. Bevor To-dos, die Kund:innen sehen, in
   eine interne Liste kommen, sagt das Formular, dass Kund:innen sie
   nicht mehr sehen; bevor interne in eine Liste kommen, die Kund:innen
   sehen, oder sichtbare in ein anderes Projekt, dessen Kund:innen sie
