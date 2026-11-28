@@ -388,22 +388,23 @@ def tick_doc(item, *, actor, index, version, checked=None):
     (``Doc.content``, which follows the typing after a few seconds: its box
     is ticked in the state it came from, and the typing since merges
     around it) or the live one (as the editors have it). ``ChecklistConflict``
-    if it's neither. Returns the new text."""
+    if it's neither. Returns the text the page showed with the tick, not
+    the merged one: when the merge brought in more (others' typing), the
+    page's next tick is refused and the page reloads, instead of ticking
+    a box that moved (found 2026-11-28, verification round 2)."""
     doc = _locked(item)
     if doc.read_only:
         raise DocReadOnly
     if checklists.text_hash(doc.content) == version:
-        changed = live.apply_text(
-            doc, checklists.tick(doc.content, index, checked), user=actor
-        )
+        ticked = checklists.tick(doc.content, index, checked)
+        changed = live.apply_text(doc, ticked, user=actor)
     elif checklists.text_hash(current := live.live_text(doc)) == version:
-        changed = live.apply_live_text(
-            doc, checklists.tick(current, index, checked), user=actor
-        )
+        ticked = checklists.tick(current, index, checked)
+        changed = live.apply_live_text(doc, ticked, user=actor)
     else:
         raise ops.ChecklistConflict(*editing.last_change(item))
     _save(item, doc, actor=actor if changed else None)
-    return doc.content
+    return ticked
 
 
 @transaction.atomic
