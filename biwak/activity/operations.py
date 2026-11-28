@@ -55,6 +55,10 @@ def _mergeable(earlier, data):
     in the creator's name too (decided 2026-11-28)."""
     if earlier.get("imported") != data.get("imported"):
         return False
+    # A change of a check-in's people asked is a line of its own, naming
+    # them (``people_was``; decided 2026-11-28, specs/checkins.md)
+    if ("people_was" in earlier) != ("people_was" in data):
+        return False
     if ("batch" in earlier) == ("batch" in data):
         return True
     batch, other = (earlier, data) if "batch" in earlier else (data, earlier)

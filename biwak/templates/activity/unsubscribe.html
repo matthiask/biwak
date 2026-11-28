@@ -20,14 +20,25 @@
         {% endif %}
       {% elif question %}
         {% comment %}
-          A check-in's question: the summaries stop, the person asked is
-          still asked (decided 2026-11-28, specs/checkins.md)
+          A check-in's question: the summaries stop, or the mails about the
+          answers for who chose those; the person asked is still asked
+          (decided 2026-11-28, specs/checkins.md)
         {% endcomment %}
         <h1 class="h4">
           {% if done %}{% translate "Unsubscribed" %}{% else %}{% translate "Unsubscribe?" %}{% endif %}
         </h1>
         <p>
-          {% if done %}
+          {% if not summaries %}
+            {% if done and title %}
+              {% blocktranslate %}You won't get mails about the answers to “{{ title }}” any more, unless somebody mentions you.{% endblocktranslate %}
+            {% elif done %}
+              {% translate "You won't get mails about the answers any more, unless somebody mentions you." %}
+            {% elif title %}
+              {% blocktranslate %}Stop getting mails about the answers to “{{ title }}”?{% endblocktranslate %}
+            {% else %}
+              {% translate "Stop getting mails about the answers?" %}
+            {% endif %}
+          {% elif done %}
             {% if title %}
               {% blocktranslate %}You won't get the summaries of the answers to “{{ title }}” any more, unless somebody mentions you.{% endblocktranslate %}
             {% else %}

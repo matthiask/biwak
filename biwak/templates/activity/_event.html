@@ -30,6 +30,19 @@
   {% endif %}
 {% elif event.action == "created" %}
   {% blocktranslate %}created {{ subject }}{% endblocktranslate %}
+{% elif event.action == "edited" and "people_was" in event.data and not what %}
+  {# A check-in's people asked, only those the viewer may know (feed.attach()) #}
+  {% capture as added %}{{ event.people_added|join:", " }}{% endcapture %}
+  {% capture as removed %}{{ event.people_removed|join:", " }}{% endcapture %}
+  {% if added and removed %}
+    {% blocktranslate %}added {{ added }} to and removed {{ removed }} from the people asked on {{ subject }}{% endblocktranslate %}
+  {% elif added %}
+    {% blocktranslate %}added {{ added }} to the people asked on {{ subject }}{% endblocktranslate %}
+  {% elif removed %}
+    {% blocktranslate %}removed {{ removed }} from the people asked on {{ subject }}{% endblocktranslate %}
+  {% else %}
+    {% blocktranslate %}changed the people asked on {{ subject }}{% endblocktranslate %}
+  {% endif %}
 {% elif event.action == "edited" %}
   {% blocktranslate %}edited {{ subject }}{% endblocktranslate %}
 {% elif event.action == "completed" %}

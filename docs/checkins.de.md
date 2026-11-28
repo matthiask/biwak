@@ -26,6 +26,7 @@ Mitarbeitende öffnen **Check-ins** auf der Seite des Projekts und wählen
   aber nicht gefragt und können nicht hinzugefügt werden. Die Seite der
   Frage markiert sie mit „(inaktiv)“ oder „(nicht gefragt: sieht den
   Check-in nicht)“; sind sie zurück, werden sie wieder gefragt.
+  Die Aktivität sagt, wer hinzugekommen ist und wer entfernt wurde.
 
 „Pausieren“ hält das Fragen an, und „Fortsetzen“ beginnt es wieder;
 Daten, die während der Pause verpasst wurden, werden nicht nachgeholt.
@@ -72,7 +73,8 @@ Benachrichtigungsstufe spielt hier keine Rolle: Abonniert heisst, du
 hörst von den Antworten. Antworten abonniert dich für deine eigene
 Antwort (Kommentare dazu erreichen dich), nicht für die aller.
 Gefragte, die das Projekt verlassen und zurückkommen, abonnieren die
-Frage wieder.
+Frage wieder; wer später zu „Gefragte Personen“ hinzukommt, abonniert
+sie nicht.
 
 Alle Abonnent:innen wählen auf der Seite der Frage, wie sie von
 Antworten hören („Mails zu Antworten“):
@@ -89,7 +91,8 @@ Solange eine Frage im Papierkorb ist, oder alle Antworten einer Runde,
 wartet ihre Zusammenfassung; wiederhergestellt, geht sie hinaus.
 
 „Nicht mehr abonnieren“ in der Mail der Frage oder der Zusammenfassung
-beendet die Zusammenfassungen. Wirst du gefragt, wirst du weiterhin
+beendet die Zusammenfassungen, oder die Mails zu jeder Antwort, wenn du
+die gewählt hast. Wirst du gefragt, wirst du weiterhin
 gefragt und bekommst die Mail der Frage; Mitarbeitende können dich aus
 „Gefragte Personen“ entfernen.
 

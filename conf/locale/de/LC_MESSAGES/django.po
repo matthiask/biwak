@@ -6680,6 +6680,26 @@ msgstr "hat %(subject)s erstellt"
 
 #: biwak/templates/activity/_event.html
 #, python-format
+msgid "added %(added)s to and removed %(removed)s from the people asked on %(subject)s"
+msgstr "hat bei %(subject)s %(added)s zu den gefragten Personen hinzugefügt und %(removed)s entfernt"
+
+#: biwak/templates/activity/_event.html
+#, python-format
+msgid "added %(added)s to the people asked on %(subject)s"
+msgstr "hat bei %(subject)s %(added)s zu den gefragten Personen hinzugefügt"
+
+#: biwak/templates/activity/_event.html
+#, python-format
+msgid "removed %(removed)s from the people asked on %(subject)s"
+msgstr "hat bei %(subject)s %(removed)s aus den gefragten Personen entfernt"
+
+#: biwak/templates/activity/_event.html
+#, python-format
+msgid "changed the people asked on %(subject)s"
+msgstr "hat die gefragten Personen bei %(subject)s geändert"
+
+#: biwak/templates/activity/_event.html
+#, python-format
 msgid "edited %(subject)s"
 msgstr "hat %(subject)s bearbeitet"
 
@@ -7024,6 +7044,24 @@ msgstr "Nicht mehr abonniert"
 #: biwak/templates/activity/unsubscribe.html
 msgid "Unsubscribe?"
 msgstr "Nicht mehr abonnieren?"
+
+#: biwak/templates/activity/unsubscribe.html
+#, python-format
+msgid "You won't get mails about the answers to “%(title)s” any more, unless somebody mentions you."
+msgstr "Du erhältst keine Mails zu den Antworten auf „%(title)s“ mehr, ausser jemand erwähnt dich."
+
+#: biwak/templates/activity/unsubscribe.html
+msgid "You won't get mails about the answers any more, unless somebody mentions you."
+msgstr "Du erhältst keine Mails zu den Antworten mehr, ausser jemand erwähnt dich."
+
+#: biwak/templates/activity/unsubscribe.html
+#, python-format
+msgid "Stop getting mails about the answers to “%(title)s”?"
+msgstr "Keine Mails zu den Antworten auf „%(title)s“ mehr erhalten?"
+
+#: biwak/templates/activity/unsubscribe.html
+msgid "Stop getting mails about the answers?"
+msgstr "Keine Mails zu den Antworten mehr erhalten?"
 
 #: biwak/templates/activity/unsubscribe.html
 #, python-format

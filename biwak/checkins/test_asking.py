@@ -763,8 +763,9 @@ class AccessBackTest(CheckinTestCase):
         self.assertTrue(self.subscribed(dora, item))
 
     def test_activated_again(self):
-        """Deactivating keeps subscriptions (specs/activation.md); what was
-        lost meanwhile comes back with activating"""
+        """Deactivating keeps subscriptions (specs/activation.md) and gives
+        nobody sight of anything: activating subscribes nobody, coming back
+        to the project does"""
         from biwak.organizations import activation
 
         shared = self.question("Shared", visible=True, people=[self.ada, self.cleo])
@@ -772,8 +773,49 @@ class AccessBackTest(CheckinTestCase):
         activation.deactivate([self.cleo], actor=root)
         project_ops.remove_member(self.project, self.cleo, actor=self.ada)
         self.assertFalse(self.subscribed(self.cleo, shared))
-        from biwak.projects.models import Membership
-
-        Membership.objects.create(project=self.project, user=self.cleo)
         activation.activate([self.cleo], actor=root)
+        self.assertFalse(self.subscribed(self.cleo, shared))
+        project_ops.add_member(self.project, self.cleo, actor=self.ada)
+        self.assertTrue(self.subscribed(self.cleo, shared))
+
+    def test_asked_later_not_subscribed_by_activating(self):
+        """Only a change giving them sight of the question subscribes the
+        people asked (decided 2026-11-28 by the user, verification round 3)"""
+        from biwak.organizations import activation
+
+        dora = person("Dora")
+        self.project.memberships.create(user=dora)
+        root = person("Root", is_admin=True)
+        ops.update_question(
+            self.item, actor=self.ada, people=[self.ada, self.bob, dora]
+        )
+        self.assertFalse(self.subscribed(dora, self.item))
+        activation.deactivate([dora], actor=root)
+        activation.activate([dora], actor=root)
+        self.assertFalse(self.subscribed(dora, self.item))
+
+    def test_asked_later_not_subscribed_by_merging(self):
+        from biwak.organizations import operations as org_ops
+        from biwak.test_utils import organization
+
+        shared = self.question("Shared", visible=True, people=[self.ada])
+        ops.update_question(shared, actor=self.ada, people=[self.ada, self.cleo])
+        self.assertFalse(self.subscribed(self.cleo, shared))
+        root = person("Root", is_admin=True)
+        org_ops.merge(
+            self.cleo.organization,
+            organization("Example Other Client Ltd"),
+            actor=root,
+        )
+        self.assertFalse(self.subscribed(self.cleo, shared))
+
+    def test_access_back_while_in_the_trash(self):
+        """She gained sight of it while it was in the trash: subscribed,
+        so she is once it's restored"""
+        shared = self.question("Shared", visible=True, people=[self.ada, self.cleo])
+        item_ops.trash(shared, actor=self.ada)
+        project_ops.remove_member(self.project, self.cleo, actor=self.ada)
+        self.assertFalse(self.subscribed(self.cleo, shared))
+        project_ops.add_member(self.project, self.cleo, actor=self.ada)
+        item_ops.restore(shared, actor=self.ada)
         self.assertTrue(self.subscribed(self.cleo, shared))

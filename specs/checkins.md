@@ -40,11 +40,24 @@ and answering, `mails.py`).
   them alone. Losing access drops the subscription
   (`forget_lost_access()`); **people asked who get access back are
   subscribed again** (decided 2026-11-28 by the user, verification
-  round 2): added to the project again, activated again, moved into
-  another organization (`subscribe_asked()`, from `add_member()`,
-  `activation.activate()` and `organizations.access_changed()`),
-  automatically, so an earlier unsubscribing stays; not while
-  importing.
+  round 2): added to the project again, moved into another
+  organization (`subscribe_asked()`, from `add_member()` and
+  `organizations.access_changed()`), automatically, so an earlier
+  unsubscribing stays; not while importing. **Only a change that gives
+  them sight of the question they didn't have subscribes them** (decided
+  2026-11-28 by the user, verification round 3: people added to "People
+  asked" later, never subscribed, were subscribed when activated again
+  or when their organization was merged): `questions_seen()` before the
+  change, `subscribe_asked(seen=…)` after it. Sight is judged as if the
+  person were active, as `forget_lost_access()` does, so activating
+  subscribes nobody (deactivating kept their subscriptions; what they
+  lost meanwhile comes back with what gives them sight again). An
+  inactive person who gains sight (moved into another organization)
+  isn't subscribed: inactive people can't be. The question in the trash
+  counts as seen (decided 2026-11-28, verification round 3: who got
+  access back while it was there wasn't subscribed when it was
+  restored); they're subscribed then, and hear about it once it's
+  restored.
 - **Anybody who can see the question answers** (decided 2026-11-21),
   asked or not: `can_answer()` is active and `can_see()`; pages, API,
   CLI and mail replies alike. Answering subscribes the author to their
@@ -148,7 +161,18 @@ Traps the tests cover (`schedule.py`):
   gives on or after it; "every two weeks" counts its phase from the
   first date's week (fine as it is, 2026-11-20).
 - **People** added are asked from the next occurrence; removing keeps
-  their answers.
+  their answers. **Changing them is an edit** (decided 2026-11-28 by the
+  user, verification round 3: it recorded no event): `set_people()`
+  records `edited` with `people_was` and `people` (the IDs before and
+  after; the API's people keys, filtered for the reader), a line of its
+  own in the feed ("added Dora to and removed Bob from the people asked
+  on …", only the people the reader may know, `feed.attach()`), never
+  merged with another edit (`_mergeable()`), but merging with the
+  person's next change of the people in the editing session (the first
+  `people_was` stays). It reads by acting, as edits do. The history
+  shows it from the audit log ("Asked", "No longer asked") as before.
+  Not when the question is created, nor the importer's adding who
+  answered in Basecamp (the question's events keep Basecamp's times).
 - **People away aren't asked** (decided 2026-11-22,
   `quiet-hours.md`): away on the occurrence's date (the installation's
   time zone; after downtime or a gap before midnight the day before the
@@ -187,7 +211,10 @@ Traps the tests cover (`schedule.py`):
   get the summaries of the answers …", and to people asked
   (`asked_ids()`) that they're still asked and get the question's mail,
   a staff member can take them off "People asked" (like the page for
-  assigned to-dos).
+  assigned to-dos). It speaks of the person's mails (decided 2026-11-28
+  by the user, verification round 3): the summaries, or for who chose
+  "a mail for each answer" (or "no mails") "You won't get mails about
+  the answers …".
 - **Replying** to the question mail answers that occurrence
   (`reply_headers()` in `biwak/checkins/mails.py`, `notifications.md`);
   the summary has no `Reply-To`.
