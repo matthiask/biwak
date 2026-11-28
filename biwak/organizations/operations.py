@@ -34,13 +34,21 @@ from biwak.organizations.models import (
 )
 
 
-def access_changed(people):
+def sight(people):
+    """What ``access_changed()`` compares with: call it before the change"""
+    from biwak.checkins.operations import questions_seen
+
+    return questions_seen(set(people) - {None})
+
+
+def access_changed(people, *, seen):
     """These people (IDs) may have stopped seeing all-access projects: their
     subscriptions in projects they can't open anymore go (like
     ``remove_member()``), and their open editors and pages check their
-    access again after the commit. Or started seeing them again: the
-    check-ins they're asked are subscribed again (``subscribe_asked()``).
-    Call it after the change."""
+    access again after the commit. Or started seeing them: the check-ins
+    they're asked and didn't see before (``seen``, ``sight()`` before the
+    change) are subscribed (``subscribe_asked()``). Call it after the
+    change."""
     from biwak.accounts.models import User
     from biwak.checkins.operations import subscribe_asked
     from biwak.collab import live
@@ -48,7 +56,7 @@ def access_changed(people):
 
     for user in User.objects.filter(pk__in=set(people) - {None}):
         forget_lost_access(user)
-        subscribe_asked(user)
+        subscribe_asked(user, seen=seen)
         live.check_access(user=user.pk)
 
 
@@ -525,6 +533,7 @@ def merge(source, target, *, actor, confirmed=False):
         if not confirmed:
             raise ValidationError(merge_warning(source, target), code="confirm")
     moved = list(source.people.values_list("pk", flat=True))
+    seen = sight(moved)
     source.people.update(organization=target)
     domains = [d for d in source.domains if d not in target.domains]
     if domains:
@@ -532,7 +541,7 @@ def merge(source, target, *, actor, confirmed=False):
         target.save(update_fields=["domains"])
     _relink_imported(source, target)
     source.delete()
-    access_changed(moved)
+    access_changed(moved, seen=seen)
     if target.requires_sso:
         from biwak.accounts import sso
 
@@ -576,9 +585,10 @@ def set_organization(user, org, *, actor):
         # Without an organization, staff are the own organization
         _no_admin_externals([user], own_after=org is not None and org.is_own)
     was_own_staff = user.sees_all_access
+    seen = sight([user.pk])
     user.organization = org
     user.save(update_fields=["organization"])
-    access_changed([user.pk])
+    access_changed([user.pk], seen=seen)
     if was_own_staff and not user.sees_all_access:
         left_own_staff(user, actor=actor)
     return user
@@ -601,10 +611,11 @@ def mark_own(org, *, actor):
     unmarked = list(
         Organization.objects.filter(is_own=True).values_list("people", flat=True)
     )
+    seen = sight(unmarked)
     Organization.objects.filter(is_own=True).update(is_own=False)
     org.is_own = True
     org.save(update_fields=["is_own"])
-    access_changed(unmarked)
+    access_changed(unmarked, seen=seen)
     return org
 
 

@@ -95,11 +95,9 @@ def activate(users, *, actor, mail=False):
             continue
         user.is_active, user.left_at, user.left_in_basecamp = True, None, False
         user.save(update_fields=["is_active", "left_at", "left_in_basecamp"])
-        # Asked on check-ins they lost meanwhile: subscribed again
-        # (decided 2026-11-28)
-        from biwak.checkins.operations import subscribe_asked
-
-        subscribe_asked(user)
+        # Activating gives sight of nothing they didn't have before
+        # deactivating: the questions they're asked stay as they were
+        # (``checkins.operations.subscribe_asked()``, decided 2026-11-28)
         mailed = mail and mail_invitation(user, actor=actor)
         done.append((user, mailed))
     return done

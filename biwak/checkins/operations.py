@@ -333,25 +333,44 @@ def asked_ids(question):
     )
 
 
-def subscribe_asked(user, *, project=None):
-    """Subscribes the person to the questions they're asked and see now
-    (in ``project``, or everywhere), automatically: an earlier
-    unsubscribing stays. Losing access drops the subscription
-    (``forget_lost_access()``); getting it back, re-added to the project,
-    activated again or in another organization, brings it back (decided
-    2026-11-28 by the user, verification round 2)."""
+def questions_seen(people, *, project=None):
+    """``{person's ID: IDs of the questions (in ``project``, or everywhere)
+    they're asked and see}``, before a change that may give them sight of
+    some, for ``subscribe_asked()`` after it. Judged as if they were active,
+    like ``forget_lost_access()``: deactivating and activating change
+    nobody's sight (specs/checkins.md)."""
+    from biwak.accounts.models import User
+
+    seen = {}
+    for user in User.objects.filter(pk__in={getattr(p, "pk", p) for p in people}):
+        if not user.is_active:
+            user.is_active = True
+        items = Item.objects.visible_to(user).filter(
+            kind=Kind.QUESTION, question__people=user
+        )
+        if project is not None:
+            items = items.filter(project=project)
+        seen[user.pk] = set(items.values_list("pk", flat=True))
+    return seen
+
+
+def subscribe_asked(user, *, seen, project=None):
+    """Subscribes the person to the questions they're asked and see now (in
+    ``project``, or everywhere) but didn't before the change (``seen``,
+    from ``questions_seen()``), automatically: an earlier unsubscribing
+    stays. Losing access drops the subscription (``forget_lost_access()``);
+    getting it back, re-added to the project or in another organization,
+    brings it back (decided 2026-11-28 by the user, verification round 2),
+    and only that: people added to "People asked" later aren't subscribed
+    by a change that leaves their sight as it was (decided 2026-11-28 by
+    the user, verification round 3)."""
     if not user.is_active or is_importing():
         # The importer brings the source's subscriptions
         return
-    items = (
-        Item.objects
-        .visible_to(user)
-        .filter(kind=Kind.QUESTION, question__people=user)
-        .exclude(subscriptions__user=user)
-    )
-    if project is not None:
-        items = items.filter(project=project)
-    for item in items:
+    before = seen.get(user.pk, set())
+    now = questions_seen([user], project=project).get(user.pk, set())
+    items = Item.objects.filter(pk__in=now - before).exclude(subscriptions__user=user)
+    for item in items.order_by("pk"):
         subscribe(user, item, explicit=False)
 
 

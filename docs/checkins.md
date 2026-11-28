@@ -58,7 +58,8 @@ are the people asked and whoever created the question. Like on any item,
 "Manage…" adds others. Your notification level doesn't matter here:
 subscribed means you hear about the answers. Answering subscribes you to
 your own answer (comments on it reach you), not to everybody's. People
-asked who leave the project and come back are subscribed again.
+asked who leave the project and come back are subscribed again; added
+to "People asked" later, they aren't subscribed.
 
 Each subscriber chooses on the question's page how they hear about
 answers ("Mails about answers"):

@@ -40,11 +40,20 @@ and answering, `mails.py`).
   them alone. Losing access drops the subscription
   (`forget_lost_access()`); **people asked who get access back are
   subscribed again** (decided 2026-11-28 by the user, verification
-  round 2): added to the project again, activated again, moved into
-  another organization (`subscribe_asked()`, from `add_member()`,
-  `activation.activate()` and `organizations.access_changed()`),
-  automatically, so an earlier unsubscribing stays; not while
-  importing.
+  round 2): added to the project again, moved into another
+  organization (`subscribe_asked()`, from `add_member()` and
+  `organizations.access_changed()`), automatically, so an earlier
+  unsubscribing stays; not while importing. **Only a change that gives
+  them sight of the question they didn't have subscribes them** (decided
+  2026-11-28 by the user, verification round 3: people added to "People
+  asked" later, never subscribed, were subscribed when activated again
+  or when their organization was merged): `questions_seen()` before the
+  change, `subscribe_asked(seen=…)` after it. Sight is judged as if the
+  person were active, as `forget_lost_access()` does, so activating
+  subscribes nobody (deactivating kept their subscriptions; what they
+  lost meanwhile comes back with what gives them sight again). An
+  inactive person who gains sight (moved into another organization)
+  isn't subscribed: inactive people can't be.
 - **Anybody who can see the question answers** (decided 2026-11-21),
   asked or not: `can_answer()` is active and `can_see()`; pages, API,
   CLI and mail replies alike. Answering subscribes the author to their

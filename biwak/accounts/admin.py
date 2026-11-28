@@ -136,12 +136,14 @@ class UserAdmin(admin.ReadWriteModelAdmin):
             access_changed,
             left_own_staff,
             made_client,
+            sight,
         )
 
         if not change:
             super().save_model(request, obj, form, change)
             return
         before = activation.lock_with_admins([obj.pk])[0]
+        seen = sight([obj.pk])
         deactivating = before.is_active and not obj.is_active
         activating = not before.is_active and obj.is_active
         if before.is_active and before.is_admin and not obj.is_admin:
@@ -160,7 +162,7 @@ class UserAdmin(admin.ReadWriteModelAdmin):
             obj.organization_id,
             obj.is_client,
         ):
-            access_changed([obj.pk])
+            access_changed([obj.pk], seen=seen)
         if obj.is_client and not before.is_client:
             made_client(obj, actor=request.user)
         elif before.sees_all_access and not obj.sees_all_access:

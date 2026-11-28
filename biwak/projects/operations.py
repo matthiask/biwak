@@ -88,15 +88,16 @@ def add_member(project, user, *, actor, notify=NOTIFY_TAGGED):
         raise ValueError(_("Templates have no members."))
     if notify not in NOTIFY_CHOICES:
         raise ValueError(f"Unknown choice {notify!r}")
+    from biwak.checkins.operations import questions_seen, subscribe_asked
+
+    seen = questions_seen([user], project=project)
     _membership, created = Membership.objects.get_or_create(project=project, user=user)
     LevelOverride.objects.get_or_create(
         user=user, project=project, defaults={"level": NOTIFY_CHOICES[notify]}
     )
     if created:
-        from biwak.checkins.operations import subscribe_asked
-
         # Asked on its check-ins before leaving: subscribed again
-        subscribe_asked(user, project=project)
+        subscribe_asked(user, seen=seen, project=project)
         if actor == user:
             record(actor=actor, action=Action.JOINED, project=project)
         else:
