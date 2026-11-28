@@ -6,8 +6,8 @@ fixed or decided (adapted from Workbench's `specs/verification.md`,
 decided 2026-11-28 by the user).
 
 **Status:** spec written (2026-11-28); rounds 1 and 2 run on
-2026-11-28. Round 2's questions were answered the same day; what was
-decided and what's left to fix are below.
+2026-11-28; round 2's questions were answered and built the same day,
+what's still open is below.
 
 ## Why
 
@@ -324,34 +324,28 @@ the code: the mail reply below the quote, the tick's version). Fixed
   logged as who typed; the history hides the groups of lists the viewer
   can't see ("another group").
 
-**To fix** (verified, no decision needed, not done yet):
+**To fix:** the verified findings above were fixed on 2026-11-28 with
+the decisions below (the pickers keep people the reader may not know
+without naming them; "assigned it to someone"; the conflict check and
+the tick's version; the CLI's times in the installation's zone and
+`biwak messages` reading every page; column titles only where their list
+is seen; an `edited` event only for who typed).
 
-- **People:** the to-do's edit form, "Assign…" and a check-in's "People
-  asked" name people already picked to clients and externals who may not
-  know them (a removed member still assigned to a completed to-do):
-  `assignable_or_assigned()`, `assignable_to_all_or_assigned()`,
-  `checkins/views.py`'s "Those already asked stay"; they have to be kept
-  without being shown, as the subscribers' modal does. The API's
-  `todos/assign/` accepts such a person's ID too. The feed says
-  "assigned it to ·" after a withdrawn invitation's account is deleted
-  (`assigned` and `unassigned` events store IDs only).
-- **Docs:** a whole-text save is refused with "… saved a newer version"
-  when only the saver changed anything since (the co-authors carried
-  over to the replaced version, round 1's fix); a tick on a doc's
-  reading page answers with the version of the merged text, others'
-  unsaved typing included, so the next tick can hit the wrong box.
-- **CLI:** a check-in's "Next" is UTC beside its local time of day
-  (`[:16]` of the API's timestamps, CLI-wide); `biwak messages --project
-  P --limit N` reads one page only (and `--json` prints the page object:
-  changing that is a decision).
-- **Who did what:** a column's title of the project a to-do came from
-  shows in its events to everybody in the new project, clients too
-  (`data["group"]`, `_event.html`); "Save as a version" by somebody who
-  typed nothing gives them an `edited` event when others' typing is
-  merged.
+**Still open** (found while building, not decided):
 
-**Decided, to build** (the user, 2026-11-28; each goes into its part's
-spec when built):
+- A to-do moved in Biwak to another project and then made internal in
+  Basecamp stays visible there (the import never moves across projects,
+  its internal twin is in the import's project); a visible folder moved
+  to another project keeps its "(internal)" twin in the first one.
+- A template's check-in questions still ask own staff moved to an
+  external organization (only assignments are dropped); marking another
+  organization as the own drops nobody's assignments in templates.
+- `biwak orgs merge` without `--confirm` doesn't say to add it.
+- `record()` takes an event's project from the item in memory: an item
+  loaded before a move to another project records in the old one.
+
+**Decided and built** (the user, 2026-11-28; built the same day, each in
+its part's spec, CLI 0.82.0):
 
 - **Import:** Basecamp wins also over items moved to another project in
   Biwak and over read-only docs: the import follows the item and writes
@@ -403,6 +397,9 @@ spec when built):
   projects and editing check-in questions in the CLI; ticking a box, a
   doc's "Tell people", marking lantern entries unread, renaming a person
   and the files' bulk move and trash in the API (and CLI).
+- **Organizations:** saving an organization asks about the people
+  without one at any of its domains, not only at new ones (the user,
+  2026-11-28: people who left at the own domain stayed without one).
 - **Who did what:** the history leaves out the import's own stamping
   right after creating an item; API tokens' `key_hash` and push
   devices' `endpoint` are left out of the audit log; "Save as a version"
