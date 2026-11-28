@@ -37,7 +37,8 @@ through every entry point (`AGENTS.md`).
 - **Staff** with access to a project see everything in it.
 - **Externals see only their projects** (decided 2026-11-21,
   `organizations.md`): staff whose organization isn't the own one
-  (freelancers, other agencies) and staff without an organization
+  (freelancers, other agencies: external organizations, a stored kind
+  since 2026-11-28) and staff without an organization
   (individuals) see only the projects they're members of; all-access
   projects open only to the own organization's staff. The own
   organization always exists and admins are always in it

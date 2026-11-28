@@ -2635,11 +2635,39 @@ class PeopleTest(ImportCase):
         self.assertEqual(cleo.organization, existing)
         finn = User.objects.get(email="finn@example.org")
         self.assertEqual(finn.organization.name, "Example Freelance")
+        self.assertEqual(finn.organization.kind, "external")
         self.assertTrue(finn.is_external)
         self.assertIn(
             "Finn Example <finn@example.org> (external, Example  Freelance)",
             report.people,
         )
+
+    def test_organizations_of_the_kind_they_fit(self):
+        """A new company's organization is a client one for clients, an
+        external one for collaborators; a company that's an organization of
+        the other kind gives none, reported (decided 2026-11-28)"""
+        organization("Example Freelance")  # a client organization
+        people = self.client_.data[f"/projects/{support.PROJECT}/people.json"]
+        people.append(
+            support.person(
+                5,
+                "Finn Example",
+                "finn@example.org",
+                company={"id": 11, "name": "Example Freelance"},
+            )
+            | {"employee": False}
+        )
+        report = self.run_import()
+        finn = User.objects.get(email="finn@example.org")
+        self.assertIsNone(finn.organization)
+        self.assertTrue(finn.is_external)
+        self.assertIn(
+            "Finn Example <finn@example.org> is external and Example Freelance a"
+            " client organization: imported without an organization",
+            report.problems,
+        )
+        cleo = User.objects.get(email="cleo@example.org")
+        self.assertEqual(cleo.organization.kind, "client")
 
     def test_employees_in_the_own_organization_which_always_exists(self):
         self.run_import()
@@ -2829,7 +2857,7 @@ class PeopleTest(ImportCase):
         people = self.client_.data[f"/projects/{support.PROJECT}/people.json"]
         people.append(support.person(7, "Finn Example", "finn@example.org"))
         self.run_import()
-        staff = User.objects.filter(organization__is_own=True)
+        staff = User.objects.filter(organization__kind="own")
         self.assertEqual(staff.count(), 3)
         self.assertEqual(len(set(staff.values_list("mark", flat=True))), 3)
         cleo = User.objects.get(email="cleo@example.org")

@@ -15,8 +15,10 @@ One split for inviting, activating, deactivating and resets
 staff and externals (people of external organizations); clients and
 externals never (`can_manage_members()`: the forms offer everybody,
 whom externals mustn't learn about). Putting
-people into the own or an external organization is for admins too
-(`organizations.md`). Several people at once with someone the actor may
+people into the own or an external organization is for admins too, and
+only who fits an organization's kind goes into it: clients into client
+organizations, staff into external ones (`organizations.md`, decided
+2026-11-28). Several people at once with someone the actor may
 not change is refused as a whole. Pages answer 404 to clients and
 externals and 403 to staff for somebody they may not change; the API 403
 to both.
@@ -38,8 +40,11 @@ The form is `biwak/projects/invitations.py` with `frontend/invite.js`;
   from the address** (decided 2026-11-22): on leaving the address field
   the row shows the domain's organization (`for_new_person()`, free-mail
   domains fill nothing, an unknown domain leaves it empty), and for
-  admins sets the role: the own organization's domain staff, an
-  external organization's staff (external), anything else client. Only
+  admins sets the role, which follows the organization's kind (stored,
+  decided 2026-11-28): the own organization's domain staff, an external
+  organization's staff (external, also while nobody belongs to it yet),
+  a client organization's client. A domain's organization the person
+  wouldn't fit in their role isn't taken when the field is left empty. Only
   while the inviter hasn't changed those fields in that row; without
   JavaScript the server still takes the domain's organization when the
   field is empty. `invite_address()` (`/people/invite/address/?email=`,

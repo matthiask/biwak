@@ -18,6 +18,7 @@ from biwak.organizations import operations as org_ops
 from biwak.organizations.forms import OrganizationFieldMixin, organization_field
 from biwak.organizations.models import (
     IdP,
+    Kind,
     Organization,
     SignIn,
     normalize_domain,
@@ -66,21 +67,41 @@ def organization_detail(request, pk):
             "people": people,
             "can_touch": org_ops.can_touch(request.user, org),
             "can_change_signin": org_ops.can_change_signin(request.user),
-            "can_delete": org_ops.can_touch(request.user, org)
-            and not org.is_own
-            and not people,
+            # Nobody moves: staff delete empty external organizations too
+            # (decided 2026-11-28)
+            "can_delete": not org.is_own and not people,
         },
     )
 
 
 class OrganizationForm(Form):
-    """Its name and domains. Domains matching the addresses of people
+    """Its name, kind (client or external; the own one's is marked in the
+    Django admin) and domains. Domains matching the addresses of people
     without an organization ask before saving whether they move along
     (decided 2026-11-23 for new domains, 2026-11-28 for all of them):
     ``asking`` after ``is_valid()``, ``question()`` is the form asking,
     with them all ticked (``offered``, ``move``)."""
 
     name = forms.CharField(label=gettext_lazy("Name"), max_length=200)
+    kind = forms.TypedChoiceField(
+        label=gettext_lazy("Kind"),
+        choices=[
+            (Kind.CLIENT, gettext_lazy("Client organization: only clients")),
+            (
+                Kind.EXTERNAL,
+                gettext_lazy(
+                    "External organization: only staff, who see only the"
+                    " projects they're members of"
+                ),
+            ),
+        ],
+        coerce=Kind,
+        initial=Kind.CLIENT,
+        # Not posted: unchanged, a new one a client organization
+        required=False,
+        empty_value=None,
+        widget=forms.RadioSelect,
+    )
     domains = forms.CharField(
         label=gettext_lazy("Email domains"),
         required=False,
@@ -100,19 +121,22 @@ class OrganizationForm(Form):
         if instance is not None:
             kwargs.setdefault(
                 "initial",
-                {"name": instance.name, "domains": " ".join(instance.domains)},
+                {
+                    "name": instance.name,
+                    "kind": instance.kind,
+                    "domains": " ".join(instance.domains),
+                },
             )
         super().__init__(*args, **kwargs)
+        if instance is not None and instance.is_own:
+            # Marked in the Django admin (admins only)
+            del self.fields["kind"]
         if instance is not None and not org_ops.can_change_domains(user, instance):
-            # They decide whose sign-ins count (specs/sso.md), or who is
-            # suggested for an external organization (decided 2026-11-21)
+            # They decide whose sign-ins count (specs/sso.md)
             self.fields["domains"].disabled = True
-            self.fields["domains"].help_text = (
-                _("It signs in with %(provider)s: only admins change its domains.")
-                % {"provider": instance.idp_name}
-                if instance.sso
-                else _("An external organization: only admins change its domains.")
-            )
+            self.fields["domains"].help_text = _(
+                "It signs in with %(provider)s: only admins change its domains."
+            ) % {"provider": instance.idp_name}
         if newcomers is None and self._offered():
             # Asked before: the question again, from what was typed
             newcomers = org_ops.newcomers(
@@ -124,9 +148,19 @@ class OrganizationForm(Form):
                 ),
                 actor=user,
                 org=instance,
+                kind=self._kind(),
             )
         if newcomers is not None:
             self._ask(newcomers)
+
+    def _kind(self):
+        """The kind posted (or the stored one), for whom the question offers"""
+        if "kind" not in self.fields:
+            return self.instance.kind
+        value = self.data.get("kind") if self.is_bound else self.initial.get("kind")
+        if value in {Kind.CLIENT, Kind.EXTERNAL}:
+            return value
+        return self.instance.kind if self.instance is not None else Kind.CLIENT
 
     def _offered(self):
         value = (
@@ -164,6 +198,15 @@ class OrganizationForm(Form):
             self.cleaned_data["domains"], instance=self.instance
         )
 
+    def clean_kind(self):
+        kind = self.cleaned_data["kind"]
+        if kind is None:
+            return self.instance.kind if self.instance is not None else Kind.CLIENT
+        if self.instance is not None and kind != self.instance.kind:
+            # Only while everybody in it fits (decided 2026-11-28)
+            org_ops.check_kind(self.instance, kind)
+        return kind
+
     def clean(self):
         data = super().clean()
         asked = self._offered()
@@ -171,8 +214,13 @@ class OrganizationForm(Form):
         data.pop("offered", None)
         if "name" not in data or "domains" not in data:
             return data
+        if "kind" in self.fields and "kind" not in data:
+            return data
         self.newcomers = org_ops.newcomers(
-            self._new_domains(data["domains"]), actor=self.user, org=self.instance
+            self._new_domains(data["domains"]),
+            actor=self.user,
+            org=self.instance,
+            kind=data.get("kind"),
         )
         offered = {user.pk for user in self.newcomers.movable}
         # Asked again when others than those asked about would move: those
@@ -189,6 +237,7 @@ class OrganizationForm(Form):
         return OrganizationForm(
             initial={
                 "name": data["name"],
+                "kind": data.get("kind"),
                 "domains": " ".join(data["domains"]),
                 "offered": " ".join(str(user.pk) for user in self.newcomers.movable),
                 "move": sorted(self.ticked),
@@ -256,9 +305,11 @@ class MergeForm(Form):
         super().__init__(*args, **kwargs)
         others = Organization.objects.exclude(pk=organization.pk)
         if not user.is_admin:
-            others = others.exclude(is_own=True).exclude(
-                pk__in=org_ops.external_organizations().values("pk")
-            )
+            others = others.exclude(kind__in=[Kind.OWN, Kind.EXTERNAL])
+        if not organization.is_own:
+            # Only of the same kind; everybody fits into the own one (decided
+            # 2026-11-28). The own one is refused with why.
+            others = others.filter(kind__in={organization.kind, Kind.OWN})
         self.fields["into"].queryset = others
 
 
@@ -308,10 +359,9 @@ def organization_merge(request, pk):
 
 
 def organization_delete(request, pk):
-    """Only organizations nobody belongs to: a question"""
+    """Only organizations nobody belongs to: a question; staff delete
+    external ones too (nobody moves, decided 2026-11-28)"""
     org = organization_for(request, pk)
-    if not org_ops.can_touch(request.user, org):
-        raise PermissionDenied
     if request.method == "POST":
         try:
             org_ops.delete_organization(org, actor=request.user)
@@ -353,7 +403,12 @@ def person_organization(request, pk):
     if form.is_valid():
         target = form.cleaned_data["organization"]
         current = user.organization if user.organization_id else None
-        if not org_ops.can_touch(
+        misfit = isinstance(target, Organization) and org_ops.misfit_message(
+            target, is_client=user.is_client, name=user
+        )
+        if misfit:
+            form.add_error("organization", misfit)
+        elif not org_ops.can_touch(
             request.user,
             current,
             target if isinstance(target, Organization) else None,
@@ -365,7 +420,11 @@ def person_organization(request, pk):
                 # A new organization only with the move
                 with transaction.atomic():
                     org_ops.set_organization(
-                        user, form.organization(request.user), actor=request.user
+                        user,
+                        form.organization(
+                            request.user, kind=org_ops.kind_for(user.is_client)
+                        ),
+                        actor=request.user,
                     )
             except ValidationError as exc:
                 form.add_error("organization", exc)

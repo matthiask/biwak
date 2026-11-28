@@ -210,14 +210,14 @@ class SubscriptionsTest(ReviewTestCase):
 
     def test_moved_to_an_external_organization(self):
         org_ops.set_organization(
-            self.bob, organization("Example Agency"), actor=self.root
+            self.bob, organization("Example Agency", kind="external"), actor=self.root
         )
         self.assertEqual(self.subscribed(), set())
 
     def test_members_keep_theirs(self):
         Membership.objects.create(project=self.lodge, user=self.bob)
         org_ops.set_organization(
-            self.bob, organization("Example Agency"), actor=self.root
+            self.bob, organization("Example Agency", kind="external"), actor=self.root
         )
         self.assertEqual(self.subscribed(), {self.book.pk})
 

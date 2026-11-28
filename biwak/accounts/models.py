@@ -118,7 +118,7 @@ def own_staff(prefix=""):
     """``Q()`` for the people who see all-access projects
     (``User.sees_all_access``); ``prefix`` for lookups through a relation,
     e.g. ``"user__"``"""
-    return Q(**{f"{prefix}is_client": False, f"{prefix}organization__is_own": True})
+    return Q(**{f"{prefix}is_client": False, f"{prefix}organization__kind": "own"})
 
 
 class User(AbstractBaseUser):

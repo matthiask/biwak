@@ -1,7 +1,8 @@
 """Admins manage the internal team and externals, staff the clients
 (decided 2026-11-21, specs/organizations.md): who belongs to an external
-organization (one with staff), its domains, merging it and moving staff
-are for admins; client organizations stay all staff's. Through the
+organization (its kind, stored: decided 2026-11-28), merging it and moving
+staff are for admins; client organizations stay all staff's, and the
+domains of external ones too (decided 2026-11-28). Through the
 operations, the pages, the invitations, the API and the CLI."""
 
 import json
@@ -23,31 +24,34 @@ class ExternalOrgsTestCase(TestCase):
         self.own = organization("Example Team", is_own=True)
         self.ada = person("Ada")  # own staff, no admin
         self.root = person("Root", is_admin=True)
-        self.agency = organization("Example Agency", domains=["agency.example"])
+        self.agency = organization(
+            "Example Agency", kind="external", domains=["agency.example"]
+        )
         self.pia = external("Pia", organization_name="Example Agency")
         self.clients = organization("Example Ltd", domains=["clients.example"])
         self.cleo = person("Cleo", client=True, organization=self.clients)
         self.others = organization("Other Ltd")
+        self.partners = organization("Other Agency", kind="external")
         self.project = project("Camp", members=[self.ada])
 
 
 class OperationsTest(ExternalOrgsTestCase):
     def test_external_organization(self):
-        self.assertTrue(org_ops.is_external_organization(self.agency))
-        self.assertFalse(org_ops.is_external_organization(self.clients))
-        self.assertFalse(org_ops.is_external_organization(self.own))
-        self.assertEqual(set(org_ops.external_organizations()), {self.agency})
+        self.assertTrue(self.agency.is_external)
+        self.assertFalse(self.clients.is_external)
+        self.assertFalse(self.own.is_external)
+        self.assertEqual(
+            set(Organization.objects.external()), {self.agency, self.partners}
+        )
 
     def test_staff_change_client_organizations_only(self):
         refused = [
-            lambda actor: org_ops.set_organization(self.cleo, self.agency, actor=actor),
-            lambda actor: org_ops.set_organization(self.pia, self.others, actor=actor),
+            lambda actor: org_ops.set_organization(
+                self.pia, self.partners, actor=actor
+            ),
             lambda actor: org_ops.set_organization(self.pia, None, actor=actor),
             lambda actor: org_ops.merge(self.clients, self.agency, actor=actor),
-            lambda actor: org_ops.merge(self.agency, self.others, actor=actor),
-            lambda actor: org_ops.update_organization(
-                self.agency, domains=["agency.example", "more.example"], actor=actor
-            ),
+            lambda actor: org_ops.merge(self.agency, self.partners, actor=actor),
         ]
         for change in refused:
             with self.assertRaises(PermissionError), transaction.atomic():
@@ -55,10 +59,14 @@ class OperationsTest(ExternalOrgsTestCase):
         # A staff member without an organization (an external) too
         finn = person("Finn", organization=None)
         with self.assertRaises(PermissionError):
-            org_ops.set_organization(finn, self.clients, actor=self.ada)
-        # Renaming stays everybody's
+            org_ops.set_organization(finn, self.partners, actor=self.ada)
+        # Renaming stays everybody's, and the domains of an external
+        # organization no longer make anybody external (decided 2026-11-28)
         org_ops.update_organization(
             self.agency, name="Example Agency AG", actor=self.ada
+        )
+        org_ops.update_organization(
+            self.agency, domains=["agency.example", "more.example"], actor=self.ada
         )
         # Clients between client organizations: staff
         org_ops.set_organization(self.cleo, self.others, actor=self.ada)
@@ -72,23 +80,35 @@ class OperationsTest(ExternalOrgsTestCase):
         org_ops.update_organization(
             self.agency, domains=["agency.example", "more.example"], actor=self.root
         )
-        org_ops.set_organization(self.pia, self.others, actor=self.root)
-        self.assertTrue(org_ops.is_external_organization(self.others))
-        org_ops.merge(self.agency, self.others, actor=self.root)
+        org_ops.set_organization(self.pia, self.partners, actor=self.root)
+        org_ops.merge(self.agency, self.partners, actor=self.root)
         self.assertFalse(Organization.objects.filter(pk=self.agency.pk).exists())
 
     def test_inviting(self):
-        def invite(email, actor, organization=None):
+        def invite(email, actor, organization=None, *, is_client=True):
             return project_ops.invite_people(
                 [self.project],
-                [{"email": email, "full_name": "", "organization": organization}],
+                [
+                    {
+                        "email": email,
+                        "full_name": "",
+                        "organization": organization,
+                        "is_client": is_client,
+                    }
+                ],
                 actor=actor,
             )
 
         with self.assertRaisesMessage(
-            project_ops.InvitationErrors, "or an external organization"
+            project_ops.InvitationErrors,
+            "dora@example.org is a client and Example Agency an external"
+            " organization, which has only staff.",
         ):
             invite("dora@example.org", self.ada, self.agency)
+        with self.assertRaisesMessage(
+            project_ops.InvitationErrors, "Only admins add people to your own"
+        ):
+            invite("dora@example.org", self.ada, self.own)
         # The domain's suggestion only counts for admins
         invite("dan@agency.example", self.ada)
         self.assertIsNone(User.objects.get(email="dan@agency.example").organization)
@@ -96,11 +116,18 @@ class OperationsTest(ExternalOrgsTestCase):
         self.assertEqual(
             User.objects.get(email="eve@clients.example").organization, self.clients
         )
-        invite("gus@agency.example", self.root)
+        # Nor where they don't fit
+        invite("fay@agency.example", self.root)
+        self.assertIsNone(User.objects.get(email="fay@agency.example").organization)
+        invite("gus@agency.example", self.root, is_client=False)
         self.assertEqual(
             User.objects.get(email="gus@agency.example").organization, self.agency
         )
-        invite("hal@example.org", self.root, self.agency)
+        invite("hal@example.org", self.root, self.agency, is_client=False)
+        with self.assertRaisesMessage(
+            project_ops.InvitationErrors, "which has only clients"
+        ):
+            invite("ian@example.org", self.root, self.clients, is_client=False)
 
 
 class PagesTest(ExternalOrgsTestCase):
@@ -108,20 +135,24 @@ class PagesTest(ExternalOrgsTestCase):
         self.client.force_login(self.ada)
         url = f"/people/{self.cleo.pk}/organization/"
         response = self.client.post(url, {"organization": "Example Agency"})
-        self.assertContains(response, "Only admins change who belongs")
+        self.assertContains(response, "an external organization, which has only staff")
         self.client.post(url, {"organization": "Other Ltd"})
         self.cleo.refresh_from_db()
         self.assertEqual(self.cleo.organization, self.others)
         response = self.client.post(
-            f"/people/{self.pia.pk}/organization/", {"organization": "Other Ltd"}
+            f"/people/{self.pia.pk}/organization/", {"organization": "Other Agency"}
         )
         self.assertContains(response, "Only admins change who belongs")
         self.client.force_login(self.root)
-        self.client.post(
+        response = self.client.post(
             f"/people/{self.pia.pk}/organization/", {"organization": "Other Ltd"}
         )
+        self.assertContains(response, "a client organization, which has only clients")
+        self.client.post(
+            f"/people/{self.pia.pk}/organization/", {"organization": "Other Agency"}
+        )
         self.pia.refresh_from_db()
-        self.assertEqual(self.pia.organization, self.others)
+        self.assertEqual(self.pia.organization, self.partners)
 
     def test_buttons(self):
         self.client.force_login(self.ada)
@@ -161,15 +192,14 @@ class PagesTest(ExternalOrgsTestCase):
         self.assertTrue(Organization.objects.filter(pk=self.clients.pk).exists())
 
     def test_domains(self):
+        # Staff's too (decided 2026-11-28): they make nobody an external
         self.client.force_login(self.ada)
         url = f"/organizations/{self.agency.pk}/edit/"
         response = self.client.get(url)
-        self.assertContains(response, "only admins change its domains")
-        self.client.post(url, {"name": "Example Agency", "domains": "x.example"})
-        self.agency.refresh_from_db()
-        self.assertEqual(self.agency.domains, ["agency.example"])
-        self.client.force_login(self.root)
-        self.client.post(url, {"name": "Example Agency", "domains": "x.example"})
+        self.assertNotContains(response, "only admins change its domains")
+        self.client.post(
+            url, {"name": "Example Agency", "kind": "external", "domains": "x.example"}
+        )
         self.agency.refresh_from_db()
         self.assertEqual(self.agency.domains, ["x.example"])
 
@@ -183,7 +213,7 @@ class PagesTest(ExternalOrgsTestCase):
                 {"email": "eve@example.org", "organization": "Example Ltd"},
             ),
         )
-        self.assertContains(response, "or an external organization")
+        self.assertContains(response, "an external organization, which has only staff")
         self.assertFalse(User.objects.filter(email="eve@example.org").exists())
         response = self.client.post(
             f"/projects/{self.project.pk}/people/invite/",
@@ -210,15 +240,14 @@ class APITest(ExternalOrgsTestCase):
             ("put", f"people/{self.pia.pk}/organization/", {"organization_id": None}),
             (
                 "put",
-                f"people/{self.cleo.pk}/organization/",
-                {"organization_id": self.agency.pk},
+                f"people/{self.pia.pk}/organization/",
+                {"organization_id": self.partners.pk},
             ),
             (
                 "post",
                 f"organizations/{self.agency.pk}/merge/",
-                {"into_id": self.others.pk},
+                {"into_id": self.partners.pk},
             ),
-            ("patch", f"organizations/{self.agency.pk}/", {"domains": ["x.example"]}),
         ]
         for method, path, data in changes:
             with self.subTest(path=path):
@@ -232,7 +261,7 @@ class APITest(ExternalOrgsTestCase):
         )
         self.assertEqual(response.status_code, 400)
         self.assertIn("external organization", response.json()["detail"])
-        # Client organizations: staff
+        # Client organizations: staff, and the domains of an external one
         response = self.call(
             "put",
             f"people/{self.cleo.pk}/organization/",
@@ -240,8 +269,25 @@ class APITest(ExternalOrgsTestCase):
             user=self.ada,
         )
         self.assertEqual(response.status_code, 200)
+        response = self.call(
+            "patch",
+            f"organizations/{self.agency.pk}/",
+            {"domains": ["x.example"]},
+            user=self.ada,
+        )
+        self.assertEqual(response.status_code, 200)
+        # Nobody puts a client into an external organization
+        for user in [self.ada, self.root]:
+            response = self.call(
+                "put",
+                f"people/{self.cleo.pk}/organization/",
+                {"organization_id": self.agency.pk},
+                user=user,
+            )
+            self.assertEqual(response.status_code, 400)
+            self.assertIn("which has only staff", response.json()["detail"])
         # The merge last: it deletes the agency
-        for method, path, data in [changes[3], changes[0], changes[1], changes[2]]:
+        for method, path, data in [changes[1], changes[0], changes[2]]:
             with self.subTest(path=path, user="root"):
                 response = self.call(method, path, data, user=self.root)
                 self.assertEqual(response.status_code, 200, response.content)
@@ -250,13 +296,16 @@ class APITest(ExternalOrgsTestCase):
 class CLITest(test_cli.CLITest):
     def setUp(self):
         super().setUp()
-        self.agency = organization("Example Agency")
+        self.agency = organization("Example Agency", kind="external")
         self.pia = external("Pia", organization_name="Example Agency")
         self.clients = organization("Example Ltd")
         self.cleo = person("Cleo", client=True, organization=self.clients)
 
     def test_staff_move_clients_only(self):
         result = self.biwak("orgs", "move", self.cleo.pk, self.agency.pk)
+        self.assertEqual(result.exit_code, 1)
+        self.assertIn("which has only staff", result.output)
+        result = self.biwak("orgs", "move", self.pia.pk)
         self.assertEqual(result.exit_code, 1)
         self.assertIn("Only admins", result.output)
         result = self.biwak("orgs", "merge", self.agency.pk, self.clients.pk)
@@ -277,7 +326,7 @@ class StaffMovedOutTest(TestCase):
         self.own = organization("Example Team", is_own=True)
         self.root = person("Root", is_admin=True)
         self.bob = person("Bob")
-        self.agency = organization("Example Agency")
+        self.agency = organization("Example Agency", kind="external")
         self.template = project_ops.create_template(name="Web project", actor=self.root)
         todolist = item_ops.create_list(
             project=self.template, title="Onboarding", creator=self.root

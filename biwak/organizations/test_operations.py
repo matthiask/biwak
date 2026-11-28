@@ -31,7 +31,7 @@ class ModelTest(TestCase):
     def test_only_one_own(self):
         organization("Example Team", is_own=True)
         with self.assertRaises(IntegrityError), transaction.atomic():
-            Organization.objects.create(name="Other Team", is_own=True)
+            Organization.objects.create(name="Other Team", kind="own")
 
     def test_externals(self):
         ada = person("Ada")
@@ -130,14 +130,13 @@ class OperationsTest(TestCase):
 
     def test_the_own_organization_is_for_admins(self):
         org = organization("Example Ltd")
-        other = organization("Other Ltd")
+        other = organization("Other Agency", kind="external")
         pia = external("Pia")
-        # Merging into or out of it, moving people in or out, deleting it
+        # Merging into or out of it, moving people in or out, marking it
         for change in [
             lambda actor: org_ops.merge(org, self.own, actor=actor),
             lambda actor: org_ops.merge(self.own, org, actor=actor),
             lambda actor: org_ops.set_organization(pia, self.own, actor=actor),
-            lambda actor: org_ops.delete_organization(self.own, actor=actor),
             lambda actor: org_ops.mark_own(org, actor=actor),
         ]:
             with self.assertRaises(PermissionError), transaction.atomic():
@@ -150,20 +149,23 @@ class OperationsTest(TestCase):
             org_ops.set_organization(pia, other, actor=self.bob)
         org_ops.set_organization(pia, other, actor=self.admin)
         with self.assertRaises(PermissionError):
-            org_ops.merge(org, other, actor=self.bob)
+            org_ops.merge(
+                other, organization("Third Agency", kind="external"), actor=self.bob
+            )
         # Client organizations: all staff
         org_ops.merge(org, organization("Third Ltd"), actor=self.bob)
         # The own one always exists: not deleted, not merged away, the mark
         # not removed; moving it would make the admins externals
-        with self.assertRaisesMessage(ValidationError, "always exists"):
-            org_ops.delete_organization(self.own, actor=self.admin)
+        for actor in [self.bob, self.admin]:
+            with self.assertRaisesMessage(ValidationError, "always exists"):
+                org_ops.delete_organization(self.own, actor=actor)
         with self.assertRaisesMessage(ValidationError, "always exists"):
             org_ops.merge(self.own, other, actor=self.admin)
         with self.assertRaisesMessage(ValidationError, "always"):
             org_ops.mark_own(None, actor=self.admin)
         with self.assertRaisesMessage(ValidationError, "no admin"):
             org_ops.mark_own(other, actor=self.admin)
-        self.assertEqual(Organization.objects.get(is_own=True), self.own)
+        self.assertEqual(Organization.objects.get(kind="own"), self.own)
 
 
 class InactiveAccessTest(TestCase):
@@ -188,7 +190,7 @@ class InactiveAccessTest(TestCase):
         subscribe(bob, kept)
         subscribe(bob, lost)
         activation.deactivate([bob], actor=root)
-        agency = organization("Example Agency")
+        agency = organization("Example Agency", kind="external")
         person("Pia", organization=agency)
         org_ops.set_organization(bob, agency, actor=root)
         self.assertEqual(

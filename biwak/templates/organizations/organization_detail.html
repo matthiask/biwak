@@ -48,8 +48,10 @@
     {% endif %}
     {% if organization.is_own %}
       {% translate "Its staff see all-access projects. Only admins move people in or out." %}
+    {% elif organization.is_external %}
+      {% translate "An external organization: only staff belong to it, and they only see the projects they're members of." %}
     {% else %}
-      {% translate "Its staff are external: they only see the projects they're members of." %}
+      {% translate "A client organization: only clients belong to it." %}
     {% endif %}
   </p>
   <p class="text-body-secondary" id="sign-in">
