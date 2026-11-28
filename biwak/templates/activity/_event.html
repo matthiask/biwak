@@ -21,7 +21,12 @@
     {% blocktranslate %}created {{ subject }} and took it on{% endblocktranslate %}
   {% else %}
     {% capture as assigned %}{{ event.assigned_with.assignee_links.values|join:", " }}{% endcapture %}
-    {% blocktranslate %}created {{ subject }} and assigned it to {{ assigned }}{% endblocktranslate %}
+    {% if assigned %}
+      {% blocktranslate %}created {{ subject }} and assigned it to {{ assigned }}{% endblocktranslate %}
+    {% else %}
+      {# Nobody the viewer may know, or accounts deleted since: "someone", like the history (found 2026-11-28) #}
+      {% blocktranslate %}created {{ subject }} and assigned it to someone{% endblocktranslate %}
+    {% endif %}
   {% endif %}
 {% elif event.action == "created" %}
   {% blocktranslate %}created {{ subject }}{% endblocktranslate %}
@@ -38,14 +43,18 @@
 {% elif event.action == "assigned" %}
   {% if what %}
     {% blocktranslate %}assigned {{ what }}{% endblocktranslate %}
-  {% else %}
+  {% elif names %}
     {% blocktranslate %}assigned {{ names }} to {{ subject }}{% endblocktranslate %}
+  {% else %}
+    {% blocktranslate %}assigned someone to {{ subject }}{% endblocktranslate %}
   {% endif %}
 {% elif event.action == "unassigned" %}
   {% if what %}
     {% blocktranslate %}removed {{ what }}{% endblocktranslate %}
-  {% else %}
+  {% elif names %}
     {% blocktranslate %}removed {{ names }} from {{ subject }}{% endblocktranslate %}
+  {% else %}
+    {% blocktranslate %}removed someone from {{ subject }}{% endblocktranslate %}
   {% endif %}
 {% elif event.action == "shared" %}
   {% if what %}

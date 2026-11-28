@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Biwak\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-28 14:32+0100\n"
+"POT-Creation-Date: 2026-11-28 14:37+0100\n"
 "PO-Revision-Date: 2026-11-22 14:00+0100\n"
 "Last-Translator: Biwak\n"
 "Language-Team: German\n"
@@ -1400,13 +1400,28 @@ msgstr "%(actor)s hat es %(people)s zugewiesen (und dich erwähnt)."
 
 #: biwak/activity/mails.py
 #, python-format
+msgid "%(actor)s assigned someone (and mentioned you)."
+msgstr "%(actor)s hat es jemandem zugewiesen (und dich erwähnt)."
+
+#: biwak/activity/mails.py
+#, python-format
 msgid "%(actor)s assigned %(people)s."
 msgstr "%(actor)s hat es %(people)s zugewiesen."
 
 #: biwak/activity/mails.py
 #, python-format
+msgid "%(actor)s assigned someone."
+msgstr "%(actor)s hat es jemandem zugewiesen."
+
+#: biwak/activity/mails.py
+#, python-format
 msgid "%(actor)s removed %(people)s."
 msgstr "%(actor)s hat %(people)s entfernt."
+
+#: biwak/activity/mails.py
+#, python-format
+msgid "%(actor)s removed someone."
+msgstr "%(actor)s hat jemanden entfernt."
 
 #: biwak/activity/mails.py
 #, python-format
@@ -6557,6 +6572,11 @@ msgstr "hat %(subject)s erstellt und %(assigned)s zugewiesen"
 
 #: biwak/templates/activity/_event.html
 #, python-format
+msgid "created %(subject)s and assigned it to someone"
+msgstr "hat %(subject)s erstellt und jemandem zugewiesen"
+
+#: biwak/templates/activity/_event.html
+#, python-format
 msgid "created %(subject)s"
 msgstr "hat %(subject)s erstellt"
 
@@ -6597,6 +6617,11 @@ msgstr "hat %(subject)s %(names)s zugewiesen"
 
 #: biwak/templates/activity/_event.html
 #, python-format
+msgid "assigned someone to %(subject)s"
+msgstr "hat %(subject)s jemandem zugewiesen"
+
+#: biwak/templates/activity/_event.html
+#, python-format
 msgid "removed %(what)s"
 msgstr "hat Zuweisungen bei %(what)s entfernt"
 
@@ -6604,6 +6629,11 @@ msgstr "hat Zuweisungen bei %(what)s entfernt"
 #, python-format
 msgid "removed %(names)s from %(subject)s"
 msgstr "hat die Zuweisung von %(names)s bei %(subject)s entfernt"
+
+#: biwak/templates/activity/_event.html
+#, python-format
+msgid "removed someone from %(subject)s"
+msgstr "hat die Zuweisung von jemandem bei %(subject)s entfernt"
 
 #: biwak/templates/activity/_event.html
 #, python-format

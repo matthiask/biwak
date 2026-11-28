@@ -149,6 +149,34 @@ def _moved(event, user):
     return _("%(actor)s moved it."), ""
 
 
+def _assignment(event, user, actor):
+    """Assigned or unassigned, and whom. Assigned and mentioned by the same
+    change: one line. Nobody they may know, or accounts deleted since (a
+    withdrawn invitation's): "someone", like the history (found
+    2026-11-28)"""
+    data = event.data
+    people = _names(data.get("assignees", ()), user, event.item)
+    if event.action == Action.UNASSIGNED:
+        text = (
+            _("%(actor)s removed %(people)s.")
+            if people
+            else _("%(actor)s removed someone.")
+        )
+    elif user.pk in data.get("mentioned", ()):
+        text = (
+            _("%(actor)s assigned %(people)s (and mentioned you).")
+            if people
+            else _("%(actor)s assigned someone (and mentioned you).")
+        )
+    else:
+        text = (
+            _("%(actor)s assigned %(people)s.")
+            if people
+            else _("%(actor)s assigned someone.")
+        )
+    return text % {"actor": actor, "people": people}
+
+
 def describe(event, user):
     """The line saying what happened"""
     data = event.data
@@ -165,22 +193,8 @@ def describe(event, user):
             text = _("%(actor)s completed it.")
         case Action.REOPENED:
             text = _("%(actor)s reopened it.")
-        case Action.ASSIGNED:
-            # Assigned and mentioned by the same change: one line
-            text = (
-                _("%(actor)s assigned %(people)s (and mentioned you).")
-                if user.pk in data.get("mentioned", ())
-                else _("%(actor)s assigned %(people)s.")
-            )
-            return text % {
-                "actor": actor,
-                "people": _names(data.get("assignees", ()), user, event.item),
-            }
-        case Action.UNASSIGNED:
-            return _("%(actor)s removed %(people)s.") % {
-                "actor": actor,
-                "people": _names(data.get("assignees", ()), user, event.item),
-            }
+        case Action.ASSIGNED | Action.UNASSIGNED:
+            return _assignment(event, user, actor)
         case Action.SHARED:
             text = (
                 _("%(actor)s wants you to see this: %(note)s")

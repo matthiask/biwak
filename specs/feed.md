@@ -79,6 +79,15 @@ Decisions (2026-11-20 unless dated):
   the viewer may open that page (`known_people()`), else plain text
   (`{% person_link %}`, `people.linked_name()`; `feed.attach()` links
   the named people as `event.assignee_links`).
+- **Nobody left to name** (found 2026-11-28, verification round 2:
+  "assigned it to ·" after a withdrawn invitation's account was
+  deleted): assigned and unassigned events store IDs only, so when none
+  of their people is there for the viewer (deleted, or one they may not
+  know) the feed and the mails say "someone" ("assigned someone to
+  Copy", "created Pack and assigned it to someone"), like the history;
+  old events read the same. Names aren't stored: they'd be named to
+  readers who may not know them, and deleted accounts are gone on
+  purpose.
 - **Moves between lists** (decided 2026-11-21): a client sees the target
   list ("moved … to Plans") when that list is visible to them now,
   checked when the feed, a mail or the API is shown, not when recorded,
