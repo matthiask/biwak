@@ -65,6 +65,8 @@ biwak projects create "Website" --template 5 --member 12
 biwak items move ITEM --to PROJECT --confirm
 biwak projects archive PROJECT
 biwak search tent
+biwak lantern --unread
+biwak lantern --mark-unread ITEM
 biwak forwarded file 21 --todo LIST
 biwak invitations create dora@example.net eve@example.net --project 4 --project 7
 biwak invitations

@@ -845,6 +845,31 @@ class APITest(LanternTestCase):
         )
         self.assertEqual(response.status_code, 404)
 
+    def test_unread(self):
+        """Marking an item's entry unread again, as the menu does (decided
+        2026-11-28 by the user, verification round 2)"""
+        self.comment(self.todo, "Visible")
+        self.call("post", self.bob, "lantern/read/", {"all": True})
+        path = "lantern/unread/"
+        response = self.call("post", self.bob, path, {"item_id": self.todo.pk})
+        self.assertEqual(response.json(), {"unread": True})
+        data = self.call("get", self.bob, "lantern/?unread=true").json()
+        self.assertEqual(
+            [e["event"]["item"]["title"] for e in data["results"]],
+            ["Order the tent"],
+        )
+        # Marked by hand: never mailed
+        self.assertFalse(
+            Notification.objects.filter(
+                user=self.bob, read_at=None, marked_unread_at=None
+            ).exists()
+        )
+        # Nothing read to mark unread
+        response = self.call("post", self.bob, path, {"item_id": self.todo.pk})
+        self.assertEqual(response.json(), {"unread": False})
+        response = self.call("post", self.cleo, path, {"item_id": self.secret.pk})
+        self.assertEqual(response.status_code, 404)
+
 
 class AssignedAndMentionedTest(LanternTestCase):
     """One notification for a change which assigns and mentions the same

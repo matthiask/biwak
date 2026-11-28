@@ -27,6 +27,10 @@ and pages that update while they're open.
 `biwak/activity/lantern.py`, the views in `biwak/activity/views.py`
 (`/lantern/`, `/lantern/menu/`, `/lantern/count/`), `frontend/lantern.js`,
 `GET /api/v1/lantern/`, `POST /api/v1/lantern/read/`, `biwak lantern`.
+`POST /api/v1/lantern/unread/` with `item_id` marks an item's entry
+unread as the menu does (`lantern.unread()`, never mailed), `biwak
+lantern --mark-unread ITEM` (decided 2026-11-28 by the user,
+verification round 2).
 
 - **The menu** (`base.html`, fetched from `/lantern/menu/` when opened;
   `frontend/lantern.js` fetches the count on every page and when told):
