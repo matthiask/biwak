@@ -39,6 +39,14 @@ API first: everything the web interface does is possible through the API
   A refusal without a text of its own (an operation's bare
   `PermissionDenied`) says "You may not do this." (decided 2026-11-28 by
   the user, verification round 2: it answered `{"detail": ""}`).
+  A refusal saying what to send to go ahead (`confirm`,
+  `show_to_clients` of the moves, `visible_to_clients` in a project
+  without clients) also answers `send`, a list of `field`, `value` and
+  `reason` (`Refused` and `ask()` in `biwak/api_conventions.py`), so
+  that the CLI names its own options instead of the fields ("Add
+  --confirm to move anyway.", "Leave out --clients."; `request(options=)`
+  in `cli/biwak_cli/core.py`; decided 2026-11-28 by the user,
+  verification round 2).
 - Projects and members as on the web (`create_project()`,
   `joinable_projects()` in `biwak/projects/operations.py`): staff create
   projects (the creator becomes a member, no event); admins list

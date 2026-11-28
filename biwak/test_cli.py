@@ -783,6 +783,75 @@ class CLIEventsWithoutActorTest(CLITest):
         self.assertRegex(result.output, r"Biwak +marked obsolete")
 
 
+class CLIRefusalsNameOptionsTest(CLITest):
+    """Where the API says what to send, the CLI names its own options
+    (decided 2026-11-28 by the user, verification round 2)"""
+
+    def setUp(self):
+        super().setUp()
+        self.cleo = person("Cleo", client=True)
+        Membership.objects.create(project=self.project, user=self.cleo)
+        self.internal = ops.create_list(
+            project=self.project, title="Internal", creator=self.ada
+        )
+        self.todo = ops.create_todo(
+            todolist=self.internal, title="Secret", creator=self.ada
+        )
+        self.lonely = project("Lonely", members=[self.ada])
+
+    def refused(self, *args):
+        result = self.biwak(*args)
+        self.assertEqual(result.exit_code, 1, result.output)
+        self.assertNotIn("Send", result.output)
+        self.assertNotIn("“", result.output)
+        return result.output
+
+    def test_moves(self):
+        shown = "Makes 1 to-do and 0 comments visible to 1 client."
+        output = self.refused("todos", "move", self.todo.pk, "--list", self.list.pk)
+        self.assertEqual(
+            output, f"400: {shown} Add --show-to-clients to move anyway.\n"
+        )
+        elsewhere = ops.create_list(
+            project=self.lonely, title="Elsewhere", creator=self.ada, visible=True
+        )
+        visible = ops.create_todo(todolist=self.list, title="Open", creator=self.ada)
+        ops.assign(visible, [self.cleo], actor=self.ada)
+        output = self.refused("todos", "move", visible.pk, "--list", elsewhere.pk)
+        self.assertIn("Add --confirm to move anyway.", output)
+        folder = ops.create_folder(
+            project=self.project, title="Specs", creator=self.ada, visible=True
+        )
+        doc = ops.create_doc(project=self.project, title="Notes", creator=self.ada)
+        output = self.refused("folders", "move", doc.pk, folder.pk)
+        self.assertIn("Add --show-to-clients to move anyway.", output)
+        output = self.refused("items", "move", self.list.pk, "--to", self.lonely.pk)
+        self.assertIn("Add --confirm to move anyway.", output)
+
+    def test_visible_in_a_project_without_clients(self):
+        reason = "This project has no clients: what's created in it is internal."
+        pk = self.lonely.pk
+        for args, option in [
+            (("messages", "create", pk, "News", "Hi", "--visible"), "--visible"),
+            (("folders", "create", pk, "Specs", "--visible"), "--visible"),
+            (("docs", "create", pk, "Notes", "Hi", "--visible"), "--visible"),
+            (("links", "create", pk, "https://example.org", "--clients"), "--clients"),
+            (
+                ("checkins", "create", pk, "How?", "--schedule", "weekly",
+                 "--time", "09:00", "--clients"),
+                "--clients",
+            ),
+            (("lists", "copy", self.list.pk, "--to", pk, "--visible"), "--visible"),
+            (("files", "upload", pk, __file__, "--visible"), "--visible"),
+        ]:  # fmt: skip
+            with self.subTest(args=args[:2]):
+                output = self.refused(*args)
+                # Messages and docs say first that clients will see them
+                self.assertTrue(
+                    output.endswith(f"400: {reason} Leave out {option}.\n"), output
+                )
+
+
 class CLIImageTest(CLITest):
     def picture(self):
         from biwak.accounts.test_images import picture

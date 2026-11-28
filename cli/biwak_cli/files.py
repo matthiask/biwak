@@ -6,6 +6,8 @@ import click
 
 from biwak_cli.core import (
     PALETTE,
+    VISIBLE,
+    add,
     also_option,
     attach_option,
     cli,
@@ -82,7 +84,7 @@ def folder_new(project, title, parent, visible, color, as_json):
     body = {"title": title, "parent_id": parent, "visible_to_clients": visible}
     if color not in (None, "none"):
         body["color"] = color
-    data = request("POST", f"projects/{project}/folders/", json=body)
+    data = request("POST", f"projects/{project}/folders/", json=body, options=VISIBLE)
     if as_json:
         return echo_json(data)
     click.echo(f"Created #{data['id']}: {data['url']}")
@@ -107,6 +109,7 @@ def folder_move(item, folder, show_to_clients, as_json):
         "POST",
         f"items/{item}/move/",
         json={"parent_id": folder, "show_to_clients": show_to_clients},
+        options={"show_to_clients": add("--show-to-clients")},
     )
     if as_json:
         return echo_json(data)
@@ -136,6 +139,7 @@ def items_move(item, project, confirm, as_json):
         "POST",
         f"items/{item}/move/",
         json={"project_id": project, "confirm": confirm},
+        options={"confirm": add("--confirm")},
     )
     if as_json:
         return echo_json(data)
@@ -217,6 +221,7 @@ def file_upload(project, path, parent, description, also, visible, as_json):
                 "also": ",".join(map(str, people_ids(also))),
                 **({"parent_id": parent} if parent else {}),
             },
+            options=VISIBLE,
         )
     if as_json:
         return echo_json(data)
@@ -335,6 +340,7 @@ def doc_new(project, title, text, parent, also, visible, attach, as_json):
             "visible_to_clients": visible,
             "also": people_ids(also),
         },
+        options=VISIBLE,
     )
     if as_json:
         return echo_json(data)

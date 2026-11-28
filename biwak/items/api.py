@@ -30,7 +30,9 @@ from biwak.activity.operations import (
 from biwak.api_conventions import (
     ItemOut,
     PersonOut,
+    Refused,
     Title,
+    ask,
     html,
     item_out,
     page_of,
@@ -867,12 +869,16 @@ def todos_dates(request, data: DatesManyIn):
 
 
 def showing(todos, target, show_to_clients):
-    """What moving the to-dos into the list shows clients and how to say
-    so, as sentences (asking like the switch, specs/access.md); empty if
-    it shows nothing or the request says ``show_to_clients``"""
+    """What moving the to-dos into the list shows clients, asking like the
+    switch (``ask()``, specs/access.md); ``None`` if it shows nothing or
+    the request says ``show_to_clients``"""
     if show_to_clients or not (note := shown_note(todos, target)):
-        return ""
-    return " ".join([note, _("Send “show_to_clients”: true to move them anyway.")])
+        return None
+    return ask(
+        "show_to_clients",
+        note,
+        _("Send “show_to_clients”: true to move them anyway."),
+    )
 
 
 SHOW_TO_CLIENTS = Field(
@@ -917,11 +923,17 @@ def todos_move_selected(request, data: MoveSelectedIn):
             raise HttpError(403, _("Only staff move to-dos into other projects."))
         note = move_notes(todos, target.project, target.is_client_visible, request.user)
         if note and not data.confirm:
-            refused += [note, _("Send “confirm”: true to move them anyway.")]
+            refused.append(
+                ask(
+                    "confirm",
+                    note,
+                    _("Send “confirm”: true to move them anyway."),
+                )
+            )
     if shown := showing(todos, target, data.show_to_clients):
         refused.append(shown)
     if refused:
-        bad_request(" ".join(refused))
+        raise Refused(*refused)
     try:
         ops.move_todos_to(
             todos, todolist=target, group=group, index=data.index, actor=request.user
@@ -1083,7 +1095,7 @@ def todo_move(request, todo_id: int, data: MoveIn):
     if data.group_id is not None:
         group = get_object_or_404(Group, pk=data.group_id, todolist=target.todolist)
     if shown := showing([item], target, data.show_to_clients):
-        bad_request(shown)
+        raise Refused(shown)
     try:
         ops.move_todo(
             item, todolist=target, group=group, index=data.index, actor=request.user
@@ -1113,7 +1125,7 @@ def todos_move(request, list_id: int, data: MoveManyIn):
     if data.group_id is not None:
         group = get_object_or_404(Group, pk=data.group_id, todolist=target.todolist)
     if shown := showing(todos.values(), target, data.show_to_clients):
-        bad_request(shown)
+        raise Refused(shown)
     try:
         ops.move_todos(
             [todos[pk] for pk in ids],

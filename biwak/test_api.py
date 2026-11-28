@@ -411,3 +411,43 @@ class APITest(TestCase):
         )
         self.assertEqual(response.status_code, 403)
         self.assertEqual(response.json(), {"detail": "You may not do this."})
+
+    def test_what_to_send_is_named_apart(self):
+        """The refusals saying what to send name the field, its value and
+        why, so that the CLI can name its own options (decided 2026-11-28
+        by the user, verification round 2)"""
+        headers = self.api(self.ada)
+        response = self.send(
+            "post",
+            "todos/move/",
+            headers,
+            {"ids": [self.secret.pk], "list_id": self.shared.pk},
+        )
+        self.assertEqual(response.status_code, 400)
+        reason = "Makes 1 to-do and 0 comments visible to 1 client."
+        self.assertEqual(
+            response.json(),
+            {
+                "detail": f"{reason} Send “show_to_clients”: true to move them anyway.",
+                "send": [{"field": "show_to_clients", "value": True, "reason": reason}],
+            },
+        )
+        lonely = project("Lonely", members=[self.ada])
+        response = self.send(
+            "post",
+            f"projects/{lonely.pk}/lists/",
+            headers,
+            {"title": "Plans", "visible_to_clients": True},
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(
+            response.json()["send"],
+            [
+                {
+                    "field": "visible_to_clients",
+                    "value": False,
+                    "reason": "This project has no clients: what's created in it"
+                    " is internal.",
+                }
+            ],
+        )

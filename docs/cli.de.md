@@ -82,6 +82,12 @@ tut, was die Seiten tun: Es hält dieselben Ereignisse fest und sendet
 dieselben Benachrichtigungen. Die Ausgabe der CLI und ihre Hilfe sind
 auf Englisch.
 
+Wo die Seiten zuerst fragen würden (ein Verschieben zeigt Kund:innen
+etwas, ein Verschieben in ein anderes Projekt fügt Leute hinzu oder
+entfernt sie), hält ein Befehl an und sagt, weshalb, und mit welcher
+seiner Optionen es trotzdem weitergeht (`--show-to-clients`,
+`--confirm`).
+
 Teams sind eine Abkürzung der Webseiten: Der Name eines Teams in einem
 Text oder unter den Zugewiesenen, über die CLI, die API oder eine
 Antwort per Mail geschickt, wird nicht aufgelöst. `biwak teams show

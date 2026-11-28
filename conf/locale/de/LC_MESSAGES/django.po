@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Biwak\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-28 14:07+0100\n"
+"POT-Creation-Date: 2026-11-28 14:12+0100\n"
 "PO-Revision-Date: 2026-11-22 14:00+0100\n"
 "Last-Translator: Biwak\n"
 "Language-Team: German\n"
@@ -2074,9 +2074,13 @@ msgid "You may not do this."
 msgstr "Das darfst du nicht."
 
 #: biwak/api_conventions.py
+msgid "This project has no clients: what's created in it is internal."
+msgstr "Dieses Projekt hat keine Kund:innen: Was darin erstellt wird, ist intern."
+
+#: biwak/api_conventions.py
 #, python-brace-format
-msgid "This project has no clients: what's created in it is internal. Leave out “visible_to_clients”, or show it to clients later (“items/{id}/visibility/”)."
-msgstr "Dieses Projekt hat keine Kund:innen: Was darin erstellt wird, ist intern. Lass „visible_to_clients“ weg oder zeige es den Kund:innen später („items/{id}/visibility/“)."
+msgid "Leave out “visible_to_clients”, or show it to clients later (“items/{id}/visibility/”)."
+msgstr "Lass „visible_to_clients“ weg oder zeige es den Kund:innen später („items/{id}/visibility/“)."
 
 #: biwak/api_conventions.py
 msgid "Invalid cursor."

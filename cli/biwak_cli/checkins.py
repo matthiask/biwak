@@ -3,6 +3,7 @@
 import click
 
 from biwak_cli.core import (
+    CLIENTS,
     attach_option,
     cli,
     clients,
@@ -198,7 +199,7 @@ def checkin_add(
     }
     if starts_on:
         body["starts_on"] = starts_on
-    data = request("POST", f"projects/{project}/checkins/", json=body)
+    data = request("POST", f"projects/{project}/checkins/", json=body, options=CLIENTS)
     if as_json:
         return echo_json(data)
     click.echo(f"Added #{data['id']} {data['title']}.")

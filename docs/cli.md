@@ -79,6 +79,11 @@ before you write anything a client could read. Writes through the CLI
 and the API do what the pages do: they record the same events and send
 the same notifications.
 
+Where the pages would ask first (a move showing clients something,
+people added or dropped by a move to another project), a command stops
+and says why, and which of its options goes ahead anyway
+(`--show-to-clients`, `--confirm`).
+
 Teams are a shortcut of the web pages: a team's name in a text or
 among the assignees sent through the CLI, the API or a reply by mail
 isn't expanded. `biwak teams show TEAM` lists its members; send them

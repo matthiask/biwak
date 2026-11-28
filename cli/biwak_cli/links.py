@@ -3,6 +3,7 @@
 import click
 
 from biwak_cli.core import (
+    CLIENTS,
     cli,
     clients,
     console,
@@ -182,7 +183,7 @@ def links(ctx, project, as_json):
 def link_add(project, url, title, clients, as_json):
     """Add URL to PROJECT"""
     body = {"url": url, "title": title, "visible_to_clients": clients}
-    data = request("POST", f"projects/{project}/links/", json=body)
+    data = request("POST", f"projects/{project}/links/", json=body, options=CLIENTS)
     if as_json:
         return echo_json(data)
     click.echo(f"Added link #{data['id']} ({data['kind']}).")

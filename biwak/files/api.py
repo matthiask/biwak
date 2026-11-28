@@ -21,7 +21,9 @@ from biwak.activity.mentions import resolve as resolve_mentions
 from biwak.api_conventions import (
     ItemOut,
     PersonOut,
+    Refused,
     absolute,
+    ask,
     html,
     item_out,
     page_of,
@@ -614,9 +616,12 @@ def item_move(request, item_id: int, data: MoveIn):
         raise HttpError(403, _("You can only move what you created."))
     folder = parent_folder(request, item.project, data.parent_id)
     if not data.show_to_clients and (note := shown_items_note([item], folder)):
-        raise HttpError(
-            400,
-            " ".join([note, _("Send “show_to_clients”: true to move it anyway.")]),
+        raise Refused(
+            ask(
+                "show_to_clients",
+                note,
+                _("Send “show_to_clients”: true to move it anyway."),
+            )
         )
     try:
         ops.move_item(item, parent=folder, actor=request.user)
@@ -637,8 +642,12 @@ def _move_to_project(request, item, data):
         raise HttpError(403, _("Only staff create these."))
     notes = [note for note in move_notes(item, project, request.user) if note]
     if notes and not data.confirm:
-        raise HttpError(
-            400, " ".join([*notes, _("Send “confirm”: true to move it anyway.")])
+        raise Refused(
+            ask(
+                "confirm",
+                " ".join(notes),
+                _("Send “confirm”: true to move it anyway."),
+            )
         )
     try:
         ops.move_to_project(item, project=project, actor=request.user)

@@ -4,6 +4,8 @@ import click
 
 from biwak_cli.core import (
     PALETTE,
+    VISIBLE,
+    add,
     attach_option,
     cli,
     clients,
@@ -175,7 +177,7 @@ def list_copy(list_id, project, title, shift, no_dates, visible, as_json):
         body |= {"dates": "shift", "days": shift}
     elif no_dates:
         body["dates"] = "remove"
-    data = request("POST", f"lists/{list_id}/copy/", json=body)
+    data = request("POST", f"lists/{list_id}/copy/", json=body, options=VISIBLE)
     if as_json:
         return echo_json(data)
     shown = " [clients]" if data["visible_to_clients"] else ""
@@ -629,6 +631,10 @@ def todo_move(todo_ids, several, list_id, group, confirm, show_to_clients, as_js
             "group_id": group,
             "confirm": confirm,
             "show_to_clients": show_to_clients,
+        },
+        options={
+            "confirm": add("--confirm"),
+            "show_to_clients": add("--show-to-clients"),
         },
     )
     if as_json:

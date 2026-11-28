@@ -14,6 +14,7 @@ from biwak.activity.api import (
     notifications_router,
     router as activity_router,
 )
+from biwak.api_conventions import Refused
 from biwak.bookmarks.api import router as bookmarks_router
 from biwak.checkins.api import router as checkins_router
 from biwak.files.api import router as files_router
@@ -80,6 +81,14 @@ api.add_exception_handler(
     PermissionDenied, _shared_check(403, gettext_lazy("You may not do this."))
 )
 api.add_exception_handler(BadRequest, _shared_check(400))
+
+
+@api.exception_handler(Refused)
+def refused(request, exc):
+    """What to send to go ahead, apart too (``Refused``)"""
+    return api.create_response(
+        request, {"detail": exc.message, "send": exc.send}, status=exc.status_code
+    )
 
 
 api.add_router("/", accounts_router)

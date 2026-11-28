@@ -175,10 +175,28 @@ def _send(method, url, path, token, **kwargs):
         terminate(str(exc))
 
 
-def request(method, path, **kwargs):
+def add(option, to="move"):
+    """How to go ahead anyway, for ``request(options=)``"""
+    return f"Add {option} to {to} anyway."
+
+
+def leave_out(option):
+    """What not to send, for ``request(options=)``"""
+    return f"Leave out {option}."
+
+
+# A project without clients refuses what's visible to clients
+VISIBLE = {"visible_to_clients": leave_out("--visible")}
+CLIENTS = {"visible_to_clients": leave_out("--clients")}
+
+
+def request(method, path, *, options=None, **kwargs):
     """The API's JSON (``None`` for an answer without content), or terminate
     with its error. An expired token is replaced through the browser with
-    the same access, in a terminal."""
+    the same access, in a terminal. ``options`` maps the fields an error
+    asks to send (its ``send``) to the command's own instruction (``add()``,
+    ``leave_out()``), said instead of the API's (decided 2026-11-28 by the
+    user, verification round 2)."""
     url, token = current()
     response = _send(method, url, path, token, **kwargs)
     access = read_config().get("access")
@@ -205,9 +223,13 @@ def request(method, path, **kwargs):
         )
     if not response.ok:
         try:
-            detail = response.json().get("detail")
+            error = response.json()
         except ValueError:
-            detail = None
+            error = {}
+        detail = error.get("detail") if isinstance(error, dict) else None
+        send = error.get("send") if isinstance(error, dict) else None
+        if send and options and all(s["field"] in options for s in send):
+            detail = " ".join(f"{s['reason']} {options[s['field']]}" for s in send)
         terminate(
             f"{response.status_code}: {detail or ' '.join(response.text.split())[:200]}"
         )

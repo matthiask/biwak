@@ -3,6 +3,7 @@
 import click
 
 from biwak_cli.core import (
+    VISIBLE,
     also_option,
     attach_option,
     cli,
@@ -143,6 +144,7 @@ def message_post(project, title, text, category, also, visible, attach, as_json)
             "visible_to_clients": visible,
             "also": people_ids(also),
         },
+        options=VISIBLE,
     )
     if as_json:
         return echo_json(data)
