@@ -96,7 +96,11 @@ for or removes somebody else.
   verification round 2). What people typed who can't change the doc anymore is
   dropped unless others' updates build on it; then it stays without
   credit (decided 2026-11-20), and the files it shows are linked like
-  the authors' (found 2026-11-28: the cleanup deleted them).
+  the authors' (found 2026-11-28: the cleanup deleted them). Dropped
+  means merged and deleted again, the deletion sent to the open editors
+  (found 2026-11-28, verification of the risks: left out of the state,
+  it came back through another editor's reconnect, as that person's
+  typing).
 - **Storing writes Markdown** (`collab/ytext.py`): the document
   serialized like the browser's editor would, keeping `Doc.content`
   where the document is what it says and the source of unchanged blocks
