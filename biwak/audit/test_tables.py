@@ -33,6 +33,20 @@ class UserNameTest(TestCase):
         (change,) = LoggedAction.objects.filter(table_name="items_messagecategory")
         self.assertEqual(change.user_name, f"user-{jurg.pk}-Jurg")
 
+    def test_signing_in_names_the_person(self):
+        """What follows signing in, in the same request, is the person's
+        change (found 2026-11-28, verification)"""
+        from biwak.accounts.middleware import set_user_name
+        from biwak.test_utils import person
+
+        ada = person("Ada")
+        set_user_name("user-0-anonymous")
+        self.client.force_login(ada)
+        LoggedAction.objects.all().delete()
+        MessageCategory.objects.create(name="News", emoji="📣")
+        (change,) = LoggedAction.objects.filter(table_name="items_messagecategory")
+        self.assertEqual(change.user_name, f"user-{ada.pk}-Ada")
+
     def test_a_database_error_stays(self):
         """``user_name_kept()`` doesn't hide it behind "current transaction
         is aborted" (found 2026-11-28, verification)"""

@@ -28,7 +28,10 @@ forever.
   `user-<id>-…` (`set_user_name()`, the short name without accents:
   PostgreSQL keeps only ASCII in `application_name`, "Jürg" is "Jurg";
   the history finds the person by the ID), `user-0-anonymous` without a
-  sign-in; jobs name themselves: "Send mails", "Fairy tasks", "Inbound mail"
+  sign-in, the person from the moment they sign in (`user_logged_in`)
+  or, signing in with Google or Microsoft, once allauth found them
+  (`pre_social_login`: linking the account on the first sign-in is
+  theirs; fixed 2026-11-28, verification); jobs name themselves: "Send mails", "Fairy tasks", "Inbound mail"
   (the webhook, until an incoming mail's sender is known), "Mail
   delivery" (its delivery events), "Basecamp import" (names without
   the mail provider's, decided 2026-11-28); other commands and migrations are "manage.py <command>"
