@@ -160,8 +160,9 @@ only with "No mails".
 
 - They come like mails, about ten minutes after the change, one per
   item, and not when you read it in the lantern before.
-- Not in your quiet hours or while you're away, and not later either:
-  the lantern has it.
+- Not in your quiet hours: what was for you then comes at the start of
+  your working time, unless you read it in the lantern before. Not while
+  you're away, and not later either: the lantern has it.
 - A tap opens the item.
 - Every device you turned it on for gets each notification; the list
   shows them by browser and system, when added and when last used.

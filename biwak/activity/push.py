@@ -5,8 +5,9 @@ services once the mails' merge window has passed. ``send_mails`` runs
 but the test push of the settings' "Send a test" (``send_test()``).
 
 Not pushed: what the person read in the lantern already, their own
-actions, anything outside their working time or while they're away (and
-nothing later: the lantern has it)."""
+actions. Judged when it would go (decided 2026-11-28 by the user,
+verification round 2): outside the working time it waits for its start,
+while away it's dropped (nothing later: the lantern has it)."""
 
 import datetime as dt
 import json
@@ -91,30 +92,20 @@ def pending():
     )
 
 
-def hold(notifications, now):
-    """Marks the notifications of people in quiet hours or away as pushed
-    without a push: nothing is pushed later (specs/web-push.md); returns
-    those people's IDs"""
-    from biwak.accounts.quiet import mails_held
-
-    people = User.objects.filter(pk__in=notifications.values("user"))
-    held = {user.pk for user in people if mails_held(user, now)}
-    if held:
-        notifications.filter(user__in=held).update(pushed_at=now)
-    return held
-
-
 def send_due(now=None):
     """Pushes what's due: one push per person and item (or the to-dos of
     one "Assign…") once the newest of its notifications is
     ``mails.MERGE_AFTER`` old, like the mails; returns how many pushes went
-    to at least one device"""
+    to at least one device. Judged when they'd go (specs/web-push.md,
+    decided 2026-11-28): those due while the person is away are marked
+    pushed without a push, those outside their working time wait for its
+    start."""
+    from biwak.accounts.quiet import is_away, mails_held
+
     if not enabled():
         return 0
     now = now or timezone.now()
-    notifications = pending()
-    held = hold(notifications, now)
-    groups = mails._groups(notifications.exclude(user__in=held))
+    groups = mails._groups(pending())
     due = [
         (user_id, kind, group["pks"])
         for (user_id, (kind, _key)), group in groups.items()
@@ -124,6 +115,20 @@ def send_due(now=None):
     if not due:
         return 0
     users = User.objects.in_bulk({user_id for user_id, _kind, _pks in due})
+    today = timezone.localdate(now)
+    dropped = [
+        pk
+        for user_id, _kind, pks in due
+        if is_away(users[user_id], today)
+        for pk in pks
+    ]
+    if dropped:
+        Notification.objects.filter(pk__in=dropped).update(pushed_at=now)
+    due = [
+        (user_id, kind, pks)
+        for user_id, kind, pks in due
+        if not mails_held(users[user_id], now)
+    ]
     key = _parsed_key()
     count = 0
     for user_id, kind, pks in due:

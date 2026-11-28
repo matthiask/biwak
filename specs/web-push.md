@@ -4,7 +4,8 @@ Notifications on the phone (and the desktop) while Biwak isn't open,
 through the browsers' Web Push. Asked by the user 2026-11-22: installed as
 an app (`pwa.md`), Biwak tells people nothing there unless they read mail.
 
-**Status:** built (2026-11-22); the test push built (2026-11-23).
+**Status:** built (2026-11-22); the test push built (2026-11-23); pushes
+held by the working time go at its start, built 2026-11-28.
 
 ## What pushes
 
@@ -12,9 +13,14 @@ an app (`pwa.md`), Biwak tells people nothing there unless they read mail.
   only, a quiet phone): being mentioned and being assigned, the to-dos
   of one "Assign…" one push. Not the rest of what the lantern counts,
   not reactions, not what the person did themselves.
-- **Quiet hours and out of office** (`quiet-hours.md`): no pushes outside
-  working time or while away; nothing is sent later (the lantern has
-  it).
+- **Quiet hours and out of office** (`quiet-hours.md`): judged when the
+  push would go, after the merge window (decided 2026-11-28 by the user,
+  verification round 2: a mention at 07:55 with working time from 08:00
+  was never pushed, one at 17:55 was dropped at 18:00). Outside the
+  working time a push waits and goes at its start (unless read in the
+  lantern meanwhile); due while away, it's dropped, nothing is sent
+  later (the lantern has it). A push held into a time away is dropped
+  too.
 - **Read in the lantern:** a push isn't sent for a notification already
   read. A push already shown stays when it's read elsewhere (decided
   2026-11-22: no silent push to close it, "let's not punish ourselves":
@@ -111,8 +117,9 @@ In this order, each step with its tests:
    `try`): notifications older than `mails.MERGE_AFTER` (10 minutes),
    not pushed, `wanted`, for people with subscriptions and not
    `quiet.mails_held(user, now)` (quiet hours, away:
-   `biwak/accounts/quiet.py`); held ones are marked pushed without a
-   push (nothing later). One push per item and person (several
+   `biwak/accounts/quiet.py`); those due while away are marked pushed
+   without a push (nothing later), those outside the working time wait
+   for its start (decided 2026-11-28, above). One push per item and person (several
    notifications of one item: the latest line), `pywebpush.webpush()`
    with the VAPID settings, `TTL` 12 hours; 404/410 delete the
    subscription, other errors are logged and left for the next run.

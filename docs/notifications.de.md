@@ -188,8 +188,10 @@ oder nur Push-Benachrichtigungen mit „Keine Mails“.
 
 - Sie kommen wie Mails etwa zehn Minuten nach der Änderung, eine pro
   Eintrag, und nicht, wenn du es vorher in der Laterne gelesen hast.
-- Nicht in deinen Ruhezeiten und nicht, während du abwesend bist, und
-  auch nicht später: Die Laterne hat es.
+- Nicht in deinen Ruhezeiten: Was dann für dich war, kommt zu Beginn
+  deiner Arbeitszeit, ausser du hast es vorher in der Laterne gelesen.
+  Nicht, während du abwesend bist, und auch nicht später: Die Laterne
+  hat es.
 - Ein Tippen öffnet den Eintrag.
 - Jedes Gerät, auf dem du sie eingeschaltet hast, bekommt jede
   Benachrichtigung; die Liste zeigt sie nach Browser und System, wann
