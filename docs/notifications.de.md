@@ -262,8 +262,8 @@ passiert, bleibt in ihrer Laterne. Ihre Aktivitätsseite sagt es (den
 Mitarbeitenden und ihr selbst), und ihre Einstellungsseite auch.
 Solche Mails, die noch auf einen weiteren Versuch warten, werden
 verworfen. Eine Ablehnung, die erst gemeldet wird, nachdem eine spätere
-Mail an die Adresse angekommen ist, ändert nichts. Es geht wieder los, sobald eine spätere Mail an die Adresse
-ankommt (etwa ein Anmeldecode), ein Admin die Adresse ändert oder es in
+Mail an die Adresse angekommen ist, ändert nichts. Es geht wieder los, sobald eine Mail ankommt, die nach der
+abgelehnten an die Adresse ging (etwa ein Anmeldecode), ein Admin die Adresse ändert oder es in
 der Administration zurücksetzt (Personen, „Mails an die ausgewählten
 Personen funktionieren wieder“); was dazwischen passiert ist, wird nicht
 nachträglich gemailt, es ist in der Laterne.
