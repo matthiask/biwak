@@ -172,7 +172,8 @@ In this order, each step with its tests:
   it, so turning pushes on doesn't bring old mentions.
 - **Failures:** a 404 or 410 deletes that device; when every device
   failed otherwise (logged), the notifications stay unpushed for the
-  next run, until the `TTL` (12 hours) has passed (confirmed 2026-11-22:
+  next run, until the `TTL` (12 hours) has passed since it became due
+  (for one held by quiet hours: the working time's start, 2026-11-28) (confirmed 2026-11-22:
   the push service would drop it by then anyway).
 - **No locks while sending** (decided 2026-11-23, from a review): a
   group's notifications are claimed in a short transaction (`_claim()`:

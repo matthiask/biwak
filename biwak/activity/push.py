@@ -168,8 +168,7 @@ def _push(user, pks, kind, now, key):
         ):
             payload = content(user, deliverable, batch=kind == "batch")
     pushed = deliver(user, payload, key) if payload else False
-    newest = max(n.created_at for n in claimed)
-    if pushed is None and newest > now - TTL:
+    if pushed is None and _due_since(user, claimed, now) > now - TTL:
         # Every device failed for now: the next run tries again (unless
         # read meanwhile, which pending() leaves out anyway)
         Notification.objects.filter(
@@ -177,6 +176,19 @@ def _push(user, pks, kind, now, key):
         ).update(pushed_at=None)
         return 0
     return int(bool(pushed))
+
+
+def _due_since(user, notifications, now):
+    """When the push became due, which ``TTL`` counts from: the newest
+    notification, or the start of today's working time for one held by
+    quiet hours until then (found 2026-11-28: held over a weekend, a first
+    failure gave up at once)"""
+    newest = max(n.created_at for n in notifications)
+    if not user.quiet_hours:
+        return newest
+    local = timezone.localtime(now)
+    start = timezone.make_aware(dt.datetime.combine(local.date(), user.working_from))
+    return max(newest, start) if start <= now else newest
 
 
 @transaction.atomic

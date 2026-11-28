@@ -390,6 +390,21 @@ class QuietTest(PushBase):
         self.assertEqual(push.send_due(at("2026-11-24 08:00")), 0)
         self.assertEqual(self.pushed(), [])
 
+    def test_held_and_failing_is_tried_again(self):
+        """The 12 hours of trying count from the working time's start, when
+        it became due, not from the mention (found 2026-11-28 building
+        round 2's decisions: held over the weekend, a first failure gave
+        up at once)"""
+        self.quiet_mention("2026-11-20 18:30")
+        self.webpush.side_effect = WebPushException(
+            "failed", response=Mock(status_code=500)
+        )
+        with self.assertLogs("biwak.activity.push", "WARNING"):
+            self.assertEqual(push.send_due(at("2026-11-23 08:00")), 0)
+        self.assertIsNone(Notification.objects.get(user=self.bob).pushed_at)
+        self.webpush.side_effect = None
+        self.assertEqual(push.send_due(at("2026-11-23 08:10")), 1)
+
 
 class FailuresTest(PushBase):
     def failing(self, status):
