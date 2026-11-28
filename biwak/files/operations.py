@@ -13,7 +13,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from biwak.accounts.middleware import set_user_name, user_name_kept
-from biwak.accounts.models import Color
+from biwak.accounts.models import Color, User
 from biwak.activity import mentions
 from biwak.activity.models import Action
 from biwak.activity.notify import told_by_default
@@ -44,8 +44,9 @@ from biwak.richtext import checklists
 
 _UNCHANGED = ops._UNCHANGED
 
-# Saving makes a version when the last one is older than this, or by
-# somebody else (decided 2026-11-20)
+# Saving makes a version when the last one is older than this (decided
+# 2026-11-20), whoever saves (decided 2026-11-28 by the user, verification
+# round 2)
 VERSION_WINDOW = dt.timedelta(minutes=10)
 
 # A doc begun as a draft whose creator never answered "Tell people about
@@ -157,32 +158,45 @@ def _locked(item):
     return Doc.objects.select_for_update(of=("self",)).get(item=item)
 
 
+def _saved_by(version, authors, saves=None):
+    """Notes in ``version.saves`` that ``authors`` typed in it now"""
+    version.saves = {**(saves or {}), **{str(a.pk): version.pk for a in authors}}
+    version.save(update_fields=["saves"])
+    return version
+
+
 def _save_version(doc, *, title, content, authors, force=False):
-    """The doc's newest version equals its content: a save by one of its
-    authors within ``VERSION_WINDOW`` of its start updates it (and keeps
-    its author), anything else (or ``force``) starts a new one by the first
-    author. The other authors are its ``coauthors``. A forced one is
-    ``kept``: the next save starts a new one too (found 2026-11-28,
-    verification round 2: it replaced the version asked for). Returns the
+    """The doc's newest version equals its content: any save within
+    ``VERSION_WINDOW`` of its start updates it (and keeps who started it;
+    decided 2026-11-28 by the user, verification round 2: one version per
+    window, whoever types), else (or ``force``) a new one starts by the
+    first author. Everybody else whose typing it holds is a ``coauthor``.
+    A forced one is ``kept``: the next save starts a new one too (found
+    2026-11-28, verification round 2: it replaced the version asked for).
+    ``saves`` notes who typed when (``_typed_since()``). Returns the
     version."""
     latest = doc.versions.first()
     if (
         force
         or latest is None
         or latest.kept
-        or latest.created_by_id not in {a.pk for a in authors}
         or latest.created_at < _now() - VERSION_WINDOW
     ):
         version = DocVersion.objects.create(
             doc=doc, title=title, content=content, created_by=authors[0], kept=force
         )
         version.coauthors.set(authors[1:])
-        return version
+        return _saved_by(version, authors)
     # Not changed in place: somebody who opened the doc on this version
     # compares primary keys when saving, so a changed text needs a new one
     # (keeping the window's start)
     created_by, created_at = latest.created_by, latest.created_at
     coauthors = {*latest.coauthors.all(), *authors} - {created_by}
+    saves = latest.saves or {
+        # From before ``saves``: everybody of it typed in it then
+        str(user.pk): latest.pk
+        for user in [latest.created_by, *latest.coauthors.all()]
+    }
     latest.delete()
     version = DocVersion.objects.create(
         doc=doc,
@@ -192,7 +206,16 @@ def _save_version(doc, *, title, content, authors, force=False):
         created_at=created_at,
     )
     version.coauthors.set(coauthors)
-    return version
+    return _saved_by(version, authors, saves)
+
+
+def _typed_since(version, base):
+    """Who typed in ``version`` after the version ``base`` (an ID): from
+    its ``saves``, or for a version from before them, its creator and
+    co-authors"""
+    if version.saves:
+        return [int(pk) for pk, saved in version.saves.items() if saved > base]
+    return [version.created_by_id, *(u.pk for u in version.coauthors.all())]
 
 
 def _save(item, doc, *, actor=None, new_version=False, name_authors=False):
@@ -224,8 +247,12 @@ def _save(item, doc, *, actor=None, new_version=False, name_authors=False):
 def _store(item, doc, merged, *, actor, new_version):
     """``_save()`` once the audit log's name is set"""
     content, authors, typed, typists = merged
-    if actor is not None and actor not in authors:
-        authors.append(actor)
+    # Events go to who changed something; who only saved (others' typing
+    # as a version, found 2026-11-28, verification round 2) gets none, and
+    # is the version's author only when nobody typed
+    editors = list(authors)
+    if actor is not None and not authors:
+        authors = [actor]
     published = False
     if item.is_draft:
         if ops.is_blank(content):
@@ -271,7 +298,7 @@ def _store(item, doc, merged, *, actor, new_version):
                 item=item,
                 quiet=True,
             )
-            for author in authors
+            for author in editors
         ]
     else:
         # What changed, for the timeline (specs/timeline.md): nothing for
@@ -288,25 +315,26 @@ def _store(item, doc, merged, *, actor, new_version):
                 item=item,
                 fields=fields,
             )
-            for author in authors
+            for author in editors
         ]
-    # Mentions to who typed them, the rest (a title, an API edit) to the
-    # first author
-    by_author = dict(zip(authors, events, strict=True))
-    mentions.update(
-        item,
-        f"{item.title}\n\n{content}",
-        actor=authors[0],
-        event=events[0],
-        previous=previous,
-        credit={pk: (author, by_author[author]) for pk, author in typed.items()},
-    )
+    if events:
+        # Mentions to who typed them, the rest (a title, an API edit) to
+        # the first author
+        by_author = dict(zip(editors, events, strict=True))
+        mentions.update(
+            item,
+            f"{item.title}\n\n{content}",
+            actor=editors[0],
+            event=events[0],
+            previous=previous,
+            credit={pk: (author, by_author[author]) for pk, author in typed.items()},
+        )
     _save_version(
         doc, title=item.title, content=content, authors=authors, force=new_version
     )
     if changed:
-        # Whoever typed or saved it edited the doc (specs/lantern.md)
-        for author in authors:
+        # Whoever typed it edited the doc (specs/lantern.md)
+        for author in editors:
             read_by_acting(author, item)
     return True
 
@@ -325,13 +353,14 @@ def update_doc(
     edit of the text the API saw last, merged with what people type live
     meanwhile, and sent to their editors.
 
-    A version is made when the last one is older than 10 minutes or by
-    someone else, or when ``new_version`` asks for one. Raises
-    ``DocReadOnly`` for read-only docs, and ``DocConflict`` when
-    ``base_version`` (the newest version when the text was read) isn't the
-    newest anymore and somebody else made or typed in a newer one. The
-    Basecamp import writes on read-only docs too (``is_importing()``,
-    decided 2026-11-28: Basecamp wins); the doc stays read-only."""
+    A version is made when the last one is older than 10 minutes, or when
+    ``new_version`` asks for one. Raises ``DocReadOnly`` for read-only
+    docs, and ``DocConflict`` when ``base_version`` (the newest version
+    when the text was read) isn't the newest anymore and somebody else
+    typed in a newer one since (not when only the actor did, found
+    2026-11-28, verification round 2). The Basecamp import writes on
+    read-only docs too (``is_importing()``, decided 2026-11-28: Basecamp
+    wins); the doc stays read-only."""
     doc = _locked(item)
     if doc.read_only and not is_importing():
         raise DocReadOnly
@@ -344,13 +373,9 @@ def update_doc(
             .select_related("created_by")
             .prefetch_related("coauthors")
         ):
-            others = [
-                user
-                for user in [newer.created_by, *newer.coauthors.all()]
-                if user != actor
-            ]
+            others = [pk for pk in _typed_since(newer, base_version) if pk != actor.pk]
             if others:
-                raise DocConflict(newer, others[0])
+                raise DocConflict(newer, User.objects.get(pk=others[0]))
     changed = content is not _UNCHANGED and live.apply_text(doc, content, user=actor)
     _save(
         item,
@@ -371,22 +396,23 @@ def tick_doc(item, *, actor, index, version, checked=None):
     (``Doc.content``, which follows the typing after a few seconds: its box
     is ticked in the state it came from, and the typing since merges
     around it) or the live one (as the editors have it). ``ChecklistConflict``
-    if it's neither. Returns the new text."""
+    if it's neither. Returns the text the page showed with the tick, not
+    the merged one: when the merge brought in more (others' typing), the
+    page's next tick is refused and the page reloads, instead of ticking
+    a box that moved (found 2026-11-28, verification round 2)."""
     doc = _locked(item)
     if doc.read_only:
         raise DocReadOnly
     if checklists.text_hash(doc.content) == version:
-        changed = live.apply_text(
-            doc, checklists.tick(doc.content, index, checked), user=actor
-        )
+        ticked = checklists.tick(doc.content, index, checked)
+        changed = live.apply_text(doc, ticked, user=actor)
     elif checklists.text_hash(current := live.live_text(doc)) == version:
-        changed = live.apply_live_text(
-            doc, checklists.tick(current, index, checked), user=actor
-        )
+        ticked = checklists.tick(current, index, checked)
+        changed = live.apply_live_text(doc, ticked, user=actor)
     else:
         raise ops.ChecklistConflict(*editing.last_change(item))
     _save(item, doc, actor=actor if changed else None)
-    return doc.content
+    return ticked
 
 
 @transaction.atomic

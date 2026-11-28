@@ -163,10 +163,13 @@ class LiveTest(TestCase):
         self.assertEqual(ytext.text(live.load(self.doc.pk)), "Agenda\n\n- Budget")
         event = Event.objects.get(item=self.item, action="edited")
         self.assertEqual(event.actor, self.bob)
+        # One version per window, whoever types (decided 2026-11-28): Ada
+        # started it, Bob is a co-author
+        (version,) = self.doc.versions.all()
         self.assertEqual(
-            [(v.content, v.created_by) for v in self.doc.versions.all()],
-            [("Agenda\n\n- Budget", self.bob), ("Agenda", self.ada)],
+            (version.content, version.created_by), ("Agenda\n\n- Budget", self.ada)
         )
+        self.assertEqual(list(version.coauthors.all()), [self.bob])
         # Nothing new: nothing happens
         self.assertFalse(operations.save_live(self.doc.pk))
 
@@ -344,8 +347,32 @@ class LiveTest(TestCase):
         doc = ytext.ydoc(state, [update])
         self.assertEqual(ytext.text(doc), "Agenda!")
 
+    def test_save_as_a_version_edits_only_for_who_typed(self):
+        """Found 2026-11-28 (verification round 2): who saved others'
+        typing as a version got an ``edited`` event (and became a
+        co-author) without having changed anything"""
+        self.type(self.bob, "Agenda by Bob")
+        operations.save_version(self.item, actor=self.ada)
+        self.assertEqual(
+            [e.actor for e in Event.objects.filter(item=self.item, action="edited")],
+            [self.bob],
+        )
+        version = self.doc.versions.first()
+        self.assertTrue(version.kept)
+        self.assertEqual(version.created_by, self.bob)
+        self.assertEqual(list(version.coauthors.all()), [])
+        # Nothing typed: a version of the saver's, no event
+        operations.save_version(self.item, actor=self.ada)
+        version = self.doc.versions.first()
+        self.assertEqual(version.created_by, self.ada)
+        self.assertEqual(
+            Event.objects.filter(item=self.item, action="edited").count(), 1
+        )
+
     def test_restoring_is_an_edit_too(self):
-        operations.update_doc(self.item, actor=self.bob, content="Two")
+        operations.update_doc(
+            self.item, actor=self.bob, content="Two", new_version=True
+        )
         first = self.doc.versions.last()
         self.type(self.ada, "Two, typed")
         operations.restore_doc_version(self.item, first, actor=self.ada)

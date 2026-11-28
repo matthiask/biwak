@@ -79,7 +79,14 @@ through every entry point (`AGENTS.md`).
   place itself is hidden), and clients don't get the forms
   (`ops.can_create()`, after the visibility review). Anything else
   clients change only if they created it (`can_change()`), also what they
-  created before that rule.
+  created before that rule. **A former staff member made a client**
+  changes of what they created as staff only what clients create
+  (to-dos, comments, messages; decided 2026-11-28 by the user,
+  verification round 2): `User.client_since`, set by
+  `org_ops.made_client()`, backfilled from the audit log (the last time
+  `is_client` was ticked); what they created since counts as a client's,
+  and their files from before aren't their organization's clients'
+  uploads either.
 - **To-dos are shared work:** clients change every field of a visible
   to-do (title, notes, assignees, due date, repeat rule), also of to-dos
   staff created (decided 2026-11-20; `can_change()` covers renaming,
@@ -105,6 +112,14 @@ through every entry point (`AGENTS.md`).
   clients nobody by name, an ID there is refused). The
   feed API's event data (`mentioned`, `assigned`, `people`, `assignees`,
   by ID) lists only those too (`event_out()`).
+  **Pickers** neither offer nor drop them (found 2026-11-28,
+  verification round 2: they were named with avatar): the to-do's edit
+  form and `PATCH todos/{id}/` (`assignable_or_assigned()`), "Assign…"
+  and `todos/assign/` (`assignable_to_all_or_assigned()`: their ID is a
+  400 like any unknown one) and a check-in's "People asked" leave out
+  those already picked whom the reader may not know (`ops.unknown_to()`),
+  and `update_todo()`, `assign_todos(replace=True)` and the check-ins'
+  `set_people()` keep them, as the subscribers' modal does.
   Both halves of the rule (after the second visibility review):
   - **People who act in a visible place are shown by name**, members or
     not: comment authors, reactions, presence in the live editor. That

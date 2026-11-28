@@ -195,8 +195,15 @@ def set_people(item, people, *, actor):
     who gets asked: the subscribers, who hear about the answers, are a list
     of their own (decided 2026-11-21, specs/checkins.md)."""
     question = Question.objects.select_for_update().get(item=item)
-    people = list(people)
     old = set(question.people.all())
+    # Those the actor may not know stay: not shown, not dropped (found
+    # 2026-11-28, verification round 2)
+    people = list(
+        dict.fromkeys([
+            *people,
+            *items_ops.unknown_to(actor, item.project, old),
+        ])
+    )
     _check_people(item, people, actor=actor, kept=old)
     new = set(people)
     question.people.set(new)

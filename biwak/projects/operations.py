@@ -206,6 +206,7 @@ def _invitee(email, *, actor, full_name, is_client, organization):
         organization=organization,
         invited_by=actor,
         invited_at=timezone.now(),
+        created_by_invitation=True,
     )
     return user, True
 
@@ -324,16 +325,42 @@ def can_manage_invitation(actor, user):
     return user.is_invited and activation.can_change(actor, user)
 
 
+def can_withdraw_invitation(actor, user):
+    """``can_manage_invitation()`` for an account inviting created
+    (``User.created_by_invitation``); people activated with the mail (the
+    import's) are deactivated instead (decided 2026-11-28 by the user,
+    verification round 2)"""
+    return user.created_by_invitation and can_manage_invitation(actor, user)
+
+
+def can_resend_invitation(actor, user):
+    """``can_manage_invitation()`` for somebody in a project (not archived):
+    the mail would name none (decided 2026-11-28 by the user, verification
+    round 2)"""
+    return can_manage_invitation(actor, user) and invitation_projects(user).exists()
+
+
 def resend_invitation(user, *, actor):
     """The invitation mail again, naming the projects the person is in now
-    (no limit in code, decided 2026-11-21); after the commit"""
+    (no limit in code, decided 2026-11-21); after the commit.
+    ``InvitationError`` for somebody in no project that isn't archived,
+    like activating with the mail (decided 2026-11-28)."""
     if not can_manage_invitation(actor, user):
         raise PermissionError(
             "Only staff resend invitations of clients not signed in, admins"
             " everybody's."
         )
+    projects = list(invitation_projects(user))
+    if not projects:
+        raise InvitationError(
+            _(
+                "%(name)s isn't in any project, so the invitation mail would"
+                " name none: add them to a project first."
+            )
+            % {"name": user.display_name}
+        )
     # Through the outbox: sent once this commits
-    send_invitation(list(invitation_projects(user)), user, actor=actor)
+    send_invitation(projects, user, actor=actor)
 
 
 def _referred_to(user, *, leaving=()):
@@ -412,7 +439,8 @@ def withdraw_invitation(user, *, actor):
     (``withdrawal()``); the account goes too, or is deactivated
     (``activation.deactivate()``, decided 2026-11-21: sessions, tokens and
     calendar links go). Staff for clients, admins
-    for everybody, while the person hasn't signed in. The feed's "added"
+    for everybody, while the person hasn't signed in; only accounts inviting
+    created (``InvitationError`` else, decided 2026-11-28). The feed's "added"
     events stay. Returns ``Withdrawn``."""
     from biwak.organizations import activation
 
@@ -420,6 +448,14 @@ def withdraw_invitation(user, *, actor):
         raise PermissionError(
             "Only staff withdraw invitations of clients not signed in, admins"
             " everybody's."
+        )
+    if not user.created_by_invitation:
+        raise InvitationError(
+            _(
+                "%(name)s's account wasn't created by an invitation, it was"
+                " activated with the invitation mail: deactivate them instead."
+            )
+            % {"name": user.display_name}
         )
     projects = withdrawal(user, actor=actor).projects
     for project in projects:

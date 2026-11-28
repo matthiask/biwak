@@ -8,6 +8,7 @@ from django.core.management import BaseCommand, CommandError
 
 from biwak.accounts.middleware import set_user_name
 from biwak.accounts.models import User
+from biwak.audit.models import IMPORT_USER_NAME
 from biwak.importer import client as api
 from biwak.importer.importer import Importer, ImportRefused
 
@@ -196,7 +197,7 @@ class Command(BaseCommand):
                 f"No active staff member {email!r} to run the import as: give"
                 " --user with the email address of a Biwak staff member."
             )
-        set_user_name("Basecamp import")
+        set_user_name(IMPORT_USER_NAME)
         since = since and dt.datetime.combine(since, dt.time(), tzinfo=dt.UTC)
         # Progress on stderr while it runs (-v 0: none), the report at the end
 

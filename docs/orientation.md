@@ -86,7 +86,9 @@ New projects can start from a template, a project kept for that
   pinned), the folders with their docs and files. Not comments or
   history. What's visible to clients in the template is visible in the
   new project; the form says which. Assignees and the people asked
-  are kept: those who wouldn't see the new project become its members. Changing the
+  are kept: those who wouldn't see the new project become its members.
+  Staff moved to an external organization are taken off the templates'
+  to-dos. Changing the
   template later changes no project made from it.
 - **A list from a template:** "New list" offers "From a template…":
   pick a list of any template, then give it a title (fill in what the
@@ -236,9 +238,12 @@ is, and the form says which row is wrong.
 **Invitations:** until someone signs in for the first time, staff see
 "Invited, not signed in yet" next to them, with who invited them and
 when. "Resend" sends the invitation again, naming the projects they are
-in now. "Withdraw…" removes them from all their projects and their open
+in now (somebody in no project has to be added to one first). "Withdraw…" removes them from all their projects and their open
 to-dos and deletes the account if nothing else refers to it (no
-comments, no completed to-dos); if something does, the account stays but is deactivated. Staff resend and withdraw clients' invitations,
+comments, no completed to-dos); if something does, the account stays but is deactivated. People the
+import created and who were activated with the invitation mail show as
+invited too, but their invitation can't be withdrawn: "Deactivate…"
+is offered instead. Staff resend and withdraw clients' invitations,
 admins everybody's. "Invited" on the People page lists
 everybody who hasn't signed in yet, the oldest invitation first.
 
@@ -252,7 +257,9 @@ they are signed out everywhere, their API tokens, calendar link and
 devices for push notifications are deleted and they can't sign in, while what they did stays. They stay
 assigned to their to-dos, marked as inactive, until someone hands them
 over; mentions of them show their name, marked as inactive too, but they
-can't be mentioned anew. The question before deactivating says how many open to-dos they
+can't be mentioned anew. Somebody waiting to be activated can be
+deactivated too ("Deactivate…" under "Inactive" or on their page): they
+move to "People who left" without ever being activated. The question before deactivating says how many open to-dos they
 have (the link lists them on the to-dos page, where "Assign…" hands
 them over) and which projects they're the only active staff member of,
 counting only projects you can open; it never stops you. Staff change clients, admins also staff and

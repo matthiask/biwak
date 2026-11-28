@@ -420,7 +420,7 @@ def on_person(user, name, person, *, activity=False):
         actions.append(
             modal(_("Edit the name…"), reverse("person_name", args=[person.pk]))
         )
-    if person.is_active and activation.can_deactivate(user, person):
+    if activation.deactivatable(person) and activation.can_deactivate(user, person):
         actions.append(
             modal(_("Deactivate…"), reverse("person_deactivate", args=[person.pk]))
         )

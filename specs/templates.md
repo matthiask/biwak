@@ -72,7 +72,13 @@ of what's needed:
   asked stay, as on the template, where they see the new project, not
   subscribed and never asked (only active people are, `checkins.md`);
   they aren't added as members (decided 2026-11-28, verification round
-  1: creating the project failed on them).
+  1: creating the project failed on them). Own staff moved to an
+  external organization (or none) are unassigned from the templates'
+  open to-dos (`org_ops.left_own_staff()`, from `set_organization()` and
+  the Django admin; decided 2026-11-28 by the user, verification round
+  2), as staff made clients are (`made_client()`), so projects made from
+  them don't add them. Marking another organization as the own one
+  doesn't (it changes the whole team).
 - **Client visibility** is copied (decided 2026-11-22): a template
   prepares what the client sees from day one, e.g. a welcome message.
   The new project form says what clients will see ("Visible to

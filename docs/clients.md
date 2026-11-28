@@ -75,7 +75,9 @@ Staff never have to guess:
   can assign members of the project only.
 - Answer check-ins they are asked.
 - Change what they created. They can replace files they or clients of
-  their organization uploaded.
+  their organization uploaded. Somebody who was staff before keeps
+  changing only the to-dos and messages they created then, not lists,
+  folders, docs or files.
 
 Clients can't create lists, folders, docs or files, pin messages, use
 the visibility switch, share publicly, or see internal items, history
@@ -103,9 +105,11 @@ palette.
   **"Public link"** badge next to the item's title on its page, which
   opens Share….
 - Trashing the item (or what it's in), moving it (or what it's in) to
-  another project or archiving the project ends its link for good;
-  restoring doesn't bring it back. Moves within the project keep it.
-- Nothing in a template can be shared publicly.
+  another project, or archiving the project or a to-do's list ends its
+  link for good; restoring or unarchiving doesn't bring it back. Moves
+  within the project keep it.
+- Nothing in a template, an archived project or an archived list can be
+  shared publicly.
 - **Public links** in your account menu lists the live links in your
   projects, each with "Stop sharing". Sharing and stopping show in the
   activity for staff, they notify nobody.

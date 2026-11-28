@@ -109,11 +109,16 @@ def decorate(user, viewer):
     user.show_invitation = user.is_invited and project_ops.can_manage_members(viewer)
     # Resend and Withdraw: staff for clients, admins for everybody
     user.manage_invitation = project_ops.can_manage_invitation(viewer, user)
+    invitation_actions(user, viewer)
     # "left on 3 Mar 2025" for own staff, not clients (decided 2026-11-22)
     user.show_left = user.left_at is not None and project_ops.can_manage_members(viewer)
     # Activating and deactivating (specs/activation.md)
     user.can_activate = not user.is_active and activation.can_change(viewer, user)
-    user.can_deactivate = user.is_active and activation.can_deactivate(viewer, user)
+    # Also for people waiting to be activated: marks them left (decided
+    # 2026-11-28)
+    user.can_deactivate = activation.deactivatable(user) and activation.can_deactivate(
+        viewer, user
+    )
     # Correcting a name ("NACHNAME VORNAME"), the same split (decided
     # 2026-11-21); one's own in the settings
     user.can_rename = user.pk != viewer.pk and activation.can_change(viewer, user)
@@ -125,6 +130,25 @@ def decorate(user, viewer):
         and accounts_ops.can_set_away(viewer, user)
     )
     return user
+
+
+def invitation_actions(user, viewer):
+    """Withdraw… for accounts inviting created, Deactivate… instead for
+    people activated with the mail, Resend only for somebody in a project
+    (decided 2026-11-28 by the user, verification round 2):
+    ``withdraw_invitation``, ``deactivate_invitation`` and
+    ``resend_invitation`` for ``organizations/_invitation.html``, after
+    ``show_invitation``"""
+    user.withdraw_invitation = project_ops.can_withdraw_invitation(viewer, user)
+    # Not for somebody in no project (decided 2026-11-28)
+    user.resend_invitation = user.show_invitation and project_ops.can_resend_invitation(
+        viewer, user
+    )
+    user.deactivate_invitation = (
+        project_ops.can_manage_invitation(viewer, user)
+        and not user.withdraw_invitation
+        and activation.can_deactivate(viewer, user)
+    )
 
 
 def own_label(viewer, organization):
@@ -397,6 +421,12 @@ def person_deactivate(request, pk):
             "They are signed out everywhere, their API tokens and calendar"
             " link are deleted, and they can't sign in until somebody"
             " activates them again. What they did stays."
+        )
+        if who.is_active
+        # Waiting to be activated (decided 2026-11-28)
+        else _(
+            "They aren't activated and move to the people who left. What they"
+            " did stays. They can still be activated from their page."
         ),
         cancel_url=back(request, who),
         submit_label=_("Deactivate"),

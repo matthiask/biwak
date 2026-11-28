@@ -181,12 +181,14 @@ class Item(TreeNode):
     def is_shareable(self):
         """Whether it can have a public link (specs/public-links.md): not
         in templates (decided 2026-11-22, specs/templates.md), not in
-        archived projects, where the link's page is closed"""
+        archived projects and lists (decided 2026-11-28 by the user,
+        verification round 2), where the link's page is closed"""
         return (
             self.kind in SHAREABLE
             and not self.is_draft
             and not self.project.is_template
             and self.project.archived_at is None
+            and not (self.parent_id and self.parent.status == Status.ARCHIVED)
         )
 
     @property
@@ -631,6 +633,12 @@ class DocVersion(models.Model):
     )
     # "Save as a version": the next save doesn't update it
     kept = models.BooleanField(_("kept"), default=False)
+    # Who typed in it when: ``{person's ID: the version's ID their last save
+    # made}`` (a save updating the version makes a new row), so a whole-text
+    # save from an older version is refused only for typing of others
+    # since (found 2026-11-28, verification round 2). Empty for versions
+    # from before; their creator and co-authors count then.
+    saves = models.JSONField(_("saves"), default=dict, blank=True)
     created_at = models.DateTimeField(_("created at"), default=timezone.now)
 
     class Meta:

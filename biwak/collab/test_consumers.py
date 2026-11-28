@@ -740,7 +740,7 @@ class ConsumerTest(TransactionTestCase):
         with patch.multiple(consumers, SAVE_AFTER=30, SAVE_AT_LEAST_EVERY=60):
             await ada.edit("- [ ] new\n- [ ] tent")
             await ada.drain()
-            await database_sync_to_async(self.on_commit)(
+            text = await database_sync_to_async(self.on_commit)(
                 ops.tick,
                 doc,
                 actor=self.bob,
@@ -750,6 +750,18 @@ class ConsumerTest(TransactionTestCase):
             await ada.drain()
         self.assertEqual(str(ada), "- [ ] new\n- [x] tent")
         self.assertEqual(await self.content(doc), "- [ ] new\n- [x] tent\n")
+        # The page's text with the tick, not the merged one: its next tick
+        # (box 0 is "new" now) is refused and the page reloads (found
+        # 2026-11-28, verification round 2: it ticked the wrong box)
+        self.assertEqual(text, "- [x] tent\n")
+        with self.assertRaises(ops.ChecklistConflict):
+            await database_sync_to_async(self.on_commit)(
+                ops.tick,
+                doc,
+                actor=self.bob,
+                index=0,
+                version=checklists.text_hash(text),
+            )
 
     async def test_a_tick_of_an_old_text_is_refused(self):
         doc = await database_sync_to_async(bare_doc)(

@@ -70,6 +70,20 @@ class InvitationsCLITest(test_cli.CLITest):
         )
         self.assertFalse(User.objects.filter(pk=dora.pk).exists())
 
+    def test_resend_to_somebody_in_no_project_is_refused(self):
+        # Decided 2026-11-28 by the user, verification round 2
+        with self.captureOnCommitCallbacks(execute=True):
+            dora, _created = project_ops.invite(
+                self.project, email="dora@example.net", actor=self.ada
+            )
+        project_ops.remove_member(self.project, dora, actor=self.ada)
+        mail.outbox = []
+        with self.captureOnCommitCallbacks(execute=True):
+            result = self.biwak("invitations", "resend", dora.pk)
+        self.assertEqual(result.exit_code, 1)
+        self.assertIn("isn't in any project", result.output)
+        self.assertEqual(len(mail.outbox), 0)
+
     def test_withdraw_deactivates_a_kept_account(self):
         with self.captureOnCommitCallbacks(execute=True):
             dora, _created = project_ops.invite(

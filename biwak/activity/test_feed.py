@@ -2,10 +2,12 @@ import datetime as dt
 import re
 from zoneinfo import ZoneInfo
 
+import time_machine
 from django.db import connection
 from django.test import TestCase
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
+from django.utils.html import strip_tags
 
 from biwak import cursors
 from biwak.accounts.models import APIToken
@@ -1185,3 +1187,44 @@ class PageEdgeTest(FeedBase):
         first = self.client.get("/feed/")
         self.assertNotIn("Ada reopened", page_text(first))
         self.assertIsNone(first.context["older"])
+
+
+class GoneAssigneesTest(TestCase):
+    """Assigned and unassigned after a withdrawn invitation's account was
+    deleted read without a hole, old events too (found 2026-11-28,
+    verification round 2): "someone", like the to-do's history"""
+
+    def test_the_feed(self):
+        from biwak.items import operations as item_ops
+        from biwak.projects import operations as project_ops
+        from biwak.test_utils import person, project
+
+        ada = person("Ada")
+        website = project("Website", members=[ada])
+        todolist = item_ops.create_list(
+            project=website, title="Launch", creator=ada, visible=True
+        )
+        made = item_ops.create_todo(todolist=todolist, title="Copy", creator=ada)
+        with self.captureOnCommitCallbacks(execute=True):
+            dora, _created = project_ops.invite(
+                website, email="dora@example.net", actor=ada
+            )
+        with time_machine.travel(dt.timedelta(minutes=5)):
+            item_ops.assign(made, [dora], actor=ada)
+        item_ops.create_todo(
+            todolist=todolist, title="Pack", creator=ada, assignees=[dora]
+        )
+        project_ops.withdraw_invitation(dora, actor=ada)
+        self.assertFalse(type(dora).objects.filter(pk=dora.pk).exists())
+        self.client.force_login(ada)
+        text = " ".join(strip_tags(self.client.get("/feed/").content.decode()).split())
+        self.assertIn("assigned someone to Copy", text)
+        self.assertIn("removed someone from Copy", text)
+        self.assertIn("created Pack and assigned it to someone", text)
+        self.assertNotIn("assigned to", text)
+        self.assertNotIn("removed from", text)
+        # Mails and digests describe them the same way
+        for event in Event.objects.filter(
+            action__in=[Action.ASSIGNED, Action.UNASSIGNED], item=made
+        ):
+            self.assertIn("someone", describe(event, ada))

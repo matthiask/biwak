@@ -140,6 +140,32 @@ class OperationsTest(Fixture, TestCase):
         with self.assertRaises(PermissionDenied):
             self.share()
 
+    def test_archiving_the_list(self):
+        """Ends its to-dos' links for good, and none can be made there
+        (decided 2026-11-28 by the user, verification round 2), like an
+        archived project"""
+        from django.core.exceptions import PermissionDenied
+
+        message = ops.create_message(project=self.project, title="M", creator=self.ada)
+        kept = self.share(message)
+        link = self.share()
+        share = f"/items/{self.todo.pk}/share/"
+        self.assertContains(self.client.get(self.todo.get_absolute_url()), share)
+        ops.archive(self.todolist, actor=self.ada)
+        self.assertEqual(list(PublicLink.objects.all()), [kept])
+        self.assertEqual(self.client.get(f"/p/{link.token}/").status_code, 404)
+        self.todo.refresh_from_db()
+        self.assertFalse(self.todo.is_shareable)
+        with self.assertRaises(PermissionDenied):
+            self.share()
+        # The page doesn't offer it
+        response = self.client.get(self.todo.get_absolute_url())
+        self.assertNotContains(response, share)
+        ops.unarchive(self.todolist, actor=self.ada)
+        self.assertEqual(list(PublicLink.objects.all()), [kept])
+        self.todo.refresh_from_db()
+        self.assertTrue(self.todo.is_shareable)
+
     def test_moving_to_another_project_ends_them(self):
         """Like trashing (decided 2026-11-28): the item and what's in it;
         moving within the project keeps them"""

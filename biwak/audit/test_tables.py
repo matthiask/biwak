@@ -103,3 +103,70 @@ class CommandNameTest(TestCase):
             check=True,
         )
         self.assertEqual(result.stdout.splitlines()[-1], "manage.py shell")
+
+
+class SecretsTest(TestCase):
+    """API tokens' ``key_hash`` and push devices' ``endpoint`` are left out
+    like the other secrets (decided 2026-11-28 by the user, verification
+    round 2), and no excluded column is in an update's row either"""
+
+    SECRETS = {
+        "accounts_apitoken": {"key_hash"},
+        "accounts_pushsubscription": {"endpoint", "p256dh", "auth"},
+    }
+
+    def rows(self):
+        return LoggedAction.objects.filter(table_name__in=self.SECRETS)
+
+    def assert_no_secrets(self):
+        for row in self.rows():
+            for data in [row.row_data or {}, row.changed_fields or {}]:
+                self.assertFalse(
+                    self.SECRETS[row.table_name] & set(data),
+                    (row.table_name, row.action, data),
+                )
+
+    def make(self):
+        from biwak.accounts.models import APIToken, PushSubscription
+        from biwak.test_utils import person
+
+        ada = person("Ada")
+        token, _secret = APIToken.create_for(user=ada, title="T", access="read")
+        token.title = "Renamed"
+        token.save()
+        device = PushSubscription.objects.create(
+            user=ada, endpoint="https://push.example.org/ada", p256dh="k", auth="a"
+        )
+        device.name = "Phone"
+        device.save()
+        token.delete()
+        device.delete()
+
+    def test_left_out(self):
+        LoggedAction.objects.all().delete()
+        self.make()
+        self.assertEqual(
+            [r.action for r in self.rows()], ["I", "U", "I", "U", "D", "D"]
+        )
+        self.assert_no_secrets()
+
+    def test_existing_rows_are_scrubbed(self):
+        import importlib
+
+        from django.db import connection
+
+        scrub = importlib.import_module(
+            "biwak.audit.migrations.0003_secrets_left_out"
+        ).scrub
+        LoggedAction.objects.all().delete()
+        self.make()
+        # As they were written before
+        for row in self.rows():
+            row.row_data = (row.row_data or {}) | dict.fromkeys(
+                self.SECRETS[row.table_name], "secret"
+            )
+            LoggedAction.objects.filter(pk=row.pk).update(row_data=row.row_data)
+        with connection.schema_editor() as schema_editor:
+            scrub(None, schema_editor)
+        self.assert_no_secrets()
+        self.assertEqual(self.rows().count(), 6)

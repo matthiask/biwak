@@ -51,7 +51,12 @@ forever.
   whoever is signed in in that browser (decided 2026-11-28).
 - **Left out on purpose:** timestamps that change all the time
   (`last_login`, `last_used_at`, …), secrets (push
-  keys, the calendar token, passkey data), the live doc's working state
+  keys and endpoints, API tokens' `key_hash`, the calendar token,
+  passkey data; decided 2026-11-28 by the user, verification round 2,
+  for the endpoints and `key_hash`; the rows written before were
+  scrubbed by `audit/0003_secrets_left_out`, also of the secrets an
+  update kept in its row: the trigger left excluded columns out of the
+  changed fields only, fixed then), the live doc's working state
   (`collab_*`; the saved doc is audited), check-in occurrences,
   forwarded mails before they're filed (filing creates audited items),
   public links (their events say who shared and stopped, decided
@@ -59,7 +64,16 @@ forever.
   subscriptions, which are a log themselves or change too often.
 - **Reading it:** the admin's "Logged actions" (filter by table and
   action); for one item its "History" (the "More" menu, staff only),
-  which condenses it with text diffs (`feed.md`).
+  which condenses it with text diffs (`feed.md`). **The import's own
+  stamping is left out** (decided 2026-11-28 by the user, verification
+  round 2: an imported to-do read "Completed" twice, once at the run's
+  time, once at Basecamp's): updates by "Basecamp import"
+  (`IMPORT_USER_NAME`) following its insert of the item, with nobody
+  else's in between, within 10 minutes (`history._stamping()`):
+  Basecamp's times, completion, visibility, status. What stays: the
+  "Created" line (by the import, at the run's time: when it came into
+  Biwak), the assignments and people asked it brought, and everything
+  later, a later run's changes too. The audit log keeps all of it.
 
 ## What happened: events
 

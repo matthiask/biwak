@@ -86,7 +86,26 @@ The form is `biwak/projects/invitations.py` with `frontend/invite.js`;
   on the pages, the API and the CLI.
 - **Resend** sends the mail again from the person resending, naming the
   projects they're in now (not archived); "Sent again."; no limit
-  (decided 2026-11-21); `invited_by` and `invited_at` stay.
+  (decided 2026-11-21); `invited_by` and `invited_at` stay. **Not to
+  somebody in no project** (none that isn't archived; decided 2026-11-28
+  by the user, verification round 2), like activating with the mail:
+  `resend_invitation()` refuses (`InvitationError`: the page's error
+  message, the API's 400, the CLI's message) "Dora Example isn't in any
+  project, so the invitation mail would name none: add them to a project
+  first.", and the pages don't offer "Resend" then
+  (`can_resend_invitation()`).
+- **Withdraw only what inviting created** (decided 2026-11-28 by the
+  user, verification round 2): `User.created_by_invitation`, set by
+  `invite_people()` when it creates the account. People activated with
+  the mail (imported, or waiting and invited) count as invited until they
+  sign in too, but get "Deactivate…" instead of "Withdraw…" on the
+  invitation's row (their page has its own); withdrawing them is a 404 on
+  the page and a 400 in the API ("deactivate them instead"), and
+  `invitations/` says `withdrawable`. The migration's backfill marks an
+  account the invitation's when the audit log's insert of it has
+  `invited_at` (only inviting creates accounts with it), and, for rows
+  older than the audit log, when it's invited and the import didn't
+  create it (no `Person` mapping).
 - **Withdraw** (staff, only before they signed in, asking first):
   removes them from all their projects, also those the withdrawing
   person can't open (decided 2026-11-21: "withdrawing is
@@ -197,8 +216,15 @@ against a real account 2026-11-22) and whoever was imported from it
   active admin (an error on the page, 400 in the API). The rows of the
   people and of every active admin are locked first, in the order of
   their IDs (`lock_with_admins()`), so two requests can't each deactivate
-  an admin the other counted on. Already inactive people are skipped
+  an admin the other counted on. People who left already are skipped
   quietly.
+- **People waiting to be activated** (inactive, no `left_at`) can be
+  deactivated too (decided 2026-11-28 by the user, verification round
+  2): they get `left_at` and move to "People who left" without ever
+  being activated (`activation.deactivatable()`). "Deactivate…" is on
+  their page, their row under "Inactive" and in the palette; the API and
+  the CLI take them too. The question says they move to the people who
+  left.
 - **Ends access at once:** sessions (`UserSession.end()`), API tokens,
   calendar links and push devices (decided 2026-11-28) are deleted; open websockets close through
   `sso.session_alive()` after `live.check_access(user=…)` told them to

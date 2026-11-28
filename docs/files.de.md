@@ -127,8 +127,10 @@ hinzu.
   Überschriften, Listen). Wer das Dokument sehen, aber nicht ändern
   kann, kann „Live mitverfolgen“.
 - **Versionen** (Mitarbeitende): Speichern erstellt eine Version, wenn
-  die letzte älter als zehn Minuten ist oder von jemand anderem stammt,
-  und „Als Version speichern“ erstellt eine auf Wunsch. Öffne eine
+  die letzte älter als zehn Minuten ist; innerhalb von zehn Minuten
+  kommt, was alle tippen, in dieselbe Version, die nennt, wer sie
+  begonnen hat und wer sonst darin getippt hat. „Als Version speichern“
+  erstellt eine auf Wunsch. Öffne eine
   ältere Version, und „Diese Version wiederherstellen“ speichert ihren
   Text als neue Version.
 - Mitarbeitende können ein Dokument schreibgeschützt machen

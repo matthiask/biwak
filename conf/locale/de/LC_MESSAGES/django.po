@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Biwak\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-28 14:41+0100\n"
+"POT-Creation-Date: 2026-11-28 14:44+0100\n"
 "PO-Revision-Date: 2026-11-22 14:00+0100\n"
 "Last-Translator: Biwak\n"
 "Language-Team: German\n"
@@ -523,6 +523,14 @@ msgstr "eingeladen von"
 #: biwak/accounts/models.py
 msgid "invited at"
 msgstr "eingeladen am"
+
+#: biwak/accounts/models.py
+msgid "created by an invitation"
+msgstr "mit einer Einladung angelegt"
+
+#: biwak/accounts/models.py
+msgid "client since"
+msgstr "Kund:in seit"
 
 #: biwak/accounts/models.py
 msgid "left on"
@@ -1362,6 +1370,36 @@ msgstr "%(actor)s hat es verschoben."
 
 #: biwak/activity/mails.py
 #, python-format
+msgid "%(actor)s removed %(people)s."
+msgstr "%(actor)s hat %(people)s entfernt."
+
+#: biwak/activity/mails.py
+#, python-format
+msgid "%(actor)s removed someone."
+msgstr "%(actor)s hat jemanden entfernt."
+
+#: biwak/activity/mails.py
+#, python-format
+msgid "%(actor)s assigned %(people)s (and mentioned you)."
+msgstr "%(actor)s hat es %(people)s zugewiesen (und dich erwähnt)."
+
+#: biwak/activity/mails.py
+#, python-format
+msgid "%(actor)s assigned someone (and mentioned you)."
+msgstr "%(actor)s hat es jemandem zugewiesen (und dich erwähnt)."
+
+#: biwak/activity/mails.py
+#, python-format
+msgid "%(actor)s assigned %(people)s."
+msgstr "%(actor)s hat es %(people)s zugewiesen."
+
+#: biwak/activity/mails.py
+#, python-format
+msgid "%(actor)s assigned someone."
+msgstr "%(actor)s hat es jemandem zugewiesen."
+
+#: biwak/activity/mails.py
+#, python-format
 msgid "%(actor)s answered."
 msgstr "%(actor)s hat geantwortet."
 
@@ -1384,21 +1422,6 @@ msgstr "%(actor)s hat es erledigt."
 #, python-format
 msgid "%(actor)s reopened it."
 msgstr "%(actor)s hat es wieder geöffnet."
-
-#: biwak/activity/mails.py
-#, python-format
-msgid "%(actor)s assigned %(people)s (and mentioned you)."
-msgstr "%(actor)s hat es %(people)s zugewiesen (und dich erwähnt)."
-
-#: biwak/activity/mails.py
-#, python-format
-msgid "%(actor)s assigned %(people)s."
-msgstr "%(actor)s hat es %(people)s zugewiesen."
-
-#: biwak/activity/mails.py
-#, python-format
-msgid "%(actor)s removed %(people)s."
-msgstr "%(actor)s hat %(people)s entfernt."
 
 #: biwak/activity/mails.py
 #, python-format
@@ -3826,6 +3849,10 @@ msgid "kept"
 msgstr "behalten"
 
 #: biwak/items/models.py
+msgid "saves"
+msgstr "Speicherungen"
+
+#: biwak/items/models.py
 msgid "doc version"
 msgstr "Dokumentversion"
 
@@ -4484,6 +4511,10 @@ msgid "They are signed out everywhere, their API tokens and calendar link are de
 msgstr "Die Person wird überall abgemeldet, ihre API-Tokens und ihr Kalenderlink werden gelöscht, und sie kann sich erst wieder anmelden, wenn jemand sie wieder aktiviert. Was sie gemacht hat, bleibt."
 
 #: biwak/organizations/people.py
+msgid "They aren't activated and move to the people who left. What they did stays. They can still be activated from their page."
+msgstr "Die Person wird nicht aktiviert und kommt zu den Ehemaligen. Was sie gemacht hat, bleibt. Aktivieren lässt sie sich weiterhin auf ihrer Seite."
+
+#: biwak/organizations/people.py
 msgid "Deactivate"
 msgstr "Deaktivieren"
 
@@ -4994,7 +5025,9 @@ msgstr "Aktivieren…"
 msgid "Edit the name…"
 msgstr "Namen bearbeiten…"
 
-#: biwak/palette/actions.py biwak/templates/organizations/person.html
+#: biwak/palette/actions.py biwak/templates/organizations/_invitation.html
+#: biwak/templates/organizations/people.html
+#: biwak/templates/organizations/person.html
 msgid "Deactivate…"
 msgstr "Deaktivieren…"
 
@@ -5316,6 +5349,16 @@ msgstr "Nur Admins fügen Personen der eigenen Organisation oder einer externen 
 #: biwak/projects/operations.py
 msgid "This address is in another row too."
 msgstr "Diese Adresse steht auch in einer anderen Zeile."
+
+#: biwak/projects/operations.py
+#, python-format
+msgid "%(name)s isn't in any project, so the invitation mail would name none: add them to a project first."
+msgstr "%(name)s ist in keinem Projekt, die Einladungsmail würde also keines nennen: Füge die Person zuerst einem Projekt hinzu."
+
+#: biwak/projects/operations.py
+#, python-format
+msgid "%(name)s's account wasn't created by an invitation, it was activated with the invitation mail: deactivate them instead."
+msgstr "Das Konto von %(name)s wurde nicht mit einer Einladung angelegt, sondern mit der Einladungsmail aktiviert: Deaktiviere die Person stattdessen."
 
 #: biwak/projects/operations.py
 #, python-format
@@ -6606,6 +6649,11 @@ msgstr "hat %(subject)s erstellt und %(assigned)s zugewiesen"
 
 #: biwak/templates/activity/_event.html
 #, python-format
+msgid "created %(subject)s and assigned it to someone"
+msgstr "hat %(subject)s erstellt und jemandem zugewiesen"
+
+#: biwak/templates/activity/_event.html
+#, python-format
 msgid "created %(subject)s"
 msgstr "hat %(subject)s erstellt"
 
@@ -6646,6 +6694,11 @@ msgstr "hat %(subject)s %(names)s zugewiesen"
 
 #: biwak/templates/activity/_event.html
 #, python-format
+msgid "assigned someone to %(subject)s"
+msgstr "hat %(subject)s jemandem zugewiesen"
+
+#: biwak/templates/activity/_event.html
+#, python-format
 msgid "removed %(what)s"
 msgstr "hat Zuweisungen bei %(what)s entfernt"
 
@@ -6653,6 +6706,11 @@ msgstr "hat Zuweisungen bei %(what)s entfernt"
 #, python-format
 msgid "removed %(names)s from %(subject)s"
 msgstr "hat die Zuweisung von %(names)s bei %(subject)s entfernt"
+
+#: biwak/templates/activity/_event.html
+#, python-format
+msgid "removed someone from %(subject)s"
+msgstr "hat die Zuweisung von jemandem bei %(subject)s entfernt"
 
 #: biwak/templates/activity/_event.html
 #, python-format

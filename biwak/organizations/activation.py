@@ -31,6 +31,14 @@ def can_change(actor, user):
     return actor.is_admin or user.is_client
 
 
+def deactivatable(user):
+    """Whether deactivating would change anything: active people, and people
+    waiting to be activated (inactive, no ``left_at``), who are marked left
+    without ever being activated (decided 2026-11-28 by the user,
+    verification round 2)"""
+    return user.is_active or user.left_at is None
+
+
 def can_deactivate(actor, user):
     """``can_change()``, and not oneself"""
     return can_change(actor, user) and actor.pk != user.pk
@@ -141,15 +149,16 @@ def deactivate(users, *, actor):
     """Clears ``is_active``, sets ``left_at`` (today) and ends the access at once: sessions, API
     tokens and calendar links go, open websockets close at their next check.
     Everything else stays, assignments too (decided 2026-11-22,
-    specs/handover.md). Refused (``ActivationError``) for oneself and
+    specs/handover.md). People waiting to be activated are marked left
+    (decided 2026-11-28); people who left already are skipped. Refused (``ActivationError``) for oneself and
     when no active admin would be left; all or nothing. Returns the people
     deactivated."""
     users = lock_with_admins([u.pk for u in users])
     _check(actor, users)
     if any(user.pk == actor.pk for user in users):
         raise ActivationError(_("You can't deactivate yourself."))
-    leaving = {user.pk for user in users if user.is_active}
-    if any(user.is_admin for user in users if user.pk in leaving):
+    leaving = {user.pk for user in users if deactivatable(user)}
+    if any(user.is_admin and user.is_active for user in users if user.pk in leaving):
         check_admins_left(leaving)
     done = []
     for user in users:

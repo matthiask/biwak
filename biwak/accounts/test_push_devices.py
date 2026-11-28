@@ -257,7 +257,9 @@ class DevicesTest(TestCase):
         self.post(SUBSCRIPTION)
         change = LoggedAction.objects.get(table_name="accounts_pushsubscription")
         self.assertEqual(change.action, "I")
-        self.assertEqual(change.row_data["endpoint"], SUBSCRIPTION["endpoint"])
+        self.assertEqual(change.row_data["user_id"], str(self.ada.pk))
+        # The endpoint too (decided 2026-11-28, verification round 2)
+        self.assertNotIn("endpoint", change.row_data)
         self.assertNotIn("auth", change.row_data)
         self.assertNotIn("p256dh", change.row_data)
 

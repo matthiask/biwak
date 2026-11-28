@@ -129,9 +129,14 @@ class UserAdmin(admin.ReadWriteModelAdmin):
         anymore, like moving them on the pages
         (``organizations.operations.access_changed()``); becoming a client
         also unassigns them from what they can't see and takes them out of
-        their teams (``made_client()``)."""
+        their teams (``made_client()``), leaving the own staff from the
+        templates' to-dos (``left_own_staff()``)."""
         from biwak.organizations import activation
-        from biwak.organizations.operations import access_changed, made_client
+        from biwak.organizations.operations import (
+            access_changed,
+            left_own_staff,
+            made_client,
+        )
 
         if not change:
             super().save_model(request, obj, form, change)
@@ -158,6 +163,10 @@ class UserAdmin(admin.ReadWriteModelAdmin):
             access_changed([obj.pk])
         if obj.is_client and not before.is_client:
             made_client(obj, actor=request.user)
+        elif before.sees_all_access and not obj.sees_all_access:
+            # Own staff moved to an external organization (decided
+            # 2026-11-28)
+            left_own_staff(obj, actor=request.user)
 
     @admin.action(description=_("Mail to the selected people works again"))
     def clear_undeliverable(self, request, queryset):

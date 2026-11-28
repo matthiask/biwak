@@ -20,7 +20,7 @@ from biwak.items.models import Item, Kind, Status
 from biwak.modals import form_response
 from biwak.organizations import operations as org_ops
 from biwak.organizations.models import Organization
-from biwak.organizations.people import project_groups
+from biwak.organizations.people import invitation_actions, project_groups
 from biwak.projects import operations as project_ops, template_views
 from biwak.projects.models import Project
 from biwak.projects.overview import ProjectOrder, overview
@@ -425,6 +425,7 @@ def project_people(request, pk):
         m.user.manage_invitation = project_ops.can_manage_invitation(
             request.user, m.user
         )
+        invitation_actions(m.user, request.user)
     rows = [(m, notify_row(request.user, project, m.user)) for m in memberships]
     return render(
         request,

@@ -619,12 +619,30 @@ def _members_first(people, project):
     ).order_by("-is_member", Lower("full_name"), "email")
 
 
+def unknown_to(viewer, project, people):
+    """Those of ``people`` the viewer may not know
+    (``Project.people_known_to()``): pickers neither offer nor drop them
+    (found 2026-11-28, verification round 2: a member removed from the
+    project, still assigned to a completed to-do or asked by a check-in,
+    was named to clients and externals). Nobody for the importer and for
+    nobody in particular."""
+    if viewer is None or not viewer.is_authenticated or is_importing():
+        return []
+    known = project.known_ids(viewer)
+    if known is None:
+        return []
+    return [user for user in people if user.pk not in known]
+
+
 def assignable_or_assigned(item, by=None):
     """``assignable_people()`` and those assigned already who aren't (a
     client on a to-do made internal): the to-do's edit form offers them, so
-    saving never drops anybody silently"""
+    saving never drops anybody silently. Not those ``by`` may not know
+    (``unknown_to()``): ``update_todo()`` keeps them."""
     assignable = assignable_people(item, by)
-    assigned = item.todo.assignees.exclude(pk__in=assignable.values("pk"))
+    assigned = item.todo.assignees.exclude(pk__in=assignable.values("pk")).exclude(
+        pk__in=[u.pk for u in unknown_to(by, item.project, item.todo.assignees.all())]
+    )
     if not assigned.exists():
         return assignable
     return _members_first(
@@ -728,9 +746,17 @@ def assignable_to_all_or_assigned(items, by=None):
     """``assignable_to_all()`` and those assigned to any of the to-dos (a
     deactivated co-assignee repeated with ``replace``): ``assign_todos()``
     keeps them where they're assigned and refuses them elsewhere, like the
-    edit form of one to-do (``assignable_or_assigned()``)"""
+    edit form of one to-do (``assignable_or_assigned()``); not those ``by``
+    may not know (``unknown_to()``), whom ``assign_todos()`` keeps"""
     assignable = assignable_to_all(items, by)
-    assigned = User.objects.filter(assigned_todos__pk__in=[item.pk for item in items])
+    hidden = {
+        user.pk
+        for item in items
+        for user in unknown_to(by, item.project, item.todo.assignees.all())
+    }
+    assigned = User.objects.filter(
+        assigned_todos__pk__in=[item.pk for item in items]
+    ).exclude(pk__in=hidden)
     if not assigned.exclude(pk__in=assignable.values("pk")).exists():
         return assignable
     people = User.objects.filter(
@@ -791,9 +817,15 @@ def assign_todos(items, users, *, actor, replace=False):
     for item in items:
         removed = []
         if replace:
+            # Those the actor may not know stay (``unknown_to()``)
+            hidden = set(unknown_to(actor, item.project, item.todo.assignees.all()))
             removed = unassign(
                 item,
-                [u for u in item.todo.assignees.all() if u.pk not in keep],
+                [
+                    u
+                    for u in item.todo.assignees.all()
+                    if u.pk not in keep and u not in hidden
+                ],
                 actor=actor,
             )
         done[item] = assign(item, users, actor=actor, batch=batch)
@@ -975,7 +1007,9 @@ def update_todo(
             previous=previous,
         )
     if assignees is not _UNCHANGED:
-        new, old = set(assignees), set(todo.assignees.all())
+        old = set(todo.assignees.all())
+        # Those the actor may not know stay: not shown, not dropped
+        new = set(assignees) | set(unknown_to(actor, item.project, old))
         assign(
             item,
             list(new - old),
@@ -1467,18 +1501,33 @@ def can_create(user, kind):
     return not user.is_client or kind in CLIENTS_CREATE
 
 
+def _created_as_client(creator, item):
+    """Whether ``creator`` (a client now) created ``item`` as a client: a
+    former staff member made a client (``client_since``) created what's
+    older as staff"""
+    return creator.client_since is None or item.created_at >= creator.client_since
+
+
 def can_change(user, item):
     """Staff change everything they see; clients what they created
     (renaming, archiving, trashing; to-dos' fields stay open to everybody
     who sees them). Files also what a client of the same organization
-    uploaded; an empty organization never matches (decided 2026-11-21)."""
-    if not user.is_client or item.creator_id == user.pk:
+    uploaded; an empty organization never matches (decided 2026-11-21).
+    A former staff member made a client changes of what they created as
+    staff only what clients create (decided 2026-11-28 by the user,
+    verification round 2)."""
+    if not user.is_client:
+        return True
+    if item.creator_id == user.pk and (
+        item.kind in CLIENTS_CREATE or _created_as_client(user, item)
+    ):
         return True
     return bool(
         item.kind == Kind.FILE
         and user.organization_id is not None
         and item.creator.is_client
         and item.creator.organization_id == user.organization_id
+        and _created_as_client(item.creator, item)
     )
 
 
@@ -1516,7 +1565,8 @@ def update_list(
 def archive(item, *, actor):
     """Readable, but out of the way: lists only (specs/archiving.md; to-dos
     are completed, not archived); archiving an archived list again changes
-    nothing (a double submit)"""
+    nothing (a double submit). Ends its to-dos' public links
+    (specs/public-links.md)."""
     if item.kind != Kind.LIST:
         raise ValueError("Only lists can be archived")
     if item.status == Status.ARCHIVED:
@@ -1525,6 +1575,9 @@ def archive(item, *, actor):
         raise ValueError("Only active items can be archived")
     item.status = Status.ARCHIVED
     item.save(update_fields=["status"])
+    # Its to-dos' public links end for good, like an archived project's
+    # (decided 2026-11-28 by the user, verification round 2)
+    end_links(item=item)
     record(actor=actor, action=Action.ARCHIVED, project=item.project, item=item)
 
 

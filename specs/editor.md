@@ -75,7 +75,11 @@ Decided 2026-11-21: an open edit form is more important than a tick.
   A tick goes into the open editors as a Yjs update
   (`files.operations.tick_doc()`, `live.apply_text`), so nothing is
   overwritten; a page showing the editors' live text ticks against it
-  (`live.apply_live_text`).
+  (`live.apply_live_text`). The answer's version is the hash of the text
+  the page showed with the tick, not of the merged text (found
+  2026-11-28, verification round 2: with others' unsaved typing merged
+  in, the page's next tick hit the wrong box): when the merge brought in
+  more, the next tick is a 409 and the page reloads.
 
 ## The toolbar
 

@@ -14,6 +14,7 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.db.models import Q
 from django.db.models.functions import Lower
+from django.utils import timezone
 from django.utils.text import get_text_list
 from django.utils.translation import (
     gettext as _,
@@ -63,6 +64,10 @@ def made_client(user, *, actor):
     from biwak.items.models import Item, Kind
     from biwak.teams.models import TeamMember
 
+    # What they created as staff stays out of what they change
+    # (``items.operations.can_change()``, decided 2026-11-28)
+    user.client_since = timezone.now()
+    user.save(update_fields=["client_since"])
     seen = Item.objects.filter(
         is_client_visible=True,
         project__memberships__user=user,
@@ -78,6 +83,25 @@ def made_client(user, *, actor):
     for item in todos.select_related("todo", "project"):
         item_ops.unassign(item, [user], actor=actor)
     TeamMember.objects.filter(user=user).delete()
+
+
+def left_own_staff(user, *, actor):
+    """Own staff moved to an external organization (or none: an individual
+    external) are unassigned from the open to-dos of templates
+    (``unassign()``), which externals don't see, so projects made from them
+    don't add them as members (decided 2026-11-28 by the user, verification
+    round 2; ``made_client()`` does it for staff made clients)"""
+    from biwak.items import operations as item_ops
+    from biwak.items.models import Item, Kind
+
+    todos = Item.objects.filter(
+        kind=Kind.TODO,
+        project__is_template=True,
+        todo__assignees=user,
+        todo__completed_at__isnull=True,
+    ).order_by("pk")
+    for item in todos.select_related("todo", "project"):
+        item_ops.unassign(item, [user], actor=actor)
 
 
 def can_manage(user):
@@ -542,9 +566,12 @@ def set_organization(user, org, *, actor):
     if user.is_admin:
         # Without an organization, staff are the own organization
         _no_admin_externals([user], own_after=org is not None and org.is_own)
+    was_own_staff = user.sees_all_access
     user.organization = org
     user.save(update_fields=["organization"])
     access_changed([user.pk])
+    if was_own_staff and not user.sees_all_access:
+        left_own_staff(user, actor=actor)
     return user
 
 

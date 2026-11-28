@@ -57,6 +57,8 @@ class PublicLinkQuerySet(models.QuerySet):
                 item__project__archived_at__isnull=True,
                 item__project__is_template=False,
             )
+            # Nor in an archived list (decided 2026-11-28)
+            .exclude(item__parent__status=Status.ARCHIVED)
             .select_related("item", "item__creator")
             .first()
         )

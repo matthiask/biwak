@@ -86,7 +86,10 @@ Mitarbeitende müssen nie raten:
   Projekts.
 - Check-ins beantworten, bei denen sie gefragt werden.
 - Ändern, was sie erstellt haben. Sie können Dateien ersetzen, die sie
-  oder Kund:innen ihrer Organisation hochgeladen haben.
+  oder Kund:innen ihrer Organisation hochgeladen haben. Wer vorher
+  Mitarbeiter:in war, ändert von dem, was sie oder er damals erstellt
+  hat, nur noch To-dos und Mitteilungen, keine Listen, Ordner,
+  Dokumente oder Dateien.
 
 Kund:innen können keine Listen, Ordner, Dokumente oder Dateien
 erstellen, keine Mitteilungen anheften, den Sichtbarkeitsschalter nicht
@@ -118,10 +121,12 @@ teilen: **Teilen…** im Menü „Mehr“ des Eintrags oder in der Palette.
   Mitarbeitende ein Abzeichen **„Öffentlicher Link“** neben dem Titel
   des Eintrags auf seiner Seite, das Teilen… öffnet.
 - Den Eintrag (oder das, worin er liegt) in den Papierkorb zu legen, in
-  ein anderes Projekt zu verschieben oder das Projekt zu archivieren
-  beendet seinen Link endgültig; Wiederherstellen bringt ihn nicht
+  ein anderes Projekt zu verschieben oder das Projekt oder die Liste
+  eines To-dos zu archivieren beendet seinen Link endgültig;
+  Wiederherstellen oder die Archivierung aufheben bringt ihn nicht
   zurück. Verschieben innerhalb des Projekts behält ihn.
-- Nichts in einer Vorlage lässt sich öffentlich teilen.
+- Nichts in einer Vorlage, einem archivierten Projekt oder einer
+  archivierten Liste lässt sich öffentlich teilen.
 - **Öffentliche Links** in deinem Menü zeigt die gültigen Links in deinen
   Projekten, jeder mit „Nicht mehr teilen“. Teilen und Nicht-mehr-Teilen
   erscheinen in der Aktivität für Mitarbeitende und benachrichtigen

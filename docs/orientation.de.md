@@ -98,7 +98,8 @@ nie Vorlagen).
   Verlauf. Was in der Vorlage für Kund:innen sichtbar ist, ist im neuen
   Projekt sichtbar; das Formular sagt, was. Zugewiesene und gefragte
   Personen bleiben: Wer das neue Projekt nicht sehen würde, wird
-  Mitglied. Spätere Änderungen an der Vorlage ändern kein Projekt, das
+  Mitglied. Wer aus dem eigenen Team in eine externe Organisation
+  wechselt, wird von den To-dos der Vorlagen genommen. Spätere Änderungen an der Vorlage ändern kein Projekt, das
   daraus entstanden ist.
 - **Eine Liste aus einer Vorlage:** „Neue Liste“ bietet „Aus einer
   Vorlage…“ an: Wähle eine Liste irgendeiner Vorlage, gib ihr einen
@@ -272,11 +273,15 @@ niemand eingeladen, und das Formular sagt, welche Zeile falsch ist.
 **Einladungen:** Bis sich jemand zum ersten Mal anmeldet, sehen
 Mitarbeitende „Eingeladen, noch nicht angemeldet“ daneben, mit wer
 eingeladen hat und wann. „Erneut senden“ schickt die Einladung nochmals
-und nennt die Projekte, in denen die Person jetzt ist. „Zurückziehen…“
+und nennt die Projekte, in denen die Person jetzt ist (wer in keinem
+Projekt ist, muss zuerst einem hinzugefügt werden). „Zurückziehen…“
 entfernt sie aus allen ihren Projekten und von deren offenen To-dos und
 löscht das Konto, wenn nichts anderes darauf verweist (keine Kommentare,
 keine erledigten To-dos);
-verweist etwas darauf, bleibt das Konto, wird aber deaktiviert.
+verweist etwas darauf, bleibt das Konto, wird aber deaktiviert. Wen der
+Import angelegt hat und wer mit der Einladungsmail aktiviert wurde, gilt
+auch als eingeladen, aber diese Einladung lässt sich nicht zurückziehen:
+Angeboten wird stattdessen „Deaktivieren…“.
 Mitarbeitende senden und ziehen Einladungen von Kund:innen zurück,
 Admins die von allen. „Eingeladen“ auf der Seite Personen zeigt alle,
 die sich noch nicht angemeldet haben, die älteste Einladung zuerst.
@@ -294,7 +299,10 @@ Push-Benachrichtigungen werden gelöscht, und sie kann sich
 nicht mehr anmelden, während bleibt, was sie getan hat. Ihre To-dos
 bleiben ihr zugewiesen, als inaktiv markiert, bis jemand sie übergibt;
 Erwähnungen zeigen ihren Namen, ebenfalls als inaktiv markiert, neu
-erwähnen kann man sie aber nicht.
+erwähnen kann man sie aber nicht. Auch wer darauf wartet, aktiviert
+zu werden, lässt sich deaktivieren („Deaktivieren…“ unter „Inaktiv“ oder
+auf der Seite der Person): Die Person kommt zu „Ehemalige“, ohne
+je aktiviert zu werden.
 Die Frage vor dem Deaktivieren sagt, wie viele offene To-dos sie hat
 (der Link zeigt sie auf der To-do-Seite, wo „Zuweisen…“ sie übergibt)
 und in welchen Projekten sie die einzige aktive Mitarbeiterin oder der

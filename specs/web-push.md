@@ -103,7 +103,8 @@ In this order, each step with its tests:
 1. **Model:** `PushSubscription` in `biwak/accounts/` (user, endpoint
    unique, `p256dh`, `auth`, user agent, `created_at`,
    `last_success_at`), `audit_tables()` in the migration
-   (`biwak/audit/migrations/0002_audited_tables.py` shows how). A
+   (`biwak/audit/migrations/0002_audited_tables.py` shows how), without
+   the keys and, since 2026-11-28 (verification round 2), the endpoint. A
    `Notification` gets `pushed_at` (null), like `sent_at`.
 2. **Which notifications push:** a function `push.wanted(notification)`:
    the event's data names the person in `mentioned`, or the event is
