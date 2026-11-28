@@ -721,12 +721,22 @@ def todo_done(todo_id, as_json):
     return None
 
 
+def _at_once(action, todo_ids):
+    """The to-dos after the action: one with its own endpoint, several in
+    one request, all or nothing (decided 2026-11-28 by the user,
+    verification round 3)"""
+    if len(todo_ids) == 1:
+        return [request("POST", f"todos/{todo_ids[0]}/{action}/")]
+    return request("POST", f"todos/{action}/", json={"ids": list(todo_ids)})
+
+
 @todos.command("obsolete")
 @click.argument("todo_ids", metavar="TODO...", type=int, nargs=-1, required=True)
 @json_option
 def todo_obsolete(todo_ids, as_json):
-    """Mark TODOs as obsolete: completed, but not done; reopen undoes it"""
-    done = [request("POST", f"todos/{todo_id}/obsolete/") for todo_id in todo_ids]
+    """Mark TODOs as obsolete: completed, but not done; reopen undoes it.
+    Several at once: all or nothing"""
+    done = _at_once("obsolete", todo_ids)
     if as_json:
         return echo_json(done)
     for data in done:
@@ -739,8 +749,8 @@ def todo_obsolete(todo_ids, as_json):
 @json_option
 def todo_keep(todo_ids, as_json):
     """Keep TODOs open: a stale to-do isn't marked obsolete (any activity
-    does the same)"""
-    kept = [request("POST", f"todos/{todo_id}/keep/") for todo_id in todo_ids]
+    does the same). Several at once: all or nothing"""
+    kept = _at_once("keep", todo_ids)
     if as_json:
         return echo_json(kept)
     for data in kept:

@@ -94,6 +94,10 @@ people added or dropped by a move to another project), a command stops
 and says why, and which of its options goes ahead anyway
 (`--show-to-clients`, `--confirm`).
 
+A command given several IDs (`biwak todos assign 12 13 14`, `biwak todos
+obsolete 12 13`, `biwak todos keep 12 13`, `biwak files move 31 32`)
+changes all of them or, when one of them can't be changed, none.
+
 Teams are a shortcut of the web pages: a team's name in a text or
 among the assignees sent through the CLI, the API or a reply by mail
 isn't expanded. `biwak teams show TEAM` lists its members; send them

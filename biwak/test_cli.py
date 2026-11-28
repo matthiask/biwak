@@ -281,6 +281,32 @@ class CLICommandsTest(CLITest):
         self.assertEqual(result.exit_code, 1)
         self.assertIn("Completed to-dos can't be kept open.", result.output)
 
+    def test_obsolete_and_keep_several_all_or_nothing(self):
+        """One request (decided 2026-11-28 by the user, verification round
+        3: a request per to-do stopped halfway)"""
+        first = ops.create_todo(todolist=self.list, title="Tent", creator=self.ada)
+        second = ops.create_todo(todolist=self.list, title="Stove", creator=self.ada)
+        Todo.objects.filter(item__in=[first, second]).update(
+            stale_warned_at=timezone.now()
+        )
+        ops.complete(second, actor=self.ada)
+        result = self.biwak("todos", "keep", first.pk, second.pk)
+        self.assertEqual(result.exit_code, 1)
+        self.assertIn("1 of the selected to-dos is completed", result.output)
+        self.assertIsNotNone(Todo.objects.get(item=first).stale_warned_at)
+        ops.reopen(second, actor=self.ada)
+        data = json.loads(
+            self.biwak("todos", "keep", first.pk, second.pk, "--json").stdout
+        )
+        self.assertEqual([t["id"] for t in data], [first.pk, second.pk])
+        self.assertIsNone(Todo.objects.get(item=first).stale_warned_at)
+        gone = ops.create_todo(todolist=self.list, title="Gone", creator=self.ada)
+        ops.trash(gone, actor=self.ada)
+        result = self.biwak("todos", "obsolete", first.pk, gone.pk)
+        self.assertEqual(result.exit_code, 1)
+        self.assertIn("Nothing was changed.", result.output)
+        self.assertFalse(Todo.objects.get(item=first).obsolete)
+
     def test_a_list_by_assignee(self):
         """``--mine`` and ``--assignee`` with ``--list``, as the list's
         filter (specs/todos.md, "Filters on a list")"""

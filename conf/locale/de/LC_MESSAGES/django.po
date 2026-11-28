@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Biwak\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-28 16:12+0100\n"
+"POT-Creation-Date: 2026-11-28 16:33+0100\n"
 "PO-Revision-Date: 2026-11-22 14:00+0100\n"
 "Last-Translator: Biwak\n"
 "Language-Team: German\n"
@@ -3311,6 +3311,13 @@ msgstr "Sende mindestens ein To-do."
 #: biwak/items/api.py
 msgid "Send the due date."
 msgstr "Sende die Fälligkeit."
+
+#: biwak/items/api.py
+#, python-format
+msgid "%(count)s of the selected to-dos is completed, and completed to-dos can't be kept open. Nothing was changed."
+msgid_plural "%(count)s of the selected to-dos are completed, and completed to-dos can't be kept open. Nothing was changed."
+msgstr[0] "%(count)s der ausgewählten To-dos ist erledigt, und erledigte To-dos können nicht offen gelassen werden. Nichts wurde geändert."
+msgstr[1] "%(count)s der ausgewählten To-dos sind erledigt, und erledigte To-dos können nicht offen gelassen werden. Nichts wurde geändert."
 
 #: biwak/items/api.py
 msgid "Only staff move to-dos into other projects."

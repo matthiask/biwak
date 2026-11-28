@@ -1,6 +1,6 @@
 """Moving and dating several to-dos at once (specs/handover.md): the
 selection's "Move…" and "Due date…", all or nothing; the operation, the
-modals, the API"""
+modals, the API; marking several obsolete or keeping them open (the API)"""
 
 import datetime as dt
 
@@ -15,7 +15,7 @@ from biwak.activity.mails import send_mails
 from biwak.activity.models import Action, Event, Notification
 from biwak.activity.operations import set_level_override, subscribe
 from biwak.items import operations as ops
-from biwak.items.models import Group
+from biwak.items.models import Group, Todo
 from biwak.items.test_assign_several import Selection
 from biwak.test_utils import assert_modal, assert_modal_redirect, person, project
 
@@ -785,3 +785,60 @@ class MoveAPITest(Selection):
         )
         response = self.post({"ids": [self.copy.pk], "list_id": later.pk})
         self.assertEqual(response.status_code, 200)
+
+
+class ObsoleteKeepAPITest(Selection):
+    """``biwak todos obsolete A B`` and ``keep A B`` in one request, all or
+    nothing (decided 2026-11-28 by the user, verification round 3: a
+    request per to-do stopped halfway)"""
+
+    def post(self, what, ids):
+        return self.client.post(
+            f"/api/v1/todos/{what}/", {"ids": ids}, content_type="application/json"
+        )
+
+    def test_obsolete(self):
+        self.client.force_login(self.ada)
+        ops.complete(self.photos, actor=self.ada)
+        response = self.post("obsolete", [self.copy.pk, self.photos.pk])
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(
+            [(t["id"], t["obsolete"]) for t in response.json()],
+            # Already completed, nothing happens (as for one)
+            [(self.copy.pk, True), (self.photos.pk, False)],
+        )
+        self.assertEqual(self.post("obsolete", []).status_code, 400)
+
+    def test_keep(self):
+        self.client.force_login(self.ada)
+        Todo.objects.filter(item__in=[self.copy, self.photos]).update(
+            stale_warned_at=timezone.now()
+        )
+        ops.complete(self.budget, actor=self.ada)
+        response = self.post("keep", [self.copy.pk, self.budget.pk])
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(
+            response.json()["detail"],
+            "1 of the selected to-dos is completed, and completed to-dos can't"
+            " be kept open. Nothing was changed.",
+        )
+        self.assertIsNotNone(Todo.objects.get(item=self.copy).stale_warned_at)
+        response = self.post("keep", [self.copy.pk, self.photos.pk])
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual([t["stale_warned_at"] for t in response.json()], [None, None])
+        self.assertEqual(Event.objects.filter(action=Action.KEPT).count(), 2)
+
+    def test_clients(self):
+        """What they can't see makes it refuse everything"""
+        self.client.force_login(self.cleo)
+        for what in ["obsolete", "keep"]:
+            with self.subTest(what=what):
+                response = self.post(what, [self.copy.pk, self.budget.pk])
+                self.assertEqual(response.status_code, 400)
+                self.assertIn("1 of the selected to-dos", response.json()["detail"])
+                self.assertFalse(Todo.objects.get(item=self.copy).obsolete)
+                self.assertFalse(
+                    Event.objects.filter(
+                        item=self.copy, action__in=[Action.KEPT, Action.MARKED_OBSOLETE]
+                    ).exists()
+                )

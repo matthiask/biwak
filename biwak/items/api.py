@@ -9,7 +9,7 @@ from typing import Annotated, Literal
 from django.db.models import F, Prefetch
 from django.db.models.functions import Lower
 from django.shortcuts import get_object_or_404
-from django.utils.translation import gettext as _
+from django.utils.translation import gettext as _, ngettext
 from ninja import Field, Router, Schema, Status
 from ninja.errors import HttpError
 from pydantic import StringConstraints
@@ -822,11 +822,7 @@ def todos_assign(request, data: AssignManyIn):
         ops.assign_todos(todos, people, actor=request.user, replace=data.replace)
     except ops.AssignRefused as exc:
         bad_request(str(exc))
-    found = {
-        item.pk: item
-        for item in _for_todo_out(Item.objects.filter(pk__in=[t.pk for t in todos]))
-    }
-    return [todo_out(found[todo.pk], request.user) for todo in todos]
+    return _todos_out(request, todos)
 
 
 class DatesManyIn(Schema):
@@ -864,11 +860,65 @@ def todos_dates(request, data: DatesManyIn):
         )
     except ops.InvalidDates as exc:
         bad_request(str(exc))
+    return _todos_out(request, todos)
+
+
+class TodosIn(Schema):
+    ids: list[int]
+
+
+def _selected(request, ids):
+    """The to-dos ``ids`` in their order, as ``todos_for()``; 400 for none
+    or one the person can't see"""
+    from biwak.items.assigning import missing_message, todos_for
+
+    if not ids:
+        bad_request(_("Send at least one to-do."))
+    todos, missing = todos_for(request.user, list(dict.fromkeys(ids)))
+    if missing:
+        bad_request(missing_message(missing))
+    return todos
+
+
+def _todos_out(request, todos):
     found = {
         item.pk: item
         for item in _for_todo_out(Item.objects.filter(pk__in=[t.pk for t in todos]))
     }
     return [todo_out(found[todo.pk], request.user) for todo in todos]
+
+
+@router.post("todos/obsolete/", response=list[TodoOut])
+def todos_obsolete(request, data: TodosIn):
+    """Marks each of the to-dos ``ids`` as obsolete, as
+    ``todos/{id}/obsolete/`` does (completed ones stay as they are). All or
+    nothing: 400 for to-dos the person can't see. Returns the to-dos."""
+    todos = _selected(request, data.ids)
+    for todo in todos:
+        ops.mark_obsolete(todo, actor=request.user)
+    return _todos_out(request, todos)
+
+
+@router.post("todos/keep/", response=list[TodoOut])
+def todos_keep(request, data: TodosIn):
+    """ "Keep open" for each of the to-dos ``ids``, as ``todos/{id}/keep/``
+    does. All or nothing: 400 for to-dos the person can't see or completed
+    (or obsolete) ones. Returns the to-dos."""
+    todos = _selected(request, data.ids)
+    if completed := sum(todo.todo.is_completed for todo in todos):
+        bad_request(
+            ngettext(
+                "%(count)s of the selected to-dos is completed, and completed"
+                " to-dos can't be kept open. Nothing was changed.",
+                "%(count)s of the selected to-dos are completed, and completed"
+                " to-dos can't be kept open. Nothing was changed.",
+                completed,
+            )
+            % {"count": completed}
+        )
+    for todo in todos:
+        stale.keep(todo, actor=request.user)
+    return _todos_out(request, todos)
 
 
 def showing(todos, target, show_to_clients):
@@ -943,11 +993,7 @@ def todos_move_selected(request, data: MoveSelectedIn):
         )
     except ValueError as exc:
         bad_request(str(exc))
-    found = {
-        item.pk: item
-        for item in _for_todo_out(Item.objects.filter(pk__in=[t.pk for t in todos]))
-    }
-    return [todo_out(found[todo.pk], request.user) for todo in todos]
+    return _todos_out(request, todos)
 
 
 class CompletionOut(Schema):

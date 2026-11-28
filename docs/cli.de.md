@@ -98,6 +98,10 @@ entfernt sie), hält ein Befehl an und sagt, weshalb, und mit welcher
 seiner Optionen es trotzdem weitergeht (`--show-to-clients`,
 `--confirm`).
 
+Ein Befehl mit mehreren IDs (`biwak todos assign 12 13 14`, `biwak todos
+obsolete 12 13`, `biwak todos keep 12 13`, `biwak files move 31 32`)
+ändert alle oder, wenn sich eine davon nicht ändern lässt, keine.
+
 Teams sind eine Abkürzung der Webseiten: Der Name eines Teams in einem
 Text oder unter den Zugewiesenen, über die CLI, die API oder eine
 Antwort per Mail geschickt, wird nicht aufgelöst. `biwak teams show
