@@ -25,6 +25,7 @@ from biwak_cli.core import (
     table,
     terminate,
     visible_option,
+    when,
     with_attachments,
 )
 
@@ -308,7 +309,7 @@ def doc_show(doc_id, comments, version, as_json):
     if data["content"]:
         click.echo(f"\n{data['content']}")
     for comment in data.get("comments", []):
-        click.echo(f"\n{comment['author']['name']}, {comment['created_at'][:16]}:")
+        click.echo(f"\n{comment['author']['name']}, {when(comment['created_at'])}:")
         click.echo(comment["content"])
     return None
 

@@ -15,6 +15,7 @@ from biwak_cli.core import (
     request,
     table,
     terminate,
+    when,
 )
 
 
@@ -130,8 +131,8 @@ def devices(ctx, as_json):
         t.add_row(
             str(device["id"]),
             device["name"],
-            device["created_at"][:16].replace("T", " "),
-            (device["last_success_at"] or "never")[:16].replace("T", " "),
+            when(device["created_at"]),
+            when(device["last_success_at"]) or "never",
         )
     console.print(t)
     return None
@@ -370,7 +371,7 @@ def lantern(unread, mentions, read_item, read_all, limit, as_json):
         item = event["item"] or {}
         more = f" (+{len(group) - 1})" if len(group) > 1 else ""
         t.add_row(
-            event["created_at"][:16].replace("T", " "),
+            when(event["created_at"]),
             ("new" if any(not e["read"] for e in group) else "")
             + (" @" if any(e["mentioned"] for e in group) else "")
             + (" bookmarked" if entry["bookmarked"] else ""),

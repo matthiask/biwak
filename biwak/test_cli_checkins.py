@@ -43,6 +43,10 @@ class CheckinCLITest(test_cli.CLITest):
             self.biwak("checkins", "--project", self.project.pk, "--json").stdout
         )
         self.assertEqual(data[0]["id"], self.item.pk)
+        self.assertEqual(data[0]["next_at"], "2027-03-29T07:00:00Z")
+        # "Next" in the installation's time zone, beside the time of day
+        # (decided 2026-11-28 by the user, verification round 2: UTC)
+        self.assertRegex(output, r"every Monday, 09:00 +2027-03-29 09:00")
         ops.pause(self.item, actor=self.ada)
         self.assertIn(
             "paused", self.biwak("checkins", "--project", self.project.pk).output
@@ -158,7 +162,10 @@ class CheckinCLITest(test_cli.CLITest):
 
         self.assertIn("Paused", self.biwak("checkins", "pause", self.item.pk).output)
         self.assertTrue(Question.objects.get(item=self.item).is_paused)
-        self.assertIn("Resumed", self.biwak("checkins", "resume", self.item.pk).output)
+        self.assertRegex(
+            self.biwak("checkins", "resume", self.item.pk).output,
+            r"Resumed #\d+, next: \d{4}-\d\d-\d\d 09:00\.",
+        )
         self.assertFalse(Question.objects.get(item=self.item).is_paused)
 
         self.assertIn("summary", self.biwak("checkins", "mail", self.item.pk).output)

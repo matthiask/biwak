@@ -75,7 +75,8 @@ biwak settings --language de
 ```
 
 Die Zahlen sind die IDs in den Adressen der Seiten. Jeder Befehl nimmt
-`--json`. Einträge, die für Kund:innen sichtbar sind, sind mit
+`--json`. Zeiten sind in der Zeitzone deines Biwak, wie auf den Seiten.
+Einträge, die für Kund:innen sichtbar sind, sind mit
 **[clients]** markiert: Prüfe das, bevor du etwas schreibst, das
 Kund:innen lesen könnten. Was über die CLI und die API geschrieben wird,
 tut, was die Seiten tun: Es hält dieselben Ereignisse fest und sendet

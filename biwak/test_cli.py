@@ -862,6 +862,46 @@ class CLIRefusalsNameOptionsTest(CLITest):
                 )
 
 
+class CLITimesTest(CLITest):
+    """The API's timestamps in the installation's time zone, which the API
+    names in a header; the machine's without it (decided 2026-11-28 by the
+    user, verification round 2: the CLI cut UTC timestamps)"""
+
+    def test_in_the_installations_zone(self):
+        self.biwak("me")
+        self.assertEqual(
+            biwak_cli.core.when("2026-07-01T07:05:09.123Z"), "2026-07-01 09:05"
+        )
+        self.assertEqual(
+            biwak_cli.core.when("2026-12-31T23:30:00Z"), "2027-01-01 00:30"
+        )
+        self.assertEqual(
+            biwak_cli.core.when("2026-12-31T23:30:00Z", date=True), "2027-01-01"
+        )
+        self.assertEqual(biwak_cli.core.when(None), "")
+
+    def test_the_feed(self):
+        ops.create_todo(todolist=self.list, title="Late", creator=self.ada)
+        Event.objects.update(
+            created_at=dt.datetime(2026, 11, 27, 23, 30, tzinfo=dt.UTC)
+        )
+        output = self.biwak("feed", "--project", self.project.pk).output
+        self.assertIn("2026-11-28 00:30", output)
+
+    def test_without_the_header_the_machines(self):
+        with (
+            patch.object(biwak_cli.core, "_zone", None),
+            patch.dict("os.environ", {"TZ": "America/New_York"}),
+        ):
+            import time
+
+            time.tzset()
+            self.addCleanup(time.tzset)
+            self.assertEqual(
+                biwak_cli.core.when("2026-07-01T07:05:00Z"), "2026-07-01 03:05"
+            )
+
+
 class CLIImageTest(CLITest):
     def picture(self):
         from biwak.accounts.test_images import picture

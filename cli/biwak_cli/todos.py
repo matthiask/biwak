@@ -20,6 +20,7 @@ from biwak_cli.core import (
     request,
     table,
     terminate,
+    when,
     with_attachments,
 )
 
@@ -427,7 +428,7 @@ def show_todo(data):
         by = completion["completed_by"]
         click.echo(
             f"Completed by {names([by]) if by else 'Biwak'},"
-            f" {completion['completed_at'][:16]} (event {completion['id']}):"
+            f" {when(completion['completed_at'])} (event {completion['id']}):"
             f" {reactions}"
         )
     if data["notes"]:
@@ -447,7 +448,7 @@ def todo_show(todo_id, comments, as_json):
         return echo_json(data)
     show_todo(data)
     for comment in data.get("comments", []):
-        click.echo(f"\n{comment['author']['name']}, {comment['created_at'][:16]}:")
+        click.echo(f"\n{comment['author']['name']}, {when(comment['created_at'])}:")
         click.echo(comment["content"])
         if comment.get("reactions"):
             click.echo(f"Reactions: {show_reactions(comment['reactions'])}")

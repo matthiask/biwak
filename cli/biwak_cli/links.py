@@ -14,6 +14,7 @@ from biwak_cli.core import (
     need,
     request,
     table,
+    when,
 )
 
 
@@ -29,7 +30,7 @@ def show_public_link(link):
         f" {marker}" if marker else "",
     )
     click.echo(link["url"])
-    click.echo(f"Expires {link['expires_at'][:16].replace('T', ' ')}")
+    click.echo(f"Expires {when(link['expires_at'])}")
 
 
 @cli.group("public-links", invoke_without_command=True)
@@ -51,7 +52,7 @@ def public_links(ctx, as_json):
             item["kind"],
             linked(item["title"], item.get("url")),
             str(item["project_id"]),
-            link["expires_at"][:16].replace("T", " "),
+            when(link["expires_at"]),
             link["created_by"]["short_name"],
             link["url"],
             clients(item),

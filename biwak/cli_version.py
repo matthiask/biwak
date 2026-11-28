@@ -36,7 +36,7 @@ def _parse(version):
 
 def cli_version_middleware(get_response):
     """Reject CLIs which are too old, tell outdated ones about the latest
-    version"""
+    version; name the installation's time zone"""
 
     def middleware(request):
         if not (version := request.headers.get(HEADER)):
@@ -52,6 +52,9 @@ def cli_version_middleware(get_response):
         response = get_response(request)
         response[f"{HEADER}-Latest"] = LATEST
         response[f"{HEADER}-Upgrade"] = UPGRADE
+        # The CLI shows the API's timestamps in it (decided 2026-11-28 by
+        # the user, verification round 2)
+        response["X-Biwak-Time-Zone"] = settings.TIME_ZONE
         return response
 
     return middleware

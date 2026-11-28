@@ -17,6 +17,7 @@ from biwak_cli.core import (
     paginate,
     request,
     table,
+    when,
     with_attachments,
 )
 
@@ -41,9 +42,7 @@ def checkins(ctx, project, as_json):
             str(question["id"]),
             link(question["title"], question.get("url")),
             asked,
-            "paused"
-            if question["paused"]
-            else (question["next_at"] or "")[:16].replace("T", " "),
+            "paused" if question["paused"] else when(question["next_at"]),
             clients(question),
         )
     console.print(t)
@@ -241,7 +240,7 @@ def checkin_resume(question_id, project_id, as_json):
     data = request("PATCH", f"checkins/{question_id}/", json={"paused": False})
     if as_json:
         return echo_json(data)
-    click.echo(f"Resumed #{question_id}, next: {(data['next_at'] or '')[:16]}.")
+    click.echo(f"Resumed #{question_id}, next: {when(data['next_at'])}.")
     return None
 
 

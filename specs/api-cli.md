@@ -91,6 +91,16 @@ A Python package in `cli/` (`biwak_cli`), the command is `biwak`:
 - The server checks the CLI's version (`biwak/cli_version.py`, header
   `X-Biwak-CLI`) and refuses CLIs older than `MINIMUM`; bump
   `cli/pyproject.toml` with new commands.
+- Times are shown in the installation's time zone (`TIME_ZONE`), which
+  the server names in `X-Biwak-Time-Zone` on its answers to the CLI;
+  `when()` in `cli/biwak_cli/core.py` converts the API's UTC timestamps
+  (the machine's zone where a server doesn't say). Decided 2026-11-28 by
+  the user, verification round 2: the CLI cut the UTC timestamps
+  (`[:16]`), so a check-in's "Next" was UTC beside its local time of
+  day. The installation's, not the machine's: the pages, the check-ins'
+  times of day, the working hours and the feed's days are all in it,
+  and a CLI on a server or abroad shows the same times as the pages.
+  `--json` keeps the API's timestamps.
 
 ### The rules
 
