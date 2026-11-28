@@ -55,6 +55,7 @@ REJECTIONS = {
     InboundStatus.UNAUTHENTICATED,
     InboundStatus.EXPIRED,
     InboundStatus.NO_ACCESS,
+    InboundStatus.SHOWN,
 }
 
 
@@ -151,6 +152,9 @@ def _handle(message, mail, now):
         status = InboundStatus.EXPIRED
     elif not can_reply(user, token):
         status = InboundStatus.NO_ACCESS
+    elif token.internal and token.item.is_client_visible:
+        # The mail quoted what was internal then (decided 2026-11-28)
+        status = InboundStatus.SHOWN
     else:
         return _post(message, mail, token)
     _reject(token, mail, status, authenticated=authenticated, now=now)
@@ -243,6 +247,7 @@ def _reject(token, mail, status, *, authenticated, now):
             InboundStatus.NO_ACCESS: _(
                 "You can't see or answer what you replied to any more."
             ),
+            InboundStatus.SHOWN: _("Clients see this now: reply in the app."),
         }
         headers = {"Auto-Submitted": "auto-replied"}
         if mail.message_id:

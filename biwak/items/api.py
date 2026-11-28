@@ -54,6 +54,7 @@ from biwak.items.views import (
     changeable_group,
     changeable_list,
     item_for,
+    restored_note,
     shown_note,
     todos_to_move,
 )
@@ -730,8 +731,8 @@ def todo_overview(
     the to-dos the person assigned to somebody, ``due_group`` one
     of the groups of the page. ``started=true`` only those which have
     started (or have no start date), ``false`` only those starting later
-    (specs/start-dates.md); without it all. Archived projects and lists
-    are left out.
+    (specs/start-dates.md); without it all. Archived lists are left out,
+    archived projects and templates unless ``project_id`` names one.
     Clients only ever get what is visible to them."""
     project = project_for(request, project_id) if project_id is not None else None
     assignee = _assignee(assignee)
@@ -1345,13 +1346,32 @@ def project_trash(request, project_id: int):
     ]
 
 
+class RestoreIn(Schema):
+    show_to_clients: bool = Field(
+        default=False,
+        description="Restoring into a place clients see what they didn't see"
+        " when it was trashed: show it and its comments to clients (else 400,"
+        " saying what it shows).",
+    )
+
+
 @router.post("items/{item_id}/restore/", response=ItemOut)
-def item_restore(request, item_id: int):
+def item_restore(request, item_id: int, data: RestoreIn | None = None):
+    """Restores from the trash (staff). Into a place clients see, what
+    they didn't see when it was trashed asks first, like moving (decided
+    2026-11-28): 400 with the sentence unless ``show_to_clients``"""
     if request.user.is_client:
         raise HttpError(403, _("Only staff restore from the trash."))
     item = get_object_or_404(
         Item.objects.visible_to(request.user, with_trashed=True), pk=item_id
     )
+    if not (data and data.show_to_clients) and (note := restored_note(item)):
+        bad_request(
+            " ".join([
+                note,
+                _("Send “show_to_clients”: true to restore it anyway."),
+            ])
+        )
     try:
         ops.restore(item, actor=request.user)
     except ValueError as exc:

@@ -15,7 +15,7 @@ from biwak.activity import feed
 from biwak.activity.models import Action, Event
 from biwak.files import queries as file_queries
 from biwak.forms import ColorSwatches, Form, ModelForm, PersonChoiceField
-from biwak.items import glance, operations as ops
+from biwak.items import glance, operations as ops, visibility
 from biwak.items.models import Item, Kind, Status
 from biwak.modals import form_response
 from biwak.organizations import operations as org_ops
@@ -609,9 +609,16 @@ def project_trash(request, pk):
     project = project_for(request, pk)
     if request.user.is_client:
         raise PermissionDenied
-    items = ops.trashed_roots(
-        Item.objects.visible_to(request.user, with_trashed=True).filter(project=project)
-    ).select_related("parent")
+    items = list(
+        ops.trashed_roots(
+            Item.objects.visible_to(request.user, with_trashed=True).filter(
+                project=project
+            )
+        ).select_related("parent")
+    )
+    # Restoring into a place clients see asks first (decided 2026-11-28)
+    for item in items:
+        item.restoring_shows = visibility.shown_by_restoring(item) is not None
     return render(
         request,
         "projects/trash.html",

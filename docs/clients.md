@@ -38,11 +38,15 @@ once.
   moving it into an internal one hides it. Moving internal to-dos into
   a visible list, or internal folders, docs and files into a visible
   folder (also by dragging), asks first, like "Show to clients…" ("Makes
-  2 to-dos and 5 comments visible to 3 clients").
+  2 to-dos and 5 comments visible to 3 clients"). So does restoring
+  from the trash what clients didn't see when it was trashed, into a
+  place they see now ("Restore…").
 - Moving something visible to another project keeps it visible: the
   clients of that project see it, with its comments and what clients
   saw of its activity before. "Move to…" asks first when that's anybody
-  new. A copied list is internal unless you tick "Visible to clients".
+  new. Something arriving internal in another project leaves its
+  activity from before behind: shown to clients there later, they see
+  only what happened since. A copied list is internal unless you tick "Visible to clients".
 - There are no internal comments on visible items: whatever is written
   under them, clients read.
 - What happened before something was shown stays hidden from clients

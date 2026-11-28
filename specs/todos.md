@@ -203,7 +203,9 @@ groupings and "assigned by" 2026-11-21; filters on a list 2026-11-24).
   the form made the series endless).
 - **Completing** a recurring to-do creates the next one in the same list
   and group, at the end, with the same title, notes, assignees and
-  subscribers; the list's watchers are subscribed as to any new to-do
+  subscribers; its checklist unticked (decided 2026-11-28 by the user,
+  verification round 2: `checklists.untick()`, the stored counts
+  follow); the list's watchers are subscribed as to any new to-do
   (decided 2026-11-28, verification round 1, `notifications.md`). **The rule moves** to it with its end date and count
   (decided 2026-11-23 by the user, as Basecamp does): the completed one
   keeps none, so changing an old to-do's due date never touches the
@@ -213,7 +215,21 @@ groupings and "assigned by" 2026-11-21; filters on a list 2026-11-24).
   after the due date when completed early (decided 2026-11-20: a weekly
   to-do due Friday and done on Wednesday is next due the Friday after).
   Never a stack of open copies. A start date keeps its distance to the
-  due date (`start-dates.md`). In `complete()`'s transaction, created
+  due date (`start-dates.md`).
+- **The series keeps its rhythm** (decided 2026-11-28 by the user,
+  verification round 2: postponing one to-do of "every 3 months on the
+  1st" from 1 January to 2 February made the next one 1 May, and "every
+  2 weeks" shifted by the week): `Todo.recurrence_anchor` is the date
+  the rule counts from (`next_date(anchor=)`), the due date when the
+  rule is set or changed (a rule without a due date: the first due date
+  given, else the first next one's), carried to the next one; changing
+  the due date alone or the end keeps it, removing the rule removes it
+  (`ops._anchor()`). Shifting the dates ("Due date…" with "Move by",
+  copying a list with shifted dates) shifts it with "repeats until";
+  copying without dates drops it. The importer goes through the same
+  operations (the due date, not Basecamp's `start_date`). Migration
+  `items/0027_recurrence_anchor` backfilled existing rules from their
+  due date. In `complete()`'s transaction, created
   by the original creator with its own `created` event by whoever
   completed it.
 - **One series:** completing a to-do that already has a next one
@@ -275,7 +291,11 @@ see, `/projects/<pk>/todos/` per project; "To-dos" in the top bar.
     (`items.due.sections()`; Home uses the same).
   Completed to-dos are never grouped.
 - **Left out:** trashed to-dos, archived projects and archived lists
-  (also in the API and the calendar feed).
+  (also in the API and the calendar feed). **A project's own page
+  shows them** (decided 2026-11-28 by the user, verification round 2):
+  "All to-dos" of an archived project or a template, and the API's
+  `todos/?project_id=` of one, list its to-dos (archived lists still
+  left out); across projects they stay out (`due.todos()`).
 - Rows complete in place (the list's toggle, `next` back to the page).
 - **Completing says what it does** (decided 2026-11-22): the rows, the
   to-do's page, the palette and Shift+x post `done=1` (Complete) or `done=0`

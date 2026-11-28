@@ -313,6 +313,25 @@ class PageTest(ByDueTestCase):
             self.client.get("/todos/?assignee=anybody&assignee=anybody"), "Old"
         )
 
+    def test_an_archived_project_or_a_template_shows_its_own(self):
+        """ "All to-dos" of an archived project or a template shows its
+        to-dos (decided 2026-11-28 by the user, verification round 2); the
+        page across projects keeps leaving them out"""
+        self.todo("Old", todolist=self.other_list)
+        self.client.force_login(self.ada)
+        for change in [{"archived_at": dt.datetime.now(dt.UTC)}, {"is_template": True}]:
+            with self.subTest(change=change):
+                type(self.other).objects.filter(pk=self.other.pk).update(
+                    **{"archived_at": None, "is_template": False} | change
+                )
+                response = self.client.get(
+                    f"/projects/{self.other.pk}/todos/?assignee=anybody"
+                )
+                self.assertContains(response, "Old")
+                self.assertNotContains(
+                    self.client.get("/todos/?assignee=anybody"), "Old"
+                )
+
     def test_completing_from_the_list(self):
         item = self.todo("Do it", "2026-11-18")
         self.client.force_login(self.ada)
@@ -362,6 +381,20 @@ class APITest(ByDueTestCase):
     def titles(self, response):
         self.assertEqual(response.status_code, 200, response.content)
         return [t["title"] for t in response.json()["results"]]
+
+    def test_an_archived_project_or_a_template_shows_its_own(self):
+        """With a project given (decided 2026-11-28 by the user,
+        verification round 2)"""
+        self.todo("Old", todolist=self.other_list)
+        for change in [{"archived_at": dt.datetime.now(dt.UTC)}, {"is_template": True}]:
+            with self.subTest(change=change):
+                type(self.other).objects.filter(pk=self.other.pk).update(
+                    **{"archived_at": None, "is_template": False} | change
+                )
+                self.assertEqual(
+                    self.titles(self.get(self.ada, project_id=self.other.pk)), ["Old"]
+                )
+                self.assertNotIn("Old", self.titles(self.get(self.ada)))
 
     def test_staff(self):
         self.todo("Far", "2026-12-24", assignees=[self.ada])

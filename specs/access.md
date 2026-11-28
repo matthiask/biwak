@@ -149,6 +149,14 @@ through every entry point (`AGENTS.md`).
   - Moving a top-level item to another project keeps its switch, so it
     shows nothing internal; who would newly see something visible is
     asked about already (`new_clients()`).
+  - **Arriving internal in another project takes the past out of
+    clients' sight** (decided 2026-11-28 by the user, verification
+    round 2): `move_to_project()` of an internal item and
+    `move_todos_to()` into an internal list of another project set the
+    earlier events of what arrives internal to `is_client_visible`
+    False (`ops.hide_past()`), so showing it there later doesn't give
+    the new project's clients what the old one's saw. Arriving visible
+    keeps the past (it asks first, above).
   - **Visible to-dos into another project's visible list** (the
     selection's "Move…", a new list made visible too, and the API's
     `todos/move/`) ask the same way when clients there didn't see them,
@@ -170,6 +178,17 @@ through every entry point (`AGENTS.md`).
     away. The API's `items/<id>/move/` answers 400 with the sentence
     unless `show_to_clients: true`; the CLI's `biwak folders move
     --show-to-clients` (0.79.0).
+  - **Restoring from the trash into a place clients see** asks the
+    same way (decided 2026-11-28 by the user, verification round 2: a
+    to-do trashed from an internal list shown since came back with its
+    comments without a word): `visibility.shown_by_restoring()` counts
+    the item and what comes back with it (not drafts) and their comments
+    when it's visible now and its `trashed` event wasn't (none counts as
+    internal), `restored_note()` says it in the moves' sentence. The
+    trash page's "Restore…" opens the question (a modal, also a page;
+    a post without `show_to_clients` asks too, `RestoreForm`); the
+    API's `items/<id>/restore/` answers 400 with the sentence unless
+    `{"show_to_clients": true}`. The CLI has no restore command.
   Visible to-dos into an internal list say what they hide
   (`hidden_note()`, `biwak/items/views.py`) and ask again, in the
   selection's "Move…" and "Move to…" of one to-do (consistent,
@@ -231,7 +250,9 @@ and `--clients` say so too; its visibility switch
 link keeps its switch, as on the page. Copying a list into a project
 without clients makes an internal copy (the page, whose form offers
 the switch before the project is chosen) or is refused (the API),
-decided 2026-11-28. Tests:
+decided 2026-11-28. The selection's "Move…" into "New list" of a
+project without clients makes an internal list (decided 2026-11-28 by
+the user, verification round 2, `new_list_visible()`). Tests:
 `biwak/projects/test_client_switch.py`.
 
 ## Making it obvious

@@ -220,10 +220,14 @@ def new_list_title(todos):
     return gettext("Moved to-dos")
 
 
-def new_list_visible(todos):
+def new_list_visible(todos, project):
     """Whether a new list for the moved to-dos is visible to clients: when
-    every list they come from is (decided 2026-11-23)"""
-    return all(todo.parent.is_client_visible for todo in todos)
+    every list they come from is (decided 2026-11-23) and ``project``
+    offers the switch (no clients, no switch: decided 2026-11-28 by the
+    user, verification round 2)"""
+    return project.offers_client_switch() and all(
+        todo.parent.is_client_visible for todo in todos
+    )
 
 
 def move_notes(todos, project, visible, viewer):
@@ -297,7 +301,7 @@ def todos_move(request):
         value = form.cleaned_data["target"]
         if value == NEW_LIST:
             target, group = None, None
-            visible = new_list_visible(todos)
+            visible = new_list_visible(todos, chosen)
         else:
             list_id, _sep, group_id = value.partition(":")
             target = item_for(request, int(list_id), Kind.LIST)

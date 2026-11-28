@@ -20,10 +20,18 @@
             · {% blocktranslate with when=item.trashed_at|moment:"on" %}trashed {{ when }}{% endblocktranslate %}
           </div>
         </div>
-        <form method="post" action="{% url 'item_restore' item.pk %}">
-          {% csrf_token %}
-          <button type="submit" class="btn btn-sm btn-quiet">{% translate "Restore" %}</button>
-        </form>
+        {% if item.restoring_shows %}
+          <a
+            href="{% url 'item_restore' item.pk %}"
+            data-modal
+            class="btn btn-sm btn-quiet"
+          >{% translate "Restore…" %}</a>
+        {% else %}
+          <form method="post" action="{% url 'item_restore' item.pk %}">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-sm btn-quiet">{% translate "Restore" %}</button>
+          </form>
+        {% endif %}
       </div>
     {% empty %}
       <div class="list-group-item text-body-secondary">{% translate "The trash is empty." %}</div>

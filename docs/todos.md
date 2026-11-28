@@ -98,7 +98,8 @@ somebody leaves and their to-dos go to someone else:
   groups, to the top or the end, next to each other. Staff first choose
   the project, also another one, then the list, or "New list" (named
   after the list they come from, or "Moved to-dos"; rename it later),
-  visible to clients when the lists they come from are. Before to-dos
+  visible to clients when the lists they come from are and the project
+  has clients. Before to-dos
   clients see go into an internal list, the form says clients won't
   see them any more; before internal ones go into a list clients see,
   or visible ones into another project whose clients didn't see them,
@@ -228,9 +229,12 @@ Completing a repeating to-do creates the next one at the end of the
 same list and group, with the same title, notes, assignees (deactivated
 ones too) and subscribers, and whoever watches the list, due on the rule's next date after today (or after the due
 date, when you complete it early). A start date keeps its distance:
-starting four days before the due date, the next one does too. There is never a stack of open
+starting four days before the due date, the next one does too. The
+series keeps its rhythm: postponing one to-do of "every three months on
+the 1st" from 1 January to 2 February still makes the next one due on
+1 April; changing the repeat counts from the due date then. There is never a stack of open
 copies. Comments stay with the completed to-do, the files in its notes
-are in the new one's notes too, and the new one links back ("Previous: ..."). The repeat moves to the new
+are in the new one's notes too, its checklist starts again with every box unticked, and the new one links back ("Previous: ..."). The repeat moves to the new
 to-do: the completed one doesn't repeat any more, so changing its date
 changes nothing else. Reopening a completed to-do doesn't remove the
 next one. Putting the next one in the trash ends the series: completing
@@ -264,7 +268,8 @@ The filters apply as you change them:
 "Assigned to me" at the top (when someone else is chosen) shows your
 to-dos again, with the other filters kept. Your browser remembers the
 filters; "Reset filters" (there when a filter is set) forgets them. To-dos of archived
-projects and archived lists don't show here.
+lists don't show here, those of archived projects and templates only on
+their own project's page.
 
 ## The calendar
 

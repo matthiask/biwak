@@ -63,6 +63,19 @@ class TickTest(SimpleTestCase):
         self.assertEqual(checklists.tick("> - [ ] a", 0), "> - [x] a")
 
 
+class UntickTest(SimpleTestCase):
+    def test_every_box_open_the_rest_as_it_was(self):
+        text = checklists.untick(TEXT.replace("\n", "\r\n"))
+        self.assertEqual(
+            text, TEXT.replace("[x]", "[ ]").replace("[X]", "[ ]").replace("\n", "\r\n")
+        )
+        self.assertEqual(checklists.count(text), (0, 4))
+        code = "```\n- [x] in code\n```\n"
+        self.assertEqual(checklists.untick(code), code)
+        self.assertEqual(checklists.untick(""), "")
+        self.assertEqual(checklists.untick("No boxes"), "No boxes")
+
+
 class HashTest(SimpleTestCase):
     def test_hash_follows_the_text(self):
         self.assertEqual(checklists.text_hash("a"), checklists.text_hash("a"))

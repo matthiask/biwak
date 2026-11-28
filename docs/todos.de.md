@@ -120,7 +120,7 @@ Beispiel, wenn jemand geht und die To-dos an jemand anderen gehen:
   wählen zuerst das Projekt, auch ein anderes, dann die Liste oder „Neue
   Liste“ (benannt nach der Liste, aus der sie kommen, oder „Verschobene
   To-dos“; später umbenennen), für Kund:innen sichtbar, wenn die Listen,
-  aus denen sie kommen, es sind. Bevor To-dos, die Kund:innen sehen, in
+  aus denen sie kommen, es sind und das Projekt Kund:innen hat. Bevor To-dos, die Kund:innen sehen, in
   eine interne Liste kommen, sagt das Formular, dass Kund:innen sie
   nicht mehr sehen; bevor interne in eine Liste kommen, die Kund:innen
   sehen, oder sichtbare in ein anderes Projekt, dessen Kund:innen sie
@@ -274,9 +274,12 @@ Zugewiesenen (auch deaktivierten) und Abonnent:innen und allen, die die
 Liste beobachten, fällig am nächsten Datum der Regel nach
 heute (oder nach der Fälligkeit, wenn du es früher erledigst). Ein
 Beginn behält seinen Abstand: Beginnt es vier Tage vor der Fälligkeit,
-tut es das nächste auch. Es gibt nie einen Stapel offener Kopien.
+tut es das nächste auch. Die Serie behält ihren Rhythmus: Verschiebst
+du ein To-do von „alle drei Monate am 1.“ vom 1. Januar auf den
+2. Februar, ist das nächste trotzdem am 1. April fällig; die
+Wiederholung zu ändern zählt dann ab der Fälligkeit. Es gibt nie einen Stapel offener Kopien.
 Kommentare bleiben beim erledigten To-do, die Dateien in seinen Notizen
-stehen auch in denen des neuen, und das neue verlinkt zurück („Vorheriges: …“). Die Wiederholung geht auf das neue
+stehen auch in denen des neuen, seine Checkliste beginnt mit lauter leeren Kästchen von vorn, und das neue verlinkt zurück („Vorheriges: …“). Die Wiederholung geht auf das neue
 To-do über: Das erledigte wiederholt sich nicht mehr, sein Datum zu
 ändern ändert also nichts anderes. Ein erledigtes To-do wieder zu
 öffnen entfernt das nächste nicht. Das nächste in den Papierkorb zu
@@ -315,8 +318,8 @@ Die Filter wirken, sobald du sie änderst:
 „Mir zugewiesen“ oben (wenn jemand anderes gewählt ist) zeigt wieder
 deine To-dos, mit den anderen Filtern. Dein Browser merkt sich die
 Filter; „Filter zurücksetzen“ (da, wenn ein Filter gesetzt ist) vergisst
-sie. To-dos archivierter Projekte und archivierter Listen erscheinen
-hier nicht.
+sie. To-dos archivierter Listen erscheinen hier nicht, die archivierter
+Projekte und von Vorlagen nur auf der Seite ihres eigenen Projekts.
 
 ## Der Kalender
 

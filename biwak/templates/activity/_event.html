@@ -88,7 +88,7 @@
   {% endif %}
   <span>{% if contents %}{{ contents|join:" " }}{% else %}{{ event.data.content }}{% endif %}</span>
 {% elif event.action == "moved" %}
-  {# The list: only if the viewer may see it now (attach()); a group of the to-do's own list: as visible as the to-do #}
+  {# The list and the group: only if the viewer may see the list now (add_target_lists()) #}
   {% if event.data.todos and not event.item %}
     {# To-dos moved to another project, one line for all in the one they left (specs/handover.md) #}
     {% if event.target_project and event.target_list %}
@@ -124,8 +124,11 @@
     {% blocktranslate with source=event.source_project %}moved {{ subject }} from {{ source }}{% endblocktranslate %}
   {% elif event.data.to_project %}
     {% blocktranslate %}moved {{ subject }} to another project{% endblocktranslate %}
+  {% elif event.data.group and event.target_group %}
+    {# A column: its title only if the viewer sees its list now (feed.add_target_groups()) #}
+    {% blocktranslate with target=event.target_group|title_text %}moved {{ subject }} to {{ target }}{% endblocktranslate %}
   {% elif event.data.group %}
-    {% blocktranslate with target=event.data.group|title_text %}moved {{ subject }} to {{ target }}{% endblocktranslate %}
+    {% blocktranslate %}moved {{ subject }} to another group{% endblocktranslate %}
   {% elif event.target_list %}
     {% blocktranslate with target=event.target_list|title_text %}moved {{ subject }} to {{ target }}{% endblocktranslate %}
   {% elif event.data.list %}

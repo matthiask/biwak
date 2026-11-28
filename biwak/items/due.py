@@ -114,8 +114,9 @@ def todos(
     today=None,
 ):
     """To-dos the person sees, annotated with ``due_key`` (the due date,
-    far away when there's none). Archived projects and lists are out of the
-    way. ``assignee``: ``"me"``, ``"nobody"`` (nobody active) or a person's ID (``None``:
+    far away when there's none). Archived lists are out of the way, and
+    archived projects and templates unless it's their ``project`` (decided
+    2026-11-28 by the user, verification round 2). ``assignee``: ``"me"``, ``"nobody"`` (nobody active) or a person's ID (``None``:
     anybody); ``assigned_by``: ``"me"`` for those the person assigned
     (to anybody else, or to the ``assignee`` given, themselves too;
     ``None``: anybody);
@@ -126,8 +127,6 @@ def todos(
         .visible_to(user)
         .filter(
             kind=Kind.TODO,
-            project__archived_at__isnull=True,
-            project__is_template=False,
             parent__status=Status.ACTIVE,
             todo__completed_at__isnull=not completed,
         )
@@ -153,6 +152,8 @@ def todos(
     )
     if project is not None:
         qs = qs.filter(project=project)
+    else:
+        qs = qs.filter(project__archived_at__isnull=True, project__is_template=False)
     if assigned_by == "me":
         # One assignment both to the assignee and by the person
         if assignee == "nobody":

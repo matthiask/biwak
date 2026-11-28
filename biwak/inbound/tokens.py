@@ -38,7 +38,12 @@ def reply_to(user, item, *, occurrence=None):
     while replying is off"""
     if not enabled():
         return {}
-    token = ReplyToken.objects.create(user=user, item=item, occurrence=occurrence)
+    token = ReplyToken.objects.create(
+        user=user,
+        item=item,
+        occurrence=occurrence,
+        internal=not item.is_client_visible,
+    )
     return {"Reply-To": address(token)}
 
 

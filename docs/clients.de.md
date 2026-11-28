@@ -44,12 +44,16 @@ intern, bis es gezeigt wird: lieber einmal zu wenig zeigen.
   interne Ordner, Docs und Dateien in einen sichtbaren Ordner zu
   verschieben (auch durch Ziehen) fragt vorher, wie „Kund:innen
   zeigen…“ („Macht 2 To-dos und 5 Kommentare für 3 Kund:innen
-  sichtbar.“).
+  sichtbar.“). Ebenso, etwas aus dem Papierkorb wiederherzustellen, das
+  Kund:innen nicht sahen, als es in den Papierkorb kam, an einen Ort,
+  den sie jetzt sehen („Wiederherstellen…“).
 - Etwas Sichtbares in ein anderes Projekt zu verschieben lässt es
   sichtbar: Die Kund:innen dieses Projekts sehen es, mit seinen
   Kommentaren und dem, was Kund:innen vorher von seiner Aktivität
   gesehen haben. „Verschieben nach…“ fragt vorher, wenn das jemand Neues
-  ist. Eine kopierte Liste ist intern, ausser du hakst „Für Kund:innen
+  ist. Was intern in einem anderen Projekt ankommt, lässt seine
+  Aktivität von vorher zurück: Zeigst du es dort später Kund:innen,
+  sehen sie nur, was seither geschah. Eine kopierte Liste ist intern, ausser du hakst „Für Kund:innen
   sichtbar“ an.
 - Es gibt keine internen Kommentare zu sichtbaren Einträgen: Was
   darunter geschrieben wird, lesen Kund:innen.

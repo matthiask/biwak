@@ -263,6 +263,26 @@ class ShowingAcrossProjectsTest(Fixture, TestCase):
         self.assertEqual(self.tent.project, self.other)
         self.assertTrue(self.tent.is_client_visible)
 
+    def test_a_new_list_in_a_project_without_clients_is_internal(self):
+        """No clients, no switch (decided 2026-11-28 by the user,
+        verification round 2), as everywhere else; moving says it hides
+        them"""
+        quiet = project("Quiet", members=[self.ada])
+        url = reverse("todos_move_selected") + f"?items={self.tent.pk}"
+        data = {
+            "project": quiet.pk,
+            "shown": quiet.pk,
+            "target": "new",
+            "index": "end",
+            "confirmed": f"{quiet.pk}:new",
+        }
+        response = self.client.post(url, data, headers={"HX-Modal": "true"})
+        assert_modal_redirect(self, response)
+        self.tent.refresh_from_db()
+        self.assertEqual(self.tent.project, quiet)
+        self.assertFalse(self.tent.parent.is_client_visible)
+        self.assertFalse(self.tent.is_client_visible)
+
     def test_no_new_clients_nothing_asked(self):
         self.other.memberships.filter(user=self.dot).delete()
         response = self.api(
@@ -321,6 +341,73 @@ class ShowingAcrossProjectsTest(Fixture, TestCase):
             [self.budget, self.tent], self.other, visible=True
         )
         self.assertEqual(shown, {"items": 2, "comments": 2, "clients": 2})
+
+
+class ShowingRestoreTest(Fixture, TestCase):
+    """Restoring from the trash into a place clients see asks first, like
+    moving (decided 2026-11-28 by the user, verification round 2): Budget
+    was trashed while its list was internal, the list is shown since"""
+
+    ASKS = "Makes 1 to-do and 1 comment visible to 1 client."
+
+    def setUp(self):
+        super().setUp()
+        ops.trash(self.budget, actor=self.ada)
+        ops.trash(self.tent, actor=self.ada)
+        ops.set_visibility(self.internal, visible=True, actor=self.ada)
+        self.budget.refresh_from_db()
+        self.url = reverse("item_restore", args=[self.budget.pk])
+
+    def status(self, item):
+        item.refresh_from_db()
+        return item.status
+
+    def test_what_it_shows(self):
+        self.assertEqual(
+            visibility.shown_by_restoring(self.budget),
+            {"items": 1, "comments": 1, "clients": 1},
+        )
+        # Trashed while clients saw it: nothing new
+        self.assertIsNone(visibility.shown_by_restoring(self.tent))
+        # Into an internal place: nothing
+        ops.set_visibility(self.internal, visible=False, actor=self.ada)
+        self.budget.refresh_from_db()
+        self.assertIsNone(visibility.shown_by_restoring(self.budget))
+
+    def test_the_page_asks(self):
+        trash = self.client.get(reverse("project_trash", args=[self.project.pk]))
+        # The one asking opens the question, the other restores at once
+        self.assertContains(trash, f'href="{self.url}" data-modal')
+        response = self.client.get(self.url, headers={"HX-Modal": "true"})
+        assert_modal(self, response, title="Restore and show to clients?")
+        self.assertContains(response, self.ASKS)
+        # A post without saying so asks too (a page from before)
+        response = self.client.post(self.url)
+        self.assertContains(response, self.ASKS)
+        self.assertEqual(self.status(self.budget), "trashed")
+        response = self.client.post(
+            self.url, {"show_to_clients": "1"}, headers={"HX-Modal": "true"}
+        )
+        assert_modal_redirect(self, response, self.budget.get_absolute_url())
+        self.assertEqual(self.status(self.budget), "active")
+        response = self.client.post(reverse("item_restore", args=[self.tent.pk]))
+        self.assertRedirects(response, self.tent.get_absolute_url())
+        self.assertEqual(self.status(self.tent), "active")
+
+    def test_api(self):
+        response = self.api(f"items/{self.budget.pk}/restore/", {})
+        self.assertEqual(response.status_code, 400)
+        self.assertIn(self.ASKS, response.json()["detail"])
+        self.assertIn("show_to_clients", response.json()["detail"])
+        self.assertEqual(self.status(self.budget), "trashed")
+        response = self.api(
+            f"items/{self.budget.pk}/restore/", {"show_to_clients": True}
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(self.status(self.budget), "active")
+        # Without a body, as before, when it shows nothing new
+        response = self.api(f"items/{self.tent.pk}/restore/", None)
+        self.assertEqual(response.status_code, 200, response.content)
 
 
 class ShowingMovesCLITest(CLITest):

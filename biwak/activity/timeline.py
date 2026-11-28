@@ -285,7 +285,9 @@ def _move(event, it):
         return _("moved %(it)s") % {"it": it}
     if "group" in data:
         if data["group"]:
-            to = mentions.plain(data["group"])
+            # Its title only if the viewer sees its list now
+            # (feed.add_target_groups())
+            to = mentions.plain(event.target_group or "") or _("another group")
             return _("moved %(it)s to %(to)s") % {"it": it, "to": to}
         return _("moved %(it)s out of its group") % {"it": it}
     # Another list's name only if the viewer may see it
@@ -611,7 +613,8 @@ def merge(entries):
 def entries_for(item, user, comments):
     """Comments and event lines of the item, oldest first: two queries and
     what ``feed.attach()`` needs (the people's names, the lists' titles),
-    one more for folders when something moved between them"""
+    one more for folders when something moved between them, and for
+    groups (``feed.add_target_groups()``)"""
     comments = list(comments)
     events = list(
         Event.objects

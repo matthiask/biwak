@@ -67,6 +67,11 @@ class ReplyToken(models.Model):
     created_at = models.DateTimeField(_("created at"), default=timezone.now)
     expires_at = models.DateTimeField(_("expires at"), default=default_expires_at)
     revoked_at = models.DateTimeField(_("revoked at"), null=True, blank=True)
+    # The item was internal when the mail was sent: its reply is refused
+    # once clients see it (decided 2026-11-28 by the user, verification
+    # round 2; the mail quoted what was internal). Tokens from before:
+    # False, as they behaved.
+    internal = models.BooleanField(_("internal when sent"), default=False)
     # The one answer saying why a reply wasn't posted (at most one)
     error_sent_at = models.DateTimeField(_("error sent at"), null=True, blank=True)
 
@@ -97,6 +102,8 @@ class InboundStatus(models.TextChoices):
     UNAUTHENTICATED = "unauthenticated", _("authentication failed")
     EXPIRED = "expired", _("expired or revoked")
     NO_ACCESS = "no_access", _("no access")
+    # Sent while internal, visible to clients now (ReplyToken.internal)
+    SHOWN = "shown", _("shown to clients since")
 
 
 class InboundMessage(models.Model):
