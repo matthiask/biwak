@@ -153,8 +153,11 @@ def attempt(row, *, now):
     if now >= row.created_at + GIVE_UP_AFTER:
         _give_up(row, now, row.last_error)
         return GIVEN_UP
-    # Retries only: the first attempt follows the sender's own checks
-    if row.attempts and (reason := _undeliverable(row)):
+    # Retries only: the first attempt follows the sender's own checks. A
+    # 429 undoes its attempt, its error stays (found 2026-11-28,
+    # verification: the retry after it skipped the check)
+    retrying = row.attempts or row.last_error
+    if retrying and (reason := _undeliverable(row)):
         # Quietly, like expired login codes: nothing for the admins to do
         _give_up(row, now, " ".join(part for part in [reason, row.last_error] if part))
         return DROPPED

@@ -54,7 +54,9 @@ coming in are `notifications.md`.
   switched to no mails.", decided 2026-11-28 by the user, verification
   round 3; a switch to the digest leaves a mail already written alone).
   Addresses that aren't a person's never stop a mail. The first attempt
-  after the commit doesn't check: its sender just did.
+  after the commit doesn't check: its sender just did. A retry after a
+  429 checks too, although the 429 didn't count as an attempt (fixed
+  2026-11-28, verification).
 - **Only bookkeeping is kept** (decided 2026-11-21): once the transport
   accepted a mail its content is deleted; recipients, kind, Resend's ID,
   attempts and delivery state stay. Mails given up keep their content.
