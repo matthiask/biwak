@@ -234,7 +234,13 @@ subscribed to a list with "everything" as their level for it
 - Moves merge like edits (`record()`); a person's moves back to where
   the to-do was aren't mailed or shown in the lantern
   (`timeline.moved_back()` in `mails._cancelled()`, like completing and
-  reopening).
+  reopening). **A move into a list and back within the window tells
+  nobody** (decided 2026-11-28 by the user, verification round 2): the
+  target list's watchers hear the move in, the other list's the move
+  back, so each holds one half; `mails._move_partners()` counts the
+  to-do's moves within `timeline.MERGE_WINDOW` (10 minutes) of the
+  reader's own, told or not, in the lantern and in mails. The
+  subscriptions the move gave stay (decided).
 - The unsubscribe link of a new to-do's mail unsubscribes from the
   to-do, since they're subscribed to it (`unsubscribe_url()`), like a
   post in a followed folder; the list stays subscribed (confirmed by
@@ -335,7 +341,11 @@ large).
   per person and item once the newest unsent notification for it is 10
   minutes old (`MERGE_AFTER`, decided 2026-11-21: "if it were urgent, they would have gotten a phone call,
   or they would have Biwak open"; the lantern is immediate), so quick
-  edits merge. **A batch of
+  edits merge; **a busy thread at the latest 30 minutes after its oldest
+  waiting change** (`WAIT_AT_MOST`, `Notification.waiting_since`, which
+  a merged edit doesn't move forward and being read starts again;
+  `mails.due()`; decided 2026-11-28 by the user, verification round 2:
+  it waited without an upper bound). Pushes go by the same rule. **A batch of
   uploaded files is one mail** (`batch_mail()`, `mails/batch.*`,
   `files.md`), whose unsubscribe link is the settings page (there's no
   one item); one person's uploads into one folder (or the top level)
@@ -520,7 +530,8 @@ the webhook `/inbound/resend/`, `./manage.py receive_mail`.
   empty envelope sender, `X-Autoreply`, `X-Autorespond`,
   `multipart/report`), never answered; unknown tokens dropped; more than
   20 mails per token and hour dropped; then sender, authentication,
-  token valid, access, shown since (below). Only these five get a short answer, at most once
+  token valid, access, shown since, and nothing left to post (below).
+  Only these six get a short answer, at most once
   per token (`error_sent_at`): to `From` only when the receiving server
   confirmed it, else to the token's person; nothing about the item,
   `Auto-Submitted: auto-replied`, no `Reply-To`.
@@ -544,8 +555,11 @@ the webhook `/inbound/resend/`, `./manage.py receive_mail`.
   German), "-----Original Message-----", forwarding markers and `-- `;
   phones' last lines; then `email-reply-parser`. HTML-only mails are
   turned into text, cut where clients' quotes start. Signatures without
-  a delimiter stay. Nothing written (only quotes, no attachments):
-  nothing posted, no answer.
+  a delimiter stay. Nothing written (only quotes, no attachments, or
+  written below the quote, cut at its header): nothing posted, and the
+  short answer of the checks above, "Nothing was found to post above the
+  quoted mail." (decided 2026-11-28 by the user, verification round 2;
+  `InboundStatus.EMPTY` was silent).
 - **Attachments** become the comment's (`files.md`): every part with a
   file name, except inline parts under 20 KB (signature logos, decided
   2026-11-21). Larger than 25 MB left out, with a line in the comment

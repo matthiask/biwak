@@ -7,7 +7,7 @@ import datetime as dt
 from biwak.activity.operations import unsubscribe
 from biwak.checkins import operations as ops
 from biwak.checkins.models import Answer, HeldSummary, Mode, Occurrence
-from biwak.checkins.support import CheckinTestCase
+from biwak.checkins.support import CheckinTestCase, at
 from biwak.items import operations as items_ops
 
 
@@ -80,6 +80,61 @@ class HeldSummaryTest(CheckinTestCase):
         self.assertEqual(self.recipients(), [self.bob.email])
 
 
+class HeldSummariesOfAQuestionTest(CheckinTestCase):
+    """Summaries held while somebody was away go as one mail per question,
+    the occurrences one after the other (decided 2026-11-28 by the user,
+    verification round 2: a mail per occurrence)"""
+
+    def test_one_mail_per_question(self):
+        other = self.question("What did you read?")
+        self.bob.away_until = dt.date(2027, 4, 7)
+        self.bob.save()
+        for day in ["2027-03-22", "2027-03-29", "2027-04-05"]:
+            self.run_at(f"{day} 09:00")
+            for item in [self.item, other]:
+                ops.answer(item, user=self.ada, content=f"Fine on {day}")
+            self.run_at(f"{day[:-2]}{int(day[-2:]) + 1:02} 07:00")
+        self.sent()
+        self.assertEqual(HeldSummary.objects.filter(user=self.bob).count(), 6)
+        self.run_at("2027-04-08 00:00")
+        messages = self.sent(self.bob)
+        self.assertEqual(
+            sorted(m.subject for m in messages),
+            [
+                "[Website] How are you?: answers from 22 March 2027 to 5 April 2027",
+                (
+                    "[Website] What did you read?: answers from 22 March 2027"
+                    " to 5 April 2027"
+                ),
+            ],
+        )
+        body = next(m.body for m in messages if "How are you" in m.subject)
+        days = ["22 March 2027", "29 March 2027", "5 April 2027"]
+        self.assertEqual(
+            [body.index(day) for day in days], sorted(body.index(day) for day in days)
+        )
+        for day in ["2027-03-22", "2027-03-29", "2027-04-05"]:
+            self.assertIn(f"Fine on {day}", body)
+        self.assertFalse(HeldSummary.objects.exists())
+
+    def test_only_the_occurrences_with_answers(self):
+        self.bob.away_until = dt.date(2027, 4, 7)
+        self.bob.save()
+        self.run_at("2027-03-22 09:00")
+        ops.answer(self.item, user=self.ada, content="Fine")
+        self.run_at("2027-03-23 07:00")
+        self.run_at("2027-03-29 09:00")
+        answer = ops.answer(self.item, user=self.ada, content="Busy")
+        self.run_at("2027-03-30 07:00")
+        items_ops.trash(answer, actor=self.ada)
+        self.sent()
+        self.run_at("2027-04-08 00:00")
+        (message,) = self.sent(self.bob)
+        self.assertEqual(
+            message.subject, "[Website] How are you?: answers of 22 March 2027"
+        )
+
+
 class HeldSummaryCheckedWhenSentTest(CheckinTestCase):
     """What waited is checked again when it goes, like ``summarize_due()``
     (decided 2026-11-28)"""
@@ -112,5 +167,27 @@ class HeldSummaryCheckedWhenSentTest(CheckinTestCase):
         self.assertEqual(self.back(), [])
 
     def test_every_answer_trashed_meanwhile(self):
-        items_ops.trash(Answer.objects.get().item, actor=self.ada)
-        self.assertEqual(self.back(), [])
+        """Waits until an answer is restored or purged (consistent with a
+        question in the trash, decided 2026-11-28 by the user,
+        verification round 2)"""
+        answer = Answer.objects.get().item
+        items_ops.trash(answer, actor=self.ada)
+        self.run_at("2027-03-25 00:00")
+        self.assertEqual(self.recipients(), [])
+        self.assertTrue(HeldSummary.objects.filter(user=self.bob).exists())
+        items_ops.restore(answer, actor=self.ada)
+        self.assertEqual(self.back(), [self.bob.email])
+
+    def test_the_question_trashed_meanwhile(self):
+        """Waits until it's restored (or purged with it)"""
+        items_ops.trash(self.item, actor=self.ada)
+        self.run_at("2027-03-25 00:00")
+        self.assertEqual(self.recipients(), [])
+        self.assertTrue(HeldSummary.objects.filter(user=self.bob).exists())
+        items_ops.restore(self.item, actor=self.ada)
+        self.assertEqual(self.back(), [self.bob.email])
+
+    def test_the_question_purged_meanwhile(self):
+        items_ops.trash(self.item, actor=self.ada)
+        items_ops.purge_trash(now=at("2027-05-01 12:00"))
+        self.assertFalse(HeldSummary.objects.exists())

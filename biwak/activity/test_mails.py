@@ -2,6 +2,7 @@ import datetime as dt
 import zoneinfo
 from unittest.mock import patch
 
+import time_machine
 from django.core import mail
 from django.core.files.base import ContentFile
 from django.core.management import call_command
@@ -110,6 +111,50 @@ class MailsTest(MailsBase):
         self.assertIn("One", mail.outbox[0].body)
         self.assertIn("Two", mail.outbox[0].body)
 
+    def busy(self, change):
+        """``change(n)`` every 5 minutes for 45 minutes, sending every
+        minute; when the first mail went, in minutes after the first
+        change"""
+        start = timezone.now()
+        for minute in range(46):
+            at = start + dt.timedelta(minutes=minute)
+            if minute % 5 == 0:
+                with time_machine.travel(at, tick=False):
+                    self.act(lambda minute=minute: change(minute))
+            if self.send(at):
+                return minute
+        return None
+
+    def test_a_busy_thread_at_the_latest_after_30_minutes(self):
+        """After its oldest waiting change (decided 2026-11-28 by the user,
+        verification round 2: it waited until nothing happened for 10
+        minutes)"""
+        minute = self.busy(
+            lambda n: ops.add_comment(self.todo, author=self.ada, content=f"No. {n}")
+        )
+        self.assertEqual(minute, 30)
+        self.assertIn("No. 30", mail.outbox[0].body)
+        self.assertIn("No. 0", mail.outbox[0].body)
+
+    def test_a_merged_edit_at_the_latest_after_30_minutes(self):
+        """A merged edit moves its notification forward: still the first
+        change counts"""
+        minute = self.busy(
+            lambda n: ops.update_todo(self.todo, actor=self.ada, title=f"Tent {n}")
+        )
+        self.assertEqual(Event.objects.filter(action=Action.EDITED).count(), 1)
+        self.assertEqual(minute, 30)
+
+    def test_read_and_changed_again_waits_anew(self):
+        """Read in the lantern: what's new since waits from then"""
+        start = timezone.now()
+        self.act(lambda: ops.update_todo(self.todo, actor=self.ada, title="Tent"))
+        lantern.read(self.bob, item=self.todo)
+        with time_machine.travel(start + dt.timedelta(minutes=25), tick=False):
+            self.act(lambda: ops.update_todo(self.todo, actor=self.ada, title="Tents"))
+        self.assertEqual(self.send(start + dt.timedelta(minutes=31)), 0)
+        self.assertEqual(self.send(start + dt.timedelta(minutes=36)), 1)
+
     def test_internal_items_not_mailed_to_clients(self):
         """Access is checked again when sending"""
         subscribe(self.cleo, self.todo)
@@ -196,7 +241,11 @@ class MailsTest(MailsBase):
         """Not mailed while the item is trashed, but kept (decided
         2026-11-28): restoring brings them back unread in the lantern, not
         mailed late"""
-        self.act(lambda: ops.add_comment(self.todo, author=self.ada, content="Hi"))
+        self.act(
+            lambda: ops.add_comment(
+                self.todo, author=self.ada, content="Bring the pegs"
+            )
+        )
         self.act(lambda: ops.trash(self.todo, actor=self.ada))
         self.assertEqual(lantern.unread_count(self.bob), 0)
         self.assertEqual(self.send(timezone.now() + dt.timedelta(minutes=11)), 0)
@@ -210,7 +259,7 @@ class MailsTest(MailsBase):
         self.send(timezone.now() + dt.timedelta(minutes=22))
         (message,) = mail.outbox
         self.assertIn("restored", message.body)
-        self.assertNotIn("Hi", message.body)
+        self.assertNotIn("Bring the pegs", message.body)
 
     def test_invisible_for_now_in_no_digest(self):
         """Hidden from clients before the digest: in no digest, then or

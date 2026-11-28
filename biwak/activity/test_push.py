@@ -323,20 +323,45 @@ class VisibilityTest(PushBase):
 
 
 class QuietTest(PushBase):
-    def test_quiet_hours_nothing_later(self):
+    def quiet_mention(self, when):
         self.bob.quiet_hours = True
         self.bob.save()
-        with time_machine.travel(at("2026-11-20 18:30"), tick=False):
+        with time_machine.travel(at(when), tick=False):
             self.mention(self.bob)
             self.phone.created_at = timezone.now() - dt.timedelta(days=1)
             self.phone.save()
+
+    def test_quiet_hours_push_at_the_working_times_start(self):
+        """Judged when it would go, held by the working time: it goes at
+        its start (decided 2026-11-28 by the user, verification round 2;
+        it was marked pushed at once and never went)"""
+        self.quiet_mention("2026-11-20 18:30")
         self.assertEqual(push.send_due(at("2026-11-20 18:45")), 0)
-        notification = Notification.objects.get(user=self.bob)
-        self.assertEqual(notification.pushed_at, at("2026-11-20 18:45"))
-        self.assertEqual(push.send_due(at("2026-11-23 08:00")), 0)
+        self.assertIsNone(Notification.objects.get(user=self.bob).pushed_at)
+        self.assertEqual(push.send_due(at("2026-11-21 10:00")), 0)
         self.assertEqual(self.pushed(), [])
-        # The lantern has it
+        self.assertEqual(push.send_due(at("2026-11-23 08:00")), 1)
+        self.assertEqual(len(self.pushed()), 1)
+        # The lantern has it, unread
         self.assertEqual(lantern.unread_count(self.bob), 1)
+
+    def test_a_mention_just_before_the_working_time(self):
+        self.quiet_mention("2026-11-20 07:55")
+        self.assertEqual(push.send_due(at("2026-11-20 07:56")), 0)
+        self.assertEqual(push.send_due(at("2026-11-20 08:00")), 0)
+        self.assertEqual(push.send_due(at("2026-11-20 08:05")), 1)
+
+    def test_a_mention_just_before_the_working_times_end(self):
+        self.quiet_mention("2026-11-20 17:55")
+        self.assertEqual(push.send_due(at("2026-11-20 18:00")), 0)
+        self.assertEqual(push.send_due(at("2026-11-20 18:05")), 0)
+        self.assertIsNone(Notification.objects.get(user=self.bob).pushed_at)
+        self.assertEqual(push.send_due(at("2026-11-23 08:00")), 1)
+
+    def test_read_meanwhile_isnt_pushed(self):
+        self.quiet_mention("2026-11-20 18:30")
+        lantern.read(self.bob, item=self.todo)
+        self.assertEqual(push.send_due(at("2026-11-23 08:00")), 0)
 
     def test_in_working_time(self):
         self.bob.quiet_hours = True
@@ -354,6 +379,16 @@ class QuietTest(PushBase):
         self.assertEqual(push.send_due(self.later()), 0)
         self.assertEqual(self.pushed(), [])
         self.assertIsNotNone(Notification.objects.get(user=self.bob).pushed_at)
+
+    def test_held_by_the_working_time_into_being_away(self):
+        """Judged when it would go: away by then, nothing later"""
+        self.quiet_mention("2026-11-20 18:30")
+        self.bob.away_until = dt.date(2026, 11, 23)
+        self.bob.save()
+        self.assertEqual(push.send_due(at("2026-11-23 08:00")), 0)
+        self.assertIsNotNone(Notification.objects.get(user=self.bob).pushed_at)
+        self.assertEqual(push.send_due(at("2026-11-24 08:00")), 0)
+        self.assertEqual(self.pushed(), [])
 
 
 class FailuresTest(PushBase):

@@ -37,7 +37,14 @@ and answering, `mails.py`).
   project ("subscribing is the switch", `notifications.md`). A question
   has the subscribers card like any item; created, its subscribers are
   the people asked plus its creator; changing who's asked later leaves
-  them alone.
+  them alone. Losing access drops the subscription
+  (`forget_lost_access()`); **people asked who get access back are
+  subscribed again** (decided 2026-11-28 by the user, verification
+  round 2): added to the project again, activated again, moved into
+  another organization (`subscribe_asked()`, from `add_member()`,
+  `activation.activate()` and `organizations.access_changed()`),
+  automatically, so an earlier unsubscribing stays; not while
+  importing.
 - **Anybody who can see the question answers** (decided 2026-11-21),
   asked or not: `can_answer()` is active and `can_see()`; pages, API,
   CLI and mail replies alike. Answering subscribes the author to their
@@ -61,14 +68,20 @@ and answering, `mails.py`).
   internal question); the API's `people` carry `asked`
   (`ops.asked_ids()`: active and seeing the question, as `_recipients()`)
   and `biwak checkins show` marks them the same (CLI 0.80.0). Back, they
-  are asked again.
+  are asked again. Nobody asked is allowed, in the form as in the API
+  (decided 2026-11-28 by the user, verification round 2; the form took
+  it already, `PeopleField` isn't required: pinned by
+  `test_views.FormsTest.test_asking_nobody`).
 - **Clients** are asked only on questions visible to clients; adding
   clients to an internal question is refused, and if it turns internal
   they stay in the list but aren't asked or mailed. They learn only about
   the project's members among the people asked (the page's people and
   "hasn't answered yet", the API's `people` and `missing`, a person's
   answers: 404 for a non-member, `Project.people_known_to()`; decided
-  2026-11-20).
+  2026-11-20). An answer's author is linked to their answers only where
+  the viewer can open them (decided 2026-11-28 by the user, verification
+  round 2: a client's link on a non-member's answer was a 404), the
+  answer itself shows as before.
 - People are asked whatever their level. No default time of
   day (the form asks). 5 occurrences per page.
 
@@ -133,7 +146,9 @@ Traps the tests cover (`schedule.py`):
   run, decided 2026-11-28), they get no question mail and aren't
   among the occurrence's people asked, so they aren't missing; the next
   occurrence asks them again. Their summaries wait while their mails
-  wait (`HeldSummary`), checked again when they go (`quiet-hours.md`).
+  wait (`HeldSummary`), checked again when they go (`quiet-hours.md`),
+  one mail per question with the occurrences one after the other
+  (decided 2026-11-28 by the user, verification round 2).
 
 ## Summaries and replies
 
@@ -143,11 +158,27 @@ Traps the tests cover (`schedule.py`):
   question; none for an occurrence without answers; later answers
   aren't sent. An occurrence that was asked gets its summary also when
   the project is archived or the question paused meanwhile (decided
-  2026-11-28: it was asked).
+  2026-11-28: it was asked). **An occurrence whose answers are all in
+  the trash waits unsummarized** (decided 2026-11-28 by the user,
+  verification round 2: the 07:00 run marked it summarized and mailed
+  nobody, so restoring never sent it): the question in the trash (its
+  answers go with it) or each answer trashed by itself
+  (`waits_in_the_trash()`), until they're restored (the summary goes
+  with the next run, whatever the time) or purged (then there's nothing
+  to send; purging the question deletes its occurrences). Held
+  summaries wait the same way.
 - **`each`** goes through the normal notifications to the question's
   subscribers; everybody else gets nothing per answer unless mentioned.
   "Each" counts only while the person is subscribed to the question (decided 2026-11-21): a choice left from before
   unsubscribing doesn't bring the answers back.
+- **"Unsubscribe from this"** in the question mail (and the summary)
+  unsubscribes from the question: the summaries stop, as before. The
+  page says so honestly (decided 2026-11-28 by the user, verification
+  round 2; it said "You won't get mails about … any more"): "You won't
+  get the summaries of the answers …", and to people asked
+  (`asked_ids()`) that they're still asked and get the question's mail,
+  a staff member can take them off "People asked" (like the page for
+  assigned to-dos).
 - **Replying** to the question mail answers that occurrence
   (`reply_headers()` in `biwak/checkins/mails.py`, `notifications.md`);
   the summary has no `Reply-To`.

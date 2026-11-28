@@ -717,3 +717,63 @@ class TwoRunsAtOnceTest(TransactionTestCase):
         self.assertFalse(waited, "the second run waited for the first")
         self.assertEqual(results, {"first": 1, "second": 0})
         self.assertEqual(Occurrence.objects.count(), 1)
+
+
+class AccessBackTest(CheckinTestCase):
+    """People asked who lose access lose their subscription to the
+    question (``forget_lost_access()``); getting access back subscribes
+    them again (decided 2026-11-28 by the user, verification round 2)"""
+
+    def subscribed(self, user, item):
+        from biwak.activity.models import Subscription
+
+        return Subscription.objects.filter(user=user, item=item).exists()
+
+    def test_removed_and_added_again(self):
+        shared = self.question("Shared", visible=True, people=[self.ada, self.cleo])
+        self.assertTrue(self.subscribed(self.cleo, shared))
+        project_ops.remove_member(self.project, self.cleo, actor=self.ada)
+        self.assertFalse(self.subscribed(self.cleo, shared))
+        project_ops.add_member(self.project, self.cleo, actor=self.ada)
+        self.assertTrue(self.subscribed(self.cleo, shared))
+        # Not the questions they aren't asked, not those they unsubscribed
+        # from before
+        self.assertFalse(self.subscribed(self.cleo, self.item))
+        from biwak.activity.operations import unsubscribe
+
+        unsubscribe(self.cleo, shared)
+        project_ops.remove_member(self.project, self.cleo, actor=self.ada)
+        project_ops.add_member(self.project, self.cleo, actor=self.ada)
+        self.assertFalse(self.subscribed(self.cleo, shared))
+
+    def test_another_organization(self):
+        from biwak.organizations import operations as org_ops
+        from biwak.test_utils import organization
+
+        dora = person("Dora")
+        root = person("Root", is_admin=True)
+        item = self.question("Team", people=[self.ada, dora])
+        self.assertTrue(self.subscribed(dora, item))
+        agency = organization("Example External Agency")
+        org_ops.set_organization(dora, agency, actor=root)
+        self.assertFalse(self.subscribed(dora, item))
+        from biwak.organizations.models import Organization
+
+        org_ops.set_organization(dora, Organization.objects.own(), actor=root)
+        self.assertTrue(self.subscribed(dora, item))
+
+    def test_activated_again(self):
+        """Deactivating keeps subscriptions (specs/activation.md); what was
+        lost meanwhile comes back with activating"""
+        from biwak.organizations import activation
+
+        shared = self.question("Shared", visible=True, people=[self.ada, self.cleo])
+        root = person("Root", is_admin=True)
+        activation.deactivate([self.cleo], actor=root)
+        project_ops.remove_member(self.project, self.cleo, actor=self.ada)
+        self.assertFalse(self.subscribed(self.cleo, shared))
+        from biwak.projects.models import Membership
+
+        Membership.objects.create(project=self.project, user=self.cleo)
+        activation.activate([self.cleo], actor=root)
+        self.assertTrue(self.subscribed(self.cleo, shared))

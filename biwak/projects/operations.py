@@ -93,6 +93,10 @@ def add_member(project, user, *, actor, notify=NOTIFY_TAGGED):
         user=user, project=project, defaults={"level": NOTIFY_CHOICES[notify]}
     )
     if created:
+        from biwak.checkins.operations import subscribe_asked
+
+        # Asked on its check-ins before leaving: subscribed again
+        subscribe_asked(user, project=project)
         if actor == user:
             record(actor=actor, action=Action.JOINED, project=project)
         else:

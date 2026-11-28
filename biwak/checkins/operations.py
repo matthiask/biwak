@@ -326,6 +326,28 @@ def asked_ids(question):
     )
 
 
+def subscribe_asked(user, *, project=None):
+    """Subscribes the person to the questions they're asked and see now
+    (in ``project``, or everywhere), automatically: an earlier
+    unsubscribing stays. Losing access drops the subscription
+    (``forget_lost_access()``); getting it back, re-added to the project,
+    activated again or in another organization, brings it back (decided
+    2026-11-28 by the user, verification round 2)."""
+    if not user.is_active or is_importing():
+        # The importer brings the source's subscriptions
+        return
+    items = (
+        Item.objects
+        .visible_to(user)
+        .filter(kind=Kind.QUESTION, question__people=user)
+        .exclude(subscriptions__user=user)
+    )
+    if project is not None:
+        items = items.filter(project=project)
+    for item in items:
+        subscribe(user, item, explicit=False)
+
+
 def _answered_ids(occurrence):
     """People who answered (an answer in the trash doesn't count)"""
     answered = Answer.objects.filter(occurrence=occurrence).not_trashed()
@@ -421,14 +443,28 @@ def summary_recipients(question):
     return [user for user in people if modes.get(user.pk, DEFAULT_MODE) == Mode.SUMMARY]
 
 
+def waits_in_the_trash(occurrence):
+    """Whether the occurrence's answers are all in the trash (the question
+    is, or each answer): its summary waits until they're restored or
+    purged (decided 2026-11-28 by the user, verification round 2)"""
+    answers = Answer.objects.filter(occurrence=occurrence)
+    return answers.exists() and not answers.not_trashed().exists()
+
+
 def summarize_due(*, now=None):
     """One mail per person the morning after an occurrence with all its
-    answers; none for an occurrence nobody answered. Returns the
+    answers; none for an occurrence nobody answered. One whose answers
+    are all in the trash (``waits_in_the_trash()``) waits. Returns the
     occurrences summarized."""
     now = now or timezone.now()
-    pending = Occurrence.objects.filter(
-        summarized_at__isnull=True, asked_at__lte=now
-    ).select_related("question__item__project")
+    answers = Answer.objects.filter(occurrence=OuterRef("pk"))
+    pending = (
+        Occurrence.objects
+        .filter(summarized_at__isnull=True, asked_at__lte=now)
+        # ``waits_in_the_trash()`` in SQL, not loaded every minute
+        .exclude(Exists(answers) & ~Exists(answers.not_trashed()))
+        .select_related("question__item__project")
+    )
     done = []
     for occurrence in pending.order_by("pk"):
         if summary_due_at(occurrence) > now:
@@ -440,7 +476,7 @@ def summarize_due(*, now=None):
                 .filter(pk=occurrence.pk, summarized_at__isnull=True)
                 .first()
             )
-            if locked is None:
+            if locked is None or waits_in_the_trash(locked):
                 continue
             locked.summarized_at = now
             locked.save(update_fields=["summarized_at"])
@@ -463,24 +499,43 @@ def summarize_due(*, now=None):
 def send_held_summaries(*, now=None):
     """The summaries which waited, to those who may get mail now and still
     would get it (``summarize_due()``'s checks again, decided 2026-11-28:
-    in summary mode, subscribed, seeing the question, answers left);
-    returns how many people's"""
+    in summary mode, subscribed, seeing the question, answers left), one
+    mail per person and question with its occurrences one after the other
+    (decided 2026-11-28 by the user, verification round 2); those whose
+    answers are all in the trash, the question's too, keep waiting
+    (``waits_in_the_trash()``). Returns how many mails."""
     now = now or timezone.now()
     count = 0
+    waiting = {}
     for held in HeldSummary.objects.select_related(
         "user", "occurrence__question__item"
-    ).order_by("pk"):
-        if mails_held(held.user, now):
+    ).order_by("occurrence__date", "pk"):
+        key = (held.user_id, held.occurrence.question_id)
+        waiting.setdefault(key, []).append(held)
+    for rows in waiting.values():
+        user = rows[0].user
+        if mails_held(user, now):
             continue
         with transaction.atomic():
-            if not HeldSummary.objects.filter(pk=held.pk).delete()[0]:
+            # Those no other run is sending
+            mine = set(
+                HeldSummary.objects
+                .select_for_update(skip_locked=True)
+                .filter(pk__in=[h.pk for h in rows])
+                .values_list("pk", flat=True)
+            )
+            going = [
+                h for h in rows if h.pk in mine and not waits_in_the_trash(h.occurrence)
+            ]
+            if not going:
                 continue
-            occurrence = held.occurrence
-            if held.user not in summary_recipients(
-                occurrence.question
-            ) or not answers_of(occurrence):
+            HeldSummary.objects.filter(pk__in=[h.pk for h in going]).delete()
+            if user not in summary_recipients(going[0].occurrence.question):
                 continue
-            mails.after_commit(mails.summary_mail, occurrence, [held.user])
+            occurrences = [h.occurrence for h in going if answers_of(h.occurrence)]
+            if not occurrences:
+                continue
+            mails.after_commit(mails.summary_mail, occurrences, [user])
         count += 1
     return count
 

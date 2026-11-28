@@ -57,17 +57,25 @@ are the people asked and whoever created the question. Like on any item,
 "Subscribe" and "Unsubscribe" on the question's page change it, and
 "Manage…" adds others. Your notification level doesn't matter here:
 subscribed means you hear about the answers. Answering subscribes you to
-your own answer (comments on it reach you), not to everybody's.
+your own answer (comments on it reach you), not to everybody's. People
+asked who leave the project and come back are subscribed again.
 
 Each subscriber chooses on the question's page how they hear about
 answers ("Mails about answers"):
 
 - **one summary the morning after** (the default): one mail at 07:00
   with all the answers of that round (while you're away or in quiet
-  hours it waits; it doesn't come if you chose another way or
-  unsubscribed meanwhile);
+  hours it waits, and what waited comes as one mail per question; it
+  doesn't come if you chose another way or unsubscribed meanwhile);
 - **a mail for each answer**;
 - **no mails**.
+
+While a question is in the trash, or all of a round's answers are, its
+summary waits; restored, it goes out.
+
+"Unsubscribe from this" in the question's mail or the summary stops the
+summaries. If you're asked, you're still asked and get the question's
+mail; a staff member can take you off "People asked".
 
 With "No mails" in your settings you get no check-in mails at all,
 neither the questions nor the answers; the check-ins waiting for you

@@ -13,7 +13,8 @@ this order:
    they can still see (and comment on, or answer) the item **now**.
    Otherwise one short answer per token says why.
 6. The reply without quotes and signature, its attachments (at most
-   25 MB each), through ``add_comment()`` or the check-in's ``answer()``.
+   25 MB each), through ``add_comment()`` or the check-in's ``answer()``;
+   nothing left to post gets the short answer too.
 """
 
 import datetime as dt
@@ -56,6 +57,10 @@ REJECTIONS = {
     InboundStatus.EXPIRED,
     InboundStatus.NO_ACCESS,
     InboundStatus.SHOWN,
+    # Nothing left after stripping (decided 2026-11-28 by the user,
+    # verification round 2: a reply written below the quote is cut at the
+    # quote's header)
+    InboundStatus.EMPTY,
 }
 
 
@@ -156,7 +161,9 @@ def _handle(message, mail, now):
         # The mail quoted what was internal then (decided 2026-11-28)
         status = InboundStatus.SHOWN
     else:
-        return _post(message, mail, token)
+        status = _post(message, mail, token)
+        if status not in REJECTIONS:
+            return status
     _reject(token, mail, status, authenticated=authenticated, now=now)
     return status
 
@@ -248,6 +255,10 @@ def _reject(token, mail, status, *, authenticated, now):
                 "You can't see or answer what you replied to any more."
             ),
             InboundStatus.SHOWN: _("Clients see this now: reply in the app."),
+            InboundStatus.EMPTY: _(
+                "Nothing was found to post above the quoted mail. Write your"
+                " reply above it."
+            ),
         }
         headers = {"Auto-Submitted": "auto-replied"}
         if mail.message_id:

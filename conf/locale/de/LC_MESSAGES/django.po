@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Biwak\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-28 14:27+0100\n"
+"POT-Creation-Date: 2026-11-28 14:31+0100\n"
 "PO-Revision-Date: 2026-11-22 14:00+0100\n"
 "Last-Translator: Biwak\n"
 "Language-Team: German\n"
@@ -1720,6 +1720,10 @@ msgstr "abweichende Benachrichtigungsstufe"
 msgid "notification level overrides"
 msgstr "abweichende Benachrichtigungsstufen"
 
+#: biwak/activity/models.py
+msgid "waiting since"
+msgstr "wartet seit"
+
 #: biwak/activity/models.py biwak/items/models.py biwak/outbox/models.py
 msgid "sent at"
 msgstr "gesendet am"
@@ -2203,6 +2207,11 @@ msgstr "Check-ins"
 #, python-format
 msgid "[%(project)s] %(title)s: answers of %(day)s"
 msgstr "[%(project)s] %(title)s: Antworten vom %(day)s"
+
+#: biwak/checkins/mails.py
+#, python-format
+msgid "[%(project)s] %(title)s: answers from %(first)s to %(last)s"
+msgstr "[%(project)s] %(title)s: Antworten vom %(first)s bis %(last)s"
 
 #: biwak/checkins/models.py
 msgid "schedule"
@@ -3119,6 +3128,10 @@ msgstr "Du kannst das, worauf du geantwortet hast, nicht mehr sehen oder beantwo
 #: biwak/inbound/receive.py
 msgid "Clients see this now: reply in the app."
 msgstr "Kund:innen sehen das jetzt: Antworte in der App."
+
+#: biwak/inbound/receive.py
+msgid "Nothing was found to post above the quoted mail. Write your reply above it."
+msgstr "Über der zitierten Mail wurde nichts zum Veröffentlichen gefunden. Schreib deine Antwort darüber."
 
 #: biwak/inbound/receive.py
 msgid "Your reply couldn't be posted"
@@ -6930,6 +6943,32 @@ msgid "Unsubscribed"
 msgstr "Nicht mehr abonniert"
 
 #: biwak/templates/activity/unsubscribe.html
+msgid "Unsubscribe?"
+msgstr "Nicht mehr abonnieren?"
+
+#: biwak/templates/activity/unsubscribe.html
+#, python-format
+msgid "You won't get the summaries of the answers to “%(title)s” any more, unless somebody mentions you."
+msgstr "Du erhältst keine Zusammenfassungen der Antworten zu „%(title)s“ mehr, ausser jemand erwähnt dich."
+
+#: biwak/templates/activity/unsubscribe.html
+msgid "You won't get the summaries of the answers any more, unless somebody mentions you."
+msgstr "Du erhältst keine Zusammenfassungen der Antworten mehr, ausser jemand erwähnt dich."
+
+#: biwak/templates/activity/unsubscribe.html
+#, python-format
+msgid "Stop getting the summaries of the answers to “%(title)s”?"
+msgstr "Keine Zusammenfassungen der Antworten zu „%(title)s“ mehr erhalten?"
+
+#: biwak/templates/activity/unsubscribe.html
+msgid "Stop getting the summaries of the answers?"
+msgstr "Keine Zusammenfassungen der Antworten mehr erhalten?"
+
+#: biwak/templates/activity/unsubscribe.html
+msgid "You're still asked the question and get its mail. A staff member can take you off “People asked”."
+msgstr "Du wirst weiterhin gefragt und bekommst die Mail der Frage. Mitarbeitende können dich aus „Gefragte Personen“ entfernen."
+
+#: biwak/templates/activity/unsubscribe.html
 #, python-format
 msgid "You won't get mails about “%(title)s” any more, unless somebody mentions you or assigns it to you."
 msgstr "Du erhältst keine Mails mehr zu „%(title)s“, ausser jemand erwähnt dich oder weist es dir zu."
@@ -6937,10 +6976,6 @@ msgstr "Du erhältst keine Mails mehr zu „%(title)s“, ausser jemand erwähnt
 #: biwak/templates/activity/unsubscribe.html
 msgid "You won't get mails about this any more, unless somebody mentions you or assigns it to you."
 msgstr "Du erhältst keine Mails mehr dazu, ausser jemand erwähnt dich oder weist es dir zu."
-
-#: biwak/templates/activity/unsubscribe.html
-msgid "Unsubscribe?"
-msgstr "Nicht mehr abonnieren?"
 
 #: biwak/templates/activity/unsubscribe.html
 #, python-format

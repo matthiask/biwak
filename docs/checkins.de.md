@@ -68,16 +68,27 @@ das, und „Verwalten…“ fügt weitere hinzu. Deine
 Benachrichtigungsstufe spielt hier keine Rolle: Abonniert heisst, du
 hörst von den Antworten. Antworten abonniert dich für deine eigene
 Antwort (Kommentare dazu erreichen dich), nicht für die aller.
+Gefragte, die das Projekt verlassen und zurückkommen, abonnieren die
+Frage wieder.
 
 Alle Abonnent:innen wählen auf der Seite der Frage, wie sie von
 Antworten hören („Mails zu Antworten“):
 
 - **eine Zusammenfassung am nächsten Morgen** (der Standard): eine Mail
   um 07:00 mit allen Antworten dieser Runde (während du abwesend bist
-  oder in deinen Ruhezeiten, wartet sie; sie kommt nicht, wenn du inzwischen
-  etwas anderes gewählt oder nicht mehr abonniert hast);
+  oder in deinen Ruhezeiten, wartet sie, und was gewartet hat, kommt als
+  eine Mail pro Frage; sie kommt nicht, wenn du inzwischen etwas anderes
+  gewählt oder nicht mehr abonniert hast);
 - **eine Mail pro Antwort**;
 - **keine Mails**.
+
+Solange eine Frage im Papierkorb ist, oder alle Antworten einer Runde,
+wartet ihre Zusammenfassung; wiederhergestellt, geht sie hinaus.
+
+„Nicht mehr abonnieren“ in der Mail der Frage oder der Zusammenfassung
+beendet die Zusammenfassungen. Wirst du gefragt, wirst du weiterhin
+gefragt und bekommst die Mail der Frage; Mitarbeitende können dich aus
+„Gefragte Personen“ entfernen.
 
 Mit „Keine Mails“ in deinen Einstellungen bekommst du gar keine
 Check-in-Mails, weder die Fragen noch die Antworten; die Check-ins, die

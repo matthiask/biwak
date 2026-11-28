@@ -69,7 +69,8 @@ to-do moves to another group (a column of the board): a board works for
 Kanban. Moving a to-do into another group also tells everybody
 subscribed to it. Moving to-dos into the list from another list or
 project tells those watching it ("Ada moved 5 to-dos to Launch.", once
-for all to-dos moved together) and nobody else; moving a to-do within
+for all to-dos moved together) and nobody else; a to-do moved into a
+list and back within a few minutes tells nobody. Moving a to-do within
 its group tells nobody. Unsubscribing from the list stops the
 watching; unsubscribing from one to-do (also with the link in its
 mail) stops hearing about it, its moves too. Other items have no level: subscribe or
@@ -112,7 +113,8 @@ Under Settings, "Mails":
 
 - **A mail for each change** (the default): one mail per item, sent
   about ten minutes after its last change, so quick edits and several
-  comments arrive together;
+  comments arrive together (a busy one at the latest half an hour after
+  the first change you weren't sent yet);
 - **A daily digest** at 07:00, with what happened the day before (see
   below). Switching to "A mail for each change" sends what waited for
   the next digest at once, as one mail like the digest (or the usual
@@ -159,8 +161,9 @@ only with "No mails".
 
 - They come like mails, about ten minutes after the change, one per
   item, and not when you read it in the lantern before.
-- Not in your quiet hours or while you're away, and not later either:
-  the lantern has it.
+- Not in your quiet hours: what was for you then comes at the start of
+  your working time, unless you read it in the lantern before. Not while
+  you're away, and not later either: the lantern has it.
 - A tap opens the item.
 - Every device you turned it on for gets each notification; the list
   shows them by browser and system, when added and when last used.
@@ -217,9 +220,9 @@ or marked as spam, Biwak stops sending them notification mails, digests
 and check-in questions; what happens stays in their lantern. Their
 activity page says so (to staff and to themselves), and so does their
 settings page. Such mails still waiting to be tried again are dropped.
-It starts again once an admin changes the address or
-clears it in the admin (People, "Mail to the selected people works
-again"); what happened in between isn't mailed afterwards, it's in the
+It starts again once a later mail to the address arrives (a sign-in
+code, say), an admin changes the address or clears it in the admin
+(People, "Mail to the selected people works again"); what happened in between isn't mailed afterwards, it's in the
 lantern.
 
 ## Replying by mail
@@ -227,10 +230,11 @@ lantern.
 When a mail ends with "Reply to this mail to comment." or "Reply to
 this mail to answer.", your reply is posted as your comment, or as your
 answer to a check-in. Reply from the address the mail was sent to.
-Quoted text and signatures are cut off. If a reply can't be posted
-(another address, an expired reply address, you can't see the item any
-more, clients see it now but didn't when the mail was sent) you get one
-short mail saying why. A mail's reply address works
+Quoted text and signatures are cut off: write above the quoted mail. If
+a reply can't be posted (another address, an expired reply address, you
+can't see the item any more, clients see it now but didn't when the mail
+was sent, nothing written above the quoted mail) you get one short mail
+saying why. A mail's reply address works
 for six months. Replying works only where the installation has it
 switched on.
 

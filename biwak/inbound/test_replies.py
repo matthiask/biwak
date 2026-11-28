@@ -187,7 +187,14 @@ class MailClientsTest(ReceiveMixin, ReplyTestCase):
         )
         self.assertEqual(message.status, InboundStatus.EMPTY)
         self.assertEqual(self.comments(), [])
-        self.assertEqual(mail.outbox, [])
+        # The one-line answer that it couldn't be posted (decided
+        # 2026-11-28 by the user, verification round 2: a reply written
+        # below the quote is cut at the quote's header), in the person's
+        # language, once per token
+        [answer] = mail.outbox
+        self.assertEqual(answer.to, [self.ada.email])
+        self.assertEqual(answer.subject, "Your reply couldn't be posted")
+        self.assertIn("Nothing was found to post above the quoted mail", answer.body)
 
 
 class SenderTest(ReceiveMixin, ReplyTestCase):

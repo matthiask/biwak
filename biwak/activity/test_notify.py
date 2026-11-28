@@ -594,6 +594,49 @@ class WatchingListsTest(TestCase):
         unsubscribe(eve, self.todo)
         self.assertEqual(self.told(into_other), set())
 
+    def test_moving_into_a_list_and_back_tells_nobody(self):
+        """Each list's watchers hear one half of it: the move in and the
+        move back cancel out across them, in the lantern and in mails
+        (decided 2026-11-28 by the user, verification round 2); the
+        subscriptions the move gave stay"""
+        eve = person("Eve")
+        project_ops.add_member(self.project, eve, actor=self.ada)
+        self.watch(self.bob)
+        set_level_override(eve, NotificationLevel.EVERYTHING, item=self.other)
+
+        def there_and_back():
+            ops.move_todo(self.todo, todolist=self.other, actor=self.ada)
+            ops.move_todo(self.todo, todolist=self.board, actor=self.ada)
+
+        self.assertEqual(self.told(there_and_back), {self.bob, eve})
+        self.assertTrue(Subscription.objects.filter(user=eve, item=self.todo).exists())
+        for user in [self.bob, eve]:
+            unread = list(
+                Notification.objects.filter(user=user).select_related("event__item")
+            )
+            self.assertEqual(_deliverable(unread, user), [], user)
+        self.assertEqual(
+            mails.send_mails(now=timezone.now() + dt.timedelta(minutes=11)), 0
+        )
+        self.assertFalse(Notification.objects.filter(user__in=[self.bob, eve]))
+
+    def test_moving_back_later_tells(self):
+        """Not within the window: the move back is news to the watchers of
+        the list it came back to"""
+        eve = person("Eve")
+        project_ops.add_member(self.project, eve, actor=self.ada)
+        self.watch(self.bob)
+        set_level_override(eve, NotificationLevel.EVERYTHING, item=self.other)
+        self.told(lambda: ops.move_todo(self.todo, todolist=self.other, actor=self.ada))
+        Event.objects.filter(action=Action.MOVED).update(
+            created_at=timezone.now() - dt.timedelta(hours=1)
+        )
+        self.told(lambda: ops.move_todo(self.todo, todolist=self.board, actor=self.ada))
+        unread = list(
+            Notification.objects.filter(user=self.bob).select_related("event__item")
+        )
+        self.assertEqual(len(_deliverable(unread, self.bob)), 1)
+
     def test_moving_back_is_not_mailed(self):
         """Into "Doing" and back out: nothing to tell, whether the moves
         merged into one event or not"""

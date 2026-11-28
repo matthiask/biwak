@@ -37,13 +37,17 @@ def access_changed(people):
     """These people (IDs) may have stopped seeing all-access projects: their
     subscriptions in projects they can't open anymore go (like
     ``remove_member()``), and their open editors and pages check their
-    access again after the commit. Call it after the change."""
+    access again after the commit. Or started seeing them again: the
+    check-ins they're asked are subscribed again (``subscribe_asked()``).
+    Call it after the change."""
     from biwak.accounts.models import User
+    from biwak.checkins.operations import subscribe_asked
     from biwak.collab import live
     from biwak.projects.operations import forget_lost_access
 
     for user in User.objects.filter(pk__in=set(people) - {None}):
         forget_lost_access(user)
+        subscribe_asked(user)
         live.check_access(user=user.pk)
 
 

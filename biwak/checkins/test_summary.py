@@ -110,6 +110,39 @@ class SummaryTest(CheckinTestCase):
         self.summarize()
         self.assertEqual([m.to for m in self.summaries()], [[self.ada.email]])
 
+    def test_the_question_mails_unsubscribe_link(self):
+        """Stops the summaries; the page says honestly that the person is
+        still asked and who can take them off (decided 2026-11-28 by the
+        user, verification round 2: it said "You won't get mails about …
+        any more")"""
+        from biwak.activity.mails import unsubscribe_token
+
+        url = f"/unsubscribe/{unsubscribe_token(self.bob, self.item)}/"
+        response = self.client.get(url)
+        self.assertContains(response, "Stop getting the summaries of the answers")
+        self.assertContains(response, "You're still asked")
+        response = self.client.post(url)
+        self.assertContains(response, "You won't get the summaries")
+        self.assertContains(response, "You're still asked")
+        self.assertContains(response, "staff member can take you off")
+        self.assertNotContains(response, "You won't get mails about")
+        ops.answer(self.item, user=self.ada, content="One")
+        self.summarize()
+        self.assertEqual([m.to for m in self.summaries()], [[self.ada.email]])
+        # Still asked
+        self.assertEqual(self.run_at("2027-03-29 09:00")["asked"], 1)
+        self.assertIn([self.bob.email], [m.to for m in self.sent()])
+        # Not asked: nothing about being asked
+        dora = person("Dora")
+        from biwak.projects import operations as project_ops
+
+        project_ops.add_member(self.project, dora, actor=self.ada)
+        subscribe(dora, self.item)
+        url = f"/unsubscribe/{unsubscribe_token(dora, self.item)}/"
+        response = self.client.post(url)
+        self.assertContains(response, "You won't get the summaries")
+        self.assertNotContains(response, "still asked")
+
     def test_not_with_no_mails(self):
         """ "No mails" stops the summary too (decided 2026-11-21)"""
         self.bob.mail_delivery = MailDelivery.NONE
@@ -160,10 +193,24 @@ class SummaryTest(CheckinTestCase):
             self.assertNotIn("Secret", message.body)
             self.assertIn("Fine", message.body)
 
-    def test_none_when_all_answers_are_trashed(self):
+    def test_waits_while_all_answers_are_trashed(self):
+        """Until an answer is restored or purged, like a question in the
+        trash (consistent, decided 2026-11-28 by the user, verification
+        round 2: it was summarized with nothing and never sent)"""
         answer = ops.answer(self.item, user=self.ada, content="Oops")
         item_ops.trash(answer, actor=self.ada)
-        self.assertEqual(self.summarize(), 1)
+        self.assertEqual(self.summarize(), 0)
+        self.assertEqual(self.summaries(), [])
+        item_ops.restore(answer, actor=self.ada)
+        self.assertEqual(self.summarize("2027-03-23 15:00"), 1)
+        self.assertEqual(len(self.summaries()), 2)
+
+    def test_none_once_the_trashed_answers_are_purged(self):
+        answer = ops.answer(self.item, user=self.ada, content="Oops")
+        item_ops.trash(answer, actor=self.ada)
+        self.assertEqual(self.summarize(), 0)
+        item_ops.purge_trash(now=at("2027-05-01 12:00"))
+        self.assertEqual(self.summarize("2027-05-02 07:00"), 1)
         self.assertEqual(self.summaries(), [])
 
     def test_clients_only_on_visible_questions(self):
@@ -256,11 +303,26 @@ class SummaryTest(CheckinTestCase):
         self.summarize()
         self.assertEqual(len(self.summaries()), 2)
 
-    def test_not_for_a_trashed_question(self):
+    def test_a_trashed_question_waits_until_restored(self):
+        """Unsummarized until it's restored or purged (decided 2026-11-28
+        by the user, verification round 2: it was marked summarized and
+        never sent)"""
         ops.answer(self.item, user=self.ada, content="One")
         item_ops.trash(self.item, actor=self.ada)
-        self.assertEqual(self.summarize(), 1)
+        self.assertEqual(self.summarize(), 0)
         self.assertEqual(self.summaries(), [])
+        self.occurrence.refresh_from_db()
+        self.assertIsNone(self.occurrence.summarized_at)
+        item_ops.restore(self.item, actor=self.ada)
+        self.assertEqual(self.summarize("2027-03-24 10:00"), 1)
+        self.assertEqual(len(self.summaries()), 2)
+
+    def test_a_trashed_question_purged(self):
+        ops.answer(self.item, user=self.ada, content="One")
+        item_ops.trash(self.item, actor=self.ada)
+        self.assertEqual(self.summarize(), 0)
+        item_ops.purge_trash(now=at("2027-05-01 12:00"))
+        self.assertFalse(Occurrence.objects.exists())
 
     def test_late_runs_send_it(self):
         ops.answer(self.item, user=self.ada, content="One")

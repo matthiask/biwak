@@ -350,6 +350,10 @@ def _tell(people, event):
     # Sent meanwhile (send_mails claimed it): that mail has the change
     # already, which is told before this notify() runs. Read in the lantern
     # meanwhile: unread again, the change is new (specs/lantern.md).
+    # Read: what's new waits from now (``mails.WAIT_AT_MOST``)
+    existing.filter(user__in=unsent, sent_at=None, read_at__isnull=False).update(
+        waiting_since=now
+    )
     existing.filter(user__in=unsent, sent_at=None).update(created_at=now, read_at=None)
     # Marked unread by hand (never mailed): a first mention merged in since
     # tells them, mailed and pushed (decided 2026-11-28, specs/lantern.md)
@@ -367,7 +371,7 @@ def _tell(people, event):
             if created_at > marked[user]
         }
         existing.filter(user__in=mentioned_after_marking, sent_at=None).update(
-            marked_unread_at=None, pushed_at=None
+            marked_unread_at=None, pushed_at=None, waiting_since=now
         )
     new = [
         user
@@ -376,7 +380,10 @@ def _tell(people, event):
         and (user.pk not in last_sent or user.pk in mentioned_since)
     ]
     Notification.objects.bulk_create(
-        [Notification(user=user, event=event, created_at=now) for user in new],
+        [
+            Notification(user=user, event=event, created_at=now, waiting_since=now)
+            for user in new
+        ],
         ignore_conflicts=True,
     )
     told = [user for user in people if user.pk in unsent or user in new]
