@@ -48,6 +48,8 @@ biwak todos --mine --started
 biwak todos create LIST "Zelt bestellen" --due 2026-12-01 --starts 2026-11-28 --assign 3
 biwak lists add-from-text LIST plan.md --preview
 biwak todos complete TODO
+biwak checklists --item TODO
+biwak checklists tick TODO 2
 biwak todos --assignee 7
 biwak todos --list LIST --mine
 biwak todos --list LIST --group none
@@ -55,12 +57,19 @@ biwak todos assign 12 13 14 --to 7 --replace
 biwak todos comment TODO "Der Plan" --attach plan.pdf
 biwak checkins due
 biwak checkins answer QUESTION "Mit dem Launch beschäftigt"
+biwak checkins update QUESTION --time 08:30 --people 3 --people 7
 biwak messages create PROJECT "Kick-off" "Wir beginnen am Montag" --also 12
+biwak docs tell DOC --also 12 --note "Bitte schau es dir an"
 biwak lists copy LIST --to PROJECT --shift 7
 biwak projects --templates
 biwak projects create "Website" --template 5 --member 12
 biwak items move ITEM --to PROJECT --confirm
+biwak projects archive PROJECT
+biwak files move 31 32 --project PROJECT --folder 30
+biwak files trash 33 34 --project PROJECT
 biwak search Zelt
+biwak lantern --unread
+biwak lantern --mark-unread ITEM
 biwak forwarded file 21 --todo LIST
 biwak invitations create dora@example.net eve@example.net --project 4 --project 7
 biwak invitations
@@ -75,12 +84,19 @@ biwak settings --language de
 ```
 
 Die Zahlen sind die IDs in den Adressen der Seiten. Jeder Befehl nimmt
-`--json`. Einträge, die für Kund:innen sichtbar sind, sind mit
+`--json`. Zeiten sind in der Zeitzone deines Biwak, wie auf den Seiten.
+Einträge, die für Kund:innen sichtbar sind, sind mit
 **[clients]** markiert: Prüfe das, bevor du etwas schreibst, das
 Kund:innen lesen könnten. Was über die CLI und die API geschrieben wird,
 tut, was die Seiten tun: Es hält dieselben Ereignisse fest und sendet
 dieselben Benachrichtigungen. Die Ausgabe der CLI und ihre Hilfe sind
 auf Englisch.
+
+Wo die Seiten zuerst fragen würden (ein Verschieben zeigt Kund:innen
+etwas, ein Verschieben in ein anderes Projekt fügt Leute hinzu oder
+entfernt sie), hält ein Befehl an und sagt, weshalb, und mit welcher
+seiner Optionen es trotzdem weitergeht (`--show-to-clients`,
+`--confirm`).
 
 Teams sind eine Abkürzung der Webseiten: Der Name eines Teams in einem
 Text oder unter den Zugewiesenen, über die CLI, die API oder eine

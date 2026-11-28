@@ -13,6 +13,7 @@ from biwak.activity.models import Action, Event, Mention, Notification
 from biwak.activity.operations import subscribe
 from biwak.collab import live
 from biwak.files import attachments, operations
+from biwak.files.models import Attachment
 from biwak.items import operations as ops
 from biwak.items.models import Folder, Item, MessageCategory
 from biwak.projects import operations as project_ops
@@ -990,6 +991,28 @@ class FileAPITest(APIFixture, TestCase):
         with patch.object(attachments, "MAX_SIZE", 2):
             self.assertEqual(self.post_file(self.ada).status_code, 413)
 
+    def test_empty_uploads_are_refused(self):
+        """As the pages' forms refuse them (decided 2026-11-28 by the user,
+        verification round 2): files, versions and attachments"""
+        for path in [
+            f"projects/{self.project.pk}/files/",
+            f"files/{self.shared_file.pk}/versions/",
+            f"projects/{self.project.pk}/attachments/",
+        ]:
+            with self.subTest(path=path):
+                response = self.client.post(
+                    f"/api/v1/{path}",
+                    {"file": SimpleUploadedFile("empty.txt", b"")},
+                    headers=self.headers(self.ada),
+                )
+                self.assertEqual(response.status_code, 400, response.content)
+                self.assertEqual(
+                    response.json(), {"detail": "The submitted file is empty."}
+                )
+        self.assertFalse(Item.objects.filter(title="empty.txt").exists())
+        self.assertEqual(self.shared_file.upload.versions.count(), 1)
+        self.assertFalse(Attachment.objects.filter(name="empty.txt").exists())
+
     def test_detail(self):
         for user in [self.ada, self.cleo]:
             data = self.call(user, "get", f"files/{self.shared_file.pk}/").json()
@@ -1244,3 +1267,81 @@ class ReviewFixesAPITest(APIFixture, TestCase):
         )
         self.assertEqual(response.status_code, 409)
         self.assertEqual(response.json()["detail"], "Bob saved a newer version.")
+
+
+class SelectionAPITest(APIFixture, TestCase):
+    """The files page's selection: moving and trashing several folders,
+    docs and files at once (decided 2026-11-28 by the user, verification
+    round 2)"""
+
+    def test_move(self):
+        path = f"projects/{self.project.pk}/files/move/"
+        ids = [self.secret_doc.pk, self.secret_file.pk]
+        # Into a folder clients see: asks first, like the switch
+        response = self.call(
+            self.ada, "post", path, {"ids": ids, "parent_id": self.public.pk}
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.json()["send"][0]["field"], "show_to_clients")
+        self.assertEqual(Item.objects.filter(parent=self.public).count(), 0)
+        response = self.call(
+            self.ada,
+            "post",
+            path,
+            {"ids": ids, "parent_id": self.public.pk, "show_to_clients": True},
+        )
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(sorted(i["id"] for i in response.json()), sorted(ids))
+        self.assertTrue(all(i["visible_to_clients"] for i in response.json()))
+        # Back to the top level
+        response = self.call(self.ada, "post", path, {"ids": ids, "parent_id": None})
+        self.assertEqual([i["parent_id"] for i in response.json()], [None, None])
+        # A folder into itself
+        response = self.call(
+            self.ada,
+            "post",
+            path,
+            {"ids": [self.private.pk], "parent_id": self.private.pk},
+        )
+        self.assertEqual(response.status_code, 400)
+
+    def test_trash(self):
+        path = f"projects/{self.project.pk}/files/trash/"
+        ids = [self.private.pk, self.shared_doc.pk]
+        response = self.call(self.ada, "post", path, {"ids": ids})
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual({i["status"] for i in response.json()}, {"trashed"})
+        self.assertEqual(Item.objects.filter(pk__in=ids, status="trashed").count(), 2)
+
+    def test_who_may(self):
+        """Those one may change, all or nothing; 404 for what one doesn't
+        see or isn't in the project"""
+        theirs = ops.create_upload(
+            project=self.project,
+            file=SimpleUploadedFile("cleo.txt", b"Plan"),
+            creator=self.cleo,
+            parent=self.public,
+        )
+        trash = f"projects/{self.project.pk}/files/trash/"
+        response = self.call(
+            self.cleo, "post", trash, {"ids": [theirs.pk, self.shared_file.pk]}
+        )
+        self.assertEqual(response.status_code, 403)
+        response = self.call(
+            self.cleo, "post", trash, {"ids": [theirs.pk, self.secret_file.pk]}
+        )
+        self.assertEqual(response.status_code, 404)
+        response = self.call(self.cleo, "post", trash, {"ids": [theirs.pk]})
+        self.assertEqual(response.status_code, 200)
+        other = project("Other", members=[self.ada])
+        response = self.call(
+            self.ada,
+            "post",
+            f"projects/{other.pk}/files/trash/",
+            {"ids": [self.shared_doc.pk]},
+        )
+        self.assertEqual(response.status_code, 404)
+        response = self.call(self.ada, "post", trash, {"ids": []})
+        self.assertEqual(response.status_code, 400)
+        response = self.call(self.ada, "post", trash, {"ids": [self.shared_message.pk]})
+        self.assertEqual(response.status_code, 404)

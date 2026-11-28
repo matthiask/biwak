@@ -15,6 +15,7 @@ from biwak_cli.core import (
     request,
     table,
     terminate,
+    when,
 )
 
 
@@ -130,8 +131,8 @@ def devices(ctx, as_json):
         t.add_row(
             str(device["id"]),
             device["name"],
-            device["created_at"][:16].replace("T", " "),
-            (device["last_success_at"] or "never")[:16].replace("T", " "),
+            when(device["created_at"]),
+            when(device["last_success_at"]) or "never",
         )
     console.print(t)
     return None
@@ -337,12 +338,30 @@ def away(until, note, back, person, as_json):
 @click.option("--mentions", is_flag=True, help="Only those mentioning you.")
 @click.option("--read", "read_item", type=int, metavar="ITEM", help="Mark ITEM read.")
 @click.option("--all", "read_all", is_flag=True, help="Mark everything read.")
+@click.option(
+    "--mark-unread",
+    "unread_item",
+    type=int,
+    metavar="ITEM",
+    help="Mark ITEM's entry unread again (never mailed).",
+)
 @click.option("--limit", default=50, show_default=True, help="At most this many.")
 @json_option
-def lantern(unread, mentions, read_item, read_all, limit, as_json):
-    """Your notifications by item, newest first, or mark them read"""
-    if read_item is not None and read_all:
-        terminate("An item or --all, not both.")
+def lantern(unread, mentions, read_item, read_all, unread_item, limit, as_json):
+    """Your notifications by item, newest first, or mark them read or
+    unread"""
+    if sum([read_item is not None, read_all, unread_item is not None]) > 1:
+        terminate("One of --read, --all and --mark-unread.")
+    if unread_item is not None:
+        data = request("POST", "lantern/unread/", json={"item_id": unread_item})
+        if as_json:
+            return echo_json(data)
+        click.echo(
+            f"Marked #{unread_item} unread."
+            if data["unread"]
+            else "Nothing read to mark unread."
+        )
+        return None
     if read_item is not None or read_all:
         data = request(
             "POST",
@@ -370,7 +389,7 @@ def lantern(unread, mentions, read_item, read_all, limit, as_json):
         item = event["item"] or {}
         more = f" (+{len(group) - 1})" if len(group) > 1 else ""
         t.add_row(
-            event["created_at"][:16].replace("T", " "),
+            when(event["created_at"]),
             ("new" if any(not e["read"] for e in group) else "")
             + (" @" if any(e["mentioned"] for e in group) else "")
             + (" bookmarked" if entry["bookmarked"] else ""),

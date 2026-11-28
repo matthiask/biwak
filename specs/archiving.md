@@ -13,7 +13,10 @@ collapsed (`todos.md`).
 page (its "Archive" lists them), Home, the feed across projects and the
 to-dos page; the palette lists them last, marked; search leaves them out
 unless "Include archived" (`search.md`). Archiving and bringing back are
-in the project's "More" menu (`projects-overview.md`).
+in the project's "More" menu (`projects-overview.md`). API: `PATCH
+projects/{id}/ {"archived": …}` (staff); CLI: `biwak projects
+archive|unarchive ID` (decided 2026-11-28 by the user, verification
+round 2: the CLI hadn't).
 
 ## Lists
 

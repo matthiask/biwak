@@ -1,6 +1,7 @@
 """Configuration, logging in, talking to the API and what the commands
 share"""
 
+import datetime as dt
 import json
 import os
 import secrets
@@ -16,6 +17,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from importlib.metadata import version
 from pathlib import Path
 from urllib.parse import parse_qs, urlencode, urljoin, urlsplit
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import click
 import requests
@@ -175,10 +177,28 @@ def _send(method, url, path, token, **kwargs):
         terminate(str(exc))
 
 
-def request(method, path, **kwargs):
+def add(option, to="move"):
+    """How to go ahead anyway, for ``request(options=)``"""
+    return f"Add {option} to {to} anyway."
+
+
+def leave_out(option):
+    """What not to send, for ``request(options=)``"""
+    return f"Leave out {option}."
+
+
+# A project without clients refuses what's visible to clients
+VISIBLE = {"visible_to_clients": leave_out("--visible")}
+CLIENTS = {"visible_to_clients": leave_out("--clients")}
+
+
+def request(method, path, *, options=None, **kwargs):
     """The API's JSON (``None`` for an answer without content), or terminate
     with its error. An expired token is replaced through the browser with
-    the same access, in a terminal."""
+    the same access, in a terminal. ``options`` maps the fields an error
+    asks to send (its ``send``) to the command's own instruction (``add()``,
+    ``leave_out()``), said instead of the API's (decided 2026-11-28 by the
+    user, verification round 2)."""
     url, token = current()
     response = _send(method, url, path, token, **kwargs)
     access = read_config().get("access")
@@ -193,6 +213,7 @@ def request(method, path, **kwargs):
         response.headers.get("x-biwak-cli-latest"),
         response.headers.get("x-biwak-cli-upgrade"),
     )
+    _remember_zone(response.headers.get("x-biwak-time-zone"))
     if response.status_code == 401:
         terminate("Not authorized (anymore). Run `biwak login` again.")
     if response.status_code == 422:
@@ -205,15 +226,47 @@ def request(method, path, **kwargs):
         )
     if not response.ok:
         try:
-            detail = response.json().get("detail")
+            error = response.json()
         except ValueError:
-            detail = None
+            error = {}
+        detail = error.get("detail") if isinstance(error, dict) else None
+        send = error.get("send") if isinstance(error, dict) else None
+        if send and options and all(s["field"] in options for s in send):
+            detail = " ".join(f"{s['reason']} {options[s['field']]}" for s in send)
         terminate(
             f"{response.status_code}: {detail or ' '.join(response.text.split())[:200]}"
         )
     if response.status_code == 204:
         return None
     return response.json()
+
+
+# The installation's time zone, as the last answer named it
+_zone = None
+
+
+def _remember_zone(name):
+    global _zone  # noqa: PLW0603
+    if name and (_zone is None or _zone.key != name):
+        try:
+            _zone = ZoneInfo(name)
+        except ZoneInfoNotFoundError, ValueError:
+            _zone = None
+
+
+def when(value, *, date=False):
+    """An API timestamp (ISO 8601 with its offset, UTC) as "YYYY-MM-DD
+    HH:MM" (or the date alone) in the installation's time zone, which the
+    API names (``X-Biwak-Time-Zone``): the pages show times there, and so
+    do the CLI's times of day (check-ins, working hours) and dates. The
+    machine's zone where the server didn't say or the zone is unknown
+    here. Decided 2026-11-28 by the user, verification round 2 (the CLI
+    cut the UTC timestamps)."""
+    if not value:
+        return ""
+    moment = dt.datetime.fromisoformat(value)
+    moment = moment.astimezone(_zone) if _zone else moment.astimezone()
+    return moment.strftime("%Y-%m-%d" if date else "%Y-%m-%d %H:%M")
 
 
 # The API's largest page (biwak/api_conventions.py)

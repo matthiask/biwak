@@ -3,6 +3,7 @@
 import click
 
 from biwak_cli.core import (
+    VISIBLE,
     also_option,
     attach_option,
     cli,
@@ -19,6 +20,7 @@ from biwak_cli.core import (
     table,
     terminate,
     visible_option,
+    when,
     with_attachments,
 )
 
@@ -59,12 +61,14 @@ def messages(ctx, project, limit, order, as_json):
     if ctx.invoked_subcommand is not None:
         return None
     need(project, "--project")
-    params = {"page_size": limit} | ({"order": order} if order else {})
-    data = request("GET", f"projects/{project}/messages/", params=params)
+    params = {"order": order} if order else {}
+    # Page by page up to --limit (decided 2026-11-28 by the user,
+    # verification round 2: one page, --json printed the page object)
+    data = paginate(f"projects/{project}/messages/", params, limit=limit)
     if as_json:
         return echo_json(data)
     t = table("ID", "", "Category", "Message", "By", "Date", "Comments", "")
-    for message in data["results"]:
+    for message in data:
         category = message["category"]
         t.add_row(
             str(message["id"]),
@@ -72,7 +76,7 @@ def messages(ctx, project, limit, order, as_json):
             f"{category['emoji']} {category['name']}".strip() if category else "",
             link(message["title"], message.get("url")),
             message["creator"]["short_name"],
-            message["created_at"][:10],
+            when(message["created_at"], date=True),
             str(message["comment_count"]),
             clients(message),
         )
@@ -91,7 +95,7 @@ def show_message(data):
             f"{category['emoji']} {category['name']}".strip() if category else "",
         ),
         ("By", data["creator"]["name"]),
-        ("Date", data["created_at"][:16].replace("T", " ")),
+        ("Date", when(data["created_at"])),
         ("URL", data["url"]),
     ]:
         if value:
@@ -113,7 +117,7 @@ def message_show(message_id, comments, as_json):
         return echo_json(data)
     show_message(data)
     for comment in data.get("comments", []):
-        click.echo(f"\n{comment['author']['name']}, {comment['created_at'][:16]}:")
+        click.echo(f"\n{comment['author']['name']}, {when(comment['created_at'])}:")
         click.echo(comment["content"])
     return None
 
@@ -143,6 +147,7 @@ def message_post(project, title, text, category, also, visible, attach, as_json)
             "visible_to_clients": visible,
             "also": people_ids(also),
         },
+        options=VISIBLE,
     )
     if as_json:
         return echo_json(data)

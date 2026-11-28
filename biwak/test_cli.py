@@ -18,7 +18,7 @@ from rich.color import ColorSystem
 
 from biwak import api_conventions, cli_version
 from biwak.accounts.models import APIToken
-from biwak.activity.models import LevelOverride
+from biwak.activity.models import Action, Event, LevelOverride
 from biwak.activity.operations import subscribe
 from biwak.files.models import Attachment
 from biwak.items import operations as ops
@@ -108,9 +108,12 @@ class CLITest(TestCase):
             )
         return Response(response)
 
-    def biwak(self, *args, access="write", input=None, terminal=False):
-        """``terminal``: as in a terminal with colors and links"""
-        _token, token = APIToken.create_for(user=self.ada, title="T", access=access)
+    def biwak(self, *args, access="write", input=None, terminal=False, user=None):
+        """``terminal``: as in a terminal with colors and links; as ``user``
+        (Ada without)"""
+        _token, token = APIToken.create_for(
+            user=user or self.ada, title="T", access=access
+        )
         biwak_cli.core.write_config({"url": "http://testserver", "token": token})
         system = ColorSystem.TRUECOLOR if terminal else None
         with patch.object(biwak_cli.core.console, "_color_system", system):
@@ -781,6 +784,172 @@ class CLIEventsWithoutActorTest(CLITest):
         result = self.biwak("lantern")
         self.assertEqual(result.exit_code, 0, result.output)
         self.assertRegex(result.output, r"Biwak +marked obsolete")
+
+    def test_todos_show(self):
+        """A completion by nobody (the importer; decided 2026-11-28 by the
+        user, verification round 2: it said "somebody")"""
+        todo = ops.create_todo(todolist=self.list, title="Done", creator=self.cleo)
+        ops.complete(todo, actor=self.cleo)
+        Event.objects.filter(item=todo, action=Action.COMPLETED).update(actor=None)
+        result = self.biwak("todos", "show", todo.pk)
+        self.assertEqual(result.exit_code, 0, result.output)
+        self.assertIn("Completed by Biwak,", result.output)
+
+
+class CLIRefusalsNameOptionsTest(CLITest):
+    """Where the API says what to send, the CLI names its own options
+    (decided 2026-11-28 by the user, verification round 2)"""
+
+    def setUp(self):
+        super().setUp()
+        self.cleo = person("Cleo", client=True)
+        Membership.objects.create(project=self.project, user=self.cleo)
+        self.internal = ops.create_list(
+            project=self.project, title="Internal", creator=self.ada
+        )
+        self.todo = ops.create_todo(
+            todolist=self.internal, title="Secret", creator=self.ada
+        )
+        self.lonely = project("Lonely", members=[self.ada])
+
+    def refused(self, *args):
+        result = self.biwak(*args)
+        self.assertEqual(result.exit_code, 1, result.output)
+        self.assertNotIn("Send", result.output)
+        self.assertNotIn("“", result.output)
+        return result.output
+
+    def test_moves(self):
+        shown = "Makes 1 to-do and 0 comments visible to 1 client."
+        output = self.refused("todos", "move", self.todo.pk, "--list", self.list.pk)
+        self.assertEqual(
+            output, f"400: {shown} Add --show-to-clients to move anyway.\n"
+        )
+        elsewhere = ops.create_list(
+            project=self.lonely, title="Elsewhere", creator=self.ada, visible=True
+        )
+        visible = ops.create_todo(todolist=self.list, title="Open", creator=self.ada)
+        ops.assign(visible, [self.cleo], actor=self.ada)
+        output = self.refused("todos", "move", visible.pk, "--list", elsewhere.pk)
+        self.assertIn("Add --confirm to move anyway.", output)
+        folder = ops.create_folder(
+            project=self.project, title="Specs", creator=self.ada, visible=True
+        )
+        doc = ops.create_doc(project=self.project, title="Notes", creator=self.ada)
+        output = self.refused("folders", "move", doc.pk, folder.pk)
+        self.assertIn("Add --show-to-clients to move anyway.", output)
+        output = self.refused("items", "move", self.list.pk, "--to", self.lonely.pk)
+        self.assertIn("Add --confirm to move anyway.", output)
+
+    def test_visible_in_a_project_without_clients(self):
+        reason = "This project has no clients: what's created in it is internal."
+        pk = self.lonely.pk
+        for args, option in [
+            (("messages", "create", pk, "News", "Hi", "--visible"), "--visible"),
+            (("folders", "create", pk, "Specs", "--visible"), "--visible"),
+            (("docs", "create", pk, "Notes", "Hi", "--visible"), "--visible"),
+            (("links", "create", pk, "https://example.org", "--clients"), "--clients"),
+            (
+                ("checkins", "create", pk, "How?", "--schedule", "weekly",
+                 "--time", "09:00", "--clients"),
+                "--clients",
+            ),
+            (("lists", "copy", self.list.pk, "--to", pk, "--visible"), "--visible"),
+            (("files", "upload", pk, __file__, "--visible"), "--visible"),
+        ]:  # fmt: skip
+            with self.subTest(args=args[:2]):
+                output = self.refused(*args)
+                # Messages and docs say first that clients will see them
+                self.assertTrue(
+                    output.endswith(f"400: {reason} Leave out {option}.\n"), output
+                )
+
+
+class CLITimesTest(CLITest):
+    """The API's timestamps in the installation's time zone, which the API
+    names in a header; the machine's without it (decided 2026-11-28 by the
+    user, verification round 2: the CLI cut UTC timestamps)"""
+
+    def test_in_the_installations_zone(self):
+        self.biwak("me")
+        self.assertEqual(
+            biwak_cli.core.when("2026-07-01T07:05:09.123Z"), "2026-07-01 09:05"
+        )
+        self.assertEqual(
+            biwak_cli.core.when("2026-12-31T23:30:00Z"), "2027-01-01 00:30"
+        )
+        self.assertEqual(
+            biwak_cli.core.when("2026-12-31T23:30:00Z", date=True), "2027-01-01"
+        )
+        self.assertEqual(biwak_cli.core.when(None), "")
+
+    def test_the_feed(self):
+        ops.create_todo(todolist=self.list, title="Late", creator=self.ada)
+        Event.objects.update(
+            created_at=dt.datetime(2026, 11, 27, 23, 30, tzinfo=dt.UTC)
+        )
+        output = self.biwak("feed", "--project", self.project.pk).output
+        self.assertIn("2026-11-28 00:30", output)
+
+    def test_without_the_header_the_machines(self):
+        with (
+            patch.object(biwak_cli.core, "_zone", None),
+            patch.dict("os.environ", {"TZ": "America/New_York"}),
+        ):
+            import time
+
+            time.tzset()
+            self.addCleanup(time.tzset)
+            self.assertEqual(
+                biwak_cli.core.when("2026-07-01T07:05:00Z"), "2026-07-01 03:05"
+            )
+
+
+class CLIChecklistsTest(CLITest):
+    """Ticking a box in place (decided 2026-11-28 by the user,
+    verification round 2)"""
+
+    def setUp(self):
+        super().setUp()
+        self.todo = ops.create_todo(
+            todolist=self.list,
+            title="Pack",
+            creator=self.ada,
+            notes="- [ ] tent\n- [x] stove",
+        )
+
+    def test_list_and_tick(self):
+        output = self.biwak("checklists", "--item", self.todo.pk).output
+        self.assertIn("0 [ ] tent", output)
+        self.assertIn("1 [x] stove", output)
+        self.assertIn("Version: ", output)
+        result = self.biwak("checklists", "tick", self.todo.pk, 0)
+        self.assertEqual(result.exit_code, 0, result.output)
+        self.assertIn("Ticked 0 of #", result.output)
+        self.todo.todo.refresh_from_db()
+        self.assertEqual(self.todo.todo.notes, "- [x] tent\n- [x] stove")
+        data = json.loads(
+            self.biwak(
+                "checklists", "tick", self.todo.pk, 1, "--uncheck", "--json"
+            ).stdout
+        )
+        self.assertEqual(data["checklist_done"], 1)
+        # A version from before: the text changed since
+        result = self.biwak(
+            "checklists", "tick", self.todo.pk, 0, "--version", "0123456789abcdef"
+        )
+        self.assertEqual(result.exit_code, 1)
+        self.assertIn("409: Changed by you", result.output)
+
+    def test_a_comments_boxes(self):
+        comment = ops.add_comment(self.todo, author=self.ada, content="- [ ] call")
+        args = ("--comment", comment.pk)
+        self.assertIn(
+            "0 [ ] call", self.biwak("checklists", "--item", self.todo.pk, *args).output
+        )
+        self.biwak("checklists", "tick", self.todo.pk, 0, *args)
+        comment.refresh_from_db()
+        self.assertEqual(comment.content, "- [x] call")
 
 
 class CLIImageTest(CLITest):

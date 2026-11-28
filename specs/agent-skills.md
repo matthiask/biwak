@@ -24,7 +24,11 @@ Confirmed 2026-11-23:
   stays out even if I created it.
 - **Marking read** is `biwak lantern --read ITEM` and `--all` (the CLI
   has no `lantern read` subcommand); listing with `--unread` marks
-  nothing read.
+  nothing read. `--mark-unread ITEM` undoes it (2026-11-28).
+
+- **From mail** reads the project's newest messages with `biwak
+  messages --project P --order newest --limit 50 --json`, a list since
+  2026-11-28 (decided by the user, verification round 2).
 
 **Depends on:** the CLI (`api-cli.md`, `cli-style.md`); handover's bulk
 commands (`handover.md`); the lantern (`lantern.md`).

@@ -34,6 +34,19 @@ API first: everything the web interface does is possible through the API
   "unarchived" event on a project never archived). The CLI repeating a
   request after logging in again sends its files from their start (they
   were uploaded empty).
+  Empty uploads are a 400, as the pages' forms refuse them (decided
+  2026-11-28 by the user, verification round 2).
+  A refusal without a text of its own (an operation's bare
+  `PermissionDenied`) says "You may not do this." (decided 2026-11-28 by
+  the user, verification round 2: it answered `{"detail": ""}`).
+  A refusal saying what to send to go ahead (`confirm`,
+  `show_to_clients` of the moves, `visible_to_clients` in a project
+  without clients) also answers `send`, a list of `field`, `value` and
+  `reason` (`Refused` and `ask()` in `biwak/api_conventions.py`), so
+  that the CLI names its own options instead of the fields ("Add
+  --confirm to move anyway.", "Leave out --clients."; `request(options=)`
+  in `cli/biwak_cli/core.py`; decided 2026-11-28 by the user,
+  verification round 2).
 - Projects and members as on the web (`create_project()`,
   `joinable_projects()` in `biwak/projects/operations.py`): staff create
   projects (the creator becomes a member, no event); admins list
@@ -55,7 +68,8 @@ API first: everything the web interface does is possible through the API
   stale to-do obsolete, the importer) are named "Biwak" in the CLI, as
   on the pages; the skills say so (fixed 2026-11-28, CLI 0.76.0; older
   CLIs crash on them in `feed` and `lantern`, `MINIMUM` stays: updating
-  helps them as much).
+  helps them as much). `todos show` too for a completion by nobody (it
+  said "somebody"; decided 2026-11-28 by the user, verification round 2).
 - No webhooks (decided 2026-11-22: no use case now); specified before
   building when one comes up.
 
@@ -71,10 +85,22 @@ A Python package in `cli/` (`biwak_cli`), the command is `biwak`:
   marking what clients can see.
 - Lists with cursor pagination are read page by page (`paginate()` in
   `cli/biwak_cli/core.py`): complete, or up to `--limit` where a command
-  has one.
+  has one; `--json` prints the list. `biwak messages --project` too
+  (decided 2026-11-28 by the user, verification round 2: it read one
+  page and printed the page object; the from-mail skill reads it so).
 - The server checks the CLI's version (`biwak/cli_version.py`, header
   `X-Biwak-CLI`) and refuses CLIs older than `MINIMUM`; bump
   `cli/pyproject.toml` with new commands.
+- Times are shown in the installation's time zone (`TIME_ZONE`), which
+  the server names in `X-Biwak-Time-Zone` on its answers to the CLI;
+  `when()` in `cli/biwak_cli/core.py` converts the API's UTC timestamps
+  (the machine's zone where a server doesn't say). Decided 2026-11-28 by
+  the user, verification round 2: the CLI cut the UTC timestamps
+  (`[:16]`), so a check-in's "Next" was UTC beside its local time of
+  day. The installation's, not the machine's: the pages, the check-ins'
+  times of day, the working hours and the feed's days are all in it,
+  and a CLI on a server or abroad shows the same times as the pages.
+  `--json` keeps the API's timestamps.
 
 ### The rules
 
@@ -85,6 +111,7 @@ decided 2026-11-22 (`cli-style.md`):
   `biwak messages`, `biwak docs`, `biwak files`, `biwak folders`,
   `biwak checkins`, `biwak links`, `biwak members`, `biwak projects`,
   `biwak people`, `biwak teams`, `biwak bookmarks`, `biwak invitations`,
+  `biwak checklists` (an item's boxes, `editor.md`),
   `biwak public-links`, `biwak forwarded`, `biwak orgs`, `biwak devices`
   (push notifications', `web-push.md`).
 - **The group alone lists** (`invoke_without_command`, as `gov
@@ -97,10 +124,10 @@ decided 2026-11-22 (`cli-style.md`):
   `create` (not `add`, `new` or `post`), `update` (not `edit`), `delete`,
   and the group's own (`todos complete|reopen|assign|comment|move`,
   `lists copy|archive|unarchive|add-from-text`, `messages pin`, `files
-  upload|replace|download`, `folders move|order`, `docs read-only`,
+  upload|replace|download|move|trash`, `folders move|order`, `docs read-only|tell`,
   `checkins answer|due|pause|resume|mail`, `members add|invite|remove`,
-  `projects join`, `orgs merge|move`, `people
-  activate|deactivate|reset-sign-in`, `invitations resend|withdraw`,
+  `projects join|archive|unarchive`, `orgs merge|move`, `people
+  activate|deactivate|reset-sign-in|rename`, `invitations resend|withdraw`,
   `forwarded file`, `devices test|delete`).
 - **Actions on any item** go to the group of what they make:
   `subscriptions add|remove ITEM`, `public-links create|delete ITEM`,

@@ -12,6 +12,7 @@ from biwak_cli.core import (
     link,
     paginate,
     table,
+    when,
 )
 
 
@@ -46,7 +47,7 @@ def feed(project, person, kind, action, since, limit, as_json):
     for event in events:
         item = event["item"] or {}
         t.add_row(
-            event["created_at"][:16].replace("T", " "),
+            when(event["created_at"]),
             actor(event),
             event["action"].replace("_", " "),
             link(

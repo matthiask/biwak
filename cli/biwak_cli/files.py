@@ -6,6 +6,8 @@ import click
 
 from biwak_cli.core import (
     PALETTE,
+    VISIBLE,
+    add,
     also_option,
     attach_option,
     cli,
@@ -23,6 +25,7 @@ from biwak_cli.core import (
     table,
     terminate,
     visible_option,
+    when,
     with_attachments,
 )
 
@@ -82,7 +85,7 @@ def folder_new(project, title, parent, visible, color, as_json):
     body = {"title": title, "parent_id": parent, "visible_to_clients": visible}
     if color not in (None, "none"):
         body["color"] = color
-    data = request("POST", f"projects/{project}/folders/", json=body)
+    data = request("POST", f"projects/{project}/folders/", json=body, options=VISIBLE)
     if as_json:
         return echo_json(data)
     click.echo(f"Created #{data['id']}: {data['url']}")
@@ -107,6 +110,7 @@ def folder_move(item, folder, show_to_clients, as_json):
         "POST",
         f"items/{item}/move/",
         json={"parent_id": folder, "show_to_clients": show_to_clients},
+        options={"show_to_clients": add("--show-to-clients")},
     )
     if as_json:
         return echo_json(data)
@@ -136,6 +140,7 @@ def items_move(item, project, confirm, as_json):
         "POST",
         f"items/{item}/move/",
         json={"project_id": project, "confirm": confirm},
+        options={"confirm": add("--confirm")},
     )
     if as_json:
         return echo_json(data)
@@ -217,6 +222,7 @@ def file_upload(project, path, parent, description, also, visible, as_json):
                 "also": ",".join(map(str, people_ids(also))),
                 **({"parent_id": parent} if parent else {}),
             },
+            options=VISIBLE,
         )
     if as_json:
         return echo_json(data)
@@ -239,6 +245,54 @@ def file_replace(file_id, path, as_json):
     if as_json:
         return echo_json(data)
     click.echo(f"Replaced #{file_id}: {len(data['versions'])} versions.")
+    return None
+
+
+@files.command("move")
+@click.argument("item_ids", metavar="ITEM...", type=int, nargs=-1, required=True)
+@click.option("--project", type=int, required=True, help="The items' project.")
+@click.option("--folder", type=int, help="Into this folder (default: the top).")
+@click.option(
+    "--show-to-clients",
+    is_flag=True,
+    help="Into a folder clients see: move internal ones although clients"
+    " will see them, what's in them and the comments.",
+)
+@json_option
+def files_move(item_ids, project, folder, show_to_clients, as_json):
+    """Move several folders, docs and files of PROJECT into a folder or to
+    the top, as the files page's selection: all or nothing"""
+    data = request(
+        "POST",
+        f"projects/{project}/files/move/",
+        json={
+            "ids": list(item_ids),
+            "parent_id": folder,
+            "show_to_clients": show_to_clients,
+        },
+        options={"show_to_clients": add("--show-to-clients")},
+    )
+    if as_json:
+        return echo_json(data)
+    for item in data:
+        marker = " [clients]" if item["visible_to_clients"] else ""
+        click.echo(f"Moved #{item['id']} {item['title']}.{marker}")
+    return None
+
+
+@files.command("trash")
+@click.argument("item_ids", metavar="ITEM...", type=int, nargs=-1, required=True)
+@click.option("--project", type=int, required=True, help="The items' project.")
+@json_option
+def files_trash(item_ids, project, as_json):
+    """Move several folders, docs and files of PROJECT to the trash (what's
+    in a folder follows it): all or nothing"""
+    data = request(
+        "POST", f"projects/{project}/files/trash/", json={"ids": list(item_ids)}
+    )
+    if as_json:
+        return echo_json(data)
+    click.echo(f"Moved {len(data)} to the trash.")
     return None
 
 
@@ -299,11 +353,16 @@ def doc_show(doc_id, comments, version, as_json):
     echo_linked(f"#{data['id']} ", link(data["title"], data.get("url")), marker)
     if data["read_only"]:
         click.echo("Read-only.")
+    if data.get("ask_to_tell"):
+        click.echo(
+            "Nobody has heard of it yet: `biwak docs tell` tells those who"
+            " want to hear, and others."
+        )
     click.echo(f"URL: {data['url']}")
     if data["content"]:
         click.echo(f"\n{data['content']}")
     for comment in data.get("comments", []):
-        click.echo(f"\n{comment['author']['name']}, {comment['created_at'][:16]}:")
+        click.echo(f"\n{comment['author']['name']}, {when(comment['created_at'])}:")
         click.echo(comment["content"])
     return None
 
@@ -335,6 +394,7 @@ def doc_new(project, title, text, parent, also, visible, attach, as_json):
             "visible_to_clients": visible,
             "also": people_ids(also),
         },
+        options=VISIBLE,
     )
     if as_json:
         return echo_json(data)
@@ -375,6 +435,26 @@ def doc_edit(doc_id, new_version, as_json):
     if as_json:
         return echo_json(data)
     click.echo(f"Saved #{doc_id}.")
+    return None
+
+
+@docs.command("tell")
+@click.argument("doc_id", metavar="DOC", type=int)
+@also_option
+@click.option("--note", default="", help="One line sent with it.")
+@json_option
+def doc_tell(doc_id, also, note, as_json):
+    """Answer "Tell people about it?" of DOC, which you began as a draft:
+    asked once, those who want to hear are told, and --also (without it:
+    nobody else)"""
+    data = request(
+        "POST",
+        f"docs/{doc_id}/tell/",
+        json={"also": people_ids(also), "note": note},
+    )
+    if as_json:
+        return echo_json(data)
+    click.echo(f"Told about #{doc_id}.")
     return None
 
 

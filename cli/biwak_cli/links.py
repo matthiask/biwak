@@ -3,6 +3,7 @@
 import click
 
 from biwak_cli.core import (
+    CLIENTS,
     cli,
     clients,
     console,
@@ -13,6 +14,7 @@ from biwak_cli.core import (
     need,
     request,
     table,
+    when,
 )
 
 
@@ -28,7 +30,7 @@ def show_public_link(link):
         f" {marker}" if marker else "",
     )
     click.echo(link["url"])
-    click.echo(f"Expires {link['expires_at'][:16].replace('T', ' ')}")
+    click.echo(f"Expires {when(link['expires_at'])}")
 
 
 @cli.group("public-links", invoke_without_command=True)
@@ -50,7 +52,7 @@ def public_links(ctx, as_json):
             item["kind"],
             linked(item["title"], item.get("url")),
             str(item["project_id"]),
-            link["expires_at"][:16].replace("T", " "),
+            when(link["expires_at"]),
             link["created_by"]["short_name"],
             link["url"],
             clients(item),
@@ -182,7 +184,7 @@ def links(ctx, project, as_json):
 def link_add(project, url, title, clients, as_json):
     """Add URL to PROJECT"""
     body = {"url": url, "title": title, "visible_to_clients": clients}
-    data = request("POST", f"projects/{project}/links/", json=body)
+    data = request("POST", f"projects/{project}/links/", json=body, options=CLIENTS)
     if as_json:
         return echo_json(data)
     click.echo(f"Added link #{data['id']} ({data['kind']}).")

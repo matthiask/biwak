@@ -43,6 +43,10 @@ class CheckinCLITest(test_cli.CLITest):
             self.biwak("checkins", "--project", self.project.pk, "--json").stdout
         )
         self.assertEqual(data[0]["id"], self.item.pk)
+        self.assertEqual(data[0]["next_at"], "2027-03-29T07:00:00Z")
+        # "Next" in the installation's time zone, beside the time of day
+        # (decided 2026-11-28 by the user, verification round 2: UTC)
+        self.assertRegex(output, r"every Monday, 09:00 +2027-03-29 09:00")
         ops.pause(self.item, actor=self.ada)
         self.assertIn(
             "paused", self.biwak("checkins", "--project", self.project.pk).output
@@ -158,7 +162,10 @@ class CheckinCLITest(test_cli.CLITest):
 
         self.assertIn("Paused", self.biwak("checkins", "pause", self.item.pk).output)
         self.assertTrue(Question.objects.get(item=self.item).is_paused)
-        self.assertIn("Resumed", self.biwak("checkins", "resume", self.item.pk).output)
+        self.assertRegex(
+            self.biwak("checkins", "resume", self.item.pk).output,
+            r"Resumed #\d+, next: \d{4}-\d\d-\d\d 09:00\.",
+        )
         self.assertFalse(Question.objects.get(item=self.item).is_paused)
 
         self.assertIn("summary", self.biwak("checkins", "mail", self.item.pk).output)
@@ -167,6 +174,33 @@ class CheckinCLITest(test_cli.CLITest):
         self.assertEqual(
             self.biwak("checkins", "mail", self.item.pk, "sometimes").exit_code, 2
         )
+
+    def test_update(self):
+        """The API had ``PATCH checkins/{id}/`` (decided 2026-11-28 by the
+        user, verification round 2)"""
+        result = self.biwak(
+            "checkins", "update", self.item.pk, "--title", "How is it going?",
+            "--schedule", "weekdays", "--time", "08:15", "--people", self.bob.pk,
+        )  # fmt: skip
+        self.assertEqual(result.exit_code, 0, result.output)
+        self.assertIn(f"#{self.item.pk} How is it going?", result.output)
+        question = Question.objects.get(item=self.item)
+        self.assertEqual(question.rule, "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR")
+        self.assertEqual(question.time_of_day, dt.time(8, 15))
+        self.assertEqual(list(question.people.all()), [self.bob])
+        data = json.loads(
+            self.biwak("checkins", "update", self.item.pk, "--nobody", "--json").stdout
+        )
+        self.assertEqual(data["people"], [])
+        self.assertFalse(Question.objects.get(item=self.item).people.exists())
+        for args in [(), ("--nobody", "--people", self.bob.pk)]:
+            with self.subTest(args=args):
+                result = self.biwak("checkins", "update", self.item.pk, *args)
+                self.assertNotEqual(result.exit_code, 0)
+        result = self.biwak(
+            "checkins", "update", self.item.pk, "--title", "x", access="read"
+        )
+        self.assertEqual(result.exit_code, 1)
 
     def test_resume_all_of_a_project(self):
         ops.pause(self.item, actor=self.ada)

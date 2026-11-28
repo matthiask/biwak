@@ -14,6 +14,7 @@ from biwak_cli.core import (
     request,
     table,
     terminate,
+    when,
     with_away,
 )
 
@@ -102,7 +103,7 @@ def projects(
             str(p["id"]),
             link(p["name"], p.get("url")),
             p["color_name"],
-            (p["last_activity_at"] or "")[:16].replace("T", " "),
+            when(p["last_activity_at"]),
             "" if p["is_all_access"] else "limited",
         )
     console.print(t)
@@ -134,7 +135,7 @@ def all_projects(as_json, filters):
             ", ".join(p["client_organizations"]),
             str(p["open_todos"]),
             str(p["inactive_todos"]),
-            (p["last_activity_at"] or "")[:16].replace("T", " "),
+            when(p["last_activity_at"]),
         )
     console.print(t)
     return None
@@ -231,6 +232,30 @@ def project_edit(project_id, name, description, limited, color, as_json):
         f"#{data['id']} {data['name']}"
         f"{', ' + data['color_name'] if data['color'] else ''}."
     )
+    return None
+
+
+@projects.command("archive")
+@click.argument("project_id", metavar="ID", type=int)
+@json_option
+def project_archive(project_id, as_json):
+    """Archive the project ID (staff): readable, but out of the way"""
+    data = request("PATCH", f"projects/{project_id}/", json={"archived": True})
+    if as_json:
+        return echo_json(data)
+    click.echo(f"Archived #{data['id']} {data['name']}.")
+    return None
+
+
+@projects.command("unarchive")
+@click.argument("project_id", metavar="ID", type=int)
+@json_option
+def project_unarchive(project_id, as_json):
+    """Bring the project ID back from the archive (staff)"""
+    data = request("PATCH", f"projects/{project_id}/", json={"archived": False})
+    if as_json:
+        return echo_json(data)
+    click.echo(f"Brought #{data['id']} {data['name']} back from the archive.")
     return None
 
 

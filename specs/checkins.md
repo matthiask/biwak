@@ -16,7 +16,9 @@ and answering, `mails.py`).
   no time zone of their own: no field, form field, API field or CLI
   `--zone`. Asking, occurrences and summaries are in the installation's
   time zone; `schedule.py` takes a zone, called with
-  `schedule.time_zone()`.
+  `schedule.time_zone()`. The CLI shows "Next" in it too
+  (`biwak checkins`, `checkins resume`; it was UTC, decided 2026-11-28
+  by the user, verification round 2, `api-cli.md`).
 - **No reminders** for missed check-ins (2026-11-20): the question mail
   is the only one asking; who hasn't answered shows on the question's
   page and in "due".
@@ -163,4 +165,7 @@ Traps the tests cover (`schedule.py`):
   questions ("due") on the project page and Home.
 - API: questions, occurrences with answers (cursor-paginated), answering,
   the mail mode, `GET /api/v1/me/checkins/due/`. CLI: `biwak checkins
-  --project PROJECT`, `biwak checkins show|answer|due|create|pause|resume|mail`.
+  --project PROJECT`, `biwak checkins show|answer|due|create|update|pause|resume|mail`
+  (`update`: the fields given, `--people` replaces those asked,
+  `--nobody` asks nobody; decided 2026-11-28 by the user, verification
+  round 2: the API had it, the CLI hadn't).

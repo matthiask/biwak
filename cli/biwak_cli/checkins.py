@@ -3,6 +3,7 @@
 import click
 
 from biwak_cli.core import (
+    CLIENTS,
     attach_option,
     cli,
     clients,
@@ -16,6 +17,8 @@ from biwak_cli.core import (
     paginate,
     request,
     table,
+    terminate,
+    when,
     with_attachments,
 )
 
@@ -40,9 +43,7 @@ def checkins(ctx, project, as_json):
             str(question["id"]),
             link(question["title"], question.get("url")),
             asked,
-            "paused"
-            if question["paused"]
-            else (question["next_at"] or "")[:16].replace("T", " "),
+            "paused" if question["paused"] else when(question["next_at"]),
             clients(question),
         )
     console.print(t)
@@ -198,10 +199,58 @@ def checkin_add(
     }
     if starts_on:
         body["starts_on"] = starts_on
-    data = request("POST", f"projects/{project}/checkins/", json=body)
+    data = request("POST", f"projects/{project}/checkins/", json=body, options=CLIENTS)
     if as_json:
         return echo_json(data)
     click.echo(f"Added #{data['id']} {data['title']}.")
+    return None
+
+
+@checkins.command("update")
+@click.argument("question_id", metavar="QUESTION", type=int)
+@click.option("--title")
+@click.option(
+    "--schedule",
+    metavar="RULE",
+    help="As for create; a new schedule counts from now (or --from).",
+)
+@click.option("--time", "time_of_day", help="HH:MM, in the installation's time zone.")
+@click.option("--from", "starts_on", help="YYYY-MM-DD, the first date.")
+@click.option(
+    "--people",
+    multiple=True,
+    type=int,
+    help="A person's ID, repeatable: the new people asked, replacing them.",
+)
+@click.option("--nobody", is_flag=True, help="Ask nobody.")
+@json_option
+def checkin_update(
+    question_id, title, schedule, time_of_day, starts_on, people, nobody, as_json
+):
+    """Change the question QUESTION (staff): what's given changes"""
+    if nobody and people:
+        raise click.UsageError("--people and --nobody don't go together.")
+    body = {
+        field: value
+        for field, value in [
+            ("title", title),
+            ("schedule", schedule),
+            ("time_of_day", time_of_day),
+            ("starts_on", starts_on),
+        ]
+        if value is not None
+    }
+    if people or nobody:
+        body["people"] = list(people)
+    if not body:
+        terminate("Nothing to change.")
+    data = request("PATCH", f"checkins/{question_id}/", json=body)
+    if as_json:
+        return echo_json(data)
+    click.echo(f"#{data['id']} {data['title']}")
+    click.echo(f"Asked: {data['schedule_description']}, {data['time_of_day'][:5]}")
+    click.echo(f"People asked: {people_asked(data['people']) or 'nobody'}")
+    click.echo(f"Next: {when(data['next_at']) or 'paused'}")
     return None
 
 
@@ -240,7 +289,7 @@ def checkin_resume(question_id, project_id, as_json):
     data = request("PATCH", f"checkins/{question_id}/", json={"paused": False})
     if as_json:
         return echo_json(data)
-    click.echo(f"Resumed #{question_id}, next: {(data['next_at'] or '')[:16]}.")
+    click.echo(f"Resumed #{question_id}, next: {when(data['next_at'])}.")
     return None
 
 

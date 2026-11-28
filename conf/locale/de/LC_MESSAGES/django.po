@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Biwak\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-28 14:22+0100\n"
+"POT-Creation-Date: 2026-11-28 14:27+0100\n"
 "PO-Revision-Date: 2026-11-22 14:00+0100\n"
 "Last-Translator: Biwak\n"
 "Language-Team: German\n"
@@ -2069,10 +2069,18 @@ msgstr "Benachrichtigungen für diese Liste"
 msgid "Your own level for this list instead of the one of the project. On “Everything” you watch it: you're subscribed to it and to every new to-do in it, and hear when to-dos move between its groups. To-dos you're subscribed to tell you everything. The activity feed always shows everything."
 msgstr "Deine eigene Stufe für diese Liste statt der des Projekts. Bei „Alles“ beobachtest du sie: Du abonnierst sie und jedes neue To-do darin und erfährst, wenn To-dos zwischen ihren Gruppen verschoben werden. Bei To-dos, die du abonniert hast, erfährst du alles. Die Aktivität zeigt immer alles."
 
+#: biwak/api.py
+msgid "You may not do this."
+msgstr "Das darfst du nicht."
+
+#: biwak/api_conventions.py
+msgid "This project has no clients: what's created in it is internal."
+msgstr "Dieses Projekt hat keine Kund:innen: Was darin erstellt wird, ist intern."
+
 #: biwak/api_conventions.py
 #, python-brace-format
-msgid "This project has no clients: what's created in it is internal. Leave out “visible_to_clients”, or show it to clients later (“items/{id}/visibility/”)."
-msgstr "Dieses Projekt hat keine Kund:innen: Was darin erstellt wird, ist intern. Lass „visible_to_clients“ weg oder zeige es den Kund:innen später („items/{id}/visibility/“)."
+msgid "Leave out “visible_to_clients”, or show it to clients later (“items/{id}/visibility/”)."
+msgstr "Lass „visible_to_clients“ weg oder zeige es den Kund:innen später („items/{id}/visibility/“)."
 
 #: biwak/api_conventions.py
 msgid "Invalid cursor."
@@ -2437,6 +2445,18 @@ msgid "A folder can't be moved into itself."
 msgstr "Ein Ordner kann nicht in sich selbst verschoben werden."
 
 #: biwak/files/api.py
+msgid "Nothing selected."
+msgstr "Nichts ausgewählt."
+
+#: biwak/files/api.py biwak/items/api.py
+msgid "Send “show_to_clients”: true to move them anyway."
+msgstr "Sende „show_to_clients“: true, um sie trotzdem zu verschieben."
+
+#: biwak/files/api.py biwak/items/api.py
+msgid "You can only trash what you created."
+msgstr "Du kannst nur in den Papierkorb legen, was du erstellt hast."
+
+#: biwak/files/api.py
 msgid "Items move to the top of another project."
 msgstr "Einträge werden zuoberst in ein anderes Projekt verschoben."
 
@@ -2464,7 +2484,7 @@ msgstr "Nur Mitarbeitende machen Dokumente schreibgeschützt."
 msgid "The title is the text's first line."
 msgstr "Der Titel ist die erste Zeile des Texts."
 
-#: biwak/files/api.py biwak/files/docs.py
+#: biwak/files/api.py biwak/files/docs.py biwak/items/api.py
 msgid "The doc is read-only."
 msgstr "Das Dokument ist schreibgeschützt."
 
@@ -2476,6 +2496,18 @@ msgstr "%(name)s hat eine neuere Version gespeichert."
 #: biwak/files/api.py
 msgid "Only staff see the versions."
 msgstr "Nur Mitarbeitende sehen die Versionen."
+
+#: biwak/files/api.py
+msgid "Only the doc's creator is asked."
+msgstr "Nur wer das Doc erstellt hat, wird gefragt."
+
+#: biwak/files/api.py
+msgid "The doc is still empty."
+msgstr "Das Doc ist noch leer."
+
+#: biwak/files/api.py
+msgid "This was answered already."
+msgstr "Das wurde schon beantwortet."
 
 #: biwak/files/api.py
 msgid "You can only change files you uploaded."
@@ -3229,10 +3261,6 @@ msgid "Send the due date."
 msgstr "Sende die Fälligkeit."
 
 #: biwak/items/api.py
-msgid "Send “show_to_clients”: true to move them anyway."
-msgstr "Sende „show_to_clients“: true, um sie trotzdem zu verschieben."
-
-#: biwak/items/api.py
 msgid "Only staff move to-dos into other projects."
 msgstr "Nur Mitarbeitende verschieben To-dos in andere Projekte."
 
@@ -3261,6 +3289,10 @@ msgid "The comment is empty."
 msgstr "Der Kommentar ist leer."
 
 #: biwak/items/api.py
+msgid "There's no such checkbox."
+msgstr "Dieses Kästchen gibt es nicht."
+
+#: biwak/items/api.py
 msgid "Send at least one person."
 msgstr "Sende mindestens eine Person."
 
@@ -3271,10 +3303,6 @@ msgstr "Einige von ihnen können dies nicht abonnieren."
 #: biwak/items/api.py
 msgid "Only staff can change what clients see."
 msgstr "Nur Mitarbeitende können ändern, was Kund:innen sehen."
-
-#: biwak/items/api.py
-msgid "You can only trash what you created."
-msgstr "Du kannst nur in den Papierkorb legen, was du erstellt hast."
 
 #: biwak/items/api.py
 msgid "Only staff see the trash."
@@ -4133,6 +4161,10 @@ msgstr "Nur Mitarbeitende verwalten Organisationen."
 #, python-format
 msgid "%(people)s. Send the IDs of those who move along in move_ids ([] for nobody)."
 msgstr "%(people)s. Schick die IDs derer, die mitverschoben werden, in move_ids ([] für niemanden)."
+
+#: biwak/organizations/api.py
+msgid "Only admins change the names of staff."
+msgstr "Nur Admins ändern die Namen von Mitarbeitenden."
 
 #: biwak/organizations/api.py
 msgid "Only staff activate and deactivate people."

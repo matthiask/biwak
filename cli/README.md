@@ -10,6 +10,7 @@ echo 'eval "$(biwak completion bash)"' >> ~/.bashrc   # or zsh, fish: see biwak 
 biwak projects
 biwak projects create "New project" --limited   # staff; you become a member
 biwak projects join ID                        # admins: biwak projects --joinable
+biwak projects archive ID                     # staff; unarchive ID brings it back
 biwak projects --all --no-staff              # admins: every project with counts; --limited, --inactive-todos, --archived
 biwak lists --project PROJECT                   # --archived for the archived ones
 biwak lists archive LIST                    # and unarchive: out of the way, still readable
@@ -31,6 +32,7 @@ biwak checkins --project PROJECT
 biwak checkins due
 biwak checkins answer QUESTION "Busy with the launch"   # or standard input
 biwak checkins create PROJECT "Read any good books?" --schedule weekly --time 09:00
+biwak checkins update QUESTION --time 08:30 --people 3   # the fields given; --nobody asks nobody
 biwak notifications --level concerns_me --delivery digest
 biwak members --project PROJECT
 biwak members add PROJECT PERSON --notify-about-everything

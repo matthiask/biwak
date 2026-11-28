@@ -13,7 +13,8 @@
   short ones (projects, a list's open to-dos) are returned complete.
 - URLs are absolute, pointing at the web interface.
 - Errors are ``{"detail": "..."}``, validation errors ninja's list (422);
-  the model's ``ValidationError`` is a 400 (``biwak/api.py``).
+  the model's ``ValidationError`` is a 400 (``biwak/api.py``). A refusal
+  saying what to send to go ahead (``Refused``) adds ``send``.
 """
 
 import base64
@@ -41,6 +42,34 @@ Title = Annotated[
 ]
 
 
+class Refused(HttpError):
+    """A 400 saying what to send to go ahead: the ``asks`` (``ask()``) are
+    answered as ``detail``, each reason followed by its instruction, and
+    as ``send``, the fields, their values and the reasons, so that the CLI
+    names its own options instead (decided 2026-11-28 by the user,
+    verification round 2)"""
+
+    def __init__(self, *asks):
+        self.send = [
+            {"field": a["field"], "value": a["value"], "reason": a["reason"]}
+            for a in asks
+        ]
+        super().__init__(
+            400, " ".join(f"{a['reason']} {a['instruction']}" for a in asks)
+        )
+
+
+def ask(field, reason, instruction, *, value=True):
+    """What ``Refused`` asks for: ``field`` with ``value``, ``reason`` and
+    ``instruction`` sentences"""
+    return {
+        "field": field,
+        "value": value,
+        "reason": str(reason),
+        "instruction": str(instruction),
+    }
+
+
 def refuse_client_switch(project, visible):
     """No clients, no switch (decided 2026-11-23 for the pages, 2026-11-28
     for the API, specs/access.md): creating something visible to clients
@@ -48,13 +77,18 @@ def refuse_client_switch(project, visible):
     (``Project.offers_client_switch()``); the visibility switch
     (``items/{id}/visibility/``) stays, like "Show to clients…"."""
     if visible and not project.offers_client_switch():
-        raise HttpError(
-            400,
-            gettext(
-                "This project has no clients: what's created in it is internal."
-                " Leave out “visible_to_clients”, or show it to clients later"
-                " (“items/{id}/visibility/”)."
-            ),
+        raise Refused(
+            ask(
+                "visible_to_clients",
+                gettext(
+                    "This project has no clients: what's created in it is internal."
+                ),
+                gettext(
+                    "Leave out “visible_to_clients”, or show it to clients later"
+                    " (“items/{id}/visibility/”)."
+                ),
+                value=False,
+            )
         )
 
 

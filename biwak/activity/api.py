@@ -553,6 +553,23 @@ def lantern_list(
     return page | {"unread": unread_notifications, "unread_items": unread_items}
 
 
+class LanternUnreadIn(Schema):
+    item_id: int
+
+
+class LanternUnreadOut(Schema):
+    unread: bool = Field(description="Whether the item had a read entry.")
+
+
+@notifications_router.post("lantern/unread/", response=LanternUnreadOut)
+def lantern_unread(request, data: LanternUnreadIn):
+    """Marks the item's entry unread again, as the menu's "Mark unread"
+    does: its newest notification and those read with it, never mailed
+    (decided 2026-11-28 by the user, verification round 2)"""
+    item = item_for(request, data.item_id)
+    return {"unread": lantern.unread(request.user, item=item)}
+
+
 @notifications_router.post("lantern/read/", response=LanternReadOut)
 def lantern_read(request, data: LanternReadIn):
     """Marks the notifications of an item (``item_id``: its own and its

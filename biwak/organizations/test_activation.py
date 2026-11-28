@@ -607,6 +607,43 @@ class NameTest(TestCase):
                 urls = [a.get("url") for a in palette_data(page)["actions"]]
                 self.assertEqual(f"/people/{who.pk}/name/" in urls, offered)
 
+    def api_rename(self, actor, who, data):
+        _token, secret = APIToken.create_for(user=actor, title="T", access="write")
+        return self.client.put(
+            f"/api/v1/people/{who.pk}/name/",
+            data,
+            content_type="application/json",
+            headers={"authorization": f"Bearer {secret}"},
+        )
+
+    def test_the_api(self):
+        """As on the pages, one's own name as in the settings (decided
+        2026-11-28 by the user, verification round 2)"""
+        name = {"full_name": " Cleo Example ", "short_name": "C."}
+        response = self.api_rename(self.bob, self.cleo, name)
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(
+            (response.json()["name"], response.json()["short_name"]),
+            ("Cleo Example", "C."),
+        )
+        self.assertEqual(
+            self.api_rename(self.bob, self.root, {"full_name": "X"}).status_code, 403
+        )
+        response = self.api_rename(self.root, self.bob, {"full_name": "Bob Builder"})
+        self.assertEqual(response.json()["short_name"], "Bob")
+        self.assertEqual(
+            self.api_rename(self.cleo, self.bob, {"full_name": "X"}).status_code, 404
+        )
+        for actor in [self.cleo, self.bob]:
+            with self.subTest(actor=actor):
+                response = self.api_rename(actor, actor, {"full_name": "Me Myself"})
+                self.assertEqual(response.status_code, 200)
+                actor.refresh_from_db()
+                self.assertEqual(actor.full_name, "Me Myself")
+        self.assertEqual(
+            self.api_rename(self.root, self.bob, {"full_name": " "}).status_code, 422
+        )
+
     def test_not_oneself_its_in_the_settings(self):
         for actor in [self.root, self.bob]:
             with self.subTest(actor=actor):

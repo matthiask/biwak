@@ -92,7 +92,11 @@ people only).
   clients' names, admins everybody's), e.g. somebody who signed up as
   "NACHNAME VORNAME". The audit log has it. Not oneself there:
   `/people/<own id>/name/` leads to the settings. Also in the palette
-  where the button is.
+  where the button is. The API: `PUT people/{id}/name/` with
+  `full_name` and `short_name` (empty: the first name), the same split,
+  one's own too (as the settings); `biwak people rename PERSON NAME
+  [--short-name S]` (decided 2026-11-28 by the user, verification round
+  2).
 - Short names where people are listed (mentions, subscribers, assignees,
   reactions' "Who?", the lantern, pickers): `get_short_name()` (the short
   name if set, else the first word of the full name). The full name in

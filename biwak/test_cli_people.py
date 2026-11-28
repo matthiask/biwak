@@ -22,6 +22,25 @@ class PeopleCLITest(test_cli.CLITest):
         user.refresh_from_db()
         return user.is_active
 
+    def test_rename(self):
+        """As "Edit the name…" (decided 2026-11-28 by the user, verification
+        round 2)"""
+        Membership.objects.create(project=self.project, user=self.cleo)
+        output = self.biwak("people", "rename", self.cleo.pk, "Cleo Example").output
+        self.assertIn("Renamed #", output)
+        self.assertIn("Cleo Example (Cleo)", output)
+        data = json.loads(
+            self.biwak(
+                "people", "rename", self.cleo.pk, "Cleo Example", "--short-name",
+                "C.", "--json",
+            ).stdout
+        )  # fmt: skip
+        self.assertEqual(data["short_name"], "C.")
+        root = person("Root", is_admin=True)
+        result = self.biwak("people", "rename", root.pk, "Rooty")
+        self.assertEqual(result.exit_code, 1)
+        self.assertIn("403: Only admins change the names of staff.", result.output)
+
     def test_list_inactive(self):
         output = self.biwak("people", "--inactive").output
         self.assertIn("cleo@example.org", output)

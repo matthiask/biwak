@@ -47,6 +47,8 @@ biwak todos --mine --started
 biwak todos create LIST "Order the tent" --due 2026-12-01 --starts 2026-11-28 --assign 3
 biwak lists add-from-text LIST plan.md --preview
 biwak todos complete TODO
+biwak checklists --item TODO
+biwak checklists tick TODO 2
 biwak todos --assignee 7
 biwak todos --list LIST --mine
 biwak todos --list LIST --group none
@@ -54,12 +56,19 @@ biwak todos assign 12 13 14 --to 7 --replace
 biwak todos comment TODO "The plan" --attach plan.pdf
 biwak checkins due
 biwak checkins answer QUESTION "Busy with the launch"
+biwak checkins update QUESTION --time 08:30 --people 3 --people 7
 biwak messages create PROJECT "Kick-off" "We start Monday" --also 12
+biwak docs tell DOC --also 12 --note "Please have a look"
 biwak lists copy LIST --to PROJECT --shift 7
 biwak projects --templates
 biwak projects create "Website" --template 5 --member 12
 biwak items move ITEM --to PROJECT --confirm
+biwak projects archive PROJECT
+biwak files move 31 32 --project PROJECT --folder 30
+biwak files trash 33 34 --project PROJECT
 biwak search tent
+biwak lantern --unread
+biwak lantern --mark-unread ITEM
 biwak forwarded file 21 --todo LIST
 biwak invitations create dora@example.net eve@example.net --project 4 --project 7
 biwak invitations
@@ -74,10 +83,16 @@ biwak settings --language de
 ```
 
 The numbers are the IDs in the pages' addresses. Every command takes
-`--json`. Items visible to clients are marked **[clients]**: check that
+`--json`. Times are in the time zone of your Biwak, as on the pages.
+Items visible to clients are marked **[clients]**: check that
 before you write anything a client could read. Writes through the CLI
 and the API do what the pages do: they record the same events and send
 the same notifications.
+
+Where the pages would ask first (a move showing clients something,
+people added or dropped by a move to another project), a command stops
+and says why, and which of its options goes ahead anyway
+(`--show-to-clients`, `--confirm`).
 
 Teams are a shortcut of the web pages: a team's name in a text or
 among the assignees sent through the CLI, the API or a reply by mail

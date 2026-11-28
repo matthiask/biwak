@@ -4,6 +4,8 @@ import click
 
 from biwak_cli.core import (
     PALETTE,
+    VISIBLE,
+    add,
     attach_option,
     cli,
     clients,
@@ -18,6 +20,7 @@ from biwak_cli.core import (
     request,
     table,
     terminate,
+    when,
     with_attachments,
 )
 
@@ -175,7 +178,7 @@ def list_copy(list_id, project, title, shift, no_dates, visible, as_json):
         body |= {"dates": "shift", "days": shift}
     elif no_dates:
         body["dates"] = "remove"
-    data = request("POST", f"lists/{list_id}/copy/", json=body)
+    data = request("POST", f"lists/{list_id}/copy/", json=body, options=VISIBLE)
     if as_json:
         return echo_json(data)
     shown = " [clients]" if data["visible_to_clients"] else ""
@@ -424,8 +427,8 @@ def show_todo(data):
         reactions = show_reactions(completion["reactions"]) or "no reactions"
         by = completion["completed_by"]
         click.echo(
-            f"Completed by {names([by]) if by else 'somebody'},"
-            f" {completion['completed_at'][:16]} (event {completion['id']}):"
+            f"Completed by {names([by]) if by else 'Biwak'},"
+            f" {when(completion['completed_at'])} (event {completion['id']}):"
             f" {reactions}"
         )
     if data["notes"]:
@@ -445,7 +448,7 @@ def todo_show(todo_id, comments, as_json):
         return echo_json(data)
     show_todo(data)
     for comment in data.get("comments", []):
-        click.echo(f"\n{comment['author']['name']}, {comment['created_at'][:16]}:")
+        click.echo(f"\n{comment['author']['name']}, {when(comment['created_at'])}:")
         click.echo(comment["content"])
         if comment.get("reactions"):
             click.echo(f"Reactions: {show_reactions(comment['reactions'])}")
@@ -630,6 +633,10 @@ def todo_move(todo_ids, several, list_id, group, confirm, show_to_clients, as_js
             "confirm": confirm,
             "show_to_clients": show_to_clients,
         },
+        options={
+            "confirm": add("--confirm"),
+            "show_to_clients": add("--show-to-clients"),
+        },
     )
     if as_json:
         return echo_json(data[0] if len(data) == 1 and not several else data)
@@ -770,6 +777,67 @@ def todo_comment(todo_id, text, attach, as_json):
     if as_json:
         return echo_json(data)
     click.echo(f"Commented on #{todo_id}.")
+    return None
+
+
+@cli.group(invoke_without_command=True)
+@click.option("--item", "item_id", type=int, help="The item's ID.")
+@click.option("--comment", "comment_id", type=int, help="This comment's boxes.")
+@json_option
+@click.pass_context
+def checklists(ctx, item_id, comment_id, as_json):
+    """Checkboxes of texts (to-dos' notes, messages, docs, files, check-in
+    answers); without a command those of --item, numbered from 0, and the
+    text's version"""
+    if ctx.invoked_subcommand is not None:
+        return None
+    need(item_id, "--item")
+    params = {"comment_id": comment_id} if comment_id else {}
+    data = request("GET", f"items/{item_id}/checklist/", params=params)
+    if as_json:
+        return echo_json(data)
+    for box in data["boxes"]:
+        click.echo(f"{box['index']} [{'x' if box['checked'] else ' '}] {box['text']}")
+    click.echo(f"Version: {data['version']}")
+    return None
+
+
+@checklists.command("tick")
+@click.argument("item_id", metavar="ITEM", type=int)
+@click.argument("index", type=int)
+@click.option("--uncheck", is_flag=True, help="Untick it instead.")
+@click.option("--comment", "comment_id", type=int, help="A box of this comment.")
+@click.option(
+    "--version",
+    help="The version listed with the boxes: refused if the text changed"
+    " since (default: the text as it is now).",
+)
+@json_option
+def checklists_tick(item_id, index, uncheck, comment_id, version, as_json):
+    """Tick box INDEX (from `biwak checklists --item ITEM`) of ITEM's text
+    or of a comment, without editing the rest: an edit like any other"""
+    if version is None:
+        params = {"comment_id": comment_id} if comment_id else {}
+        version = request("GET", f"items/{item_id}/checklist/", params=params)[
+            "version"
+        ]
+    data = request(
+        "POST",
+        f"items/{item_id}/tick/",
+        json={
+            "index": index,
+            "checked": not uncheck,
+            "version": version,
+            "comment_id": comment_id,
+        },
+    )
+    if as_json:
+        return echo_json(data)
+    done = "Unticked" if uncheck else "Ticked"
+    click.echo(
+        f"{done} {index} of #{item_id}: {data['checklist_done']} of"
+        f" {data['checklist_total']} done."
+    )
     return None
 
 

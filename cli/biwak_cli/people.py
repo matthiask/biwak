@@ -13,6 +13,7 @@ from biwak_cli.core import (
     request,
     table,
     terminate,
+    when,
     with_away,
 )
 
@@ -87,6 +88,27 @@ def people_deactivate(ids, as_json):
     return None
 
 
+@people.command("rename")
+@click.argument("person_id", metavar="PERSON", type=int)
+@click.argument("name")
+@click.option(
+    "--short-name", default="", help="How they're listed (default: the first name)."
+)
+@json_option
+def people_rename(person_id, name, short_name, as_json):
+    """Set the name of PERSON: staff correct clients' names, admins
+    everybody's; everybody their own"""
+    data = request(
+        "PUT",
+        f"people/{person_id}/name/",
+        json={"full_name": name, "short_name": short_name},
+    )
+    if as_json:
+        return echo_json(data)
+    click.echo(f"Renamed #{data['id']}: {data['name']} ({data['short_name']}).")
+    return None
+
+
 @people.command("reset-sign-in")
 @click.argument("person_id", type=int)
 @json_option
@@ -157,7 +179,7 @@ def invitations(ctx, as_json):
             invitation["person"]["name"],
             invitation["email"],
             (invitation["invited_by"] or {}).get("name", ""),
-            invitation["invited_at"][:10],
+            when(invitation["invited_at"], date=True),
             ", ".join(str(pk) for pk in invitation["project_ids"]),
         )
     console.print(t)

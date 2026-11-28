@@ -240,6 +240,13 @@ the counts of the top level's folders, docs and files.
   `operations.move_items()`, `trash_items()`). A folder trashed with
   something in it goes as one `trashed`, restored together.
 - Without JavaScript: "Move to…" per item.
+- **The API and the CLI** (decided 2026-11-28 by the user, verification
+  round 2): `POST projects/{id}/files/move/` with `ids`, `parent_id`
+  (null: the top) and `show_to_clients` (asked like the page),
+  `POST projects/{id}/files/trash/` with `ids`, the same checks as the
+  selection (404 for what isn't seen or in the project, 403 for what the
+  person may not change, all or nothing); `biwak files move|trash
+  ITEM... --project P [--folder F] [--show-to-clients]`.
 
 ### Uploading files (decided 2026-11-21)
 
@@ -419,6 +426,14 @@ move, `PATCH folders/{id}/` with `title` and `ordering`), the top level
 (`GET`/`PATCH projects/{id}/files/` with `ordering`), docs (get, update
 with `base_version`, versions; a `title` alone is a 400, the title is the
 text's first line), files (upload, replace, versions, download URL).
+"Tell people about it?" is `POST docs/{id}/tell/` with `also` and
+`note` (`DocOut.ask_to_tell` says it's asked; the creator only, 403 for
+others, a draft still empty a 400, answered a 409), `biwak docs tell
+DOC [--also IDS] [--note TEXT]`; `docs show` says when it's asked
+(decided 2026-11-28 by the user, verification round 2).
+Empty uploads (files, versions, attachments) are a 400 ("The submitted
+file is empty."), as the pages' forms refuse them (decided 2026-11-28 by
+the user, verification round 2: the API stored them).
 
 CLI: `--attach FILE` on commands writing texts (appended at the end),
 `biwak messages --project ID [--order latest|newest]`, `biwak messages show|create`,

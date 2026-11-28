@@ -15,7 +15,7 @@ from biwak.accounts.models import APIToken, NotificationLevel
 from biwak.activity.models import Action, Event
 from biwak.files import operations
 from biwak.items import operations as ops
-from biwak.items.models import Folder, Item, MessageCategory
+from biwak.items.models import Doc, Folder, Item, MessageCategory
 from biwak.projects.models import Membership
 from biwak.test_utils import bare_doc, person
 
@@ -49,9 +49,7 @@ class FilesCLITest(test_cli.CLITest):
         data = json.loads(
             self.biwak("messages", "--project", self.project.pk, "--json").stdout
         )
-        self.assertEqual(
-            [m["title"] for m in data["results"]], ["Kick-off", "Internal"]
-        )
+        self.assertEqual([m["title"] for m in data], ["Kick-off", "Internal"])
         output = self.biwak("messages", "show", shared.pk, "--comments").output
         self.assertIn("We start **Monday**", output)
         self.assertIn("(pinned)", output)
@@ -77,7 +75,22 @@ class FilesCLITest(test_cli.CLITest):
                 args = ["messages", "--project", self.project.pk, "--json"]
                 args += ["--order", order] if order else []
                 data = json.loads(self.cli_as(user, *args))
-                self.assertEqual([m["title"] for m in data["results"]], expected)
+                self.assertEqual([m["title"] for m in data], expected)
+
+    def test_messages_page_by_page_up_to_the_limit(self):
+        """Read page by page up to ``--limit``, a plain list with ``--json``
+        like every other list (decided 2026-11-28 by the user, verification
+        round 2: one page only, the page object)"""
+        for n in range(5):
+            ops.create_message(project=self.project, title=f"M{n}", creator=self.ada)
+        args = ["messages", "--project", self.project.pk, "--order", "newest"]
+        with patch.object(biwak_cli.core, "MAX_PAGE_SIZE", 2):
+            data = json.loads(self.biwak(*args, "--limit", 3, "--json").stdout)
+            self.assertEqual([m["title"] for m in data], ["M4", "M3", "M2"])
+            output = self.biwak(*args, "--limit", 4).output
+        for title in ["M4", "M3", "M2", "M1"]:
+            self.assertIn(title, output)
+        self.assertNotIn("M0", output)
 
     def test_post(self):
         result = self.biwak(
@@ -314,6 +327,32 @@ class FilesCLITest(test_cli.CLITest):
         self.biwak("folders", "move", doc.pk)
         self.assertIsNone(Item.objects.get(pk=doc.pk).parent)
 
+    def test_moving_and_trashing_several(self):
+        """The files page's selection (decided 2026-11-28 by the user,
+        verification round 2)"""
+        folder = ops.create_folder(
+            project=self.project, title="Specs", creator=self.ada, visible=True
+        )
+        doc = ops.create_doc(project=self.project, title="Notes", creator=self.ada)
+        other = ops.create_doc(project=self.project, title="Plan", creator=self.ada)
+        args = ("files", "move", doc.pk, other.pk, "--project", self.project.pk)
+        result = self.biwak(*args, "--folder", folder.pk)
+        self.assertEqual(result.exit_code, 1)
+        self.assertIn("Add --show-to-clients to move anyway.", result.output)
+        output = self.biwak(*args, "--folder", folder.pk, "--show-to-clients").output
+        self.assertIn(f"Moved #{doc.pk} Notes. [clients]", output)
+        self.assertEqual(Item.objects.filter(parent=folder).count(), 2)
+        data = json.loads(self.biwak(*args, "--json").stdout)
+        self.assertEqual([i["parent_id"] for i in data], [None, None])
+        output = self.biwak(
+            "files", "trash", doc.pk, folder.pk, "--project", self.project.pk
+        ).output
+        self.assertIn("Moved 2 to the trash.", output)
+        self.assertEqual(
+            Item.objects.filter(pk__in=[doc.pk, folder.pk], status="trashed").count(),
+            2,
+        )
+
     def test_docs(self):
         data = json.loads(
             self.biwak(
@@ -327,6 +366,27 @@ class FilesCLITest(test_cli.CLITest):
         self.assertIn("Decided", output)
         self.assertNotIn("[clients]", output)
         self.assertEqual(Item.objects.get(pk=did).doc.content, "# Minutes\n\nDecided")
+
+    def test_tell_people_about_a_new_doc(self):
+        """ "Tell people about it?" (decided 2026-11-28 by the user,
+        verification round 2)"""
+        doc = ops.create_doc(
+            project=self.project, title="Minutes", content="One", creator=self.ada
+        )
+        Doc.objects.filter(item=doc).update(tell_pending=True)
+        self.assertIn("biwak docs tell", self.biwak("docs", "show", doc.pk).output)
+        with self.captureOnCommitCallbacks(execute=True):
+            result = self.biwak(
+                "docs", "tell", doc.pk, "--also", self.bob.pk, "--note", "Look"
+            )
+        self.assertEqual(result.exit_code, 0, result.output)
+        self.assertIn("Told about #", result.output)
+        event = Event.objects.get(item=doc, action=Action.SHARED)
+        self.assertEqual(event.data["note"], "Look")
+        self.assertNotIn("biwak docs tell", self.biwak("docs", "show", doc.pk).output)
+        result = self.biwak("docs", "tell", doc.pk)
+        self.assertEqual(result.exit_code, 1)
+        self.assertIn("409", result.output)
 
     def test_the_title_is_the_first_line(self):
         doc = ops.create_doc(

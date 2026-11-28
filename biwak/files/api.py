@@ -5,8 +5,9 @@ interface, and the same visibility: everything through
 
 import datetime as dt
 from types import SimpleNamespace
-from typing import Literal
+from typing import Annotated, Literal
 
+from django import forms
 from django.db.models import Prefetch, Value
 from django.db.models.functions import Coalesce
 from django.shortcuts import get_object_or_404
@@ -14,13 +15,17 @@ from django.urls import reverse
 from django.utils.translation import gettext as _
 from ninja import Field, File, Form, Router, Schema, Status, UploadedFile
 from ninja.errors import HttpError
+from pydantic import StringConstraints
 
 from biwak.accounts.models import Color, User
 from biwak.activity.mentions import resolve as resolve_mentions
+from biwak.activity.operations import NOTE_LENGTH
 from biwak.api_conventions import (
     ItemOut,
     PersonOut,
+    Refused,
     absolute,
+    ask,
     html,
     item_out,
     page_of,
@@ -98,12 +103,20 @@ def attachment_for(request, key):
     )
 
 
+def refuse_empty(file):
+    """Empty uploads are a 400, as the pages' forms refuse them (decided
+    2026-11-28 by the user, verification round 2)"""
+    if not file.size:
+        raise HttpError(400, str(forms.FileField.default_error_messages["empty"]))
+
+
 @router.post("projects/{project_id}/attachments/", response={201: AttachmentOut})
 def attachment_upload(request, project_id: int, file: File[UploadedFile]):
     """Uploads a file (multipart, field ``file``, at most 100 MB); insert
     its ``markdown`` into a text. Saving the text links it to the item;
     until then only you see it, and it's deleted after a day."""
     project = project_for(request, project_id)
+    refuse_empty(file)
     try:
         attachment = attachments.upload(
             project=project, file=file, uploaded_by=request.user
@@ -605,15 +618,103 @@ def item_move(request, item_id: int, data: MoveIn):
         raise HttpError(403, _("You can only move what you created."))
     folder = parent_folder(request, item.project, data.parent_id)
     if not data.show_to_clients and (note := shown_items_note([item], folder)):
-        raise HttpError(
-            400,
-            " ".join([note, _("Send “show_to_clients”: true to move it anyway.")]),
+        raise Refused(
+            ask(
+                "show_to_clients",
+                note,
+                _("Send “show_to_clients”: true to move it anyway."),
+            )
         )
     try:
         ops.move_item(item, parent=folder, actor=request.user)
     except ValueError as exc:
         raise HttpError(400, _("A folder can't be moved into itself.")) from exc
     return item_out(item_for(request, item_id))
+
+
+# The files page's selection (decided 2026-11-28 by the user, verification
+# round 2)
+
+
+class SelectionIn(Schema):
+    ids: list[int] = Field(description="Folders, docs and files of the project.")
+
+
+class SelectionMoveIn(SelectionIn):
+    parent_id: int | None = Field(None, description="The folder; null: the top.")
+    show_to_clients: bool = Field(
+        default=False,
+        description="Into a folder clients see: show the internal ones, what's"
+        " in them and the comments to clients (else 400, saying what it shows).",
+    )
+
+
+def _selected(request, project, ids, refused):
+    """As the page's selection: what the person sees in the project (else
+    404) and may change (else 403), all or nothing"""
+    from biwak.items.models import Item
+
+    if not ids:
+        raise HttpError(400, _("Nothing selected."))
+    items = list(
+        Item.objects
+        .visible_to(request.user)
+        .filter(project=project, kind__in=CONTAINED, pk__in=ids)
+        .select_related("parent", "creator")
+        .order_by("pk")
+    )
+    if len(items) != len(set(ids)):
+        raise HttpError(404, _("Not found."))
+    if not all(ops.can_change(request.user, item) for item in items):
+        raise HttpError(403, refused)
+    return items
+
+
+def _selected_out(items):
+    """The items as they are now (moved: their visibility; trashed)"""
+    from biwak.items.models import Item
+
+    found = Item.objects.select_related("creator").in_bulk([i.pk for i in items])
+    return [item_out(found[item.pk]) for item in items]
+
+
+@router.post("projects/{project_id}/files/move/", response=list[ItemOut])
+def files_move(request, project_id: int, data: SelectionMoveIn):
+    """Moves several folders, docs and files of the project into a folder
+    or to the top, as the files page's selection does; those there
+    already stay. All or nothing; internal ones into a folder clients
+    see: a 400 saying what it shows without ``show_to_clients``."""
+    project = project_for(request, project_id)
+    items = _selected(
+        request, project, data.ids, _("You can only move what you created.")
+    )
+    folder = parent_folder(request, project, data.parent_id)
+    if not data.show_to_clients and (note := shown_items_note(items, folder)):
+        raise Refused(
+            ask(
+                "show_to_clients",
+                note,
+                _("Send “show_to_clients”: true to move them anyway."),
+            )
+        )
+    try:
+        operations.move_items(items, parent=folder, actor=request.user)
+    except ValueError as exc:
+        raise HttpError(400, _("A folder can't be moved into itself.")) from exc
+    return _selected_out(items)
+
+
+@router.post("projects/{project_id}/files/trash/", response=list[ItemOut])
+def files_trash(request, project_id: int, data: SelectionIn):
+    """Moves several folders, docs and files of the project to the trash
+    (what's in a folder follows it), as the files page's selection does;
+    all or nothing"""
+    project = project_for(request, project_id)
+    items = _selected(
+        request, project, data.ids, _("You can only trash what you created.")
+    )
+    operations.trash_items(items, actor=request.user)
+    return _selected_out(items)
 
 
 def _move_to_project(request, item, data):
@@ -628,8 +729,12 @@ def _move_to_project(request, item, data):
         raise HttpError(403, _("Only staff create these."))
     notes = [note for note in move_notes(item, project, request.user) if note]
     if notes and not data.confirm:
-        raise HttpError(
-            400, " ".join([*notes, _("Send “confirm”: true to move it anyway.")])
+        raise Refused(
+            ask(
+                "confirm",
+                " ".join(notes),
+                _("Send “confirm”: true to move it anyway."),
+            )
         )
     try:
         ops.move_to_project(item, project=project, actor=request.user)
@@ -650,12 +755,17 @@ class DocOut(ItemOut):
     version_id: int
     # Nobody edits it until staff turn this off (specs/collaboration.md)
     read_only: bool
+    ask_to_tell: bool = Field(
+        description="You began it as a draft and haven't answered “Tell"
+        " people about it?” yet: ``docs/{id}/tell/``."
+    )
     reactions: list[ReactionOut]
 
 
 def doc_out(item, user):
     doc = item.doc
     return item_out(item) | {
+        "ask_to_tell": doc.tell_pending and item.creator_id == user.pk,
         "content": doc.content,
         "content_html": html(doc.content, item),
         "checklist_done": doc.checklist_done,
@@ -843,6 +953,45 @@ def doc_version_restore(request, doc_id: int, version_id: int):
     return doc_out(item_for(request, doc_id, Kind.DOC), request.user)
 
 
+class TellIn(Schema):
+    also: list[int] = Field(
+        [],
+        description="Members to tell besides those told anyway (subscribers"
+        " of its folder, people notified of everything); none: “No one else”.",
+    )
+    note: Annotated[str, StringConstraints(max_length=NOTE_LENGTH)] = Field(
+        "", description="One line sent with it."
+    )
+
+
+@router.post("docs/{doc_id}/tell/", response=DocOut)
+def doc_tell(request, doc_id: int, data: TellIn):
+    """Answers “Tell people about it?”, asked once of the creator of a doc
+    begun as a draft (specs/files.md): those who want to hear are told,
+    and ``also``. What was typed is saved first; a draft still empty is a
+    400, an answered question a 409 (decided 2026-11-28 by the user,
+    verification round 2)."""
+    item = item_for(request, doc_id, Kind.DOC, drafts=True)
+    if item.creator_id != request.user.pk:
+        raise HttpError(403, _("Only the doc's creator is asked."))
+    operations.save_live(item.pk)
+    item.refresh_from_db()
+    if item.is_draft:
+        raise HttpError(400, _("The doc is still empty."))
+    if not item.doc.tell_pending:
+        raise HttpError(409, _("This was answered already."))
+    told = operations.default_told(item, request.user)
+    also = [
+        person
+        for person in also_people(
+            item.project, data.also, visible=item.is_client_visible
+        )
+        if person not in told
+    ]
+    operations.tell(item, actor=request.user, also=also, note=data.note)
+    return doc_out(item_for(request, doc_id, Kind.DOC), request.user)
+
+
 # Files ------------------------------------------------------------------
 
 
@@ -934,6 +1083,7 @@ def file_create(request, project_id: int, file: File[UploadedFile], data: Form[F
     folder = parent_folder(request, project, data.parent_id)
     _staff_creates(request, Kind.FILE)
     refuse_client_switch(project, data.visible_to_clients)
+    refuse_empty(file)
     try:
         item = ops.create_upload(
             project=project,
@@ -994,6 +1144,7 @@ def file_replace(request, file_id: int, file: File[UploadedFile]):
     item = item_for(request, file_id, Kind.FILE)
     if not ops.can_change(request.user, item):
         raise HttpError(403, _("You can only change files you uploaded."))
+    refuse_empty(file)
     try:
         operations.replace_upload(item, file, actor=request.user)
     except attachments.UploadError as exc:

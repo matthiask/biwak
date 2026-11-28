@@ -56,3 +56,17 @@ class LanternCLITest(test_cli.CLITest):
         self.assertIn("Marked 1 as read.", self.biwak("lantern", "--all").output)
         self.assertEqual(self.biwak("lantern", "--read", 999999).exit_code, 1)
         self.assertEqual(self.biwak("lantern", "--read", 1, "--all").exit_code, 1)
+
+    def test_mark_unread(self):
+        """As the menu's "Mark unread" (decided 2026-11-28 by the user,
+        verification round 2)"""
+        self.biwak("lantern", "--all")
+        output = self.biwak("lantern", "--mark-unread", self.todo.pk).output
+        self.assertIn(f"Marked #{self.todo.pk} unread.", output)
+        self.assertEqual(
+            len(json.loads(self.biwak("lantern", "--unread", "--json").stdout)), 1
+        )
+        output = self.biwak("lantern", "--mark-unread", self.todo.pk).output
+        self.assertIn("Nothing read to mark unread.", output)
+        result = self.biwak("lantern", "--mark-unread", self.todo.pk, "--all")
+        self.assertEqual(result.exit_code, 1)
