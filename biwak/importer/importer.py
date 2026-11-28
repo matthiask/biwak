@@ -31,7 +31,7 @@ from biwak.accounts.languages import language_for
 from biwak.accounts.models import User
 from biwak.activity import mentions
 from biwak.activity.models import Action, Event, Subscription
-from biwak.activity.notify import who_can_see
+from biwak.activity.notify import people_who_see, who_can_see
 from biwak.activity.operations import importing, subscribe
 from biwak.bookmarks import operations as bookmark_ops
 from biwak.checkins import operations as checkin_ops
@@ -1722,6 +1722,10 @@ class Importer(Resolver):
                 )
                 with importing(at=when):
                     created = ops.add_comment(item, author=author, content=content)
+                if not self._who_sees(item).filter(pk=author.pk).exists():
+                    # Commenting subscribes the author, who may have lost
+                    # access in Biwak since
+                    Subscription.objects.filter(item=item, user=author).delete()
                 Comment.objects.filter(pk=created.pk).update(
                     created_at=when,
                     updated_at=parse_time(comment.get("updated_at")) or when,
@@ -1744,15 +1748,19 @@ class Importer(Resolver):
         except api.NotFound:
             return
         users = [self._user(p) for p in data.get("subscribers", [])]
-        users = [
-            u
-            for u in users
-            if u and (not u.is_client or Item.objects.get(pk=item.pk).is_client_visible)
-        ]
+        users = list(self._who_sees(item).filter(pk__in=[u.pk for u in users if u]))
         if new:
             Subscription.objects.filter(item=item).exclude(user__in=users).delete()
         for user in users:
             subscribe(user, item, added_by=self.actor, explicit=new)
+
+    def _who_sees(self, item):
+        """Who sees the item, inactive people too (most imported people
+        are, waiting to be activated), as if they were active: only they
+        are subscribed (found 2026-11-28 in verification round 3: later
+        runs subscribed members removed in Biwak again)"""
+        item = Item.objects.get(pk=item.pk)
+        return people_who_see(item.project, item.is_client_visible, active=False)
 
     def _sync_assignees(self, item, people, actor):
         wanted = [u for u in (self._user(p) for p in people) if u]

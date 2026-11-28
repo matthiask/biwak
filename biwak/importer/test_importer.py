@@ -1022,6 +1022,31 @@ class SubscribersLaterTest(ImportCase):
             subscribed | {(eve.pk,)},
         )
 
+    def test_not_who_lost_access(self):
+        # Found 2026-11-28 in verification round 3: a later run subscribed
+        # a member removed in Biwak again
+        self.run_import()
+        item = self.item("We have a camp")
+        bob = User.objects.get(email="bob@example.org")
+        project_ops.remove_member(self.project, bob, actor=self.ada)
+        self.assertFalse(Item.objects.visible_to(bob).filter(pk=item.pk).exists())
+        self.run_import(full=True)
+        self.assertFalse(Subscription.objects.filter(item=item, user=bob).exists())
+
+    def test_not_the_author_of_a_new_comment_who_lost_access(self):
+        self.run_import()
+        item = self.item("We have a camp")
+        bob = User.objects.get(email="bob@example.org")
+        project_ops.remove_member(self.project, bob, actor=self.ada)
+        data = self.client_.data
+        comments = data["/recordings/2001/comments.json"]
+        comments.append(comments[0] | {"id": 8199, "content": "<div>Again</div>"})
+        message = data["/message_boards/200/messages.json"][1]
+        message |= {"comments_count": 2, "updated_at": "2026-03-01T08:00:00.000Z"}
+        self.run_import()
+        self.assertTrue(Comment.objects.filter(item=item, content="Again").exists())
+        self.assertFalse(Subscription.objects.filter(item=item, user=bob).exists())
+
 
 class CheckinsChangedTest(ImportCase):
     """Check-in questions and answers changed in Basecamp are updated, as

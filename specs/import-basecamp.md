@@ -147,7 +147,14 @@ were written on what was imported before).
   the first import sets Basecamp's subscribers (until the recording was
   read completely once: a run stopped before its subscribers sets them
   the next time), later runs add who is new there, never remove anybody, and skip who unsubscribed in Biwak
-  (`Unsubscription`, `subscribe(explicit=False)`). `ImportedObject`'s `basecamp_updated_at` and `basecamp_comments_count` (cards say
+  (`Unsubscription`, `subscribe(explicit=False)`). **Only who sees
+  the item** is subscribed (found 2026-11-28 in verification round 3:
+  later runs subscribed members removed in Biwak again, whose
+  subscriptions `forget_lost_access()` had removed), inactive people as
+  if they were active (`Importer._who_sees()`); the author of a comment
+  the import adds isn't subscribed by commenting either when they can't
+  see it (removed from the project, or the item moved to another project
+  in Biwak). `ImportedObject`'s `basecamp_updated_at` and `basecamp_comments_count` (cards say
   `comment_count`), stored once the recording's comments and subscribers
   are done, so an interrupted run reads it again; rows from before have
   none and are read completely once. The children of containers (lists,
