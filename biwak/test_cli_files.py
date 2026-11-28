@@ -15,7 +15,7 @@ from biwak.accounts.models import APIToken, NotificationLevel
 from biwak.activity.models import Action, Event
 from biwak.files import operations
 from biwak.items import operations as ops
-from biwak.items.models import Folder, Item, MessageCategory
+from biwak.items.models import Doc, Folder, Item, MessageCategory
 from biwak.projects.models import Membership
 from biwak.test_utils import bare_doc, person
 
@@ -340,6 +340,27 @@ class FilesCLITest(test_cli.CLITest):
         self.assertIn("Decided", output)
         self.assertNotIn("[clients]", output)
         self.assertEqual(Item.objects.get(pk=did).doc.content, "# Minutes\n\nDecided")
+
+    def test_tell_people_about_a_new_doc(self):
+        """ "Tell people about it?" (decided 2026-11-28 by the user,
+        verification round 2)"""
+        doc = ops.create_doc(
+            project=self.project, title="Minutes", content="One", creator=self.ada
+        )
+        Doc.objects.filter(item=doc).update(tell_pending=True)
+        self.assertIn("biwak docs tell", self.biwak("docs", "show", doc.pk).output)
+        with self.captureOnCommitCallbacks(execute=True):
+            result = self.biwak(
+                "docs", "tell", doc.pk, "--also", self.bob.pk, "--note", "Look"
+            )
+        self.assertEqual(result.exit_code, 0, result.output)
+        self.assertIn("Told about #", result.output)
+        event = Event.objects.get(item=doc, action=Action.SHARED)
+        self.assertEqual(event.data["note"], "Look")
+        self.assertNotIn("biwak docs tell", self.biwak("docs", "show", doc.pk).output)
+        result = self.biwak("docs", "tell", doc.pk)
+        self.assertEqual(result.exit_code, 1)
+        self.assertIn("409", result.output)
 
     def test_the_title_is_the_first_line(self):
         doc = ops.create_doc(

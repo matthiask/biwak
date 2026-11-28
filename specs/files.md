@@ -419,6 +419,11 @@ move, `PATCH folders/{id}/` with `title` and `ordering`), the top level
 (`GET`/`PATCH projects/{id}/files/` with `ordering`), docs (get, update
 with `base_version`, versions; a `title` alone is a 400, the title is the
 text's first line), files (upload, replace, versions, download URL).
+"Tell people about it?" is `POST docs/{id}/tell/` with `also` and
+`note` (`DocOut.ask_to_tell` says it's asked; the creator only, 403 for
+others, a draft still empty a 400, answered a 409), `biwak docs tell
+DOC [--also IDS] [--note TEXT]`; `docs show` says when it's asked
+(decided 2026-11-28 by the user, verification round 2).
 Empty uploads (files, versions, attachments) are a 400 ("The submitted
 file is empty."), as the pages' forms refuse them (decided 2026-11-28 by
 the user, verification round 2: the API stored them).

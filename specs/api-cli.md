@@ -124,7 +124,7 @@ decided 2026-11-22 (`cli-style.md`):
   `create` (not `add`, `new` or `post`), `update` (not `edit`), `delete`,
   and the group's own (`todos complete|reopen|assign|comment|move`,
   `lists copy|archive|unarchive|add-from-text`, `messages pin`, `files
-  upload|replace|download`, `folders move|order`, `docs read-only`,
+  upload|replace|download`, `folders move|order`, `docs read-only|tell`,
   `checkins answer|due|pause|resume|mail`, `members add|invite|remove`,
   `projects join|archive|unarchive`, `orgs merge|move`, `people
   activate|deactivate|reset-sign-in`, `invitations resend|withdraw`,

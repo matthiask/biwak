@@ -58,6 +58,7 @@ biwak checkins due
 biwak checkins answer QUESTION "Busy with the launch"
 biwak checkins update QUESTION --time 08:30 --people 3 --people 7
 biwak messages create PROJECT "Kick-off" "We start Monday" --also 12
+biwak docs tell DOC --also 12 --note "Please have a look"
 biwak lists copy LIST --to PROJECT --shift 7
 biwak projects --templates
 biwak projects create "Website" --template 5 --member 12

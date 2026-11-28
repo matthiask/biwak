@@ -8,7 +8,7 @@ from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
 
-from biwak.accounts.models import NotificationLevel
+from biwak.accounts.models import APIToken, NotificationLevel
 from biwak.activity.models import Action, Event, Notification
 from biwak.activity.operations import subscribe
 from biwak.collab import live
@@ -396,9 +396,8 @@ class NewDocTest(Fixture, TestCase):
         self.assertEqual(written.title, "Notes")
 
 
-class TellTest(Fixture, TestCase):
-    """Telling people about a new doc, asked once at the first "Done"
-    (specs/files.md, "Docs")"""
+class TellFixture(Fixture):
+    """A draft of Ada's"""
 
     def setUp(self):
         super().setUp()
@@ -410,6 +409,11 @@ class TellTest(Fixture, TestCase):
     def write(self):
         with self.captureOnCommitCallbacks(execute=True):
             live.apply_text(self.doc.doc, "# Plan\n\nText", user=self.ada)
+
+
+class TellTest(TellFixture, TestCase):
+    """Telling people about a new doc, asked once at the first "Done"
+    (specs/files.md, "Docs")"""
 
     def test_how_to_tell_clients(self):
         """An internal doc at the top level: clients come in after the first
@@ -669,6 +673,67 @@ class TellTest(Fixture, TestCase):
         self.client.force_login(self.ada)
         response = self.client.get(self.url("doc_edit", self.shared))
         self.assertNotContains(response, self.url("doc_tell", self.shared))
+
+
+class TellAPITest(TellFixture, TestCase):
+    """ "Tell people about it?" through the API (decided 2026-11-28 by the
+    user, verification round 2)"""
+
+    def post(self, user, data, doc=None):
+        _token, secret = APIToken.create_for(user=user, title="T", access="write")
+        with self.captureOnCommitCallbacks(execute=True):
+            return self.client.post(
+                f"/api/v1/docs/{(doc or self.doc).pk}/tell/",
+                data,
+                content_type="application/json",
+                headers={"authorization": f"Bearer {secret}"},
+            )
+
+    def test_tell_them(self):
+        self.write()
+        response = self.post(self.ada, {"also": [self.bob.pk], "note": "Have a look"})
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertFalse(response.json()["ask_to_tell"])
+        self.doc.refresh_from_db()
+        self.assertFalse(self.doc.doc.tell_pending)
+        event = Event.objects.get(item=self.doc, action=Action.SHARED)
+        self.assertEqual(event.data["note"], "Have a look")
+        self.assertEqual(
+            [n.user for n in Notification.objects.filter(event=event)], [self.bob]
+        )
+        # Never again
+        response = self.post(self.ada, {})
+        self.assertEqual(response.status_code, 409)
+
+    def test_no_one_else_and_who_is_asked(self):
+        self.write()
+        operations.save_live(self.doc.pk)
+        _token, secret = APIToken.create_for(user=self.ada, title="T", access="read")
+        data = self.client.get(
+            f"/api/v1/docs/{self.doc.pk}/",
+            headers={"authorization": f"Bearer {secret}"},
+        ).json()
+        self.assertTrue(data["ask_to_tell"])
+        self.assertEqual(self.post(self.bob, {}).status_code, 403)
+        self.assertEqual(
+            self.post(self.ada, {"also": [person("Dan").pk]}).status_code, 400
+        )
+        response = self.post(self.ada, {})
+        self.assertEqual(response.status_code, 200, response.content)
+        self.doc.refresh_from_db()
+        self.assertFalse(self.doc.doc.tell_pending)
+
+    def test_an_empty_draft(self):
+        response = self.post(self.ada, {})
+        self.assertEqual(response.status_code, 400)
+        self.doc.refresh_from_db()
+        self.assertTrue(self.doc.doc.tell_pending)
+        # Somebody else's draft isn't there
+        self.assertEqual(self.post(self.bob, {}).status_code, 404)
+
+    def test_a_client_gets_404_for_an_internal_doc(self):
+        doc = ops.create_doc(project=self.project, title="Secret", creator=self.ada)
+        self.assertEqual(self.post(self.cleo, {}, doc=doc).status_code, 404)
 
 
 class EditTest(Fixture, TestCase):

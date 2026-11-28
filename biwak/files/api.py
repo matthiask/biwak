@@ -5,7 +5,7 @@ interface, and the same visibility: everything through
 
 import datetime as dt
 from types import SimpleNamespace
-from typing import Literal
+from typing import Annotated, Literal
 
 from django import forms
 from django.db.models import Prefetch, Value
@@ -15,9 +15,11 @@ from django.urls import reverse
 from django.utils.translation import gettext as _
 from ninja import Field, File, Form, Router, Schema, Status, UploadedFile
 from ninja.errors import HttpError
+from pydantic import StringConstraints
 
 from biwak.accounts.models import Color, User
 from biwak.activity.mentions import resolve as resolve_mentions
+from biwak.activity.operations import NOTE_LENGTH
 from biwak.api_conventions import (
     ItemOut,
     PersonOut,
@@ -668,12 +670,17 @@ class DocOut(ItemOut):
     version_id: int
     # Nobody edits it until staff turn this off (specs/collaboration.md)
     read_only: bool
+    ask_to_tell: bool = Field(
+        description="You began it as a draft and haven't answered “Tell"
+        " people about it?” yet: ``docs/{id}/tell/``."
+    )
     reactions: list[ReactionOut]
 
 
 def doc_out(item, user):
     doc = item.doc
     return item_out(item) | {
+        "ask_to_tell": doc.tell_pending and item.creator_id == user.pk,
         "content": doc.content,
         "content_html": html(doc.content, item),
         "checklist_done": doc.checklist_done,
@@ -858,6 +865,45 @@ def doc_version_restore(request, doc_id: int, version_id: int):
         operations.restore_doc_version(item, version, actor=request.user)
     except operations.DocReadOnly as exc:
         raise HttpError(409, _("The doc is read-only.")) from exc
+    return doc_out(item_for(request, doc_id, Kind.DOC), request.user)
+
+
+class TellIn(Schema):
+    also: list[int] = Field(
+        [],
+        description="Members to tell besides those told anyway (subscribers"
+        " of its folder, people notified of everything); none: “No one else”.",
+    )
+    note: Annotated[str, StringConstraints(max_length=NOTE_LENGTH)] = Field(
+        "", description="One line sent with it."
+    )
+
+
+@router.post("docs/{doc_id}/tell/", response=DocOut)
+def doc_tell(request, doc_id: int, data: TellIn):
+    """Answers “Tell people about it?”, asked once of the creator of a doc
+    begun as a draft (specs/files.md): those who want to hear are told,
+    and ``also``. What was typed is saved first; a draft still empty is a
+    400, an answered question a 409 (decided 2026-11-28 by the user,
+    verification round 2)."""
+    item = item_for(request, doc_id, Kind.DOC, drafts=True)
+    if item.creator_id != request.user.pk:
+        raise HttpError(403, _("Only the doc's creator is asked."))
+    operations.save_live(item.pk)
+    item.refresh_from_db()
+    if item.is_draft:
+        raise HttpError(400, _("The doc is still empty."))
+    if not item.doc.tell_pending:
+        raise HttpError(409, _("This was answered already."))
+    told = operations.default_told(item, request.user)
+    also = [
+        person
+        for person in also_people(
+            item.project, data.also, visible=item.is_client_visible
+        )
+        if person not in told
+    ]
+    operations.tell(item, actor=request.user, also=also, note=data.note)
     return doc_out(item_for(request, doc_id, Kind.DOC), request.user)
 
 

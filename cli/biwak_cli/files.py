@@ -305,6 +305,11 @@ def doc_show(doc_id, comments, version, as_json):
     echo_linked(f"#{data['id']} ", link(data["title"], data.get("url")), marker)
     if data["read_only"]:
         click.echo("Read-only.")
+    if data.get("ask_to_tell"):
+        click.echo(
+            "Nobody has heard of it yet: `biwak docs tell` tells those who"
+            " want to hear, and others."
+        )
     click.echo(f"URL: {data['url']}")
     if data["content"]:
         click.echo(f"\n{data['content']}")
@@ -382,6 +387,26 @@ def doc_edit(doc_id, new_version, as_json):
     if as_json:
         return echo_json(data)
     click.echo(f"Saved #{doc_id}.")
+    return None
+
+
+@docs.command("tell")
+@click.argument("doc_id", metavar="DOC", type=int)
+@also_option
+@click.option("--note", default="", help="One line sent with it.")
+@json_option
+def doc_tell(doc_id, also, note, as_json):
+    """Answer "Tell people about it?" of DOC, which you began as a draft:
+    asked once, those who want to hear are told, and --also (without it:
+    nobody else)"""
+    data = request(
+        "POST",
+        f"docs/{doc_id}/tell/",
+        json={"also": people_ids(also), "note": note},
+    )
+    if as_json:
+        return echo_json(data)
+    click.echo(f"Told about #{doc_id}.")
     return None
 
 
