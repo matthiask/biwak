@@ -78,6 +78,12 @@ def event_out(event, user):
     # ID: for the timeline only
     for key in ("to_was", "group_id", "group_was", "folder_id", "folder_was"):
         data.pop(key, None)
+    # A column's group and list: only if the viewer may see the list now
+    # (feed.add_target_groups()); else the group is null
+    if "group" in data and not event.group_list_seen:
+        data.pop("list", None)
+        if data["group"]:
+            data["group"] = None
     # The list a to-do moved to: only if the viewer may see it now
     if "to" in data:
         data["to"] = event.target_list

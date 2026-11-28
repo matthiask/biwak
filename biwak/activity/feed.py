@@ -18,7 +18,7 @@ from biwak import cursors
 from biwak.accounts.models import User
 from biwak.activity import mentions
 from biwak.activity.models import Action, Event
-from biwak.items.models import Comment, Item, Kind, Message
+from biwak.items.models import Comment, Group, Item, Kind, Message
 from biwak.organizations.names import display_name
 from biwak.projects.models import Project
 
@@ -237,7 +237,36 @@ def add_target_lists(events, user):
     for event in events:
         if not hasattr(event, "target_list"):
             event.target_list = ""
+    add_target_groups(events, user)
     add_projects(events, user)
+
+
+def add_target_groups(events, user):
+    """``event.target_group`` of a move between the groups of a list (a
+    board column): the group's title at the time if the viewer sees its
+    list now, ``None`` if not (a to-do moved in from a project they can't
+    open or a list they don't see: "another group"; found 2026-11-28,
+    verification round 2), "" for out of its group. The list is the group's
+    (``group_id``, or the one it came from, ``group_was``); a group deleted
+    since, or a move recorded before the IDs, counts as not seen.
+    ``event.group_list_seen`` says whether the list was found."""
+    moves = [e for e in events if e.action == Action.MOVED and "group" in e.data]
+    if not moves:
+        return
+
+    def group_of(event):
+        return event.data.get("group_id") or event.data.get("group_was")
+
+    ids = {group_of(e) for e in moves} - {None}
+    seen = set(
+        Group.objects.filter(
+            pk__in=ids, todolist__item__in=Item.objects.visible_to(user)
+        ).values_list("pk", flat=True)
+    )
+    for event in moves:
+        event.group_list_seen = group_of(event) in seen
+        title = event.data["group"]
+        event.target_group = title if event.group_list_seen or not title else None
 
 
 def add_projects(events, user):

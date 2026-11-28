@@ -433,10 +433,17 @@ class QueryCountTest(TimelineBase):
         group = ops.create_group(todolist=self.shared.todolist, title="Done")
         ops.complete(self.todo, actor=self.ada)
         ops.add_comment(self.todo, author=self.bob, content="One")
+        # A column move costs one query for all (feed.add_target_groups())
+        ops.move_todo(self.todo, todolist=self.shared, group=group, actor=self.bob)
         few = self.count()
         for n in range(6):
             ops.assign(self.todo, [self.bob], actor=self.ada)
-            ops.move_todo(self.todo, todolist=self.shared, group=group, actor=self.bob)
+            ops.move_todo(
+                self.todo,
+                todolist=self.shared,
+                group=group if n % 2 else None,
+                actor=self.bob,
+            )
             ops.add_comment(self.todo, author=self.ada, content=f"Comment {n}")
             ops.unassign(self.todo, [self.bob], actor=self.bob)
             ops.reopen(self.todo, actor=self.ada)

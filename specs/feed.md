@@ -97,7 +97,14 @@ Decisions (2026-11-20 unless dated):
   same to-do within 10 minutes updates that event, like edits, so
   dragging back and forth is one event with the last group. Reordering
   within a group is no event; moving it out of every group reads "moved …
-  out of its group" (decided 2026-11-21).
+  out of its group" (decided 2026-11-21). **The group's title only where
+  its list is seen** (verification round 2, 2026-11-28: a to-do moved in
+  from another project showed that project's columns to everybody in
+  the new one, clients too): `feed.add_target_groups()` (called by
+  `add_target_lists()`) checks the group's list now (`group_id`, or
+  `group_was` for "out of its group"); otherwise the feed, the timeline
+  and mails read "moved … to another group", and the API's `data` has
+  `group: null` and no `list`. A group deleted since counts as unseen.
 - **Completing and reopening back and forth** (decided 2026-11-21): every
   completing and reopening is recorded. Where it's shown it makes sense
   of it (`timeline.cancelled()`): a person's consecutive completing and

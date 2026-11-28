@@ -136,12 +136,14 @@ def _names(ids, user, item):
 
 
 def _moved(event, user):
-    """The text of a move and where to: the list only if the viewer may see
-    it now (like the feed); a group of its own list is as visible as the
-    to-do"""
+    """The text of a move and where to: the list, or the group's, only if
+    the viewer may see it now (like the feed)"""
     if not hasattr(event, "target_list"):
         feed.add_target_lists([event], user)
-    to = event.data.get("group") or event.target_list
+    if event.data.get("group"):
+        to = event.target_group or _("another group")
+    else:
+        to = event.target_list
     if to:
         return _("%(actor)s moved it to %(to)s."), to
     if "group" in event.data:

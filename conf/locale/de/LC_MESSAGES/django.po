@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Biwak\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-28 14:18+0100\n"
+"POT-Creation-Date: 2026-11-28 14:22+0100\n"
 "PO-Revision-Date: 2026-11-22 14:00+0100\n"
 "Last-Translator: Biwak\n"
 "Language-Team: German\n"
@@ -1240,7 +1240,7 @@ msgstr "Gefragt"
 msgid "No longer asked"
 msgstr "Nicht mehr gefragt"
 
-#: biwak/activity/history.py
+#: biwak/activity/history.py biwak/activity/mails.py biwak/activity/timeline.py
 msgid "another group"
 msgstr "eine andere Gruppe"
 
@@ -6716,6 +6716,11 @@ msgstr "hat %(subject)s aus %(source)s verschoben"
 #, python-format
 msgid "moved %(subject)s to another project"
 msgstr "hat %(subject)s in ein anderes Projekt verschoben"
+
+#: biwak/templates/activity/_event.html
+#, python-format
+msgid "moved %(subject)s to another group"
+msgstr "hat %(subject)s in eine andere Gruppe verschoben"
 
 #: biwak/templates/activity/_event.html
 #, python-format

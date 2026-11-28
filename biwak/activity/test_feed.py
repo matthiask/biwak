@@ -785,6 +785,73 @@ class GroupMoveTest(FeedBase):
             self.assertEqual(describe(event, user), "Ada Example moved it to Done.")
 
 
+class GroupOfAnotherProjectTest(FeedBase):
+    """A column's title from the project a to-do came from shows only to
+    those who see its list now (verification round 2, to fix): like the
+    target lists of moves"""
+
+    def setUp(self):
+        super().setUp()
+        self.dot = person("Dot", client=True)
+        pitch = project("Pitch", members=[self.ada, self.dot], all_access=False)
+        board = ops.create_list(
+            project=pitch, title="Rate board", creator=self.ada, visible=True
+        )
+        self.raise_ = ops.create_group(todolist=board.todolist, title="Raise the rate")
+        self.later = ops.create_group(todolist=board.todolist, title="Later")
+        todo = ops.create_todo(todolist=board, title="Fonts", creator=self.ada)
+        # On days of their own, so the feed shows each
+        ops.move_todo(todo, todolist=board, group=self.raise_, actor=self.ada)
+        Event.objects.update(created_at=timezone.now() - dt.timedelta(days=2))
+        ops.move_todo(todo, todolist=board, group=None, actor=self.ada)
+        Event.objects.filter(
+            created_at__gt=timezone.now() - dt.timedelta(days=1)
+        ).update(created_at=timezone.now() - dt.timedelta(days=1))
+        todo.refresh_from_db()
+        ops.move_todos_to([todo], todolist=self.shared, actor=self.ada)
+        self.todo = todo
+        self.moves = list(
+            Event.objects.filter(action=Action.MOVED, item=todo, data__has_key="group")
+        )
+
+    def test_feed_timeline_mails_and_api(self):
+        self.assertEqual(len(self.moves), 2)
+        _token, secret = APIToken.create_for(user=self.cleo, title="T", access="read")
+        for user, seen in [(self.cleo, False), (self.bob, False), (self.ada, True)]:
+            with self.subTest(user=str(user)):
+                self.client.force_login(user)
+                feed_page = squash(
+                    self.client.get(f"/projects/{self.project.pk}/feed/")
+                )
+                todo_page = squash(self.client.get(self.todo.get_absolute_url()))
+                for page in [feed_page, todo_page]:
+                    self.assertNotIn("Rate board", page)
+                    if not seen:
+                        self.assertNotIn("Raise the rate", page)
+                        self.assertIn("to another group", page)
+                texts = {
+                    describe(event, user)
+                    for event in Event.objects.filter(pk__in=[e.pk for e in self.moves])
+                }
+                self.assertEqual(
+                    texts,
+                    {
+                        "Ada Example moved it to Raise the rate."
+                        if seen
+                        else "Ada Example moved it to another group.",
+                        "Ada Example moved it out of its group.",
+                    },
+                )
+        results = self.client.get(
+            "/api/v1/feed/",
+            {"action": "moved"},
+            headers={"authorization": f"Bearer {secret}"},
+        ).json()["results"]
+        self.assertTrue(results)
+        self.assertNotIn("Raise the rate", str(results))
+        self.assertNotIn("Rate board", str(results))
+
+
 class MoveTargetTest(FeedBase):
     """Clients see the target list of a move between lists if the list is
     visible to them now (decided 2026-11-21)"""
