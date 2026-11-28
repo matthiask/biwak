@@ -7,8 +7,7 @@ decided 2026-11-28 by the user).
 
 **Status:** spec written (2026-11-28); rounds 1, 2 and 3 run on
 2026-11-28; round 2's questions were answered and built the same day,
-round 3's answered (to build),
-what's still open is below.
+round 3's too; what's still open is below.
 
 ## Why
 
@@ -447,7 +446,8 @@ were gone); the briefs named no hypotheses and pointed at round 2's
 fixes (`6a338101..f0e71410`) as new code. Every bug below was shown by a
 throwaway test, run again in this session before it was listed.
 
-**To fix** (verified bugs):
+**Fixed** (verified bugs; built on 2026-11-28, each in its part's spec,
+CLI 0.83.0):
 
 - **To-dos:** "assigned to" on "All to-dos" of an archived project or a
   template is "Select a valid choice" (`by_due.py`: active projects'
@@ -488,7 +488,7 @@ throwaway test, run again in this session before it was listed.
 - **Who did what:** a to-do's page is a 500 when the one before it in
   its series was completed by nobody ("Previous:").
 
-**Decided** (the user, 2026-11-28; to build, each into its part's spec):
+**Decided and built** (the user, 2026-11-28; each in its part's spec):
 
 - **To-dos:** completed early, the next to-do counts from the later of
   the due date and the series' anchor (a monthly one moved earlier gets
@@ -532,22 +532,47 @@ throwaway test, run again in this session before it was listed.
 - **Who did what:** the history names actors also to externals (acting
   counts). "Someone" everywhere (the history said "somebody").
 
+- **Organizations** (the user, while building): an organization's kind
+  is stored, own, client or external (`Organization.kind`, replacing
+  `is_own`; filled from the old derivation), instead of following from
+  who's in it. A client organization has only clients, an external one
+  only staff; moving, inviting, changing a role or merging what doesn't
+  fit is refused for everybody, admins too. Staff create and edit
+  organizations and their kind ("they just shouldn't be able to do
+  nonsensical things, and neither should admins"); admin-only stays
+  what decides who sees what (moving staff and externals, the own
+  organization).
+- **Later answers** (the user, while building): something Basecamp moves
+  out of a list or folder in Biwak's trash is restored, by nobody,
+  unless it was trashed on its own. A delivery of a mail sent after the
+  bounced one clears the undeliverable mark, whichever is reported
+  first. Showing an item to clients through the API asks first, like
+  the page (`show_to_clients`, the CLI's `--show-to-clients`).
+
+**Choices made while building** (agents', kept): "Assigned to" on a
+project's "All to-dos" offers only people assigned there, also in active
+projects; each next repeating to-do keeps its own due date as its
+anchor; an edit event that was mailed takes no more merges (a long
+editing session gives two events); activating subscribes nobody (sight
+is judged as if active); a new organization typed into a field gets the
+kind the person fits; staff may delete empty external organizations and
+change their domains (not with single sign-on).
+
 **Risks** (not shown by a test): stale to-dos cast dates to timestamps
 in the database's time zone; the import dates trashing at Basecamp's
-time even when Biwak changed the item after it; comments the import adds
-to an item moved to another project subscribe authors who may not be
-members; a file shared between texts of a to-do moved alone to another
+time even when Biwak changed the item after it; a file shared between texts of a to-do moved alone to another
 project has its row in the old project; an internal to-do added in
 Basecamp to a visible list in Biwak's trash goes into an active
 "(internal)" twin; the trampoline doesn't map answers or card table
 columns; a reply token's `internal` is the item's state, not the mail's
 events; held summaries of somebody deactivated while away stay until
 `away_until`; a no-op save sets `updated_at`; `save_version()` doesn't
-check `read_only` (direct callers only); `doc_update`'s docstring
-predates one version per window; the newest version is made again within
+check `read_only` (direct callers only); the newest version is made again within
 its window, so its ID (and links to it) change; a refused restore in the
 API has no `send`; `items/{id}/checklist/` lists the stored text, not
 the live one; import stamping more than 10 minutes after creating shows
 in the history; anonymous and deleted accounts show their audit names; a
 trashed list or folder reads "another list" in the history, also for
-staff.
+staff; `biwak.collab.test_consumers`'s
+`test_offline_edits_merge_on_reconnect` fails about every second run
+(also on `main` before the round).
