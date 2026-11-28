@@ -17,7 +17,9 @@ operations, views, API).
   no "More" menu of their own. Nothing in templates (decided
   2026-11-22, `templates.md`): no "Share…", the API answers 400. Nor
   in archived projects (verification round 2, 2026-11-28: the link was
-  made and listed, its page a 404 until the project was unarchived).
+  made and listed, its page a 404 until the project was unarchived), nor
+  for to-dos in archived lists (decided 2026-11-28 by the user,
+  verification round 2).
 - **By staff, on any item they see** (internal or visible to clients):
   the second, destructive button is the safeguard. Clients can't create
   public links, like the visibility switches (`access.md`).
@@ -114,6 +116,10 @@ there (asked 2026-11-22), so nothing stays shared unnoticed.
   `items.operations.trash()` and `projects.operations.archive_project()`),
   so restoring or unarchiving doesn't bring them back. The page checks
   the item's status on every request too.
+- **Archiving a list** ends its to-dos' links the same way, and none
+  can be made there (`Item.is_shareable`, the page checks it too;
+  decided 2026-11-28 by the user, verification round 2): `archive()`
+  calls `end_links()`, unarchiving doesn't bring them back.
 - **Moving the item (or its container) to another project** ends it the
   same way (decided 2026-11-28, verification round 1): `move_to_project()`
   and `move_todos_to()` call `end_links()`. Moves within the project

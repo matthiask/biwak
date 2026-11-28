@@ -1526,7 +1526,8 @@ def update_list(
 def archive(item, *, actor):
     """Readable, but out of the way: lists only (specs/archiving.md; to-dos
     are completed, not archived); archiving an archived list again changes
-    nothing (a double submit)"""
+    nothing (a double submit). Ends its to-dos' public links
+    (specs/public-links.md)."""
     if item.kind != Kind.LIST:
         raise ValueError("Only lists can be archived")
     if item.status == Status.ARCHIVED:
@@ -1535,6 +1536,9 @@ def archive(item, *, actor):
         raise ValueError("Only active items can be archived")
     item.status = Status.ARCHIVED
     item.save(update_fields=["status"])
+    # Its to-dos' public links end for good, like an archived project's
+    # (decided 2026-11-28 by the user, verification round 2)
+    end_links(item=item)
     record(actor=actor, action=Action.ARCHIVED, project=item.project, item=item)
 
 

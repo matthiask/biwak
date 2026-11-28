@@ -117,10 +117,12 @@ teilen: **Teilen…** im Menü „Mehr“ des Eintrags oder in der Palette.
   Mitarbeitende ein Abzeichen **„Öffentlicher Link“** neben dem Titel
   des Eintrags auf seiner Seite, das Teilen… öffnet.
 - Den Eintrag (oder das, worin er liegt) in den Papierkorb zu legen, in
-  ein anderes Projekt zu verschieben oder das Projekt zu archivieren
-  beendet seinen Link endgültig; Wiederherstellen bringt ihn nicht
+  ein anderes Projekt zu verschieben oder das Projekt oder die Liste
+  eines To-dos zu archivieren beendet seinen Link endgültig;
+  Wiederherstellen oder die Archivierung aufheben bringt ihn nicht
   zurück. Verschieben innerhalb des Projekts behält ihn.
-- Nichts in einer Vorlage lässt sich öffentlich teilen.
+- Nichts in einer Vorlage, einem archivierten Projekt oder einer
+  archivierten Liste lässt sich öffentlich teilen.
 - **Öffentliche Links** in deinem Menü zeigt die gültigen Links in deinen
   Projekten, jeder mit „Nicht mehr teilen“. Teilen und Nicht-mehr-Teilen
   erscheinen in der Aktivität für Mitarbeitende und benachrichtigen

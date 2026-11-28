@@ -181,12 +181,14 @@ class Item(TreeNode):
     def is_shareable(self):
         """Whether it can have a public link (specs/public-links.md): not
         in templates (decided 2026-11-22, specs/templates.md), not in
-        archived projects, where the link's page is closed"""
+        archived projects and lists (decided 2026-11-28 by the user,
+        verification round 2), where the link's page is closed"""
         return (
             self.kind in SHAREABLE
             and not self.is_draft
             and not self.project.is_template
             and self.project.archived_at is None
+            and not (self.parent_id and self.parent.status == Status.ARCHIVED)
         )
 
     @property
