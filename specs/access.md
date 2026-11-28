@@ -57,7 +57,13 @@ through every entry point (`AGENTS.md`).
     person filter (and a person's entries on their page) and the
     palette's people by the projects shared as members, as for
     own staff (`people_visible_to()`). Inactive own staff count as the
-    project's people (names in histories); the old title of a list moved
+    project's people (names in histories). **Who acted is always
+    named** (decided 2026-11-28 by the user, verification round 3): the
+    history, like the feed and the timeline, names who made a change
+    also to externals who may not otherwise know them (acting counts,
+    like clients seeing who completed a to-do); only the people a change
+    is about (assignees, people asked) read "someone" when unknown. The
+    old title of a list moved
     out of sight shows in the feed only to own staff. Errors naming
     people by ID say nothing about who exists.
   - Externals don't create projects, add or invite people or manage

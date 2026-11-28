@@ -179,7 +179,9 @@ item; every item's page links to it in its "More" menu, for staff
   `Project.people_known_to()`, `access.md`) or whose account is gone
   read "someone", as in the feed, the timeline and mails (decided
   2026-11-28, verification round 3: the history said "somebody";
-  "someone" everywhere).
+  "someone" everywhere). Who made a change is named to every viewer,
+  externals too (acting counts, decided 2026-11-28 by the user,
+  `access.md`).
 - Only the item's own rows: comments have their place on the page,
   files' versions are `files.md`'s, the timeline (`timeline.md`)
   shows the events between comments. Events say what happened, the
