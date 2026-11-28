@@ -104,7 +104,11 @@ Decisions (2026-11-20 unless dated):
   group and the list ("Ada moved 'Order the tent' to Done"), for
   everybody who sees the to-do, in mails too. The same person moving the
   same to-do within 10 minutes updates that event, like edits, so
-  dragging back and forth is one event with the last group. Reordering
+  dragging back and forth is one event with the last group; only into
+  the person's newest move of the to-do, and only when that one is a
+  column move too (fixed 2026-11-28, verification: moves before and
+  after a move to another list were one event, saying it came from a
+  column of the old list). Reordering
   within a group is no event; moving it out of every group reads "moved …
   out of its group" (decided 2026-11-21). **The group's title only where
   its list is seen** (verification round 2, 2026-11-28: a to-do moved in

@@ -1142,6 +1142,32 @@ class MoveBackTest(FeedBase):
         ops.move_todo(self.todo, todolist=self.shared, group=y, actor=self.ada)
         self.assertEqual(self.shown(), [(Action.MOVED, "Shared")])
 
+    def test_column_moves_dont_merge_across_a_list_move(self):
+        # A column move merges only into Ada's newest move of the to-do,
+        # when that one is a column move too (found 2026-11-28, verification)
+        a = ops.create_group(todolist=self.shared.todolist, title="ColA")
+        b = ops.create_group(todolist=self.shared.todolist, title="ColB")
+        plans = ops.create_list(
+            project=self.project, title="Plans", creator=self.ada, visible=True
+        )
+        c = ops.create_group(todolist=plans.todolist, title="ColC")
+        d = ops.create_group(todolist=plans.todolist, title="ColD")
+        ops.move_todo(self.todo, todolist=self.shared, group=a, actor=self.ada)
+        Event.objects.all().delete()
+        ops.move_todo(self.todo, todolist=self.shared, group=b, actor=self.ada)
+        ops.move_todo(self.todo, todolist=plans, group=c, actor=self.ada)
+        ops.move_todo(self.todo, todolist=plans, group=d, actor=self.ada)
+        moves = list(
+            Event.objects
+            .filter(item=self.todo, action=Action.MOVED)
+            .order_by("created_at", "pk")
+            .values_list("data", flat=True)
+        )
+        self.assertEqual(
+            [(m.get("group"), m.get("group_was")) for m in moves],
+            [("ColB", a.pk), (None, b.pk), ("ColD", c.pk)],
+        )
+
     def test_moved_to_another_list_then_into_a_column_there(self):
         plans = ops.create_list(project=self.project, title="Plans", creator=self.ada)
         later = ops.create_group(todolist=plans.todolist, title="Later")
