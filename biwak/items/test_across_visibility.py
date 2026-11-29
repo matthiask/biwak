@@ -123,6 +123,7 @@ class MovedTest(Moving):
         with self.captureOnCommitCallbacks(execute=True):
             ops.add_comment(self.todo, author=self.ada, content="Before")
         self.move()
+        self.todo.refresh_from_db()
         with self.captureOnCommitCallbacks(execute=True):
             ops.add_comment(self.todo, author=self.ada, content="After")
         with self.captureOnCommitCallbacks(execute=True):

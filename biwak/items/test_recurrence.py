@@ -14,7 +14,7 @@ from biwak.items import operations as ops
 from biwak.items.models import Item, Todo
 from biwak.organizations import activation
 from biwak.projects import operations as project_ops
-from biwak.test_utils import person, project, rule_post
+from biwak.test_utils import person, project, rule_post, watching_unseen
 
 
 ZURICH = ZoneInfo("Europe/Zurich")
@@ -344,8 +344,9 @@ class OperationsTest(RecurrenceTestCase):
         "Watching a list"): those who see it"""
         item = self.todo("FREQ=DAILY", todolist=self.internal)
         dan = person("Dan")
-        for user in [dan, self.cleo]:
-            set_level_override(user, NotificationLevel.EVERYTHING, item=self.internal)
+        set_level_override(dan, NotificationLevel.EVERYTHING, item=self.internal)
+        # Set while Cleo still saw it
+        watching_unseen(self.cleo, self.internal)
         ops.complete(item, actor=self.ada)
         new = self.following(item)
         self.assertTrue(Subscription.objects.filter(item=new, user=dan).exists())

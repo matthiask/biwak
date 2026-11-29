@@ -1043,7 +1043,6 @@ def update_answer(answer, content, *, actor, base=None):
 
 
 @transaction.atomic
-@transaction.atomic
 def set_mail_mode(item, *, user, mode):
     """How the person hears about answers; choosing a mail subscribes
     them: under the question's project lock, ``Gone`` when they don't see

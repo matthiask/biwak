@@ -330,10 +330,10 @@ on the hot path.
   (`todos.md`), the folder and the moved item of folders, docs and
   files (`files.md`), the item moved to another project, the trashed
   item a restore brings back (its list or folder shown meanwhile:
-  "…nothing was restored."; also when it moved meanwhile to a project
-  with other clients, who'd see it new: the request's
-  `visibility.shown_by_restoring()` compared with the locked row's,
-  verification round 8, 2026-11-29).
+  "…nothing was restored."; moved meanwhile to a project with other
+  clients, who'd see it new, it was compared the same way, verification
+  round 8, 2026-11-29; since round 10 anything moved to another project
+  meanwhile is refused, `ops.MovedAway` below).
   Creating and moving into something moved meanwhile to a project the
   person can't open is refused (`ops.refuse_moved_away()`, "This isn't
   here anymore…"), and so is a client's to-do created (or added from

@@ -9,7 +9,7 @@ from biwak.activity import mentions
 from biwak.activity.models import LevelOverride
 from biwak.activity.operations import set_level_override
 from biwak.items import operations as ops
-from biwak.test_utils import person, project
+from biwak.test_utils import person, project, watching_unseen
 
 
 class SettingsBase(TestCase):
@@ -68,7 +68,7 @@ class SettingsPagesTest(SettingsBase):
         set_level_override(self.cleo, "concerns_me", project=self.project)
         set_level_override(self.cleo, "everything", item=self.shared)
         # Set while it was visible, e.g.; never shown now
-        set_level_override(self.cleo, "everything", item=self.internal)
+        watching_unseen(self.cleo, self.internal)
         self.client.force_login(self.cleo)
         response = self.client.get("/accounts/settings/")
         self.assertContains(response, "Website")

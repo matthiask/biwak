@@ -302,8 +302,8 @@ class MovedOrTrashedAtTheSameMomentTest(TransactionTestCase):
         self.assertEqual(PublicLink.objects.count(), 1)
 
     def test_sharing_while_moving_to_another_project(self):
-        """No deadlock; the link made after the move lives in the new
-        project"""
+        """No deadlock; the share read the doc in its old project: refused
+        (``ops.MovedAway``, verification round 10), no link"""
         other = project("Other", members=[self.ada])
         race = self.Race(
             lambda: ops.move_to_project(
@@ -312,11 +312,10 @@ class MovedOrTrashedAtTheSameMomentTest(TransactionTestCase):
             self.share,
             pause="biwak.items.operations.record",
         )
-        self.assertEqual(self.errors(race), {})
-        self.assertEqual(
-            list(PublicLink.objects.values_list("item__project", flat=True)),
-            [other.pk],
-        )
+        self.assertEqual(list(race.errors), ["second"])
+        self.assertIsInstance(race.errors["second"], ops.MovedAway)
+        self.assertEqual(Item.objects.get(pk=self.doc.pk).project_id, other.pk)
+        self.assertFalse(PublicLink.objects.exists())
 
     def test_shared_while_moving_to_another_project(self):
         """The share first: the move ends the link"""

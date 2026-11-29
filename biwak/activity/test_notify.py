@@ -35,7 +35,7 @@ from biwak.activity.operations import (
 from biwak.items import operations as ops
 from biwak.items.models import Item
 from biwak.projects import operations as project_ops
-from biwak.test_utils import external, organization, person, project
+from biwak.test_utils import external, organization, person, project, watching_unseen
 
 
 class NotifyTest(TestCase):
@@ -501,14 +501,14 @@ class WatchingListsTest(TestCase):
         ops.move_todos_to([moved], todolist=self.board, actor=self.ada)
         self.assertEqual(self.subscribers(moved), {self.ada.pk, self.bob.pk})
         # Watchers who can't see it aren't subscribed
-        set_level_override(self.cleo, NotificationLevel.EVERYTHING, item=self.other)
+        watching_unseen(self.cleo, self.other)
         ops.move_todos([self.todo], todolist=self.other, actor=self.ada)
         self.assertNotIn(self.cleo.pk, self.subscribers(self.todo))
 
     def test_watchers_are_subscribed_to_to_dos_added_from_text(self):
         """And told once, by the list's event (decided 2026-11-28)"""
         self.watch(self.bob)
-        set_level_override(self.cleo, NotificationLevel.EVERYTHING, item=self.other)
+        watching_unseen(self.cleo, self.other)
         told = self.told(
             lambda: ops.add_from_text(self.board, "- One\n- Two", actor=self.ada)
         )
@@ -552,8 +552,7 @@ class WatchingListsTest(TestCase):
         self.assertFalse(Subscription.objects.filter(user=self.bob, item=new).exists())
 
     def test_watchers_who_cant_see_the_to_do_arent_subscribed(self):
-        subscribe(self.cleo, self.other)
-        set_level_override(self.cleo, NotificationLevel.EVERYTHING, item=self.other)
+        watching_unseen(self.cleo, self.other)
         new = ops.create_todo(todolist=self.other, title="Secret", creator=self.ada)
         self.assertFalse(Subscription.objects.filter(user=self.cleo, item=new).exists())
 
@@ -607,9 +606,10 @@ class WatchingListsTest(TestCase):
         subscribe(self.dan, self.other)
         # Watching the list it leaves
         self.watch(self.bob)
-        # Cleo can't see the internal list
-        for user in [self.ada, eve, self.cleo]:
+        for user in [self.ada, eve]:
             set_level_override(user, NotificationLevel.EVERYTHING, item=self.other)
+        # Cleo can't see the internal list
+        watching_unseen(self.cleo, self.other)
 
         def into_other():
             ops.move_todo(self.todo, todolist=self.other, actor=self.ada)

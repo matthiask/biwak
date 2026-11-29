@@ -108,7 +108,12 @@ class APITest(Fixture, TestCase):
         self.assertIn("confirm", detail)
         self.list.refresh_from_db()
         self.assertEqual(self.list.project, self.pitch)
-        response = self.move(self.ada, confirm=True)
+        # The plan's key from the answer's "send" (decided 2026-11-29 by the
+        # user, verification round 10); true only asks again
+        [send] = response.json()["send"]
+        self.assertEqual(send["field"], "confirm")
+        self.assertEqual(self.move(self.ada, confirm=True).status_code, 400)
+        response = self.move(self.ada, confirm=send["value"])
         self.assertEqual(response.status_code, 200, response.content)
         self.assertEqual(response.json()["project_id"], self.website.pk)
         self.assertEqual(response.json()["parent_id"], None)

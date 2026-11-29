@@ -62,6 +62,19 @@ def project(name="Website", *, members=(), all_access=True):
     return p
 
 
+def watching_unseen(user, item, level=NotificationLevel.EVERYTHING):
+    """A list's level override (and, for "everything", its subscription)
+    stored while the person still saw it: ``set_level_override()`` refuses
+    one for a list they don't see (``Gone``, verification round 10)"""
+    from biwak.activity.models import LevelOverride, Subscription
+
+    LevelOverride.objects.update_or_create(
+        user=user, item=item, defaults={"level": level}
+    )
+    if level == NotificationLevel.EVERYTHING:
+        Subscription.objects.get_or_create(user=user, item=item)
+
+
 def rule_post(rule, name="recurrence"):
     """What the rule widget posts for ``rule`` (the fields it shows, as a
     browser sends them); rules it can't show post what leaving it alone

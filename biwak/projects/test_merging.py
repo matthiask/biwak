@@ -208,6 +208,7 @@ class MergeTest(Fixture, TestCase):
 
     def test_trashed_items_restorable(self):
         self.merge()
+        self.gone.refresh_from_db()
         ops.restore(self.gone, actor=self.ada)
         self.gone.refresh_from_db()
         self.assertEqual(self.gone.status, Status.ACTIVE)
@@ -448,11 +449,11 @@ class LockOrderTest(TransactionTestCase):
             actor=self.ada,
         )
 
-    def check(self, race):
+    def check(self, race, *, completed=True):
         self.assertEqual({k: repr(v)[:200] for k, v in race.errors.items()}, {})
         water = Item.objects.select_related("todo").get(pk=self.water.pk)
         self.assertEqual(water.project_id, self.website.pk)
-        self.assertTrue(water.todo.is_completed)
+        self.assertEqual(water.todo.is_completed, completed)
 
     def test_completing_while_merging(self):
         self.check(
@@ -460,11 +461,13 @@ class LockOrderTest(TransactionTestCase):
         )
 
     def test_merging_while_completing(self):
-        self.check(
-            Race(
-                self.merge,
-                self.complete,
-                # Holding both projects' locks (one lock per project)
-                pause="biwak.items.operations.move_to_project",
-            )
+        """The completion read the to-do in the source: moved there
+        meanwhile, refused (``ops.MovedAway``, verification round 10)"""
+        race = Race(
+            self.merge,
+            self.complete,
+            # Holding both projects' locks (one lock per project)
+            pause="biwak.items.operations.move_to_project",
         )
+        self.assertIsInstance(race.errors.pop("second", None), ops.MovedAway)
+        self.check(race, completed=False)
