@@ -305,10 +305,12 @@ on the hot path.
   folder a doc, just left stored it visible inside an internal one).
   Lists and to-dos lock in one order (`specs/todos.md`). Docs lock their
   `Doc` row before items, as every doc's save does: a move or a switch
-  saves the typing in what it moves first, then locks the roots
-  (verification round 6, 2026-11-29: `move_item()` locked the roots
-  first and deadlocked with a doc's save, moving a doc while its typing
-  was saved, or switching a folder while it moved).
+  locks the `Doc` rows of the docs in what it moves first, then the
+  roots (verification round 6, 2026-11-29: `move_item()` locked the
+  roots first and deadlocked with a doc's save, moving a doc while its
+  typing was saved, or switching a folder while it moved), and saves
+  the typing once it holds its items (round 8: the typing's event
+  locked the project before them).
 - **Decided under the locks** (verification round 7, 2026-11-29): what
   a request decided on is read again once the operation holds its
   locks. The switch reads its item again under its root's lock: moved
@@ -332,6 +334,25 @@ on the hot path.
   files (`files.md`), the item moved to another project, the trashed
   item a restore brings back (its list or folder shown meanwhile:
   "…nothing was restored.").
+  **One lock order: items first, project rows last** (decided
+  2026-11-29, verification round 8, replacing round 7's projects
+  first; `ops.lock_projects()`). Items as their orders say: the `Doc`
+  rows of docs, roots and lists (`lock_roots()`, `ops.lock_lists()`),
+  their `TodoList` rows, what's in them (items, then `Todo` rows), then
+  public links (`public_links.operations.lock_links()`), then the
+  projects' rows (no key, pk order). Every change updates its project's
+  row with its event (`record()`), so that's the order they all had;
+  round 7's moves to another project, the selection's "Move…" and
+  "Copy…", which locked the projects first, deadlocked with completing,
+  creating or editing what they moved and with sharing it (PostgreSQL
+  aborted one, a 500). Moves to another project lock the item, what's
+  in it and its links, then both projects, and read `archived_at` under
+  that lock (a project archived meanwhile still refuses them);
+  archiving locks the project's links, then the project; posting a
+  message locks only the project; a share locks the item, its link,
+  then the project (archived meanwhile, still refused). Once an
+  operation holds a project's row it locks no more items: it records
+  its events after it holds what it changes.
 - Comments, files attached to texts and events follow their item.
 - **Events store whether their item was visible when they happened**
   (`Event.is_client_visible`, after the visibility review): events keep
