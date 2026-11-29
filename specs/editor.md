@@ -103,7 +103,8 @@ Always visible above every Markdown field (`data-toolbar`, set on every
 `Textarea` by `BootstrapMixin`; `frontend/toolbar.js`,
 `forms/_toolbar.html`): bold, italic, link, heading, bulleted, numbered
 and checklist, quote, code, mention (where the field has mentions),
-attach.
+attach. The checklist's icon is a ticked box (`check-square`; decided
+2026-11-29 by the user: the list with ticks read as another list).
 
 - Buttons wrap the selection or the current line like GitHub's and
   toggle; they edit through `execCommand("insertText")`, so undo works,
