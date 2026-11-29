@@ -1144,7 +1144,7 @@ promises (`wait_until()`); three people typing needed a longer wait; the
 tiles' script says when it's ready.
 
 **Still open** (found while building): images over 50 megapixels get no
-preview (the limit is to confirm with the user); avatars and the
+preview (confirmed by the user); avatars and the
 importer's images decode without that check; a moved group's unchanged
 internal to-dos in twins in other projects don't follow it; a to-do
 whose list wasn't imported, made internal in Basecamp after a move, stays

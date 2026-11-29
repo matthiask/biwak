@@ -477,7 +477,7 @@ versions.
   rendered a bitmap of gigabytes): at most 4000 pixels high too (a PDF
   page rendered at that scale, a tall image scaled to it); images with
   more than 50 million pixels have none (checked before decoding; the
-  limit chosen 2026-11-29, to confirm with the user), JPEGs decoded at
+  limit confirmed by the user 2026-11-29: "50 megapixels is a lot"), JPEGs decoded at
   the smallest scale still 400 pixels wide (Pillow's `draft()`).
 
 ## Who may change what
