@@ -72,6 +72,37 @@ class PageTest(E2ETestCase):
         self.assertEqual(toggle.get_attribute("title"), "Theme: Auto")
         self.wait_for_theme("auto")
 
+    def test_quick_clicks_save_the_last_theme(self):
+        """Two clicks in a row: the second save waits for the first, which
+        would otherwise be answered last and win"""
+        page = self.page
+        # The saves the page started
+        page.add_init_script("""(() => {
+            window.themeSaves = []
+            const fetch = window.fetch
+            window.fetch = (url, options) => {
+                if (String(url).includes("/appearance/"))
+                    themeSaves.push(options.body.get("theme"))
+                return fetch(url, options)
+            }
+        })()""")
+        self.goto(page, self.project)
+        held = []
+        page.route(
+            "**/accounts/settings/appearance/",
+            lambda route: held.append(route) if not held else route.continue_(),
+        )
+        toggle = page.locator("[data-theme-toggle]")
+        with page.expect_request("**/accounts/settings/appearance/"):
+            toggle.click()
+        toggle.click()
+        expect(toggle).to_have_attribute("title", "Theme: Dark")
+        # The first save (light) isn't answered yet: the second waits
+        self.assertEqual(page.evaluate("themeSaves"), ["light"])
+        held[0].continue_()
+        self.wait_for_theme("dark")
+        self.assertEqual(page.evaluate("themeSaves"), ["light", "dark"])
+
     def wait_for_theme(self, theme):
         self.wait_until(
             self.page,

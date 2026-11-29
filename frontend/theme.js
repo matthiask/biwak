@@ -46,16 +46,24 @@ export const setTheme = (mode) => {
   }
 }
 
+// One save after the other: two quick clicks send two, and the first one
+// answered last would win
+let saving = Promise.resolve()
+
 // Also for the palette's action
 export function cycleTheme() {
   const next = { auto: "light", light: "dark", dark: "auto" }[getThemeMode()]
   if (person()) {
     root.dataset.themeMode = next
-    send(
-      "/accounts/settings/appearance/",
-      { theme: next },
-      { "X-Biwak-Fragment": "1" },
-    ).catch(() => {})
+    saving = saving
+      .then(() =>
+        send(
+          "/accounts/settings/appearance/",
+          { theme: next },
+          { "X-Biwak-Fragment": "1" },
+        ),
+      )
+      .catch(() => {})
   } else {
     storage.set(next)
   }
