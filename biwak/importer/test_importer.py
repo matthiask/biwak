@@ -2659,6 +2659,57 @@ class MovesTest(ImportCase):
         self.assertEqual(visibility.check(), [])
         self.assertEqual(self.run_import().unnested, [])
 
+    def test_folders_nested_the_other_way_get_basecamps_switch(self):
+        """The folder moved out to the top gets Basecamp's switch, as one
+        at the top has (found 2026-11-29 in verification round 8: Biwak's
+        move had left it internal, with what it contains)"""
+        public, mixed = self.item("Public"), self.item("Mixed")
+        private = self.item("Private")
+        self.assertTrue(mixed.visible_to_clients)
+        ops.move_item(mixed, parent=public, actor=self.ada)
+        self.move("/vaults/400/vaults.json", "/vaults/430/vaults.json")
+        self.run_import()
+        public.refresh_from_db()
+        mixed.refresh_from_db()
+        self.assertEqual((mixed.parent, public.parent), (None, mixed))
+        self.assertTrue(mixed.is_client_visible)
+        self.assertTrue(self.item("Public doc").is_client_visible)
+        event = Event.objects.filter(
+            item=mixed, action=Action.VISIBILITY_CHANGED
+        ).latest("pk")
+        self.assertEqual((event.actor, event.data["imported"]), (None, "basecamp"))
+        self.assertEqual(visibility.check(), [])
+        # One this run didn't read: as noted on its mapping
+        importer = Importer(self.client_, actor=self.ada)
+        self.assertEqual(
+            [importer._basecamp_switch(mixed), importer._basecamp_switch(private)],
+            [True, False],
+        )
+
+    def test_folders_nested_the_other_way_out_into_the_trash(self):
+        """The folder moved out goes where Basecamp has it, into a folder in
+        Biwak's trash: in the trash with it, as the other moves (found
+        2026-11-29 in verification round 8: it stayed active)"""
+        public, deeper, private = (
+            self.item("Public"),
+            self.item("Deeper"),
+            self.item("Private"),
+        )
+        ops.move_item(deeper, parent=public, actor=self.ada)
+        ops.trash(private, actor=self.ada)
+        self.move("/vaults/400/vaults.json", "/vaults/421/vaults.json")
+        self.run_import()
+        deeper.refresh_from_db()
+        public.refresh_from_db()
+        private.refresh_from_db()
+        self.assertEqual((deeper.parent, public.parent), (private, deeper))
+        for item in (deeper, public, self.item("Public doc")):
+            self.assertEqual(
+                (item.status, item.trashed_at),
+                (Status.TRASHED, private.trashed_at),
+                item,
+            )
+
     def test_not_for_unchanged_ones_nor_in_a_dry_run(self):
         food = self.item("Buy giraffe food")
         self.move("/todolists/301/todos.json", "/todolists/302/todos.json")

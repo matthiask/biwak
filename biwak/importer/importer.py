@@ -561,6 +561,9 @@ class Importer(Resolver):
         # Folder item ID: the ID of its parent folder (None: the top) where
         # this run read it in Basecamp (``_unnest()``)
         self._read_in = {}
+        # Top-level folder item ID: Basecamp's switch as this run read it
+        # (``_unnest()``)
+        self._read_visible = {}
         # (Basecamp type, ID) of the group or column being imported, for its
         # twin in the internal list
         self._group_key = None
@@ -3180,7 +3183,11 @@ class Importer(Resolver):
         "A folder can't be moved into itself." aborted every later run).
         The folder in ``folder`` holding ``parent`` goes where this run read
         it in Basecamp, else where ``folder`` is, now, as the import's
-        change; reported."""
+        change; reported. At the top it gets Basecamp's switch, which
+        Biwak's move had taken (found 2026-11-29 in verification round 8:
+        it stayed internal for good); into a folder in Biwak's trash it is
+        in the trash with it (``_in_trash()``, round 8: it stayed
+        active)."""
         inside = Item.objects.descendants(folder)
         if not inside.filter(pk=parent.pk).exists():
             return
@@ -3200,9 +3207,30 @@ class Importer(Resolver):
                 where = Item.objects.get(pk=folder.parent_id)
         with self._now():
             ops.move_item(child, parent=where, actor=None)
+            child.refresh_from_db()
+            visible = self._basecamp_switch(child)
+            if (
+                child.has_switch
+                and visible is not None
+                and child.visible_to_clients != visible
+            ):
+                ops.set_visibility(child, visible=visible, actor=None)
+        self._in_trash(child)
         self.report.unnested.append(
             f'{folder.project.name}: "{child.title}" out of "{folder.title}"'
         )
+
+    def _basecamp_switch(self, folder):
+        """Basecamp's switch of a top-level folder: as this run read it,
+        else as noted on its mapping (``_top_visibility()``), else None"""
+        if folder.pk in self._read_visible:
+            return self._read_visible[folder.pk]
+        mapped = ImportedObject.objects.filter(
+            basecamp_type="Vault",
+            content_type=ContentType.objects.get_for_model(Item),
+            object_id=folder.pk,
+        ).first()
+        return mapped.done.get("visible") if mapped is not None else None
 
     def _internal_where_it_is(self, item, rec):
         """Moved in Basecamp into an internal list or folder while its
@@ -3736,6 +3764,8 @@ class Importer(Resolver):
         item = self._upsert("Vault", rec, create=create, update=update, follow=True)
         if item is not None:
             self._read_in[item.pk] = parent.pk if parent is not None else None
+        if item is not None and not nested:
+            self._read_visible[item.pk] = visible
         basecamp = visible
         if not nested:
             visible = self._container_visible("Vault", rec, item, visible)
