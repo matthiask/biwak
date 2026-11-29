@@ -73,6 +73,7 @@ biwak trash --project PROJECT
 biwak docs versions DOC
 biwak docs restore-version DOC VERSION
 biwak projects archive PROJECT
+biwak projects merge PROJECT --into TARGET --confirm
 biwak files move 31 32 --project PROJECT --folder 30
 biwak files trash 33 34 --project PROJECT
 biwak search tent
@@ -100,7 +101,7 @@ the same notifications.
 
 Where the pages would ask first (showing something to clients, a move
 showing clients something, people added or dropped by a move to another
-project), a command stops and says why, and which of its options goes
+project, merging projects), a command stops and says why, and which of its options goes
 ahead anyway (`--show-to-clients`, `--confirm`). What it can't take is
 named by the option or argument it came from (`--due: Input should be a
 valid date…`).

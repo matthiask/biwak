@@ -906,6 +906,17 @@ def merge_plan(source, target):
     )
 
 
+def merge_refused(source, target):
+    """Why ``source`` can't be merged into ``target``, or None"""
+    if source.pk == target.pk:
+        return _("A project can't be merged into itself.")
+    if source.is_template or target.is_template:
+        return _("Templates aren't merged.")
+    if source.archived_at is not None or target.archived_at is not None:
+        return _("Nothing moves into or out of an archived project.")
+    return None
+
+
 class MergeChanged(ValueError):
     def __init__(self, source, target):
         super().__init__(
@@ -930,12 +941,8 @@ def merge_project(source, *, into, actor, key=None):
         raise PermissionError("Only own staff merge projects.")
     projects = item_ops.lock_projects(source.pk, into.pk)
     source, target = projects[source.pk], projects[into.pk]
-    if source.pk == target.pk:
-        raise ValueError(_("A project can't be merged into itself."))
-    if source.is_template or target.is_template:
-        raise ValueError(_("Templates aren't merged."))
-    if source.archived_at is not None or target.archived_at is not None:
-        raise ValueError(_("Nothing moves into or out of an archived project."))
+    if refused := merge_refused(source, target):
+        raise ValueError(refused)
     if key is not None and merge_plan(source, target).key() != key:
         raise MergeChanged(source, target)
     for user in (

@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Biwak\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-29 13:46+0100\n"
+"POT-Creation-Date: 2026-11-29 13:50+0100\n"
 "PO-Revision-Date: 2026-11-22 14:00+0100\n"
 "Last-Translator: Biwak\n"
 "Language-Team: German\n"
@@ -4370,7 +4370,7 @@ msgstr "Nur Mitarbeitende verwalten Organisationen."
 msgid "%(people)s. Send the IDs of those who move along in move_ids ([] for nobody)."
 msgstr "%(people)s. Schick die IDs derer, die mitverschoben werden, in move_ids ([] für niemanden)."
 
-#: biwak/organizations/api.py
+#: biwak/organizations/api.py biwak/projects/api.py
 msgid "Send “confirm”: true to merge them anyway."
 msgstr "Sende „confirm“: true, um sie trotzdem zusammenzuführen."
 
@@ -5403,6 +5403,10 @@ msgid "%(field)s can't be empty."
 msgstr "%(field)s darf nicht leer sein."
 
 #: biwak/projects/api.py
+msgid "Only own staff merge projects."
+msgstr "Nur Mitarbeitende der eigenen Organisation führen Projekte zusammen."
+
+#: biwak/projects/api.py
 #, python-format
 msgid "Nobody has been invited. %(errors)s"
 msgstr "Niemand wurde eingeladen. %(errors)s"
@@ -5708,17 +5712,17 @@ msgid "Templates are for all staff."
 msgstr "Vorlagen sind für das ganze Team."
 
 #: biwak/projects/operations.py
-#, python-format
-msgid "%(source)s or %(target)s changed meanwhile: nothing was merged."
-msgstr "%(source)s oder %(target)s wurde inzwischen geändert: Es wurde nichts zusammengeführt."
-
-#: biwak/projects/operations.py
 msgid "A project can't be merged into itself."
 msgstr "Ein Projekt kann nicht mit sich selbst zusammengeführt werden."
 
 #: biwak/projects/operations.py
 msgid "Templates aren't merged."
 msgstr "Vorlagen werden nicht zusammengeführt."
+
+#: biwak/projects/operations.py
+#, python-format
+msgid "%(source)s or %(target)s changed meanwhile: nothing was merged."
+msgstr "%(source)s oder %(target)s wurde inzwischen geändert: Es wurde nichts zusammengeführt."
 
 #: biwak/projects/overview.py
 msgid "A–Z"

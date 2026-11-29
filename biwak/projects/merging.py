@@ -134,6 +134,23 @@ def merge_notes(plan, viewer):
     }
 
 
+def merge_text(plan, viewer):
+    """``merge_notes()`` as one text (the API's 400)"""
+    notes = merge_notes(plan, viewer)
+    return " ".join(
+        filter(
+            None,
+            [
+                notes["moves"],
+                notes["people"],
+                *notes["clients"],
+                *notes["warnings"],
+                notes["archived"],
+            ],
+        )
+    )
+
+
 class MergeForm(Confirming):
     project = ProjectChoice(Project.objects.none(), label=_("project"))
 
