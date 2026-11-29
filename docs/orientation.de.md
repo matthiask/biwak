@@ -335,9 +335,11 @@ bei den Einladungszeilen eines neuen Projekts) kannst du ein paar Worte
 für alle in den Zeilen hinzufügen, zum Beispiel, um zu sagen, warum du
 sie einlädst: reiner Text, bis zu 2000 Zeichen. Die Mail zitiert sie
 über ihrem üblichen Text („Ada Example hat geschrieben:“), auch die
-Mail an Personen mit einem Konto, dass sie hinzugefügt wurden. Sie
-bleibt bei der Einladung: „Erneut senden“ schickt sie nochmals. Auf der
-Kommandozeile: `--message`.
+Mail an Personen mit einem Konto, dass sie hinzugefügt wurden (in einem
+neuen Projekt auch an die, die du angekreuzt hast). Sie bleibt bei der
+Einladung: „Erneut senden“ schickt sie nochmals; eine spätere Einladung
+mit einer Notiz ersetzt sie für alle, die sich noch nicht angemeldet
+haben. Auf der Kommandozeile: `--message`.
 
 **Einladungen:** Bis sich jemand zum ersten Mal anmeldet, sehen
 Mitarbeitende „Eingeladen, noch nicht angemeldet“ daneben, mit wer

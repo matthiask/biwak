@@ -221,8 +221,14 @@ class NewProjectForm(ProjectForm):
             prefix="invite",
             form_kwargs={"organizations": self.chosen},
         )
-        # One for all the rows (GitHub issue #5)
+        # One for all the rows (GitHub issue #5), and the people ticked
+        # (decided 2026-11-29 by the user, verification round 10)
         self.fields["message"] = message_field()
+        self.fields["message"].help_text = _(
+            "Optional, plain text: in the mails to everybody you add or invite"
+            " here, quoted with your name. For example to say why you're adding"
+            " them."
+        )
 
     def is_valid(self):
         valid = super().is_valid()
@@ -299,8 +305,11 @@ def _create_project(form, data, *, actor):
             for field in ["name", "description", "is_all_access", "color"]
         },
     )
+    message = project_ops.clean_message(data.get("message", ""))
     for user in [*data.get("people", []), *data.get("staff", [])]:
-        project_ops.add_member(project, user, actor=actor)
+        # The personal message in their "added you" mail too (decided
+        # 2026-11-29 by the user, verification round 10)
+        project_ops.add_member(project, user, actor=actor, message=message)
     for row in form.invites.cleaned_data if form.stage == PEOPLE else []:
         if row.get("email"):
             project_ops.invite(
@@ -309,7 +318,7 @@ def _create_project(form, data, *, actor):
                 full_name=row["full_name"],
                 organization=row["organization"],
                 actor=actor,
-                message=data.get("message", ""),
+                message=message,
             )
     if data.get("template"):
         # After the members: assignees who wouldn't see the copy are added

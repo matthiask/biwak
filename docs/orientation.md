@@ -289,8 +289,10 @@ among a new project's invite rows) you can add a few lines for
 everybody in the rows, for example to say why you're inviting them:
 plain text, up to 2,000 characters. The mail quotes it above its usual
 text ("Ada Example wrote:"), also the mail telling people with an
-account they were added. It stays with the invitation: "Resend" sends it
-again. On the command line: `--message`.
+account they were added (in a new project also those you ticked). It
+stays with the invitation: "Resend" sends it again; a later invitation
+with a message replaces it for somebody who hasn't signed in yet. On the
+command line: `--message`.
 
 **Invitations:** until someone signs in for the first time, staff see
 "Invited, not signed in yet" next to them, with who invited them and
