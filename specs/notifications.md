@@ -37,9 +37,15 @@ today alone, verification round 2, 2026-11-28), and never one mailed to
 somebody already (the 30-minute cap or the digest went out while the
 person kept editing): what follows is a new event, unread again and
 mailed by the usual rules (decided 2026-11-28, verification round 3:
-the edits after the capped mail were never told); a merged
-edit tells nobody again who was told already, except people mentioned in
-it for the first time. Its `mentioned` follows the text after its last
+the edits after the capped mail were never told). Mailed means mailed:
+a notification marked sent without a mail (`Notification.skipped`:
+unsubscribing, an item hidden from the person for now, an address that
+bounced) doesn't end the session, and a merged edit tells that person
+again if they're still told, bringing the notification back as waiting
+(decided 2026-11-29 by the user, verification round 5: somebody
+unsubscribing split another person's edits into two events). A merged
+edit tells nobody again who was mailed already, except people mentioned
+in it for the first time. Its `mentioned` follows the text after its last
 change (consistent, 2026-11-28, `mentions.update()`): somebody mentioned
 in an earlier part and removed again isn't "mentioned" (no "mentioned
 you", not in "For you" or pushes); who was told already stays told. An edit of a batch ("Due date…" of several
@@ -58,7 +64,7 @@ outside changed nothing but fields the batch changed (decided
   What waits to be mailed or pushed about the item isn't sent after
   unsubscribing (decided 2026-11-29 by the user, verification round 4):
   `unsubscribe()` marks the item's unsent notifications sent and pushed
-  without a mail (they stay in the lantern), except those that would
+  without a mail (`skipped`; they stay in the lantern), except those that would
   tell them unsubscribed too (mentioning or assigning them, reactions
   to theirs, sharing with them).
 - Subscribing to a container also means hearing about items created in
@@ -420,7 +426,7 @@ large).
   (`lantern.md`). Inactive people's notifications are deleted, and so
   are clients' of events internal when they happened. Those of an item
   trashed or hidden from the person for now are kept, marked sent
-  without a mail (decided 2026-11-28, `mails._unseen()`): restoring
+  without a mail (decided 2026-11-28, `mails._unseen()`, `skipped`): restoring
   the item (or showing it again) brings them back unread in the lantern,
   not mailed late. The lantern, its counts and digests leave them out
   while the item is trashed or hidden (`visible_to()`); the level decided who was

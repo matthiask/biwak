@@ -320,6 +320,12 @@ class Notification(models.Model):
     # after it (decided 2026-11-28, specs/notifications.md)
     waiting_since = models.DateTimeField(_("waiting since"), default=timezone.now)
     sent_at = models.DateTimeField(_("sent at"), null=True, blank=True)
+    # Marked sent without a mail (unsubscribing, an item hidden from them,
+    # an address which bounced): not mailed, so it doesn't end an edit
+    # session (``operations.record()``), and a later change to the event
+    # tells them again (``notify._tell()``; decided 2026-11-29 by the user,
+    # verification round 5)
+    skipped = models.BooleanField(_("skipped"), default=False)
     # Read in the lantern, or the item opened (null: unread)
     read_at = models.DateTimeField(_("read at"), null=True, blank=True)
     # Marked unread by hand in the lantern: never mailed afterwards

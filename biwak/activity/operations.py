@@ -4,7 +4,7 @@ from contextvars import ContextVar
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import Exists, OuterRef, Q
 from django.db.models.functions import Coalesce, Greatest
 from django.utils import timezone
 from django.utils.translation import gettext
@@ -14,6 +14,7 @@ from biwak.activity.models import (
     Action,
     Event,
     LevelOverride,
+    Notification,
     Subscription,
     Unsubscription,
 )
@@ -180,8 +181,14 @@ def record(*, actor, action, project, item=None, internal=False, **data):
         ).exclude(
             # Nor one mailed already (``mails.WAIT_AT_MOST``, the digest):
             # what follows is new, told and mailed again (decided
-            # 2026-11-28, verification round 3)
-            notifications__sent_at__isnull=False
+            # 2026-11-28, verification round 3). Marked sent without a mail
+            # isn't mailed (decided 2026-11-29 by the user, verification
+            # round 5: somebody unsubscribing split the edits)
+            Exists(
+                Notification.objects.filter(
+                    event=OuterRef("pk"), sent_at__isnull=False, skipped=False
+                )
+            )
         )
         if action == Action.EDITED:
             # A change of a check-in's people asked merges only with the
@@ -395,7 +402,7 @@ def _skip_waiting(user, item):
     if skipped:
         now = timezone.now()
         Notification.objects.filter(pk__in=skipped).update(
-            sent_at=now, pushed_at=Coalesce("pushed_at", now)
+            sent_at=now, skipped=True, pushed_at=Coalesce("pushed_at", now)
         )
 
 

@@ -336,12 +336,13 @@ class User(AbstractBaseUser):
 
     def _drop_waiting_mails(self):
         """What piled up while the address was undeliverable is never
-        mailed: it's in the lantern (decided 2026-11-21). Marked as sent,
-        so a later change to the same event is a new notification."""
+        mailed: it's in the lantern (decided 2026-11-21). Marked as sent
+        without a mail (``Notification.skipped``), so a later change to the
+        same event tells them again."""
         from biwak.activity.models import Notification
 
         Notification.objects.filter(user=self, sent_at__isnull=True).update(
-            sent_at=timezone.now()
+            sent_at=timezone.now(), skipped=True
         )
 
     def clean(self):

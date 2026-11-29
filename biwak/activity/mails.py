@@ -754,12 +754,14 @@ def _prepare(user, pks, now, build, kind):
             message = build(deliverable)
     sent = [n.pk for n in deliverable] if message else []
     # About an item trashed or hidden from them for now: kept, marked sent
-    # without a mail, so restoring brings them back unread in the lantern,
+    # without a mail (``skipped``), so restoring brings them back unread in the lantern,
     # not mailed late (decided 2026-11-28). The rest never sent: gone.
     unseen = _unseen(claimed, user)
     Notification.objects.filter(
         pk__in={n.pk for n in claimed} - set(sent) - unseen
     ).delete()
+    if unseen:
+        Notification.objects.filter(pk__in=unseen).update(skipped=True)
     if message is None:
         return False
     items = {n.event.item_id for n in deliverable}

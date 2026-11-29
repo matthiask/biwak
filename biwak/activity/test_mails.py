@@ -13,7 +13,7 @@ from biwak.accounts.models import MailDelivery, NotificationLevel
 from biwak.activity import lantern, mails as mails_module, mentions
 from biwak.activity.mails import send_mails, unsubscribe_token
 from biwak.activity.models import Action, Event, Notification, Subscription
-from biwak.activity.operations import subscribe
+from biwak.activity.operations import subscribe, unsubscribe
 from biwak.files import attachments
 from biwak.items import operations as ops
 from biwak.items.models import Item
@@ -183,6 +183,28 @@ class MailsTest(MailsBase):
             self.act(lambda: ops.update_todo(self.todo, actor=self.ada, title="Tents"))
         self.assertEqual(self.send(start + dt.timedelta(minutes=31)), 0)
         self.assertEqual(self.send(start + dt.timedelta(minutes=36)), 1)
+
+    def test_skipped_notifications_dont_split_edits(self):
+        """Somebody unsubscribing marks their notification sent without a
+        mail: the editor's next change still merges, and who resubscribed
+        is told again (decided 2026-11-29 by the user, verification round
+        5: the others got "changed it" twice)"""
+        carl = person("Carl")
+        self.project.memberships.create(user=carl)
+        subscribe(carl, self.todo)
+        start = timezone.now()
+        self.act(lambda: ops.update_todo(self.todo, actor=self.ada, title="Tent"))
+        with time_machine.travel(start + dt.timedelta(minutes=2), tick=False):
+            unsubscribe(carl, self.todo)
+            subscribe(carl, self.todo)
+        with time_machine.travel(start + dt.timedelta(minutes=4), tick=False):
+            self.act(lambda: ops.update_todo(self.todo, actor=self.ada, title="Tents"))
+        self.assertEqual(Event.objects.filter(action=Action.EDITED).count(), 1)
+        self.assertEqual(self.send(start + dt.timedelta(minutes=15)), 2)
+        self.assertEqual(
+            sorted(m.to[0] for m in mail.outbox), [self.bob.email, carl.email]
+        )
+        self.assertEqual(Notification.objects.filter(user=carl).count(), 1)
 
     def test_internal_items_not_mailed_to_clients(self):
         """Access is checked again when sending"""
