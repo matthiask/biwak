@@ -2838,10 +2838,29 @@ def move_people(item, project):
 def moving_people(items, project, *, visible):
     """``people_plan()`` of moving ``items`` (visible to clients or not)
     into ``project``: the assignees of their open to-dos and the people
-    asked on their check-ins, like assignees (decided 2026-11-29,
-    specs/merging-projects.md), added there, those and their subscribers
-    dropped (people asked stay in "People asked", not asked while they
-    don't see it); inactive ones added as inactive members"""
+    asked on their check-ins who see them now (as if active), like
+    assignees (decided 2026-11-29, specs/merging-projects.md), added there,
+    those and their subscribers dropped (people asked stay in "People
+    asked", not asked while they don't see it); inactive ones added as
+    inactive members. People asked who left or lost sight of it aren't
+    counted: added nowhere, they stay listed, not asked (decided
+    2026-11-29 by the user, verification round 9: they became members of
+    the target)."""
+    questions = items.filter(kind=Kind.QUESTION)
+    asked = Q(pk__in=[])
+    for project_id, shown in (
+        questions.order_by().values_list("project", "is_client_visible").distinct()
+    ):
+        asked |= Q(
+            pk__in=User.objects
+            .filter(
+                questions_asked__item__in=questions.filter(
+                    project=project_id, is_client_visible=shown
+                )
+            )
+            .filter(staying(Project.objects.get(pk=project_id), shown))
+            .values("pk")
+        )
     return people_plan(
         User.objects.filter(
             Q(
@@ -2849,7 +2868,7 @@ def moving_people(items, project, *, visible):
                     kind=Kind.TODO, todo__completed_at__isnull=True
                 )
             )
-            | Q(questions_asked__item__in=items.filter(kind=Kind.QUESTION))
+            | asked
         ),
         User.objects.filter(subscriptions__item__in=items),
         project,

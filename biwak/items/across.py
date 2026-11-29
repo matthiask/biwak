@@ -94,7 +94,20 @@ def move_notes(item, project, viewer):
     see it)``, each sentences or empty."""
     added, dropped = (list(people) for people in ops.move_people(item, project))
     notes = [opening_note(item.project, project), _added(added, item, project, viewer)]
-    if dropped:
+    if dropped and item.kind == Kind.QUESTION:
+        # People asked aren't assigned (decided 2026-11-29 by the user,
+        # verification round 9)
+        notes.append(
+            ngettext(
+                "%(names)s won't see it in %(project)s: they won't be asked"
+                " and they'll be unsubscribed.",
+                "%(names)s won't see it in %(project)s: they won't be asked"
+                " and they'll be unsubscribed.",
+                len(dropped),
+            )
+            % {"names": _names(dropped, item.project, viewer), "project": project}
+        )
+    elif dropped:
         notes.append(
             ngettext(
                 "%(names)s won't see it in %(project)s: they'll be unassigned"

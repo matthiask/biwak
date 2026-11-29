@@ -135,7 +135,19 @@ and answering, `mails.py`).
   (the one lock order, `access.md`): the switch takes the question's
   lock, removing a member holds the project's row until it commits
   (2026-11-29, verification round 8: a client's answer was created
-  inside a question made internal meanwhile). **Answered elsewhere meanwhile**: the
+  inside a question made internal meanwhile). **Moved meanwhile** to
+  another project: `answer()` reads the question again under its lock,
+  so the answer is created where the question is now, access checked
+  there, a mail reply's attachments following it (2026-11-29,
+  verification round 9: created in the old project, its clients saw
+  it). Editing "People asked" likewise: `set_people()` locks the
+  question's item and reads it again, the people checked against its
+  project now. **Moving or merging** a check-in counts only the people
+  asked who see it now (as if active) as its assignees (decided
+  2026-11-29 by the user, verification round 9): those who left or lost
+  sight of it are added nowhere, staying listed as not asked; the move
+  dialog says of clients asked who won't see it there "they won't be
+  asked" (not "unassigned"). **Answered elsewhere meanwhile**: the
   plain form opened without an answer of the person's carries
   `base=none` (`ops.NO_ANSWER`), and `answer()` refuses it like a stale
   edit (`StaleEdit`, the text kept in the form) when the person has an

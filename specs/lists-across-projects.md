@@ -63,7 +63,7 @@ Templates copy lists the same way (`templates.md`).
 - **People** (decided 2026-11-22): assignees of open to-dos stay. Those who see the
   item in the target (members; own staff of an all-access project) just
   stay (the people asked on a check-in count as its assignees, decided
-  2026-11-29: staff added, clients who won't see it unsubscribed, kept
+  2026-11-29, those who see it now only, verification round 9: staff added, clients who won't see it unsubscribed, kept
   in "People asked" and not asked there, as `checkins.md` keeps them), own staff and externals who aren't members are added as members
   (also own staff of an all-access project, decided 2026-11-29 by the
   user, verification round 5) (the

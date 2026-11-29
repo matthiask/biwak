@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Biwak\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-29 15:56+0100\n"
+"POT-Creation-Date: 2026-11-29 16:10+0100\n"
 "PO-Revision-Date: 2026-11-22 14:00+0100\n"
 "Last-Translator: Biwak\n"
 "Language-Team: German\n"
@@ -3294,6 +3294,13 @@ msgstr[1] "%(names)s werden zu %(project)s hinzugefügt."
 #, python-format
 msgid "%(source)s is limited: all staff will see its items in %(target)s."
 msgstr "%(source)s ist eingeschränkt: Alle Mitarbeitenden werden seine Inhalte in %(target)s sehen."
+
+#: biwak/items/across.py
+#, python-format
+msgid "%(names)s won't see it in %(project)s: they won't be asked and they'll be unsubscribed."
+msgid_plural "%(names)s won't see it in %(project)s: they won't be asked and they'll be unsubscribed."
+msgstr[0] "%(names)s sieht es in %(project)s nicht: wird nicht gefragt, das Abonnement fällt weg."
+msgstr[1] "%(names)s sehen es in %(project)s nicht: werden nicht gefragt, die Abonnements fallen weg."
 
 #: biwak/items/across.py
 #, python-format
