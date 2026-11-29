@@ -150,6 +150,44 @@ def items_move(item, project, confirm, as_json):
     return None
 
 
+@items.command("trash")
+@click.argument("item", type=int)
+@json_option
+def items_trash(item, as_json):
+    """Move ITEM (with what's in it) to the trash, for 30 days; clients
+    only what they created"""
+    data = request("DELETE", f"items/{item}/")
+    if as_json:
+        return echo_json(data)
+    click.echo(f"Moved #{data['id']} {data['title']} to the trash.")
+    return None
+
+
+@items.command("restore")
+@click.argument("item", type=int)
+@click.option(
+    "--show-to-clients",
+    is_flag=True,
+    help="Restore it although clients will see what they didn't see before.",
+)
+@json_option
+def items_restore(item, show_to_clients, as_json):
+    """Restore ITEM from the trash (staff). Into a place clients see, what
+    they didn't see when it was trashed: the error says what,
+    --show-to-clients restores it anyway."""
+    data = request(
+        "POST",
+        f"items/{item}/restore/",
+        json={"show_to_clients": show_to_clients},
+        options={"show_to_clients": add("--show-to-clients", "restore it")},
+    )
+    if as_json:
+        return echo_json(data)
+    shown = " [clients]" if data["visible_to_clients"] else ""
+    click.echo(f"Restored #{data['id']} {data['title']}.{shown}")
+    return None
+
+
 @items.command("history")
 @click.argument("item", type=int)
 @json_option

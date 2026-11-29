@@ -22,7 +22,7 @@ from biwak.activity.models import Action, Event, LevelOverride
 from biwak.activity.operations import subscribe
 from biwak.files.models import Attachment
 from biwak.items import operations as ops
-from biwak.items.models import Comment, Item, Kind, Todo, TodoList
+from biwak.items.models import Comment, Item, Kind, Status as ItemStatus, Todo, TodoList
 from biwak.projects.models import Membership
 from biwak.test_utils import person, project
 
@@ -1033,6 +1033,35 @@ class CLIListsAndVisibilityTest(CLITest):
         result = self.biwak("items", "hide-from-clients", self.list.pk, user=self.cleo)
         self.assertEqual(result.exit_code, 1)
         self.assertIn("403: Only staff can change what clients see.", result.output)
+
+    def test_items_trash_and_restore(self):
+        """Decided 2026-11-29 by the user, verification round 5: the API
+        had them, the CLI didn't"""
+        internal = ops.create_list(
+            project=self.project, title="Internal", creator=self.ada
+        )
+        tent = ops.create_todo(todolist=internal, title="Tent", creator=self.ada)
+        output = self.biwak("items", "trash", tent.pk).output
+        self.assertEqual(output, f"Moved #{tent.pk} Tent to the trash.\n")
+        self.assertEqual(Item.objects.get(pk=tent.pk).status, ItemStatus.TRASHED)
+        # Clients only what they created
+        result = self.biwak("items", "trash", self.list.pk, user=self.cleo)
+        self.assertEqual(result.exit_code, 1)
+        self.assertIn("403: You can only trash what you created.", result.output)
+        # Restoring into a place clients see now asks first
+        ops.set_visibility(internal, visible=True, actor=self.ada)
+        result = self.biwak("items", "restore", tent.pk)
+        self.assertEqual(result.exit_code, 1)
+        self.assertIn("visible to 1 client", result.output)
+        self.assertIn("Add --show-to-clients to restore it anyway.", result.output)
+        self.assertEqual(Item.objects.get(pk=tent.pk).status, ItemStatus.TRASHED)
+        output = self.biwak("items", "restore", tent.pk, "--show-to-clients").output
+        self.assertEqual(output, f"Restored #{tent.pk} Tent. [clients]\n")
+        self.assertEqual(Item.objects.get(pk=tent.pk).status, ItemStatus.ACTIVE)
+        data = json.loads(self.biwak("items", "trash", tent.pk, "--json").stdout)
+        self.assertEqual(data["id"], tent.pk)
+        result = self.biwak("items", "restore", tent.pk, user=self.cleo)
+        self.assertIn("403: Only staff restore from the trash.", result.output)
 
 
 class CLITimesTest(CLITest):

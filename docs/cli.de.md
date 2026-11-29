@@ -67,6 +67,8 @@ biwak projects create "Website" --template 5 --member 12
 biwak items move ITEM --to PROJECT --confirm
 biwak items history ITEM
 biwak items show-to-clients ITEM
+biwak items trash ITEM
+biwak items restore ITEM --show-to-clients
 biwak projects archive PROJECT
 biwak files move 31 32 --project PROJECT --folder 30
 biwak files trash 33 34 --project PROJECT

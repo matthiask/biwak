@@ -151,7 +151,11 @@ decided 2026-11-22 (`cli-style.md`):
   first as the page does, `--show-to-clients` goes ahead, decided
   2026-11-28 by the user, verification round 3; `biwak lists create PROJECT
   TITLE [--description] [--visible]` too, decided 2026-11-28 by the user,
-  verification round 3: the API had them, the CLI didn't).
+  verification round 3: the API had them, the CLI didn't). `items trash
+  ITEM` and `items restore ITEM [--show-to-clients]` (restoring what
+  clients didn't see into a place they see asks first, as the API does;
+  decided 2026-11-29 by the user, verification round 5: the API had
+  them, the CLI didn't).
 - **Top level** only what isn't a thing: `login`, `logout`, `me`,
   `search`, `feed`, `lantern`, `away`, `settings`, `notifications`.
 - **No aliases** for old names: `MINIMUM` refuses older CLIs instead.
