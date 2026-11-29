@@ -2419,7 +2419,9 @@ class GroupMovedOutOfInternalTest(ImportCase):
 
     LATER = "2026-03-01T08:00:00.000Z"
 
-    def test_internal_group_into_visible_list(self):
+    def move_prices(self, **changes):
+        """ "Prices" with "Haggle" from Budget (internal) to Kitchen plan
+        (visible); ``changes`` to "Haggle" in Basecamp"""
         data = self.client_.data
         group = data["/todolists/301/groups.json"][0] | {
             "id": 3091,
@@ -2441,7 +2443,6 @@ class GroupMovedOutOfInternalTest(ImportCase):
         self.run_import()
         haggle = self.item("Haggle")
         self.assertFalse(haggle.is_client_visible)
-        # "Prices" from Budget (internal) to Kitchen plan (visible)
         data["/todolists/302/groups.json"] = []
         data["/todolists/301/groups.json"].append(
             group
@@ -2450,6 +2451,11 @@ class GroupMovedOutOfInternalTest(ImportCase):
                 "updated_at": self.LATER,
             }
         )
+        data["/todolists/3091/todos.json"][0] |= changes
+        return haggle
+
+    def test_internal_group_into_visible_list(self):
+        haggle = self.move_prices()
         # The dry run names it too, writing nothing (found 2026-11-29 in
         # verification round 7: it named none)
         dry = self.run_import(dry_run=True)
@@ -2479,6 +2485,18 @@ class GroupMovedOutOfInternalTest(ImportCase):
         haggle.refresh_from_db()
         self.assertEqual(haggle.parent, twin)
         self.assertEqual(report.internal, [])
+
+    def test_internal_group_into_visible_list_with_a_changed_todo(self):
+        """Changed in Basecamp too: the dry run names it once, as the run
+        (found 2026-11-29 among verification round 8's risks: twice)"""
+        self.move_prices(updated_at=self.LATER, title="Haggle hard")
+        dry = self.run_import(dry_run=True)
+        report = self.run_import()
+        self.assertEqual(
+            report.internal,
+            ["to-do 3092 ('Haggle') into list \"Kitchen plan (internal)\""],
+        )
+        self.assertEqual(dry.internal, report.internal)
 
 
 class NewInTrashedTest(ImportCase):
@@ -2658,6 +2676,99 @@ class MovesTest(ImportCase):
         self.assertMoved(public)
         self.assertEqual(visibility.check(), [])
         self.assertEqual(self.run_import().unnested, [])
+
+    def test_folders_nested_the_other_way_get_basecamps_switch(self):
+        """The folder moved out to the top gets Basecamp's switch, as one
+        at the top has (found 2026-11-29 in verification round 8: Biwak's
+        move had left it internal, with what it contains)"""
+        public, mixed = self.item("Public"), self.item("Mixed")
+        private = self.item("Private")
+        self.assertTrue(mixed.visible_to_clients)
+        ops.move_item(mixed, parent=public, actor=self.ada)
+        self.move("/vaults/400/vaults.json", "/vaults/430/vaults.json")
+        self.run_import()
+        public.refresh_from_db()
+        mixed.refresh_from_db()
+        self.assertEqual((mixed.parent, public.parent), (None, mixed))
+        self.assertTrue(mixed.is_client_visible)
+        self.assertTrue(self.item("Public doc").is_client_visible)
+        event = Event.objects.filter(
+            item=mixed, action=Action.VISIBILITY_CHANGED
+        ).latest("pk")
+        self.assertEqual((event.actor, event.data["imported"]), (None, "basecamp"))
+        self.assertEqual(visibility.check(), [])
+        # One this run didn't read: as noted on its mapping
+        importer = Importer(self.client_, actor=self.ada)
+        self.assertEqual(
+            [importer._basecamp_switch(mixed), importer._basecamp_switch(private)],
+            [True, False],
+        )
+
+    def test_folders_nested_the_other_way_out_into_the_trash(self):
+        """The folder moved out goes where Basecamp has it, into a folder in
+        Biwak's trash: in the trash with it, as the other moves (found
+        2026-11-29 in verification round 8: it stayed active)"""
+        public, deeper, private = (
+            self.item("Public"),
+            self.item("Deeper"),
+            self.item("Private"),
+        )
+        ops.move_item(deeper, parent=public, actor=self.ada)
+        ops.trash(private, actor=self.ada)
+        self.move("/vaults/400/vaults.json", "/vaults/421/vaults.json")
+        self.run_import()
+        deeper.refresh_from_db()
+        public.refresh_from_db()
+        private.refresh_from_db()
+        self.assertEqual((deeper.parent, public.parent), (private, deeper))
+        for item in (deeper, public, self.item("Public doc")):
+            self.assertEqual(
+                (item.status, item.trashed_at),
+                (Status.TRASHED, private.trashed_at),
+                item,
+            )
+
+    def test_folders_nested_the_other_way_out_of_one_staying(self):
+        """The folder holding the target stays where it is (internal in a
+        visible folder, without its twin): this run didn't read where it
+        goes, so it goes where the moved folder is (verification round 8's
+        risk: to the top)"""
+        data = self.client_.data
+        mixed = {"id": 430, "type": "Vault", "title": "Mixed"}
+        data["/vaults/430/vaults.json"].append(
+            support.recording(
+                431,
+                "Vault",
+                "Box",
+                support.ADA,
+                "2026-02-03T08:00:00.000Z",
+                parent=mixed,
+                visible=False,
+                documents_count=0,
+                uploads_count=0,
+                vaults_count=0,
+                position=431,
+            )
+        )
+        for listing in ("vaults", "documents", "uploads"):
+            data[f"/vaults/431/{listing}.json"] = []
+        self.run_import()
+        public, private, box = (
+            self.item("Public"),
+            self.item("Private"),
+            self.item("Box"),
+        )
+        twin = self.item("Mixed (internal)")
+        self.assertEqual(box.parent, twin)
+        ops.move_item(public, parent=private, actor=self.ada)
+        ops.move_item(box, parent=public, actor=self.ada)
+        twin.delete()
+        self.move("/vaults/400/vaults.json", "/vaults/431/vaults.json")
+        self.run_import()
+        public.refresh_from_db()
+        box.refresh_from_db()
+        self.assertEqual((box.parent, public.parent), (private, box))
+        self.assertEqual(visibility.check(), [])
 
     def test_not_for_unchanged_ones_nor_in_a_dry_run(self):
         food = self.item("Buy giraffe food")
@@ -3932,6 +4043,43 @@ class DryRunTest(ImportCase):
         text = report.as_text()
         self.assertIn("Archived in Basecamp, skipped:", text)
         self.assertIn("  doc: Old notes", text)
+
+    def test_a_todo_moved_into_a_list_it_doesnt_create(self):
+        """Into a list deleted in Biwak, or a new one: the dry run has no
+        list to follow the move into, and skips it as the run does (found
+        2026-11-29 in verification round 8: it crashed)"""
+        self.run_import()
+        data = self.client_.data
+        later = "2026-03-01T08:00:00.000Z"
+        food = data["/todolists/301/todos.json"].pop(0) | {"updated_at": later}
+        data["/todolists/302/todos.json"].append(food)
+        self.item("Budget").delete()
+        report = self.run_import(dry_run=True)
+        self.assertEqual(report.counts["lists"]["deleted"], 1)
+        self.assertEqual(
+            self.item("Buy giraffe food").parent, self.item("Kitchen plan")
+        )
+        data["/todolists/302/todos.json"].remove(food)
+        data["/todosets/300/todolists.json"].append(
+            support.recording(
+                304,
+                "Todolist",
+                "Shopping",
+                support.ADA,
+                "2026-02-20T10:00:00.000Z",
+                parent={"id": 300, "type": "Todoset", "title": "To-dos"},
+                visible=True,
+                position=4,
+                description="",
+                description_attachments=[],
+            )
+        )
+        data["/todolists/304/todos.json"] = [
+            food | {"parent": {"id": 304, "type": "Todolist", "title": "Shopping"}}
+        ]
+        report = self.run_import(dry_run=True)
+        self.assertEqual(report.counts["lists"]["created"], 1)
+        self.assertEqual(report.counts["to-dos"]["updated"], 1)
 
     def test_after_a_run_it_counts_existing_ones(self):
         self.run_import()
@@ -5696,6 +5844,20 @@ class ScheduleMovedOnTest(ImportCase):
         self.assertEqual(real.matched, ['list "Kitchen plan": Buy giraffe food'])
         self.assertEqual(dry.matched, real.matched)
         self.assertEqual(dry.counts["to-dos"], real.counts["to-dos"])
+
+    def test_completed_in_both_title_too_long_in_a_dry_run(self):
+        """The dry run reports the title it cuts on the match, as the run
+        does (found 2026-11-29 in verification round 8: it didn't)"""
+        long = "Buy giraffe food " + "and hay " * 70
+        self.client_.data["/todolists/301/todos.json"][0]["title"] = long
+        # Cut in Biwak
+        self.item = lambda title: Item.objects.get(title__startswith=title)
+        self.completed_in_both(title=long)
+        dry = self.run_import(dry_run=True)
+        real = self.run_import()
+        self.assertEqual(len(real.matched), 1)
+        self.assertEqual((dry.matched, dry.cut), (real.matched, real.cut))
+        self.assertTrue(any("to-do 3099," in cut for cut in dry.cut), dry.cut)
 
     def test_completed_in_both_biwaks_subscribers_stay(self):
         """The matched to-do is Biwak's: Basecamp's subscribers are only

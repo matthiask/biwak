@@ -3,7 +3,7 @@
 For moving an existing team over: reads the Basecamp API and creates
 projects, people and items.
 
-**Status:** built (2026-11-21), the download cache 2026-11-22, fewer queries 2026-11-23, email forwards 2026-11-23, the answer cache 2026-11-23, organizations by domain 2026-11-23, renewing the token 2026-11-27, verification round 2's decisions (moved, read-only, restored, subscribers, undoing now, new in the trash) 2026-11-28, round 3's (moved into and out of the trash, subscribers who see the item, `--since` and restores, the project's fields) 2026-11-28, the verification's risks (questions' visibility, twins in the trash and in other projects, trashing dated now, shared files' projects, links to answers and columns, the answer cache's pages, people mapped meanwhile, occurrences' people asked, questions, forwards and groups missing from the listings) 2026-11-28, verification round 4's decisions (the Basecamp project on the mapping, groups' to-dos listed elsewhere, containers made visible, fresh listings for trashing, docs of creators who can't write, trashing dated now, inactive people asked) 2026-11-29, round 5's (interrupted runs, what staff moved out, containers' visibility only where Basecamp changed it, the trashed listing for restoring, answers given again, repeating past the end, pending typing) 2026-11-29, the risks checked again (moved into internal places across projects, two series, groups moved, missing columns, forwards' replies' links, dry runs and mappings, bookmarks of moved items, companies of both kinds) 2026-11-29, round 6's (groups moved out of internal lists, moved to the top as internal, groups' settings, typing inside what's switched or moved, today's imported occurrence, completed in both, card tables without columns) 2026-11-29, after round 6 (groups moved to another Basecamp project) 2026-11-29, round 7's (folders nested the other way, matched next to-dos as Biwak's, dry runs naming what moves into twins, titles too long) 2026-11-29. Not built: other people's bookmarks (the API
+**Status:** built (2026-11-21), the download cache 2026-11-22, fewer queries 2026-11-23, email forwards 2026-11-23, the answer cache 2026-11-23, organizations by domain 2026-11-23, renewing the token 2026-11-27, verification round 2's decisions (moved, read-only, restored, subscribers, undoing now, new in the trash) 2026-11-28, round 3's (moved into and out of the trash, subscribers who see the item, `--since` and restores, the project's fields) 2026-11-28, the verification's risks (questions' visibility, twins in the trash and in other projects, trashing dated now, shared files' projects, links to answers and columns, the answer cache's pages, people mapped meanwhile, occurrences' people asked, questions, forwards and groups missing from the listings) 2026-11-28, verification round 4's decisions (the Basecamp project on the mapping, groups' to-dos listed elsewhere, containers made visible, fresh listings for trashing, docs of creators who can't write, trashing dated now, inactive people asked) 2026-11-29, round 5's (interrupted runs, what staff moved out, containers' visibility only where Basecamp changed it, the trashed listing for restoring, answers given again, repeating past the end, pending typing) 2026-11-29, the risks checked again (moved into internal places across projects, two series, groups moved, missing columns, forwards' replies' links, dry runs and mappings, bookmarks of moved items, companies of both kinds) 2026-11-29, round 6's (groups moved out of internal lists, moved to the top as internal, groups' settings, typing inside what's switched or moved, today's imported occurrence, completed in both, card tables without columns) 2026-11-29, after round 6 (groups moved to another Basecamp project) 2026-11-29, round 7's (folders nested the other way, matched next to-dos as Biwak's, dry runs naming what moves into twins, titles too long) 2026-11-29, round 8's (dry runs and moves into what they don't create, dry runs' matches cut, folders nested the other way: the switch, the trash, one staying where it is; groups' internal to-dos named once) 2026-11-29. Not built: other people's bookmarks (the API
 only gives the token owner's). Dropped (decided 2026-11-23):
 `--lazy-files` (fetching old attachments when first opened: nothing to
 fetch once the Basecamp account is cancelled) and the import as a job in
@@ -29,7 +29,10 @@ containers is listed as the run lists it, also what a followed move
 puts there: a group's internal to-dos moved into a visible list, and a
 to-do, doc, file or folder going into the twin where it is
 (`Importer._untouched()`; found 2026-11-29 in verification round 7: the
-dry run named neither).
+dry run named neither). A move into a list or folder the dry run doesn't
+have (new, so the run creates it first, or deleted in Biwak, so the run
+skips the recording) isn't followed in the dry run (found 2026-11-29 in
+verification round 8: the dry run crashed).
 
 - The token must be an administrator's: only they get the people's
   addresses (others get them redacted; the importer reports it and
@@ -68,9 +71,17 @@ dry run named neither).
   "Public" into "Mixed", and "A folder can't be moved into itself."
   aborted every later run): Basecamp wins, Biwak's move is undone first.
   The folder holding the target goes where the run read it in Basecamp
-  (else where the moved folder is), now, as the import's change, then
+  (else where the moved folder is: also for an internal one in a visible
+  folder that stays where it is without its twin, found 2026-11-29
+  among verification round 8's risks, which went to the top), now, as the import's change, then
   Basecamp's move is made (`Importer._unnest()`); the report lists it
   ("Folders nested the other way in Basecamp, moved out again:").
+  At the top it gets Basecamp's switch back, as the run read it, else
+  as noted on its mapping (found 2026-11-29 in verification round 8:
+  Biwak's move had left it internal, with what it contains, for good);
+  into a folder in Biwak's trash it is in the trash with it, with what
+  it contains, as the other moves ("Moved there in Basecamp" below;
+  found 2026-11-29 in verification round 8: it stayed active).
   **Moved to another project or read-only in Biwak** (decided 2026-11-28
   by the user, verification round 2: a later run crashed for good): the
   import follows the item and writes on it. What was moved to another
@@ -790,8 +801,9 @@ item moved alone to another project got its row in the old one). **Links to
   list the run creates. The report names each match ("Matched to
   Biwak's next to-do: list "Kitchen plan": Water the plants", a dry run
   "To match …"; a Biwak to-do once, also in a dry run, which maps
-  nothing: found 2026-11-29 among verification round 7's risks) and
-  counts it as an update, the dry run too (decided
+  nothing: found 2026-11-29 among verification round 7's risks; a title
+  too long reported as cut, a dry run too: found 2026-11-29 in
+  verification round 8) and counts it as an update, the dry run too (decided
   2026-11-29 by the user: easier to check). The report lists them ("Schedules added to to-dos imported
   before", a dry run "to add").
 - **Archived** (decided 2026-11-21, `archiving.md`): archived to-dos
@@ -891,7 +903,9 @@ item moved alone to another project got its row in the old one). **Links to
   From an internal list into a visible one, its internal to-dos go into
   the new list's twin, also unchanged ones, reported like the others
   (found 2026-11-29 in verification round 6: they went along, visible to
-  clients). The new group keeps Biwak's "Keep untouched to-dos" (also
+  clients), each once, a dry run too (found 2026-11-29 among
+  verification round 8's risks: a dry run named one changed in Basecamp
+  twice). The new group keeps Biwak's "Keep untouched to-dos" (also
   its twins' groups take the original's) and comes where Basecamp has it
   among the list's groups, its `position` (found 2026-11-29 in
   verification round 6: made again with its title and color, at the

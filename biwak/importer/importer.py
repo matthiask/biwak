@@ -517,6 +517,9 @@ class Importer(Resolver):
         self._created_items = set()  # their Biwak items' IDs
         # A dry run's matches of ``_match_next()``: (type, ID) to the item
         self._dry_matches = {}
+        # The IDs of the to-dos a dry run named as going into a twin with
+        # their group (``_group_moved()``), named once
+        self._dry_moved = set()
         # The IDs of Biwak's next to-dos matched to Basecamp's (in this run
         # or before, ``done["matched"]``): Biwak's own items
         self._matched_items = set()
@@ -561,6 +564,9 @@ class Importer(Resolver):
         # Folder item ID: the ID of its parent folder (None: the top) where
         # this run read it in Basecamp (``_unnest()``)
         self._read_in = {}
+        # Top-level folder item ID: Basecamp's switch as this run read it
+        # (``_unnest()``)
+        self._read_visible = {}
         # (Basecamp type, ID) of the group or column being imported, for its
         # twin in the internal list
         self._group_key = None
@@ -729,8 +735,11 @@ class Importer(Resolver):
         stores its state once they're done; otherwise it is stored here."""
         mapped, found = self._mapping(bc_type, rec["id"])
         if self.dry and (bc_type, rec["id"]) in self._dry_matches:
-            # Matched to Biwak's next to-do: an update (``_match_next()``)
+            # Matched to Biwak's next to-do: an update (``_match_next()``),
+            # its title cut as the run's (found 2026-11-29 in verification
+            # round 8: not reported)
             self._count(bc_type, "updated")
+            self._too_long(bc_type, rec)
             return self._dry_matches[bc_type, rec["id"]]
         if mapped is not None and found is None:
             self._count(bc_type, "deleted")
@@ -2793,6 +2802,7 @@ class Importer(Resolver):
                     todo__group=group, is_client_visible=False
                 ).order_by("position", "pk"):
                     self._moved("to-do", self._todo_rec(todo), self._container, "list")
+                    self._dry_moved.add(todo.pk)
             return None
         rec_type, bc_id = self._group_key
         twin_type = rec_type + INTERNAL
@@ -2901,7 +2911,14 @@ class Importer(Resolver):
                 found.project if isinstance(found, Item) else None,
                 make=needed,
             )
-            if needed and self._not_in(found, item):
+            if (
+                needed
+                and self._not_in(found, item)
+                # Named with its group already, as the run moves it there
+                # first (found 2026-11-29 among verification round 8's
+                # risks: named twice)
+                and not (isinstance(found, Item) and found.pk in self._dry_moved)
+            ):
                 self._moved("to-do", rec, self._container, "list")
         if item is None and needed and not self.dry:
             # Its list was deleted in Biwak
@@ -3080,7 +3097,17 @@ class Importer(Resolver):
             self._move_item(bc_type, item, twin, rec, twin.project, now=True)
 
     def _untouched(
-        self, bc_type, found, place, rec, project, *, twinned, container, group=None
+        self,
+        bc_type,
+        found,
+        place,
+        rec,
+        project,
+        *,
+        twinned,
+        container,
+        group=None,
+        nested=False,
     ):
         """After ``_upsert()`` for what isn't written on (``_touch()``): an
         internal child of a container the run made visible into the twin
@@ -3089,12 +3116,17 @@ class Importer(Resolver):
         twin where it is (``_internal_where_it_is()``, found 2026-11-29 in
         verification round 7: the dry run didn't list it), writing
         nothing, not one going into its container's twin, which is
-        reported already"""
+        reported already. Not one moved into a list or folder the dry run
+        doesn't have (``place`` None for a to-do or ``nested``: new, or
+        deleted in Biwak), which the run creates first or skips (found
+        2026-11-29 in verification round 8: the dry run crashed)."""
         if not self.dry:
             if twinned:
                 self._twin_of_visible(
                     bc_type, found, place, rec, container, group=group
                 )
+        elif place is None and (found.kind == Kind.TODO or nested):
+            return
         elif not twinned and (bc_type, rec["id"]) not in self._skipped:
             if found.kind == Kind.TODO:
                 self._move_todo(found, place, group, rec)
@@ -3162,7 +3194,11 @@ class Importer(Resolver):
         "A folder can't be moved into itself." aborted every later run).
         The folder in ``folder`` holding ``parent`` goes where this run read
         it in Basecamp, else where ``folder`` is, now, as the import's
-        change; reported."""
+        change; reported. At the top it gets Basecamp's switch, which
+        Biwak's move had taken (found 2026-11-29 in verification round 8:
+        it stayed internal for good); into a folder in Biwak's trash it is
+        in the trash with it (``_in_trash()``, round 8: it stayed
+        active)."""
         inside = Item.objects.descendants(folder)
         if not inside.filter(pk=parent.pk).exists():
             return
@@ -3182,9 +3218,30 @@ class Importer(Resolver):
                 where = Item.objects.get(pk=folder.parent_id)
         with self._now():
             ops.move_item(child, parent=where, actor=None)
+            child.refresh_from_db()
+            visible = self._basecamp_switch(child)
+            if (
+                child.has_switch
+                and visible is not None
+                and child.visible_to_clients != visible
+            ):
+                ops.set_visibility(child, visible=visible, actor=None)
+        self._in_trash(child)
         self.report.unnested.append(
             f'{folder.project.name}: "{child.title}" out of "{folder.title}"'
         )
+
+    def _basecamp_switch(self, folder):
+        """Basecamp's switch of a top-level folder: as this run read it,
+        else as noted on its mapping (``_top_visibility()``), else None"""
+        if folder.pk in self._read_visible:
+            return self._read_visible[folder.pk]
+        mapped = ImportedObject.objects.filter(
+            basecamp_type="Vault",
+            content_type=ContentType.objects.get_for_model(Item),
+            object_id=folder.pk,
+        ).first()
+        return mapped.done.get("visible") if mapped is not None else None
 
     def _internal_where_it_is(self, item, rec):
         """Moved in Basecamp into an internal list or folder while its
@@ -3716,8 +3773,12 @@ class Importer(Resolver):
                 self._rename_twin("Vault", rec)
 
         item = self._upsert("Vault", rec, create=create, update=update, follow=True)
-        if item is not None:
+        if item is not None and twinned is not None:
+            # Not one staying where it is (``_place()``): that's not where
+            # Basecamp has it (verification round 8's risk)
             self._read_in[item.pk] = parent.pk if parent is not None else None
+        if item is not None and not nested:
+            self._read_visible[item.pk] = visible
         basecamp = visible
         if not nested:
             visible = self._container_visible("Vault", rec, item, visible)
@@ -3734,6 +3795,7 @@ class Importer(Resolver):
                 project,
                 twinned=twinned,
                 container=internal and ("Vault", internal.container["id"]),
+                nested=nested,
             )
         if ("Vault", rec["id"]) not in self._gone:
             self._vault(
@@ -3821,6 +3883,7 @@ class Importer(Resolver):
                 project,
                 twinned=twinned,
                 container=internal and ("Vault", internal.container["id"]),
+                nested=nested,
             )
         self._follow("Document", rec, item)
 
@@ -3897,6 +3960,7 @@ class Importer(Resolver):
                 project,
                 twinned=twinned,
                 container=internal and ("Vault", internal.container["id"]),
+                nested=nested,
             )
         self._follow("Upload", rec, item)
 
