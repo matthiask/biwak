@@ -1042,3 +1042,88 @@ internal children of a container made visible; a skipped recording's
 Basecamp project is noted. CI had failed on `main` since round 3 (the
 admin's organization form needs its kind, a template's list asks before
 making staff members, an old migration's test): fixed 2026-11-29.
+
+### The risks checked again (2026-11-29)
+
+The open risks of rounds 4 and 5 and the older "Still open" items, 48
+in all, settled by four agents (import, visibility and people,
+concurrency and notifications, docs, check-ins and audit), read-only in
+worktrees at `372816c0`; every bug below was shown by a throwaway test,
+run again in this session.
+
+**To fix** (verified bugs):
+
+- **Concurrency:** completing a repeating to-do while it's dragged to
+  another column deadlocks (the `Todo` before the `TodoList` against the
+  reverse), `delete_group()` the same; "Add from text" deadlocks with
+  creating a to-do (the root's `Item` and the `TodoList` in opposite
+  orders); a switch of the list a to-do (or the folder a file) just left
+  stores it visible inside an internal list (`recompute()` updates rows
+  moved out meanwhile; the move locks only the new root). A to-do added
+  to a list trashed at the same moment is active in a trashed list (the
+  check runs on the instance before the lock: creating, "Add from text",
+  moving). `stale._send()` marks rows it didn't claim sent when another
+  run fails.
+- **Import:** a doc or to-do moved in Basecamp into an internal folder
+  or list stays visible when its visible place was moved to another
+  project in Biwak; a repeating to-do completed in Biwak and changed in
+  Basecamp is reopened with its rule (two series); a group moved to
+  another list in Basecamp aborts every later run; links to a forward's
+  replies lead to the message; a dry run deletes mappings of people and
+  companies deleted in Biwak; an item moved before the bookmark pass is
+  never bookmarked; the dry run doesn't report a company with clients
+  and collaborators.
+- **Docs and check-ins:** a template's copy misses unsaved typing;
+  restoring a version loses unsaved typing in a block it removes (and
+  merges others' typing); the API's `base_version` can be another doc's
+  or any number; a tall PDF page renders an unbounded bitmap (7.7 GB);
+  the plain answer form with two active answers edits the newest, a
+  stale edit then blames the person.
+- **Notifications:** a merged edit pushes a mention from before turning
+  pushes on (`created_at` moves); a completion skipped without a mail
+  and its reopening don't cancel out in mails like in the lantern.
+- **People and API:** inviting somebody with an account on a row naming
+  a new organization leaves it empty; the public link refusal in
+  archived places names the wrong reason.
+- **Audit:** `changepassword` puts the password hash into the audit log.
+
+**Decided** (the user, 2026-11-29; to build, each in its part's spec):
+
+- An invitation row creates its organization only when it creates a
+  person; the row says the existing person keeps theirs.
+- Activating subscribes to trashed to-dos assigned too.
+- Clients see their own organization's addresses everywhere (the
+  project's people page, the API), as on the People page.
+- The public link refusal says why ("Nothing in an archived project or
+  list can be shared.").
+- A Basecamp company with clients and collaborators is a client
+  organization ("clients win"); its collaborators get none.
+- A group moved to another list in Basecamp is followed (whether or not
+  Basecamp allows it); missing card table columns are followed like
+  groups, the report naming the to-dos and cards.
+- A question kept internal for its answers isn't checked again
+  (accepted). A resumed question still gets Basecamp's schedule
+  ("Basecamp wins").
+- Restoring a version restores it exactly, pending typing saved first;
+  the person restoring is warned when somebody has unsaved typing.
+- Imported occurrences are never due.
+- Passwords are never checked: the admin's login goes to the normal
+  sign-in; the hash isn't audited.
+- Bounces of mails sent before the undeliverable mark was cleared are
+  ignored. A batch still uploading waits also when held mails go.
+  Biwak's jobs and the import are different "people" in the feed's
+  runs, as in the history.
+
+**Accepted** (agents' recommendations): `record()`'s title from the
+instance (one request old); the calendar's `DTSTAMP` counting internal
+events; `move_todos_to()` refusing clients only at its callers (to be
+hardened with one line); archiving at the same moment as adding;
+`staff_periods`' backfill; switching the mail level back and forth; a
+question mail's retry to somebody taken off "People asked"; a reply by
+mail racing a trashing (one logged error); `mark_own()` with admins in
+the old own organization is unreachable; ticks re-serializing blocks
+(one spacing change in 29 constructs); the import's own events as Biwak
+changes; Basecamp times and staff periods; twins left behind; archived
+forwards; missing things trashed now. **No issue:** watching after
+losing sight; activating in templates; the ASGI audit names; history
+for externals (decided); images brought back (fixed in round 5).
