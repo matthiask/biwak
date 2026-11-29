@@ -177,7 +177,12 @@ outside changed nothing but fields the batch changed (decided
   name with the organization as written, in their language, never more
   than the text says (`access.md`: guessing IDs lists nobody). Addresses
   stored as labels are shown the same way to those who may know the
-  person. The stored text keeps what was written.
+  person. The stored text keeps what was written. The editors (the
+  fields' and the live doc's) show such labels the same way: the page
+  gives the reader's names in `data-mention-names`
+  (`mentions.editor_names()`, `setMentionNames()` in
+  `frontend/editor/schema.js`), the node keeps its label (`data-label`,
+  also when copied); other labels stay one for all in the live editor.
   The API's raw text of mentions stored before keeps them (left as is:
   rewriting stored texts would also mean docs' live state).
 - **Mails and plain text** (excerpts) render mentions the same way,

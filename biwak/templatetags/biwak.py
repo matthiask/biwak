@@ -181,6 +181,17 @@ def checklist_markdown(context, text, item, comment=None, *, without_title=False
 
 
 @register.simple_tag
+def mention_names(text, item=None):
+    """The editors' names for mentions with stale labels, as JSON for
+    ``data-mention-names`` (``mentions.editor_names()``)"""
+    import json
+
+    from biwak.activity.mentions import editor_names
+
+    return json.dumps(editor_names(text, item))
+
+
+@register.simple_tag
 def public_markdown(text, link, *, without_title=False):
     """The text on the public page of ``link`` (specs/public-links.md):
     nobody looked up, checkboxes disabled, the item's attachments at their

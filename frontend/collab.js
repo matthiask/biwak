@@ -61,6 +61,7 @@ function setUp(container) {
     mentionsUrl: container.dataset.mentions,
     label: document.title,
     titlePlaceholder: container.dataset.collabTitle,
+    mentionNames: container.dataset.mentionNames,
     attachmentUrl: document.querySelector("template[data-toolbar-template]")
       ?.dataset.attachmentUrl,
   })

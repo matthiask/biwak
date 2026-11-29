@@ -53,6 +53,14 @@ class BootstrapMixin:
             widget.attrs.setdefault("data-mentions", "")
             # Every text is Markdown: the toolbar of toolbar.js
             widget.attrs.setdefault("data-toolbar", "")
+            bound = super().__getitem__(name)
+            value = bound.value()
+            if isinstance(value, str) and "](person:" in value:
+                from biwak.activity.mentions import editor_names
+
+                # The reader's names for stale labels (verification round 8)
+                widget.attrs["data-mention-names"] = json.dumps(editor_names(value))
+            return bound
         return super().__getitem__(name)
 
     def _clean_fields(self):

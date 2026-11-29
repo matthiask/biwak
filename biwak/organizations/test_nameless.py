@@ -433,3 +433,23 @@ class MentionLabelsTest(TestCase):
                 ),
                 "Ask @Someone special",
             )
+
+    def test_the_editors_names(self):
+        """The editors show stale labels as pages do (``data-mention-names``,
+        verification round 8); a current label isn't there"""
+        import html
+        import json
+        import re
+
+        from biwak.items.models import Todo
+
+        Todo.objects.filter(item=self.todo).update(
+            notes=f"Ask [@Jemand von Old Ltd](person:{self.olga.pk}) and"
+            f" [@Ada](person:{self.ada.pk})"
+        )
+        self.client.force_login(self.ada)
+        response = self.client.get(f"/todos/{self.todo.pk}/edit/")
+        (names,) = re.findall(r'data-mention-names="([^"]*)"', response.text)
+        self.assertEqual(
+            json.loads(html.unescape(names)), {str(self.olga.pk): "olga.private"}
+        )

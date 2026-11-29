@@ -29,6 +29,7 @@ from biwak.organizations.names import (
     display_name,
     display_names,
     mention_label,
+    neutral_organization,
     neutral_words,
     safe_label,
     shown_label,
@@ -146,6 +147,37 @@ def plain(text, item=None):
         return f"@{match[1]}"
 
     return MENTION.sub(show, text)
+
+
+def editor_names(text, item=None):
+    """``{ID: name}`` for the editors (``frontend/editor/schema.js``),
+    which show the labels: the reader's name for people whose stored label
+    is a neutral one or an address (``names.shown_label()``, decided
+    2026-11-29 by the user, verification round 8), as pages show them; the
+    stored text keeps its labels"""
+    text = str(text or "")
+    if "](person:" not in text:
+        return {}
+    labels = {}
+    for match in MENTION.finditer(text):
+        labels.setdefault(int(match[2]), match[1])
+    stale_ids = {
+        pk
+        for pk, user in unknown(set(labels), {}).items()
+        if neutral_organization(labels[pk]) is not None
+        or mention_label(user, labels[pk]) != labels[pk]
+    }
+    if not stale_ids:
+        return {}
+    people = visible_people(item, stale_ids) if item is not None else {}
+    shown = others(stale_ids, people, item)
+    names = {}
+    for pk in stale_ids:
+        if user := people.get(pk):
+            names[str(pk)] = display_name(user, reader())
+        elif label := shown.get(pk):
+            names[str(pk)] = label(labels[pk])
+    return {pk: name for pk, name in names.items() if name != labels[int(pk)]}
 
 
 def title(text, item=None):

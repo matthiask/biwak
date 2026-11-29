@@ -34,6 +34,19 @@ export function imageSource(src) {
   return match ? attachmentUrl.replace("KEY", match[1]) : src
 }
 
+// The reader's names of people whose stored label is stale ("Someone at
+// Old Ltd", an address; `data-mention-names`, mentions.editor_names() on
+// the server, verification round 8); the label stays what is stored
+const mentionNames = {}
+export function setMentionNames(json) {
+  if (!json) return
+  try {
+    Object.assign(mentionNames, JSON.parse(json))
+  } catch {
+    // Labels as stored
+  }
+}
+
 const markup = { markup: { default: null } }
 
 export const schema = new Schema({
@@ -195,14 +208,18 @@ export const schema = new Schema({
           tag: "span[data-mention]",
           getAttrs: (dom) => ({
             id: dom.dataset.mention,
-            label: dom.textContent.replace(/^@/, ""),
+            label: dom.dataset.label ?? dom.textContent.replace(/^@/, ""),
           }),
         },
       ],
       toDOM: (node) => [
         "span",
-        { class: "wb-mention", "data-mention": node.attrs.id },
-        `@${node.attrs.label}`,
+        {
+          class: "wb-mention",
+          "data-mention": node.attrs.id,
+          "data-label": node.attrs.label,
+        },
+        `@${mentionNames[node.attrs.id] ?? node.attrs.label}`,
       ],
     },
     hard_break: {

@@ -98,6 +98,37 @@ class CollabTest(E2ETestCase):
             time.sleep(0.1)
         self.assertEqual(self.stored(doc).rstrip("\n"), expected.rstrip("\n"))
 
+    def test_a_stored_neutral_label_shows_the_readers_name(self):
+        """Decided 2026-11-29 by the user (verification round 8): the
+        editor shows a stale label ("Jemand von Old Ltd") as the page does,
+        the reader's current name in their language; the text keeps it"""
+        from biwak.organizations.models import Organization
+        from biwak.test_utils import person
+
+        other = Organization.objects.create(name="Other Client Ltd", kind="client")
+        olga = person("Olga", client=True, organization=other)
+        olga.full_name = ""
+        olga.email = "olga.private@other.example"
+        olga.save()
+        self.project.memberships.create(user=olga)
+        text = f"Ask [@Jemand von Old Ltd](person:{olga.pk})\n"
+        doc = bare_doc(
+            project=self.project,
+            title="Questions",
+            content=text,
+            creator=self.ada,
+            visible=True,
+        )
+        for user, shown in [
+            (self.ada, "@olga.private"),
+            (self.cleo, "@Someone at Other Client Ltd"),
+        ]:
+            with self.subTest(user=user):
+                page = self.editor(user, doc)
+                mention = self.content(page).locator(".wb-mention")
+                expect(mention).to_have_text(shown)
+                self.assertEqual(self.text(page), text.rstrip())
+
     def test_a_doc_without_a_title_says_title(self):
         """Any doc whose first line is empty (an empty one: Markdown drops
         leading blank lines) shows "Title" there, a hint, not text (decided
