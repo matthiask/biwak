@@ -1803,3 +1803,59 @@ write, or out of order (`LockOrderError`). With it, two risks of "Open
 now" went: a comment saved while the daily run marks its stale to-do
 obsolete, and a public link made while its folder is trashed or its
 list archived (both take the project's lock now).
+
+### Round 10 (2026-11-29): the project lock
+
+A focused round on one lock per project (`bea14377`..`78bf9f3a`), four
+agents at `78bf9f3a`: write paths, operations across projects and
+waiting, the import and jobs, live docs and websockets. Not deployed:
+production stays on the version before the lock until these are built.
+
+**To fix** (verified bugs): a waiting `lock_everything()` makes every
+project's writes queue behind it (the global lock taken shared by every
+project lock), so one long-held project lock stops the whole
+installation; a live save or doc open waiting for its project's lock
+freezes every websocket of the worker (the consumers' database calls
+share one thread); the import downloads from Basecamp and stores files
+under the lock, and recomputes all projects' activity under the global
+lock after every project; `tell_unanswered()` and `summarize_due()` wait
+for a held project instead of skipping it; the moved-meanwhile exception
+(locking a second project out of order) deadlocks with copies too; the
+import's creations in a container moved to a lower project lock out of
+order (the order check misses it for ids), and it writes before its lock
+when a twin was deleted, and some follow-up writes run outside any
+transaction; a list, folder, doc or upload created at the top of a
+project being merged lands in the archived source; "Move to…" confirms
+the target, not the people plan; unsubscribing, subscribing, list level
+overrides and activating take no lock (assigned but unsubscribed;
+subscribed without access); a live doc's upload saves its attachment in
+the doc's old project; nothing limits how long a request waits for a
+lock.
+
+**Decided** (the user, 2026-11-29): build all five lock fixes: access
+changes lock the affected projects in id order instead of one global
+lock; live saves and opening a doc take the lock without waiting (retry
+on the next pause) and websocket database calls stop sharing one thread;
+the import downloads and stores before locking and recomputes only its
+project; jobs skip a held project; an item moved meanwhile is refused
+instead of a second project locked out of order. Nothing new in archived
+projects (lists, folders, docs, uploads, check-ins; comments and answers
+stay). Moves confirm their people plan by a key like merges. Subscribing,
+unsubscribing, level overrides and activating under the lock with a
+re-check (activating is an access change). A lock timeout of 10 seconds
+for web requests ("busy, try again"); jobs and the import skip or wait.
+`send_mails` overlapping: already refused by the CronJob
+(`concurrencyPolicy: Forbid`, the chart's default), nothing to change.
+Issue #5: a new round's message replaces a stored one; people ticked in
+the new project form get it in their "added you" mail; the label stays
+"Persönliche Notiz", the message isn't shown in the lists.
+
+**Risks** (not tested): reactions don't check again that the person
+sees the item; `update_list()` doesn't check for a list trashed
+meanwhile; `organizations.merge()` reads the people before the lock;
+`stale.warn()` chooses before locking; `send_held_summaries` and
+`delete_unlinked` unlocked; read-only paths (opening the editor, every
+websocket connect) take the exclusive project lock through `prepare()`;
+a failed live save is retried late; `specs/collaboration.md` says sync
+views run one at a time per worker under ASGI (only websockets share
+one thread: to correct).
