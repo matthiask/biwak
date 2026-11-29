@@ -83,7 +83,8 @@ The form is `biwak/projects/invitations.py` with `frontend/invite.js`;
 - **The mail:** one per person after the commit, naming the one project
   ("Ada invited you to Website") or, with several, "Ada invited you to
   Biwak" with a line per project. People who already have an account are
-  added and get the "added to" notification, no invitation; their
+  added and get the "added to" mail (`notifications.md`, "Who gets
+  told", built 2026-11-29, verification round 9), no invitation; their
   organization doesn't change. **Their row creates no organization**
   (decided 2026-11-29 by the user, verification: a new one typed in it
   was created, empty): only rows creating a person create theirs, and

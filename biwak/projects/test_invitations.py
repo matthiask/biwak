@@ -66,11 +66,16 @@ class OperationTest(TestCase):
         self.assertEqual(
             Event.objects.filter(action=Action.ADDED, project=self.shop).count(), 3
         )
-        # One mail per new person, naming both projects
+        # One mail per new person, naming both projects; Bob is told he
+        # was added to both, once (verification round 9)
         self.assertEqual(
             sorted(m.to[0] for m in mail.outbox),
-            ["dora@client.example", "eve@example.net"],
+            ["bob@example.org", "dora@client.example", "eve@example.net"],
         )
+        (added,) = [m for m in mail.outbox if m.to == [bob.email]]
+        self.assertEqual(added.subject, "[Biwak] Ada Example added you")
+        self.assertIn(self.shop.get_absolute_url(), added.body)
+        mail.outbox = [m for m in mail.outbox if m.to != [bob.email]]
         body = mail.outbox[0].body
         self.assertIn("Website", body)
         self.assertIn("Shop", body)
@@ -971,7 +976,10 @@ class APITest(TestCase):
         self.assertEqual([d["created"] for d in data], [True, False])
         self.assertEqual(data[0]["person"]["name"], "Dora Example")
         self.assertEqual(data[1]["added_to"], [self.website.pk, self.shop.pk])
-        self.assertEqual(len(mail.outbox), 1)
+        # Dora's invitation, Bob's "added you" (verification round 9)
+        self.assertEqual(
+            sorted(m.to[0] for m in mail.outbox), [bob.email, "dora@example.net"]
+        )
         dora = User.objects.get(email="dora@example.net")
         self.assertEqual(project_ops.notify_choice(dora, self.shop), "tagged")
 

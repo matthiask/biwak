@@ -14,13 +14,14 @@ from django.db import connection, models, transaction
 from django.db.models import Q
 from django.db.models.functions import Lower
 from django.template.loader import render_to_string
+from django.urls import reverse
 from django.utils import timezone, translation
 from django.utils.translation import gettext as _
 
 from biwak.accounts.languages import language_for, supported
 from biwak.accounts.models import Color, NotificationLevel, User
 from biwak.accounts.readers import reading_as
-from biwak.activity.mails import sender
+from biwak.activity.mails import build_mail, sender
 from biwak.activity.models import Action, LevelOverride, Subscription
 from biwak.activity.notify import effective_level
 from biwak.activity.operations import is_importing, record, set_level_override
@@ -79,12 +80,16 @@ def set_notify_choice(project, user, notify, *, actor):
 
 
 @transaction.atomic
-def add_member(project, user, *, actor, notify=NOTIFY_TAGGED, inactive=False):
+def add_member(
+    project, user, *, actor, notify=NOTIFY_TAGGED, inactive=False, tell=True
+):
     """Returns whether the person was added (False if already a member).
     ``notify`` is stored as the person's override for the project, unless
     they have one already: adding again never changes it. Inactive people
     only while importing, or with ``inactive`` (merging projects: they're
-    members of the merged one, specs/merging-projects.md)."""
+    members of the merged one, specs/merging-projects.md). Somebody else
+    added is told (``tell_added()``), unless ``tell`` is off (an invitation
+    mail tells them instead)."""
     if not user.is_active and not inactive and not is_importing():
         raise ValueError("Inactive people can't be added.")
     if project.is_template:
@@ -113,7 +118,57 @@ def add_member(project, user, *, actor, notify=NOTIFY_TAGGED, inactive=False):
                 user=user.pk,
                 name=user.display_name,
             )
+            if tell:
+                tell_added([project], user, actor=actor)
     return created
+
+
+def tell_added(projects, user, *, actor):
+    """The mail "Ada added you" to somebody added to ``projects`` (one
+    round of inviting names them all) by somebody else (specs/notifications.md, "Added to a project";
+    decided 2026-11-29, verification round 9: nobody was told). A
+    notification mail through the outbox, in their language, waiting for
+    their working time or return (``quiet.next_release()``); none for
+    inactive people, "No mails", an address marked undeliverable, while
+    importing."""
+    from biwak.accounts.models import MailDelivery
+    from biwak.accounts.quiet import next_release
+
+    if (
+        is_importing()
+        or not user.is_active
+        or user.mail_delivery == MailDelivery.NONE
+        or user.mail_undeliverable_at
+    ):
+        return
+    now = timezone.now()
+    release = next_release(user, now)
+    if release is None:
+        return
+    projects = list(projects)
+    context = {
+        "actor": actor,
+        "projects": [
+            {"name": project.name, "url": absolute(project.get_absolute_url())}
+            for project in projects
+        ],
+        "settings_url": absolute(reverse("settings")),
+    }
+    with translation.override(language_for(user)), reading_as(user):
+        message = build_mail(
+            user,
+            subject=_("[%(project)s] %(actor)s added you")
+            % {
+                "project": projects[0].name if len(projects) == 1 else "Biwak",
+                "actor": actor or "Biwak",
+            },
+            template="mails/added",
+            context=context,
+            from_name=_("%(name)s (Biwak)") % {"name": actor} if actor else "Biwak",
+        )
+    outbox.send(
+        message, MailKind.NOTIFICATION, held_until=release if release > now else None
+    )
 
 
 @transaction.atomic
@@ -301,7 +356,8 @@ def invite_people(projects, people, *, actor, notify=NOTIFY_TAGGED):
         added = [
             project
             for project in projects
-            if add_member(project, user, actor=actor, notify=notify)
+            # Told below, once for all the projects
+            if add_member(project, user, actor=actor, notify=notify, tell=False)
         ]
         done.append(Invited(user, created, added, name_given))
     if errors:
@@ -314,6 +370,10 @@ def invite_people(projects, people, *, actor, notify=NOTIFY_TAGGED):
     for user in waiting:
         # As activating with the mail: the projects they're in now
         activation.mail_invitation(user, actor=actor)
+    for invited in done:
+        if invited.added_to and not invited.created and invited.user not in waiting:
+            # The others are told by the invitation
+            tell_added(invited.added_to, invited.user, actor=actor)
     return done
 
 

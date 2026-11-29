@@ -413,7 +413,26 @@ unseen, and counts again on coming back).
    person, at most one unsent per person and event (a database
    constraint: two `notify()` at once can't tell anybody twice).
 
-Project events and pinning notify nobody. Notification records are kept
+Project events and pinning notify nobody, but for one mail: **added to
+a project** (found 2026-11-29, verification round 9: `activation.md`
+promised "the 'added to' notification", and nobody was told). Somebody
+added by somebody else (invited with an account, "Add someone", the
+API's and CLI's adding, staff added by assigning or a move, joining
+through a merge, a new project's people) gets "[Website] Ada added you"
+saying they're subscribed to nothing that exists already, with the
+project's link (one round of inviting: one mail, "[Biwak] Ada added
+you", naming the projects) (`projects.operations.tell_added()` from
+`add_member()`). Decided building it, as the smallest consistent way:
+a notification mail through the outbox (kind `notification`), in their
+language, waiting for their working time or return
+(`quiet.next_release()`, the row's first attempt then); not for those
+on "No mails", an address marked undeliverable, inactive people, while
+importing, or for people a mail invites (new ones, those activated by
+inviting): the invitation tells them. It's not in the lantern (no item
+to open: notifications are about items), and the digest doesn't hold
+it (one mail, like an invitation).
+
+Notification records are kept
 (decided 2026-11-21: small rows, pruned only if the table actually grows
 large).
 

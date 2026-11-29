@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Biwak\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-29 16:16+0100\n"
+"POT-Creation-Date: 2026-11-29 16:25+0100\n"
 "PO-Revision-Date: 2026-11-22 14:00+0100\n"
 "Last-Translator: Biwak\n"
 "Language-Team: German\n"
@@ -5683,6 +5683,11 @@ msgid "memberships"
 msgstr "Mitgliedschaften"
 
 #: biwak/projects/operations.py
+#, python-format
+msgid "[%(project)s] %(actor)s added you"
+msgstr "[%(project)s] %(actor)s hat dich hinzugefügt"
+
+#: biwak/projects/operations.py
 msgid "This person has been deactivated: activate them first."
 msgstr "Diese Person wurde deaktiviert: Aktiviere sie zuerst."
 
@@ -7617,7 +7622,8 @@ msgstr "Nicht mehr abonnieren"
 #: biwak/templates/checkins/mails/question.html
 #: biwak/templates/checkins/mails/question.txt
 #: biwak/templates/checkins/mails/summary.html
-#: biwak/templates/checkins/mails/summary.txt biwak/templates/mails/batch.html
+#: biwak/templates/checkins/mails/summary.txt biwak/templates/mails/added.html
+#: biwak/templates/mails/added.txt biwak/templates/mails/batch.html
 #: biwak/templates/mails/batch.txt biwak/templates/mails/digest.html
 #: biwak/templates/mails/digest.txt biwak/templates/mails/notification.html
 #: biwak/templates/mails/notification.txt biwak/templates/mails/stale.html
@@ -8436,6 +8442,20 @@ msgstr "Hinfällig."
 #: biwak/templates/mails/_item.html biwak/templates/mails/_item.txt
 msgid "Completed."
 msgstr "Erledigt."
+
+#: biwak/templates/mails/added.html biwak/templates/mails/added.txt
+#, python-format
+msgid "%(actor)s added you to the project “%(project)s”."
+msgstr "%(actor)s hat dich zum Projekt „%(project)s“ hinzugefügt."
+
+#: biwak/templates/mails/added.html biwak/templates/mails/added.txt
+#, python-format
+msgid "%(actor)s added you to these projects:"
+msgstr "%(actor)s hat dich zu diesen Projekten hinzugefügt:"
+
+#: biwak/templates/mails/added.html biwak/templates/mails/added.txt
+msgid "You're subscribed to nothing that exists already; new things tell you as you chose for the project."
+msgstr "Du abonnierst nichts, was es schon gibt; über Neues hörst du so, wie du es für das Projekt gewählt hast."
 
 #: biwak/templates/mails/digest.html biwak/templates/mails/digest.txt
 msgid "Needs you today"

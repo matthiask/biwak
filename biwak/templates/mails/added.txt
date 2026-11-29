@@ -1,0 +1,12 @@
+{% load i18n %}{% autoescape off %}{% if projects|length == 1 %}{% blocktranslate with actor=actor.display_name|default:"Biwak" project=projects.0.name %}{{ actor }} added you to the project “{{ project }}”.{% endblocktranslate %}
+
+{{ projects.0.url }}{% else %}{% blocktranslate with actor=actor.display_name|default:"Biwak" %}{{ actor }} added you to these projects:{% endblocktranslate %}
+
+{% for project in projects %}- {{ project.name }}: {{ project.url }}
+{% endfor %}{% endif %}
+
+{% translate "You're subscribed to nothing that exists already; new things tell you as you chose for the project." %}
+
+--
+{% translate "Your notification settings" %}: {{ settings_url }}
+{% endautoescape %}

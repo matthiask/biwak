@@ -38,7 +38,10 @@ class InvitationsCLITest(test_cli.CLITest):
         dora = User.objects.get(email="dora@example.net")
         self.assertTrue(self.shop.is_member(dora))
         self.assertEqual(project_ops.notify_choice(bob, self.shop), "tagged")
-        self.assertEqual([m.to for m in mail.outbox], [["dora@example.net"]])
+        # Bob is told he was added (verification round 9)
+        self.assertEqual(
+            sorted(m.to for m in mail.outbox), [[bob.email], ["dora@example.net"]]
+        )
 
     def test_names_are_required(self):
         """One ``--name`` per address, in the same order (decided

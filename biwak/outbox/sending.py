@@ -45,14 +45,15 @@ RETENTION = dt.timedelta(days=90)
 RETRY_BATCH = 200
 
 
-def send(message, kind, *, item=None, now=None):
+def send(message, kind, *, item=None, now=None, held_until=None):
     """Queues the message (a Django ``EmailMessage``) and sends it after the
     commit; returns the row. ``item``: the item it's about, if one, which
     its recipients must still see for a retry (``_undeliverable()``).
     ``now``: when it was made (the notification mails' run), also the
-    first attempt's time."""
+    first attempt's time. ``held_until``: not sent before then (the
+    recipient's quiet hours or time away), by ``retry()``, dated then."""
     given = now
-    now = now or timezone.now()
+    now = held_until or now or timezone.now()
     kind = Kind(kind)
     expires_at = None
     if kind == Kind.LOGIN_CODE:
@@ -66,11 +67,12 @@ def send(message, kind, *, item=None, now=None):
         created_at=now,
         # The attempt after the commit has the first minute; a retry finds
         # it only if that attempt never happened (a crash in between)
-        next_attempt_at=now + BACKOFF[0],
+        next_attempt_at=now if held_until else now + BACKOFF[0],
         expires_at=expires_at,
         item=item,
     )
-    transaction.on_commit(partial(deliver, row.pk, now=given), robust=True)
+    if not held_until:
+        transaction.on_commit(partial(deliver, row.pk, now=given), robust=True)
     return row
 
 
