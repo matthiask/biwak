@@ -760,6 +760,27 @@ def files_trash(request, project_id: int, data: SelectionIn):
     return _selected_out(items)
 
 
+def _move_key(request, item, project, confirm, *, changed=False):
+    """The key of the move's plan (``ops.move_key()``), or ``Refused``
+    asking to send it as ``confirm`` when it adds or drops somebody and
+    ``confirm`` isn't it, saying the plan changed when another key was
+    sent (or ``changed``)"""
+    notes = [note for note in move_notes(item, project, request.user) if note]
+    key = ops.move_key(item, project)
+    if changed or (notes and confirm != key):
+        if changed or (isinstance(confirm, str) and confirm):
+            notes.insert(0, str(ops.PlanChanged()))
+        raise Refused(
+            ask(
+                "confirm",
+                " ".join(notes),
+                _("Send “confirm”: “%(key)s” to move it anyway.") % {"key": key},
+                value=key,
+            )
+        )
+    return key
+
+
 def _move_to_project(request, item, data):
     if not ops.can_move_to_project(request.user):
         raise HttpError(403, _("Only staff move things to another project."))
@@ -772,21 +793,15 @@ def _move_to_project(request, item, data):
     project = project_for(request, data.project_id)
     if not ops.can_create(request.user, item.kind):
         raise HttpError(403, _("Only staff create these."))
-    notes = [note for note in move_notes(item, project, request.user) if note]
-    key = ops.move_key(item, project)
-    if notes and data.confirm != key:
-        if isinstance(data.confirm, str) and data.confirm:
-            notes.insert(0, str(ops.PlanChanged()))
-        raise Refused(
-            ask(
-                "confirm",
-                " ".join(notes),
-                _("Send “confirm”: “%(key)s” to move it anyway.") % {"key": key},
-                value=key,
-            )
-        )
+    key = _move_key(request, item, project, data.confirm)
     try:
         ops.move_to_project(item, project=project, actor=request.user, key=key)
+    except ops.PlanChanged:
+        # Changed after the question above, under the locks: asked again
+        # with the new key, like the first time (found 2026-11-29,
+        # verification round 11: a plain 400 without it)
+        _move_key(request, item, project, data.confirm, changed=True)
+        raise
     except ValueError as exc:
         raise refusal(exc) from exc
     return item_out(item_for(request, item.pk))

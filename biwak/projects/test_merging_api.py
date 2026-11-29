@@ -1,11 +1,13 @@
 """Merging projects through the API (specs/merging-projects.md)"""
 
+from unittest import mock
+
 from django.test import TestCase
 
 from biwak.accounts.models import APIToken
 from biwak.items import operations as ops
 from biwak.items.models import Item
-from biwak.projects import operations as project_ops
+from biwak.projects import locks, operations as project_ops
 from biwak.projects.models import Membership, Project
 from biwak.test_utils import external, person, project
 
@@ -46,6 +48,27 @@ class MergeAPITest(TestCase):
         self.assertEqual(data["send"][0]["field"], "confirm")
         self.assertEqual(data["send"][0]["value"], key)
         self.assertTrue(Item.objects.filter(project=self.pitch).exists())
+
+    def test_changed_under_the_locks_asks_again(self):
+        """The plan changed between the question and the locks: refused
+        with the new key, like the first time (found 2026-11-29,
+        verification round 11: a plain 400 without it)"""
+        key = self.key()
+        real = project_ops.merge_project
+
+        def meanwhile(*args, **kwargs):
+            with locks.meanwhile():
+                ops.create_list(project=self.pitch, title="Later", creator=self.ada)
+            return real(*args, **kwargs)
+
+        with mock.patch.object(project_ops, "merge_project", meanwhile):
+            response = self.post(self.ada, confirm=key)
+        self.assertEqual(response.status_code, 400, response.content)
+        data = response.json()
+        self.assertIn("changed meanwhile", data["detail"])
+        self.assertIn("Moves 2 lists to Website.", data["detail"])
+        # The new key (the request's changes are rolled back with it)
+        self.assertNotEqual(data["send"][0]["value"], key)
 
     def test_merges(self):
         response = self.post(self.ada, confirm=self.key())

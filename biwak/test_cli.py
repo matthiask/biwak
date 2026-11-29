@@ -23,6 +23,7 @@ from biwak.activity.operations import subscribe
 from biwak.files.models import Attachment
 from biwak.items import operations as ops
 from biwak.items.models import Comment, Item, Kind, Status as ItemStatus, Todo, TodoList
+from biwak.projects import locks
 from biwak.projects.models import Membership
 from biwak.test_utils import person, project
 
@@ -916,6 +917,25 @@ class CLIRefusalsNameOptionsTest(CLITest):
         self.assertIn("Add --show-to-clients to move anyway.", output)
         output = self.refused("items", "move", self.list.pk, "--to", self.lonely.pk)
         self.assertRegex(output, r"Add --confirm \w+ to move\.")
+
+    def test_move_changed_under_the_locks(self):
+        """Asked again with the new key (verification round 11)"""
+        visible = ops.create_todo(todolist=self.list, title="Open", creator=self.ada)
+        key = ops.move_key(self.list, self.lonely)
+        real = ops.move_to_project
+
+        def meanwhile(*args, **kwargs):
+            with locks.meanwhile():
+                ops.assign(visible, [self.cleo], actor=self.ada)
+            return real(*args, **kwargs)
+
+        with patch.object(ops, "move_to_project", meanwhile):
+            output = self.refused(
+                "items", "move", self.list.pk, "--to", self.lonely.pk, "--confirm", key
+            )
+        self.assertIn("changed meanwhile", output)
+        self.assertRegex(output, r"Add --confirm \w+ to move\.")
+        self.assertNotIn(key, output)
 
     def test_visible_in_a_project_without_clients(self):
         reason = "This project has no clients: what's created in it is internal."

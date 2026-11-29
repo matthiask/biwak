@@ -541,28 +541,17 @@ class ProjectMergeIn(Schema):
     confirm: str = ""
 
 
-@router.post("projects/{project_id}/merge/", response=ProjectOut)
-def project_merge(request, project_id: int, data: ProjectMergeIn):
-    """Merges the project into ``into_id`` (specs/merging-projects.md): its
-    members join that one, everything in it moves there (what's in the
-    trash too) and it's archived, empty. Own staff. Without ``confirm``
-    a 400 saying what it does (what moves, who joins, which clients see
-    what, who loses something) and the plan's key to send as ``confirm``;
-    with another key than the plan's now, the same 400 saying it changed
-    meanwhile. Returns the project merged into."""
+def _merge_key(request, project, target, confirm, *, changed=False):
+    """``Refused`` asking to send the merge plan's key as ``confirm``
+    unless it was, saying it changed when another was sent (or
+    ``changed``)"""
     from biwak.projects.merging import merge_text
 
-    project = project_for(request, project_id)
-    if not project_ops.can_merge(request.user):
-        raise HttpError(403, _("Only own staff merge projects."))
-    target = project_for(request, data.into_id)
-    if refused := project_ops.merge_refused(project, target):
-        raise HttpError(400, refused)
     plan = project_ops.merge_plan(project, target)
     key = plan.key()
-    if data.confirm != key:
+    if changed or confirm != key:
         reason = merge_text(plan, request.user)
-        if data.confirm:
+        if changed or confirm:
             reason = f"{project_ops.MergeChanged(project, target)} {reason}"
         raise Refused(
             ask(
@@ -572,10 +561,34 @@ def project_merge(request, project_id: int, data: ProjectMergeIn):
                 value=key,
             )
         )
+
+
+@router.post("projects/{project_id}/merge/", response=ProjectOut)
+def project_merge(request, project_id: int, data: ProjectMergeIn):
+    """Merges the project into ``into_id`` (specs/merging-projects.md): its
+    members join that one, everything in it moves there (what's in the
+    trash too) and it's archived, empty. Own staff. Without ``confirm``
+    a 400 saying what it does (what moves, who joins, which clients see
+    what, who loses something) and the plan's key to send as ``confirm``;
+    with another key than the plan's now, the same 400 saying it changed
+    meanwhile. Returns the project merged into."""
+    project = project_for(request, project_id)
+    if not project_ops.can_merge(request.user):
+        raise HttpError(403, _("Only own staff merge projects."))
+    target = project_for(request, data.into_id)
+    if refused := project_ops.merge_refused(project, target):
+        raise HttpError(400, refused)
+    _merge_key(request, project, target, data.confirm)
     try:
         project_ops.merge_project(
             project, into=target, actor=request.user, key=data.confirm
         )
+    except project_ops.MergeChanged:
+        # Changed after the question above, under the locks: asked again
+        # with the new key (found 2026-11-29, verification round 11: a
+        # plain 400 without it)
+        _merge_key(request, project, target, data.confirm, changed=True)
+        raise
     except ValueError as exc:
         raise refusal(exc) from exc
     target.refresh_from_db()

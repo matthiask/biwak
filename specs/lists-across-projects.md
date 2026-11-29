@@ -208,8 +208,9 @@ Templates copy lists the same way (`templates.md`).
   verification round 10, like merging projects) `confirm` is the plan's
   key, the 400's `send` value ("Send “confirm”: “KEY” to move it
   anyway."); another key gets the same 400 saying it changed
-  meanwhile, a change under the locks a 400 with `PlanChanged`'s
-  message; `true` (older CLIs) only gets the 400.
+  meanwhile, also a change under the locks (`PlanChanged`, with the new
+  plan and key since 2026-11-29, verification round 11: a plain 400
+  without them before); `true` (older CLIs) only gets the 400.
   Copying asks the same about people (decided 2026-11-29 by the user,
   verification round 5: it added members without asking): a 400 naming
   who's added as a member or left unassigned unless `confirm: true`;

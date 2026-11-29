@@ -4,10 +4,13 @@ verification round 10: "Move to…" confirmed the target only, so somebody
 assigned between the question and the confirmation was added to a
 limited project unannounced)"""
 
+from unittest import mock
+
 from django.test import TestCase
 from django.urls import reverse
 
 from biwak.items import operations as ops
+from biwak.projects import locks
 from biwak.projects.models import Membership
 from biwak.test_utils import person, project
 
@@ -105,6 +108,31 @@ class MovePlanTest(TestCase):
         self.assertEqual(response.status_code, 200, response.content)
         self.assertTrue(self.eve_joined())
 
+    def test_the_api_changed_under_the_locks(self):
+        """Changed between the API's question and the locks: refused with
+        the new key, like the first time (found 2026-11-29, verification
+        round 11: a plain 400 without it)"""
+        key = ops.move_key(self.tent, self.secret)
+        real = ops.move_to_project
+
+        def meanwhile(*args, **kwargs):
+            with locks.meanwhile():
+                self.meanwhile()
+            return real(*args, **kwargs)
+
+        with mock.patch.object(ops, "move_to_project", meanwhile):
+            response = self.client.post(
+                f"/api/v1/items/{self.tent.pk}/move/",
+                {"project_id": self.secret.pk, "confirm": key},
+                content_type="application/json",
+            )
+        self.assertEqual(response.status_code, 400, response.content)
+        self.assertIn("changed meanwhile", response.json()["detail"])
+        self.assertIn("Eve Example", response.json()["detail"])
+        # The new key (the request's changes are rolled back with it)
+        self.assertNotEqual(response.json()["send"][0]["value"], key)
+        self.assertFalse(self.eve_joined())
+
 
 class SelectionMovePlanTest(TestCase):
     """The selection's "Move…" and ``todos/move/``"""
@@ -173,4 +201,27 @@ class SelectionMovePlanTest(TestCase):
         )
         self.assertEqual(response.status_code, 400, response.content)
         self.assertIn("changed meanwhile", response.json()["detail"])
+        self.assertFalse(self.eve_joined())
+
+    def test_the_api_changed_under_the_locks(self):
+        """Like ``items/{id}/move/`` (verification round 11)"""
+        key = ops.todos_move_key([self.water], self.secret, visible=False)
+        real = ops.move_todos_to
+
+        def meanwhile(*args, **kwargs):
+            with locks.meanwhile():
+                self.meanwhile()
+            return real(*args, **kwargs)
+
+        with mock.patch.object(ops, "move_todos_to", meanwhile):
+            response = self.client.post(
+                "/api/v1/todos/move/",
+                {"ids": [self.water.pk], "list_id": self.there.pk, "confirm": key},
+                content_type="application/json",
+            )
+        self.assertEqual(response.status_code, 400, response.content)
+        self.assertIn("changed meanwhile", response.json()["detail"])
+        self.assertIn("Eve Example", response.json()["detail"])
+        # The new key (the request's changes are rolled back with it)
+        self.assertNotEqual(response.json()["send"][0]["value"], key)
         self.assertFalse(self.eve_joined())
