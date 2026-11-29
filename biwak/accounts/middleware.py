@@ -12,14 +12,19 @@ def set_user_name(user):
     their IDs, which the history reads, ``audit_user_ids()``; decided
     2026-11-29 by the user, verification round 4: their short names could
     read as somebody else, or vanish)"""
+    one = not isinstance(user, (list, tuple, str))
     if isinstance(user, (list, tuple)):
         user = _several(user)
-    elif not isinstance(user, str):
-        # Without commas: a name with ", " is text (``audit_user_id()``)
-        user = f"user-{user.pk}-{user.get_short_name().replace(',', '')}"
+    elif one:
+        user = f"user-{user.pk}-{user.get_short_name()}"
     # PostgreSQL keeps only ASCII in application_name (others become
     # escapes like \xc3\xbc) and 63 bytes: "Jürg" is written "Jurg"
     user = unicodedata.normalize("NFKD", user).encode("ascii", "ignore").decode()
+    if one:
+        # Without commas: a name with ", " is text (``audit_user_id()``);
+        # after normalizing, which makes "，" (fullwidth) a comma (found
+        # 2026-11-29, verification round 8)
+        user = user.replace(",", "")
     connections["default"].cursor().execute(
         "SET SESSION application_name TO %s", [user]
     )

@@ -52,7 +52,9 @@ forever.
   typists whose first short name looked like `user-<id>-` named that
   person, so single names are written without commas since, found
   2026-11-29, verification round 4; a short name with ", " in rows from
-  before shows as text); the job's own name
+  before shows as text; the commas go after the name is made ASCII,
+  which turns a fullwidth "，" into one, found 2026-11-29, verification
+  round 8); the job's own name
   comes back afterwards (`user_name_kept()`; not in a transaction a
   database error aborted, whose rollback takes it back anyway: resetting
   there hid the error behind "current transaction is aborted", fixed
