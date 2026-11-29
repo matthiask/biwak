@@ -534,4 +534,6 @@ CLI: `--attach FILE` on commands writing texts (appended at the end),
 `biwak messages --project ID [--order latest|newest]`, `biwak messages show|create`,
 `biwak files --project ID [--folder FOLDER]` (with "Order:"), `biwak folders
 create|update|move|order`, `biwak files upload|replace|download`, `biwak docs
-show|create|update` (`update` in `$EDITOR`).
+show|create|update` (`update` in `$EDITOR`), `biwak versions --doc DOC`
+and `biwak versions restore DOC VERSION` (staff; decided 2026-11-29 by
+the user, verification round 6, `api-cli.md`).

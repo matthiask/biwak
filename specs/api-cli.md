@@ -132,6 +132,9 @@ decided 2026-11-22 (`cli-style.md`):
   `biwak checkins`, `biwak links`, `biwak members`, `biwak projects`,
   `biwak people`, `biwak teams`, `biwak bookmarks`, `biwak invitations`,
   `biwak checklists` (an item's boxes, `editor.md`),
+  `biwak versions` (a doc's, `--doc DOC`; `versions restore DOC VERSION`,
+  staff; decided 2026-11-29 by the user, verification round 6: the API
+  had them, the CLI didn't; CLI 0.87.0),
   `biwak public-links`, `biwak forwarded`, `biwak orgs`, `biwak devices`
   (push notifications', `web-push.md`).
 - **The group alone lists** (`invoke_without_command`, as `gov
@@ -163,7 +166,11 @@ decided 2026-11-22 (`cli-style.md`):
   ITEM` and `items restore ITEM [--show-to-clients]` (restoring what
   clients didn't see into a place they see asks first, as the API does;
   decided 2026-11-29 by the user, verification round 5: the API had
-  them, the CLI didn't).
+  them, the CLI didn't). What's in a project's trash is `biwak trash
+  --project ID` (staff, the API's `projects/{id}/trash/`: what was
+  trashed by itself, not what went with its list or folder; decided
+  2026-11-29 by the user, verification round 6, CLI 0.87.0): one command
+  for the place, the items in it restored with `items restore`.
 - **Top level** only what isn't a thing: `login`, `logout`, `me`,
   `search`, `feed`, `lantern`, `away`, `settings`, `notifications`.
 - **No aliases** for old names: `MINIMUM` refuses older CLIs instead.

@@ -68,6 +68,9 @@ biwak items history ITEM
 biwak items show-to-clients ITEM
 biwak items trash ITEM
 biwak items restore ITEM --show-to-clients
+biwak trash --project PROJECT
+biwak versions --doc DOC
+biwak versions restore DOC VERSION
 biwak projects archive PROJECT
 biwak files move 31 32 --project PROJECT --folder 30
 biwak files trash 33 34 --project PROJECT

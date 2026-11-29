@@ -188,6 +188,33 @@ def items_restore(item, show_to_clients, as_json):
     return None
 
 
+@cli.command("trash")
+@click.option("--project", type=int, help="The project's ID.")
+@json_option
+def trash(project, as_json):
+    """What's in --project's trash, kept for 30 days (staff); `biwak items
+    restore ITEM` brings it back. What went with its list or folder isn't
+    listed, it comes back with it."""
+    need(project, "--project")
+    data = request("GET", f"projects/{project}/trash/")
+    if as_json:
+        return echo_json(data)
+    if not data:
+        click.echo("The trash is empty.")
+        return None
+    t = table("ID", "Kind", "Title", "Created by", "")
+    for item in data:
+        t.add_row(
+            str(item["id"]),
+            item["kind"],
+            link(item["title"], item["url"]),
+            item["creator"]["short_name"],
+            clients(item),
+        )
+    console.print(t)
+    return None
+
+
 @items.command("history")
 @click.argument("item", type=int)
 @json_option
@@ -553,6 +580,48 @@ def doc_edit(doc_id, new_version, as_json):
         click.echo(f"Kept the newest version of #{doc_id}.")
     else:
         click.echo(f"Saved #{doc_id}.")
+    return None
+
+
+@cli.group(invoke_without_command=True)
+@click.option("--doc", type=int, help="The doc's ID.")
+@json_option
+@click.pass_context
+def versions(ctx, doc, as_json):
+    """A doc's versions (staff); without a command those of --doc, newest
+    first. Restore one."""
+    if ctx.invoked_subcommand is not None:
+        return None
+    need(doc, "--doc")
+    data = request("GET", f"docs/{doc}/versions/")
+    if as_json:
+        return echo_json(data)
+    t = table("ID", "Title", "Started", "By", "")
+    for version in data:
+        t.add_row(
+            str(version["id"]),
+            version["title"],
+            when(version["created_at"]),
+            version["created_by"]["short_name"],
+            "current" if version["is_current"] else "",
+        )
+    console.print(t)
+    return None
+
+
+@versions.command("restore")
+@click.argument("doc_id", metavar="DOC", type=int)
+@click.argument("version_id", metavar="VERSION", type=int)
+@json_option
+def versions_restore(doc_id, version_id, as_json):
+    """Restore VERSION of DOC: its text saved as a new version, exactly as
+    it was (staff). What's typed in the doc and not saved yet is saved
+    first, in the version before."""
+    data = request("POST", f"docs/{doc_id}/versions/{version_id}/restore/")
+    if as_json:
+        return echo_json(data)
+    shown = " [clients]" if data["visible_to_clients"] else ""
+    click.echo(f"Restored version #{version_id} of #{doc_id} {data['title']}.{shown}")
     return None
 
 
