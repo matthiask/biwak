@@ -43,10 +43,12 @@ them). Each attachment is at most 100 MB.
 
 ## 2. Find where it goes
 
-The project, by name, and what's in it:
+The project, by name (`--discover` lists the projects open to all staff
+you aren't a member of), and what's in it:
 
     biwak me --json
     biwak projects --json
+    biwak projects --discover --json
     biwak search <words> --json
     biwak lists --project <project> --json
     biwak members --project <project> --json

@@ -5,6 +5,7 @@ the user): as staff, as a client and as an external"""
 from django.test import TestCase
 from django.urls import reverse
 
+from biwak.accounts.models import APIToken
 from biwak.bookmarks import operations as bookmarks
 from biwak.projects import operations as project_ops
 from biwak.projects.models import Project
@@ -124,3 +125,29 @@ class DiscoverTest(JoiningBase):
 
     def test_archived_wins(self):
         self.assertEqual(self.names(self.ada, archived=1, discover=1), ["Old"])
+
+
+class APITest(JoiningBase):
+    def api(self, user, **params):
+        _token, secret = APIToken.create_for(user=user, title="T", access="read")
+        response = self.client.get(
+            "/api/v1/projects/", params, headers={"authorization": f"Bearer {secret}"}
+        )
+        self.assertEqual(response.status_code, 200)
+        return [p["name"] for p in response.json()]
+
+    def test_the_list_is_the_pages(self):
+        self.assertEqual(self.api(self.ada, order="name"), ["Marked", "Mine"])
+        for user in [self.cleo, self.pia]:
+            with self.subTest(user=user):
+                self.assertEqual(self.api(user), ["Mine"])
+
+    def test_discover(self):
+        self.assertEqual(self.api(self.ada, discover="true"), ["Other"])
+        for user in [self.cleo, self.pia]:
+            with self.subTest(user=user):
+                self.assertEqual(self.api(user, discover="true"), [])
+
+    def test_archived_ones_are_all_one_can_open(self):
+        self.assertEqual(self.api(self.ada, archived="true"), ["Old"])
+        self.assertEqual(self.api(self.ada, archived="true", discover="true"), ["Old"])

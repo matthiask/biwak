@@ -42,6 +42,7 @@ In a terminal, titles are links to their page in Biwak.
 
 ```sh
 biwak projects
+biwak projects --discover
 biwak todos --mine --due overdue
 biwak todos --mine --started
 biwak todos create LIST "Order the tent" --due 2026-12-01 --starts 2026-11-28 --assign 3

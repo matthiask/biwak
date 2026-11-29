@@ -28,6 +28,12 @@ from biwak_cli.core import (
     help="Templates instead (own staff); with --archived the archived ones.",
 )
 @click.option(
+    "--discover",
+    is_flag=True,
+    help="Projects open to all staff you aren't in and haven't bookmarked"
+    " instead, to join (own staff).",
+)
+@click.option(
     "--joinable",
     is_flag=True,
     help="Limited projects you're not in instead, which admins can join.",
@@ -56,6 +62,7 @@ def projects(
     as_json,
     archived,
     templates,
+    discover,
     joinable,
     order,
     everything,
@@ -63,8 +70,9 @@ def projects(
     limited,
     inactive_todos,
 ):
-    """Projects; without a command the ones you can open, bookmarked ones
-    (*) first, with the latest activity (for clients: of what they see)"""
+    """Projects; without a command the active ones you're a member of or
+    bookmarked, bookmarked ones (*) first, with the latest activity (for
+    clients: of what they see)"""
     if ctx.invoked_subcommand is not None:
         return None
     if everything:
@@ -91,6 +99,8 @@ def projects(
     params = {"archived": archived}
     if templates:
         params["templates"] = True
+    if discover:
+        params["discover"] = True
     if order:
         params["order"] = order
     data = request("GET", "projects/", params=params)

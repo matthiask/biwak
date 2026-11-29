@@ -121,4 +121,10 @@ include. Each card, and nothing more:
 `is_bookmarked` and `last_activity_at` (the person's column). `biwak
 projects [--order activity|name]` marks favorites with `*`. Like the
 page (decided 2026-11-29), the active projects are those one is a
-member of or bookmarked.
+member of or bookmarked; `discover=true` lists the ones to discover
+instead, like `archived=true` (alphabetical; empty for clients and
+externals, as `joinable/` is for everybody but admins; `archived` and
+`templates` win), and `biwak projects --discover` shows them (CLI
+0.87.0; older CLIs keep working, `MINIMUM` stays). The agent skills
+finding a project by name (`biwak-weekly-summary`, `biwak-from-mail`)
+look there too.
