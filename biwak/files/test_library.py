@@ -14,6 +14,7 @@ from django.urls import reverse
 from moto import mock_aws
 from PIL import Image, ImageFile
 
+from biwak import images
 from biwak.accounts.models import NotificationLevel
 from biwak.activity.models import Action, Event, Notification
 from biwak.files import attachments, operations, previews
@@ -1678,9 +1679,9 @@ class PreviewSizeTest(SimpleTestCase):
 
     def test_too_many_pixels_are_refused_before_decoding(self):
         with (
-            patch.object(previews, "MAX_PIXELS", 800 * 400 - 1),
+            patch.object(images, "MAX_PIXELS", 800 * 400 - 1),
             patch.object(ImageFile.ImageFile, "load") as load,
-            self.assertRaises(previews.TooLarge),
+            self.assertRaises(images.TooLarge),
         ):
             previews._image(png(800, 400))
         load.assert_not_called()

@@ -221,7 +221,8 @@ small drawing (an ibex, a tent, a fox, …) in white on their color.
 Everybody gets a drawing when their account is created, one few people
 of their organization have. Choose yours in Settings, "Profile image":
 under **Drawn**, a click on a drawing saves it; under **Photo**, upload
-a JPEG, PNG or WebP image instead. The photo is shown while you have
+a JPEG, PNG or WebP image instead (at most 5 MB and 50 megapixels).
+The photo is shown while you have
 one, "Remove" brings the drawing back. The color comes with your
 account and can't be chosen.
 

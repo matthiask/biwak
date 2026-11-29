@@ -12,10 +12,11 @@ import logging
 import threading
 
 from django.core.files.base import ContentFile
-from PIL import Image, ImageOps
+from PIL import ImageOps
 
 from biwak.files import attachments
 from biwak.files.models import failed_preview_name, preview_name
+from biwak.images import open_image
 
 
 logger = logging.getLogger(__name__)
@@ -24,16 +25,8 @@ WIDTH = 400
 # At most ten times as high as wide: a tall, thin PDF page at 400 pixels
 # wide was a bitmap of gigabytes (found 2026-11-29, verification round 6)
 HEIGHT = 4000
-# Images with more pixels (after a JPEG's smaller scale) aren't decoded:
-# about 200 MB in memory (chosen 2026-11-29, verification round 6)
-MAX_PIXELS = 50_000_000
-
 # pdfium isn't thread safe
 _pdfium = threading.Lock()
-
-
-class TooLarge(Exception):
-    """An image with more than ``MAX_PIXELS``: no preview"""
 
 
 def _scale(width, height):
@@ -42,13 +35,11 @@ def _scale(width, height):
 
 
 def _image(data):
-    """The image, its size checked before decoding it; JPEGs decoded at the
+    """The image, its size checked before decoding it (``TooLarge``: no
+    preview, ``biwak.images.MAX_PIXELS``); JPEGs decoded at the
     smallest scale still at least ``WIDTH`` wide (``draft()``; both sides,
     the orientation may turn it)"""
-    image = Image.open(io.BytesIO(data))
-    image.draft("RGB", (WIDTH, WIDTH))
-    if image.width * image.height > MAX_PIXELS:
-        raise TooLarge(image.size)
+    image = open_image(data, draft=(WIDTH, WIDTH))
     image.load()
     return ImageOps.exif_transpose(image)
 

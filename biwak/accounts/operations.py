@@ -14,6 +14,7 @@ from django.utils.translation import gettext as _
 from PIL import Image, ImageOps
 
 from biwak.accounts.models import Accent, PushSubscription, Theme
+from biwak.images import MAX_PIXELS, TooLarge, open_image
 
 
 @transaction.atomic
@@ -123,7 +124,7 @@ IMAGE_FORMATS = {"JPEG", "PNG", "WEBP"}
 
 
 class InvalidImage(ValueError):
-    """Not a JPEG, PNG or WebP image, or too big"""
+    """Not a JPEG, PNG or WebP image, or too big (bytes or pixels)"""
 
 
 def can_change_image(actor, person):
@@ -149,7 +150,15 @@ def image_data(data):
 
 
 def _square_webp(data):
-    image = Image.open(io.BytesIO(data))
+    try:
+        # A small file can decode to a huge bitmap: the size is checked
+        # first (found 2026-11-29, verification round 7)
+        image = open_image(data, draft=(IMAGE_SIZE, IMAGE_SIZE))
+    except TooLarge as exc:
+        raise InvalidImage(
+            _("The image has too many pixels (%(megapixels)s megapixels at most).")
+            % {"megapixels": MAX_PIXELS // 1_000_000}
+        ) from exc
     if image.format not in IMAGE_FORMATS:
         raise InvalidImage(_("Please upload a JPEG, PNG or WebP image."))
     image.load()

@@ -41,6 +41,7 @@ from biwak.files.models import Attachment, new_key
 from biwak.files.titles import with_heading
 from biwak.forwarding.models import ForwardedMail
 from biwak.forwarding.operations import forwarded_line
+from biwak.images import TooLarge
 from biwak.importer import client as api
 from biwak.importer.convert import Resolver, plain_to_markdown, to_markdown
 from biwak.importer.images import looks_generated
@@ -1091,7 +1092,13 @@ class Importer(Resolver):
             generated = data is not None and looks_generated(data)
             if data is not None and not generated:
                 account_ops.store_image(user, data)
-        except (api.NotFound, api.ApiError, account_ops.InvalidImage, OSError) as exc:
+        except (
+            api.NotFound,
+            api.ApiError,
+            account_ops.InvalidImage,
+            TooLarge,
+            OSError,
+        ) as exc:
             self.problem(f"Profile image of {name} not imported: {exc}")
             return
         if generated:

@@ -614,8 +614,12 @@ same way.
   generated ones (a flat square with initials, its beige placeholder)
   are skipped, told apart by content (`looks_generated()`: scaled to 64
   pixels, the four corners within 12 per channel, and quantized to 8
-  colors the most common covering at least 60 %). A dry run fetches
-  nothing; people with an image are never fetched again.
+  colors the most common covering at least 60 %). Images over 50
+  megapixels aren't decoded at all (`biwak/images.py`, the previews'
+  and uploads' limit, found 2026-11-29, verification round 7): a
+  problem in the report like a missing image, the person keeps the
+  drawn mark. A dry run fetches nothing; people with an image are never
+  fetched again.
 - **Rich text:** HTML to Markdown with `markdownify`
   (`biwak/richtext/htmlmarkdown.py`, shared with pasting); mentions of the
   project's people become `[@Name](person:ID)`, others stay `@Name`;

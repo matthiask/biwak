@@ -1,5 +1,8 @@
 """Made-up people and projects for the tests (no real data, AGENTS.md)"""
 
+import io
+import struct
+import zlib
 from html.parser import HTMLParser
 
 from biwak.accounts.models import NotificationLevel, User
@@ -221,3 +224,17 @@ def bare_doc(**kwargs):
     DocVersion.objects.filter(doc_id=item.pk).update(content=content)
     item.doc.refresh_from_db()
     return item
+
+
+def png_claiming(width, height):
+    """A PNG of a few bytes whose header says ``width`` x ``height``
+    pixels: what a decompression bomb looks like before decoding"""
+    from PIL import Image
+
+    out = io.BytesIO()
+    Image.new("L", (1, 1)).save(out, "PNG")
+    data = bytearray(out.getvalue())
+    # The signature (8), IHDR's length and name (8), then width and height
+    data[16:24] = struct.pack(">II", width, height)
+    data[29:33] = struct.pack(">I", zlib.crc32(bytes(data[12:29])))
+    return bytes(data)
