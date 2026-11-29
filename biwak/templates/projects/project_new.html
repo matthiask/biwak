@@ -17,7 +17,9 @@
 {% endblock before_form %}
 
 {% block fields %}
-  {{ block.super }}
+  {% for field in form.visible_fields %}
+    {% if field.name != "message" %}{{ field.as_field_group }}{% endif %}
+  {% endfor %}
   {% if form.stage == "people" %}
     {{ form.invites.management_form }}
     <fieldset class="mb-3" data-invite-address="{% url 'invite_address' %}">
@@ -39,6 +41,7 @@
           {% endfor %}
         </div>
       {% endfor %}
+      {{ form.message.as_field_group }}
     </fieldset>
   {% endif %}
 {% endblock fields %}

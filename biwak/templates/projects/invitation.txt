@@ -1,4 +1,4 @@
-{% load i18n %}{% autoescape off %}{% if projects|length == 1 %}{% blocktranslate with actor=actor.display_name project=projects.0.name %}{{ actor }} invited you to the project “{{ project }}” on Biwak.{% endblocktranslate %}
+{% load i18n %}{% autoescape off %}{{ message_quoted }}{% if projects|length == 1 %}{% blocktranslate with actor=actor.display_name project=projects.0.name %}{{ actor }} invited you to the project “{{ project }}” on Biwak.{% endblocktranslate %}
 
 {% translate "Open it here and log in with your email address; you'll get a code by mail:" %}
 {{ url }}{% else %}{% blocktranslate with actor=actor.display_name %}{{ actor }} invited you to Biwak.{% endblocktranslate %}{% if projects %}

@@ -28,7 +28,7 @@ from biwak.organizations.forms import (
 from biwak.organizations.people import known_people
 from biwak.projects import operations as project_ops
 from biwak.projects.models import Project
-from biwak.projects.views import notify_field, project_for
+from biwak.projects.views import message_field, notify_field, project_for
 
 
 class InviteRow(OrganizationFieldMixin, Form):
@@ -112,6 +112,7 @@ class InvitePeopleForm(Form):
         help_text=gettext_lazy("Everybody in the rows joins all of them."),
     )
     notify = notify_field()
+    message = message_field()
 
     def __init__(self, *args, actor, **kwargs):
         super().__init__(*args, **kwargs)
@@ -180,6 +181,7 @@ def invite_people(request, project=None):
                     ],
                     actor=request.user,
                     notify=form.cleaned_data["notify"],
+                    message=form.cleaned_data["message"],
                 )
         except project_ops.InvitationErrors as exc:
             for index, message in exc.errors.items():

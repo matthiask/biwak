@@ -193,3 +193,36 @@ class InvitationsCLITest(test_cli.CLITest):
         self.assertEqual(result.exit_code, 1)
         self.assertIn("403", result.output)
         self.assertEqual(self.biwak("invitations").exit_code, 1)
+
+    def test_a_personal_message(self):
+        """``--message`` (GitHub issue #5): quoted in the mail, stored for
+        "Resend"; too long, nobody is invited"""
+        with self.captureOnCommitCallbacks(execute=True):
+            result = self.biwak(
+                "invitations", "create", "dora@example.net", "--name", "Dora Example",
+                "--project", self.project.pk, "--message", "Hi Dora,\nwelcome!",
+            )  # fmt: skip
+        self.assertEqual(result.exit_code, 0, result.output)
+        self.assertIn(
+            "Ada Example wrote:\n\n> Hi Dora,\n> welcome!", mail.outbox[0].body
+        )
+        dora = User.objects.get(email="dora@example.net")
+        self.assertEqual(dora.invitation_message, "Hi Dora,\nwelcome!")
+        result = self.biwak(
+            "invitations", "create", "eve@example.net", "--name", "Eve Example",
+            "--project", self.project.pk, "--message", "x" * 2001,
+        )  # fmt: skip
+        self.assertEqual(result.exit_code, 1)
+        self.assertIn(
+            "The personal message has at most 2000 characters.", result.output
+        )
+        self.assertFalse(User.objects.filter(email="eve@example.net").exists())
+
+    def test_members_invite_with_a_message(self):
+        with self.captureOnCommitCallbacks(execute=True):
+            result = self.biwak(
+                "members", "invite", self.shop.pk, "dora@example.net",
+                "--name", "Dora Example", "--message", "See you there.",
+            )  # fmt: skip
+        self.assertEqual(result.exit_code, 0, result.output)
+        self.assertIn("Ada Example wrote:\n\n> See you there.\n", mail.outbox[0].body)

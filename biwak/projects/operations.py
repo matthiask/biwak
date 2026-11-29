@@ -125,14 +125,15 @@ def add_member(
     return created
 
 
-def tell_added(projects, user, *, actor):
+def tell_added(projects, user, *, actor, message=""):
     """The mail "Ada added you" to somebody added to ``projects`` (one
     round of inviting names them all) by somebody else (specs/notifications.md, "Added to a project";
     decided 2026-11-29, verification round 9: nobody was told). A
     notification mail through the outbox, in their language, waiting for
     their working time or return (``quiet.next_release()``); none for
     inactive people, "No mails", an address marked undeliverable, while
-    importing."""
+    importing. The round's personal ``message`` is quoted above it, like in
+    the invitation (decided 2026-11-29 by the user, GitHub issue #5)."""
     from biwak.accounts.models import MailDelivery
     from biwak.accounts.quiet import next_release
 
@@ -155,9 +156,12 @@ def tell_added(projects, user, *, actor):
             for project in projects
         ],
         "settings_url": absolute(reverse("settings")),
+        "message": message,
+        "message_author": actor,
     }
     with translation.override(language_for(user)), reading_as(user):
-        message = build_mail(
+        context["message_quoted"] = quoted(message, author=actor)
+        mail = build_mail(
             user,
             subject=_("[%(project)s] %(actor)s added you")
             % {
@@ -169,7 +173,7 @@ def tell_added(projects, user, *, actor):
             from_name=_("%(name)s (Biwak)") % {"name": actor} if actor else "Biwak",
         )
     outbox.send(
-        message, MailKind.NOTIFICATION, held_until=release if release > now else None
+        mail, MailKind.NOTIFICATION, held_until=release if release > now else None
     )
 
 
@@ -221,6 +225,36 @@ class InvitationError(ValueError):
     pass
 
 
+# A personal message's length (decided 2026-11-29 by the user, GitHub issue #5)
+MESSAGE_MAX_LENGTH = 2000
+
+
+def clean_message(message):
+    r"""A personal message as stored: plain text, its line breaks ``\\n``,
+    without the blank space around it; ``ValueError`` when longer than
+    ``MESSAGE_MAX_LENGTH`` (the form's and the API's check come first)"""
+    message = (message or "").replace("\r\n", "\n").replace("\r", "\n").strip()
+    if len(message) > MESSAGE_MAX_LENGTH:
+        raise ValueError(f"A message has at most {MESSAGE_MAX_LENGTH} characters.")
+    return message
+
+
+def quoted(message, *, author):
+    """The message for plain-text mails, above their usual text: "Ada
+    Example wrote:", then each line after "> " (an empty line a lone ">"),
+    then a blank line; "" without a message. In the mail's language and
+    with the reader's names (``reading_as()``)."""
+    if not message:
+        return ""
+    lines = "\n".join(
+        f"> {line}" if line.strip() else ">" for line in message.split("\n")
+    )
+    wrote = _("%(author)s wrote:") % {
+        "author": author.display_name if author else "Biwak"
+    }
+    return f"{wrote}\n\n{lines}\n\n"
+
+
 class InvitationErrors(InvitationError):
     """What ``invite_people()`` refused, ``{row's index: message}``; nothing
     of the round was saved"""
@@ -261,7 +295,9 @@ def _name_given(user, full_name, *, actor):
     return "set"
 
 
-def _invitee(email, *, actor, full_name, is_client, organization):
+def _invitee(
+    email, *, actor, full_name, is_client, organization, invitation_message=""
+):
     """The person with ``email``, created if they don't exist yet; raises
     ``InvitationError`` for what the actor may not do. Returns the person
     and whether they were created."""
@@ -300,13 +336,14 @@ def _invitee(email, *, actor, full_name, is_client, organization):
         organization=organization,
         invited_by=actor,
         invited_at=timezone.now(),
+        invitation_message=invitation_message,
         created_by_invitation=True,
     )
     return user, True
 
 
 @transaction.atomic
-def invite_people(projects, people, *, actor, notify=NOTIFY_TAGGED):
+def invite_people(projects, people, *, actor, notify=NOTIFY_TAGGED, message=""):
     """Invites ``people`` (dicts of ``email`` and optionally ``full_name``,
     ``is_client``, default True, and ``organization``) to every one of
     ``projects`` (specs/activation.md, "Inviting"). New people are created and
@@ -320,11 +357,16 @@ def invite_people(projects, people, *, actor, notify=NOTIFY_TAGGED):
     put people into the own. People who exist keep theirs, and their name
     unless they have none (``_name_given()``). People waiting
     to be activated are activated and mailed the invitation like
-    activating with the mail; people who left are refused."""
+    activating with the mail; people who left are refused. The personal
+    ``message`` (plain text, ``clean_message()``) is stored with the
+    invitations of the round (``User.invitation_message``) and quoted in
+    their mails, and in the "added you" mails of people with an account
+    (decided 2026-11-29 by the user, GitHub issue #5)."""
     if not can_manage_members(actor):
         raise PermissionError("Only staff invite people.")
     if notify not in NOTIFY_CHOICES:
         raise ValueError(f"Unknown choice {notify!r}")
+    message = clean_message(message)
     from biwak.items.operations import lock_projects
     from biwak.organizations import activation
 
@@ -352,6 +394,7 @@ def invite_people(projects, people, *, actor, notify=NOTIFY_TAGGED):
                 full_name=row.get("full_name", ""),
                 is_client=row.get("is_client", True),
                 organization=row.get("organization"),
+                invitation_message=message,
             )
         except InvitationError as exc:
             errors[index] = str(exc)
@@ -364,6 +407,9 @@ def invite_people(projects, people, *, actor, notify=NOTIFY_TAGGED):
             # invitation below (decided 2026-11-28)
             activation.activate([user], actor=actor)
             user.refresh_from_db()
+            # Their invitation's, sent by ``mail_invitation()`` below
+            user.invitation_message = message
+            user.save(update_fields=["invitation_message"])
             waiting.append(user)
         added = [
             project
@@ -385,7 +431,7 @@ def invite_people(projects, people, *, actor, notify=NOTIFY_TAGGED):
     for invited in done:
         if invited.added_to and not invited.created and invited.user not in waiting:
             # The others are told by the invitation
-            tell_added(invited.added_to, invited.user, actor=actor)
+            tell_added(invited.added_to, invited.user, actor=actor, message=message)
     return done
 
 
@@ -398,6 +444,7 @@ def invite(
     is_client=True,
     organization=None,
     notify=NOTIFY_TAGGED,
+    message="",
 ):
     """``invite_people()`` for one person and one project (the API's
     ``members/invite/``, the new project's rows). Returns the person and
@@ -415,6 +462,7 @@ def invite(
             ],
             actor=actor,
             notify=notify,
+            message=message,
         )
     except InvitationErrors as exc:
         raise InvitationError(exc.errors[0]) from exc
@@ -595,7 +643,10 @@ def withdraw_invitation(user, *, actor):
 
 
 def send_invitation(projects, user, *, actor):
-    """The invitation mail naming ``projects``"""
+    """The invitation mail naming ``projects``, with the personal message
+    stored with the invitation (``User.invitation_message``) quoted above,
+    with the name of who wrote it: who invited them, also when somebody
+    else resends it"""
     projects = list(projects)
     context = {
         "projects": [
@@ -622,6 +673,9 @@ def send_invitation(projects, user, *, actor):
             }
         else:
             subject = _("%(actor)s invited you to Biwak") % {"actor": actor}
+        context["message_quoted"] = quoted(
+            user.invitation_message, author=user.invited_by or actor
+        )
         message = EmailMessage(
             subject,
             render_to_string("projects/invitation.txt", context),

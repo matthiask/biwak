@@ -6,6 +6,15 @@
     <title>{{ projects.0.name }}</title>
   </head>
   <body style="font-family: system-ui, sans-serif; font-size: 15px; line-height: 1.5; color: #222">
+    {# The round's personal message, plain text (GitHub issue #5) #}
+    {% if message %}
+      <p>
+        {% blocktranslate with author=message_author.display_name|default:"Biwak" %}{{ author }} wrote:{% endblocktranslate %}
+      </p>
+      <blockquote style="margin: 0 0 16px; padding-left: 12px; border-left: 3px solid #ccc; color: #444">
+        {{ message|linebreaksbr }}
+      </blockquote>
+    {% endif %}
     {% if projects|length == 1 %}
       <p>
         {% blocktranslate with actor=actor.display_name|default:"Biwak" project=projects.0.name %}{{ actor }} added you to the project “{{ project }}”.{% endblocktranslate %}

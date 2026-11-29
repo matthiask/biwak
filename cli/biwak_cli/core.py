@@ -480,6 +480,15 @@ notify_option = click.option(
 )
 
 
+# The personal message of an invite round (GitHub issue #5)
+message_option = click.option(
+    "--message",
+    default="",
+    help="A personal message, plain text (at most 2,000 characters), quoted"
+    " with your name in the mail.",
+)
+
+
 also_option = click.option(
     "--also",
     default="",

@@ -8,7 +8,9 @@
   the row's untouched fields (invite_address)
 {% endcomment %}
 {% block fields %}
-  {{ block.super }}
+  {% for field in form.visible_fields %}
+    {% if field.name != "message" %}{{ field.as_field_group }}{% endif %}
+  {% endfor %}
   {{ form.rows.management_form }}
   <fieldset class="mb-3" data-invite-rows data-invite-address="{% url 'invite_address' %}">
     <legend class="form-label fs-6">{% translate "People" %}</legend>
@@ -30,4 +32,5 @@
       {% translate "Add another" %}
     </button>
   </fieldset>
+  {{ form.message.as_field_group }}
 {% endblock fields %}

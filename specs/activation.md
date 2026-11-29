@@ -6,7 +6,8 @@ inactive, deactivating people who left, and resetting someone's
 sign-in. Organizations, the People page and externals are in
 `organizations.md`; sign-in in `access.md`.
 
-**Status:** built (2026-11-21; people who left 2026-11-22).
+**Status:** built (2026-11-21; people who left 2026-11-22; the personal
+message 2026-11-29).
 
 ## Who may (decided 2026-11-21)
 
@@ -139,6 +140,50 @@ The form is `biwak/projects/invitations.py` with `frontend/invite.js`;
 - The new-project modal invites from its rows the same way, filled in
   from the address too, without a role (`organizations.md`, decided
   2026-11-22).
+
+### Personal message
+
+Decided 2026-11-29 by the user (GitHub issue #5: "For example to
+explain that we're moving away from some other to-do management
+project"); built the same day.
+
+- **One per round:** an optional "Personal message" on every invitation
+  form (the invitation page and a project's "Invite…", below the rows;
+  the new project's invite rows, below them), for all the rows of the
+  round; `message` in `POST invitations/` and `POST
+  projects/{id}/members/invite/`; `--message` in `biwak invitations
+  create` and `biwak members invite` (CLI 0.96.0). In the new project
+  only the invite rows get it: the people and staff ticked there are
+  added, as before, without it (decided building it: the field sits with
+  the rows).
+- **Plain text**, its line breaks kept, no Markdown: a plain textarea
+  without the Markdown toolbar and mentions; the HTML mail escapes it.
+  Blank space around it is dropped, a blank message is none. At most
+  **2,000 characters** (`operations.MESSAGE_MAX_LENGTH`): longer is the
+  form's error, the API's 400 "The personal message has at most 2000
+  characters.", nobody invited.
+- **In the mail,** quoted above the usual text: "Ada Example wrote:",
+  then the message, each line after "> " (plain-text mails), the
+  surrounding words in the mail's language, the message as written
+  (`operations.quoted()`). Named as the invited person may
+  see names (`reading_as()`, like the rest of the mail).
+- **Stored with the invitation** (decided building it):
+  `User.invitation_message`, next to `invited_by` and `invited_at`, set
+  for the people a round creates and for people waiting to be activated
+  whom it activates and mails. "Resend" sends it again, still "Ada
+  Example wrote:" naming who invited them (`invited_by`), also when
+  somebody else resends. Audited like the other columns of
+  `accounts_user` (the trigger takes the whole row; not a secret).
+- **Cleared when the invitation ends:** at the first sign-in
+  (`accounts/signals.py`), activating (with `invited_by` and
+  `invited_at`: "Activate with the mail" sends the invitation without a
+  message, as the old invitation is forgotten), deactivating (which
+  withdrawing does when the account stays) and with the account when
+  withdrawing deletes it.
+- **People with an account** (decided building it, as recommended):
+  the "added you" mail of the round quotes the message the same way
+  (escaped in its HTML part); it isn't stored for them. Somebody still
+  invited from an earlier round keeps that round's stored message.
 
 ## Invitations
 
@@ -371,5 +416,5 @@ pages `biwak/organizations/people.py`, the API
   `…/deactivate/`, and in bulk `POST /api/v1/people/activate/` (`ids`,
   `mail`) and `/people/deactivate/` (`ids`), all or nothing.
 - **CLI:** `biwak invitations create EMAIL… --project ID…
-  [--notify-about-everything]`, `biwak invitations [resend|withdraw]`, `biwak people [--inactive|--left]`,
+  [--notify-about-everything] [--message TEXT]`, `biwak invitations [resend|withdraw]`, `biwak people [--inactive|--left]`,
   `biwak people activate ID… [--mail]`, `biwak people deactivate ID…`.

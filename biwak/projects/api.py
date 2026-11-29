@@ -366,6 +366,25 @@ class InviteIn(Schema):
     organization_id: int | None = None
     organization: str = ""
     notify: Notify = "tagged"
+    message: str = Field(
+        "",
+        description="An optional personal message, plain text (at most 2,000"
+        " characters), quoted with the inviter's name in the invitation mail or"
+        " the mail telling a person with an account they were added",
+    )
+
+
+def invitation_message(message):
+    """The personal message, else ``HttpError`` 400 when too long (GitHub
+    issue #5)"""
+    try:
+        return project_ops.clean_message(message)
+    except ValueError as exc:
+        raise HttpError(
+            400,
+            _("The personal message has at most %(count)s characters.")
+            % {"count": project_ops.MESSAGE_MAX_LENGTH},
+        ) from exc
 
 
 def invitee_organization(data):
@@ -416,6 +435,7 @@ def member_invite(request, project_id: int, data: InviteIn):
     if project.archived_at:
         # The pages offer projects not archived (verification round 2)
         raise HttpError(400, _("The project is archived."))
+    message = invitation_message(data.message)
     try:
         organization = invitee_organization(data)
     except ValueError as exc:
@@ -433,6 +453,7 @@ def member_invite(request, project_id: int, data: InviteIn):
             ],
             notify=data.notify,
             actor=request.user,
+            message=message,
         )
     except project_ops.InvitationErrors as exc:
         raise HttpError(400, exc.errors[0]) from exc
@@ -582,6 +603,13 @@ class InvitationsIn(Schema):
     projects: list[int]
     # The choice for every project
     notify: Notify = "tagged"
+    message: str = Field(
+        "",
+        description="An optional personal message for all of them, plain text"
+        " (at most 2,000 characters), quoted with the inviter's name in the"
+        " invitation mails and the mails telling people with an account they"
+        " were added",
+    )
 
 
 class InvitedOut(Schema):
@@ -636,6 +664,7 @@ def invitations_create(request, data: InvitationsIn):
     staff_only(request)
     if not data.people:
         raise HttpError(400, _("Nobody to invite."))
+    message = invitation_message(data.message)
     projects = list(
         Project.objects
         .accessible_to(request.user)
@@ -663,7 +692,7 @@ def invitations_create(request, data: InvitationsIn):
         return _row_errors(errors, data)
     try:
         invited = project_ops.invite_people(
-            projects, people, actor=request.user, notify=data.notify
+            projects, people, actor=request.user, notify=data.notify, message=message
         )
     except project_ops.InvitationErrors as exc:
         return _row_errors(exc.errors, data)

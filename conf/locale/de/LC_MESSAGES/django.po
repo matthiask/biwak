@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Biwak\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-29 16:25+0100\n"
+"POT-Creation-Date: 2026-11-29 18:43+0100\n"
 "PO-Revision-Date: 2026-11-22 14:00+0100\n"
 "Last-Translator: Biwak\n"
 "Language-Team: German\n"
@@ -518,6 +518,10 @@ msgstr "eingeladen von"
 #: biwak/accounts/models.py
 msgid "invited at"
 msgstr "eingeladen am"
+
+#: biwak/accounts/models.py
+msgid "invitation's message"
+msgstr "Persönliche Notiz der Einladung"
 
 #: biwak/accounts/models.py
 msgid "created by an invitation"
@@ -5396,6 +5400,11 @@ msgid "Only staff can add people."
 msgstr "Nur Mitarbeitende können Personen hinzufügen."
 
 #: biwak/projects/api.py
+#, python-format
+msgid "The personal message has at most %(count)s characters."
+msgstr "Die persönliche Notiz hat höchstens %(count)s Zeichen."
+
+#: biwak/projects/api.py
 msgid "Enter a valid email address."
 msgstr "Gib eine gültige E-Mail-Adresse ein."
 
@@ -5727,6 +5736,11 @@ msgstr "Mitgliedschaften"
 msgid "[%(project)s] %(actor)s added you"
 msgstr "[%(project)s] %(actor)s hat dich hinzugefügt"
 
+#: biwak/projects/operations.py biwak/templates/mails/added.html
+#, python-format
+msgid "%(author)s wrote:"
+msgstr "%(author)s hat geschrieben:"
+
 #: biwak/projects/operations.py
 msgid "This person has been deactivated: activate them first."
 msgstr "Diese Person wurde deaktiviert: Aktiviere sie zuerst."
@@ -5881,6 +5895,14 @@ msgstr "Nur wenn markiert"
 #: biwak/projects/views.py
 msgid "Everything new"
 msgstr "Alles Neue"
+
+#: biwak/projects/views.py
+msgid "Personal message"
+msgstr "Persönliche Notiz"
+
+#: biwak/projects/views.py
+msgid "Optional, plain text: in the mail to everybody in the rows, quoted with your name. For example to say why you're inviting them."
+msgstr "Optional, reiner Text: in der Mail an alle in den Zeilen, zitiert mit deinem Namen. Zum Beispiel, um zu sagen, warum du sie einlädst."
 
 #: biwak/projects/views.py biwak/templates/accounts/settings.html
 #: biwak/templates/projects/project_detail.html
