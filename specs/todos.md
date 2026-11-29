@@ -188,9 +188,19 @@ groupings and "assigned by" 2026-11-21; filters on a list 2026-11-24).
   in a project they aren't in). The group is read again under the same
   lock, as deleting one takes it: deleted meanwhile, creating and moving
   into it are refused with "This group was deleted meanwhile." (the
-  form's error, the inline form's line, a 400 in the API; verification
-  round 7: an `IntegrityError`, the inline form of a deleted column said
-  "Not saved, please try again." for ever).
+  form's error, the inline form's line, a 410 in the API since round 8;
+  verification round 7: an `IntegrityError`, the inline form of a
+  deleted column said "Not saved, please try again." for ever). Renaming
+  and moving a group read it again under its list's lock too
+  (`update_group()`, `move_group()`; verification round 8, 2026-11-29:
+  a 500): the edit form's error, a dragged column's reload with the
+  message, a 410 in the API.
+- **Assigning under the locks** (verification round 8, 2026-11-29):
+  `assign()` refuses with `AssignRefused` (the to-do's edit form shows
+  it, the API's 400; a client assigned to a to-do whose list was hidden
+  meanwhile was a 500 on the form), and "Assign…" judges the to-dos
+  with the project they're in now (their list moved to another project
+  meanwhile: a 500).
 - **Moving reads the to-dos again** under the lists' locks
   (`_read_again()`, verification round 6, 2026-11-29): one in another
   list than the request read, or leaving its list after it was shown,

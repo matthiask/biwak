@@ -554,8 +554,13 @@ def group_edit(request, pk):
         },
     )
     if form.is_valid():
-        ops.update_group(group, **form.group_fields())
-        return redirect(item)
+        try:
+            ops.update_group(group, **form.group_fields())
+        except ops.GroupGone as exc:
+            # Deleted meanwhile (verification round 8, 2026-11-29)
+            form.add_error(None, str(exc))
+        else:
+            return redirect(item)
     return form_response(
         request,
         form,
@@ -571,7 +576,14 @@ def group_edit(request, pk):
 def group_move(request, pk):
     """Dragging (quietly) or the up and down buttons (redirecting back)"""
     group, item = changeable_group(request, pk)
-    ops.move_group(group, index=_index(request.POST.get("index", 0)) or 0)
+    try:
+        ops.move_group(group, index=_index(request.POST.get("index", 0)) or 0)
+    except ops.GroupGone as exc:
+        # Deleted meanwhile (verification round 8, 2026-11-29)
+        if request.POST.get("quiet"):
+            return refused_drag(request, exc)
+        messages.error(request, str(exc))
+        return redirect(item)
     if request.POST.get("quiet"):
         return HttpResponse(status=204)
     return redirect(item)
@@ -975,7 +987,10 @@ def todo(request, pk, *, edit=False):
                 None,
                 editing.stale_message(request.user, item.project, exc.who, exc.when),
             )
-        except ops.InvalidDates as exc:
+        except (ops.InvalidDates, ops.AssignRefused) as exc:
+            # Assigning somebody who can't see it anymore (its list hidden
+            # meanwhile): the form's error, as the API's 400 (verification
+            # round 8, 2026-11-29)
             form.add_error(None, str(exc))
         else:
             if carrier:

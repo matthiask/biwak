@@ -131,3 +131,138 @@ class RestoringAfterItsListMovedTest(TestCase):
             ops.restore(stale, actor=ada)
         # Asked again, it goes ahead
         ops.restore(fresh(todo), actor=ada)
+
+
+class EditFormAssignWhileHiddenTest(TestCase):
+    def test_the_page_refuses_like_the_api(self):
+        """The to-do's edit form assigning a client to a to-do whose list
+        was hidden meanwhile: the form's error, not a 500 (the API's 400)"""
+        from biwak.items.test_checked_under_locks import meanwhile
+
+        ada = person("Ada")
+        bea = person("Bea")
+        cleo = person("Cleo", client=True)
+        website = project("Website", members=[ada, bea, cleo])
+        todolist = ops.create_list(
+            project=website, title="Launch", creator=ada, visible=True
+        )
+        todo = ops.create_todo(todolist=todolist, title="Copy", creator=ada)
+        self.client.force_login(ada)
+
+        def hide():
+            ops.set_visibility(fresh(todolist), visible=False, actor=bea)
+
+        with meanwhile(ops, "update_todo", hide):
+            response = self.client.post(
+                todo.get_absolute_url(),
+                {"form": "todo", "title": "Copy", "notes": "", "assignees": [cleo.pk]},
+            )
+        self.assertContains(response, "be assigned to this to-do")
+        self.assertFalse(todo.todo.assignees.exists())
+
+
+class AssignMovedMeanwhileTest(TestCase):
+    """ "Assign…" on to-dos whose list moved meanwhile to another project:
+    judged against the old project, ``assign()``'s plain ``ValueError`` was
+    a 500 (``lock_todo_lists()`` takes the parent, not the project)"""
+
+    def setUp(self):
+        from biwak.items.test_checked_under_locks import meanwhile
+
+        self.ada = person("Ada")
+        self.cleo = person("Cleo", client=True)
+        self.website = project("Website", members=[self.ada, self.cleo])
+        self.shop = project("Shop", members=[self.ada])
+        self.launch = ops.create_list(
+            project=self.website, title="Launch", creator=self.ada, visible=True
+        )
+        self.copy = ops.create_todo(
+            todolist=self.launch, title="Copy", creator=self.ada
+        )
+        self.moved = meanwhile(
+            ops,
+            "lock_todo_lists",
+            lambda: ops.move_to_project(
+                fresh(self.launch), project=self.shop, actor=self.ada
+            ),
+        )
+        self.client.force_login(self.ada)
+
+    def test_the_api(self):
+        with self.moved:
+            response = self.client.post(
+                "/api/v1/todos/assign/",
+                {"ids": [self.copy.pk], "people": [self.cleo.pk]},
+                content_type="application/json",
+            )
+        self.assertContains(response, "be assigned to", status_code=400)
+        self.assertFalse(self.copy.todo.assignees.exists())
+
+    def test_the_page(self):
+        with self.moved:
+            response = self.client.post(
+                f"/todos/assign/?items={self.copy.pk}", {"people": [self.cleo.pk]}
+            )
+        self.assertContains(response, "be assigned to")
+        self.assertFalse(self.copy.todo.assignees.exists())
+
+
+class GroupDeletedMeanwhileTest(TestCase):
+    """Renaming or moving a group deleted meanwhile: a 500 (saved on a
+    deleted row, refreshed after its move)"""
+
+    def setUp(self):
+        self.ada = person("Ada")
+        self.website = project("Website", members=[self.ada])
+        self.launch = ops.create_list(
+            project=self.website, title="Launch", creator=self.ada
+        )
+        self.group = ops.create_group(todolist=self.launch.todolist, title="Later")
+        self.client.force_login(self.ada)
+
+    def deleted_first(self, name):
+        from biwak.items.test_checked_under_locks import meanwhile
+
+        return meanwhile(
+            ops, name, lambda: ops.delete_group(ops.Group.objects.get(pk=self.group.pk))
+        )
+
+    def test_renaming_through_the_api(self):
+        with self.deleted_first("update_group"):
+            response = self.client.patch(
+                f"/api/v1/groups/{self.group.pk}/",
+                {"title": "Soon"},
+                content_type="application/json",
+            )
+        self.assertContains(response, "deleted meanwhile", status_code=410)
+
+    def test_moving_through_the_api(self):
+        with self.deleted_first("move_group"):
+            response = self.client.patch(
+                f"/api/v1/groups/{self.group.pk}/",
+                {"index": 0},
+                content_type="application/json",
+            )
+        self.assertContains(response, "deleted meanwhile", status_code=410)
+
+    def test_renaming_on_the_page(self):
+        with self.deleted_first("update_group"):
+            response = self.client.post(
+                f"/groups/{self.group.pk}/edit/", {"title": "Soon"}
+            )
+        self.assertContains(response, "deleted meanwhile")
+
+    def test_dragging_on_the_page(self):
+        with self.deleted_first("move_group"):
+            response = self.client.post(
+                f"/groups/{self.group.pk}/move/", {"index": "0", "quiet": "1"}
+            )
+        self.assertContains(response, "deleted meanwhile", status_code=400)
+
+    def test_the_buttons_on_the_page(self):
+        with self.deleted_first("move_group"):
+            response = self.client.post(
+                f"/groups/{self.group.pk}/move/", {"index": "0"}, follow=True
+            )
+        self.assertRedirects(response, self.launch.get_absolute_url())
+        self.assertContains(response, "deleted meanwhile")

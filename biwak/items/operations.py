@@ -123,6 +123,15 @@ def created(item, creator, **data):
     )
 
 
+def _group_gone(group):
+    """``GroupGone`` when the group was deleted after the request read it,
+    checked under its list's lock (``lock_lists()``, as deleting takes it;
+    found 2026-11-29, verification round 8: renaming saved a deleted row, a
+    500)"""
+    if not Group.objects.filter(pk=group.pk).exists():
+        raise GroupGone
+
+
 class Gone(ValueError):
     """What a change goes into was trashed (or moved to another project)
     after the request read it (found 2026-11-29, verification round 6);
@@ -930,6 +939,14 @@ def _assignable(item, by=None):
     return dict(assignable_people(item, by).values_list("pk", "is_member"))
 
 
+class AssignRefused(ValueError):
+    """Assigning changed nothing: somebody can't be assigned to the to-do
+    (or to some of several); the forms and the API answer it with its
+    message (found 2026-11-29, verification round 8: a plain
+    ``ValueError`` from ``assign()`` was a 500 on the to-do's form and in
+    "Assign…")"""
+
+
 @transaction.atomic
 def assign(item, users, *, actor, mentioned=None, assigned_by=None, batch=None):
     """Adds assignees (``assignable_people()``, ``ValueError`` for anybody
@@ -960,7 +977,7 @@ def assign(item, users, *, actor, mentioned=None, assigned_by=None, batch=None):
     allowed = _assignable(item, actor) if users else {}
     for user in users:
         if user.pk not in allowed:
-            raise ValueError(
+            raise AssignRefused(
                 gettext("%(person)s can't be assigned to this to-do.")
                 % {"person": user}
             )
@@ -1046,11 +1063,6 @@ def assignable_to_all_or_assigned(items, by=None):
     return people.order_by(Lower("full_name"), "email")
 
 
-class AssignRefused(ValueError):
-    """Assigning several to-dos at once changed nothing: somebody can't be
-    assigned to some of them"""
-
-
 @transaction.atomic
 def assign_todos(items, users, *, actor, replace=False):
     """ "Assign…" for several to-dos (specs/handover.md): adds ``users`` to
@@ -1068,7 +1080,9 @@ def assign_todos(items, users, *, actor, replace=False):
     allowed = {}
     refused = {}
     for item in items:
-        item.refresh_from_db(fields=["is_client_visible"])
+        # Its project too: its list moved to another one meanwhile, judged
+        # against the old one (found 2026-11-29, verification round 8)
+        item.refresh_from_db(fields=["is_client_visible", "project"])
         key = (item.project_id, item.is_client_visible)
         if key not in allowed:
             allowed[key] = set(
@@ -1900,8 +1914,10 @@ def move_todos(
 
 @transaction.atomic
 def move_group(group, *, index):
-    """Moves a group with its to-dos as a block: only its position changes"""
+    """Moves a group with its to-dos as a block: only its position changes;
+    ``GroupGone`` when it was deleted meanwhile"""
     lock_lists(group.todolist_id)
+    _group_gone(group)
     todolist = TodoList.objects.get(pk=group.todolist_id)
     live.changed(todolist.item, action="grouped")
     groups = [g for g in group.todolist.groups.all() if g.pk != group.pk]
@@ -2344,7 +2360,10 @@ def unarchive(item, *, actor):
 def update_group(group, *, title=_UNCHANGED, color=_UNCHANGED, stale_after=_UNCHANGED):
     """Renames a group, sets its color or how long its untouched to-dos
     are kept (specs/stale-todos.md); none is an event (groups have none of
-    their own, specs/core.md)"""
+    their own, specs/core.md); ``GroupGone`` when it was deleted
+    meanwhile"""
+    lock_lists(group.todolist_id)
+    _group_gone(group)
     fields = []
     if stale_after is not _UNCHANGED and stale_after != group.stale_after:
         group.stale_after = _checked_stale_after(stale_after)
