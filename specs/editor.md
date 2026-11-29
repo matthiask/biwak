@@ -105,7 +105,7 @@ Always visible above every Markdown field (`data-toolbar`, set on every
 and checklist, quote, code, mention (where the field has mentions),
 attach. The checklist's icon is a ticked box (`check-square`; decided
 2026-11-29 by the user: the list with ticks read as another list).
-Its buttons are square-ish, the icons filling more of them (1.25 times
+Its icon buttons are square, the icons filling more of them (1.25 times
 the text; decided 2026-11-29 by the user).
 
 - Buttons wrap the selection or the current line like GitHub's and
