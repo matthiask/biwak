@@ -5480,6 +5480,17 @@ class ScheduleMovedOnTest(ImportCase):
         }
         del first["repetition_schedule"]
         self.client_.data["/todolists/301/todos.json?completed=true"].append(first)
+        # The report names the match, the dry run too, counted as an update
+        # (decided 2026-11-29 by the user: easier to check)
+        for dry_run, heading in [
+            (True, "To match to Biwak's next to-do:"),
+            (False, "Matched to Biwak's next to-do:"),
+        ]:
+            report = self.run_import(dry_run=dry_run)
+            self.assertEqual(report.matched, ['list "Kitchen plan": Buy giraffe food'])
+            text = report.as_text()
+            self.assertIn(f'{heading}\n  list "Kitchen plan": Buy giraffe food', text)
+            self.assertEqual(report.counts["to-dos"]["created"], 0, text)
         for _run in range(2):
             self.run_import()
             self.assertEqual(

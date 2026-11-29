@@ -130,9 +130,8 @@ building; everything older is settled (see the rounds):
   question trashed meanwhile isn't checked under a lock; new to-dos by
   mail raise an error for a closed list (as before); a public link reads
   the project's archived state from the instance; `move_item()`'s check
-  that a folder isn't moved into itself runs before the locks; the
-  import's match of Basecamp's next to-do to Biwak's isn't named in the
-  report (a dry run counts it as new); after the next deploy,
+  that a folder isn't moved into itself runs before the locks; after
+  the next deploy,
   `check_visibility` lists items in another project than their parent
   (what round 6's first bug may have left in production's data).
 

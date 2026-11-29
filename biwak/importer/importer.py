@@ -235,6 +235,9 @@ class Report:
         # Repeating to-dos imported before their schedules were, unchanged
         # since: the schedule added (or, dry, to add)
         self.schedules = []
+        # Basecamp's next to-dos of ones completed in both, mapped to
+        # Biwak's next ones (dry: to map), "list "…": title"
+        self.matched = []
         # Files "downloaded", "cached" (from the cache), "not redirected"
         # (not cacheable): the client's counts
         self.files = Counter()
@@ -288,6 +291,12 @@ class Report:
                     " imports them):"
                 ),
                 self.switched_off,
+            ),
+            (
+                "To match to Biwak's next to-do:"
+                if self.dry_run
+                else "Matched to Biwak's next to-do:",
+                self.matched,
             ),
             (
                 "Schedules to add to to-dos imported before:"
@@ -435,6 +444,8 @@ class Importer(Resolver):
         self._skipped = set()
         self._created = set()
         self._created_items = set()  # their Biwak items' IDs
+        # A dry run's matches of ``_match_next()``: (type, ID) to the item
+        self._dry_matches = {}
         # (Basecamp type, ID) of those deleted in Biwak: nothing in them is
         # imported either
         self._gone = set()
@@ -640,6 +651,10 @@ class Importer(Resolver):
         fetches its comments and subscribers with ``_follow()``, which
         stores its state once they're done; otherwise it is stored here."""
         mapped, found = self._mapping(bc_type, rec["id"])
+        if self.dry and (bc_type, rec["id"]) in self._dry_matches:
+            # Matched to Biwak's next to-do: an update (``_match_next()``)
+            self._count(bc_type, "updated")
+            return self._dry_matches[bc_type, rec["id"]]
         if mapped is not None and found is None:
             self._count(bc_type, "deleted")
             self._gone.add((bc_type, rec["id"]))
@@ -2869,10 +2884,10 @@ class Importer(Resolver):
         same list with the same title; with several, the one due on
         Basecamp's date, else none. ``_upsert()`` then updates it as
         Basecamp's change. Not in a list new in this run (nothing to match,
-        no query); not in a dry run, which counts it as new."""
-        if not repeat or todolist is None:
-            return
-        if self.dry or todolist.pk in self._created_items:
+        no query). Named in the report; a dry run, which maps nothing,
+        counts it as the update it would be (``_dry_matches``, decided
+        2026-11-29 by the user: easier to check)."""
+        if not repeat or todolist is None or todolist.pk in self._created_items:
             return
         mapped, _found = self._mapping(bc_type, rec["id"])
         if mapped is not None:
@@ -2903,7 +2918,11 @@ class Importer(Resolver):
                 if due and item.todo.due_on == dt.date.fromisoformat(due)
             ]
         if len(candidates) == 1:
-            self._remember(bc_type, rec["id"], candidates[0])
+            if self.dry:
+                self._dry_matches[bc_type, rec["id"]] = candidates[0]
+            else:
+                self._remember(bc_type, rec["id"], candidates[0])
+            self.report.matched.append(f'list "{todolist.title}": {rec["title"]}')
 
     def _twin_of_visible(self, bc_type, item, twin, rec, container, *, group=None):
         """An unchanged internal child of a container this run made visible
