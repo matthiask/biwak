@@ -31,6 +31,12 @@ while paused aren't asked afterwards. Questions that were paused (for
 example after an import) can be resumed together on the project's
 check-ins page with "Resume all paused".
 
+Staff move a check-in to another project with "Move to…" in its "More"
+menu, with its rounds and answers. Staff asked who aren't in the other
+project are added to it, like assigned staff when a list moves; clients
+and subscribers who won't see it there are dropped (the dialog names
+them first).
+
 ## Answering
 
 When the question is due, everybody asked gets a mail with a link to

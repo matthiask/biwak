@@ -49,7 +49,9 @@ Templates copy lists the same way (`templates.md`).
 
 - **Top-level items** (decided 2026-11-22): lists, messages, folders,
   docs and files at the top of their project (anything inside a folder
-  moves with its folder, or is moved out to the top first). "Move to…"
+  moves with its folder, or is moved out to the top first), and
+  check-ins with their occurrences and answers (decided 2026-11-29 by
+  the user, for merging projects, `merging-projects.md`). "Move to…"
   in the "More" menu offers other projects as targets (where the
   person may create such items); the API and CLI too. Single to-dos
   keep moving between lists of the same project only.
@@ -60,7 +62,9 @@ Templates copy lists the same way (`templates.md`).
   2026-11-28; this line said they keep working).
 - **People** (decided 2026-11-22): assignees of open to-dos stay. Those who see the
   item in the target (members; own staff of an all-access project) just
-  stay, own staff and externals who aren't members are added as members
+  stay (the people asked on a check-in count as its assignees, decided
+  2026-11-29: staff added, clients who won't see it unsubscribed, kept
+  in "People asked" and not asked there, as `checkins.md` keeps them), own staff and externals who aren't members are added as members
   (also own staff of an all-access project, decided 2026-11-29 by the
   user, verification round 5) (the
   default notification choice), clients who don't are dropped with
@@ -117,12 +121,12 @@ Templates copy lists the same way (`templates.md`).
   shown meanwhile, the move is refused (`access.md`, "Decided under the
   locks").
 - **Modals** (`biwak/items/across.py`, `items/across_form.html`):
-  "Copy…" (`list_copy`, staff) and "Move to…" of lists and messages
-  (`item_move_project`), the project as a combobox; folders, docs and
+  "Copy…" (`list_copy`, staff) and "Move to…" of lists, messages and
+  check-ins (`item_move_project`), the project as a combobox; folders, docs and
   files at the top keep their "Move to…" (`files/library.item_move`),
   the select becoming a combobox with "This project" (its folders) and
-  "Other projects". The menu offers "Move to…" for lists and messages
-  only where there is another project to go to. **Asking** (decided
+  "Other projects". The menu offers "Move to…" for lists, messages
+  and check-ins only where there is another project to go to. **Asking** (decided
   2026-11-22): when people would be added or dropped or clients would
   see it, the dialog comes back with the sentences (who is added, who is
   dropped, as a warning; "Makes this list, 12

@@ -2287,7 +2287,10 @@ def purge_trash(*, now=None):
 
 # What moves to another project: what's at the top of its project
 # (anything in a folder moves with its folder)
-MOVABLE = {Kind.LIST, Kind.MESSAGE, Kind.FOLDER, Kind.DOC, Kind.FILE}
+# What moves to another project, at the top of its project; check-in
+# questions with their occurrences and answers too (decided 2026-11-29 by
+# the user, specs/merging-projects.md)
+MOVABLE = {Kind.LIST, Kind.MESSAGE, Kind.FOLDER, Kind.DOC, Kind.FILE, Kind.QUESTION}
 
 
 class Dates(TextChoices):
@@ -2570,14 +2573,19 @@ def copy_list(
 
 def move_people(item, project):
     """``people_plan()`` of moving the item into ``project``: the assignees
-    of its open to-dos added there, those assignees and subscribers of it
-    and what's in it dropped"""
+    of its open to-dos and the people asked on a check-in, like assignees
+    (decided 2026-11-29, specs/merging-projects.md), added there, those and
+    the subscribers of it and what's in it dropped (people asked stay in
+    "People asked", not asked while they don't see it)"""
     items = Item.objects.descendants(item, include_self=True)
     return people_plan(
         User.objects.filter(
-            assigned_todos__item__in=items.filter(
-                kind=Kind.TODO, todo__completed_at__isnull=True
+            Q(
+                assigned_todos__item__in=items.filter(
+                    kind=Kind.TODO, todo__completed_at__isnull=True
+                )
             )
+            | Q(questions_asked__item__in=items.filter(kind=Kind.QUESTION))
         ),
         User.objects.filter(subscriptions__item__in=items),
         project,
@@ -2595,15 +2603,17 @@ def new_clients(item, project):
 
 
 @transaction.atomic
-def move_to_project(item, *, project, actor):
-    """Moves a top-level list, message, folder, doc or file with everything
-    in it, comments, reactions, events and history to the top level of
+def move_to_project(item, *, project, actor, trace=True):
+    """Moves a top-level list, message, folder, doc, file or check-in
+    question with everything in it (a question's occurrences and answers),
+    comments, reactions, events and history to the top level of
     another project. Assignees who don't see it there are added as members
     or, clients, dropped; subscribers who don't are dropped
     (``move_people()``); the item keeps its switch, its public links (and
     those of what's in it) end. Records a ``moved``
     event naming both projects, notifying nobody, and a trace in the old
-    project (an event without item, for its staff). Staff only
+    project (an event without item, for its staff; not while merging the
+    project, ``trace``: the merge's event says it). Staff only
     (``can_move_to_project()``)."""
     if not can_move_to_project(actor):
         raise PermissionDenied
@@ -2648,6 +2658,12 @@ def move_to_project(item, *, project, actor):
     # (decided 2026-11-28, specs/public-links.md)
     end_links(item=item)
     added, dropped = (list(people) for people in move_people(item, project))
+    if item.kind == Kind.QUESTION:
+        from biwak.checkins import operations as checkin_ops
+
+        # People asked who see it there and didn't are subscribed, as any
+        # change giving them sight of it again (specs/checkins.md)
+        seen = checkin_ops.asked_sight(project=source, question=item)
     for user in added:
         project_ops.add_member(project, user, actor=actor)
     if dropped:
@@ -2670,21 +2686,24 @@ def move_to_project(item, *, project, actor):
     item.save(update_fields=["project", "position"])
     visibility.recompute(item)
     hide_past(pks)
+    if item.kind == Kind.QUESTION:
+        checkin_ops.subscribe_regaining(seen, project=project)
     from biwak.collab import live as collab
 
     # The open editors of docs in it check again (specs/collaboration.md)
     collab.check_access(project=source.pk)
-    # The trace in the old project (decided 2026-11-22: hard to find
-    # otherwise), for its staff: what moved stays out of clients' sight
-    record(
-        actor=actor,
-        action=Action.MOVED,
-        project=source,
-        title=item.title,
-        kind=item.kind,
-        to_project=project.name,
-        to_project_id=project.pk,
-    )
+    if trace:
+        # The trace in the old project (decided 2026-11-22: hard to find
+        # otherwise), for its staff: what moved stays out of clients' sight
+        record(
+            actor=actor,
+            action=Action.MOVED,
+            project=source,
+            title=item.title,
+            kind=item.kind,
+            to_project=project.name,
+            to_project_id=project.pk,
+        )
     return record(
         actor=actor,
         action=Action.MOVED,
