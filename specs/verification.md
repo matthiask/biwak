@@ -8,8 +8,8 @@ decided 2026-11-28 by the user).
 **Status:** spec written (2026-11-28); rounds 1, 2 and 3 run on
 2026-11-28; round 2's questions were answered and built the same day,
 round 3's too; rounds 4 and 5 and a second check of the risks run,
-decided and built on 2026-11-29; round 6 run on 2026-11-29, its
-questions open. What's open now is under "Open now";
+decided and built on 2026-11-29; round 6 run and decided on 2026-11-29, being
+built. What's open now is under "Open now";
 the rounds below are the history (each open list says where it was
 settled).
 
@@ -1293,6 +1293,23 @@ locks.
     "Invited" (with "Resend"): clear `invited_at`?
 12. Old audit rows emptied by the password scrub (updates with nothing
     changed): delete them or keep them?
+
+**Decided** (the user, 2026-11-29; to build, each in its part's spec):
+1. A person without a name is called after their organization ("Someone
+   at Example Ltd") where the reader may not see the address; names stay
+   optional on invitations, the CLI gets `--name`. 2. Completed in both:
+   the importer matches Basecamp's next to-do to Biwak's as well as it
+   can, one series ("people only start working in Biwak for real once
+   the Basecamp project is archived, so it shouldn't happen often").
+   3. As before `0755140b`: a client's text answers anew, staff's
+   restores. 4. Imported occurrences are left out of "hasn't answered
+   yet" and aren't the default to answer. 5. Refused like a stale edit,
+   the text kept. 6. Like "completed meanwhile". 7. Counted from the
+   delivered mail's `sent_at`. 8. Digests wait for a batch still going
+   up. 9. A 400. 10. Yes, commands for both. 11. Activating without the
+   mail clears `invited_at`. 12. The emptied rows are deleted. And (found
+   by the user in an import): a Basecamp comment without text is
+   skipped, the report naming it, instead of aborting the run.
 
 **Small, to fix without asking** (consistency): the `@` list's
 addresses follow `shows_email()` like the rest of the API; `PATCH
