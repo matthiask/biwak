@@ -53,26 +53,26 @@
             class="dropdown-item wb-phone-only"
             href="{% url 'project_checkins' project.pk %}"
           >{% translate "Check-ins" %}</a>
+          {# In the order of every menu (specs/ui.md, "Menus") #}
           {% if not project.is_template %}
             <a
               class="dropdown-item"
               href="{% url 'project_notifications' project.pk %}"
               data-modal
-            >{% translate "Notifications" %}</a>
+            >{% translate "Notifications…" %}</a>
           {% endif %}
           {% if can_manage %}
             <a
               class="dropdown-item"
               href="{% url 'project_edit' project.pk %}"
               data-modal
-            >{% if project.is_template %}{% translate "Edit the template" %}{% else %}{% translate "Edit the project" %}{% endif %}</a>
-            <a class="dropdown-item" href="{% url 'project_trash' project.pk %}">{% translate "Trash" %}</a>
+            >{% if project.is_template %}{% translate "Edit template…" %}{% else %}{% translate "Edit project…" %}{% endif %}</a>
             {% if can_merge %}
               <a
                 class="dropdown-item"
                 href="{% url 'project_merge' project.pk %}"
                 data-modal
-              >{% translate "Merge into…" %}</a>
+              >{% translate "Merge into another project…" %}</a>
             {% endif %}
             <form method="post" action="{% url 'project_archive' project.pk %}">
               {% csrf_token %}
@@ -82,10 +82,12 @@
                 </button>
               {% else %}
                 <button type="submit" class="dropdown-item">
-                  {% if project.is_template %}{% translate "Archive the template" %}{% else %}{% translate "Archive the project" %}{% endif %}
+                  {% if project.is_template %}{% translate "Archive template" %}{% else %}{% translate "Archive project" %}{% endif %}
                 </button>
               {% endif %}
             </form>
+            {# Its trash: "Trash" read as binning the project (decided 2026-11-29, GitHub issue #7) #}
+            <a class="dropdown-item" href="{% url 'project_trash' project.pk %}">{% translate "Deleted items" %}</a>
           {% endif %}
         </div>
       </details>

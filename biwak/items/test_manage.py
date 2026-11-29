@@ -91,6 +91,21 @@ class ManageTest(TestCase):
         )
         self.assertEqual(self.client.get(f"/lists/{own.pk}/edit/").status_code, 200)
 
+    def test_editing_a_list_is_in_its_more_menu(self):
+        """Not a button of its own next to "More" (decided 2026-11-29 by the
+        user, GitHub issue #7, specs/ui.md "Menus")"""
+        entry = f'href="/lists/{self.shared.pk}/edit/" data-modal>Edit list…</a>'
+        self.client.force_login(self.ada)
+        page = self.client.get(self.shared.get_absolute_url()).content.decode()
+        self.assertIn(entry, page)
+        more = page.index('<div class="dropdown-menu dropdown-menu-end">')
+        self.assertGreater(page.index(entry), more)
+        self.assertNotIn('title="Edit"', page)
+        # A client who can't change the list doesn't get it
+        self.client.force_login(self.cleo)
+        page = self.client.get(self.shared.get_absolute_url()).content.decode()
+        self.assertNotIn(f"/lists/{self.shared.pk}/edit/", page)
+
     def test_an_unchanged_list_form_records_nothing(self):
         """update_list() recorded "edited" for every save"""
         self.client.force_login(self.ada)
@@ -424,6 +439,13 @@ class ManageTest(TestCase):
         self.client.post(f"/items/{self.todo.pk}/trash/")
         self.client.post(f"/items/{self.shared.pk}/trash/")
         trash = self.client.get(f"/projects/{self.project.pk}/trash/")
+        # "Deleted items", not "Trash", read as binning the project (decided
+        # 2026-11-29 by the user, GitHub issue #7)
+        self.assertContains(trash, '<h1 class="mb-2">Deleted items</h1>', html=True)
+        self.assertContains(
+            self.client.get(self.project.get_absolute_url()),
+            f'href="/projects/{self.project.pk}/trash/">Deleted items</a>',
+        )
         self.assertContains(trash, "Shared")
         # Trashed before its list: it waits for the list
         self.assertContains(trash, "Visible")

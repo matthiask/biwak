@@ -74,7 +74,7 @@ Mails zu bekommen, wähle unten „Keine Mails“ (die Laterne hat trotzdem
 alles). Die Aktivität zeigt immer alles.
 
 Ein Projekt kann eine eigene Stufe haben („Mehr“, dann
-„Benachrichtigungen“ auf der Seite des Projekts), eine Liste auch
+„Benachrichtigungen…“ auf der Seite des Projekts), eine Liste auch
 („Benachrichtigungen…“ in ihrem Menü „Mehr“): Die nächstliegende gilt.
 
 **Eine Liste beobachten:** Wähle „Alles“ unter „Benachrichtigungen…“

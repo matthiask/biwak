@@ -215,7 +215,7 @@ the counts of the top level's folders, docs and files.
   the parent (the top level from a first-level folder), also a drop
   target.
 - **Modals:** "New folder" in the header (title, color, visible to
-  clients for staff), "Edit…" in a folder's "More" menu (title and color;
+  clients for staff), "Edit folder…" in a folder's "More" menu (title and color;
   `library.folder_new`, `folder_edit`, `operations.update_folder()`;
   renaming records `edited`, a color alone no event).
 - **Colors** (decided 2026-11-21, as for projects,

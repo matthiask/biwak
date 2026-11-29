@@ -41,12 +41,12 @@ Ordner · 3 Dateien“). In einem Ordner führt die erste Kachel, „..“, zum
 Ordner darüber (oder zur obersten Ebene des Projekts); der Pfad über dem
 Titel auch. Mitarbeitende erstellen, was hier ist: „Neuer Ordner“,
 „Neues Dokument“, „Dateien hochladen“. Das Menü „Mehr“ eines Ordners hat
-„Bearbeiten…“ (Titel und Farbe); verschiebe Dinge zwischen Ordnern mit
+„Ordner bearbeiten…“ (Titel und Farbe); verschiebe Dinge zwischen Ordnern mit
 „Verschieben nach…“ in ihrem Menü „Mehr“. Was zuoberst im Projekt liegt
 (Ordner, Dokumente und Dateien), lässt sich dort auch in ein anderes
 Projekt verschieben, mit allem darin; was in einem Ordner liegt, zieht
 mit seinem Ordner um oder kommt zuerst nach oben. Mitteilungen haben
-„Verschieben nach…“ auch für andere Projekte. Zugewiesene Mitarbeitende,
+„In ein anderes Projekt verschieben…“. Zugewiesene Mitarbeitende,
 die nicht im anderen Projekt sind, werden hinzugefügt, Kund:innen und
 Abonnent:innen, die es dort nicht sehen werden, fallen weg (der Dialog
 nennt sie vorher), und wenn Kund:innen dort es sehen würden, fragt er
@@ -59,7 +59,7 @@ auch Ordner, Dokumente und Dateien der obersten Ebene den Kund:innen
 verbergen“).
 
 **Farben von Ordnern:** Ein Ordner kann eine Farbe haben, gewählt aus
-einer Reihe von Farbfeldern in „Neuer Ordner“ und „Bearbeiten…“
+einer Reihe von Farbfeldern in „Neuer Ordner“ und „Ordner bearbeiten…“
 (Mitarbeitende; „Keine“ ist der Standard). Seine Kachel und das Symbol im
 Titel seiner Seite nehmen die Farbe an, damit du ihn auf einen Blick
 findest; Ordner ohne Farbe sind grau. Kund:innen sehen die Farben auch.

@@ -29,7 +29,7 @@ project. Staff create lists with "New list" on the project's page.
   to-dos and drag them together. Into another list, and without a
   mouse, use "Move to..." in the to-do's "More" menu.
 - **Board:** "Board" shows the groups as columns, "List" goes back, for
-  this visit. How a list opens is its "Shown as" in "Edit" (list or
+  this visit. How a list opens is its "Shown as" in "Edit list…" in its "More" menu (list or
   board). Dragging between columns moves the to-do to that group and
   tells who is subscribed to it or watches the list (see
   [Notifications](notifications.md)). When the columns don't fit, the board takes the window's width and scrolls
@@ -64,7 +64,7 @@ project. Staff create lists with "New list" on the project's page.
   keeps the list's title, with "(copy)" if the project has a list of
   that name, and is internal unless you tick "Visible to clients"
   (which asks first).
-- **Move to another project:** "Move to…" in the list's "More" menu
+- **Move to another project:** "Move to another project…" in the list's "More" menu
   moves it with everything in it: to-dos, comments, reactions, history
   and public links. Assignees stay: staff who aren't in that project are
   added to it (deactivated ones as inactive members, for the handover); clients and subscribers who won't see it there are

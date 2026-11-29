@@ -210,7 +210,7 @@ def confirmed_move(request, item, project, form):
 
 
 def item_move_project(request, pk):
-    """ "Move to…" of lists, messages and check-ins: another project (a
+    """ "Move to another project…" of lists, messages and check-ins: another project (a
     modal, also a page); folders, docs and files have theirs
     (``files.library.item_move``) with the folders too"""
     item = item_for(request, pk)
@@ -231,7 +231,7 @@ def item_move_project(request, pk):
     return asking(
         request,
         form,
-        title=_("Move to…"),
+        title=_("Move to another project"),
         item=item,
         notes=notes,
         submit_label=_("Move"),

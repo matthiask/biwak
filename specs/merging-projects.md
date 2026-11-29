@@ -15,7 +15,8 @@ project": `move_to_project()`, `ops.staying()`, `people_plan()`),
 
 ## What it does
 
-- **"Merge into…"** (German "Zusammenführen mit…") in a project's "More"
+- **"Merge into another project…"** (German "Mit einem anderen Projekt
+  zusammenführen…"; "Merge into…" until 2026-11-29, `ui.md`, "Menus") in a project's "More"
   menu and the palette, for the own staff (decided 2026-11-29 by the
   user: the people who move things to another project, not clients and
   not externals; `project_ops.can_merge()`, `sees_all_access` like

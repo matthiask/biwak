@@ -56,8 +56,10 @@ lists, messages, docs and files, check-ins, members.
   one moved or copied there, are members.
 - The project's page shows its to-do lists, the latest messages, docs
   and files, check-ins waiting for you, links and the latest activity.
-  The "More" menu has the project's notification level, archiving,
-  merging and the trash; a list is archived from its own "More" menu.
+  The "More" menu has "Notifications…" (the project's level), "Edit
+  project…", "Merge into another project…", "Archive project" and
+  "Deleted items" (the project's trash); a list is archived from its own
+  "More" menu.
 - Staff add outside links (a design file, the live site) with "Add a
   link" on the project's page or in the command palette.
 - **Members** lists who is in the project, by organization: your own
@@ -83,7 +85,7 @@ lists, messages, docs and files, check-ins, members.
   Comments and answers to check-ins asked
   before still go in; the questions aren't asked anymore.
 - **Merging:** two projects that turned out to be one become one with
-  "Merge into…" in the "More" menu of the one that should go (staff).
+  "Merge into another project…" in the "More" menu of the one that should go (staff).
   Choose the project to merge it into; the dialog then says what moves
   there, who joins it (clients and externals named), which clients and
   externals will see what, whether all staff will see the items of a
@@ -391,6 +393,6 @@ English.
 ## Trash
 
 Trashing an item (its "More" menu, then "Move to trash") moves it to the
-project's trash, which you reach from the project's "More" menu. Trashed
+project's trash: "Deleted items" in the project's "More" menu. Trashed
 items are deleted for good after 30 days, with everything in them;
 until then "Restore" brings them back.

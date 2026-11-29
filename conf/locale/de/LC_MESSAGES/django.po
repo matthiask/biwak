@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Biwak\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-29 21:45+0100\n"
+"POT-Creation-Date: 2026-11-29 22:00+0100\n"
 "PO-Revision-Date: 2026-11-22 14:00+0100\n"
 "Last-Translator: Biwak\n"
 "Language-Team: German\n"
@@ -2754,10 +2754,9 @@ msgstr "Reihenfolge…"
 msgid "Folders come first, in the same order. Everybody sees it."
 msgstr "Ordner kommen zuerst, in der gleichen Reihenfolge. Alle sehen sie."
 
-#: biwak/files/library.py biwak/palette/actions.py
-#: biwak/templates/items/_more_entries.html
-msgid "Edit…"
-msgstr "Bearbeiten…"
+#: biwak/files/library.py
+msgid "Edit folder"
+msgstr "Ordner bearbeiten"
 
 #: biwak/files/library.py biwak/items/assigning.py biwak/items/views.py
 #: biwak/organizations/people.py biwak/projects/views.py biwak/teams/views.py
@@ -2790,7 +2789,7 @@ msgstr "Dieses Projekt"
 msgid "Other projects"
 msgstr "Andere Projekte"
 
-#: biwak/files/library.py biwak/items/across.py biwak/items/views.py
+#: biwak/files/library.py biwak/items/views.py
 #: biwak/templates/files/_tiles.html biwak/templates/items/_more_entries.html
 msgid "Move to…"
 msgstr "Verschieben nach…"
@@ -3333,6 +3332,10 @@ msgid "%(count)d client"
 msgid_plural "%(count)d clients"
 msgstr[0] "%(count)d Kund:in"
 msgstr[1] "%(count)d Kund:innen"
+
+#: biwak/items/across.py
+msgid "Move to another project"
+msgstr "In ein anderes Projekt verschieben"
 
 #: biwak/items/across.py
 msgid "Gets “(copy)” if the project has a list of that name."
@@ -5194,15 +5197,23 @@ msgstr "Offen lassen"
 msgid "Mark as obsolete"
 msgstr "Als hinfällig markieren"
 
+#: biwak/palette/actions.py biwak/templates/items/_more_entries.html
+msgid "Edit folder…"
+msgstr "Ordner bearbeiten…"
+
 #: biwak/palette/actions.py biwak/templates/bookmarks/_links.html
 #: biwak/templates/checkins/question.html biwak/templates/files/doc.html
 #: biwak/templates/files/file.html biwak/templates/files/message.html
-#: biwak/templates/items/todo.html biwak/templates/items/todolist.html
+#: biwak/templates/items/todo.html
 #: biwak/templates/organizations/organization_detail.html
 #: biwak/templates/palette/_shortcuts.html
 #: biwak/templates/teams/team_detail.html
 msgid "Edit"
 msgstr "Bearbeiten"
+
+#: biwak/palette/actions.py biwak/templates/items/_more_entries.html
+msgid "Edit list…"
+msgstr "Liste bearbeiten…"
 
 #: biwak/palette/actions.py biwak/templates/activity/_lantern_groups.html
 #: biwak/templates/bookmarks/_bookmark_button.html
@@ -5304,10 +5315,9 @@ msgstr "Deaktivieren…"
 msgid "Reset sign-in…"
 msgstr "Anmeldung zurücksetzen…"
 
-#: biwak/palette/actions.py biwak/projects/merging.py
-#: biwak/templates/projects/project_detail.html
-msgid "Merge into…"
-msgstr "Zusammenführen mit…"
+#: biwak/palette/actions.py biwak/templates/projects/project_detail.html
+msgid "Merge into another project…"
+msgstr "Mit einem anderen Projekt zusammenführen…"
 
 #: biwak/palette/actions.py
 msgid "Latest update first"
@@ -5675,6 +5685,10 @@ msgid "Merged %(source)s into %(target)s."
 msgstr "%(source)s wurde mit %(target)s zusammengeführt."
 
 #: biwak/projects/merging.py
+msgid "Merge into another project"
+msgstr "Mit einem anderen Projekt zusammenführen"
+
+#: biwak/projects/merging.py
 #, python-format
 msgid "Everything in %(project)s moves to the project you choose, its people join it, and %(project)s is archived."
 msgstr "Alles in %(project)s wird in das gewählte Projekt verschoben, seine Personen kommen dazu, und %(project)s wird archiviert."
@@ -5929,7 +5943,6 @@ msgid "Optional, plain text: in the mail to everybody in the rows, quoted with y
 msgstr "Optional, reiner Text: in der Mail an alle in den Zeilen, zitiert mit deinem Namen. Zum Beispiel, um zu sagen, warum du sie einlädst."
 
 #: biwak/projects/views.py biwak/templates/accounts/settings.html
-#: biwak/templates/projects/project_detail.html
 msgid "Notifications"
 msgstr "Benachrichtigungen"
 
@@ -6001,11 +6014,11 @@ msgstr "%(name)s sieht das Projekt nicht mehr und erfährt nichts mehr davon."
 msgid "Open to-dos in it assigned to %(name)s lose %(name)s as assignee."
 msgstr "Offene To-dos darin, die %(name)s zugewiesen sind, verlieren %(name)s als zugewiesene Person."
 
-#: biwak/projects/views.py biwak/templates/projects/project_detail.html
+#: biwak/projects/views.py
 msgid "Edit the template"
 msgstr "Vorlage bearbeiten"
 
-#: biwak/projects/views.py biwak/templates/projects/project_detail.html
+#: biwak/projects/views.py
 msgid "Edit the project"
 msgstr "Projekt bearbeiten"
 
@@ -8318,6 +8331,7 @@ msgid "existing"
 msgstr "bestehend"
 
 #: biwak/templates/items/_more_entries.html
+#: biwak/templates/projects/project_detail.html
 msgid "Notifications…"
 msgstr "Benachrichtigungen…"
 
@@ -8328,6 +8342,10 @@ msgstr "Vor Kund:innen verbergen"
 #: biwak/templates/items/_more_entries.html
 msgid "Show to clients…"
 msgstr "Kund:innen zeigen…"
+
+#: biwak/templates/items/_more_entries.html
+msgid "Move to another project…"
+msgstr "In ein anderes Projekt verschieben…"
 
 #: biwak/templates/items/_peek.html
 #, python-format
@@ -9091,21 +9109,29 @@ msgid "Template"
 msgstr "Vorlage"
 
 #: biwak/templates/projects/project_detail.html
-#: biwak/templates/projects/trash.html
-msgid "Trash"
-msgstr "Papierkorb"
+msgid "Edit template…"
+msgstr "Vorlage bearbeiten…"
+
+#: biwak/templates/projects/project_detail.html
+msgid "Edit project…"
+msgstr "Projekt bearbeiten…"
 
 #: biwak/templates/projects/project_detail.html
 msgid "Bring back from the archive"
 msgstr "Aus dem Archiv zurückholen"
 
 #: biwak/templates/projects/project_detail.html
-msgid "Archive the template"
+msgid "Archive template"
 msgstr "Vorlage archivieren"
 
 #: biwak/templates/projects/project_detail.html
-msgid "Archive the project"
+msgid "Archive project"
 msgstr "Projekt archivieren"
+
+#: biwak/templates/projects/project_detail.html
+#: biwak/templates/projects/trash.html
+msgid "Deleted items"
+msgstr "Gelöschte Einträge"
 
 #: biwak/templates/projects/project_detail.html
 msgid "A template: new projects start as a copy of what's in it, client visibility included. Nothing in it tells anybody."
@@ -9410,6 +9436,18 @@ msgstr "Öffentlich geteilt bis %(date)s"
 #, python-format
 msgid "Color: %(color)s"
 msgstr "Farbe: %(color)s"
+
+#~ msgid "Merge into…"
+#~ msgstr "Zusammenführen mit…"
+
+#~ msgid "Trash"
+#~ msgstr "Papierkorb"
+
+#~ msgid "Archive the template"
+#~ msgstr "Vorlage archivieren"
+
+#~ msgid "Archive the project"
+#~ msgstr "Projekt archivieren"
 
 #~ msgid "Send “confirm”: true to move them anyway."
 #~ msgstr "Sende „confirm“: true, um sie trotzdem zu verschieben."

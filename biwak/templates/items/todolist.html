@@ -23,14 +23,6 @@
         >{% translate "Board" %}</a>
       </div>
       {% include "items/_list_filters.html" %}
-      {% if can_change %}
-        <a
-          class="btn btn-sm btn-quiet"
-          href="{% url 'list_edit' item.pk %}"
-          data-modal
-          title="{% translate 'Edit' %}"
-        >{% icon "pencil" %}<span class="wb-label">{% translate "Edit" %}</span></a>
-      {% endif %}
       {% include "items/_more.html" %}
     </div>
   </div>

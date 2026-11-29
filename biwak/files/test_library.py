@@ -365,7 +365,7 @@ class LibraryTest(Fixture, TestCase):
         response = self.client.get(self.public.get_absolute_url())
         self.assertContains(response, f'href="{url}"')
         response = self.client.get(url, headers={"HX-Modal": "true"})
-        assert_modal(self, response, title="Edit…")
+        assert_modal(self, response, title="Edit folder")
         self.assertContains(response, 'value="Public"')
         response = self.client.post(
             url, {"title": "Shared"}, headers={"HX-Modal": "true"}
@@ -557,7 +557,7 @@ class TileMenuTest(Fixture, TestCase):
             {
                 "Subscribers…": reverse("item_subscribers", args=[self.public.pk])
                 + back,
-                "Edit…": reverse("folder_edit", args=[self.public.pk]) + back,
+                "Edit folder…": reverse("folder_edit", args=[self.public.pk]) + back,
                 "Order…": reverse("folder_order", args=[self.public.pk]) + back,
                 "Move to…": reverse("item_move", args=[self.public.pk]) + back,
                 "Move to trash": reverse("item_trash", args=[self.public.pk]) + back,

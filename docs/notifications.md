@@ -62,8 +62,8 @@ something reach you on both levels. To hear less, unsubscribe from items
 or folders; to get no mails at all, choose "No mails" below (the lantern
 still has everything). The activity feed always shows everything.
 
-A project can have its own level ("More", then "Notifications" on the
-project's page), and so can a list ("Notifications..." in its "More"
+A project can have its own level ("More", then "Notifications…" on the
+project's page), and so can a list ("Notifications…" in its "More"
 menu): the closest one wins.
 
 **Watching a list:** choose "Everything" in a list's "Notifications..."

@@ -37,7 +37,7 @@ auf der Seite des Projekts.
   „Mehr“ des To-dos.
 - **Board:** „Board“ zeigt die Gruppen als Spalten, „Liste“ geht
   zurück, für diesen Besuch. Wie sich eine Liste öffnet, ist ihr
-  „Anzeigen als“ unter „Bearbeiten“ (Liste oder Board). Ziehen zwischen
+  „Anzeigen als“ unter „Liste bearbeiten…“ in ihrem Menü „Mehr“ (Liste oder Board). Ziehen zwischen
   Spalten verschiebt das To-do in diese Gruppe und benachrichtigt, wer
   es abonniert hat oder die Liste beobachtet (siehe
   [Benachrichtigungen](notifications.md)). Haben die Spalten
@@ -80,7 +80,7 @@ auf der Seite des Projekts.
   „(Kopie)“, wenn das Projekt eine Liste mit diesem Namen hat, und ist
   intern, ausser du hakst „Für Kund:innen sichtbar“ an (was vorher
   nachfragt).
-- **In ein anderes Projekt verschieben:** „Verschieben nach…“ im Menü
+- **In ein anderes Projekt verschieben:** „In ein anderes Projekt verschieben…“ im Menü
   „Mehr“ der Liste verschiebt sie mit allem darin: To-dos, Kommentare,
   Reaktionen, Verlauf und öffentliche Links. Zugewiesene bleiben:
   Mitarbeitende, die nicht in diesem Projekt sind, werden hinzugefügt;

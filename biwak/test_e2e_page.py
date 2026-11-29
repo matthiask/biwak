@@ -415,7 +415,7 @@ class KeyboardTest(E2ETestCase):
         }"""
         for selector, color in [
             # Quiet buttons on the page and as a menu's summary
-            (".wb-page-header a.btn-quiet[title=Edit]", "rgb(103, 65, 196)"),
+            (".wb-page-header .btn-group a.btn-quiet", "rgb(103, 65, 196)"),
             (".wb-page-header .wb-menu > summary", "rgb(103, 65, 196)"),
             (".wb-navbar .wb-lantern-button", "rgb(255, 255, 255)"),
         ]:
