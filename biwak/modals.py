@@ -64,7 +64,7 @@ def form_response(
     where clients see it), ``intro`` says what it does, ``cancel_url`` is
     where Cancel goes on the page, ``help_page`` the help page (``docs/``,
     ``biwak/help.py``) with more about it, as a quiet link. ``wide``: a
-    wider modal for forms with long texts (a project's or list's description). ``form`` can be ``None`` for a question
+    wider modal for forms with long texts (editing a project's or a list's description). ``form`` can be ``None`` for a question
     (the trash): the buttons only. ``template`` extends ``modal_form.html``
     for more than the form's fields (block ``fields``), with ``extra`` in its
     context."""
