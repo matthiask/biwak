@@ -100,6 +100,8 @@ def activate(users, *, actor, mail=False):
         # withdrawn invitation doesn't come back under "Invited" (decided
         # 2026-11-29 by the user, verification round 6)
         user.invited_by, user.invited_at = None, None
+        # Its personal message too (GitHub issue #5)
+        user.invitation_message = ""
         user.save(
             update_fields=[
                 "is_active",
@@ -107,6 +109,7 @@ def activate(users, *, actor, mail=False):
                 "left_in_basecamp",
                 "invited_by",
                 "invited_at",
+                "invitation_message",
             ]
         )
         # Activating gives sight of nothing they didn't have before
@@ -214,7 +217,17 @@ def deactivate(users, *, actor):
             continue
         user.is_active, user.left_at = False, timezone.localdate()
         user.left_in_basecamp = False
-        user.save(update_fields=["is_active", "left_at", "left_in_basecamp"])
+        # An invitation's personal message ends with it (withdrawn, GitHub
+        # issue #5)
+        user.invitation_message = ""
+        user.save(
+            update_fields=[
+                "is_active",
+                "left_at",
+                "left_in_basecamp",
+                "invitation_message",
+            ]
+        )
         # Their assignments stay (decided 2026-11-22, specs/handover.md)
         done.append(user)
     end_access_now_and_after_commit([user.pk for user in done])

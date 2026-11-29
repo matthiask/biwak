@@ -421,8 +421,9 @@ API's and CLI's adding, staff added by assigning or a move, joining
 through a merge, a new project's people) gets "[Website] Ada added you"
 saying they're subscribed to nothing that exists already, with the
 project's link (one round of inviting: one mail, "[Biwak] Ada added
-you", naming the projects) (`projects.operations.tell_added()` from
-`add_member()`). Decided building it, as the smallest consistent way:
+you", naming the projects, with the round's personal message quoted
+above, `activation.md`, "Personal message", decided 2026-11-29)
+(`projects.operations.tell_added()` from `add_member()`). Decided building it, as the smallest consistent way:
 a notification mail through the outbox (kind `notification`), in their
 language, waiting for their working time or return
 (`quiet.next_release()`, the row's first attempt then); not for those

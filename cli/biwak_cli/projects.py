@@ -10,6 +10,7 @@ from biwak_cli.core import (
     echo_json,
     json_option,
     link,
+    message_option,
     name_given,
     need,
     notify_option,
@@ -410,6 +411,7 @@ def member_add(project, person, notify_about_everything, as_json):
 )
 @click.option("--organization-id", type=int, help="The same by ID.")
 @click.option("--staff", is_flag=True, help="Staff instead of a client (admins).")
+@message_option
 @notify_option
 @json_option
 def member_invite(
@@ -419,6 +421,7 @@ def member_invite(
     organization,
     organization_id,
     staff,
+    message,
     notify_about_everything,
     as_json,
 ):
@@ -430,6 +433,7 @@ def member_invite(
         "organization": organization,
         "is_client": not staff,
         "notify": "default" if notify_about_everything else "tagged",
+        "message": message,
     }
     if organization_id is not None:
         payload["organization_id"] = organization_id

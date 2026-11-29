@@ -329,6 +329,15 @@ einladen (jemand, der nicht mehr dabei ist und zuerst aktiviert werden
 muss, Mitarbeitende, eingeladen von jemandem, der kein Admin ist), wird
 niemand eingeladen, und das Formular sagt, welche Zeile falsch ist.
 
+**Eine persönliche Notiz:** Unter den Zeilen (im Einladungsformular und
+bei den Einladungszeilen eines neuen Projekts) kannst du ein paar Worte
+für alle in den Zeilen hinzufügen, zum Beispiel, um zu sagen, warum du
+sie einlädst: reiner Text, bis zu 2000 Zeichen. Die Mail zitiert sie
+über ihrem üblichen Text („Ada Example hat geschrieben:“), auch die
+Mail an Personen mit einem Konto, dass sie hinzugefügt wurden. Sie
+bleibt bei der Einladung: „Erneut senden“ schickt sie nochmals. Auf der
+Kommandozeile: `--message`.
+
 **Einladungen:** Bis sich jemand zum ersten Mal anmeldet, sehen
 Mitarbeitende „Eingeladen, noch nicht angemeldet“ daneben, mit wer
 eingeladen hat und wann. „Erneut senden“ schickt die Einladung nochmals

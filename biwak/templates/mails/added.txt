@@ -1,4 +1,4 @@
-{% load i18n %}{% autoescape off %}{% if projects|length == 1 %}{% blocktranslate with actor=actor.display_name|default:"Biwak" project=projects.0.name %}{{ actor }} added you to the project “{{ project }}”.{% endblocktranslate %}
+{% load i18n %}{% autoescape off %}{{ message_quoted }}{% if projects|length == 1 %}{% blocktranslate with actor=actor.display_name|default:"Biwak" project=projects.0.name %}{{ actor }} added you to the project “{{ project }}”.{% endblocktranslate %}
 
 {{ projects.0.url }}{% else %}{% blocktranslate with actor=actor.display_name|default:"Biwak" %}{{ actor }} added you to these projects:{% endblocktranslate %}
 

@@ -10,6 +10,7 @@ from biwak_cli.core import (
     echo_linked,
     json_option,
     link,
+    message_option,
     name_given,
     notify_option,
     request,
@@ -217,6 +218,7 @@ def invitations(ctx, as_json):
     " somebody with an account gets it if they have none.",
 )
 @click.option("--staff", is_flag=True, help="Staff instead of clients (admins).")
+@message_option
 @notify_option
 @json_option
 def invitations_create(
@@ -226,6 +228,7 @@ def invitations_create(
     organization_id,
     names,
     staff,
+    message,
     notify_about_everything,
     as_json,
 ):
@@ -250,6 +253,7 @@ def invitations_create(
             ],
             "projects": list(projects),
             "notify": "default" if notify_about_everything else "tagged",
+            "message": message,
         },
     )
     if as_json:

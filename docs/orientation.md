@@ -283,6 +283,14 @@ projects. If a row can't be invited (somebody who left, who needs
 activating first, staff invited by somebody who isn't an admin), nobody
 is, and the form says which row is wrong.
 
+**A personal message:** below the rows (on the invitation form and
+among a new project's invite rows) you can add a few lines for
+everybody in the rows, for example to say why you're inviting them:
+plain text, up to 2,000 characters. The mail quotes it above its usual
+text ("Ada Example wrote:"), also the mail telling people with an
+account they were added. It stays with the invitation: "Resend" sends it
+again. On the command line: `--message`.
+
 **Invitations:** until someone signs in for the first time, staff see
 "Invited, not signed in yet" next to them, with who invited them and
 when. "Resend" sends the invitation again, naming the projects they are

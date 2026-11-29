@@ -80,7 +80,7 @@ biwak search tent
 biwak lantern --unread
 biwak lantern --mark-unread ITEM
 biwak forwarded file 21 --todo LIST
-biwak invitations create dora@example.net eve@example.net --name "Dora Example" --name "Eve Example" --project 4 --project 7
+biwak invitations create dora@example.net eve@example.net --name "Dora Example" --name "Eve Example" --project 4 --project 7 --message "We're moving our to-dos here."
 biwak invitations
 biwak people --inactive
 biwak people --left

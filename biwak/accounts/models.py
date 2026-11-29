@@ -193,6 +193,11 @@ class User(AbstractBaseUser):
         verbose_name=_("invited by"),
     )
     invited_at = models.DateTimeField(_("invited at"), null=True, blank=True)
+    # The inviter's personal message, plain text, sent with the invitation
+    # mail again by "Resend"; cleared when the invitation ends (signing in,
+    # activating, deactivating; decided 2026-11-29 by the user, GitHub issue
+    # #5, specs/activation.md, "Personal message")
+    invitation_message = models.TextField(_("invitation's message"), blank=True)
     # The account was created by inviting (``invite_people()``), not by the
     # import and activated with the mail: only such invitations can be
     # withdrawn (decided 2026-11-28 by the user, verification round 2)

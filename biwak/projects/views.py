@@ -221,6 +221,8 @@ class NewProjectForm(ProjectForm):
             prefix="invite",
             form_kwargs={"organizations": self.chosen},
         )
+        # One for all the rows (GitHub issue #5)
+        self.fields["message"] = message_field()
 
     def is_valid(self):
         valid = super().is_valid()
@@ -307,6 +309,7 @@ def _create_project(form, data, *, actor):
                 full_name=row["full_name"],
                 organization=row["organization"],
                 actor=actor,
+                message=data.get("message", ""),
             )
     if data.get("template"):
         # After the members: assignees who wouldn't see the copy are added
@@ -402,6 +405,24 @@ NOTIFY_LABELS = {
     project_ops.NOTIFY_TAGGED: _("Only when tagged"),
     project_ops.NOTIFY_DEFAULT: _("Everything new"),
 }
+
+
+def message_field():
+    """The optional personal message of an invite round (decided 2026-11-29
+    by the user, GitHub issue #5): plain text, so neither the Markdown
+    toolbar nor mentions"""
+    return forms.CharField(
+        label=_("Personal message"),
+        max_length=project_ops.MESSAGE_MAX_LENGTH,
+        required=False,
+        widget=forms.Textarea(
+            attrs={"rows": 3, "data-toolbar": False, "data-mentions": False}
+        ),
+        help_text=_(
+            "Optional, plain text: in the mail to everybody in the rows, quoted"
+            " with your name. For example to say why you're inviting them."
+        ),
+    )
 
 
 def notify_field():
