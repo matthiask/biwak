@@ -1330,3 +1330,13 @@ class CLIExpiredLoginTest(CLITest):
         self.assertEqual(result.exit_code, 0, result.output)
         version = Item.objects.get(kind=Kind.FILE).upload.versions.get()
         self.assertEqual(version.size, len(b"The whole plan"))
+
+    def test_a_look_before_a_change_renews_it_too(self):
+        """``peek()`` (found 2026-11-29, verification round 9: the 401 read
+        as a refusal, a completed to-do reported as marked obsolete)"""
+        done = ops.create_todo(todolist=self.list, title="Tent", creator=self.ada)
+        ops.complete(done, actor=self.ada)
+        result = self.run_expired("todos", "obsolete", done.pk)
+        self.assertEqual(result.exit_code, 0, result.output)
+        self.assertNotIn("Marked", result.output)
+        self.assertIn(f"#{done.pk} Tent was completed already.", result.output)

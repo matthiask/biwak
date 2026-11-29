@@ -16,7 +16,11 @@ API first: everything the web interface does is possible through the API
 - Authentication: personal API tokens (created and revoked by the
   person, read-only or read-write; `biwak/accounts/models.py`, page at
   `/accounts/api-tokens/`), and a browser-based login for the CLI that
-  creates one (`/accounts/cli-login/`).
+  creates one (`/accounts/cli-login/`). An expired token is renewed
+  through the browser with the same access, in a terminal, and the
+  request sent again; also the look before a change (`core.peek()`,
+  found 2026-11-29, verification round 9: `biwak todos obsolete` read
+  the 401 as a refusal and said the wrong thing).
 - The same visibility rules as the web interface (`access.md`): a
   client's token sees what the client sees. Every item in a response
   carries `visible_to_clients`.
