@@ -263,8 +263,8 @@ einer Vorlage behalten das.
 
 Wähle, wie oft es sich wiederholt: täglich, wöchentlich, monatlich oder
 jährlich, mit einem Abstand, Wochentagen oder dem n-ten Wochentag im
-Monat. Wenn du willst, setze „Wiederholt sich bis“ oder „Verbleibende
-Wiederholungen“. In Listen und auf der To-do-Seite zeigt ein
+Monat. Wenn du willst, setze „Wiederholt sich bis“ (nicht vor der
+Fälligkeit) oder „Verbleibende Wiederholungen“. In Listen und auf der To-do-Seite zeigt ein
 wiederkehrendes To-do ein Wiederholungssymbol; zeigst du darauf, steht
 da, wie es sich wiederholt.
 

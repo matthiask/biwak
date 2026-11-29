@@ -264,7 +264,11 @@ groupings and "assigned by" 2026-11-21; filters on a list 2026-11-24).
   their last row (decided 2026-11-28, verification round 1,
   `files.md`).
 - **Ending:** an end date, a count, or removing the rule (which removes
-  both ends). No next one in an archived list or an archived project
+  both ends). An end date before the due date is refused where it's
+  given (form, API: "The repeats can't end before the due date.",
+  `ops.check_repeats_until()`; decided 2026-11-29 by the user,
+  verification round 4); moving the due date past it later isn't. The
+  CLI can't set the end date (it shows it). No next one in an archived list or an archived project
   (`archiving.md`).
 - **Restoring** a to-do from the trash into a list archived meanwhile
   is allowed, though nothing new goes into an archived list: it was

@@ -195,6 +195,17 @@ class TodoFieldsForm(RepeatForm):
                 ops.check_dates(data["starts_on"], data["due_on"])
             except ops.InvalidDates as exc:
                 self.add_error("starts_on", str(exc))
+        if (
+            data.get("recurrence")
+            and "due_on" in data
+            and "recurrence_ends_on" in data
+            and "recurrence_count" in data
+            and self.recurrence_kwargs()
+        ):
+            try:
+                ops.check_repeats_until(data["recurrence_ends_on"], data["due_on"])
+            except ops.InvalidDates as exc:
+                self.add_error("recurrence_ends_on", str(exc))
         return data
 
 

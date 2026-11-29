@@ -222,7 +222,8 @@ only). Copies of the list and projects from a template keep it.
 
 Choose how often it repeats: daily, weekly, monthly or yearly, with an
 interval, weekdays, or the nth weekday of the month. Optionally set
-"Repeats until" or "Repeats left". In lists and on the to-dos page, a
+"Repeats until" (not before the due date) or "Repeats left". In lists
+and on the to-dos page, a
 repeating to-do shows a repeat icon; pointing at it says how it repeats.
 
 Completing a repeating to-do creates the next one at the end of the
