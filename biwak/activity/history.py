@@ -18,6 +18,7 @@ from django.utils.dateparse import parse_datetime
 from django.utils.translation import gettext, pgettext
 
 from biwak.accounts.models import User
+from biwak.activity import mentions
 from biwak.audit.models import IMPORT_USER_NAME, LoggedAction
 from biwak.items.models import Group, Item, Kind, Status, TodoList
 from biwak.projects.models import Project
@@ -229,7 +230,7 @@ def _assignment(row, who, people):
     )
 
 
-def _updates(row, who, show, fields):
+def _updates(row, who, show, fields, text):
     for column, (label, kind) in fields.get(row.table_name, {}).items():
         if column not in (row.changed_fields or {}):
             continue
@@ -240,8 +241,11 @@ def _updates(row, who, show, fields):
         if kind == PAUSED:
             change.label = gettext("Paused") if new else gettext("Resumed")
         if kind == TEXT:
+            old, new = text(old), text(new)
             change.old, change.new = old or None, new or None
             change.diff = diff_lines(old, new)
+        elif column == "title":
+            change.old, change.new = text(old) or None, text(new) or None
         else:
             change.old, change.new = show(kind, old), show(kind, new)
         yield change
@@ -283,6 +287,16 @@ def history(item, viewer):
     they can see."""
     rows = _rows(item)
     show = _show(rows, viewer, item)
+
+    def text(raw):
+        """Mentions as the pages show them to the viewer: ``@`` and the
+        current name of who they may know (decided 2026-11-29 by the user,
+        verification round 4: the stored syntax was shown)"""
+        if not raw:
+            return raw
+        with mentions.reading_as(viewer):
+            return mentions.plain(raw, item)
+
     fields = _fields(item)
     people = {
         u.pk: u
@@ -322,9 +336,9 @@ def history(item, viewer):
                     field="created",
                     label=gettext("Created"),
                     kind="created",
-                    new=row.row_data.get("title"),
+                    new=text(row.row_data.get("title")),
                 )
             )
         elif row.action == "U":
-            changes += _updates(row, who, show, fields)
+            changes += _updates(row, who, show, fields, text)
     return list(reversed(changes))

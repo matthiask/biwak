@@ -75,7 +75,11 @@ forever.
   subscriptions, which are a log themselves or change too often.
 - **Reading it:** the admin's "Logged actions" (filter by table and
   action); for one item its "History" (the "More" menu, staff only),
-  which condenses it with text diffs (`feed.md`). **The import's own
+  which condenses it with text diffs (`feed.md`). Mentions in titles
+  and texts show as on the pages, `@` and the current name of whom the
+  reader may know (`mentions.plain()`; decided 2026-11-29 by the user,
+  verification round 4: the stored `[@Dora](person:5)` was shown).
+  **The import's own
   stamping is left out** (decided 2026-11-28 by the user, verification
   round 2: an imported to-do read "Completed" twice, once at the run's
   time, once at Basecamp's): updates by "Basecamp import"
