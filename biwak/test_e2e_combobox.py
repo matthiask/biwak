@@ -82,13 +82,14 @@ class InviteRowsTest(E2ETestCase):
         dialog.get_by_role("button", name="Add another").click()
         expect(emails).to_have_count(4)
         expect(emails.nth(3)).to_be_focused()
+        names = dialog.get_by_role("textbox", name="Name")
         emails.nth(0).fill("dora@example.net")
+        names.nth(0).fill("Dora Example")
         emails.nth(3).fill("eve@example.net")
+        names.nth(3).fill("Eve Example")
         dialog.get_by_role("button", name="Invite").click()
         expect(dialog).to_be_hidden()
-        expect(
-            page.locator(".wb-person-link", has_text="eve@example.net")
-        ).to_be_visible()
+        expect(page.locator(".wb-person-link", has_text="Eve Example")).to_be_visible()
         self.assertTrue(
             self.project.memberships.filter(user__email="dora@example.net").exists()
         )

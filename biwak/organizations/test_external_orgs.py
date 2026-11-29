@@ -257,7 +257,11 @@ class APITest(ExternalOrgsTestCase):
         response = self.call(
             "post",
             f"projects/{self.project.pk}/members/invite/",
-            {"email": "dora@example.org", "organization_id": self.agency.pk},
+            {
+                "email": "dora@example.org",
+                "name": "Dora Example",
+                "organization_id": self.agency.pk,
+            },
             user=self.ada,
         )
         self.assertEqual(response.status_code, 400)

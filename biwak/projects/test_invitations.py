@@ -189,13 +189,28 @@ class FormTest(TestCase):
             "person-MAX_NUM_FORMS": "50",
         }
         for index, values in enumerate(rows):
-            for key, value in values.items():
+            named = values
+            if values.get("email") and "full_name" not in values:
+                # Names are required (verification round 9)
+                named = {**values, "full_name": "Somebody Example"}
+            for key, value in named.items():
                 data[f"person-{index}-{key}"] = value
         return data
 
     def post(self, url, data):
         with self.captureOnCommitCallbacks(execute=True):
             return self.client.post(url, data)
+
+    def test_a_name_is_required(self):
+        """Decided 2026-11-29 by the user (verification round 9; optional
+        since round 6 before)"""
+        self.client.force_login(self.ada)
+        response = self.post(
+            self.url, self.data({"email": "dora@example.net", "full_name": ""})
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "This field is required.")
+        self.assertFalse(User.objects.filter(email="dora@example.net").exists())
 
     def test_an_address_too_long(self):
         # Longer than the column: the row's error (verification round 7)
@@ -605,6 +620,7 @@ class FilledInFromTheAddressTest(TestCase):
                     "person-MIN_NUM_FORMS": "1",
                     "person-MAX_NUM_FORMS": "50",
                     "person-0-email": "dora@client.example",
+                    "person-0-full_name": "Dora Example",
                     "person-0-organization": "",
                 },
             )
@@ -944,7 +960,7 @@ class APITest(TestCase):
             {
                 "people": [
                     {"email": "dora@example.net", "name": "Dora Example"},
-                    {"email": bob.email},
+                    {"email": bob.email, "name": "Bob Example"},
                 ],
                 "projects": [self.website.pk, self.shop.pk],
                 "notify": "tagged",
@@ -966,7 +982,7 @@ class APITest(TestCase):
         self.assertEqual(len(address), 255)
         for row, error in [
             ({"email": "dora@example.net", "name": "x" * 201}, "at most 200"),
-            ({"email": address}, "at most 254"),
+            ({"email": address, "name": "Dora Example"}, "at most 254"),
         ]:
             with self.subTest(error):
                 response = self.call(
@@ -999,7 +1015,7 @@ class APITest(TestCase):
                 "people": [
                     {"email": nina.email, "name": "Nina Example"},
                     {"email": bob.email, "name": "Robert Example"},
-                    {"email": self.cleo.email},
+                    {"email": self.cleo.email, "name": "Cleo Example"},
                     {"email": "dora@example.net", "name": "Dora Example"},
                 ],
                 "projects": [self.shop.pk],
@@ -1007,7 +1023,8 @@ class APITest(TestCase):
         )
         self.assertEqual(response.status_code, 201, response.content)
         self.assertEqual(
-            [d["name_given"] for d in response.json()], ["set", "kept", None, None]
+            [d["name_given"] for d in response.json()],
+            ["set", "kept", "kept", None],
         )
         nina.refresh_from_db()
         bob.refresh_from_db()
@@ -1033,6 +1050,32 @@ class APITest(TestCase):
         sam.refresh_from_db()
         self.assertEqual(sam.full_name, "")
 
+    def test_members_invite_says_what_happened_to_the_name(self):
+        """As ``invitations/`` (verification round 9), the name required"""
+        nina = person("Nina", client=True)
+        nina.full_name = ""
+        nina.save()
+        url = f"projects/{self.shop.pk}/members/invite/"
+        for email, name, given in [
+            (nina.email, "Nina Example", "set"),
+            (self.cleo.email, "Cleopatra", "kept"),
+            ("dora@example.net", "Dora Example", None),
+        ]:
+            with self.subTest(email):
+                response = self.call(
+                    self.ada, "post", url, {"email": email, "name": name}
+                )
+                self.assertEqual(response.status_code, 201, response.content)
+                self.assertEqual(response.json()["name_given"], given)
+        response = self.call(self.ada, "post", url, {"email": "eve@example.net"})
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.json()["detail"], "Enter a name.")
+        response = self.call(
+            self.ada, "post", url, {"email": "eve@example.net", "name": "  "}
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertFalse(User.objects.filter(email="eve@example.net").exists())
+
     def test_errors_per_row(self):
         response = self.call(
             self.ada,
@@ -1040,10 +1083,11 @@ class APITest(TestCase):
             "invitations/",
             {
                 "people": [
-                    {"email": "dora@example.net"},
-                    {"email": "staff@example.net", "is_client": False},
-                    {"email": "nope"},
-                    {"email": "eve@example.net", "organization": "Unknown Ltd"},
+                    {"email": "dora@example.net", "name": "Dora"},
+                    {"email": "staff@example.net", "name": "S", "is_client": False},
+                    {"email": "nope", "name": "Nope"},
+                    {"email": "eve@example.net", "name": "Eve", "organization": "X"},
+                    {"email": "fay@example.net"},
                 ],
                 "projects": [self.website.pk],
             },
@@ -1054,6 +1098,9 @@ class APITest(TestCase):
             [
                 {"index": 2, "detail": "Enter a valid email address."},
                 {"index": 3, "detail": "No such organization."},
+                # Names are required (decided 2026-11-29 by the user,
+                # verification round 9)
+                {"index": 4, "detail": "Enter a name."},
             ],
         )
         response = self.call(
@@ -1062,8 +1109,8 @@ class APITest(TestCase):
             "invitations/",
             {
                 "people": [
-                    {"email": "dora@example.net"},
-                    {"email": "staff@example.net", "is_client": False},
+                    {"email": "dora@example.net", "name": "Dora"},
+                    {"email": "staff@example.net", "name": "S", "is_client": False},
                 ],
                 "projects": [self.website.pk],
             },

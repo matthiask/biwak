@@ -62,6 +62,7 @@ class ModalTest(E2ETestCase):
         expect(people).to_be_checked()
         dialog.get_by_label("Bob Example").check()
         dialog.locator("[name=invite-0-email]").fill("dora@example.org")
+        dialog.locator("[name=invite-0-full_name]").fill("Dora Example")
         dialog.get_by_role("button", name="Add project").click()
         page.wait_for_url("**/projects/*/")
         project = Project.objects.get(name="Camp")
@@ -535,9 +536,9 @@ class MoreMenuModalTest(E2ETestCase):
         # The form inviting several people (specs/activation.md, "Inviting")
         expect(dialog.locator("h1")).to_have_text("Invite people")
         dialog.get_by_label("Email").first.fill("dora@example.org")
+        dialog.get_by_role("textbox", name="Name").first.fill("Dora Example")
         dialog.get_by_role("button", name="Invite").click()
         # Listed: their mark links to their page, the email below the name
-        # (named by the address: no name was given)
         expect(
             page.locator("div.small", has_text="dora@example.org").first
         ).to_be_visible()

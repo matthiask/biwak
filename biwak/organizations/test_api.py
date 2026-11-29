@@ -161,14 +161,16 @@ class OrgsCLITest(test_cli.CLITest):
         data = json.loads(
             self.biwak(
                 "members", "invite", self.project.pk, "dora@example.org",
-                "--organization", "example ltd", "--json",
+                "--name", "Dora Example", "--organization", "example ltd",
+                "--json",
             ).stdout
         )  # fmt: skip
         self.assertEqual(data["organization_id"], self.example.pk)
         data = json.loads(
             self.biwak(
                 "members", "invite", self.project.pk, "eve@example.org",
-                "--organization-id", self.example.pk, "--json",
+                "--name", "Eve Example", "--organization-id", self.example.pk,
+                "--json",
             ).stdout
         )  # fmt: skip
         self.assertEqual(data["organization"], "Example Ltd")

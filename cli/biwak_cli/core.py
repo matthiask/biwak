@@ -487,3 +487,12 @@ def people_ids(value):
         return [int(part) for part in value.split(",") if part.strip()]
     except ValueError:
         terminate("--also is people's IDs separated by commas.")
+
+
+def name_given(person, given):
+    """What happened to the name sent for somebody with an account
+    (``name_given`` of ``invitations/`` and ``members/invite/``)"""
+    if given == "kept":
+        click.echo(f"Kept {person['name']}'s name.")
+    elif given == "refused":
+        click.echo(f"Only admins name staff: {person['name']} stays without a name.")

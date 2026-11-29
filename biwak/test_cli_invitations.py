@@ -24,21 +24,26 @@ class InvitationsCLITest(test_cli.CLITest):
                 "create",
                 "dora@example.net",
                 bob.email,
+                "--name",
+                "Dora Example",
+                "--name",
+                "Bob Example",
                 "--project",
                 self.project.pk,
                 "--project",
                 self.shop.pk,
             ).output
-        self.assertIn("Invited: dora@example.net", output)
+        self.assertIn("Invited: Dora Example", output)
         self.assertIn("Added: Bob Example", output)
         dora = User.objects.get(email="dora@example.net")
         self.assertTrue(self.shop.is_member(dora))
         self.assertEqual(project_ops.notify_choice(bob, self.shop), "tagged")
         self.assertEqual([m.to for m in mail.outbox], [["dora@example.net"]])
 
-    def test_with_a_name(self):
-        """Names stay optional; ``--name`` for one address (decided
-        2026-11-29 by the user, verification round 6)"""
+    def test_names_are_required(self):
+        """One ``--name`` per address, in the same order (decided
+        2026-11-29 by the user, verification round 9; optional since round
+        6 before)"""
         with self.captureOnCommitCallbacks(execute=True):
             output = self.biwak(
                 "invitations",
@@ -63,8 +68,13 @@ class InvitationsCLITest(test_cli.CLITest):
             self.project.pk,
         )
         self.assertEqual(result.exit_code, 2)
-        self.assertIn("--name names one person", result.output)
+        self.assertIn("Give a --name for every address", result.output)
         self.assertFalse(User.objects.filter(email="eve@example.net").exists())
+        result = self.biwak(
+            "invitations", "create", "eve@example.net", "--project", self.project.pk
+        )
+        self.assertEqual(result.exit_code, 2)
+        self.assertIn("Missing option '--name'", result.output)
 
     def test_a_name_for_somebody_with_an_account(self):
         """Filled in when they have none, else kept and said (decided
@@ -108,6 +118,10 @@ class InvitationsCLITest(test_cli.CLITest):
             "create",
             "dora@example.net",
             "eve@example.net",
+            "--name",
+            "Dora Example",
+            "--name",
+            "Eve Example",
             "--staff",
             "--project",
             self.project.pk,
@@ -170,8 +184,9 @@ class InvitationsCLITest(test_cli.CLITest):
         cleo = person("Cleo", client=True)
         self.ada = cleo  # The CLI's token is the test case's person
         result = self.biwak(
-            "invitations", "create", "x@example.net", "--project", self.project.pk
-        )
+            "invitations", "create", "x@example.net", "--name", "X",
+            "--project", self.project.pk,
+        )  # fmt: skip
         self.assertEqual(result.exit_code, 1)
         self.assertIn("403", result.output)
         self.assertEqual(self.biwak("invitations").exit_code, 1)

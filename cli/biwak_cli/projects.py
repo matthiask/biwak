@@ -10,6 +10,7 @@ from biwak_cli.core import (
     echo_json,
     json_option,
     link,
+    name_given,
     need,
     notify_option,
     request,
@@ -393,7 +394,11 @@ def member_add(project, person, notify_about_everything, as_json):
 @members.command("invite")
 @click.argument("project", type=int)
 @click.argument("email")
-@click.option("--name", default="", help="Their name, for new people.")
+@click.option(
+    "--name",
+    required=True,
+    help="Their full name; somebody with an account gets it if they have none.",
+)
 @click.option(
     "--organization",
     default="",
@@ -430,6 +435,8 @@ def member_invite(
         return echo_json(data)
     click.echo("Invited: ", nl=False)
     show_member(data)
+    # As ``invitations create`` (verification round 9)
+    name_given(data, data.get("name_given"))
     return None
 
 
