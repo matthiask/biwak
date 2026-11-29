@@ -20,6 +20,7 @@ from biwak.checkins.api import router as checkins_router
 from biwak.files.api import router as files_router
 from biwak.forwarding.api import router as forwarding_router
 from biwak.items.api import router as items_router
+from biwak.items.operations import Gone
 from biwak.organizations.api import router as organizations_router
 from biwak.projects.api import router as projects_router
 from biwak.public_links.api import router as public_links_router
@@ -81,6 +82,13 @@ api.add_exception_handler(
     PermissionDenied, _shared_check(403, gettext_lazy("You may not do this."))
 )
 api.add_exception_handler(BadRequest, _shared_check(400))
+
+
+@api.exception_handler(Gone)
+def gone(request, exc):
+    """Something gone meanwhile (``refusal()``) where no endpoint answers
+    it: 410 with its message (decided 2026-11-29, verification round 8)"""
+    return api.create_response(request, {"detail": str(exc)}, status=410)
 
 
 @api.exception_handler(Refused)

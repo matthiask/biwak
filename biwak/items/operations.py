@@ -123,7 +123,22 @@ def created(item, creator, **data):
     )
 
 
-class GroupGone(ValueError):
+class Gone(ValueError):
+    """What a change goes into was trashed (or moved to another project)
+    after the request read it (found 2026-11-29, verification round 6);
+    410 Gone in the API with its message (decided 2026-11-29 by the user,
+    verification round 8)"""
+
+    def __init__(self, message=None):
+        super().__init__(
+            message
+            or gettext(
+                "This isn’t here anymore: it was trashed, or you can’t see it anymore."
+            )
+        )
+
+
+class GroupGone(Gone):
     """The group to create or move into was deleted after the request read
     it (found 2026-11-29, verification round 7: an ``IntegrityError``)"""
 
@@ -142,18 +157,6 @@ def _group_again(group, todolist_item):
     if found.todolist_id != todolist_item.pk:
         raise ValueError(gettext("The group belongs to another list."))
     return found
-
-
-class Gone(ValueError):
-    """What a change goes into was trashed (or moved to another project)
-    after the request read it (found 2026-11-29, verification round 6)"""
-
-    def __init__(self):
-        super().__init__(
-            gettext(
-                "This isn’t here anymore: it was trashed, or you can’t see it anymore."
-            )
-        )
 
 
 def locked_folder(folder, creator=None):

@@ -296,7 +296,7 @@ class ListTrashedMeanwhileTest(TestCase):
 
 
 class APIMeanwhileTest(TestCase):
-    """The API's answers for the races above: a 400, not a 500"""
+    """The API's answers for the races above: a 400 (410 for what went meanwhile, decided 2026-11-29), not a 500"""
 
     def setUp(self):
         from biwak.accounts.models import APIToken
@@ -358,7 +358,7 @@ class APIMeanwhileTest(TestCase):
                 headers=self.headers,
             )
         # Refused, changing nothing (the patched trashing rolled back too)
-        self.assertEqual(response.status_code, 400, response.content)
+        self.assertEqual(response.status_code, 410, response.content)
 
     def test_unarchiving_a_list_trashed_meanwhile(self):
         from biwak.items import api
@@ -372,7 +372,7 @@ class APIMeanwhileTest(TestCase):
                 headers=self.headers,
             )
         # Refused, changing nothing (the patched trashing rolled back too)
-        self.assertEqual(response.status_code, 400, response.content)
+        self.assertEqual(response.status_code, 410, response.content)
 
     def test_moving_a_doc_into_a_folder_trashed_meanwhile(self):
         from biwak.files import api
@@ -380,8 +380,8 @@ class APIMeanwhileTest(TestCase):
         doc = ops.create_doc(project=self.project, title="Plan", creator=self.ada)
         with self.trashed_meanwhile(api, "parent_folder", self.folder):
             response = self.post(f"items/{doc.pk}/move/", {"parent_id": self.folder.pk})
-        self.assertEqual(response.status_code, 400, response.content)
-        self.assertNotContains(response, "into itself", status_code=400)
+        self.assertEqual(response.status_code, 410, response.content)
+        self.assertNotContains(response, "into itself", status_code=410)
         self.assertIsNone(fresh(doc).parent_id)
 
     def test_creating_in_a_folder_trashed_meanwhile(self):
@@ -400,7 +400,7 @@ class APIMeanwhileTest(TestCase):
                     f"projects/{self.project.pk}/{url}",
                     data | {"parent_id": self.folder.pk},
                 )
-                self.assertEqual(response.status_code, 400, response.content)
+                self.assertEqual(response.status_code, 410, response.content)
         with self.trashed_meanwhile(api, "parent_folder", self.folder):
             self.restored()
             response = self.client.post(
@@ -411,7 +411,7 @@ class APIMeanwhileTest(TestCase):
                 },
                 headers=self.headers,
             )
-        self.assertEqual(response.status_code, 400, response.content)
+        self.assertEqual(response.status_code, 410, response.content)
         self.assertFalse(Item.objects.filter(parent=self.folder).exists())
 
 

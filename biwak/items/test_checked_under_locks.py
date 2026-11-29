@@ -491,7 +491,7 @@ class MovedAwayTest(TestCase):
                 {"title": "Water"},
                 self.cleo,
             )
-        self.assertContains(response, "anymore", status_code=400)
+        self.assertContains(response, "anymore", status_code=410)
 
     def test_created_there_when_one_sees_it(self):
         """Staff in an all-access project, as before"""
@@ -549,7 +549,7 @@ class GroupDeletedMeanwhileTest(APIMixin, TestCase):
                 {"title": "Call", "group_id": self.group.pk},
                 self.ada,
             )
-        self.assertContains(response, "deleted meanwhile", status_code=400)
+        self.assertContains(response, "deleted meanwhile", status_code=410)
 
     def test_the_inline_form_of_a_deleted_column(self):
         """A 404: the script said "Not saved, please try again." for ever"""

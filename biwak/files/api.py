@@ -31,6 +31,7 @@ from biwak.api_conventions import (
     page_of,
     paginated,
     person_out,
+    refusal,
     refuse_client_switch,
 )
 from biwak.files import attachments, operations, queries
@@ -406,7 +407,7 @@ def message_create(request, project_id: int, data: MessageIn):
         )
     except ValueError as exc:
         # Archived meanwhile
-        raise HttpError(400, str(exc)) from exc
+        raise refusal(exc) from exc
     return Status(201, message_out(_message(request, item.pk), request.user))
 
 
@@ -605,7 +606,7 @@ def folder_create(request, project_id: int, data: FolderIn):
         )
     except ops.Gone as exc:
         # The folder trashed meanwhile (``ops.locked_folder()``)
-        raise HttpError(400, str(exc)) from exc
+        raise refusal(exc) from exc
     return Status(201, item_out(item))
 
 
@@ -655,7 +656,7 @@ def item_move(request, item_id: int, data: ItemMoveIn):
     try:
         ops.move_item(item, parent=folder, actor=request.user)
     except ValueError as exc:
-        raise HttpError(400, str(exc)) from exc
+        raise refusal(exc) from exc
     return item_out(item_for(request, item_id))
 
 
@@ -729,7 +730,7 @@ def files_move(request, project_id: int, data: SelectionMoveIn):
     try:
         operations.move_items(items, parent=folder, actor=request.user)
     except ValueError as exc:
-        raise HttpError(400, str(exc)) from exc
+        raise refusal(exc) from exc
     return _selected_out(items)
 
 
@@ -770,7 +771,7 @@ def _move_to_project(request, item, data):
     try:
         ops.move_to_project(item, project=project, actor=request.user)
     except ValueError as exc:
-        raise HttpError(400, str(exc)) from exc
+        raise refusal(exc) from exc
     return item_out(item_for(request, item.pk))
 
 
@@ -847,7 +848,7 @@ def doc_create(request, project_id: int, data: DocIn):
         )
     except ops.Gone as exc:
         # The folder trashed meanwhile (``ops.locked_folder()``)
-        raise HttpError(400, str(exc)) from exc
+        raise refusal(exc) from exc
     return Status(201, doc_out(item_for(request, item.pk, Kind.DOC), request.user))
 
 
@@ -1151,7 +1152,7 @@ def file_create(request, project_id: int, file: File[UploadedFile], data: Form[F
     except attachments.UploadError as exc:
         raise HttpError(413, str(exc)) from exc
     except ops.Gone as exc:
-        raise HttpError(400, str(exc)) from exc
+        raise refusal(exc) from exc
     return Status(201, file_out(item_for(request, item.pk, Kind.FILE), request.user))
 
 
@@ -1196,7 +1197,7 @@ def file_replace(request, file_id: int, file: File[UploadedFile]):
     except attachments.UploadError as exc:
         raise HttpError(413, str(exc)) from exc
     except ops.Gone as exc:
-        raise HttpError(400, str(exc)) from exc
+        raise refusal(exc) from exc
     return Status(201, file_out(item_for(request, file_id, Kind.FILE), request.user))
 
 
