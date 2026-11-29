@@ -48,7 +48,11 @@ and answering, `mails.py`).
   the user, verification round 4: the project made all-access again, the
   question made visible again didn't): `asked_sight()` before and
   `subscribe_regaining()` after `update_project()`'s save and
-  `set_visibility()`'s switch of a question. **Only a change that gives
+  `set_visibility()`'s switch of a question; its organization marked as
+  the own one again (decided 2026-11-29 by the user, verification round
+  5: `mark_own()` handled only the people it took sight from; its
+  `access_changed()` takes the newly marked organization's people too).
+  **Only a change that gives
   them sight of the question they didn't have subscribes them** (decided
   2026-11-28 by the user, verification round 3: people added to "People
   asked" later, never subscribed, were subscribed when activated again
