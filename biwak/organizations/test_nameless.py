@@ -471,3 +471,102 @@ class MentionLabelsTest(TestCase):
             Comment.objects.get(item=self.todo).content,
             f"Ask [@Someone at Other Client Ltd](person:{self.olga.pk})",
         )
+
+
+class UnchangedLabelsTest(TestCase):
+    """Saving a text unchanged changes nothing (found 2026-11-29,
+    verification round 9): its labels stay as stored and no edit is
+    recorded; a label that was the person's name when written isn't an
+    address after a rename"""
+
+    def setUp(self):
+        from biwak.accounts.models import User
+
+        self.ada = person("Ada")
+        self.hans = person("Hans")
+        self.sam = User.objects.create_user("sam@example.org", full_name="")
+        self.project = project(members=[self.ada, self.hans, self.sam])
+        self.item = item_ops.create_message(
+            project=self.project, title="Hello", creator=self.ada
+        )
+
+    def save_unchanged(self, text):
+        from biwak.activity.models import Action, Event
+        from biwak.items.models import Message
+
+        Message.objects.filter(item=self.item).update(content=text)
+        edits = Event.objects.filter(item=self.item, action=Action.EDITED)
+        before = edits.count()
+        self.client.force_login(self.ada)
+        response = self.client.post(
+            f"/messages/{self.item.pk}/edit/",
+            {"title": "Hello", "content": text, "category": ""},
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(Message.objects.get(item=self.item).content, text)
+        self.assertEqual(edits.count(), before)
+
+    def test_a_renamed_person(self):
+        from biwak.accounts import operations as account_ops
+
+        text = f"Ask [@Hans](person:{self.hans.pk}) about it."
+        account_ops.set_name(self.hans, full_name="Johannes Example", short_name="")
+        self.save_unchanged(text)
+
+    def test_an_address_stored_before(self):
+        # Before verification round 7: shown as the neutral name, but kept
+        self.save_unchanged(f"Ask [@sam](person:{self.sam.pk}) about it.")
+
+    def test_a_new_address_label(self):
+        from biwak.items.models import Message
+
+        self.client.force_login(self.ada)
+        old = f"Ask [@sam](person:{self.sam.pk})."
+        Message.objects.filter(item=self.item).update(content=old)
+        self.client.post(
+            f"/messages/{self.item.pk}/edit/",
+            {
+                "title": "Hello",
+                "content": f"{old} And [@sam](person:{self.sam.pk}) again.",
+                "category": "",
+            },
+        )
+        # The same mention as before stays as it was, written again too
+        self.assertEqual(
+            Message.objects.get(item=self.item).content,
+            f"{old} And [@sam](person:{self.sam.pk}) again.",
+        )
+        self.client.post(
+            f"/messages/{self.item.pk}/edit/",
+            {
+                "title": "Hello",
+                "content": f"Ask [@sam@example.org](person:{self.sam.pk}).",
+                "category": "",
+            },
+        )
+        self.assertEqual(
+            Message.objects.get(item=self.item).content,
+            f"Ask [@Someone](person:{self.sam.pk}).",
+        )
+
+    def test_the_api(self):
+        from biwak.accounts import operations as account_ops
+        from biwak.accounts.models import APIToken
+        from biwak.activity.models import Action, Event
+        from biwak.items.models import Message
+
+        text = f"Ask [@Hans](person:{self.hans.pk}) and [@sam](person:{self.sam.pk})."
+        Message.objects.filter(item=self.item).update(content=text)
+        account_ops.set_name(self.hans, full_name="Johannes Example", short_name="")
+        _token, secret = APIToken.create_for(user=self.ada, title="T", access="write")
+        response = self.client.patch(
+            f"/api/v1/messages/{self.item.pk}/",
+            {"content": text},
+            content_type="application/json",
+            headers={"authorization": f"Bearer {secret}"},
+        )
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(Message.objects.get(item=self.item).content, text)
+        self.assertFalse(
+            Event.objects.filter(item=self.item, action=Action.EDITED).exists()
+        )

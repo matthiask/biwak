@@ -281,11 +281,12 @@ def candidates_for(project, visible, query, *, for_user):
     ]
 
 
-def resolve(item, text, *, author):
+def resolve(item, text, *, author, previous=""):
     """Turns ``@ada@example.org`` (an address the author sees) and an
     unambiguous ``@Ada`` into the syntax, for people who can see the item
     and whom the author may know;
-    anything else stays as it is (the API, mail replies)"""
+    anything else stays as it is (the API, mail replies). ``previous``:
+    the text before, whose mentions stay (``safe_labels()``)."""
     if "@" not in (text or ""):
         return text
     people = list(known_to(mentionable_people(item), item.project, author))
@@ -315,7 +316,7 @@ def resolve(item, text, *, author):
 
     # Not inside the syntax: split it out first; its labels made safe for
     # every reader (``safe_labels()``), e.g. the API's ``short_name``
-    parts = MENTION.split(safe_labels(text))
+    parts = MENTION.split(safe_labels(text, previous))
     result = []
     for index in range(0, len(parts), 3):
         chunk = MENTION_EMAIL.sub(email, parts[index])
@@ -325,16 +326,21 @@ def resolve(item, text, *, author):
     return "".join(result)
 
 
-def safe_labels(text):
+def safe_labels(text, previous=""):
     """The syntax's labels safe for every reader (``mention_label()``): an
     address or its local part written as the label is the neutral name
     (the API, mail replies, and forms of pages, where it's typed by hand:
-    verification round 8)"""
+    verification round 8). Mentions already in ``previous`` (the text
+    before) stay as they are: saving a text unchanged changes nothing
+    (found 2026-11-29, verification round 9)."""
     if "](person:" not in (text or ""):
         return text
+    kept = {match[0] for match in MENTION.finditer(previous or "")}
     written = unknown(mentioned_ids(text), {})
 
     def label(match):
+        if match[0] in kept:
+            return match[0]
         if user := written.get(int(match[2])):
             safe = mention_label(user, match[1])
             if safe != match[1]:

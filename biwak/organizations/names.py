@@ -78,15 +78,17 @@ def mention_label(person, name):
     of the address or its local part, which only some readers may see
     (``shows_email()``); the label is shown where the reader may not know
     the person (decided 2026-11-29, verification round 7). Also for labels
-    stored before, by ``mentions`` when showing them."""
-    own = {person.short_name, person.full_name, *person.full_name.split()[:1]}
-    if (
-        person.email
-        and name.casefold()
-        in {person.email.casefold(), person.email.split("@")[0].casefold()}
-        # "Ada" of ada@example.org is her name
-        and name.casefold() not in {word.casefold() for word in own if word}
-    ):
+    stored before, by ``mentions`` when showing them. Only the whole
+    address, or the local part of a person without a name, is an address:
+    a label that was the person's name when it was written ("Hans" of
+    hans@example.org, renamed "Johannes" since) stays (found 2026-11-29,
+    verification round 9)."""
+    if not person.email:
+        return name
+    addresses = {person.email.casefold()}
+    if not person.full_name and not person.short_name:
+        addresses.add(person.email.split("@")[0].casefold())
+    if name.casefold() in addresses:
         return person.someone()
     return name
 

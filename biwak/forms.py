@@ -72,15 +72,17 @@ class BootstrapMixin:
             value = self.cleaned_data.get(name)
             if isinstance(field.widget, forms.Textarea) and isinstance(value, str):
                 initial = self.get_initial_for_field(field, name)
+                initial = line_breaks(initial) if isinstance(initial, str) else ""
                 value = line_breaks(value)
-                if isinstance(initial, str) and initial:
-                    value = keep_source(value, line_breaks(initial))
+                if initial:
+                    value = keep_source(value, initial)
                 if "](person:" in value:
                     from biwak.activity.mentions import safe_labels
 
                     # Never an address as a label, also typed by hand
-                    # (verification round 8)
-                    value = safe_labels(value)
+                    # (verification round 8); the mentions the text had
+                    # stay as they were (verification round 9)
+                    value = safe_labels(value, initial)
                 self.cleaned_data[name] = value
 
 

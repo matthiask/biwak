@@ -166,6 +166,14 @@ outside changed nothing but fields the batch changed (decided
   staff), and labels stored before that are the address or its local
   part (and not the person's name) read as the neutral name wherever the
   label is shown (pages, mails, `*_html`, plain text, public pages).
+  An address is the whole address, or the local part of a person who
+  has no name: a label that was the person's name when written ("Hans"
+  of hans@example.org, renamed "Johannes" since) stays, and mentions a
+  text already had stay as stored when it's saved again, so saving a
+  text unchanged stores and records nothing (found 2026-11-29,
+  verification round 9: a form saved unchanged rewrote them to "Someone
+  at …" and recorded an edit; `safe_labels(text, previous)`, the API's
+  `resolve(…, previous=)`).
   Brackets are left out of a label (an organization "Example [Zurich]"
   ended the syntax early, found 2026-11-29, verification round 8;
   `names.safe_label()`, like `frontend/mentions.js`). **Stored neutral
