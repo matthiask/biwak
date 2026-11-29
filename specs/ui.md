@@ -266,7 +266,9 @@ feedback rounds (`ui-feedback.md`).
   dense lines a name took the taps meant for the title above): links in
   lines of text grow sideways and fill their own line's height, each line
   of a wrapped one; signals and the check grow into their row's spacing
-  only; checkboxes grow a little; the tiles' "…" is 36 px. What needs a
+  only; checkboxes grow a little (and stay centered on their label's
+  first line, 0.625rem from it, everywhere: decided 2026-11-29, GitHub
+  issue #8, the larger ones sat low and touched their labels); the tiles' "…" is 36 px. What needs a
   keyboard (Home's "Search Ctrl+K", "Keyboard shortcuts") is not shown
   on phones (`.wb-keyboard-only`).
 - **Rows people move through with j/k** (to-dos, messages, feed
