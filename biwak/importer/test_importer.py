@@ -18,10 +18,13 @@ from django.test import TestCase
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
+from biwak.accounts.middleware import set_user_name
 from biwak.accounts.models import User
 from biwak.activity.models import Action, Event, Notification, Subscription
+from biwak.audit.models import IMPORT_USER_NAME, LoggedAction
 from biwak.bookmarks.models import Bookmark
 from biwak.checkins.models import Answer, Occurrence, Question
+from biwak.collab import live, ytext
 from biwak.files.models import Attachment
 from biwak.importer import client as client_api, importer as importer_module, support
 from biwak.importer.importer import Importer, ImportRefused
@@ -1297,12 +1300,62 @@ class BiwakChangesStayTest(ImportCase):
     changed in Biwak since stays (decided 2026-11-28); toggles which don't
     change ``updated_at`` come with ``--full`` only"""
 
+    LATER = "2026-03-01T08:00:00.000Z"
+    LATER2 = "2026-03-02T08:00:00.000Z"
+    LATER3 = "2026-03-03T08:00:00.000Z"
+
     def test_a_completion(self):
         self.run_import()
         item = self.item("Raise the rate for Cleo")
         ops.complete(item, actor=self.ada)
         self.run_import()
         self.assertTrue(Todo.objects.get(item=item).is_completed)
+
+    def test_a_switch_basecamp_didnt_change(self):
+        """A container's visibility is followed only when Basecamp changed
+        it since the last run (decided 2026-11-29 by the user, verification
+        round 5: any change of it in Basecamp undid staff's switch)"""
+        self.run_import()
+        lists = self.client_.data["/todosets/300/todolists.json"]
+        budget, plan = self.item("Budget"), self.item("Kitchen plan")
+        ops.set_visibility(budget, visible=True, actor=self.ada)
+        ops.set_visibility(plan, visible=False, actor=self.ada)
+        messages = self.client_.data["/message_boards/200/messages.json"]
+        message = self.item(messages[1]["subject"])
+        ops.set_visibility(message, visible=False, actor=self.ada)
+        lists[0] |= {"title": "Money", "updated_at": self.LATER}
+        lists[1] |= {"description": "<div>New</div>", "updated_at": self.LATER}
+        messages[1] |= {"content": "<div>New</div>", "updated_at": self.LATER}
+        self.run_import()
+        self.run_import(full=True)
+        for item, visible in ((budget, True), (plan, False), (message, False)):
+            with self.subTest(item.title):
+                item.refresh_from_db()
+                self.assertEqual(item.is_client_visible, visible)
+        self.assertEqual(budget.title, "Money")
+        # Changed in Basecamp: followed
+        lists[1] |= {"visible_to_clients": False, "updated_at": self.LATER2}
+        lists[0] |= {"visible_to_clients": True, "updated_at": self.LATER2}
+        self.run_import()
+        lists[1] |= {"visible_to_clients": True, "updated_at": self.LATER3}
+        self.run_import()
+        plan.refresh_from_db()
+        self.assertTrue(plan.is_client_visible)
+
+    def test_a_switch_of_rows_from_before(self):
+        """Mappings which don't know what Basecamp had follow it once, at
+        their next changed run, as before"""
+        self.run_import()
+        plan = self.item("Kitchen plan")
+        ops.set_visibility(plan, visible=False, actor=self.ada)
+        for mapped in ImportedObject.objects.filter(basecamp_type="Todolist"):
+            mapped.done = {}
+            mapped.save()
+        lists = self.client_.data["/todosets/300/todolists.json"]
+        lists[1] |= {"description": "<div>New</div>", "updated_at": self.LATER}
+        self.run_import()
+        plan.refresh_from_db()
+        self.assertTrue(plan.is_client_visible)
 
     def test_the_projects_fields_basecamp_didnt_change(self):
         """Only the fields Basecamp changed since the last run (decided
@@ -1449,15 +1502,23 @@ class BiwakChangesStayTest(ImportCase):
         self.run_import()
         self.assertEqual(people(), {self.ada})
 
-    def test_full_undoes_a_switch_now(self):
+    def test_full_brings_basecamps_switch_undoing_one_now(self):
         """After what it undoes, as for completions (decided 2026-11-27)"""
         self.run_import()
         plan = self.item("Kitchen plan")
         ops.set_visibility(plan, visible=False, actor=self.ada)
+        ops.set_visibility(plan, visible=True, actor=self.ada)
+        # Switching doesn't change ``updated_at``
+        self.client_.data["/todosets/300/todolists.json"][1]["visible_to_clients"] = (
+            False
+        )
+        self.run_import()
+        plan.refresh_from_db()
+        self.assertTrue(plan.is_client_visible)
         before = timezone.now()
         self.run_import(full=True)
         plan.refresh_from_db()
-        self.assertTrue(plan.is_client_visible)
+        self.assertFalse(plan.is_client_visible)
         event = Event.objects.filter(item=plan).latest("created_at", "pk")
         self.assertEqual(
             (event.action, event.actor, event.data["imported"]),
@@ -1757,6 +1818,86 @@ class TrashedTest(ImportCase):
             report.as_text(),
         )
 
+    def test_a_cached_listing_doesnt_restore(self):
+        """Trashed in Basecamp within the answer cache's hour: the cached
+        listing still has it, the trashed listing (always asked) too. Found
+        2026-11-29 in verification round 5: every run within the hour
+        restored it and trashed it again."""
+        self.run_import()
+        listing = "/message_boards/200/messages.json"
+        rec = self.client_.data[listing][0]
+        self.client_.data.setdefault(
+            f"/projects/recordings.json?bucket={support.PROJECT}"
+            "&status=trashed&type=Message",
+            [],
+        ).append(rec | {"status": "trashed", "updated_at": self.LATER})
+        self.run_import()
+        report = self.run_import()
+        item = self.item(rec["subject"])
+        self.assertEqual(item.status, Status.TRASHED)
+        self.assertEqual(report.restored, [])
+        self.assertEqual(
+            list(
+                Event.objects.filter(
+                    item=item, action__in=[Action.TRASHED, Action.RESTORED]
+                ).values_list("action", flat=True)
+            ),
+            [Action.TRASHED],
+        )
+
+    def answer_anew(self):
+        old = self.trash_in_basecamp(
+            "/questions/5001/answers.json", 1, "Question%3A%3AAnswer"
+        )
+        self.client_.data["/questions/5001/answers.json"].append(
+            old
+            | {
+                "id": 5104,
+                "status": "active",
+                "content": "<div>Rolls</div>",
+                "created_at": "2026-02-12T18:00:00.000Z",
+                "updated_at": "2026-02-12T18:00:00.000Z",
+            }
+        )
+
+    def test_answered_anew_for_the_same_day(self):
+        """One active answer per person and occurrence (round 4): the one
+        trashed in Basecamp doesn't count (found 2026-11-29 in verification
+        round 5: the new one was skipped for good)"""
+        self.run_import()
+        self.answer_anew()
+        report = self.run_import()
+        self.assertEqual(report.problems, [])
+        bread = Answer.objects.get(content__contains="Bread")
+        rolls = Answer.objects.get(content__contains="Rolls")
+        self.assertEqual(bread.item.status, Status.TRASHED)
+        self.assertEqual(rolls.occurrence, bread.occurrence)
+        self.assertEqual(rolls.item.status, Status.ACTIVE)
+
+    def test_answered_anew_after_trashing_in_biwak(self):
+        self.run_import()
+        ops.trash(Answer.objects.get(content__contains="Bread").item, actor=self.ada)
+        self.answer_anew()
+        self.client_.data.pop(
+            f"/projects/recordings.json?bucket={support.PROJECT}"
+            "&status=trashed&type=Question%3A%3AAnswer"
+        )
+        report = self.run_import()
+        self.assertEqual(report.problems, [])
+        self.assertTrue(Answer.objects.filter(content__contains="Rolls").exists())
+
+    def test_an_active_answer_still_counts(self):
+        self.run_import()
+        rec = self.client_.data["/questions/5001/answers.json"][1]
+        self.client_.data["/questions/5001/answers.json"].append(
+            rec | {"id": 5104, "content": "<div>Rolls</div>"}
+        )
+        report = self.run_import()
+        self.assertIn(
+            "Skipped answer 5104: Bob Example answered on 2026-02-12 already",
+            report.problems,
+        )
+
     def test_deleted_in_biwak_isnt_imported_again(self):
         self.run_import()
         self.item("Peel potatoes").delete()
@@ -1961,6 +2102,24 @@ class MissingFromListingsTest(ImportCase):
         self.assertEqual(self.item("Peel potatoes").status, Status.TRASHED)
         food.refresh_from_db()
         self.assertEqual(food.status, Status.ACTIVE)
+
+    def test_a_group_of_an_interrupted_run(self):
+        """Found 2026-11-29 in verification round 5: a run stopped before
+        the project's end never trashed the to-dos of a group missing
+        since; the group's mapping noted it trashed at once"""
+        self.client_.data["/todolists/301/groups.json"].pop(0)
+
+        def fail(path):
+            if path == "/vaults/400/vaults.json":
+                raise ConnectionError("down")
+
+        self.client_.on_request = fail
+        with self.assertRaises(ConnectionError):
+            self.run_import()
+        self.client_.on_request = None
+        self.assertEqual(self.item("Peel potatoes").status, Status.ACTIVE)
+        self.run_import()
+        self.assertEqual(self.item("Peel potatoes").status, Status.TRASHED)
 
     def test_comments_are_only_listed(self):
         data = self.client_.data
@@ -2458,6 +2617,57 @@ class DocCreatorTest(ImportCase):
         doc = self.item("Camp rules")
         self.assertFalse(doc.creator.is_active)
         self.assertIn("New rules", doc.doc.content)
+
+
+class PendingTypingTest(ImportCase):
+    """Somebody's typing not saved yet when a later run updates the doc is
+    saved first as theirs (decided 2026-11-29 by the user, found in
+    verification round 5: it was saved as part of the import, the audit
+    log naming the import, at Basecamp's time, mentions never told)"""
+
+    LATER = "2026-03-01T08:00:00.000Z"
+
+    def test_saved_as_the_typists_first(self):
+        self.run_import()
+        item = self.item("Public doc")
+        dora = person("Dora")
+        Membership.objects.create(project=self.project, user=dora)
+        live.prepare(item.pk)
+        live.append(
+            item.pk,
+            ytext.edit(
+                live.load(item.pk),
+                f"{item.doc.content}\n\nAsk [@Dora Example](person:{dora.pk})",
+            ),
+            self.ada,
+        )
+        documents = self.client_.data["/vaults/410/documents.json"]
+        documents[0] |= {"updated_at": self.LATER, "content": "<div>Basecamp's</div>"}
+        set_user_name(IMPORT_USER_NAME)
+        self.addCleanup(set_user_name, "manage.py test")
+        LoggedAction.objects.all().delete()
+        before = timezone.now()
+        with self.captureOnCommitCallbacks(execute=True):
+            self.run_import()
+        item.doc.refresh_from_db()
+        self.assertIn("Basecamp's", item.doc.content)
+        # Hers, now; the import's in the doc's creator's name (Ada too)
+        typed = Event.objects.filter(
+            item=item, action=Action.EDITED, actor=self.ada
+        ).exclude(data__has_key="imported")
+        self.assertEqual(len(typed), 1)
+        self.assertGreaterEqual(typed[0].created_at, before)
+        self.assertTrue(
+            Notification.objects.filter(user=dora, event__item=item).exists()
+        )
+        self.assertIn(
+            f"user-{self.ada.pk}-Ada",
+            set(
+                LoggedAction.objects.filter(table_name="items_doc").values_list(
+                    "user_name", flat=True
+                )
+            ),
+        )
 
 
 class NewAttachmentsTest(ImportCase):
@@ -4170,6 +4380,62 @@ class MadeVisibleTest(ImportCase):
         self.assertFalse(stove.is_client_visible)
         self.assertIn("Any worries?", "\n".join(report.problems))
 
+    def interrupted(self, path):
+        def fail(requested):
+            if requested == path:
+                raise ConnectionError("down")
+
+        self.client_.on_request = fail
+        with self.assertRaises(ConnectionError):
+            self.run_import()
+        self.client_.on_request = None
+
+    def test_a_list_of_an_interrupted_run(self):
+        """A run stopped among the children of a container it made visible:
+        the next one goes on with them (decided 2026-11-29 by the user,
+        found in verification round 5: they stayed visible to clients for
+        good); a dry run knows too"""
+        self.make_visible("/todosets/300/todolists.json", 0)
+        self.interrupted("/todolists/302/todos.json")
+        report = self.run_import(dry_run=True)
+        self.assertEqual(len(report.internal), 1)
+        self.run_import()
+        self.assertTrue(self.item("Budget").is_client_visible)
+        self.assertInternalIn("Negotiate the price", "Budget (internal)")
+        self.assertEqual(visibility.check(), [])
+        mapped = ImportedObject.objects.get(basecamp_type="Todolist", basecamp_id=302)
+        self.assertNotIn("made_visible", mapped.done)
+
+    def test_a_folder_of_an_interrupted_run(self):
+        self.make_visible("/vaults/400/vaults.json", 1)
+        self.interrupted("/vaults/420/vaults.json")
+        self.run_import()
+        self.assertTrue(self.item("Private").is_client_visible)
+        self.assertInternalIn("salaries.png", "Private (internal)")
+        self.assertEqual(visibility.check(), [])
+
+    def test_not_what_staff_moved_out(self):
+        """Something staff moved out of the internal container stays where
+        they put it (decided 2026-11-29 by the user, found in verification
+        round 5: it was pulled into the twin)"""
+        secret = self.item("Negotiate the price")
+        ops.move_todo(
+            secret, todolist=self.item("Kitchen plan"), group=None, actor=self.ada
+        )
+        salaries = self.item("salaries.png")
+        ops.move_item(salaries, parent=self.item("Public"), actor=self.ada)
+        self.make_visible("/todosets/300/todolists.json", 0)
+        self.make_visible("/vaults/400/vaults.json", 1)
+        report = self.run_import()
+        said = "\n".join(report.internal)
+        self.assertNotIn("salaries.png", said)
+        self.assertNotIn("Negotiate the price", said)
+        for item, parent in ((secret, "Kitchen plan"), (salaries, "Public")):
+            with self.subTest(item.title):
+                item.refresh_from_db()
+                self.assertEqual(item.parent.title, parent)
+        self.assertEqual(visibility.check(), [])
+
 
 class InternalRenamedTest(ImportCase):
     """The internal twins follow renames of their originals in Basecamp
@@ -4546,6 +4812,36 @@ class RepeatTest(ImportCase):
         self.assertEqual(
             Todo.objects.get(item__title="Buy giraffe food").recurrence, ""
         )
+
+    def test_ending_before_the_due_date(self):
+        """Postponed in Basecamp past the series' end: both dates come in,
+        the series ends (decided 2026-11-29 by the user, verification round
+        5: the refusal aborted the run)"""
+        food = self.todos()[0]  # due 2026-06-01
+        food["repetition_schedule"] = repetition(
+            "every_week", [1], end_date="2026-05-25"
+        )
+        self.run_import()
+        todo = Todo.objects.get(item__title="Buy giraffe food")
+        self.assertEqual(todo.due_on, dt.date(2026, 6, 1))
+        self.assertEqual(todo.recurrence_ends_on, dt.date(2026, 5, 25))
+        ops.complete(todo.item, actor=self.ada)
+        self.assertFalse(Todo.objects.filter(previous=todo.item).exists())
+
+    def test_postponed_past_the_end_by_a_later_run(self):
+        food = self.todos()[0]
+        food["due_on"] = "2026-05-18"
+        food["repetition_schedule"] = repetition(
+            "every_week", [1], end_date="2026-05-25"
+        )
+        self.run_import()
+        food["due_on"] = "2026-06-01"
+        food["starts_on"] = None
+        food["updated_at"] = "2026-02-01T08:00:00.000Z"
+        self.run_import()
+        todo = Todo.objects.get(item__title="Buy giraffe food")
+        self.assertEqual(todo.due_on, dt.date(2026, 6, 1))
+        self.assertEqual(todo.recurrence_ends_on, dt.date(2026, 5, 25))
 
 
 class ScheduleMovedOnTest(ImportCase):

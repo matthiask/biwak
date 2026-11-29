@@ -109,6 +109,12 @@ for or removes somebody else.
   in whose name they are, is (decided 2026-11-29 by the user,
   verification round 4: a later run's change to a doc whose creator was
   inactive or couldn't see it any more was dropped as lost typing).
+  Typing pending when the import changes the doc is saved first, as its
+  typist's, now (`save_live()` outside `importing()`,
+  `activity.operations.not_importing()`; decided 2026-11-29 by the user,
+  verification round 5: it was saved with the import's change, the
+  audit log naming the import, at Basecamp's time, its mentions never
+  told).
 - **Storing writes Markdown** (`collab/ytext.py`): the document
   serialized like the browser's editor would, keeping `Doc.content`
   where the document is what it says and the source of unchanged blocks

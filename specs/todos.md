@@ -287,7 +287,10 @@ groupings and "assigned by" 2026-11-21; filters on a list 2026-11-24).
   both ends). An end date before the due date is refused where it's
   given (form, API: "The repeats can't end before the due date.",
   `ops.check_repeats_until()`; decided 2026-11-29 by the user,
-  verification round 4); moving the due date past it later isn't. The
+  verification round 4); moving the due date past it later isn't, nor
+  is the import (Basecamp lets a to-do be postponed past it: both dates
+  come in and the series ends; decided 2026-11-29 by the user,
+  verification round 5, the refusal aborted the run). The
   CLI can't set the end date (it shows it). No next one in an archived list or an archived project
   (`archiving.md`).
 - **Restoring** a to-do from the trash into a list archived meanwhile
