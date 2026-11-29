@@ -770,9 +770,11 @@ spec):
   is in the trash answers anew, told nothing about the old one; one
   active answer per person and occurrence (the trashed one stays
   restorable; restoring it next to a newer one is a staff decision).
-  Clients move their message to another project only when the move asks
-  nothing (it stays visible, no new clients see it), the recommendation
-  taken. Filing a forwarded mail into a visible list stays marked only.
+  Clients don't move anything to another project, their messages
+  neither: it's staff only (corrected 2026-11-29 by the user: "Exposing
+  to more staff is fine. I don't know why clients would need to move
+  messages anyway."; first decided as "only when the move asks
+  nothing"). Filing a forwarded mail into a visible list stays marked only.
   Moving into an internal list doesn't ask anywhere, like the switch:
   the pages stop asking (it may say what it hid). `assigned_by` of
   somebody the reader may not know is "Someone".

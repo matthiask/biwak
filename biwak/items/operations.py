@@ -1562,6 +1562,14 @@ def can_move_to_top(user):
     return not user.is_client
 
 
+def can_move_to_project(user):
+    """Whether the person moves things to another project: staff. Clients
+    don't, not even their own messages (decided 2026-11-29 by the user,
+    verification round 4: "Exposing to more staff is fine. I don't know
+    why clients would need to move messages anyway.")"""
+    return not user.is_client
+
+
 def top_refused():
     return gettext(
         "Only staff move things to the top level of a project: clients don't see it."
@@ -2046,7 +2054,10 @@ def move_to_project(item, *, project, actor):
     (``move_people()``); the item keeps its switch, its public links (and
     those of what's in it) end. Records a ``moved``
     event naming both projects, notifying nobody, and a trace in the old
-    project (an event without item, for its staff)."""
+    project (an event without item, for its staff). Staff only
+    (``can_move_to_project()``)."""
+    if not can_move_to_project(actor):
+        raise PermissionDenied
     if item.kind not in MOVABLE or item.parent_id is not None:
         raise ValueError(gettext("Only what's at the top of a project moves there."))
     source = item.project

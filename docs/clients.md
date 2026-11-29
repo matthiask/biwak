@@ -79,8 +79,8 @@ Staff never have to guess:
   changing only the to-dos and messages they created then, not lists,
   folders, docs or files.
 
-Clients can't create lists, folders, docs or files, pin messages, use
-the visibility switch, share publicly, or see internal items, history
+Clients can't create lists, folders, docs or files, pin messages, move
+anything to another project, use the visibility switch, share publicly, or see internal items, history
 and older versions. They sign in with a mail code or a passkey, or through their
 organization's Google or Microsoft account where it's set up, and may
 add an authenticator app as a second step ([Signing in](sign-in.md)).

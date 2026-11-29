@@ -3,6 +3,7 @@
 
 import datetime as dt
 
+from django.core.exceptions import PermissionDenied
 from django.core.files.base import ContentFile
 from django.test import TestCase
 from django.utils import timezone
@@ -234,58 +235,43 @@ class MoveListTest(Fixture, TestCase):
         self.assertEqual(internal.project, self.website)
 
     def test_who_may(self):
-        # Clients move only what they created, and lists not at all
+        # Clients don't move anything to another project
         self.client.force_login(self.cleo)
         self.assertEqual(self.client.get(self.url()).status_code, 403)
         own = ops.create_list(
             project=self.pitch, title="Wishes", creator=self.cleo, visible=True
         )
-        response = self.client.get(self.url(own), headers=MODAL)
-        self.assertNotContains(response, f'<option value="{self.website.pk}"')
+        self.assertEqual(self.client.get(self.url(own)).status_code, 403)
         self.client.force_login(self.ada)
         self.assertEqual(self.client.get(self.url(self.tent)).status_code, 404)
         response = self.client.post(self.url(), {"project": self.secret.pk})
         self.assertContains(response, "Select a valid choice")
 
-    def test_a_clients_message(self):
-        """Clients create messages, so they move theirs into their
-        projects"""
+    def test_clients_dont_move_to_other_projects(self):
+        """Not even their own messages: moving to another project is staff
+        only (decided 2026-11-29 by the user, verification round 4)"""
         Membership.objects.create(project=self.website, user=self.cleo)
         message = ops.create_message(
             project=self.pitch, title="Hello", creator=self.cleo, visible=True
         )
         self.client.force_login(self.cleo)
         page = self.client.get(message.get_absolute_url())
-        self.assertContains(page, f'href="{self.url(message)}')
+        self.assertNotContains(page, self.url(message))
+        self.assertEqual(self.client.get(self.url(message)).status_code, 403)
         response = self.client.post(
-            self.url(message), {"project": self.website.pk}, headers=MODAL
-        )
-        # Dan doesn't see it yet: asked first
-        self.assertContains(response, "visible to 1 client.")
-        self.client.post(
             self.url(message),
             {"project": self.website.pk, "confirmed": self.website.pk},
         )
+        self.assertEqual(response.status_code, 403)
         message.refresh_from_db()
-        self.assertEqual(message.project, self.website)
-
-    def test_clients_dont_learn_about_others(self):
-        """The names of people a client may not know aren't shown"""
-        shop = project("Shop", members=[self.cleo, self.dan], all_access=False)
-        eve = person("Eve")
-        message = ops.create_message(
-            project=self.pitch, title="Hello", creator=self.cleo, visible=True
+        self.assertEqual(message.project, self.pitch)
+        with self.assertRaises(PermissionDenied):
+            ops.move_to_project(message, project=self.website, actor=self.cleo)
+        # Staff move it
+        self.client.force_login(self.ada)
+        self.assertContains(
+            self.client.get(message.get_absolute_url()), self.url(message)
         )
-        from biwak.activity.operations import subscribe
-
-        subscribe(eve, message)
-        subscribe(self.bob, message)
-        self.client.force_login(self.cleo)
-        response = self.client.post(
-            self.url(message), {"project": shop.pk}, headers=MODAL
-        )
-        self.assertContains(response, "Bob Example and 1 other person won")
-        self.assertNotContains(response, "Eve")
 
     def test_the_menu(self):
         page = self.client.get(self.list.get_absolute_url())

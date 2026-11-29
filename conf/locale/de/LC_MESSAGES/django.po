@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Biwak\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-29 01:44+0100\n"
+"POT-Creation-Date: 2026-11-29 01:46+0100\n"
 "PO-Revision-Date: 2026-11-22 14:00+0100\n"
 "Last-Translator: Biwak\n"
 "Language-Team: German\n"
@@ -2497,6 +2497,10 @@ msgstr "Sende „show_to_clients“: true, um sie trotzdem zu verschieben."
 #: biwak/files/api.py biwak/items/api.py
 msgid "You can only trash what you created."
 msgstr "Du kannst nur in den Papierkorb legen, was du erstellt hast."
+
+#: biwak/files/api.py
+msgid "Only staff move things to another project."
+msgstr "Nur Mitarbeitende verschieben etwas in ein anderes Projekt."
 
 #: biwak/files/api.py
 msgid "Items move to the top of another project."

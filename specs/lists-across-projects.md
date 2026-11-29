@@ -103,9 +103,9 @@ Templates copy lists the same way (`templates.md`).
   to-dos and 34 comments visible to 3 clients.", counting the target's
   clients who aren't the source's) and `confirmed` set to the target;
   submitting it again with the same target does it; changing the target
-  asks again; with nothing to say it acts at once. A client moving their
-  message sees the names of people they may know only ("Bob Example
-  and 1 other person won't see it…"). The palette offers "Copy…" on
+  asks again; with nothing to say it acts at once. The dialog names
+  only people the reader may know ("Bob Example and 1 other person
+  won't see it…"). The palette offers "Copy…" on
   lists (staff).
 - **The `moved` event** is one event in the target project, its data
   `from_project`, `to_project` and their IDs; shown "moved Launch from
@@ -128,8 +128,13 @@ Templates copy lists the same way (`templates.md`).
 - **Who** (decided 2026-11-22): "Copy…" is staff only (like creating
   lists), into every open project the person can open, the same one
   preselected; copying an archived list or one of an archived project
-  is possible. Clients move messages they created into projects they're
-  members of. Items inside a folder get no other projects as targets,
+  is possible. Moving to another project is staff only
+  (`ops.can_move_to_project()`: not offered to clients, 403 on the page
+  and in the API, refused by `move_to_project()`), clients' own messages
+  too (decided 2026-11-29 by the user, verification round 4: "Exposing
+  to more staff is fine. I don't know why clients would need to move
+  messages anyway."; before, clients moved messages they created into
+  projects they're members of). Items inside a folder get no other projects as targets,
   and the selection's "Move to…" stays within the project. A moved item
   goes to the end of its kind at the target's top level.
 - **Wording** (decided 2026-11-22): "Folder or project", "This

@@ -116,19 +116,22 @@ class APITest(Fixture, TestCase):
         self.assertEqual(
             self.move(self.ada, project_id=self.secret.pk).status_code, 404
         )
-        # Clients: only what they created, where they create such things
+        # Clients don't move to another project, not even their messages
+        # (decided 2026-11-29 by the user, verification round 4)
         self.assertEqual(self.move(self.cleo, confirm=True).status_code, 403)
         message = ops.create_message(
             project=self.pitch, title="Hi", creator=self.cleo, visible=True
         )
-        # Cleo isn't in Website
-        self.assertEqual(self.move(self.cleo, message).status_code, 404)
         Membership.objects.create(project=self.website, user=self.cleo)
         own = ops.create_list(
             project=self.pitch, title="Wishes", creator=self.cleo, visible=True
         )
         self.assertEqual(self.move(self.cleo, own, confirm=True).status_code, 403)
-        self.assertEqual(self.move(self.cleo, message, confirm=True).status_code, 200)
+        response = self.move(self.cleo, message, confirm=True)
+        self.assertEqual(response.status_code, 403)
+        self.assertIn("Only staff", response.json()["detail"])
+        message.refresh_from_db()
+        self.assertEqual(message.project, self.pitch)
         self.website.archived_at = dt.datetime(2026, 1, 1, tzinfo=dt.UTC)
         self.website.save()
         self.assertEqual(self.move(self.ada, confirm=True).status_code, 400)
