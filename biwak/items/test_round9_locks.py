@@ -114,3 +114,39 @@ class PublicLinkWhileListArchivedTest(TransactionTestCase):
         self.assertEqual({k: repr(e)[:200] for k, e in race.errors.items()}, {})
         self.assertEqual(fresh(todolist).status, "archived")
         self.assertFalse(PublicLink.objects.filter(item=todo).exists())
+
+
+class OrganizationChangeLockOrderTest(TransactionTestCase):
+    """``set_organization()`` saved Bob's typing (his doc's project's row),
+    then unassigned him in another project (that project's row after it):
+    a list moving between the two projects locks them the other way
+    round"""
+
+    def test_moving_bob_while_a_list_moves(self):
+        from biwak.collab import live, ytext
+        from biwak.items.test_lock_order import Race
+        from biwak.organizations import operations as org_ops
+        from biwak.projects.models import Membership
+        from biwak.test_utils import organization
+
+        admin = person("Ada", is_admin=True)
+        bob = person("Bob")
+        q = project("Q", members=[admin, bob])
+        p = project("P", members=[admin, bob])
+        chores = ops.create_list(project=q, title="Chores", creator=admin)
+        todo = ops.create_todo(
+            todolist=chores, title="Water", creator=admin, assignees=[bob]
+        )
+        Membership.objects.filter(project=q, user=bob).delete()
+        moving = ops.create_list(project=q, title="Moving", creator=admin)
+        doc = ops.create_doc(project=p, title="Doc", content="Text", creator=admin)
+        live.prepare(doc.pk)
+        live.append(doc.pk, ytext.edit(live.load(doc.pk), "# Doc\n\nText B"), bob)
+        agency = organization("Agency", kind="external")
+        race = Race(
+            lambda: org_ops.set_organization(bob, agency, actor=admin),
+            lambda: ops.move_to_project(fresh(moving), project=p, actor=admin),
+            pause="biwak.items.operations.unassign_unseen",
+        )
+        self.assertEqual({k: repr(e)[:200] for k, e in race.errors.items()}, {})
+        self.assertFalse(fresh(todo).todo.assignees.exists())

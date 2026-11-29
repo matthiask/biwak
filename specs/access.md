@@ -371,7 +371,14 @@ on the hot path.
   taking access away (`files.operations.save_typing()`) locks all the
   docs' rows, their items, then their projects before saving any
   (verification round 8, 2026-11-29: saved in turn, it deadlocked with
-  a doc moving between two of the projects). Trashing locks the
+  a doc moving between two of the projects). Before people's access
+  changes in every project (another organization, merging
+  organizations, marking the own one, deactivating, made a client), it
+  also locks the lists of their open to-dos, then the projects of
+  those and of their memberships with the docs' ones, in pk order:
+  what follows unassigns them there (verification round 9, 2026-11-29:
+  the next project's row was locked after the doc's, and a list moving
+  between the two deadlocked with it). Trashing locks the
   parent's row, then the item, and reads it again: in the trash
   already, nothing happens (two trashings at once recorded two
   events). Marking a to-do obsolete and "Keep open" lock its list,

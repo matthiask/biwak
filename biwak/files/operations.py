@@ -40,7 +40,7 @@ from biwak.items.models import (
     Status,
     Upload,
 )
-from biwak.projects.models import FilesOrdering, MessagesOrder, Project
+from biwak.projects.models import FilesOrdering, Membership, MessagesOrder, Project
 from biwak.richtext import checklists
 
 
@@ -535,27 +535,54 @@ def save_typing(*, item=None, project=None, user=None, people=None):
     if people is not None:
         docs = docs.filter(live_updates__user__in=people)
     pks = list(docs.distinct().order_by("pk").values_list("pk", flat=True))
+    # People's access changing in every project (``people`` alone): what
+    # follows unassigns them and takes them out of projects
+    # (``organizations.operations.access_changed()``), recording in those
+    # projects, so the lists of their open to-dos and the projects of
+    # those and of their memberships are locked here too (verification
+    # round 9, 2026-11-29: the next project's row was locked after the
+    # docs' one, and a list moving between the two deadlocked with it)
+    across = people is not None and item is None and project is None
+    if not pks and not across:
+        return
     # In the one order before saving any (``ops.lock_projects()``): the
-    # docs' rows, their items, then their projects' rows, which each
+    # docs' rows, the lists, the items, then the projects' rows, which each
     # save's event updates (verification round 8, 2026-11-29: saved in
     # turn, a project's row was held before the next doc's rows, and a
     # doc moving between the two projects deadlocked with it)
-    if pks:
-        list(
-            Doc.objects
-            .select_for_update(of=("self",))
-            .filter(pk__in=pks)
-            .order_by("pk")
-            .values_list("pk", flat=True)
+    list(
+        Doc.objects
+        .select_for_update(of=("self",))
+        .filter(pk__in=pks)
+        .order_by("pk")
+        .values_list("pk", flat=True)
+    )
+    projects = []
+    if across:
+        todos = list(
+            Item.objects.filter(
+                kind=Kind.TODO,
+                todo__assignees__in=people,
+                todo__completed_at__isnull=True,
+            ).distinct()
         )
-        projects = list(
-            Item.objects
-            .select_for_update()
-            .filter(pk__in=pks)
-            .order_by("pk")
-            .values_list("project_id", flat=True)
-        )
-        ops.lock_projects(*projects)
+        ops.lock_todo_lists(todos)
+        projects = [
+            *Item.objects.filter(pk__in=[todo.pk for todo in todos]).values_list(
+                "project_id", flat=True
+            ),
+            *Membership.objects.filter(user__in=people).values_list(
+                "project_id", flat=True
+            ),
+        ]
+    projects += (
+        Item.objects
+        .select_for_update()
+        .filter(pk__in=pks)
+        .order_by("pk")
+        .values_list("project_id", flat=True)
+    )
+    ops.lock_projects(*projects)
     with not_importing():
         for pk in pks:
             save_live(pk)
