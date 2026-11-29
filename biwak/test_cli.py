@@ -1119,16 +1119,16 @@ class CLIListsAndVisibilityTest(CLITest):
             doc, actor=self.ada, content="# Minutes\n\nTwo", new_version=True
         )
         old, current = doc.doc.versions.last(), doc.doc.versions.first()
-        output = self.biwak("versions", "--doc", doc.pk).output
+        output = self.biwak("docs", "versions", doc.pk).output
         lines = output.splitlines()
         self.assertTrue(lines[1].startswith(f"{current.pk}  Minutes"), output)
         self.assertIn("current", lines[1])
         self.assertTrue(lines[2].startswith(f"{old.pk}  Minutes"), output)
         self.assertIn("Ada", lines[2])
         self.assertNotIn("current", lines[2])
-        data = json.loads(self.biwak("versions", "--doc", doc.pk, "--json").stdout)
+        data = json.loads(self.biwak("docs", "versions", doc.pk, "--json").stdout)
         self.assertEqual([d["id"] for d in data], [current.pk, old.pk])
-        result = self.biwak("versions", "restore", doc.pk, old.pk)
+        result = self.biwak("docs", "restore-version", doc.pk, old.pk)
         self.assertEqual(result.exit_code, 0, result.output)
         self.assertEqual(
             result.output, f"Restored version #{old.pk} of #{doc.pk} Minutes.\n"
@@ -1137,13 +1137,13 @@ class CLIListsAndVisibilityTest(CLITest):
         self.assertEqual(doc.doc.content, "# Minutes\n\nOne")
         # The current one is refused (the API's 400)
         newest = doc.doc.versions.first().pk
-        result = self.biwak("versions", "restore", doc.pk, newest, "--json")
+        result = self.biwak("docs", "restore-version", doc.pk, newest, "--json")
         self.assertEqual(result.exit_code, 1)
         self.assertIn("400: That's the doc's current version.", result.output)
-        result = self.biwak("versions")
+        result = self.biwak("docs", "versions")
         self.assertEqual(result.exit_code, 2)
-        self.assertIn("Missing option '--doc'", result.output)
-        result = self.biwak("versions", "--doc", self.list.pk)
+        self.assertIn("Missing argument 'DOC'", result.output)
+        result = self.biwak("docs", "versions", self.list.pk)
         self.assertEqual(result.exit_code, 1)
 
 

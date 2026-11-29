@@ -133,9 +133,6 @@ decided 2026-11-22 (`cli-style.md`):
   `biwak checkins`, `biwak links`, `biwak members`, `biwak projects`,
   `biwak people`, `biwak teams`, `biwak bookmarks`, `biwak invitations`,
   `biwak checklists` (an item's boxes, `editor.md`),
-  `biwak versions` (a doc's, `--doc DOC`; `versions restore DOC VERSION`,
-  staff; decided 2026-11-29 by the user, verification round 6: the API
-  had them, the CLI didn't; CLI 0.89.0),
   `biwak public-links`, `biwak forwarded`, `biwak orgs`, `biwak devices`
   (push notifications', `web-push.md`).
 - **The group alone lists** (`invoke_without_command`, as `gov
@@ -148,7 +145,7 @@ decided 2026-11-22 (`cli-style.md`):
   `create` (not `add`, `new` or `post`), `update` (not `edit`), `delete`,
   and the group's own (`todos complete|reopen|assign|comment|move`,
   `lists copy|archive|unarchive|add-from-text`, `messages pin`, `files
-  upload|replace|download|move|trash`, `folders move|order`, `docs read-only|tell`,
+  upload|replace|download|move|trash`, `folders move|order`, `docs read-only|tell|versions|restore-version` (a doc's versions, staff, CLI 0.90.0 (0.89.0's `biwak versions`); nested in `docs`, decided 2026-11-29 by the user),
   `checkins answer|due|pause|resume|mail`, `members add|invite|remove`,
   `projects join|archive|unarchive`, `orgs merge|move`, `people
   activate|deactivate|reset-sign-in|rename`, `invitations resend|withdraw`,
