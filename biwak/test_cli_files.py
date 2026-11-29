@@ -426,6 +426,20 @@ class FilesCLITest(test_cli.CLITest):
         self.assertIn("No changes", result.output)
         self.assertEqual(doc.doc.versions.count(), 1)
 
+    def test_a_version_now_without_editing(self):
+        """`--new-version` and quitting the editor without changes keeps
+        the newest version, as the page's "Save as a version" does
+        (decided 2026-11-29 by the user, verification round 5)"""
+        doc = ops.create_doc(
+            project=self.project, title="Minutes", content="One", creator=self.ada
+        )
+        with patch.object(click, "edit", return_value="# Minutes\n\nOne"):
+            result = self.biwak("docs", "update", doc.pk, "--new-version")
+        self.assertEqual(result.exit_code, 0, result.output)
+        self.assertNotIn("No changes", result.output)
+        self.assertIn(f"Kept the newest version of #{doc.pk}.", result.output)
+        self.assertTrue(doc.doc.versions.get().kept)
+
     def test_read_only_docs(self):
         doc = ops.create_doc(
             project=self.project, title="Minutes", content="One", creator=self.ada

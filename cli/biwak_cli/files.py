@@ -536,18 +536,22 @@ def doc_edit(doc_id, new_version, as_json):
     if doc["visible_to_clients"]:
         click.secho("Clients can see this doc.", fg="yellow", err=True)
     text = click.edit(doc["content"], extension=".md")
-    if text is None or text == doc["content"]:
+    unchanged = text is None or text == doc["content"]
+    if unchanged and not new_version:
         click.echo("No changes.")
         return None
-    changes = {
-        "content": text,
-        "new_version": new_version,
-        "base_version": doc["version_id"],
-    }
+    changes = {"new_version": new_version, "base_version": doc["version_id"]}
+    if not unchanged:
+        changes["content"] = text
+    # Without changes, --new-version keeps the newest version, as the
+    # page's "Save as a version" does (verification round 5)
     data = request("PATCH", f"docs/{doc_id}/", json=changes)
     if as_json:
         return echo_json(data)
-    click.echo(f"Saved #{doc_id}.")
+    if unchanged:
+        click.echo(f"Kept the newest version of #{doc_id}.")
+    else:
+        click.echo(f"Saved #{doc_id}.")
     return None
 
 
