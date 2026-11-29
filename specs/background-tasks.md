@@ -2,10 +2,11 @@
 
 Slow work out of the request: previews first, then what today waits for
 the next cron run or a night. Django's task framework (`django.tasks`,
-Django 6.1) with [Threadmill](https://github.com/codingjoe/threadmill)
-as its backend (decided 2026-11-29 by the user: "we are using async and
-should move to tasks anyway"; Threadmill chosen by the user, BSD-2,
-by the author of other packages we trust).
+Django 6.1) with a durable backend: [Threadmill](https://github.com/codingjoe/threadmill)
+(Redis) or a database queue, [django-tasks-db](https://github.com/RealOrangeOne/django-tasks-db)
+(PostgreSQL), see "The backend" (decided 2026-11-29 by the user: "we
+are using async and should move to tasks anyway"; Threadmill suggested
+by the user, a database queue as the alternative).
 
 **Status:** spec written (2026-11-29), not built; the questions below
 come first.
@@ -30,19 +31,18 @@ come first.
   retries (`retry=`, `ExponentialBackoff`), leases (a task whose worker
   died is run again after `lease_ttl`), Sentry metrics, KEDA queue
   stats.
-- **Redis of its own:** Threadmill needs Redis 7 or newer, persistent and
-  **without eviction** ("never lose data"). The shared Redis of
-  `CACHE_URL` is a cache that may evict, so tasks get their own:
-  `TASKS_REDIS_URL` (a separate Redis, or at least a separate database
-  on a Redis configured without eviction and with persistence). Not set:
-  tasks run immediately in the request (Django's `ImmediateBackend`), so
-  development and small installations work without it, as today.
+- **No backend configured:** tasks run immediately in the request
+  (Django's `ImmediateBackend`), so development and small installations
+  work as today.
 - **Tests** use the immediate backend (the task runs where it's
   enqueued) or Django's dummy backend where a test checks what was
   enqueued; no Redis in CI.
-- **Enqueued after the commit** (`transaction.on_commit`), like the
-  outbox's mails (`mail-sending.md`): a task never sees a row its
-  request rolled back, and never runs before the row exists.
+- **Enqueued with the change:** a task never sees a row its request
+  rolled back and never runs before the row exists: with the database
+  queue the task's row is written in the request's transaction (it
+  commits or rolls back with the change, nothing lost in between); with
+  Redis it's enqueued after the commit (`transaction.on_commit`, like the
+  outbox's mails, `mail-sending.md`).
 - **Arguments are IDs**, never model instances; a task reads its rows
   again and does nothing when they're gone or changed (trashed, made a
   new version): a task may run twice (a lease that expired while it
@@ -58,6 +58,28 @@ come first.
   ones (the argocd repository); `--max-tasks` to recycle; graceful
   shutdown on `SIGTERM` (Kubernetes' default). Optionally KEDA scaling on
   `/threadmill/queue-stats/` (staff-only or internal; see questions).
+
+## The backend
+
+Both are durable and keep `django.tasks`' interface, so the choice can
+change later without touching the tasks.
+
+| | Database queue (django-tasks-db) | Threadmill (Redis) |
+|---|---|---|
+| Runs on | PostgreSQL we already have (through PgBouncer: the worker claims rows in a transaction) | Redis 7+, persistent, **without eviction**: not the shared cache of `CACHE_URL` (may evict); its own Redis or database, `TASKS_REDIS_URL` |
+| Enqueuing | in the change's transaction (atomic) | after the commit |
+| Worker | `manage.py db_worker` (polls the table) | `manage.py threadmill worker` (processes and threads, `--max-tasks`, graceful shutdown) |
+| Retries | the framework's attempts; a retry with a delay is the task enqueuing itself again (`run_after`), to check when building | `retry=` callbacks, `ExponentialBackoff` |
+| A worker dying mid-task | to check when building (how the worker reclaims a claimed task) | the lease expires, the task runs again |
+| Old results | `prune_db_task_results` (in `fairy_tasks`) | `result_ttl` |
+| Throughput | ~1,800 tasks/s per worker (Threadmill's benchmark): far above ours | ~20,000 tasks/s |
+| Extras | admin for tasks | Sentry metrics, a TUI inspector, KEDA queue stats |
+| Audit | the tasks table left out of the audit log | nothing in PostgreSQL |
+
+Recommendation: the **database queue** to start (no new service, atomic
+enqueuing, our volume is small); Threadmill when retries with backoff,
+leases or scaling matter more than one service less. Decided by the
+user: see the questions.
 
 ## First: previews
 
@@ -94,22 +116,21 @@ come first.
 
 ## Questions (for the user)
 
-1. **Redis:** a separate Redis for tasks (persistent, no eviction), or a
-   second database on the existing one reconfigured without eviction?
-   (Threadmill keeps everything for one backend under one hash tag, so
-   one Redis is enough.)
+1. **The backend:** the database queue (django-tasks-db) to start, or
+   Threadmill with a Redis of its own (persistent, no eviction; a
+   separate Redis or a second database on one reconfigured)?
 2. **A task's time limit for PDFs:** 60 seconds like the night now, or
    another?
 3. **Waiting previews on the page:** the icon until a reload, or the
    page asking again (htmx polling for a few seconds), or a live update
    through the existing websocket (`biwak/live/`)?
-4. **The queue stats endpoint** (`threadmill.urls`, for KEDA): mounted at
-   all, and only reachable inside the cluster (not through the ingress)?
+4. **With Threadmill, the queue stats endpoint** (`threadmill.urls`, for
+   KEDA): mounted at all, and only reachable inside the cluster (not
+   through the ingress)?
 5. **Order of the later candidates:** mails and pushes next, or the
    import first?
-6. **Development:** `fl dev` starting a worker (with a local Redis), or
-   tasks running immediately unless `TASKS_REDIS_URL` is set (proposed
-   above)?
+6. **Development:** `fl dev` starting a worker, or tasks running
+   immediately unless a backend is configured (proposed above)?
 
 ## Done when
 
