@@ -737,6 +737,48 @@ class TellHiddenMeanwhileTest(TellFixture, TestCase):
         self.assertEqual(self.told(), {self.bob.pk})
 
 
+class TellCreatorGoneTest(TellFixture, TestCase):
+    """specs/files.md: "The creator stays the actor also when they were
+    deactivated or removed from the project meanwhile (decided
+    2026-11-28)"; ``tell_unanswered()`` told nobody then and the question
+    was gone (found 2026-11-29, verification round 9)"""
+
+    def setUp(self):
+        super().setUp()
+        self.write()
+        operations.save_live(self.doc.pk)
+
+    def check_told(self):
+        with self.captureOnCommitCallbacks(execute=True):
+            count = operations.tell_unanswered(
+                now=timezone.now() + dt.timedelta(minutes=61)
+            )
+        self.assertEqual(count, 1)
+        event = Event.objects.get(item=self.doc, action=Action.SHARED)
+        self.assertEqual(event.actor, self.ada)
+        self.assertEqual(
+            [n.user for n in Notification.objects.filter(event=event)], [self.bob]
+        )
+
+    def test_the_creator_deactivated(self):
+        self.ada.is_active = False
+        self.ada.save()
+        self.check_told()
+
+    def test_the_creator_removed_from_a_limited_project(self):
+        self.project.is_all_access = False
+        self.project.save()
+        self.project.memberships.filter(user=self.ada).delete()
+        self.check_told()
+
+    def test_who_cant_see_it_tells_nobody_themselves(self):
+        self.project.is_all_access = False
+        self.project.save()
+        self.project.memberships.filter(user=self.ada).delete()
+        self.assertEqual(operations.tell(self.doc, actor=self.ada), [self.bob])
+        self.assertFalse(Event.objects.filter(action=Action.SHARED).exists())
+
+
 class TellAPITest(TellFixture, TestCase):
     """ "Tell people about it?" through the API (decided 2026-11-28 by the
     user, verification round 2)"""

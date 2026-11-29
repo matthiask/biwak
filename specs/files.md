@@ -480,7 +480,10 @@ the content in a card (`card`, `card-body`, like the to-do's page, its
   (`shared`, the creator as the actor), and then isn't asked any more.
   The creator stays the actor also when they were deactivated or
   removed from the project meanwhile (decided 2026-11-28: name the
-  author; someone removed on purpose makes clear the doc may go too).
+  author; someone removed on purpose makes clear the doc may go too):
+  `tell(…, unattended=True)` doesn't refuse them (found 2026-11-29,
+  verification round 9: it told nobody and the question was gone);
+  answering on the page still needs to see the doc.
   `send_mails` runs `tell_unanswered()` every minute (`fairy_tasks` is
   daily, too slow); each doc locked with `skip_locked` and checked
   again, so two runs or the creator's answer can't tell twice; typing
