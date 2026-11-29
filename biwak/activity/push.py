@@ -17,6 +17,7 @@ from typing import NamedTuple
 from django.conf import settings
 from django.db import transaction
 from django.db.models import Exists, F, Func, JSONField, OuterRef, Q
+from django.db.models.functions import Coalesce
 from django.templatetags.static import static
 from django.urls import reverse
 from django.utils import timezone, translation
@@ -154,14 +155,14 @@ def _push(user, pks, kind, now, key):
     so no other run takes them), pushes them as one to the person's
     devices outside it, so nothing waits for the push services, and gives
     them back for the next run when no device took it and none is gone,
-    until ``TTL`` has passed. ``key``: the parsed private key, None when
-    it didn't parse (failing like every device)."""
+    until it was tried for ``TTL``. ``key``: the parsed private key, None
+    when it didn't parse (failing like every device)."""
     claimed = _claim(pks, now)
     if not claimed:
         return 0
-    if _due_since(user, claimed) <= now - TTL:
-        # Failing for 12 hours (or held so long by an outage): stale, the
-        # push service would drop it too; stays marked pushed
+    if _tried_for(user, _first_try(claimed, now), now) >= TTL:
+        # Failing for 12 hours: stale, the push service would drop it
+        # too; stays marked pushed
         return 0
     deliverable = mails._deliverable(claimed, user)
     payload = None
@@ -177,37 +178,41 @@ def _push(user, pks, kind, now, key):
         # read meanwhile, which pending() leaves out anyway)
         Notification.objects.filter(
             pk__in=[n.pk for n in claimed], pushed_at=now
-        ).update(pushed_at=None)
+        ).update(pushed_at=None, push_tried_at=Coalesce("push_tried_at", now))
         return 0
     return int(bool(pushed))
 
 
-def _due_since(user, notifications):
-    """When the push became due, which ``TTL`` counts from: when its mail
-    would go (``mails.due()``), or for one held by quiet hours then, the
-    first start of the working time after it (found 2026-11-28,
-    verification round 3: each working day's start made it try again
-    every day)"""
-    newest = max(n.created_at for n in notifications)
-    oldest = min(n.waiting_since for n in notifications)
-    due = min(newest + mails.MERGE_AFTER, oldest + mails.WAIT_AT_MOST)
-    return working_start(user, due) if user.quiet_hours else due
+def _first_try(notifications, now):
+    """When the push was first tried, which ``TTL`` counts from (decided
+    2026-11-29 by the user, verification round 4: counted from when it
+    became due by the current settings, turning quiet hours off or adding
+    working days dropped a held push untried): ``now`` when one of them
+    wasn't tried yet (a new mention gets its own 12 hours)"""
+    return max(n.push_tried_at or now for n in notifications)
 
 
-def working_start(user, moment):
-    """``moment`` when it's in the person's working time, else the first
-    start of it after (``moment`` without working days)"""
-    from biwak.accounts.quiet import in_working_time
-
-    local = timezone.localtime(moment)
-    if in_working_time(user, local):
-        return moment
-    for days in range(8):
-        day = local.date() + dt.timedelta(days=days)
-        start = timezone.make_aware(dt.datetime.combine(day, user.working_from))
-        if start >= moment and day.weekday() in (user.working_days or ()):
-            return start
-    return moment
+def _tried_for(user, since, now):
+    """How long the push has been tried: the time since ``since``, with
+    quiet hours only the person's working time in it (decided 2026-11-29
+    building round 4's decisions: one failure just before the working
+    time's end was dropped at the next start)"""
+    if not user.quiet_hours or since >= now:
+        return now - since
+    first = timezone.localdate(since)
+    last = timezone.localdate(now)
+    if (last - first).days > 31:
+        # A month of working time is past any TTL
+        return now - since
+    tried = dt.timedelta()
+    day = first
+    while day <= last:
+        if day.weekday() in (user.working_days or ()):
+            start = timezone.make_aware(dt.datetime.combine(day, user.working_from))
+            end = timezone.make_aware(dt.datetime.combine(day, user.working_until))
+            tried += max(dt.timedelta(), min(end, now) - max(start, since))
+        day += dt.timedelta(days=1)
+    return tried
 
 
 @transaction.atomic
