@@ -173,7 +173,14 @@ In this order, each step with its tests:
   it, so turning pushes on doesn't bring old mentions: before it
   started waiting (`waiting_since`; verification, 2026-11-29: compared
   with `created_at`, which a merged edit moves, a mention from before
-  turning pushes on was pushed with the edit merged into it).
+  turning pushes on was pushed with the edit merged into it). A merged
+  edit telling a notification again pushes only a mention new since its
+  last push or since it was read in the lantern, and made after the
+  person's first device subscribed (`notify._seen_pushes()` sets
+  `pushed_at` otherwise; verification round 6, 2026-11-29: reading, or
+  being marked sent without a mail and revived, moves `waiting_since`
+  and reset `pushed_at`, so a plain edit pushed the old mention again,
+  also one from before subscribing, and a revived one twice).
 - **Failures:** a 404 or 410 deletes that device; when every device
   failed otherwise (logged), the notifications stay unpushed for the
   next run, until it was tried for the `TTL` (12 hours) (confirmed

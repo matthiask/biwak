@@ -82,7 +82,10 @@ def pending():
     before the notification (subscribing doesn't push what was before):
     before it started waiting, which a merged edit doesn't move (found
     2026-11-29, verification: ``created_at`` does, a mention from before
-    subscribing was pushed)"""
+    subscribing was pushed). A merged edit telling a notification again
+    (read, or marked sent without a mail, which moves ``waiting_since``)
+    pushes it only for a mention new since its last push or reading and
+    since subscribing (``notify._seen_pushes()``, verification round 6)"""
     return Notification.objects.filter(
         _wanted(),
         Exists(
