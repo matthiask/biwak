@@ -5682,6 +5682,19 @@ class ScheduleMovedOnTest(ImportCase):
             biwaks.pk,
         )
 
+    def test_completed_in_both_matched_once_in_a_dry_run(self):
+        """Two of Basecamp's for one of Biwak's: the dry run matches it
+        once, as the run does (verification round 7's risk: it matched
+        both)"""
+        self.completed_in_both()
+        todos = self.client_.data["/todolists/301/todos.json"]
+        todos.insert(1, todos[0] | {"id": 3098})
+        dry = self.run_import(dry_run=True)
+        real = self.run_import()
+        self.assertEqual(real.matched, ['list "Kitchen plan": Buy giraffe food'])
+        self.assertEqual(dry.matched, real.matched)
+        self.assertEqual(dry.counts["to-dos"], real.counts["to-dos"])
+
     def test_completed_in_both_biwaks_subscribers_stay(self):
         """The matched to-do is Biwak's: Basecamp's subscribers are only
         added, who unsubscribed in Biwak isn't subscribed again (found

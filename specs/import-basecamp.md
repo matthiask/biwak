@@ -789,7 +789,9 @@ item moved alone to another project got its row in the old one). **Links to
   its own times (`_stamp()` leaves it). Not in a
   list the run creates. The report names each match ("Matched to
   Biwak's next to-do: list "Kitchen plan": Water the plants", a dry run
-  "To match …") and counts it as an update, the dry run too (decided
+  "To match …"; a Biwak to-do once, also in a dry run, which maps
+  nothing: found 2026-11-29 among verification round 7's risks) and
+  counts it as an update, the dry run too (decided
   2026-11-29 by the user: easier to check). The report lists them ("Schedules added to to-dos imported
   before", a dry run "to add").
 - **Archived** (decided 2026-11-21, `archiving.md`): archived to-dos

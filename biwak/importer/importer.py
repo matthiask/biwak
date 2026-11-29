@@ -3038,6 +3038,9 @@ class Importer(Resolver):
             )
             .exclude(todo__recurrence="")
             .exclude(pk__in=imported)
+            # Nor one a dry run matched already, which maps nothing (a risk
+            # of verification round 7: matched twice)
+            .exclude(pk__in=[item.pk for item in self._dry_matches.values()])
             .select_related("todo")
             .order_by("pk")
         )
