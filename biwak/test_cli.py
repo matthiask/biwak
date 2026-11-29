@@ -741,6 +741,26 @@ class CLICommandsTest(CLITest):
             ):
                 self.assertEqual("too old" in self.biwak("me").output, refused)
 
+    def test_lists_merge(self):
+        """Says first what it does with the plan's key, then merges
+        (specs/merging-lists.md)"""
+        tasks = ops.create_list(project=self.project, title="Tasks", creator=self.ada)
+        ops.create_todo(todolist=tasks, title="Water", creator=self.ada)
+        result = self.biwak("lists", "merge", tasks.pk, "--into", self.list.pk)
+        self.assertNotEqual(result.exit_code, 0)
+        self.assertIn("Moves 1 open to-do to Launch.", result.output)
+        self.assertIn("Then Tasks goes to the trash, empty.", result.output)
+        key = ops.list_merge_plan(tasks, self.list).key()
+        self.assertIn(f"Add --confirm {key} to merge.", result.output)
+        result = self.biwak(
+            "lists", "merge", tasks.pk, "--into", self.list.pk, "--confirm", key
+        )
+        self.assertEqual(result.exit_code, 0, result.output)
+        self.assertEqual(
+            result.output, f"Merged #{tasks.pk} into #{self.list.pk} Launch.\n"
+        )
+        self.assertEqual(Item.objects.get(title="Water").parent_id, self.list.pk)
+
     def test_attach(self):
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)

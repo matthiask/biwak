@@ -180,6 +180,17 @@
   {% blocktranslate %}unpinned {{ subject }}{% endblocktranslate %}
 {% elif event.action == "edited_project" %}
   {% translate "edited the project" %}
+{% elif event.action == "merged" and event.item %}
+  {# A list merged into another, in both lists, each named only if the viewer sees it now (feed.add_merged_lists(), specs/merging-lists.md) #}
+  {% if event.source_list and event.target_list_name %}
+    {% blocktranslate with source=event.source_list|title_text target=event.target_list_name|title_text %}merged {{ source }} into {{ target }}{% endblocktranslate %}
+  {% elif event.target_list_name %}
+    {% blocktranslate with target=event.target_list_name|title_text %}merged another list into {{ target }}{% endblocktranslate %}
+  {% elif event.source_list %}
+    {% blocktranslate with source=event.source_list|title_text %}merged {{ source }} into another list{% endblocktranslate %}
+  {% else %}
+    {% translate "merged a list into another one" %}
+  {% endif %}
 {% elif event.action == "merged" %}
   {# In both projects, each named only if the viewer may open it now (feed.add_projects(), specs/merging-projects.md) #}
   {% if event.source_project and event.target_project %}

@@ -307,6 +307,9 @@ subscribed to a list with "everything" as their level for it
   as the title, each to-do linked (`lantern.moved_line()`; the subject
   "[Website] Ada moved 5 to-dos to Launch"). Dragging several between
   the columns of one list is no such batch and tells nobody new.
+  Merging a list into another tells nobody: its to-dos' `moved` events
+  are marked `merged` (`merging-lists.md`, decided on the way
+  2026-11-29, like project merges).
 - **Moving a to-do into another group of its list** (dragging between
   the board's columns, "Move to…" within the list, the same
   `move_todos()`) tells the to-do's subscribers and the list's watchers,

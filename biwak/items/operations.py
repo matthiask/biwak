@@ -14,6 +14,7 @@ import uuid
 from collections import Counter
 from contextlib import contextmanager
 from contextvars import ContextVar
+from dataclasses import dataclass
 
 from django.core.exceptions import PermissionDenied
 from django.core.files import File
@@ -26,7 +27,7 @@ from django.utils.translation import gettext, gettext_lazy as _, ngettext
 from biwak import schedules
 from biwak.accounts.models import Color, User, own_staff
 from biwak.activity import mentions
-from biwak.activity.models import Action, Event, Subscription
+from biwak.activity.models import Action, Event, LevelOverride, Subscription
 from biwak.activity.notify import notify_people, watchers, who_can_see
 from biwak.activity.operations import (
     is_importing,
@@ -3335,6 +3336,267 @@ def move_todos_to(items, *, todolist, group=None, index=None, actor, key=None):
             to_project_id=project.pk,
         )
     return None
+
+
+# Merging lists (specs/merging-lists.md) ------------------------------------
+
+
+def can_merge_lists(user):
+    """Whether the person merges lists: staff, like moving and copying
+    lists (``can_move_to_project()``); clients don't"""
+    return can_move_to_project(user)
+
+
+def list_merge_targets(user, item):
+    """The lists ``item`` can be merged into by the person: the other
+    active lists of its project they see, none for a list in the trash, in
+    an archived project or a template (specs/merging-lists.md). Lists of
+    other projects never: the list moves there first."""
+    if (
+        not can_merge_lists(user)
+        or item.kind != Kind.LIST
+        or item.status == Status.TRASHED
+        or item.project.is_quiet
+    ):
+        return Item.objects.none()
+    return (
+        Item.objects
+        .visible_to(user)
+        .filter(project=item.project_id, kind=Kind.LIST, parent=None)
+        .filter(status=Status.ACTIVE)
+        .exclude(pk=item.pk)
+        .order_by(Lower("title"), "pk")
+    )
+
+
+@dataclass
+class ListMergePlan:
+    """What merging the list ``source`` into ``target`` does
+    (``list_merge_plan()``): the to-dos counted (``open`` and
+    ``completed`` not in the trash, ``trashed``), the ``groups``,
+    ``shown`` (``visibility.shown_by_moving_into()``: what clients newly
+    see, None if nothing) with ``shown_ids`` (those to-dos), ``hidden``
+    (a list clients see into an internal one) and ``unassigned`` (the
+    clients taken off its open to-dos then)."""
+
+    source: Item
+    target: Item
+    open: int
+    completed: int
+    groups: int
+    trashed: int
+    shown: dict | None
+    shown_ids: list
+    hidden: bool
+    unassigned: list
+
+    def key(self):
+        """What the person confirmed, for comparing it under the locks
+        (like ``MergePlan.key()``)"""
+        data = [
+            self.target.pk,
+            self.open,
+            self.completed,
+            self.groups,
+            self.trashed,
+            self.source.is_client_visible,
+            self.target.is_client_visible,
+            self.shown["clients"] if self.shown else 0,
+            self.shown_ids,
+            sorted(user.pk for user in self.unassigned),
+        ]
+        return hashlib.sha256(json.dumps(data).encode()).hexdigest()[:16]
+
+
+def list_merge_plan(source, target):
+    """``ListMergePlan`` of merging the list ``source`` into ``target``"""
+    todos = Item.objects.filter(parent=source, kind=Kind.TODO)
+    present = list(todos.exclude(status=Status.TRASHED).select_related("todo"))
+    shown = visibility.shown_by_moving_into(
+        present, target.project, visible=target.is_client_visible
+    )
+    hidden = source.is_client_visible and not target.is_client_visible
+    unassigned = []
+    if hidden:
+        # The rule of ``unassign_hidden()``: clients can't open them then
+        unassigned = [
+            user
+            for user in User.objects
+            .filter(
+                assigned_todos__item__in=todos.filter(todo__completed_at__isnull=True)
+            )
+            .distinct()
+            .order_by(Lower("full_name"), "email")
+            if user.is_client
+        ]
+    completed = sum(1 for todo in present if todo.todo.completed_at is not None)
+    return ListMergePlan(
+        source=source,
+        target=target,
+        open=len(present) - completed,
+        completed=completed,
+        groups=Group.objects.filter(todolist_id=source.pk).count(),
+        trashed=todos.filter(status=Status.TRASHED).count(),
+        shown=shown,
+        shown_ids=sorted(t.pk for t in present if not t.is_client_visible)
+        if shown
+        else [],
+        hidden=hidden,
+        unassigned=unassigned,
+    )
+
+
+def list_merge_refused(source, target):
+    """Why the list ``source`` can't be merged into ``target`` as the
+    request read them, or "" """
+    if source.pk == target.pk:
+        return gettext("A list can't be merged into itself.")
+    if source.project_id != target.project_id:
+        return gettext(
+            "Only lists of the same project are merged. Move the list there first."
+        )
+    if source.project.is_template:
+        return gettext("Nothing moves into or out of a template.")
+    if not takes_todos(target):
+        return gettext("No to-dos can be added to this list.")
+    return ""
+
+
+class ListMergeChanged(ValueError):
+    """The plan under the locks isn't what the person confirmed"""
+
+    def __init__(self, source, target):
+        super().__init__(
+            gettext("%(source)s or %(target)s changed meanwhile: nothing was merged.")
+            % {"source": source.title, "target": target.title}
+        )
+
+
+@transaction.atomic
+def merge_list(source, *, into, actor, key=None):
+    """Merges the list ``source`` into the list ``into`` of the same
+    project (specs/merging-lists.md): its groups are appended to the
+    target's, in order; its to-dos (completed ones and those in the trash
+    too) go into the target, ungrouped ones after the target's, each with
+    a ``moved`` event telling nobody (``merged``); its subscribers who see
+    the target subscribe to it, with their level for it; a ``merged``
+    event in both lists, and the source goes to the trash, empty. The
+    project's lock first, with both lists as the request read them
+    (``MovedAway`` for one moved to another project meanwhile), then
+    their rows: one in the trash meanwhile is ``Gone``, a target archived
+    meanwhile refused, and so is a ``key`` (``ListMergePlan.key()``)
+    differing from the plan now (``ListMergeChanged``). Returns the
+    target."""
+    if not can_merge_lists(actor):
+        raise PermissionDenied
+    if refused := list_merge_refused(source, into):
+        raise ValueError(refused)
+    lock_projects_of(source, into)
+    locked = lock_lists(source.pk, into.pk)
+    source, target = locked[source.pk], locked[into.pk]
+    if source.status == Status.TRASHED:
+        raise Gone
+    refuse_closed(target)
+    if key is not None and list_merge_plan(source, target).key() != key:
+        raise ListMergeChanged(source, target)
+    hidden = source.is_client_visible and not target.is_client_visible
+    # The groups after the target's, in their order, the same rows
+    last = (
+        Group.objects.filter(todolist_id=target.pk).aggregate(last=Max("position"))[
+            "last"
+        ]
+        or 0
+    )
+    for offset, pk in enumerate(
+        Group.objects
+        .filter(todolist_id=source.pk)
+        .order_by("position", "pk")
+        .values_list("pk", flat=True),
+        start=1,
+    ):
+        Group.objects.filter(pk=pk).update(
+            todolist_id=target.pk, position=last + offset
+        )
+    todos = list(
+        Item.objects
+        .filter(parent=source, kind=Kind.TODO)
+        .select_related("todo", "project")
+        .order_by("position", "pk")
+    )
+    pks = [todo.pk for todo in todos]
+    # Those outside groups after the target's
+    after = (
+        Item.objects.filter(parent=target, kind=Kind.TODO, todo__group=None).aggregate(
+            last=Max("position")
+        )["last"]
+        or 0
+    )
+    for offset, todo in enumerate(
+        (todo for todo in todos if todo.todo.group_id is None), start=1
+    ):
+        todo.position = after + offset
+        Item.objects.filter(pk=todo.pk).update(position=todo.position)
+    Item.objects.filter(pk__in=pks).update(parent=target)
+    # To-dos have the visibility of their list (no switch, nothing in them)
+    Item.objects.filter(pk__in=pks).exclude(
+        is_client_visible=target.is_client_visible
+    ).update(is_client_visible=target.is_client_visible)
+    batch = uuid.uuid4().hex
+    for todo in todos:
+        todo.parent = target
+        todo.is_client_visible = target.is_client_visible
+        group = todo.todo.group_id
+        # Tells nobody (``notify.moved_in()``): the merge's event says it
+        record(
+            actor=actor,
+            action=Action.MOVED,
+            project=target.project,
+            item=todo,
+            to=target.title,
+            to_id=target.pk,
+            to_was=source.pk,
+            group_id=group,
+            group_was=group,
+            merged=True,
+            batch=batch,
+        )
+    # The target's watchers follow them, as to-dos moved in
+    subscribe_watchers(target, [t for t in todos if t.status != Status.TRASHED])
+    if hidden:
+        unassign_hidden(pks, actor=actor)
+    _merge_subscribers(source, target)
+    names = {
+        "from_list": source.title,
+        "from_list_id": source.pk,
+        "to_list": target.title,
+        "to_list_id": target.pk,
+    }
+    record(
+        actor=actor, action=Action.MERGED, project=source.project, item=source, **names
+    )
+    record(
+        actor=actor, action=Action.MERGED, project=target.project, item=target, **names
+    )
+    trash(source, actor=actor)
+    live.changed(target, action="reordered", actor=actor)
+    return target
+
+
+def _merge_subscribers(source, target):
+    """The source's subscribers who see the target subscribe to it
+    (automatically: an earlier unsubscribing stays), with their level for
+    the source where they have none for the target (specs/merging-lists.md,
+    like a project merge's members joining with their choice)"""
+    for user in User.objects.active().filter(subscriptions__item=source).order_by("pk"):
+        if Item.objects.visible_to(user).filter(pk=target.pk).exists():
+            subscribe(user, target, explicit=False)
+    for override in LevelOverride.objects.filter(item=source).select_related("user"):
+        user = override.user
+        if (
+            not LevelOverride.objects.filter(user=user, item=target).exists()
+            and Item.objects.visible_to(user).filter(pk=target.pk).exists()
+        ):
+            LevelOverride.objects.create(user=user, item=target, level=override.level)
 
 
 class FromTextRefused(ValueError):

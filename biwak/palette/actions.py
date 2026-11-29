@@ -332,6 +332,14 @@ def _on_list(user, item, context, url):
     if ops.can_create(user, Kind.LIST):
         # Staff, like the "More" menu (specs/lists-across-projects.md)
         actions.append(modal(_("Copy…"), reverse("list_copy", args=[item.pk])))
+    if ops.list_merge_targets(user, item).exists():
+        # Like the "More" menu (specs/merging-lists.md)
+        actions.append(
+            modal(
+                _("Merge into another list…"),
+                reverse("list_merge", args=[item.pk]),
+            )
+        )
     if ops.may_add_to(user, item):
         # Like the "More" menu (specs/todos-from-text.md)
         actions.append(

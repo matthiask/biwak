@@ -274,6 +274,63 @@ def list_copy(request, list_id: int, data: ListCopyIn):
     return Status(201, list_out(copy, request.user))
 
 
+class ListMergeIn(Schema):
+    into_id: int
+    # The plan's key from the 400 saying what it does (its ``send``), like
+    # merging projects (specs/merging-lists.md)
+    confirm: str = ""
+
+
+def _list_merge_key(request, item, target, confirm, *, changed=False):
+    """``Refused`` asking to send the merge plan's key as ``confirm``
+    unless it was, saying it changed when another was sent (or
+    ``changed``)"""
+    from biwak.items.list_merging import merge_text
+
+    plan = ops.list_merge_plan(item, target)
+    key = plan.key()
+    if changed or confirm != key:
+        reason = merge_text(plan, request.user)
+        if changed or confirm:
+            reason = f"{ops.ListMergeChanged(item, target)} {reason}"
+        raise Refused(
+            ask(
+                "confirm",
+                reason,
+                _("Send “confirm”: “%(key)s” to merge them.") % {"key": key},
+                value=key,
+            )
+        )
+
+
+@router.post("lists/{list_id}/merge/", response=ListOut)
+def list_merge(request, list_id: int, data: ListMergeIn):
+    """Merges the list into the list ``into_id`` of the same project
+    (specs/merging-lists.md): its groups are appended there, its to-dos
+    move there (completed ones and those in the trash too) and it goes to
+    the trash, empty. Staff. Without ``confirm`` a 400 saying what it does
+    (what moves, which clients see what, who's unassigned) and the plan's
+    key to send as ``confirm``; with another key than the plan's now, the
+    same 400 saying it changed meanwhile. Returns the list merged into."""
+    item = item_for(request, list_id, Kind.LIST)
+    if not ops.can_merge_lists(request.user):
+        raise HttpError(403, _("Only staff merge lists."))
+    target = item_for(request, data.into_id, Kind.LIST)
+    if refused := ops.list_merge_refused(item, target):
+        raise HttpError(400, refused)
+    _list_merge_key(request, item, target, data.confirm)
+    try:
+        ops.merge_list(item, into=target, actor=request.user, key=data.confirm)
+    except ops.ListMergeChanged:
+        # Changed after the question above, under the locks: asked again
+        # with the new key
+        _list_merge_key(request, item, target, data.confirm, changed=True)
+        raise
+    except ValueError as exc:
+        raise refusal(exc) from exc
+    return list_out(item_for(request, target.pk, Kind.LIST), request.user)
+
+
 class ListOrderIn(Schema):
     list_ids: list[int]
 

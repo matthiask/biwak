@@ -62,6 +62,7 @@ biwak messages create PROJECT "Kick-off" "We start Monday" --also 12
 biwak docs tell DOC --also 12 --note "Please have a look"
 biwak lists create PROJECT "Launch"
 biwak lists copy LIST --to PROJECT --shift 7
+biwak lists merge LIST --into TARGET --confirm KEY
 biwak projects --templates
 biwak projects create "Website" --template 5 --member 12
 biwak items move ITEM --to PROJECT --confirm KEY
@@ -101,7 +102,7 @@ the same notifications.
 
 Where the pages would ask first (showing something to clients, a move
 showing clients something, people added or dropped by a move to another
-project, merging projects), a command stops and says why, and which of its options goes
+project, merging projects or lists), a command stops and says why, and which of its options goes
 ahead anyway (`--show-to-clients`, `--confirm`). Merging and moving to
 another project name a key for `--confirm`: it merges or moves what the
 command said, and stops again when something changed since. What it can't take is

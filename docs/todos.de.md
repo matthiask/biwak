@@ -93,6 +93,24 @@ auf der Seite des Projekts.
   Aktivität des alten Projekts behält eine Zeile, „hat Launch nach
   Website verschoben“. Einzelne To-dos werden nur zwischen den Listen
   ihres Projekts verschoben.
+- **Mit einer anderen Liste zusammenführen:** „Mit einer anderen Liste
+  zusammenführen…“ im Menü „Mehr“ der Liste (Mitarbeitende) verschiebt
+  ihre Gruppen und To-dos, auch erledigte und die im Papierkorb, in eine
+  andere aktive Liste desselben Projekts und legt die leere Liste in den
+  Papierkorb, von wo sie wiederhergestellt werden kann. Die Gruppen
+  kommen nach denen der anderen Liste, in ihrer Reihenfolge (eine Gruppe
+  gleichen Namens bleibt daneben); To-dos ohne Gruppe kommen nach denen
+  der anderen Liste. Jedes To-do behält Kommentare, Verlauf,
+  Zugewiesene, Abonnent:innen, Daten und Wiederholung. Wer der Liste
+  gefolgt ist, folgt der anderen. Der Dialog sagt vorher, was verschoben
+  wird und was sich für Kund:innen ändert: Eine interne Liste, die mit
+  einer für Kund:innen sichtbaren zusammengeführt wird, zeigt ihnen ihre
+  To-dos; umgekehrt sehen sie sie nicht mehr und ihre Zuweisungen werden
+  entfernt. Ändert sich das, bevor du bestätigst, passiert nichts und er
+  sagt, was er jetzt tut. Die Aktivität beider Listen sagt „hat Launch
+  tasks mit Launch zusammengeführt“; niemand wird benachrichtigt. Eine
+  Liste eines anderen Projekts wird nicht angeboten: Verschiebe die
+  Liste zuerst dorthin („Verschieben nach…“).
 
 ## Mehrere auf einmal ändern
 

@@ -63,6 +63,7 @@ biwak messages create PROJECT "Kick-off" "Wir beginnen am Montag" --also 12
 biwak docs tell DOC --also 12 --note "Bitte schau es dir an"
 biwak lists create PROJECT "Launch"
 biwak lists copy LIST --to PROJECT --shift 7
+biwak lists merge LIST --into TARGET --confirm KEY
 biwak projects --templates
 biwak projects create "Website" --template 5 --member 12
 biwak items move ITEM --to PROJECT --confirm KEY
@@ -104,7 +105,7 @@ auf Englisch.
 
 Wo die Seiten zuerst fragen würden (etwas Kund:innen zeigen, ein
 Verschieben zeigt Kund:innen etwas, ein Verschieben in ein anderes
-Projekt fügt Leute hinzu oder entfernt sie, Projekte zusammenführen), hält ein Befehl an und sagt, weshalb, und mit welcher
+Projekt fügt Leute hinzu oder entfernt sie, Projekte oder Listen zusammenführen), hält ein Befehl an und sagt, weshalb, und mit welcher
 seiner Optionen es trotzdem weitergeht (`--show-to-clients`,
 `--confirm`). Beim Zusammenführen und beim Verschieben in ein anderes
 Projekt nennt er einen Schlüssel für `--confirm`: Damit führt er

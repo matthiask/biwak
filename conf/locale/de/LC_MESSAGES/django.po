@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Biwak\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-29 20:31+0100\n"
+"POT-Creation-Date: 2026-11-29 21:56+0100\n"
 "PO-Revision-Date: 2026-11-22 14:00+0100\n"
 "Last-Translator: Biwak\n"
 "Language-Team: German\n"
@@ -1078,8 +1078,9 @@ msgid "Starts today"
 msgstr "Beginnt heute"
 
 #: biwak/activity/digest.py biwak/activity/notify.py biwak/activity/timeline.py
-#: biwak/items/across.py biwak/organizations/operations.py
-#: biwak/projects/merging.py biwak/projects/template_views.py
+#: biwak/items/across.py biwak/items/list_merging.py
+#: biwak/organizations/operations.py biwak/projects/merging.py
+#: biwak/projects/template_views.py
 msgid "and"
 msgstr "und"
 
@@ -1102,8 +1103,8 @@ msgstr[1] "%(count)d Reaktionen von %(people)s."
 msgid "%(name)s (inactive)"
 msgstr "%(name)s (inaktiv)"
 
-#: biwak/activity/feed.py biwak/items/across.py biwak/items/views.py
-#: biwak/projects/template_views.py
+#: biwak/activity/feed.py biwak/items/across.py biwak/items/list_merging.py
+#: biwak/items/views.py biwak/projects/template_views.py
 #, python-format
 msgid "%(count)d to-do"
 msgid_plural "%(count)d to-dos"
@@ -2563,6 +2564,11 @@ msgid "You can only trash what you created."
 msgstr "Du kannst nur in den Papierkorb legen, was du erstellt hast."
 
 #: biwak/files/api.py
+#, python-format
+msgid "Send “confirm”: “%(key)s” to move it anyway."
+msgstr "Sende „confirm“: „%(key)s“, um es trotzdem zu verschieben."
+
+#: biwak/files/api.py
 msgid "Only staff move things to another project."
 msgstr "Nur Mitarbeitende verschieben etwas in ein anderes Projekt."
 
@@ -2577,11 +2583,6 @@ msgstr "Nur was zuoberst im Projekt liegt, kann dorthin verschoben werden."
 #: biwak/files/api.py
 msgid "Only staff create these."
 msgstr "Nur Mitarbeitende erstellen solche Einträge."
-
-#: biwak/files/api.py
-#, python-format
-msgid "Send “confirm”: “%(key)s” to move it anyway."
-msgstr "Sende „confirm“: „%(key)s“, um es trotzdem zu verschieben."
 
 #: biwak/files/api.py
 msgid "You can only change docs you created."
@@ -2773,7 +2774,8 @@ msgstr "Speichern"
 msgid "Project root"
 msgstr "Oberste Ebene des Projekts"
 
-#: biwak/files/library.py biwak/forwarding/views.py biwak/items/views.py
+#: biwak/files/library.py biwak/forwarding/views.py biwak/items/list_merging.py
+#: biwak/items/views.py
 msgid "clients can see this"
 msgstr "Kund:innen sehen dies"
 
@@ -3326,7 +3328,7 @@ msgstr[1] "%(names)s sehen die Kopie nicht: werden nicht zugewiesen."
 msgid "Makes the copy and %(todos)s visible to %(clients)s."
 msgstr "Macht die Kopie und %(todos)s für %(clients)s sichtbar."
 
-#: biwak/items/across.py biwak/items/views.py
+#: biwak/items/across.py biwak/items/list_merging.py biwak/items/views.py
 #, python-format
 msgid "%(count)d client"
 msgid_plural "%(count)d clients"
@@ -3384,6 +3386,15 @@ msgstr "Sende die Tage, um die die Fälligkeiten verschoben werden."
 #: biwak/items/api.py
 msgid "Send “confirm”: true to copy it anyway."
 msgstr "Sende „confirm“: true, um sie trotzdem zu kopieren."
+
+#: biwak/items/api.py biwak/projects/api.py
+#, python-format
+msgid "Send “confirm”: “%(key)s” to merge them."
+msgstr "Sende „confirm“: „%(key)s“, um sie zusammenzuführen."
+
+#: biwak/items/api.py
+msgid "Only staff merge lists."
+msgstr "Nur Mitarbeitende führen Listen zusammen."
 
 #: biwak/items/api.py
 msgid "Only staff can reorder lists."
@@ -3747,7 +3758,8 @@ msgid_plural "Only the list’s creator can add groups. Remove these headings or
 msgstr[0] "Nur wer die Liste erstellt hat, kann Gruppen hinzufügen. Entferne diese Überschrift oder nimm den Namen einer bestehenden Gruppe: %(headings)s"
 msgstr[1] "Nur wer die Liste erstellt hat, kann Gruppen hinzufügen. Entferne diese Überschriften oder nimm die Namen bestehender Gruppen: %(headings)s"
 
-#: biwak/items/from_text_views.py biwak/items/models.py
+#: biwak/items/from_text_views.py biwak/items/list_merging.py
+#: biwak/items/models.py
 msgid "list"
 msgstr "Liste"
 
@@ -3777,6 +3789,97 @@ msgstr "Diese Datei lässt sich nicht als Text (UTF-8) lesen."
 #: biwak/templates/items/_more_entries.html
 msgid "Add from text…"
 msgstr "Aus Text hinzufügen…"
+
+#: biwak/items/list_merging.py
+#, python-format
+msgid "%(count)d open to-do"
+msgid_plural "%(count)d open to-dos"
+msgstr[0] "%(count)d offenes To-do"
+msgstr[1] "%(count)d offene To-dos"
+
+#: biwak/items/list_merging.py
+#, python-format
+msgid "%(count)d completed to-do"
+msgid_plural "%(count)d completed to-dos"
+msgstr[0] "%(count)d erledigtes To-do"
+msgstr[1] "%(count)d erledigte To-dos"
+
+#: biwak/items/list_merging.py
+#, python-format
+msgid "%(count)d group"
+msgid_plural "%(count)d groups"
+msgstr[0] "%(count)d Gruppe"
+msgstr[1] "%(count)d Gruppen"
+
+#: biwak/items/list_merging.py
+#, python-format
+msgid "%(count)d to-do in the trash"
+msgid_plural "%(count)d to-dos in the trash"
+msgstr[0] "%(count)d To-do im Papierkorb"
+msgstr[1] "%(count)d To-dos im Papierkorb"
+
+#: biwak/items/list_merging.py biwak/projects/merging.py
+#, python-format
+msgid "Moves %(what)s to %(target)s."
+msgstr "Verschiebt %(what)s nach %(target)s."
+
+#: biwak/items/list_merging.py biwak/projects/merging.py
+#, python-format
+msgid "%(source)s is empty: nothing moves."
+msgstr "%(source)s ist leer: Es wird nichts verschoben."
+
+#: biwak/items/list_merging.py biwak/items/views.py
+#, python-format
+msgid "Makes %(todos)s and %(comments)s visible to %(clients)s."
+msgstr "Macht %(todos)s und %(comments)s für %(clients)s sichtbar."
+
+#: biwak/items/list_merging.py biwak/items/views.py
+#, python-format
+msgid "%(count)d comment"
+msgid_plural "%(count)d comments"
+msgstr[0] "%(count)d Kommentar"
+msgstr[1] "%(count)d Kommentare"
+
+#: biwak/items/list_merging.py
+#, python-format
+msgid "%(target)s is internal: clients won't see the to-dos of %(source)s anymore."
+msgstr "%(target)s ist intern: Kund:innen sehen die To-dos von %(source)s nicht mehr."
+
+#: biwak/items/list_merging.py
+#, python-format
+msgid "%(names)s will be unassigned."
+msgid_plural "%(names)s will be unassigned."
+msgstr[0] "Die Zuweisung von %(names)s wird entfernt."
+msgstr[1] "Die Zuweisungen von %(names)s werden entfernt."
+
+#: biwak/items/list_merging.py
+#, python-format
+msgid "Then %(source)s goes to the trash, empty."
+msgstr "Danach kommt %(source)s leer in den Papierkorb."
+
+#: biwak/items/list_merging.py
+msgid "Only lists of this project. For a list in another project, move this list there first (“Move to…”)."
+msgstr "Nur Listen dieses Projekts. Für eine Liste in einem anderen Projekt verschiebst du diese Liste zuerst dorthin („Verschieben nach…“)."
+
+#: biwak/items/list_merging.py biwak/projects/merging.py
+#, python-format
+msgid "Merged %(source)s into %(target)s."
+msgstr "%(source)s wurde mit %(target)s zusammengeführt."
+
+#: biwak/items/list_merging.py biwak/palette/actions.py
+#: biwak/templates/items/_more_entries.html
+msgid "Merge into another list…"
+msgstr "Mit einer anderen Liste zusammenführen…"
+
+#: biwak/items/list_merging.py
+#, python-format
+msgid "The groups and to-dos of %(list)s move to the list you choose, and %(list)s goes to the trash."
+msgstr "Die Gruppen und To-dos von %(list)s kommen in die Liste, die du wählst, und %(list)s kommt in den Papierkorb."
+
+#: biwak/items/list_merging.py biwak/organizations/views.py
+#: biwak/projects/merging.py
+msgid "Merge"
+msgstr "Zusammenführen"
 
 #: biwak/items/models.py
 msgid "to-do list"
@@ -4126,6 +4229,19 @@ msgstr "In ein archiviertes Projekt und aus einem heraus wird nichts verschoben.
 msgid "Nothing moves into or out of a template."
 msgstr "In eine Vorlage und aus einer heraus wird nichts verschoben."
 
+#: biwak/items/operations.py
+msgid "A list can't be merged into itself."
+msgstr "Eine Liste kann nicht mit sich selbst zusammengeführt werden."
+
+#: biwak/items/operations.py
+msgid "Only lists of the same project are merged. Move the list there first."
+msgstr "Nur Listen desselben Projekts werden zusammengeführt. Verschiebe die Liste zuerst dorthin."
+
+#: biwak/items/operations.py biwak/projects/operations.py
+#, python-format
+msgid "%(source)s or %(target)s changed meanwhile: nothing was merged."
+msgstr "%(source)s oder %(target)s wurde inzwischen geändert: Es wurde nichts zusammengeführt."
+
 #: biwak/items/stale.py
 #, python-format
 msgid "It was due on %(day)s."
@@ -4238,13 +4354,6 @@ msgid "This to-do was completed meanwhile: the changed repeat was saved on the n
 msgstr "Dieses To-do wurde inzwischen erledigt: Die geänderte Wiederholung wurde beim nächsten gespeichert, das die Serie weiterführt."
 
 #: biwak/items/views.py
-#, python-format
-msgid "%(count)d comment"
-msgid_plural "%(count)d comments"
-msgstr[0] "%(count)d Kommentar"
-msgstr[1] "%(count)d Kommentare"
-
-#: biwak/items/views.py
 msgid "Show this list to clients?"
 msgstr "Diese Liste Kund:innen zeigen?"
 
@@ -4289,11 +4398,6 @@ msgstr[1] "%(count)d Einträge darin"
 #, python-format
 msgid "Makes it, %(items)s and %(comments)s visible to %(clients)s."
 msgstr "Macht den Eintrag, %(items)s und %(comments)s für %(clients)s sichtbar."
-
-#: biwak/items/views.py
-#, python-format
-msgid "Makes %(todos)s and %(comments)s visible to %(clients)s."
-msgstr "Macht %(todos)s und %(comments)s für %(clients)s sichtbar."
 
 #: biwak/items/views.py
 #, python-format
@@ -4899,10 +5003,6 @@ msgstr "%(organization)s zusammenführen"
 msgid "Its people and domains move to the organization you pick, and %(organization)s is deleted."
 msgstr "Die Personen und Domains wechseln zur gewählten Organisation, und %(organization)s wird gelöscht."
 
-#: biwak/organizations/views.py biwak/projects/merging.py
-msgid "Merge"
-msgstr "Zusammenführen"
-
 #: biwak/organizations/views.py
 #, python-format
 msgid "%(organization)s has been deleted."
@@ -5450,11 +5550,6 @@ msgstr "Nur Mitarbeitende der eigenen Organisation führen Projekte zusammen."
 
 #: biwak/projects/api.py
 #, python-format
-msgid "Send “confirm”: “%(key)s” to merge them."
-msgstr "Sende „confirm“: „%(key)s“, um sie zusammenzuführen."
-
-#: biwak/projects/api.py
-#, python-format
 msgid "Nobody has been invited. %(errors)s"
 msgstr "Niemand wurde eingeladen. %(errors)s"
 
@@ -5600,18 +5695,8 @@ msgstr "Verschiebt %(what)s nach %(target)s, dazu %(trashed)s im Papierkorb."
 
 #: biwak/projects/merging.py
 #, python-format
-msgid "Moves %(what)s to %(target)s."
-msgstr "Verschiebt %(what)s nach %(target)s."
-
-#: biwak/projects/merging.py
-#, python-format
 msgid "Moves %(trashed)s in the trash to %(target)s."
 msgstr "Verschiebt %(trashed)s im Papierkorb nach %(target)s."
-
-#: biwak/projects/merging.py
-#, python-format
-msgid "%(source)s is empty: nothing moves."
-msgstr "%(source)s ist leer: Es wird nichts verschoben."
 
 #: biwak/projects/merging.py
 #, python-format
@@ -5667,11 +5752,6 @@ msgstr "%(target)s ist eingeschränkt: Mitarbeitende, die nicht Mitglied sind, s
 #, python-format
 msgid "%(source)s will be archived, marked as merged into %(target)s."
 msgstr "%(source)s wird archiviert und als mit %(target)s zusammengeführt markiert."
-
-#: biwak/projects/merging.py
-#, python-format
-msgid "Merged %(source)s into %(target)s."
-msgstr "%(source)s wurde mit %(target)s zusammengeführt."
 
 #: biwak/projects/merging.py
 #, python-format
@@ -5812,11 +5892,6 @@ msgstr "Ein Projekt kann nicht mit sich selbst zusammengeführt werden."
 #: biwak/projects/operations.py
 msgid "Templates aren't merged."
 msgstr "Vorlagen werden nicht zusammengeführt."
-
-#: biwak/projects/operations.py
-#, python-format
-msgid "%(source)s or %(target)s changed meanwhile: nothing was merged."
-msgstr "%(source)s oder %(target)s wurde inzwischen geändert: Es wurde nichts zusammengeführt."
 
 #: biwak/projects/overview.py
 msgid "A–Z"
@@ -6555,7 +6630,7 @@ msgstr "Diese Seite gibt es nicht, oder du kannst sie nicht sehen."
 msgid "Server error"
 msgstr "Serverfehler"
 
-#: biwak/templates/500.html
+#: biwak/templates/500.html biwak/templates/base.html
 msgid "Something went wrong. Please try again later."
 msgstr "Etwas ist schiefgelaufen. Bitte versuche es später noch einmal."
 
@@ -7367,6 +7442,20 @@ msgstr "hat das Projekt bearbeitet"
 #, python-format
 msgid "merged %(source)s into %(target)s"
 msgstr "hat %(source)s mit %(target)s zusammengeführt"
+
+#: biwak/templates/activity/_event.html
+#, python-format
+msgid "merged another list into %(target)s"
+msgstr "hat eine andere Liste mit %(target)s zusammengeführt"
+
+#: biwak/templates/activity/_event.html
+#, python-format
+msgid "merged %(source)s into another list"
+msgstr "hat %(source)s mit einer anderen Liste zusammengeführt"
+
+#: biwak/templates/activity/_event.html
+msgid "merged a list into another one"
+msgstr "hat eine Liste mit einer anderen zusammengeführt"
 
 #: biwak/templates/activity/_event.html
 #, python-format

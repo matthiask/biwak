@@ -43,7 +43,8 @@ SILENT = {
     Action.UNARCHIVED,
     Action.SHARED_PUBLICLY,
     Action.STOPPED_SHARING,
-    # Merging projects (specs/merging-projects.md): the feeds say it
+    # Merging projects and lists (specs/merging-projects.md,
+    # specs/merging-lists.md): the feeds say it
     Action.MERGED,
 }
 
@@ -58,8 +59,14 @@ def column_move(event):
 def moved_in(event):
     """Whether the event moved a to-do into another list (from another
     project too, ``move_todos()``): its watchers are told, nobody else
-    (decided 2026-11-28, specs/notifications.md, "Watching a list")"""
-    return event.action == Action.MOVED and "to_id" in event.data
+    (decided 2026-11-28, specs/notifications.md, "Watching a list"). Not
+    when its list was merged into another one (``merged``): the merge's
+    event says it, nobody is told (specs/merging-lists.md)"""
+    return (
+        event.action == Action.MOVED
+        and "to_id" in event.data
+        and not event.data.get("merged")
+    )
 
 
 def watchers(todolist):
