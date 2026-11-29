@@ -17,6 +17,11 @@ different project, move list there first"); decided by the user
 
 Marked "(consistency)": decided on the way, 2026-11-29, by what the
 rest of Biwak already does, not asked.
+Confirmed by the user on 2026-11-29: clients don't merge (as they
+don't move or copy lists); a list clients see merged into an internal
+one is offered, with the plan's warning; to-dos in the source's trash
+move along; the target's watchers aren't notified; no mark on a restored
+source, the event in its history says where it went.
 
 ## What it does
 
