@@ -272,7 +272,8 @@ and get no mail until someone activates them. "Inactive" on the People
 page lists them; "Activate…" (there, or on the person's page) activates
 them, with a checkbox to send the invitation mail (not to addresses that
 bounced, and not to somebody in no project: invite them to one instead,
-which activates them too);
+which activates them too; without the mail, an earlier invitation no
+longer shows under "Invited");
 they're subscribed to the open to-dos assigned to them, nothing else
 changes. "Deactivate…" is for somebody who left:
 they are signed out everywhere, their API tokens, calendar link and

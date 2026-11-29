@@ -47,6 +47,27 @@ class ActivateTest(Base):
         self.assertIsNone(self.cleo.invited_at)
         self.assertTrue(self.site.is_member(self.cleo))
 
+    def test_an_old_invitation_doesnt_come_back(self):
+        """Invited once, the invitation withdrawn (deactivated), activated
+        without the mail: not invited (decided 2026-11-29 by the user,
+        verification round 6: back under "Invited" with "Resend")"""
+        from biwak.accounts.models import User
+
+        self.cleo.invited_by, self.cleo.invited_at = self.ada, timezone.now()
+        self.cleo.save()
+        for mail_too, bounced in [(False, None), (True, timezone.now())]:
+            with self.subTest(mail=mail_too):
+                self.cleo.is_active = False
+                self.cleo.invited_at = timezone.now()
+                self.cleo.mail_undeliverable_at = bounced
+                self.cleo.save()
+                activation.activate([self.cleo], actor=self.ada, mail=mail_too)
+                self.cleo.refresh_from_db()
+                self.assertIsNone(self.cleo.invited_at)
+                self.assertFalse(
+                    User.objects.invited().filter(pk=self.cleo.pk).exists()
+                )
+
     def test_subscribes_to_the_todos_assigned_to_them(self):
         """ "If they are assigned they have to receive updates" (decided
         2026-11-29 by the user, verification round 4): the import brings

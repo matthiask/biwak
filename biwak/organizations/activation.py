@@ -59,7 +59,8 @@ def activate(users, *, actor, mail=False):
     open to-dos assigned to them (``subscribe_assigned()``). With ``mail`` the
     invitation mail (naming the projects the person is in) goes out through
     the outbox and the person counts as invited until they sign in, except
-    to addresses that bounced; refused (``ActivationError``) for people in
+    to addresses that bounced (without it an earlier invitation is
+    forgotten); refused (``ActivationError``) for people in
     no project that isn't archived (who would be mailed). People who are active already stay as they
     are. All or nothing (``PermissionError``). Returns ``[(user, mailed)]``
     of the people activated."""
@@ -95,7 +96,19 @@ def activate(users, *, actor, mail=False):
         if user.is_active:
             continue
         user.is_active, user.left_at, user.left_in_basecamp = True, None, False
-        user.save(update_fields=["is_active", "left_at", "left_in_basecamp"])
+        # Invited again only by the mail (``mail_invitation()``): an old,
+        # withdrawn invitation doesn't come back under "Invited" (decided
+        # 2026-11-29 by the user, verification round 6)
+        user.invited_by, user.invited_at = None, None
+        user.save(
+            update_fields=[
+                "is_active",
+                "left_at",
+                "left_in_basecamp",
+                "invited_by",
+                "invited_at",
+            ]
+        )
         # Activating gives sight of nothing they didn't have before
         # deactivating: the questions they're asked stay as they were
         # (``checkins.operations.subscribe_asked()``, decided 2026-11-28)
