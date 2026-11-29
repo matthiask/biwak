@@ -2973,6 +2973,87 @@ class MovesTest(ImportCase):
         self.assertEqual(dry.internal, report.internal)
         self.assertEqual(visibility.check(), [])
 
+    def new_todo(self, tid, title, parent):
+        return support.recording(
+            tid,
+            "Todo",
+            title,
+            support.ADA,
+            self.LATER,
+            parent=parent,
+            content=title,
+            description="",
+            description_attachments=[],
+            completed=False,
+            starts_on=None,
+            due_on=None,
+            assignees=[],
+            completion_subscribers=[],
+            steps=[],
+            visible_to_clients=False,
+        )
+
+    def test_the_group_of_a_twin_made_again_in_an_earlier_run(self):
+        """The twin made again for an ungrouped to-do, the group needed in
+        a later run: made again then too (found 2026-11-29 in verification
+        round 9: only twins made again in the same run got their groups)"""
+        data = self.client_.data
+        data["/todolists/3014/todos.json"][0] |= {
+            "visible_to_clients": False,
+            "updated_at": self.LATER,
+        }
+        self.run_import()
+        self.item("Kitchen plan (internal)").delete()
+        # Peel potatoes (deleted with the twin) shown to clients again in
+        # Basecamp: nothing of Week 1 goes into the twin in the next run
+        data["/todolists/3014/todos.json"][0] |= {
+            "visible_to_clients": True,
+            "updated_at": "2026-03-02T08:00:00.000Z",
+        }
+        kitchen = {"id": 301, "type": "Todolist", "title": "Kitchen plan"}
+        data["/todolists/301/todos.json"].append(
+            self.new_todo(3017, "Scrub the floor", kitchen)
+        )
+        self.run_import()
+        twin = self.item("Kitchen plan (internal)")
+        self.assertEqual(self.item("Scrub the floor").parent, twin)
+        week = {"id": 3014, "type": "Todolist", "title": "Week 1"}
+        data["/todolists/3014/todos.json"].append(
+            self.new_todo(3016, "Boil potatoes", week)
+        )
+        self.run_import()
+        boil = self.item("Boil potatoes")
+        self.assertEqual((boil.parent, boil.todo.group.title), (twin, "Week 1"))
+        # One staff deleted from the twin made again stays deleted
+        boil.todo.group.delete()
+        data["/todolists/3014/todos.json"].append(
+            self.new_todo(3018, "Mash potatoes", week)
+        )
+        self.run_import()
+        self.assertIsNone(self.item("Mash potatoes").todo.group)
+
+    def test_a_twin_made_again_is_dated_now(self):
+        """As the import's reaction to a change in Biwak: now, by nobody
+        (found 2026-11-29 in verification round 9: at the container's
+        creation in Basecamp, by the to-do's creator)"""
+        self.client_.data["/todolists/3014/todos.json"][0] |= {
+            "visible_to_clients": False,
+            "updated_at": self.LATER,
+        }
+        self.run_import()
+        self.item("Kitchen plan (internal)").delete()
+        deleted = timezone.now()
+        week = {"id": 3014, "type": "Todolist", "title": "Week 1"}
+        self.client_.data["/todolists/3014/todos.json"].append(
+            self.new_todo(3016, "Boil potatoes", week)
+        )
+        self.run_import()
+        again = self.item("Kitchen plan (internal)")
+        self.assertGreaterEqual(again.created_at, deleted)
+        event = Event.objects.get(item=again, action=Action.CREATED)
+        self.assertGreaterEqual(event.created_at, deleted)
+        self.assertIsNone(event.actor)
+
     def test_visible_into_an_internal_folder_staying_where_it_is(self):
         """What is visible in Basecamp goes into the folder all the same"""
         box = self.box_moved_out()
