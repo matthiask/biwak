@@ -607,8 +607,9 @@ def folder_create(request, project_id: int, data: FolderIn):
             visible=data.visible_to_clients,
             color=data.color,
         )
-    except ops.Gone as exc:
-        # The folder trashed meanwhile (``ops.locked_folder()``)
+    except ValueError as exc:
+        # The folder trashed meanwhile (``ops.locked_folder()``, a 410), an
+        # archived project (a 400)
         raise refusal(exc) from exc
     return Status(201, item_out(item))
 
@@ -852,8 +853,9 @@ def doc_create(request, project_id: int, data: DocIn):
                 visible=visible_in(folder, data.visible_to_clients),
             ),
         )
-    except ops.Gone as exc:
-        # The folder trashed meanwhile (``ops.locked_folder()``)
+    except ValueError as exc:
+        # The folder trashed meanwhile (``ops.locked_folder()``, a 410), an
+        # archived project (a 400)
         raise refusal(exc) from exc
     return Status(201, doc_out(item_for(request, item.pk, Kind.DOC), request.user))
 
@@ -1173,7 +1175,8 @@ def file_create(request, project_id: int, file: File[UploadedFile], data: Form[F
         )
     except attachments.UploadError as exc:
         raise HttpError(413, str(exc)) from exc
-    except ops.Gone as exc:
+    except ValueError as exc:
+        # Gone (a 410), an archived project (a 400)
         raise refusal(exc) from exc
     return Status(201, file_out(item_for(request, item.pk, Kind.FILE), request.user))
 

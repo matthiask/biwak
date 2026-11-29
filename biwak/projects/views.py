@@ -723,13 +723,17 @@ def list_new(request, pk):
         # No clients, no switch (decided 2026-11-23, specs/access.md)
         del form.fields["visible"]
     if form.is_valid():
-        item = ops.create_list(
-            project=project,
-            title=form.cleaned_data["title"],
-            creator=request.user,
-            visible=form.cleaned_data.get("visible", False),
-        )
-        return redirect(item)
+        try:
+            item = ops.create_list(
+                project=project,
+                title=form.cleaned_data["title"],
+                creator=request.user,
+                visible=form.cleaned_data.get("visible", False),
+            )
+        except ops.ArchivedProject as exc:
+            form.add_error(None, str(exc))
+        else:
+            return redirect(item)
     return form_response(
         request,
         form,
@@ -781,7 +785,8 @@ def project_detail(request, pk):
             if project.merged_into_id
             and project.merged_into.is_accessible_to(request.user)
             else None,
-            "can_create_lists": ops.can_create(request.user, Kind.LIST),
+            "can_create_lists": ops.can_create(request.user, Kind.LIST)
+            and ops.takes_new(project),
             # Avatars by organization, as on the people page (decided
             # 2026-11-28, GitHub issue #4)
             "member_groups": project_groups(

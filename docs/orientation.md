@@ -76,7 +76,8 @@ lists, messages, docs and files, check-ins, members.
   in any order, then choose with the arrow keys and Enter or a click.
 - Archived projects are out of the way; the projects page has an
   archive. Everything in them stays readable, but nothing new comes in:
-  no new to-dos or messages. Comments and answers to check-ins asked
+  no new lists, to-dos, messages, folders, docs, files or check-ins.
+  Comments and answers to check-ins asked
   before still go in; the questions aren't asked anymore.
 - **Merging:** two projects that turned out to be one become one with
   "Merge into…" in the "More" menu of the one that should go (staff).

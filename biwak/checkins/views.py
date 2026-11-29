@@ -171,6 +171,8 @@ def project_checkins(request, pk):
             "project": project,
             "questions": [(q, q.pk in due) for q in questions],
             "can_manage": not request.user.is_client,
+            # Nothing new in an archived project (specs/archiving.md)
+            "can_create": not request.user.is_client and item_ops.takes_new(project),
             "any_paused": any(q.question.is_paused for q in questions),
         },
     )
@@ -207,17 +209,21 @@ def question_new(request, pk):
     )
     if form.is_valid():
         data = form.cleaned_data
-        item = ops.create_question(
-            project=project,
-            title=data["title"],
-            creator=request.user,
-            rule=data["rule"],
-            starts_on=data["starts_on"],
-            time_of_day=data["time_of_day"],
-            people=list(data["people"]),
-            visible=data.get("visible", False),
-        )
-        return redirect(item)
+        try:
+            item = ops.create_question(
+                project=project,
+                title=data["title"],
+                creator=request.user,
+                rule=data["rule"],
+                starts_on=data["starts_on"],
+                time_of_day=data["time_of_day"],
+                people=list(data["people"]),
+                visible=data.get("visible", False),
+            )
+        except item_ops.ArchivedProject as exc:
+            form.add_error(None, str(exc))
+        else:
+            return redirect(item)
     return render(
         request,
         "checkins/question_form.html",

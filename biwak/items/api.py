@@ -168,13 +168,16 @@ def list_create(request, project_id: int, data: ListIn):
     if not ops.can_create(request.user, Kind.LIST):
         raise HttpError(403, _("Only staff create lists."))
     refuse_client_switch(project, data.visible_to_clients)
-    item = ops.create_list(
-        project=project,
-        title=data.title,
-        description=data.description,
-        creator=request.user,
-        visible=data.visible_to_clients,
-    )
+    try:
+        item = ops.create_list(
+            project=project,
+            title=data.title,
+            description=data.description,
+            creator=request.user,
+            visible=data.visible_to_clients,
+        )
+    except ops.ArchivedProject as exc:
+        raise refusal(exc) from exc
     return Status(201, list_out(item, request.user))
 
 

@@ -90,9 +90,12 @@ def create_item(
     record the event (``created()``). ``position``: at the end of its
     siblings of the same kind unless given. ``root``: the parent's root,
     locked and read again by the caller already (``lock_lists()``), whose
-    switch it takes."""
+    switch it takes. ``ArchivedProject`` in an archived project, read
+    under its lock (``refuse_archived()``), except for check-in answers."""
     # Held already when the operation locked the parent
     locks.lock_projects(project)
+    if kind != Kind.ANSWER:
+        refuse_archived(project)
     if position is None:
         siblings = Item.objects.filter(project=project, parent=parent, kind=kind)
         position = _next_position(siblings)
@@ -114,6 +117,35 @@ def create_item(
     item.save()
     visibility.recompute(item)
     return item
+
+
+class ArchivedProject(ValueError):
+    """Nothing new in an archived project: lists, folders, docs (drafts
+    too), files, check-ins (decided 2026-11-29 by the user, verification
+    round 10: created at the top of a project being merged, it landed in
+    the archived source); a 400 in the API. To-dos and messages say so
+    in their own words (``refuse_closed()``, ``takes_messages()``);
+    comments and check-in answers stay allowed."""
+
+    def __init__(self):
+        super().__init__(gettext("Nothing can be added to an archived project."))
+
+
+def refuse_archived(project):
+    """``ArchivedProject`` when the project is archived, read again (under
+    its lock, taken by the caller); not while importing, which brings the
+    source's items wherever they are"""
+    if is_importing():
+        return
+    if Project.objects.filter(pk=project.pk, archived_at__isnull=False).exists():
+        raise ArchivedProject
+
+
+def takes_new(project):
+    """Whether new lists, folders, docs, files and check-ins go into the
+    project: not archived (``refuse_archived()``); the pages and the
+    palette offer them only then"""
+    return project.archived_at is None
 
 
 def created(item, creator, **data):
@@ -2783,7 +2815,7 @@ def copy_list(
     refuse_moved_away(item, locked, actor)
     project = lock_projects(project.pk)[project.pk]
     if project.archived_at is not None:
-        raise ValueError(gettext("Nothing can be added to an archived project."))
+        raise ArchivedProject
     source = item.todolist
     copy = create_item(
         project=project,

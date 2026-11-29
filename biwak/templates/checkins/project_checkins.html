@@ -16,11 +16,11 @@
             </button>
           </form>
         {% endif %}
-        <a
-          class="btn btn-sm btn-primary"
-          href="{% url 'question_new' project.pk %}"
-          title="{% translate 'New check-in' %}"
-        >{% icon "plus-lg" %}<span class="wb-label">{% translate "New check-in" %}</span></a>
+        {% if can_create %}<a
+            class="btn btn-sm btn-primary"
+            href="{% url 'question_new' project.pk %}"
+            title="{% translate 'New check-in' %}"
+          >{% icon "plus-lg" %}<span class="wb-label">{% translate "New check-in" %}</span></a>{% endif %}
       {% endif %}
     </div>
   </div>
