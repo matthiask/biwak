@@ -236,13 +236,17 @@ alles sofort.
   nach Projekt gruppiert wie die Zusammenfassung (oder als die übliche
   Mail, wenn es um einen Eintrag geht). Mit der täglichen
   Zusammenfassung kommt sie zu Beginn deiner ersten Arbeitszeit des
-  Tages statt um 07:00, nur an Arbeitstagen.
+  Tages statt um 07:00, nur an Arbeitstagen. Schaltest du die
+  Ruhezeiten aus, kommt, was auf die Zusammenfassung gewartet hat, mit
+  der nächsten um 07:00.
 - **Abwesend bis zu einem Tag** (Einstellungen, „Abwesenheit“), mit
   einer einzeiligen Notiz, wenn du willst („ab dem 4. zurück, frag
   solange Bob“): In der Zeit wird nichts gemailt, auch keine
   Zusammenfassungen. Am Tag nach diesem Tag endet sie von selbst, und
   eine Mail sagt, was in der Zeit passiert ist, unter Beachtung der
-  Ruhezeiten; „Ich bin zurück“ beendet sie früher. Admins tragen jemanden
+  Ruhezeiten; „Ich bin zurück“ beendet sie früher. Mit der täglichen
+  Zusammenfassung kommt, was in der Zeit passiert ist, mit der nächsten
+  um 07:00. Admins tragen jemanden
   auf der Seite der Person als abwesend ein („Abwesenheit eintragen…“),
   wenn es vergessen ging.
 - **Nichts überspringt das Warten:** Erwähnungen, „Jetzt

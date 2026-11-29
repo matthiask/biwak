@@ -201,11 +201,15 @@ everything as it happens.
   grouped by project like the digest (or the usual mail when it's about
   one item). With the daily digest, it comes at the start of your
   first working time of the day instead of 07:00, on working days only.
+  Turning quiet hours off, what waited for the digest comes with the
+  next one at 07:00.
 - **Away until a day** (Settings, "Out of office"), with an optional
   note of one line ("back on the 4th, ask Bob meanwhile"): nothing is
   mailed meanwhile, digests neither. The day after that day it ends by
   itself and one mail says what happened meanwhile, respecting quiet
-  hours; "I'm back" ends it earlier. Admins set somebody away on their
+  hours; "I'm back" ends it earlier. With the daily digest, what
+  happened meanwhile comes with the next digest at 07:00. Admins set
+  somebody away on their
   page ("Set away…") when they forgot.
 - **Nothing skips the wait:** mentions, "Tell them now" and check-in
   summaries wait too. Sign-in codes, security mails, invitations,
