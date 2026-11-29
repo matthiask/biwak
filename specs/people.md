@@ -112,7 +112,7 @@ people only).
 - **Without a name** (decided 2026-11-29 by the user, verification round
   6: invited without one, people were shown to clients by their
   address): names stay optional (invitations, `biwak invitations create
-  --name`, one address). A person without a full name is their address
+  --name`, one address; CLI 0.88.0). A person without a full name is their address
   only to those who see it (`shows_email()`: staff and externals,
   clients of the same organization, the person); the others read
   "Someone at Example Ltd" (German "Jemand von Example AG"), "Someone"
