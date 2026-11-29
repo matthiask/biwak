@@ -671,3 +671,141 @@ columns missing from Basecamp aren't followed; an archived email forward
 can't be told from a trashed one (Basecamp's listing ignores
 `status=archived`), so it's trashed here too; things missing from
 Basecamp's listings are trashed now (Basecamp gives no time).
+
+### Round 4 (2026-11-29)
+
+All nine areas, an agent each, four at once, in the same worktrees and
+databases as round 3 on new branches (`verify4-<area>` at `b326f89b`);
+the briefs named no hypotheses and pointed at round 3's and the risks'
+fixes (`f0e71410..b326f89b`) as new code. Every bug below was shown by a
+throwaway test, run again in this session before it was listed (two read
+from the code, marked).
+
+**To fix** (verified bugs):
+
+- **Visibility:** a client whose check-in answer is in the trash is
+  asked "Answering restores it with its comments. Makes 1 item and 1
+  comment visible to 1 client." and, answering, restores it with staff's
+  internal comments (page, API's `show_to_clients`, CLI); restoring is
+  staff only everywhere else (`checkins/views.py`, `answer()`).
+  `add_from_text()` stores the list's switch from the instance in
+  memory, not under the root's lock (a switch meanwhile leaves the
+  stored visibility wrong). The files' `move_items()` isn't atomic
+  (round 3 put `@transaction.atomic` on `_outermost()`): a refused
+  "Move to…" of a selection, e.g. into a folder somebody else moved
+  into a selected one meanwhile, moves what came first.
+- **To-dos:** an edit form opened before the to-do was completed gives
+  the completed to-do its rule back when saved (its next one repeats
+  too: two series once it's reopened and completed). Stale dates add
+  the 90 days in UTC, an hour off local midnight across a DST change.
+- **Notifications:** a push held by the working time is dropped untried
+  when the person turns quiet hours off or adds working days (the 12
+  hours are judged by the current settings and apply before any try).
+- **Import:** an email forward moved in Biwak into another imported
+  project is trashed by that project's runs and restored by its own's,
+  back and forth (`_missing()` compares every forward now in the
+  project). A to-do moved in Biwak into a group trashed in Basecamp is
+  trashed with the group's own. A folder or list made visible in
+  Basecamp keeps its unchanged internal children, visible to clients
+  (without `--full`; the report says they went into the twin), and a
+  question made visible shows its internal answers (also with
+  `--full`). A later run drops Basecamp's change to a doc whose creator
+  is inactive or can't see it any more (`live.merge()` drops the
+  import's update as lost typing).
+- **People:** a client made staff and client again loses what they
+  created as a client (`client_since` is overwritten). Two invitation
+  rows creating the same new organization are a 500. The Django admin
+  refuses every change of somebody left in an organization they don't
+  fit, deactivating too (read from the code).
+- **Check-ins:** people asked who see the question again because the
+  project became all-access again, or the question visible again, aren't
+  subscribed again (only adding to the project and organizations do).
+  Saving the form with the title and "People asked" changed never merges
+  with the next save (four events instead of two, each told).
+- **API and CLI:** `assigned_by` names people clients and externals may
+  not know (also assigning while internal). `stale_warned_at` (and the
+  group's `stale_after`, read from the code) go to clients. Admins set
+  somebody who left as away (the page refuses). `biwak todos obsolete`
+  says "Marked … as obsolete" for a completed to-do it left alone.
+- **Who did what:** several typists are logged by short names, so a
+  short name `user-<id>-…` makes the history name that person, and a
+  short name without Latin letters vanishes (", Ada"). The import's
+  trashing sorts before a later Biwak change other than a restore
+  ("completed" after "trashed").
+
+**Risks** (not shown by a test): listings that decide trashing come
+from the hour's answer cache (another person's or a `--no-cache` run
+meanwhile: trashed and restored again); a group moved to another list
+in Basecamp; the trampoline doesn't map a forward's replies; a dry run
+deletes the mappings of people and attachments deleted in Biwak; an
+item moved to another project before the bookmark pass is never
+bookmarked; Basecamp's companies with both clients and collaborators
+get the kind of whoever comes first (a dry run doesn't show it); an
+invitation naming a new organization for an existing account leaves it
+empty; completing a repeating to-do while it's dragged can deadlock;
+the import's update of a repeating to-do completed in Biwak can leave
+two series; `record()` reads the switch and the title without a lock;
+clients stay assigned to to-dos moved into an internal list (every
+reader filters them); the calendar's `DTSTAMP` counts internal events;
+a batch still uploading goes partly when held mails go; a merged edit
+can push a mention from before turning pushes on; a late bounce sets
+the mark again after an admin cleared it; switching back to a mail per
+change skips the 10 minutes; a push failing just before the working
+time's end is dropped on its next start; a template's copy misses
+unsaved typing; restoring a version merges others' unsaved typing; the
+API's `base_version` isn't checked to be the doc's; previews read whole
+images into memory; `move_item()` can deadlock like round 3's switch;
+a trashed imported answer can make an old occurrence due after
+"Resume"; the import can overwrite a resumed question's schedule;
+`completed_by` and files' `uploaded_by` go to clients unfiltered; CLIs
+0.81 and 0.82 still reset short names (`MINIMUM` is 0.66.0); runs of
+events without actor merge in the timeline and the feed; password
+hashes would be audited (`createsuperuser`); writes in the ASGI process
+outside `save_live()` are unnamed.
+
+**Decided** (the user, 2026-11-29; to build, each into its part's
+spec):
+
+- **Visibility:** a client answering an occurrence whose answer of theirs
+  is in the trash answers anew, told nothing about the old one; one
+  active answer per person and occurrence (the trashed one stays
+  restorable; restoring it next to a newer one is a staff decision).
+  Clients move their message to another project only when the move asks
+  nothing (it stays visible, no new clients see it), the recommendation
+  taken. Filing a forwarded mail into a visible list stays marked only.
+  Moving into an internal list doesn't ask anywhere, like the switch:
+  the pages stop asking (it may say what it hid). `assigned_by` of
+  somebody the reader may not know is "Someone".
+- **Import:** an item is compared only with the listing of the Basecamp
+  project it came from (stored on the mapping). A trashed group trashes
+  only the to-dos no listing of the run had elsewhere. Internal children
+  of a container made visible move into the twin also unchanged; an
+  internal answer keeps its question internal and is reported. Listings
+  that decide trashing are always asked fresh. The import's doc changes
+  apply whoever the author is. Its trashing is dated now after any later
+  Biwak change. Clients and externals imported inactive who answered are
+  added to "People asked" (asked once activated).
+- **Notifications:** a held push's 12 hours count from its first try.
+  Reading clears "marked unread" (a merged edit is mailed again). What
+  waited for digest people goes with the next 07:00. Retries to somebody
+  who can't see the item any more are given up. What waits isn't mailed
+  after unsubscribing.
+- **To-dos:** changes by nobody don't count as project activity. Copies
+  keep the original `assigned_by`. Restoring into a list archived
+  meanwhile is allowed. Remembered filters that stopped being valid are
+  dropped. The project cards count my open to-dos like "My to-dos"; a
+  "repeats until" before the due date is refused.
+- **People and check-ins:** subscriptions of inactive people are judged
+  as if active also when they get sight back. Staff made a client in the
+  Django admin leave templates' "People asked". Activating subscribes
+  people to the to-dos assigned to them ("if they are assigned they have
+  to receive updates"). Clients in the own organization see staff's
+  addresses ("they know those addresses anyway"). Any change giving
+  people asked sight of the question again subscribes them. A change of
+  "People asked" is told only to the people added and removed. A paused
+  question's occurrences aren't due ("paused is paused").
+- **Docs, history, CLI:** "Save as a version" on an empty draft says
+  "Nothing to save yet." Several typists are logged by their IDs.
+  Typing is dated when saved. Mentions in the history are shown like on
+  the pages. `MINIMUM` becomes 0.83.0. Externals change only their own
+  notification choices (`organizations.md` corrected).
