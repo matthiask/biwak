@@ -719,6 +719,27 @@ def create_upload(
 
 @transaction.atomic
 def add_comment(item, *, author, content):
+    """The author's comment on the item. Its root locked first, as a switch
+    or a move locks it, and the item read again: trashed meanwhile, or out
+    of the author's sight (hidden from a client, its project closed to
+    them), ``Gone`` and nothing saved, nobody subscribed (found
+    2026-11-29, verification round 9: saved on the old instance, a 201 in
+    the API saying "visible to clients"). ``comment.item`` is the item
+    as it is now. Not while importing, which brings comments wherever
+    their items are."""
+    visibility.lock_roots(item)
+    found = (
+        Item.objects
+        .visible_to(author, drafts=True)
+        .select_related("project")
+        .filter(pk=item.pk)
+        .first()
+    )
+    if found is None:
+        if not is_importing():
+            raise Gone
+        found = Item.objects.select_related("project").get(pk=item.pk)
+    item = found
     content = attachments.link(item, content, actor=author)
     comment = Comment.objects.create(item=item, author=author, content=content)
     subscribe(author, item, explicit=False)
@@ -809,12 +830,19 @@ def tick(item, *, actor, index, version, comment=None, checked=None):
     the person saw: ``ChecklistConflict`` if it changed since,
     ``editing.BeingEdited`` while anybody has the item's edit form open (the
     person's own too; docs never wait, their editors are live), ``PermissionDenied`` unless they may change that text,
-    ``checklists.NoCheckbox`` if there's no such box. Returns the new text."""
+    ``checklists.NoCheckbox`` if there's no such box, ``Gone`` when the
+    person can't see it (or change a doc) anymore, checked under the
+    locks (verification round 9, 2026-11-29). Returns the new text."""
     from biwak.checkins import operations as checkin_ops
     from biwak.files import operations as file_ops
 
     if comment is not None:
+        # Its item's root first, as a switch locks it, then the comment:
+        # out of the person's sight meanwhile, ``Gone`` (found 2026-11-29,
+        # verification round 9)
+        visibility.lock_roots(item)
         comment = Comment.objects.select_for_update().get(pk=comment.pk, item=item)
+        refuse_unseen(item, actor)
         if actor.is_client and comment.author_id != actor.pk:
             raise PermissionDenied
         if checklists.text_hash(comment.content) != version:
@@ -1282,7 +1310,7 @@ def update_todo(
     by the same days, so the end isn't checked (decided 2026-11-29 by the
     user, verification round 5: one postponed past it was refused)."""
     # Its list's lock first, as ``assign()`` takes it (verification round 7)
-    _locked_todo(item)
+    _locked_todo(item, actor)
     editing.check_base(item, base, actor=actor)
     editing.stop(item, actor)
     todo = Todo.objects.get(item=item)
@@ -1439,7 +1467,7 @@ def complete(item, *, actor):
     done (decided 2026-11-29 by the user, verification round 5), its
     series going on as after reopening it. Done already, nothing
     happens."""
-    todo = _locked_todo(item)
+    todo = _locked_todo(item, actor)
     if todo.is_completed and not todo.obsolete:
         return
     todo.completed_at = timezone.now()
@@ -1461,7 +1489,7 @@ def mark_obsolete(item, *, actor):
     first (``_locked_todo()``, verification round 9, 2026-11-29: with the
     ``Todo`` row alone, its event's key share waited for the to-do's item,
     which a move or a merge held waiting for the ``Todo`` row)."""
-    todo = _locked_todo(item)
+    todo = _locked_todo(item, actor)
     if todo.is_completed:
         return
     todo.completed_at = timezone.now()
@@ -1492,10 +1520,13 @@ def mark_obsolete_todos(items, *, actor):
         mark_obsolete(item, actor=actor)
 
 
-def _locked_todo(item):
+def _locked_todo(item, actor=None):
     """The to-do's row locked after its list's (``lock_lists()``), for
     changes which may add to the list: the list it's in now, read again
-    under the lock (a move locks the list it leaves)"""
+    under the lock (a move locks the list it leaves). ``Gone`` for a
+    client ``actor`` who doesn't see it now (``refuse_unseen()``; found
+    2026-11-29, verification round 9: a client's edit of a to-do whose
+    list staff had just hidden went through on the old instance)."""
     list_id = item.parent_id
     while True:
         lock_lists(list_id)
@@ -1513,9 +1544,12 @@ def _locked_todo(item):
             item.project_id = todo.item.project_id
             item.status = todo.item.status
             item.title = todo.item.title
-            return todo
+            break
         # Moved since the instance was read: that list instead
         list_id = item.parent_id = todo.item.parent_id
+    if actor is not None and actor.is_client:
+        refuse_unseen(item, actor)
+    return todo
 
 
 def _create_next(item, todo, *, actor):
@@ -1658,7 +1692,7 @@ def reopen(item, *, actor):
     """Back at the end of its group, in the list it's in now, locked
     (``_locked_todo()``; verification round 6, 2026-11-29: a stale
     instance put it among the old list's to-dos)"""
-    todo = _locked_todo(item)
+    todo = _locked_todo(item, actor)
     if not todo.is_completed:
         return
     item.position = _next_position(_todos_in(item.parent_id, todo.group_id))
@@ -1771,7 +1805,8 @@ def _read_again(items, locked, target):
     which isn't locked yet is locked too): their list, group and project
     taken over, ``MovedMeanwhile`` for one in another list than the
     instance says, or, leaving its list for the list ``target``, shown,
-    hidden or trashed meanwhile. The import takes all of it over instead:
+    hidden meanwhile; ``Gone`` for one trashed meanwhile. The import takes
+    all of it over instead:
     it brings the source's to-dos wherever they are (``refuse_closed()``)."""
     pks = [item.pk for item in items]
     while True:
@@ -1791,6 +1826,14 @@ def _read_again(items, locked, target):
         locked.update(lock_lists(*missing))
     for item in items:
         row = rows[item.pk]
+        if (
+            not is_importing()
+            and row["status"] == Status.TRASHED
+            and item.status != Status.TRASHED
+        ):
+            # Gone, wherever it goes (decided 2026-11-29 by the user,
+            # verification round 9: 410 in the API, as folders)
+            raise Gone
         if not is_importing() and (
             row["parent_id"] != item.parent_id
             # Its list moved to another project (verification round 7)
@@ -1807,6 +1850,15 @@ def _read_again(items, locked, target):
         item.status = row["status"]
         item.project_id = row["project_id"]
         item.todo.group_id = row["todo__group_id"]
+
+
+def _refuse_unseen_by_client(items, actor):
+    """``Gone`` for a client's move of to-dos hidden from them meanwhile,
+    also within their list (found 2026-11-29, verification round 9: a
+    client's drag reordered a to-do staff had just hidden)"""
+    if actor is not None and actor.is_client:
+        for item in items:
+            refuse_unseen(item, actor)
 
 
 def _refuse_target_shown(items, todolist, locked, *, actor):
@@ -1871,6 +1923,7 @@ def move_todos(
     # back into a visible one)
     locked = lock_lists(todolist.pk, *(i.parent_id for i in items))
     _read_again(items, locked, todolist.pk)
+    _refuse_unseen_by_client(items, actor)
     _refuse_target_shown(items, todolist, locked, actor=actor)
     _refuse_target_moved(todolist, locked)
     todolist = locked[todolist.pk]
@@ -2192,11 +2245,9 @@ def trash(item, *, actor):
     ``restore()`` does (verification round 8, 2026-11-29: two trashings
     at once recorded two events): in the trash already, nothing
     happens."""
-    if parent_id := Item.objects.filter(pk=item.pk).values_list("parent", flat=True)[0]:
-        list(Item.objects.select_for_update(no_key=True).filter(pk=parent_id))
-    item.refresh_from_db(
-        fields=["status", "trashed_at", "parent", "project", "is_client_visible"],
-        from_queryset=Item.objects.select_for_update(),
+    _lock_parent(item)
+    _refresh_locked(
+        item, ["status", "trashed_at", "parent", "project", "is_client_visible"]
     )
     if item.status == Status.TRASHED:
         return
@@ -2223,6 +2274,29 @@ def _trash(item, *, actor, at):
     record(actor=actor, action=Action.TRASHED, project=item.project, item=item)
 
 
+def _lock_parent(item):
+    """Locks the parent's row of the item as stored, before the item's, as
+    trashing and restoring take them; ``Gone`` when the item was deleted
+    for good meanwhile (purged from the trash, a draft deleted; found
+    2026-11-29, verification round 9: an ``IndexError``)"""
+    parents = list(Item.objects.filter(pk=item.pk).values_list("parent", flat=True))
+    if not parents:
+        raise Gone
+    if parents[0]:
+        list(Item.objects.select_for_update(no_key=True).filter(pk=parents[0]))
+
+
+def _refresh_locked(item, fields):
+    """The item's ``fields`` read again with its row locked; ``Gone`` when
+    it was deleted meanwhile"""
+    try:
+        item.refresh_from_db(
+            fields=fields, from_queryset=Item.objects.select_for_update()
+        )
+    except Item.DoesNotExist as exc:
+        raise Gone from exc
+
+
 @transaction.atomic
 def restore(item, *, actor):
     """Brings back what was trashed with it: its descendants and its
@@ -2233,14 +2307,14 @@ def restore(item, *, actor):
     first, as trashing locks it before what's in it: an answer restored
     while its question was being trashed came back active inside it
     (found 2026-11-29, verification round 7)."""
-    if parent_id := Item.objects.filter(pk=item.pk).values_list("parent", flat=True)[0]:
-        list(Item.objects.select_for_update(no_key=True).filter(pk=parent_id))
+    _lock_parent(item)
     seen = item.is_client_visible
     # Whom the request's question was decided on: its project then
     # (``visibility.shown_by_restoring()``)
     asked = bool(visibility.shown_by_restoring(item))
-    item.refresh_from_db(
-        fields=[
+    _refresh_locked(
+        item,
+        [
             "status",
             "trashed_at",
             "archived_when_trashed",
@@ -2248,7 +2322,6 @@ def restore(item, *, actor):
             "project",
             "is_client_visible",
         ],
-        from_queryset=Item.objects.select_for_update(),
     )
     if item.status != Status.TRASHED:
         raise ValueError(gettext("The item isn't in the trash."))
@@ -2887,7 +2960,7 @@ def new_clients(item, project):
 
 
 @transaction.atomic
-def move_to_project(item, *, project, actor, trace=True):
+def move_to_project(item, *, project, actor, trace=True, trashed=False):
     """Moves a top-level list, message, folder, doc, file or check-in
     question with everything in it (a question's occurrences and answers),
     comments, reactions, events and history to the top level of
@@ -2898,7 +2971,10 @@ def move_to_project(item, *, project, actor, trace=True):
     event naming both projects, notifying nobody, and a trace in the old
     project (an event without item, for its staff; not while merging the
     project, ``trace``: the merge's event says it). Staff only
-    (``can_move_to_project()``)."""
+    (``can_move_to_project()``). Something in the trash moves only with
+    ``trashed`` (the merge moves what's in the trash too): trashed after
+    the request read it, ``Gone`` (found 2026-11-29, verification round
+    9: the page moved it, the API answered 404)."""
     if not can_move_to_project(actor):
         raise PermissionDenied
     # The one lock order, items first, projects last (``lock_projects()``,
@@ -2914,6 +2990,8 @@ def move_to_project(item, *, project, actor, trace=True):
     # meanwhile went through). Held, its project doesn't change.
     _lock_docs(item)
     locked = lock_lists(item.pk)[item.pk]
+    if locked.status == Status.TRASHED and not trashed:
+        raise Gone
     pks = list(
         Item.objects.descendants(item, include_self=True).values_list("pk", flat=True)
     )
@@ -3164,10 +3242,16 @@ def takes_messages(project):
 
 
 def refuse_closed(todolist_item):
-    """``ValueError`` unless the list ``takes_todos()``; the import brings
-    the source's to-dos wherever they are"""
-    if not is_importing() and not takes_todos(todolist_item):
-        raise ValueError(gettext("No to-dos can be added to this list."))
+    """``ValueError`` unless the list ``takes_todos()``: archived, or in an
+    archived project (a 400 in the API); ``Gone`` when it's in the trash
+    (a 410, decided 2026-11-29 by the user, verification round 9: gone
+    meanwhile is 410 everywhere). The import brings the source's to-dos
+    wherever they are."""
+    if is_importing() or takes_todos(todolist_item):
+        return
+    if todolist_item.status == Status.TRASHED:
+        raise Gone
+    raise ValueError(gettext("No to-dos can be added to this list."))
 
 
 def text_plan(todolist_item, text, user):
@@ -3190,22 +3274,24 @@ def add_from_text(todolist, text, *, actor):
     group in order, ticked ones completed. Created silently like
     ``copy_list()``'s, with the list's visibility; the adder subscribed
     to each as its creator; one ``added_todos`` event on the list. Returns
-    the plan; ``FromTextRefused`` with its problem, nothing added."""
+    the plan; ``FromTextRefused`` with its problem, nothing added
+    (``Gone`` for a list trashed or moved out of sight meanwhile)."""
     if not may_add_to(actor, todolist):
         raise FromTextRefused(gettext("No to-dos can be added to this list."))
     # The switch read under the root's lock, as ``create_item()`` does: a
     # switch meanwhile waits or is seen (verification round 4, 2026-11-29);
     # its status too: trashed meanwhile, nothing is added (round 6)
     root = lock_lists(todolist.pk)[todolist.pk]
+    if root.status == Status.TRASHED and not is_importing():
+        # Gone, a 410 in the API (decided 2026-11-29 by the user,
+        # verification round 9)
+        raise Gone
     if not takes_todos(root):
         raise FromTextRefused(gettext("No to-dos can be added to this list."))
     # Moved to a project the adder can't open, or hidden from a client,
     # meanwhile: refused like ``create_todo()`` (found 2026-11-29,
-    # verification round 8)
-    try:
-        refuse_moved_away(todolist, root, actor)
-    except Gone as exc:
-        raise FromTextRefused(str(exc)) from exc
+    # verification round 8), ``Gone`` as there (round 9)
+    refuse_moved_away(todolist, root, actor)
     visible = root.visible_to_clients and root.has_switch
     # The locked list as it is now: moved to another project meanwhile, the
     # request's was in the old one (verification round 6, 2026-11-29)

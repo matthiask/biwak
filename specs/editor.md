@@ -47,7 +47,13 @@ toolbar on every Markdown field; pasting rich text keeps the structure.
   save wrote a list the editor's way (`[X]`, two spaces; decided
   2026-11-29 by the user, verification round 5); with somebody else's
   typing merged it answers the text the page showed with the tick, and
-  the next tick is refused (`files.operations.tick_doc()`).
+  the next tick is refused (`files.operations.tick_doc()`). Who ticks is
+  checked again under the locks (the doc's row, a comment's item's
+  root): somebody who can't see the doc or change it anymore, or the
+  item with the comment, is refused (`ops.Gone`: the page reloads with
+  the message, the API answers 410; found 2026-11-29, verification
+  round 9: the tick was dropped by the merge while the page was told it
+  was saved).
 
 ## Ticking while someone edits
 

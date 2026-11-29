@@ -447,10 +447,11 @@ class QuestionsAPITest(APITestCase):
 
 class AnswersAPITest(APITestCase):
     def test_access_lost_meanwhile(self):
-        """Between the endpoint's check and the operation: 404 for what
-        the person can't see anymore, 403 when they see it but can't answer,
-        as the check answers (found 2026-11-29, verification round 7: a
-        500)"""
+        """Between the endpoint's check and the operation: 410 for what
+        the person can't see anymore (gone meanwhile, decided 2026-11-29 by
+        the user, verification round 9: a 404 before), 403 when they see
+        it but can't answer, as the check answers (found 2026-11-29,
+        verification round 7: a 500)"""
         original = ops.answer
 
         def made_internal(item, **kwargs):
@@ -462,7 +463,7 @@ class AnswersAPITest(APITestCase):
         path = f"checkins/{self.shared.pk}/answer/"
         with mock.patch.object(ops, "answer", made_internal):
             response = self.post(self.cleo, path, {"content": "Fine"})
-        self.assertEqual(response.status_code, 404, response.content)
+        self.assertEqual(response.status_code, 410, response.content)
         item_ops.set_visibility(self.shared, visible=True, actor=self.ada)
         with mock.patch.object(ops, "can_answer", side_effect=[True, False, False]):
             response = self.post(self.cleo, path, {"content": "Fine"})

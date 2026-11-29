@@ -343,9 +343,10 @@ class APIMeanwhileTest(TestCase):
 
         with self.trashed_meanwhile(api, "item_for", self.list):
             response = self.post(f"lists/{self.list.pk}/todos/", {"title": "Call"})
-        self.assertContains(
-            response, "No to-dos can be added to this list.", status_code=400
-        )
+        # Gone meanwhile is 410 everywhere (decided 2026-11-29 by the user,
+        # verification round 9; a 400 before)
+        self.assertEqual(response.status_code, 410, response.content)
+        self.assertIn("This isn’t here anymore", response.json()["detail"])
 
     def test_archiving_a_list_trashed_meanwhile(self):
         from biwak.items import api

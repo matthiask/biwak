@@ -226,7 +226,10 @@ Unter den Notizen stehen die Kommentare, mit Reaktionen (ein schnelles
 Emoji oder ein kurzer Text) und Anhängen ([Mitteilungen, Dokumente und
 Dateien](files.de.md)). Tippe `@`, um eine Person zu erwähnen; sie wird
 benachrichtigt und abonniert
-([Benachrichtigungen](notifications.de.md)).
+([Benachrichtigungen](notifications.de.md)). Liegt das To-do inzwischen im
+Papierkorb oder kannst du es nicht mehr sehen, wenn du einen Kommentar
+(oder eine Änderung) sendest, wird nichts gespeichert und das Formular
+behält deinen Text.
 
 Zwischen den Kommentaren sagen leise Zeilen, was mit dem To-do passiert
 ist, das Älteste zuerst, mit wer und wann (mit der Maus darüber die

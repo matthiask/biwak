@@ -63,7 +63,11 @@ The form is `biwak/projects/invitations.py` with `frontend/invite.js`;
   not archived, with one "Only when tagged / Everything new" choice
   for the round, stored per project. The API's
   `projects/{id}/members/invite/` refuses an archived project too (400,
-  verification round 2, 2026-11-28: it invited and mailed).
+  verification round 2, 2026-11-28: it invited and mailed). The
+  projects are read again under their locks (`ops.lock_projects()`):
+  one archived after the form or the API read it refuses the round,
+  "Website was archived meanwhile." on every row, a 400 (found
+  2026-11-29, verification round 9: they were invited into it).
 - **All or nothing:** errors per row (the address of somebody who left,
   "activate them first", staff invited by a non-admin, an organization
   the inviter may not touch, a name over 200 or an address over 254

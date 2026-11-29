@@ -35,7 +35,15 @@ API first: everything the web interface does is possible through the API
   meanwhile, a public link for an item trashed meanwhile) is **410
   Gone** with its message (decided 2026-11-29 by the user, verification
   round 8: "it's not really a bad request, just one we do not want to
-  honor"; a 400 before, a bare 403 for the public link): `refusal()` in
+  honor"; a 400 before, a bare 403 for the public link), **everywhere**
+  (decided 2026-11-29 by the user, verification round 9): to-dos and
+  lists trashed meanwhile (creating, moving, "Add from text": a 400
+  before; archived stays a 400), comments on an item trashed or hidden
+  from the person meanwhile, a move to another project of something
+  trashed meanwhile (a 404 after rolling back), a client's check-in
+  answer to a question made internal meanwhile (a 404), a doc's PATCH
+  or a tick after losing access (a 404, or a 200 for a tick that was
+  dropped): `refusal()` in
   `biwak/api_conventions.py`, and one handler in `biwak/api.py` for
   what no endpoint answers. What was never visible stays 404. The CLI
   prints it like every error ("410: …").

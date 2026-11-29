@@ -388,6 +388,18 @@ class FilesCLITest(test_cli.CLITest):
         self.assertEqual(result.exit_code, 1)
         self.assertIn("409", result.output)
 
+    def test_tell_says_who_was_left_out(self):
+        """Who can't see the doc anymore isn't told, and the CLI says so
+        like the page (verification round 9, 2026-11-29)"""
+        doc = ops.create_doc(
+            project=self.project, title="Minutes", content="One", creator=self.ada
+        )
+        Doc.objects.filter(item=doc).update(tell_pending=True)
+        with patch.object(operations, "tell", return_value=[self.bob]):
+            result = self.biwak("docs", "tell", doc.pk)
+        self.assertEqual(result.exit_code, 0, result.output)
+        self.assertIn("Not told, they can't see it anymore: Bob.", result.output)
+
     def test_the_title_is_the_first_line(self):
         doc = ops.create_doc(
             project=self.project, title="Minutes", content="One", creator=self.ada

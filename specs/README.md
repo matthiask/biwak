@@ -55,6 +55,7 @@ confirm: `decisions-to-confirm.md`.
 | `start-dates.md` | built | start dates on to-dos, hidden from current work until they start |
 | `lists-across-projects.md` | built | copying lists, moving top-level items to another project |
 | `merging-projects.md` | built | merging one project into another: everything moves, its people join, it's archived |
+| `background-tasks.md` | spec | slow work out of the request: Django's tasks with Threadmill, previews first |
 | `todos-from-text.md` | built | dropping or pasting a Markdown list onto a to-do list: headings become groups |
 | `templates.md` | built | projects and lists started from templates kept in the app |
 | `cli-style.md` | built (0.60.0) | the CLI in the style of gov and wb: one plural group per thing, verbs as subcommands |
