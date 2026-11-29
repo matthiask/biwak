@@ -170,7 +170,10 @@ repeat goes to the next one, which repeats now, and the page says so.
   you assign them. Clients can only assign members. While somebody is
   assigned they can't unsubscribe from the to-do ("Unassign me"
   instead). Removing somebody from the project takes them off its open
-  to-dos; the history shows it, nobody gets a notification. Completed
+  to-dos; so does anything else that keeps them from seeing a to-do, like
+  hiding its list from clients or moving it into an internal list
+  (showing it again doesn't assign them again). The history shows it,
+  nobody gets a notification. Completed
   to-dos keep them. Deactivated people stay assigned until someone hands
   their to-dos over; their mark is greyed and "(inactive)" follows their
   name. They aren't offered for new assignments, but stay when you

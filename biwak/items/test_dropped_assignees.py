@@ -100,8 +100,9 @@ class DroppedAssigneesTest(TestCase):
 
 class EditFormTest(TestCase):
     """Saving the to-do's edit form never drops somebody the form can't
-    offer (not assignable anymore, e.g. a client on a to-do made internal):
-    the picker shows them, so they stay unless taken out"""
+    offer (not assignable anymore, e.g. a client on an internal to-do,
+    assigned before hiding unassigned them, verification round 5): the
+    picker shows them, so they stay unless taken out"""
 
     def setUp(self):
         self.ada = person("Ada")
@@ -118,6 +119,8 @@ class EditFormTest(TestCase):
         )
         ops.set_visibility(todolist, visible=False, actor=self.ada)
         self.todo.refresh_from_db()
+        self.todo.todo.assignees.add(self.cleo)
+        Event.objects.filter(action=Action.UNASSIGNED).delete()
         self.client.force_login(self.ada)
 
     def post(self, assignees):

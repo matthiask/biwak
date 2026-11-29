@@ -33,7 +33,9 @@ once.
 - **Show to clients…** asks first and says what changes ("Makes 12
   to-dos and 34 comments visible to 3 clients"). Hiding is one click
   ("Hide from clients") and hides the content again, with what clients
-  wrote in it.
+  wrote in it. Clients assigned to its open to-dos are unassigned, also
+  when to-dos move into an internal list; showing it again doesn't
+  assign them again.
 - Moving an item into a visible folder or list shows it to clients;
   moving it into an internal one hides it. Moving internal to-dos into
   a visible list, or internal folders, docs and files into a visible

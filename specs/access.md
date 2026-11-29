@@ -27,7 +27,8 @@ through every entry point (`AGENTS.md`).
     made limited, leaving the own organization) drops the person's
     subscriptions in the project and unassigns them from its open to-dos
     (unassigning beyond removing decided 2026-11-29 by the user,
-    verification round 5); all through operations
+    verification round 5; so does a list hidden from clients, below);
+    all through operations
     (`remove_member()`, `update_project()`, `forget_lost_access()` in
     `biwak/projects/operations.py`, `unassign_unseen()` in
     `biwak/items/operations.py`). Open pages and editors check their
@@ -160,6 +161,17 @@ through every entry point (`AGENTS.md`).
     render as for a client.
 - **Turning visibility off** hides the content again, including comments
   clients wrote; the question says so.
+- **Clients losing sight of to-dos assigned to them are unassigned**
+  (decided 2026-11-29 by the user, verification round 5: "people losing
+  sight are unassigned from open to-dos they can't open any more"; built
+  for hiding 2026-11-29): hiding a list, and moving to-dos into an
+  internal list ("Move to…", the selection's "Move…", dragging, the API,
+  the CLI), take whoever can't open them any more off the open ones,
+  trashed ones too, through `unassign()` (an "unassigned" event each by
+  whoever hid or moved them, nobody told; `ops.unassign_hidden()` in
+  `set_visibility()` and `move_todos()`). Completed to-dos keep them, as
+  everywhere. Showing the list again doesn't bring the assignments back.
+  Inactive clients are judged as if active.
 - **Reactions follow the item like comments** (decided 2026-11-29 by
   the user, verification round 5): reactions made while it was internal
   show when it's shown, like the comments written meanwhile; the

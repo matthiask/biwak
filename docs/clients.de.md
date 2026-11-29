@@ -38,6 +38,9 @@ intern, bis es gezeigt wird: lieber einmal zu wenig zeigen.
   diese Liste, 12 To-dos und 34 Kommentare für 3 Kund:innen sichtbar.“).
   Verbergen ist ein Klick („Vor Kund:innen verbergen“) und verbirgt den
   Inhalt wieder, mit dem, was Kund:innen darin geschrieben haben.
+  Kund:innen, die offenen To-dos darin zugewiesen sind, verlieren die
+  Zuweisung, auch wenn To-dos in eine interne Liste verschoben werden;
+  wieder zeigen weist sie nicht wieder zu.
 - Einen Eintrag in einen sichtbaren Ordner oder eine sichtbare Liste zu
   verschieben zeigt ihn den Kund:innen; ihn in einen internen zu
   verschieben verbirgt ihn. Interne To-dos in eine sichtbare Liste oder
