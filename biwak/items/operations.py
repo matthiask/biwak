@@ -940,6 +940,7 @@ def update_todo(
     recurrence_count=_UNCHANGED,
     base=None,
     batch=None,
+    shifted=False,
 ):
     """Changes what's given (the to-do's page and the API); assignees are
     the complete new set. Removing the recurrence removes its end and
@@ -948,7 +949,9 @@ def update_todo(
     ``editing.version()`` the form carried, so ``editing.StaleEdit`` if
     somebody saved since. Saving ends one's editing. ``batch``: the to-dos
     of one "Due date…" share it on their events, told once
-    (specs/handover.md)."""
+    (specs/handover.md). ``shifted``: the dates and "repeats until" move
+    by the same days, so the end isn't checked (decided 2026-11-29 by the
+    user, verification round 5: one postponed past it was refused)."""
     Todo.objects.select_for_update().get(item=item)
     editing.check_base(item, base, actor=actor)
     editing.stop(item, actor)
@@ -979,7 +982,7 @@ def update_todo(
             for name, value in given.items()
         }
         fields_now = _recurrence_fields(*merged.values(), stored=todo.recurrence)
-        if recurrence_ends_on is not _UNCHANGED:
+        if recurrence_ends_on is not _UNCHANGED and not shifted:
             check_repeats_until(fields_now["recurrence_ends_on"], todo.due_on)
         for name, value in fields_now.items():
             if getattr(todo, name) != value:
@@ -1073,7 +1076,7 @@ def date_todos(items, *, actor, dates, due_on=None, days=0):
             if todo.recurrence_ends_on:
                 changes["recurrence_ends_on"] = todo.recurrence_ends_on + delta
             if changes:
-                update_todo(item, actor=actor, batch=batch, **changes)
+                update_todo(item, actor=actor, batch=batch, shifted=True, **changes)
             if todo.recurrence_anchor:
                 # The whole series moves (its end too)
                 Todo.objects.filter(item=item).update(

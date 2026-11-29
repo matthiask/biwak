@@ -237,7 +237,10 @@ groupings and "assigned by" 2026-11-21; filters on a list 2026-11-24).
   date was carried along, which gives the same dates); changing
   the due date alone or the end keeps it, removing the rule removes it
   (`ops._anchor()`). Shifting the dates ("Due date…" with "Move by",
-  copying a list with shifted dates) shifts it with "repeats until";
+  copying a list with shifted dates) shifts it with "repeats until",
+  which isn't checked against the due date then (both move by the same
+  days; decided 2026-11-29 by the user, verification round 5: a to-do
+  postponed past its end refused the whole selection);
   copying without dates drops it. The importer goes through the same
   operations (the due date, not Basecamp's `start_date`). Migration
   `items/0027_recurrence_anchor` backfilled existing rules from their

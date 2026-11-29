@@ -114,8 +114,9 @@ somebody leaves and their to-dos go to someone else:
   for all the to-dos.
 - **Due date…** gives them all one due date ("Set a date"; start dates
   stay, so it can't be before one of them), moves their dates by a
-  number of days ("Move by", start dates and "repeats until" too; of
-  to-dos without a due date only "repeats until") or removes them ("Remove", the
+  number of days ("Move by", start dates and "repeats until" too, also
+  of a to-do postponed past its end; of to-dos without a due date only
+  "repeats until") or removes them ("Remove", the
   start dates too). Their subscribers are told once for all of them
   ("Ada changed the dates of 23 to-dos").
 
