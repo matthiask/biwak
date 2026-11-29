@@ -115,7 +115,12 @@ Made-up samples of each shape in `biwak/forwarding/samples/`.
   defaults to the subject.
 - Filing deletes the forwarded mail (and its files, copied into the
   item's attachments); deleting asks first. Forwarded mails aren't in the
-  audit log nor in the admin: the forwarder's only.
+  audit log nor in the admin: the forwarder's only. Filed twice at once
+  (a double click, two CLI runs) the second waits for the first (the
+  mail read again under a lock) and is refused, "This mail has been
+  filed or deleted already." (the form's error, a 400), nothing filed
+  twice; deleting it again does nothing (found 2026-11-29, verification
+  round 7: two items).
 - The message form has no "Subscribers": the project is chosen in the same
   form, so posting tells those told by default only.
 - **Mention syntax from outside isn't a mention** (consistent,

@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Biwak\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-29 12:48+0100\n"
+"POT-Creation-Date: 2026-11-29 13:00+0100\n"
 "PO-Revision-Date: 2026-11-22 14:00+0100\n"
 "Last-Translator: Biwak\n"
 "Language-Team: German\n"
@@ -3053,6 +3053,10 @@ msgstr "An: %(people)s"
 #, python-format
 msgid "Cc: %(people)s"
 msgstr "Cc: %(people)s"
+
+#: biwak/forwarding/operations.py
+msgid "This mail has been filed or deleted already."
+msgstr "Diese Mail wurde schon abgelegt oder gelöscht."
 
 #: biwak/forwarding/views.py biwak/items/assigning.py biwak/items/views.py
 msgid "List and group"
