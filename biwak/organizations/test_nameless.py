@@ -453,3 +453,21 @@ class MentionLabelsTest(TestCase):
         self.assertEqual(
             json.loads(html.unescape(names)), {str(self.olga.pk): "olga.private"}
         )
+
+    def test_a_label_typed_by_hand_in_a_page_form(self):
+        """An address typed as the label is stored as the neutral name, like
+        the API (verification round 8)"""
+        from biwak.items.models import Comment
+
+        self.client.force_login(self.ada)
+        self.client.post(
+            f"/todos/{self.todo.pk}/",
+            {
+                "form": "comment",
+                "content": f"Ask [@olga.private](person:{self.olga.pk})",
+            },
+        )
+        self.assertEqual(
+            Comment.objects.get(item=self.todo).content,
+            f"Ask [@Someone at Other Client Ltd](person:{self.olga.pk})",
+        )

@@ -314,19 +314,34 @@ def resolve(item, text, *, author):
         return syntax(found[0], author) if len(found) == 1 else match[0]
 
     # Not inside the syntax: split it out first; its labels made safe for
-    # every reader (``mention_label()``), e.g. the API's ``short_name``
-    parts = MENTION.split(text)
-    written = unknown({int(pk) for pk in parts[2::3]}, {})
+    # every reader (``safe_labels()``), e.g. the API's ``short_name``
+    parts = MENTION.split(safe_labels(text))
     result = []
     for index in range(0, len(parts), 3):
         chunk = MENTION_EMAIL.sub(email, parts[index])
         result.append(MENTION_NAME.sub(name, chunk))
         if index + 2 < len(parts):
-            label = parts[index + 1]
-            if user := written.get(int(parts[index + 2])):
-                label = safe_label(mention_label(user, label))
-            result.append(f"[@{label}](person:{parts[index + 2]})")
+            result.append(f"[@{parts[index + 1]}](person:{parts[index + 2]})")
     return "".join(result)
+
+
+def safe_labels(text):
+    """The syntax's labels safe for every reader (``mention_label()``): an
+    address or its local part written as the label is the neutral name
+    (the API, mail replies, and forms of pages, where it's typed by hand:
+    verification round 8)"""
+    if "](person:" not in (text or ""):
+        return text
+    written = unknown(mentioned_ids(text), {})
+
+    def label(match):
+        if user := written.get(int(match[2])):
+            safe = mention_label(user, match[1])
+            if safe != match[1]:
+                return f"[@{safe_label(safe)}](person:{match[2]})"
+        return match[0]
+
+    return MENTION.sub(label, text)
 
 
 def update(item, text, *, comment=None, actor, event=None, previous="", credit=None):

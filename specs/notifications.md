@@ -159,8 +159,10 @@ outside changed nothing but fields the batch changed (decided
   by clients in the API's text and where the label is shown): the label
   of a person without a name is the neutral one ("Someone at Example
   Ltd", `organizations.names.mention_label()`, the `@` list's `label`,
-  in the typist's language); the API and mail replies replace an address
-  or its local part written as a label (the API's `short_name` for
+  in the typist's language); the API, mail replies and the pages' forms
+  (typed by hand, `mentions.safe_labels()`, found 2026-11-29,
+  verification round 8) replace an address or its local part written as
+  a label (the API's `short_name` for
   staff), and labels stored before that are the address or its local
   part (and not the person's name) read as the neutral name wherever the
   label is shown (pages, mails, `*_html`, plain text, public pages).

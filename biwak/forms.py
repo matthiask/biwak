@@ -75,6 +75,12 @@ class BootstrapMixin:
                 value = line_breaks(value)
                 if isinstance(initial, str) and initial:
                     value = keep_source(value, line_breaks(initial))
+                if "](person:" in value:
+                    from biwak.activity.mentions import safe_labels
+
+                    # Never an address as a label, also typed by hand
+                    # (verification round 8)
+                    value = safe_labels(value)
                 self.cleaned_data[name] = value
 
 
