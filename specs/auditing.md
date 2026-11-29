@@ -142,7 +142,11 @@ log.
   `settings.py`): the `biwak` loggers from info up, with time, level and
   logger: each incoming mail's result, attachments left out of forwarded
   mails, failed pushes, mail sends retried, unknown delivery events, live
-  doc warnings. How long it's kept depends on the cluster. Tests print
+  doc warnings, files without a preview (`biwak.files.previews`: "No
+  preview for file version …" for a file pdfium or Pillow refuses, "…
+  took too long" or "… failed: …" for a PDF tried again at night, and
+  "… failed again" for a night's try; named 2026-11-29, verification
+  round 7). How long it's kept depends on the cluster. Tests print
   warnings only.
 - **Daily:** `check_visibility` in `fairy_tasks` mails the admins when
   stored visibility and the item tree disagree.

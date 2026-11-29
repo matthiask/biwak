@@ -21,8 +21,8 @@ from PIL import Image, ImageFile
 from biwak import images
 from biwak.accounts.models import NotificationLevel
 from biwak.activity.models import Action, Event, Notification
-from biwak.files import attachments, operations, previews
-from biwak.files.models import preview_name
+from biwak.files import attachments, operations, pdf_page, previews
+from biwak.files.models import FileVersion, preview_name
 from biwak.items import operations as ops, visibility
 from biwak.items.models import Folder, Item, Kind
 from biwak.projects import operations as project_ops
@@ -1718,7 +1718,20 @@ class PreviewTest(Fixture, TestCase):
 
 
 HANGING = [sys.executable, "-c", "import time; time.sleep(30)"]
-REFUSING = [sys.executable, "-c", "import sys; sys.exit('Not a PDF')"]
+REFUSING = [
+    sys.executable,
+    "-c",
+    f"import sys; print('Not a PDF', file=sys.stderr); sys.exit({pdf_page.REFUSED})",
+]
+# Failing without pdfium refusing the file (verification round 7): killed
+# (for memory, say), crashing, not starting
+KILLED = [
+    sys.executable,
+    "-c",
+    "import os, signal; os.kill(os.getpid(), signal.SIGKILL)",
+]
+CRASHING = [sys.executable, "-c", "raise MemoryError"]
+MISSING = ["/nonexistent/python"]
 
 
 class NightPreviewTest(Fixture, TestCase):
@@ -1790,6 +1803,30 @@ class NightPreviewTest(Fixture, TestCase):
             self.night(REFUSING)
         self.assertEqual(self.tries(), 0)
         self.assertEqual(self.preview().status_code, 404)
+
+    def test_a_child_failing_otherwise_is_tried_again(self):
+        """Only pdfium's own refusal is a broken file: a child killed,
+        crashing or not starting is retried like a timeout (found
+        2026-11-29, verification round 7: counted as broken)"""
+        for renderer in [KILLED, CRASHING, MISSING]:
+            with self.subTest(renderer[-1]):
+                FileVersion.objects.update(preview_tries=3)
+                with self.assertLogs("biwak.files.previews", "WARNING"):
+                    self.night(renderer)
+                self.assertEqual(self.tries(), 2)
+
+    def test_on_a_request(self):
+        for renderer in [KILLED, CRASHING, MISSING]:
+            with self.subTest(renderer[-1]):
+                item = self.upload("killed.pdf", content=pdf(), visible=True)
+                self.client.force_login(self.ada)
+                with (
+                    patch.object(previews, "PDF_RENDERER", renderer),
+                    self.assertLogs("biwak.files.previews", "WARNING"),
+                ):
+                    response = self.client.get(reverse("file_preview", args=[item.pk]))
+                self.assertEqual(response.status_code, 404)
+                self.assertEqual(item.upload.versions.get().preview_tries, 3)
 
     def test_a_broken_file_isnt_tried_at_night(self):
         item = self.upload("broken.pdf", content=b"not a pdf", visible=True)

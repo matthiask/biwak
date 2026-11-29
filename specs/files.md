@@ -519,7 +519,11 @@ versions.
   `FileVersion.preview_tries`), then none for good. At night, reading
   the file failing (the storage, the network) uses up a try like a
   timeout; a file pdfium or Pillow refuses has none for good at once, on
-  a request or at night, and isn't tried at night. On a request, a
+  a request or at night, and isn't tried at night. Only pdfium's own
+  refusal is a broken file (the child exits with `pdf_page.REFUSED`): a
+  child killed (for memory, by a signal), crashing or not starting is
+  tried again at night like a timeout (`ChildFailed`; found 2026-11-29,
+  verification round 7: counted as broken). On a request, a
   storage error stays an error (500), not remembered: the next request
   tries again. Only current versions are tried; a new version starts
   over, as any new file. The preview views aren't in a transaction

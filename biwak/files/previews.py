@@ -21,7 +21,7 @@ from PIL import Image, ImageOps
 
 from biwak.files import attachments
 from biwak.files.models import FileVersion, failed_preview_name, preview_name
-from biwak.files.pdf_page import HEIGHT, WIDTH, scale as _scale
+from biwak.files.pdf_page import HEIGHT, REFUSED, WIDTH, scale as _scale
 from biwak.images import open_image
 
 
@@ -58,6 +58,12 @@ class TimedOut(Exception):
     """Rendering took longer than its limit"""
 
 
+class ChildFailed(TimedOut):
+    """The child failed without pdfium refusing the file (killed for
+    memory, crashing, not starting): tried again at night like a timeout
+    (found 2026-11-29, verification round 7: counted as broken)"""
+
+
 def _image(data):
     """The image, its size checked before decoding it (``TooLarge``: no
     preview, ``biwak.images.MAX_PIXELS``); JPEGs decoded at the
@@ -71,7 +77,8 @@ def _image(data):
 def _pdf_page(data, *, timeout=None):
     """The first page, rendered by ``PDF_RENDERER`` within ``timeout``
     seconds (``PDF_TIMEOUT``), ``TimedOut`` otherwise; an error when
-    pdfium refuses the file"""
+    pdfium refuses the file (``pdf_page.REFUSED``), ``ChildFailed`` when
+    the child fails otherwise"""
     try:
         done = subprocess.run(
             PDF_RENDERER,
@@ -83,8 +90,13 @@ def _pdf_page(data, *, timeout=None):
         )
     except subprocess.TimeoutExpired:
         raise TimedOut from None
+    except OSError as exc:
+        raise ChildFailed(str(exc)) from exc
+    stderr = done.stderr.decode(errors="replace")[-1000:]
+    if done.returncode == REFUSED:
+        raise ValueError(stderr)
     if done.returncode:
-        raise ValueError(done.stderr.decode(errors="replace")[-1000:])
+        raise ChildFailed(f"Exit code {done.returncode}: {stderr}")
     image = Image.open(io.BytesIO(done.stdout))
     image.load()
     return image
@@ -148,8 +160,11 @@ def _make(version, storage, name):
         return None
     try:
         data = render(version)
-    except TimedOut:
-        logger.warning("The preview of file version %s took too long", version.pk)
+    except TimedOut as exc:
+        if isinstance(exc, ChildFailed):
+            logger.warning("The preview of file version %s failed: %s", version.pk, exc)
+        else:
+            logger.warning("The preview of file version %s took too long", version.pk)
         storage.save(failed, ContentFile(b""))
         FileVersion.objects.filter(pk=version.pk).update(preview_tries=NIGHT_TRIES)
         return None
