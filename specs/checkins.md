@@ -248,7 +248,10 @@ Traps the tests cover (`schedule.py`):
 - **`each`** goes through the normal notifications to the question's
   subscribers; everybody else gets nothing per answer unless mentioned.
   "Each" counts only while the person is subscribed to the question (decided 2026-11-21): a choice left from before
-  unsubscribing doesn't bring the answers back.
+  unsubscribing doesn't bring the answers back. Staff answering again,
+  restoring their answer from the trash and changing it, isn't mailed
+  as an answer (decided 2026-11-29 by the user, verification round 5):
+  it's the restoring and an edit of the old answer, told as those are.
 - **"Unsubscribe from this"** in the question mail (and the summary)
   unsubscribes from the question: the summaries stop, as before. The
   page says so honestly (decided 2026-11-28 by the user, verification
