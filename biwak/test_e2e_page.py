@@ -204,7 +204,11 @@ class NavSearchTest(E2ETestCase):
         with self.subTest("desktop"):
             page = self.page
             self.check(page, hint_visible=True)
-            expect(page.locator(".wb-nav-search-hint")).to_have_text("Ctrl+K")
+            # The browser's platform: "⌘K" on a Mac (palette.js)
+            mac = page.evaluate("() => /Mac/.test(navigator.platform)")
+            expect(page.locator(".wb-nav-search-hint")).to_have_text(
+                "⌘K" if mac else "Ctrl+K"
+            )
         with self.subTest("phone"):
             page = self.login(self.ada, viewport={"width": 360, "height": 740})
             self.check(page, hint_visible=False)
