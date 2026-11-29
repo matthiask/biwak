@@ -144,6 +144,11 @@ class UserAdmin(admin.ReadWriteModelAdmin):
         from biwak.projects import locks
 
         if not change:
+            # Joining its organization at the same moment as it's merged,
+            # marked the own one or changes its kind, like a move (found
+            # 2026-11-29, verification round 11)
+            if lock_joined(obj.organization) is not None:
+                check_fits(obj.organization, is_client=obj.is_client, name=obj)
             super().save_model(request, obj, form, change)
             return
         # Their access may change in every project they see (all-access
