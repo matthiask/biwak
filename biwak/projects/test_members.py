@@ -240,6 +240,47 @@ class MembersTest(TestCase):
         self.assertEqual(self.client.get(limited.get_absolute_url()).status_code, 200)
 
 
+class ClientsSeeTheirOrganizationsAddressesTest(TestCase):
+    """As on the People page: the project's people page and the API
+    (decided 2026-11-29 by the user, verification)"""
+
+    def setUp(self):
+        self.ada = person("Ada")
+        self.cleo = person("Cleo", client=True)
+        self.dora = person("Dora", client=True)
+        self.olga = person("Olga", client=True, organization="Other Client Ltd")
+        self.project = project(members=[self.ada, self.cleo, self.dora, self.olga])
+
+    def test_page(self):
+        self.client.force_login(self.cleo)
+        response = self.client.get(f"/projects/{self.project.pk}/people/")
+        self.assertContains(response, "dora@example.org")
+        self.assertContains(response, "cleo@example.org")
+        self.assertNotContains(response, "olga@example.org")
+        self.assertNotContains(response, "ada@example.org")
+        self.client.force_login(self.ada)
+        response = self.client.get(f"/projects/{self.project.pk}/people/")
+        self.assertContains(response, "olga@example.org")
+
+    def test_api(self):
+        self.client.force_login(self.cleo)
+        emails = {
+            m["name"]: m["email"]
+            for m in self.client.get(
+                f"/api/v1/projects/{self.project.pk}/members/"
+            ).json()
+        }
+        self.assertEqual(
+            emails,
+            {
+                "Ada Example": None,
+                "Cleo Example": "cleo@example.org",
+                "Dora Example": "dora@example.org",
+                "Olga Example": None,
+            },
+        )
+
+
 class LimitingTest(TestCase):
     """Making a project limited takes access from staff who aren't members:
     their subscriptions go and they're unassigned from its open to-dos, as

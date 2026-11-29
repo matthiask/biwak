@@ -20,7 +20,11 @@ from biwak.items.models import Item, Kind, Status
 from biwak.modals import form_response
 from biwak.organizations import operations as org_ops
 from biwak.organizations.models import Kind as OrgKind, Organization
-from biwak.organizations.people import invitation_actions, project_groups
+from biwak.organizations.people import (
+    invitation_actions,
+    project_groups,
+    shows_email,
+)
 from biwak.projects import operations as project_ops, template_views
 from biwak.projects.models import Project
 from biwak.projects.overview import ProjectOrder, overview
@@ -423,6 +427,7 @@ def project_people(request, pk):
         ).order_by(Lower("user__full_name"), "user__email")
     )
     for m in memberships:
+        m.user.show_email = shows_email(request.user, m.user)
         m.user.show_invitation = can_manage and m.user.is_invited
         m.user.manage_invitation = project_ops.can_manage_invitation(
             request.user, m.user

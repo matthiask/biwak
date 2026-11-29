@@ -14,7 +14,8 @@ other side.
   the palette, mails and the API leave it out.
 - **Only people they work with:** a client sees the members of the
   project and people who act in what they see (a comment's author, for
-  example), not the rest of the staff.
+  example), not the rest of the staff. Of addresses, they see only
+  those of people in their own organization.
 
 ## Showing and hiding
 

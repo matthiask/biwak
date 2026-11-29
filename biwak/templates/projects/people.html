@@ -67,7 +67,7 @@
                     {% if m.user.is_client %}<span
                         class="badge wb-client-badge"
                       >{% translate "Client" %}</span>{% endif %}
-                    {% if not request.user.is_client %}<div class="small text-body-secondary">
+                    {% if m.user.show_email %}<div class="small text-body-secondary">
                         {{ m.user.email }}
                       </div>{% endif %}
                     {% include "organizations/_invitation.html" with person=m.user next=request.get_full_path %}
