@@ -462,7 +462,10 @@ def question_answer(request, pk):
     if not ops.can_answer(request.user, item):
         raise PermissionDenied
     # ``?answer=``: one of the person's active answers, each with its own
-    # "Edit" (decided 2026-11-29 by the user, verification round 5)
+    # "Edit" (decided 2026-11-29 by the user, verification round 5); the
+    # form posts the answer it shows, also without it (found 2026-11-29,
+    # verification round 6: with another one active meanwhile, the post
+    # edited the newest and the stale edit check blamed the person)
     if chosen := request.GET.get("answer") or request.POST.get("answer"):
         try:
             existing = ops.chosen_answer(item, request.user, int(chosen))
@@ -519,7 +522,6 @@ def question_answer(request, pk):
             "occurrence": occurrence,
             "existing": existing,
             "region": f"answer-{existing.pk}-text" if existing else "",
-            "chosen": bool(chosen),
             "form": form,
             "base": base,
             "shows": shows,
