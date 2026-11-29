@@ -70,7 +70,10 @@ its item's.
   verification round 5: the other open editors couldn't load an image
   until the save linked it): its `data-attachments` carries `?item=`
   (`attachments_attrs project item`), the upload view links them to the
-  doc if the person may write in it (`live.access()`, 404 else);
+  doc if the person may write in it (`live.access()`, 404 else), in
+  the doc's project whatever the URL's (found 2026-11-29, verification
+  round 6: an editor left open across a move to another project got a
+  404);
   `Attachment.objects.visible_to()` lets a draft's creator see its
   attachments. Once linked
   an attachment stays with its item. Unlinked ones are visible only to

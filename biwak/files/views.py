@@ -25,11 +25,13 @@ def attachment_json(attachment):
     }
 
 
-def _live_doc(request, project):
+def _live_doc(request):
     """``?item=``: the doc of the live editor the file is attached in,
     which the person may write in (404 else), linked at once so the other
     open editors load it before the save links it (decided 2026-11-29 by
-    the user, verification round 5)"""
+    the user, verification round 5). Whatever project it's in now: an
+    editor left open across a move keeps uploading (found 2026-11-29,
+    verification round 6: a 404)."""
     from biwak.collab import live
 
     if not (pk := request.GET.get("item")):
@@ -40,15 +42,16 @@ def _live_doc(request, project):
         raise Http404("Bad item") from error
     if live.access(request.user, pk) != live.WRITE:
         raise Http404("No doc to write in")
-    return get_object_or_404(Item, pk=pk, project=project)
+    return get_object_or_404(Item.objects.select_related("project"), pk=pk)
 
 
 @require_POST
 def attachment_upload(request, pk):
     """Dropping, pasting or attaching a file in a text field
     (frontend/attachments.js): the attachment and the Markdown to insert"""
-    project = project_for(request, pk)
-    item = _live_doc(request, project)
+    # A doc's attachments are in its project (``link()`` moves them along)
+    item = _live_doc(request)
+    project = item.project if item else project_for(request, pk)
     if not (file := request.FILES.get("file")):
         return JsonResponse({"detail": _("No file.")}, status=400)
     if not file.size:
