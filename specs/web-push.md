@@ -167,7 +167,11 @@ In this order, each step with its tests:
   or its oldest `WAIT_AT_MOST` (`mails.due()`, like the mails, 2026-11-28).
   What the person may see is `mails._deliverable()`, checked when
   pushing; what they mustn't see any more is marked pushed without a
-  push.
+  push, and `push_skipped`: a push claimed but never delivered doesn't
+  count as pushed (decided 2026-11-29 by the user, verification round
+  7: a mention whose item was trashed before its push, told again by an
+  edit after the restore, was mailed but never pushed): a merged edit
+  telling it again pushes it (`notify._seen_pushes()`).
 - **Only what came after subscribing** (confirmed 2026-11-22): a
   notification pushes only for people with a device subscribed before
   it, so turning pushes on doesn't bring old mentions: before it
