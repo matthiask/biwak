@@ -63,13 +63,18 @@ Templates copy lists the same way (`templates.md`).
 - **People** (decided 2026-11-22): assignees of open to-dos stay. Those who see the
   item in the target (members; own staff of an all-access project) just
   stay (the people asked on a check-in count as its assignees, decided
-  2026-11-29: staff added, clients who won't see it unsubscribed, kept
+  2026-11-29, those who see it now only, verification round 9: staff added, clients who won't see it unsubscribed, kept
   in "People asked" and not asked there, as `checkins.md` keeps them), own staff and externals who aren't members are added as members
   (also own staff of an all-access project, decided 2026-11-29 by the
   user, verification round 5) (the
   default notification choice), clients who don't are dropped with
   their assignments and subscriptions. Subscribers who won't see it
-  there are dropped, not added. The modal lists both first ("Dan
+  there are dropped, not added. Deactivated staff and externals
+  assigned who wouldn't see it there are added as inactive members and
+  stay assigned, for the handover, when moving or merging, not when
+  copying (decided 2026-11-29 by the user, verification round 9: they
+  were unassigned while active ones were added; `people_plan(inactive=True)`).
+  The modal lists both first ("Dan
   Example will be added to Website.", "Cleo Example won't see it in
   Website: they'll be unassigned and unsubscribed."); one rule,
   `ops.staying()` and `people_plan()`.
@@ -80,6 +85,11 @@ Templates copy lists the same way (`templates.md`).
   before leave clients' sight (decided 2026-11-28 by the user,
   verification round 2, `access.md`), also to-dos moved into an internal
   list of another project.
+- **Out of a limited project into an all-access one** all staff see
+  it there: the modal says so first ("Pitch is limited: all staff will
+  see its items in Website."), the API's 400 too, also for to-dos moved
+  into a list of another project and for merging (decided 2026-11-29 by
+  the user, verification round 9: nothing said so; `opening_note()`).
 - **Mentions** of people not in the target stay as text, rendered as
   for non-members (`notifications.md`).
 - **Records** a `moved` event in both projects' terms ("moved Launch

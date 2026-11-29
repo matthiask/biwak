@@ -633,8 +633,9 @@ def item_move(request, item_id: int, data: ItemMoveIn):
     """Moves a folder, doc or file into a folder or to the root; the
     visibility follows the new place. Clients only move what they created,
     into folders they see. With ``project_id`` of another project (staff
-    only), a top-level list, message, folder, doc or file moves to its top level,
-    with everything in it; assignees and subscribers who aren't members
+    only), a top-level list, message, check-in, folder, doc or file moves
+    to its top level, with everything in it (a check-in with its
+    occurrences and answers); assignees and subscribers who aren't members
     there are dropped and clients there may see it: without ``confirm``
     that's a 400 saying so. An internal item into a folder clients see is
     a 400 saying what it shows without ``show_to_clients``."""
@@ -1017,13 +1018,21 @@ class TellIn(Schema):
     )
 
 
-@router.post("docs/{doc_id}/tell/", response=DocOut)
+class ToldOut(DocOut):
+    left_out: list[PersonOut] = Field(
+        description="Not told: they can't see the doc anymore (its folder"
+        " was hidden, they left)."
+    )
+
+
+@router.post("docs/{doc_id}/tell/", response=ToldOut)
 def doc_tell(request, doc_id: int, data: TellIn):
     """Answers “Tell people about it?”, asked once of the creator of a doc
     begun as a draft (specs/files.md): those who want to hear are told,
-    and ``also``. What was typed is saved first; a draft still empty is a
-    400, an answered question a 409 (decided 2026-11-28 by the user,
-    verification round 2)."""
+    and ``also``; ``left_out`` names those who can't see it anymore. What
+    was typed is saved first; a draft still empty is a 400, an answered
+    question a 409 (decided 2026-11-28 by the user, verification round 2),
+    also when it was answered meanwhile (verification round 9)."""
     item = item_for(request, doc_id, Kind.DOC, drafts=True)
     if item.creator_id != request.user.pk:
         raise HttpError(403, _("Only the doc's creator is asked."))
@@ -1041,8 +1050,13 @@ def doc_tell(request, doc_id: int, data: TellIn):
         )
         if person not in told
     ]
-    operations.tell(item, actor=request.user, also=also, note=data.note)
-    return doc_out(item_for(request, doc_id, Kind.DOC), request.user)
+    left_out = operations.tell(item, actor=request.user, also=also, note=data.note)
+    if left_out is None:
+        # Answered meanwhile (the page, or an hour without an answer)
+        raise HttpError(409, _("This was answered already."))
+    return doc_out(item_for(request, doc_id, Kind.DOC), request.user) | {
+        "left_out": [person_out(person) for person in left_out]
+    }
 
 
 # Files ------------------------------------------------------------------

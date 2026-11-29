@@ -4,6 +4,7 @@ the API"""
 
 import datetime as dt
 
+import time_machine
 from django.core import mail
 from django.test import TestCase, override_settings
 from django.urls import reverse
@@ -14,6 +15,7 @@ from biwak.activity import lantern
 from biwak.activity.mails import send_mails
 from biwak.activity.models import Action, Event, Notification
 from biwak.activity.operations import subscribe
+from biwak.activity.test_quiet_hours import MONDAY, at
 from biwak.items import operations as ops
 from biwak.projects.operations import add_member
 from biwak.test_utils import assert_modal, assert_modal_redirect, person, project
@@ -156,9 +158,12 @@ class AssignTodosTest(TestCase):
         subscribe(eve, self.invoice)
         self.bob.mail_delivery = MailDelivery.DIGEST
         self.bob.save()
-        self.assign([self.copy, self.photos, self.invoice], [self.bob])
+        # On the wall clock in Zurich: "a day and 8 hours later" passed
+        # midnight there after 15:00 UTC, before the next digest was due
+        with time_machine.travel(at(f"{MONDAY} 10:00"), tick=False):
+            self.assign([self.copy, self.photos, self.invoice], [self.bob])
         with self.captureOnCommitCallbacks(execute=True):
-            send_mails(now=timezone.now() + dt.timedelta(days=1, hours=8))
+            send_mails(now=at("2026-11-24 07:00"))
         (to_bob,) = [m for m in mail.outbox if m.to == [self.bob.email]]
         self.assertEqual(to_bob.body.count("Ada Example assigned you 3 to-dos."), 1)
         self.assertNotIn("assigned you a to-do", to_bob.body)

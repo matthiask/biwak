@@ -598,8 +598,10 @@ class QueriesTest(ImportCase):
         # creating in them, verification round 6; 1,417 after assigning
         # took its list's lock and moves read the projects again under
         # theirs, verification round 7; 1,418 after a run checks whether
-        # its project was merged into another, merging projects)
-        self.assertLessEqual(len(queries.captured_queries), 1418)
+        # its project was merged into another, merging projects; 1,432
+        # after the roots are read again under their locks and bulk
+        # actions lock first, verification round 9)
+        self.assertLessEqual(len(queries.captured_queries), 1432)
 
     def test_an_interrupted_run_leaves_the_activity_as_far_as_it_got(self):
         def fail(path):
@@ -1381,6 +1383,46 @@ class BiwakChangesStayTest(ImportCase):
         self.run_import()
         plan.refresh_from_db()
         self.assertTrue(plan.is_client_visible)
+
+    def test_a_folder_staff_made_visible(self):
+        """An internal top-level folder of Basecamp ("Private", with the
+        internal subfolder "Deeper") shown to clients in Biwak: later runs
+        went on (found 2026-11-29 in verification round 9: every one
+        crashed, dry runs too), its internal children unchanged in
+        Basecamp stay, a new internal one goes into "Private (internal)",
+        as for lists"""
+        self.run_import()
+        private = self.item("Private")
+        ops.set_visibility(private, visible=True, actor=self.ada)
+        self.run_import(dry_run=True)
+        self.run_import()
+        self.assertTrue(self.item("Deeper").is_client_visible)
+        self.client_.data["/vaults/420/documents.json"].append(
+            support.recording(
+                4202,
+                "Document",
+                "Secret plan",
+                support.ADA,
+                self.LATER,
+                parent={"id": 420, "type": "Vault", "title": "Private"},
+                visible=False,
+                content="<div>Secret</div>",
+                content_attachments=[],
+            )
+        )
+        dry = self.run_import(dry_run=True)
+        report = self.run_import()
+        plan = self.item("Secret plan")
+        self.assertEqual(plan.parent, self.item("Private (internal)"))
+        self.assertFalse(plan.is_client_visible)
+        self.assertEqual(
+            report.internal,
+            ["doc 4202 ('Secret plan') into folder \"Private (internal)\""],
+        )
+        self.assertEqual(dry.internal, report.internal)
+        private.refresh_from_db()
+        self.assertTrue(private.is_client_visible)
+        self.assertEqual(visibility.check(), [])
 
     def test_the_switch_of_what_has_no_children_follows_basecamp(self):
         """Messages, docs, files and forwards follow Basecamp's switch
@@ -2932,6 +2974,87 @@ class MovesTest(ImportCase):
         )
         self.assertEqual(dry.internal, report.internal)
         self.assertEqual(visibility.check(), [])
+
+    def new_todo(self, tid, title, parent):
+        return support.recording(
+            tid,
+            "Todo",
+            title,
+            support.ADA,
+            self.LATER,
+            parent=parent,
+            content=title,
+            description="",
+            description_attachments=[],
+            completed=False,
+            starts_on=None,
+            due_on=None,
+            assignees=[],
+            completion_subscribers=[],
+            steps=[],
+            visible_to_clients=False,
+        )
+
+    def test_the_group_of_a_twin_made_again_in_an_earlier_run(self):
+        """The twin made again for an ungrouped to-do, the group needed in
+        a later run: made again then too (found 2026-11-29 in verification
+        round 9: only twins made again in the same run got their groups)"""
+        data = self.client_.data
+        data["/todolists/3014/todos.json"][0] |= {
+            "visible_to_clients": False,
+            "updated_at": self.LATER,
+        }
+        self.run_import()
+        self.item("Kitchen plan (internal)").delete()
+        # Peel potatoes (deleted with the twin) shown to clients again in
+        # Basecamp: nothing of Week 1 goes into the twin in the next run
+        data["/todolists/3014/todos.json"][0] |= {
+            "visible_to_clients": True,
+            "updated_at": "2026-03-02T08:00:00.000Z",
+        }
+        kitchen = {"id": 301, "type": "Todolist", "title": "Kitchen plan"}
+        data["/todolists/301/todos.json"].append(
+            self.new_todo(3017, "Scrub the floor", kitchen)
+        )
+        self.run_import()
+        twin = self.item("Kitchen plan (internal)")
+        self.assertEqual(self.item("Scrub the floor").parent, twin)
+        week = {"id": 3014, "type": "Todolist", "title": "Week 1"}
+        data["/todolists/3014/todos.json"].append(
+            self.new_todo(3016, "Boil potatoes", week)
+        )
+        self.run_import()
+        boil = self.item("Boil potatoes")
+        self.assertEqual((boil.parent, boil.todo.group.title), (twin, "Week 1"))
+        # One staff deleted from the twin made again stays deleted
+        boil.todo.group.delete()
+        data["/todolists/3014/todos.json"].append(
+            self.new_todo(3018, "Mash potatoes", week)
+        )
+        self.run_import()
+        self.assertIsNone(self.item("Mash potatoes").todo.group)
+
+    def test_a_twin_made_again_is_dated_now(self):
+        """As the import's reaction to a change in Biwak: now, by nobody
+        (found 2026-11-29 in verification round 9: at the container's
+        creation in Basecamp, by the to-do's creator)"""
+        self.client_.data["/todolists/3014/todos.json"][0] |= {
+            "visible_to_clients": False,
+            "updated_at": self.LATER,
+        }
+        self.run_import()
+        self.item("Kitchen plan (internal)").delete()
+        deleted = timezone.now()
+        week = {"id": 3014, "type": "Todolist", "title": "Week 1"}
+        self.client_.data["/todolists/3014/todos.json"].append(
+            self.new_todo(3016, "Boil potatoes", week)
+        )
+        self.run_import()
+        again = self.item("Kitchen plan (internal)")
+        self.assertGreaterEqual(again.created_at, deleted)
+        event = Event.objects.get(item=again, action=Action.CREATED)
+        self.assertGreaterEqual(event.created_at, deleted)
+        self.assertIsNone(event.actor)
 
     def test_visible_into_an_internal_folder_staying_where_it_is(self):
         """What is visible in Basecamp goes into the folder all the same"""
@@ -6255,6 +6378,46 @@ class MergedInBiwakTest(ImportCase):
         self.run_import()
         self.assertIn("  merged into Zoo in Biwak: imported there", self.lines)
         self.assertEqual(self.item("Wash the pots").project, zoo)
+
+    def test_merged_back(self):
+        """Camp brought back from the archive, Website merged into it: runs
+        import into Camp (found 2026-11-29 in verification round 9: into
+        Website, archived and empty)"""
+        project_ops.unarchive_project(self.camp, actor=self.ada)
+        project_ops.merge_project(
+            Project.objects.get(pk=self.website.pk),
+            into=Project.objects.get(pk=self.camp.pk),
+            actor=self.ada,
+        )
+        todos = self.client_.data["/todolists/301/todos.json"]
+        todos.append(todos[0] | {"id": 3099, "title": "Wash the pots"})
+        self.client_.data[f"/projects/{support.PROJECT}/people.json"].append(
+            support.EVE
+        )
+        self.run_import()
+        self.assertNotIn("  merged into Website in Biwak: imported there", self.lines)
+        self.assertEqual(self.item("Wash the pots").project, self.camp)
+        self.assertTrue(self.camp.is_member(User.objects.get(email="eve@example.org")))
+
+    def test_a_first_import_stopped_among_the_people(self):
+        """Merged before the first import got through its people: those
+        left join the target as people new in Basecamp do, by nobody, now,
+        not at Basecamp's creation date by who imports (verification round
+        9's risk: the target's history said Ada added them back then)"""
+        mapped = ImportedObject.objects.get(
+            basecamp_type="Project", basecamp_id=support.PROJECT
+        )
+        mapped.done = {"members": [support.ADA["id"]]}
+        mapped.save()
+        self.client_.data[f"/projects/{support.PROJECT}/people.json"].append(
+            support.EVE
+        )
+        self.run_import()
+        eve = User.objects.get(email="eve@example.org")
+        event = Event.objects.get(
+            action=Action.ADDED, project=self.website, data__user=eve.pk
+        )
+        self.assertEqual((event.actor, event.data["imported"]), (None, "basecamp"))
 
     def test_the_merged_projects_fields(self):
         """A rename in Basecamp renames the merged project, not the target"""

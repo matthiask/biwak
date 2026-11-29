@@ -512,17 +512,22 @@ def project_update(request, project_id: int, data: ProjectPatch):
 
 class ProjectMergeIn(Schema):
     into_id: int
-    # Merging moves everything and adds people: say what first
-    confirm: bool = False
+    # Merging moves everything and adds people: say what first. The plan's
+    # key from the 400 saying what it does (its ``send``): refused when
+    # the plan changed since (decided 2026-11-29 by the user, verification
+    # round 9, like the page)
+    confirm: str = ""
 
 
 @router.post("projects/{project_id}/merge/", response=ProjectOut)
 def project_merge(request, project_id: int, data: ProjectMergeIn):
     """Merges the project into ``into_id`` (specs/merging-projects.md): its
     members join that one, everything in it moves there (what's in the
-    trash too) and it's archived, empty. Own staff. Without ``confirm`` a
-    400 saying what it does (what moves, who joins, which clients see
-    what, who loses something). Returns the project merged into."""
+    trash too) and it's archived, empty. Own staff. Without ``confirm``
+    a 400 saying what it does (what moves, who joins, which clients see
+    what, who loses something) and the plan's key to send as ``confirm``;
+    with another key than the plan's now, the same 400 saying it changed
+    meanwhile. Returns the project merged into."""
     from biwak.projects.merging import merge_text
 
     project = project_for(request, project_id)
@@ -532,17 +537,22 @@ def project_merge(request, project_id: int, data: ProjectMergeIn):
     if refused := project_ops.merge_refused(project, target):
         raise HttpError(400, refused)
     plan = project_ops.merge_plan(project, target)
-    if not data.confirm:
+    key = plan.key()
+    if data.confirm != key:
+        reason = merge_text(plan, request.user)
+        if data.confirm:
+            reason = f"{project_ops.MergeChanged(project, target)} {reason}"
         raise Refused(
             ask(
                 "confirm",
-                merge_text(plan, request.user),
-                _("Send “confirm”: true to merge them anyway."),
+                reason,
+                _("Send “confirm”: “%(key)s” to merge them.") % {"key": key},
+                value=key,
             )
         )
     try:
         project_ops.merge_project(
-            project, into=target, actor=request.user, key=plan.key()
+            project, into=target, actor=request.user, key=data.confirm
         )
     except ValueError as exc:
         raise refusal(exc) from exc

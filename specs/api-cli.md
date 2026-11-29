@@ -39,7 +39,15 @@ API first: everything the web interface does is possible through the API
   meanwhile, a public link for an item trashed meanwhile) is **410
   Gone** with its message (decided 2026-11-29 by the user, verification
   round 8: "it's not really a bad request, just one we do not want to
-  honor"; a 400 before, a bare 403 for the public link): `refusal()` in
+  honor"; a 400 before, a bare 403 for the public link), **everywhere**
+  (decided 2026-11-29 by the user, verification round 9): to-dos and
+  lists trashed meanwhile (creating, moving, "Add from text": a 400
+  before; archived stays a 400), comments on an item trashed or hidden
+  from the person meanwhile, a move to another project of something
+  trashed meanwhile (a 404 after rolling back), a client's check-in
+  answer to a question made internal meanwhile (a 404), a doc's PATCH
+  or a tick after losing access (a 404, or a 200 for a tick that was
+  dropped): `refusal()` in
   `biwak/api_conventions.py`, and one handler in `biwak/api.py` for
   what no endpoint answers. What was never visible stays 404. The CLI
   prints it like every error ("410: …").
@@ -128,10 +136,12 @@ A Python package in `cli/` (`biwak_cli`), the command is `biwak`:
   revoking the current token (`DELETE tokens/current/`, `biwak logout`;
   decided 2026-11-29 by the user, verification round 5: an old CLI got
   a 426 and the token stayed valid); bump `cli/pyproject.toml` with new
-  commands. `MINIMUM` is 0.87.0 (decided 2026-11-29 by the user,
-  verification round 7): older CLIs and the skills they install don't
-  find the all-access projects one isn't in (`projects --discover`,
-  `projects-overview.md`).
+  commands. `MINIMUM` is 0.94.0 (2026-11-29, verification round 9):
+  older CLIs merge projects without the plan's key and are refused over
+  and over (`merging-projects.md`); 0.87.0 before (decided 2026-11-29
+  by the user, verification round 7): older CLIs and the skills they
+  install don't find the all-access projects one isn't in (`projects
+  --discover`, `projects-overview.md`).
 - Times are shown in the installation's time zone (`TIME_ZONE`), which
   the server names in `X-Biwak-Time-Zone` on its answers to the CLI;
   `when()` in `cli/biwak_cli/core.py` converts the API's UTC timestamps

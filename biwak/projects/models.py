@@ -119,15 +119,21 @@ class Project(models.Model):
     created_at = models.DateTimeField(_("created at"), default=timezone.now)
     archived_at = models.DateTimeField(_("archived at"), null=True, blank=True)
     # Merged into that one, archived and empty since
-    # (specs/merging-projects.md); the importer follows it
+    # (specs/merging-projects.md); the importer follows it. Not deleted
+    # while merged into (verification round 9: the merged one's Basecamp
+    # runs would import into it, archived).
     merged_into = models.ForeignKey(
         "self",
-        on_delete=models.SET_NULL,
+        on_delete=models.PROTECT,
         null=True,
         blank=True,
         related_name="+",
         verbose_name=_("merged into"),
         editable=False,
+    )
+    # When, shown also once it's brought back from the archive
+    merged_at = models.DateTimeField(
+        _("merged at"), null=True, blank=True, editable=False
     )
     # Stored by record() and recomputed nightly (specs/projects-overview.md);
     # the client column only counts events of items visible to clients, so

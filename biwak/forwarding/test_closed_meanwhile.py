@@ -18,6 +18,9 @@ from biwak.projects import operations as project_ops
 
 
 REFUSED = "No to-dos can be added to this list."
+# Trashed meanwhile is gone, a 410 (decided 2026-11-29 by the user,
+# verification round 9)
+GONE = "This isn’t here anymore: it was trashed, or you can’t see it anymore."
 
 
 class ClosedMeanwhileTest(FilingTestCase):
@@ -58,7 +61,7 @@ class ClosedMeanwhileTest(FilingTestCase):
                     reverse("forwarded_file_todo", args=[forwarded.pk]),
                     {"title": "Fix the footer link", "target": str(self.internal.pk)},
                 )
-                self.assertContains(response, REFUSED)
+                self.assertContains(response, GONE if name == "trashed" else REFUSED)
                 self.assertNothingFiled(forwarded)
 
     def test_the_api(self):
@@ -71,8 +74,11 @@ class ClosedMeanwhileTest(FilingTestCase):
                     json.dumps({"kind": "todo", "list_id": self.internal.pk}),
                     content_type="application/json",
                 )
-                self.assertEqual(response.status_code, 400, response.content)
-                self.assertEqual(response.json()["detail"], REFUSED)
+                gone = name == "trashed"
+                self.assertEqual(
+                    response.status_code, 410 if gone else 400, response.content
+                )
+                self.assertEqual(response.json()["detail"], GONE if gone else REFUSED)
                 self.assertNothingFiled(forwarded)
 
 

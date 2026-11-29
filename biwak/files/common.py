@@ -184,8 +184,16 @@ def comments_context(request, item):
     form = CommentForm(request.POST if request.POST.get("form") == "comment" else None)
     form.mentions(item, "content")
     if form.is_valid():
-        ops.add_comment(item, author=request.user, content=form.cleaned_data["content"])
-        return form, redirect(f"{item.get_absolute_url()}#comments")
+        try:
+            ops.add_comment(
+                item, author=request.user, content=form.cleaned_data["content"]
+            )
+        except ops.Gone as exc:
+            # Trashed or out of sight meanwhile (verification round 9,
+            # 2026-11-29): the text stays in the form
+            form.add_error(None, str(exc))
+        else:
+            return form, redirect(f"{item.get_absolute_url()}#comments")
     return form, None
 
 

@@ -589,7 +589,14 @@ text's first line), files (upload, replace, versions, download URL).
 `note` (`DocOut.ask_to_tell` says it's asked; the creator only, 403 for
 others, a draft still empty a 400, answered a 409), `biwak docs tell
 DOC [--also IDS] [--note TEXT]`; `docs show` says when it's asked
-(decided 2026-11-28 by the user, verification round 2).
+(decided 2026-11-28 by the user, verification round 2). Its answer's
+`left_out` names those not told because they can't see the doc anymore,
+as the page says it, and `docs tell` prints them (CLI 0.93.1); answered meanwhile
+(the page, or an hour without an answer) it's a 409 too (verification
+round 9, 2026-11-29: a 200 telling nobody, the left out unsaid). A
+doc's `PATCH` (and a tick) by somebody who can't see or change it
+anymore is refused under the doc's lock: 410 (verification round 9:
+the save went through, then a 404 rolled it back).
 Empty uploads (files, versions, attachments) are a 400 ("The submitted
 file is empty."), as the pages' forms refuse them (decided 2026-11-28 by
 the user, verification round 2: the API stored them); the pages'

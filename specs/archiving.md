@@ -74,7 +74,7 @@ round 2: the CLI hadn't). Merging a project into another archives it, empty, mar
   "Nothing can be added to an archived project.".
 - **A list trashed meanwhile** stays in the trash: archiving and
   unarchiving read its status under its lock and refuse ("This isn’t
-  here anymore: …", a 400 in the API; verification round 6,
+  here anymore: …", a 410 in the API since round 8; verification round 6,
   2026-11-29: it came out of the trash without its to-dos).
 - `archived` and `unarchived` events, in the feed and the history,
   notifying nobody (`notify.SILENT`).

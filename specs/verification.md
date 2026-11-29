@@ -1725,6 +1725,32 @@ about it?" telling nobody when the creator was deactivated or removed;
 `peek()` not renewing tokens; the import's project names over 200
 characters aborting a run.
 
+**Fixed after the round** (2026-11-29, `fix14-locks`): a client's
+drag, edit or comment on a to-do hidden or trashed meanwhile (refused
+under the locks, the API answering from the item read again); comments
+on what was trashed meanwhile; moving to another project something
+trashed meanwhile (the merge moves the trash on purpose); inviting into
+a project archived meanwhile; ticking a doc's box (or a comment's)
+after losing access, and a doc's PATCH (410); the API's "Tell people"
+saying who was left out, 409 when answered meanwhile; "gone meanwhile"
+410 for to-dos, lists, "Add from text" and a client's check-in answer;
+trashing or restoring an item deleted meanwhile (an `IndexError`); the
+help of `biwak items move` and the API's move naming check-ins.
+
+**Fixed after the round** (2026-11-29, `fix14-merge`): a merge showing
+clients an item shown after confirming (the plan's key covers which
+items clients see); a merge missing a draft created at the same moment
+(what's at the top read under the locks); an answer given while its
+check-in moves (created where the question is now, a mail reply's
+attachments too); moving or merging a check-in adding people asked who
+left or lost access; editing "People asked" against the old project.
+Built as decided: the API's and the CLI's merge sending the plan's key
+(CLI 0.94.0, `MINIMUM` 0.94.0); the warning out of a limited project
+into an all-access one (moves, to-dos moved, merges) and externals
+named apart in the merge dialog; inactive assignees added as inactive
+members; members joining through a merge keeping their notification
+choice; "won't be asked" in the move dialog for check-ins.
+
 **Decided** (the user, 2026-11-29): names are required when inviting
 (page, API, CLI; replaces round 6's "optional"; existing and imported
 nameless people keep the neutral name); moving or merging a limited

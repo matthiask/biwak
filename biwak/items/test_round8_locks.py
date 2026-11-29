@@ -35,7 +35,8 @@ class CreatingInAListHiddenMeanwhileTest(TestCase):
         self.assertFalse(Item.objects.filter(parent=self.list).exists())
 
     def test_a_client_adding_from_text_is_refused(self):
-        with self.assertRaises(ops.FromTextRefused):
+        # Gone, a 410 in the API (verification round 9, 2026-11-29)
+        with self.assertRaises(ops.Gone):
             ops.add_from_text(self.stale, "- Water\n", actor=self.cleo)
         self.assertFalse(Item.objects.filter(parent=self.list).exists())
 
@@ -58,7 +59,8 @@ class AddFromTextMovedAwayTest(TestCase):
         )
         stale = fresh(todolist)
         ops.move_to_project(fresh(todolist), project=second, actor=bob)
-        with self.assertRaises(ops.FromTextRefused):
+        # Gone, a 410 in the API (verification round 9, 2026-11-29)
+        with self.assertRaises(ops.Gone):
             ops.add_from_text(stale, "- Water\n- Pegs\n", actor=cleo)
         self.assertFalse(Item.objects.filter(parent=todolist).exists())
         self.assertFalse(

@@ -34,8 +34,9 @@ check-ins page with "Resume all paused".
 Staff move a check-in to another project with "Move to…" in its "More"
 menu, with its rounds and answers. Staff asked who aren't in the other
 project are added to it, like assigned staff when a list moves; clients
-and subscribers who won't see it there are dropped (the dialog names
-them first).
+and subscribers who won't see it there aren't asked there and are
+unsubscribed (the dialog names them first). People asked who can't see
+it anymore (they left the project) aren't added anywhere.
 
 ## Answering
 

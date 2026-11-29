@@ -380,7 +380,9 @@ class APITest(TestCase):
         self.assertEqual(response.status_code, 426, "short names kept in 0.83")
         response = self.get("me/", headers | {"x-biwak-cli": "0.86.0"})
         self.assertEqual(response.status_code, 426, "projects to discover in 0.87")
-        response = self.get("me/", headers | {"x-biwak-cli": "0.87.0"})
+        response = self.get("me/", headers | {"x-biwak-cli": "0.93.0"})
+        self.assertEqual(response.status_code, 426, "the merge's key in 0.94")
+        response = self.get("me/", headers | {"x-biwak-cli": "0.94.0"})
         self.assertIn("x-biwak-cli-latest", response.headers)
 
     def test_openapi_schema(self):

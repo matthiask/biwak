@@ -750,7 +750,8 @@ def todos_from_text(request, list_id: int, data: FromTextIn):
         return Status(200, from_text_out(item, plan, added=False))
     try:
         plan = ops.add_from_text(item, data.text, actor=request.user)
-    except ops.FromTextRefused as exc:
+    except (ops.FromTextRefused, ops.Gone) as exc:
+        # Gone: trashed or moved out of sight meanwhile, a 410
         raise refusal(exc) from exc
     return Status(201, from_text_out(item, plan, added=True))
 
@@ -1316,7 +1317,10 @@ def comment_create(request, item_id: int, data: CommentIn):
         author=request.user,
         content=resolve_mentions(item, data.content, author=request.user),
     )
-    return Status(201, comment_out(comment, item, request.user))
+    # The item as the comment found it under its lock: hidden meanwhile,
+    # not "visible to clients" (found 2026-11-29, verification round 9);
+    # trashed or out of sight meanwhile ``Gone``, a 410
+    return Status(201, comment_out(comment, comment.item, request.user))
 
 
 class SubscriptionOut(Schema):

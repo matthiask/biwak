@@ -1,6 +1,8 @@
 """Merging projects: the modal, the project's menu and page, the archive,
 the palette (specs/merging-projects.md)"""
 
+import datetime
+
 from django.test import TestCase
 
 from biwak.items import operations as ops
@@ -72,12 +74,15 @@ class ModalTest(Fixture, TestCase):
         )
         assert_modal(self, response, title="Merge into…")
         self.assertContains(response, "Moves 1 list and 1 message to Website.")
-        self.assertContains(
-            response, "Bob Example and Pia Example will be added to Website."
-        )
+        # Externals named apart, like clients (decided 2026-11-29 by the
+        # user, verification round 9)
+        self.assertContains(response, "Bob Example will be added to Website.")
         self.assertContains(
             response,
             "Cleo Example (client) will see Website&#x27;s visible items.",
+        )
+        self.assertContains(
+            response, "Pia Example (external) will see Website&#x27;s items."
         )
         self.assertContains(
             response, "Dora Example (client) will see Pitch&#x27;s visible items."
@@ -87,6 +92,33 @@ class ModalTest(Fixture, TestCase):
         )
         self.assertContains(response, f'name="confirmed" value="{self.key()}"')
         self.assertTrue(Item.objects.filter(project=self.pitch).exists())
+
+    def test_the_targets_externals_and_all_staff(self):
+        """Website's external Xia will see Pitch's items; Secret, limited,
+        merged into the all-access Website: all staff will see its items
+        there (decided 2026-11-29 by the user, verification round 9)"""
+        xia = external("Xia")
+        Membership.objects.create(project=self.website, user=xia)
+        ops.create_list(project=self.secret, title="Raises", creator=self.bob)
+        Membership.objects.create(project=self.secret, user=self.ada)
+        response = self.client.post(
+            f"/projects/{self.secret.pk}/merge/",
+            {"project": self.website.pk},
+            headers=MODAL,
+        )
+        self.assertContains(
+            response, "Xia Example (external) will see Secret&#x27;s items."
+        )
+        self.assertContains(
+            response, "Secret is limited: all staff will see its items in Website."
+        )
+        response = self.client.post(
+            self.url, {"project": self.website.pk}, headers=MODAL
+        )
+        self.assertContains(
+            response, "Xia Example (external) will see Pitch&#x27;s items."
+        )
+        self.assertNotContains(response, "is limited")
 
     def test_merges_once_confirmed(self):
         response = self.client.post(
@@ -188,6 +220,17 @@ class MergedTest(Fixture, TestCase):
     def test_the_archive(self):
         response = self.client.get("/projects/?archived=1")
         self.assertContains(response, "merged into Website")
+
+    def test_brought_back_from_the_archive(self):
+        """It says when it was merged (found 2026-11-29 in verification
+        round 9: "Merged into Website ." took the date from archiving)"""
+        self.pitch.refresh_from_db()
+        project_ops.unarchive_project(self.pitch, actor=self.ada)
+        Project.objects.filter(pk=self.pitch.pk).update(
+            merged_at=datetime.datetime(2026, 3, 1, 12, tzinfo=datetime.UTC)
+        )
+        response = self.client.get(self.pitch.get_absolute_url())
+        self.assertContains(response, '<time datetime="2026-03-01T12:00:00+00:00"')
 
 
 class PaletteTest(Fixture, TestCase):

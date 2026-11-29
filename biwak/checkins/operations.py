@@ -249,7 +249,10 @@ def set_people(item, people, *, actor, event=True):
     ``people``: the feed names who was added and removed), its own line,
     reading by acting (decided 2026-11-28 by the user, verification round
     3); not with ``event=False``, for a question just created, nor while
-    importing."""
+    importing. The question's item locked and read again first: moved to
+    another project after the request read it, the people are checked
+    against that one (found 2026-11-29, verification round 9)."""
+    item = Item.objects.select_for_update().select_related("project").get(pk=item.pk)
     question = Question.objects.select_for_update().get(item=item)
     old = set(question.people.all())
     # Those the actor may not know stay: not shown, not dropped (found
@@ -298,6 +301,8 @@ def update_question(
     question = (
         Question.objects.select_for_update().select_related("item").get(item=item)
     )
+    # As it is now, locked (moved meanwhile: set_people() checks there)
+    item = question.item
     if starts_on is not _UNCHANGED:
         check_starts_on(starts_on, was=question.starts_on, now=now)
     changed = []
@@ -800,6 +805,10 @@ def answer(
         occurrence = existing.occurrence
     occurrence = _occurrence(item, occurrence)
     _lock_question(item)
+    # Read again under its lock: moved to another project meanwhile, the
+    # answer is created there and access checked there (found 2026-11-29,
+    # verification round 9: created in the old project, its clients saw it)
+    item = Item.objects.select_related("project").get(pk=item.pk)
     # Serializes answers to one occurrence: one active answer per person
     # (the trash lives on the item, no constraint can say it)
     Occurrence.objects.select_for_update().get(pk=occurrence.pk)

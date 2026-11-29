@@ -74,6 +74,19 @@ class MovingTest(CheckinTestCase):
             [list(p) for p in items_ops.move_people(self.item, shop)],
             [[], [self.cleo]],
         )
+        # Not "unassigned" (decided 2026-11-29 by the user, verification
+        # round 9)
+        self.client.force_login(self.ada)
+        response = self.client.post(
+            f"/items/{self.item.pk}/move-to-project/",
+            {"project": shop.pk},
+            headers=MODAL,
+        )
+        self.assertContains(
+            response,
+            "Cleo Example won&#x27;t see it in Shop: they won&#x27;t be asked and"
+            " they&#x27;ll be unsubscribed.",
+        )
         items_ops.move_to_project(self.item, project=shop, actor=self.ada)
         self.assertFalse(
             Subscription.objects.filter(item=self.item, user=self.cleo).exists()
@@ -125,3 +138,156 @@ class MovingTest(CheckinTestCase):
         )
         self.assertEqual(response.status_code, 200)
         self.assertEqual(Item.objects.get(pk=self.item.pk).project, self.intranet)
+
+
+@on_the_checkins_day
+class MovedMeanwhileTest(CheckinTestCase):
+    """The request read the question before it moved to Intranet (found
+    2026-11-29, verification round 9)"""
+
+    def setUp(self):
+        super().setUp()
+        self.intranet = project("Intranet", members=[self.ada, self.bob])
+
+    def move(self):
+        stale = Item.objects.get(pk=self.item.pk)
+        items_ops.move_to_project(
+            Item.objects.get(pk=self.item.pk), project=self.intranet, actor=self.ada
+        )
+        return stale
+
+    def test_an_answer_is_created_where_the_question_is(self):
+        """Cleo, a client of Website only, saw Bob's answer to Intranet's
+        question: it was created in Website"""
+        from biwak.checkins import operations as ops
+
+        items_ops.set_visibility(self.item, visible=True, actor=self.ada)
+        self.run_at("2027-03-22 09:00")
+        stale = self.move()
+        answer = ops.answer(stale, user=self.bob, content="Fine")
+        answer.refresh_from_db()
+        self.assertEqual(answer.project, self.intranet)
+        self.assertFalse(
+            Item.objects.visible_to(self.cleo).filter(pk=answer.pk).exists()
+        )
+        self.assertEqual(visibility.check(), [])
+
+    def test_a_mail_reply_with_an_attachment(self):
+        """The reply's attachment goes with the answer, into Intranet"""
+        from biwak.files.models import Attachment
+        from biwak.inbound import receive
+        from biwak.inbound.models import InboundMessage, ReplyToken
+
+        self.run_at("2027-03-22 09:00")
+        occurrence = Occurrence.objects.get(question=self.item.question)
+        token = ReplyToken.objects.create(
+            user=self.bob, item=self.item, occurrence=occurrence
+        )
+        token.item = self.move()
+
+        class Mail:
+            name = "notes.txt"
+            content = b"Notes"
+
+        message = InboundMessage(token=token)
+        receive._post_content(message, token, "Fine", [Mail()], [])
+        answer = message.answer
+        answer.refresh_from_db()
+        self.assertEqual(answer.project, self.intranet)
+        attachment = Attachment.objects.get(name="notes.txt")
+        self.assertEqual((attachment.item, attachment.project), (answer, self.intranet))
+
+    def test_people_asked_checked_against_where_it_is(self):
+        """Editing "People asked" with the question read before it moved:
+        Cleo, a client of Website only, can't see it in Intranet"""
+        from biwak.checkins import operations as ops
+
+        items_ops.set_visibility(self.item, visible=True, actor=self.ada)
+        stale = self.move()
+        with self.assertRaises(ValueError):
+            ops.update_question(
+                stale, actor=self.ada, people=[self.ada, self.bob, self.cleo]
+            )
+        self.assertNotIn(self.cleo, self.item.question.people.all())
+
+
+@on_the_checkins_day
+class LeftAndMovedTest(CheckinTestCase):
+    """People asked who don't see the check-in anymore aren't counted as
+    assignees: moving or merging it adds them nowhere (decided 2026-11-29
+    by the user, verification round 9: Bob, who left Pitch, became a
+    member of Intranet); they stay listed, not asked"""
+
+    def setUp(self):
+        super().setUp()
+        from biwak.checkins import operations as ops
+        from biwak.checkins.support import MONDAY_9, at
+        from biwak.projects import operations as project_ops
+
+        self.pitch = project("Pitch", members=[self.ada, self.bob], all_access=False)
+        self.asked = ops.create_question(
+            project=self.pitch,
+            title="Status?",
+            creator=self.ada,
+            people=[self.ada, self.bob],
+            now=at("2027-03-19 12:00"),
+            **MONDAY_9,
+        )
+        project_ops.remove_member(self.pitch, self.bob, actor=self.ada)
+        self.intranet = project("Intranet", members=[self.ada], all_access=False)
+
+    def check(self):
+        self.assertFalse(self.intranet.is_member(self.bob))
+        self.assertIn(self.bob, self.asked.question.people.all())
+
+    def test_moved(self):
+        self.assertEqual(
+            [list(p) for p in items_ops.move_people(self.asked, self.intranet)],
+            [[], []],
+        )
+        items_ops.move_to_project(self.asked, project=self.intranet, actor=self.ada)
+        self.check()
+
+    def test_merged(self):
+        from biwak.projects import operations as project_ops
+
+        plan = project_ops.merge_plan(self.pitch, self.intranet)
+        self.assertEqual((plan.added, plan.dropped), ([], []))
+        project_ops.merge_project(
+            self.pitch, into=self.intranet, actor=self.ada, key=plan.key()
+        )
+        self.check()
+
+    def test_now_external(self):
+        """Bob, own staff asked on Shop's all-access check-in without being
+        a member, moved to an external agency: he doesn't see it anymore"""
+        from biwak.accounts.models import User
+        from biwak.checkins import operations as ops
+        from biwak.checkins.support import MONDAY_9, at
+        from biwak.organizations import operations as org_ops
+        from biwak.test_utils import organization
+
+        shop = project("Shop", members=[self.ada])
+        asked = ops.create_question(
+            project=shop,
+            title="Status?",
+            creator=self.ada,
+            people=[self.ada, self.bob],
+            now=at("2027-03-19 12:00"),
+            **MONDAY_9,
+        )
+        agency = organization("Example Agency", kind="external")
+        User.objects.filter(pk=self.ada.pk).update(is_admin=True)
+        self.ada.refresh_from_db()
+        org_ops.set_organization(self.bob, agency, actor=self.ada)
+        items_ops.move_to_project(asked, project=self.intranet, actor=self.ada)
+        self.assertFalse(self.intranet.is_member(self.bob))
+
+    def test_deactivated_ones_still_count(self):
+        """Deactivated, Bob would see it: added as an inactive member, as
+        assignees (handover)"""
+        from biwak.accounts.models import User
+
+        User.objects.filter(pk=self.bob.pk).update(is_active=False)
+        items_ops.move_to_project(self.item, project=self.intranet, actor=self.ada)
+        self.assertTrue(self.intranet.is_member(self.bob))

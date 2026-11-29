@@ -19,7 +19,7 @@ from django.utils import timezone, translation
 from django.utils.translation import gettext as _
 
 from biwak.accounts.languages import language_for, supported
-from biwak.accounts.models import Color, NotificationLevel, User
+from biwak.accounts.models import Color, NotificationLevel, User, own_staff
 from biwak.accounts.readers import reading_as
 from biwak.activity.mails import build_mail, sender
 from biwak.activity.models import Action, LevelOverride, Subscription
@@ -323,9 +323,19 @@ def invite_people(projects, people, *, actor, notify=NOTIFY_TAGGED):
         raise PermissionError("Only staff invite people.")
     if notify not in NOTIFY_CHOICES:
         raise ValueError(f"Unknown choice {notify!r}")
+    from biwak.items.operations import lock_projects
     from biwak.organizations import activation
 
-    projects = list(projects)
+    # Read again under their locks, as archiving takes them: archived
+    # meanwhile, nobody is invited (found 2026-11-29, verification round 9)
+    people = list(people)
+    locked = lock_projects(*(project.pk for project in projects))
+    projects = [locked[project.pk] for project in projects]
+    if archived := [project for project in projects if project.archived_at]:
+        message = _("%(project)s was archived meanwhile.") % {
+            "project": archived[0].name
+        }
+        raise InvitationErrors(dict.fromkeys(range(len(people)), message))
     errors, done, seen, waiting = {}, [], set(), []
     for index, row in enumerate(people):
         email = User.objects.normalize_email(row["email"].strip())
@@ -892,10 +902,14 @@ class MergePlan:
     ``joining`` (the source's members who aren't the target's),
     ``added`` (staff assigned or asked there who are neither, added as
     for moves), ``seeing`` (the target's clients who'll see the source's
-    visible items), ``dropped`` (who won't see what they're assigned to
-    or subscribed to there, as for moves) and ``limited`` (staff who
-    aren't members won't see the items anymore). People as lists, by
-    name."""
+    visible items), ``externals`` (the target's externals who'll see the
+    source's items), ``dropped`` (who won't see what they're assigned to
+    or subscribed to there, as for moves), ``limited`` (staff who
+    aren't members won't see the items anymore), ``opened`` (from a
+    limited project into an all-access one: all staff will see them) and
+    ``shown`` (the IDs of
+    the items clients see, those whose parent they don't: what the
+    target's clients will see, for the key). People as lists, by name."""
 
     source: Project
     target: Project
@@ -904,8 +918,11 @@ class MergePlan:
     joining: list
     added: list
     seeing: list
+    externals: list
     dropped: list
     limited: bool
+    opened: bool
+    shown: list
 
     def key(self):
         """What the person confirmed, for comparing it under the locks"""
@@ -915,9 +932,20 @@ class MergePlan:
             self.trashed,
             *(
                 sorted(user.pk for user in people)
-                for people in (self.joining, self.added, self.seeing, self.dropped)
+                for people in (
+                    self.joining,
+                    self.added,
+                    self.seeing,
+                    self.externals,
+                    self.dropped,
+                )
             ),
             self.limited,
+            self.opened,
+            # Which items clients see (found 2026-11-29, verification round
+            # 9: one shown after confirming was shown to the target's
+            # clients, the counts and people unchanged)
+            self.shown,
         ]
         return hashlib.sha256(json.dumps(data).encode()).hexdigest()[:16]
 
@@ -966,6 +994,16 @@ def merge_plan(source, target):
             .order_by(*order)
         )
 
+    externals = []
+    if items.exists():
+        externals = list(
+            User.objects
+            .filter(memberships__project=target, is_client=False, left_at=None)
+            .exclude(own_staff())
+            .exclude(memberships__project=source)
+            .order_by(*order)
+        )
+
     def by_name(people):
         return sorted(people.values(), key=lambda u: (u.full_name.lower(), u.email))
 
@@ -977,8 +1015,16 @@ def merge_plan(source, target):
         joining=joining,
         added=by_name(added),
         seeing=seeing,
+        externals=externals,
         dropped=by_name(dropped),
         limited=source.is_all_access and not target.is_all_access,
+        opened=not source.is_all_access and target.is_all_access,
+        shown=sorted(
+            items
+            .filter(is_client_visible=True)
+            .exclude(parent__is_client_visible=True)
+            .values_list("pk", flat=True)
+        ),
     )
 
 
@@ -1017,7 +1063,7 @@ def merge_project(source, *, into, actor, key=None):
 
     if not can_merge(actor):
         raise PermissionError("Only own staff merge projects.")
-    roots = item_ops.lock_project_items(source)
+    item_ops.lock_project_items(source)
     projects = item_ops.lock_projects(source.pk, into.pk)
     source, target = projects[source.pk], projects[into.pk]
     if refused := merge_refused(source, target):
@@ -1030,12 +1076,28 @@ def merge_project(source, *, into, actor, key=None):
         .exclude(memberships__project=target)
         .order_by("pk")
     ):
-        add_member(target, user, actor=actor, inactive=True)
-    for item in _merged_roots(source, roots):
-        item_ops.move_to_project(item, project=target, actor=actor, trace=False)
-    source.merged_into = target
-    source.save(update_fields=["merged_into"])
+        # With their choice for the source: watching its lists goes on
+        # (decided 2026-11-29 by the user, verification round 9)
+        add_member(
+            target,
+            user,
+            actor=actor,
+            notify=notify_choice(user, source),
+            inactive=True,
+        )
+    for item in _merged_roots(source):
+        item_ops.move_to_project(
+            item, project=target, actor=actor, trace=False, trashed=True
+        )
+    if target.merged_into_id is not None:
+        # Brought back from the archive and merged into: it's the end again
+        # (found 2026-11-29 in verification round 9: the two pointed at
+        # each other, the importer went to the archived one)
+        target.merged_into, target.merged_at = None, None
+        target.save(update_fields=["merged_into", "merged_at"])
     archive_project(source, actor=actor)
+    source.merged_into, source.merged_at = target, source.archived_at
+    source.save(update_fields=["merged_into", "merged_at"])
     names = {
         "from_project": source.name,
         "from_project_id": source.pk,
@@ -1047,13 +1109,16 @@ def merge_project(source, *, into, actor, key=None):
     return target
 
 
-def _merged_roots(source, pks):
-    """What's at the top of ``source`` of the locked ``pks``, trashed and
-    archived too, in its kinds' order"""
+def _merged_roots(source):
+    """What's at the top of ``source``, trashed, archived and drafts too, in
+    its kinds' order, read under the projects' locks: a "New doc" (which
+    doesn't change the plan) created after the items were locked comes
+    along, its move locking it (found 2026-11-29, verification round 9:
+    it stayed in the archived project)"""
     from biwak.items.models import Item
 
     return list(
-        Item.objects.filter(project=source, parent=None, pk__in=pks).order_by(
+        Item.objects.filter(project=source, parent=None).order_by(
             "kind", "position", "pk"
         )
     )
@@ -1062,12 +1127,18 @@ def _merged_roots(source, pks):
 def merged_end(project):
     """The project ``project`` was merged into, following later merges to
     the last one (the importer, specs/merging-projects.md); the project
-    itself when it wasn't"""
+    itself when it wasn't. Merging into a project ends its own merge
+    (``merge_project()``); in a loop of projects merged before that, the
+    first active one (verification round 9)."""
+    chain = [project]
     seen = {project.pk}
     while project.merged_into_id is not None and project.merged_into_id not in seen:
         seen.add(project.merged_into_id)
         project = Project.objects.get(pk=project.merged_into_id)
-    return project
+        chain.append(project)
+    if project.merged_into_id is None:
+        return project
+    return next((p for p in chain if p.archived_at is None), project)
 
 
 @transaction.atomic

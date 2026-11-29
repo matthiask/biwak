@@ -1006,10 +1006,16 @@ def todo(request, pk, *, edit=False):
     )
     comment_form.mentions(item, "content")
     if comment_form.is_valid():
-        ops.add_comment(
-            item, author=request.user, content=comment_form.cleaned_data["content"]
-        )
-        return redirect(f"{item.get_absolute_url()}#comments")
+        try:
+            ops.add_comment(
+                item, author=request.user, content=comment_form.cleaned_data["content"]
+            )
+        except ops.Gone as exc:
+            # Trashed or out of sight meanwhile (verification round 9,
+            # 2026-11-29): the text stays in the form
+            comment_form.add_error(None, str(exc))
+        else:
+            return redirect(f"{item.get_absolute_url()}#comments")
     return render(
         request,
         "items/todo.html",
@@ -1373,6 +1379,11 @@ def tick(request, pk):
     except DocReadOnly:
         # Made read-only since the page was shown: its boxes are disabled now
         return _refused("", reload=True)
+    except ops.Gone as exc:
+        # Out of sight (or no longer theirs to change) meanwhile: the page
+        # reloads, saying so (verification round 9, 2026-11-29: a 200 for
+        # a tick that was dropped)
+        return _refused(str(exc), reload=True)
     except checklists.NoCheckbox:
         raise BadRequest("index") from None
     return JsonResponse({"version": checklists.text_hash(text)})

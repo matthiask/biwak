@@ -463,9 +463,13 @@ def answer_create(request, question_id: int, data: AnswerIn):
         ) from exc
     except ops.NotAllowed as exc:
         # Access lost since the check above (found 2026-11-29, verification
-        # round 7: a 500): answered as the check does, 404 for what the
-        # person can't see anymore
-        question_for(request, question_id)
+        # round 7: a 500): 410 for what the person can't see anymore, gone
+        # meanwhile (decided 2026-11-29 by the user, verification round 9:
+        # a 404 before), else 403 as the check answers
+        if not Item.objects.visible_to(request.user).filter(pk=item.pk).exists():
+            from biwak.items.operations import Gone
+
+            raise refusal(Gone()) from exc
         raise HttpError(403, _("You can't answer this question.")) from exc
     except ValueError as exc:
         raise refusal(exc) from exc

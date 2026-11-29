@@ -152,6 +152,10 @@ def list_from_text(request, pk):
             ops.add_from_text(target, form.cleaned_data["text"], actor=request.user)
         except ops.FromTextRefused as exc:
             form.add_error("text", str(exc))
+        except ops.Gone as exc:
+            # The list trashed or moved out of sight meanwhile: the text
+            # stays in the form
+            form.add_error(None, str(exc))
         else:
             return redirect(target)
     plan = _preview(form, item, request.user)

@@ -4,7 +4,7 @@ import click
 
 from biwak_cli.core import (
     PALETTE,
-    add,
+    add_value,
     cli,
     console,
     echo_json,
@@ -291,8 +291,11 @@ def project_unarchive(project_id, as_json):
 )
 @click.option(
     "--confirm",
-    is_flag=True,
-    help="Merge: without it, the command says what merging does.",
+    "confirm",
+    metavar="KEY",
+    default="",
+    help="Merge as the command said without it (the KEY it names); refused"
+    " when the plan changed since.",
 )
 @json_option
 def project_merge(project_id, into, confirm, as_json):
@@ -302,7 +305,7 @@ def project_merge(project_id, into, confirm, as_json):
         "POST",
         f"projects/{project_id}/merge/",
         json={"into_id": into, "confirm": confirm},
-        options={"confirm": add("--confirm", "merge")},
+        options={"confirm": add_value("--confirm", "merge")},
     )
     if as_json:
         return echo_json(data)

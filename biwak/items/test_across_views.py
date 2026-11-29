@@ -234,6 +234,26 @@ class MoveListTest(Fixture, TestCase):
         internal.refresh_from_db()
         self.assertEqual(internal.project, self.website)
 
+    def test_from_a_limited_project_into_an_all_access_one(self):
+        """All staff see it there: said first (decided 2026-11-29 by the
+        user, verification round 9)"""
+        salaries = ops.create_list(
+            project=self.secret, title="Raises", creator=self.bob
+        )
+        self.client.force_login(self.bob)
+        url = self.url(salaries)
+        response = self.client.post(url, {"project": self.pitch.pk}, headers=MODAL)
+        assert_modal(self, response, title="Move to…")
+        self.assertContains(
+            response, "Secret is limited: all staff will see its items in Pitch."
+        )
+        salaries.refresh_from_db()
+        self.assertEqual(salaries.project, self.secret)
+        # Into another limited one nothing is said
+        other = project("Other", members=[self.bob], all_access=False)
+        response = self.client.post(url, {"project": other.pk}, headers=MODAL)
+        assert_modal_redirect(self, response, salaries.get_absolute_url())
+
     def test_who_may(self):
         # Clients don't move anything to another project
         self.client.force_login(self.cleo)

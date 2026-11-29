@@ -177,8 +177,10 @@ groupings and "assigned by" 2026-11-21; filters on a list 2026-11-24).
   verification round 6) and moving or deleting a group take it. Whether
   the list takes to-dos (`refuse_closed()`) is checked on the locked row
   read again: a list trashed at the same moment takes none (it was
-  checked on the request's instance), and the API's create answers 400
-  "No to-dos can be added to this list." (round 6: a 500). New to-dos
+  checked on the request's instance), and the API's create answers 410
+  "This isn’t here anymore: …" (round 6: a 500; a 400 "No to-dos can be
+  added to this list." until round 9, decided 2026-11-29 by the user:
+  gone meanwhile is 410 everywhere; an archived list stays a 400). New to-dos
   take the locked list's project (round 6, 2026-11-29: a list moved to
   another project meanwhile, `lists-across-projects.md`); moved to one
   the creator can't see it in (staff not in a limited project, a client
@@ -203,9 +205,12 @@ groupings and "assigned by" 2026-11-21; filters on a list 2026-11-24).
   meanwhile: a 500).
 - **Moving reads the to-dos again** under the lists' locks
   (`_read_again()`, verification round 6, 2026-11-29): one in another
-  list than the request read, or leaving its list after it was shown,
-  hidden or trashed, refuses the whole move ("A to-do was moved or
-  changed meanwhile: nothing was moved."): what the request decided on
+  list than the request read, or leaving its list after it was shown
+  or hidden, refuses the whole move ("A to-do was moved or changed
+  meanwhile: nothing was moved."; trashed meanwhile, wherever it goes,
+  "This isn’t here anymore: …", a 410 in the API since verification
+  round 9, 2026-11-29; so is a client's drag of a to-do hidden from
+  them meanwhile, within its list too): what the request decided on
   (who may move it, whether to ask about showing it to clients) was the
   old list. A client's drag of a to-do staff had just moved into an
   internal list brought it back into a visible one. Its group is taken
