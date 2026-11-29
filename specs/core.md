@@ -68,7 +68,13 @@ they created. Restoring into a place clients see asks first, like
 moving (`access.md`). Restoring decides on the item read again under its
 lock: of two restores at once (a double submit), the second is refused
 ("The item isn't in the trash."), one "restored" event (decided
-2026-11-29, after verification round 6). `fairy_tasks` deletes what has been in the trash for 30
+2026-11-29, after verification round 6). It locks the parent's row
+first, as trashing locks it before what's in it, and reads its status
+then: restored while its parent is being trashed, it's refused
+("Restore what it's in first."; 2026-11-29, verification round 7: an
+answer came back active inside its trashed question). Trashing ends
+public links after its updates locked the rows (`public-links.md`).
+`fairy_tasks` deletes what has been in the trash for 30
 days.
 
 ## Text

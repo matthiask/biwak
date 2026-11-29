@@ -1818,7 +1818,12 @@ def restore(item, *, actor):
     followers (``FOLLOWERS``) of the same ``trashed_at``; those trashed on
     their own stay. Decides on the row locked and read again: two restores
     at once recorded two events (found 2026-11-29, after verification
-    round 6), the second is refused like a later one."""
+    round 6), the second is refused like a later one. Its parent's row
+    first, as trashing locks it before what's in it: an answer restored
+    while its question was being trashed came back active inside it
+    (found 2026-11-29, verification round 7)."""
+    if parent_id := Item.objects.filter(pk=item.pk).values_list("parent", flat=True)[0]:
+        list(Item.objects.select_for_update(no_key=True).filter(pk=parent_id))
     item.refresh_from_db(
         fields=["status", "trashed_at", "archived_when_trashed", "parent"],
         from_queryset=Item.objects.select_for_update(),
