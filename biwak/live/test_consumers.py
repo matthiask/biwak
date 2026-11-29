@@ -5,6 +5,7 @@ changes."""
 
 import asyncio
 import json
+from contextlib import contextmanager
 from unittest.mock import patch
 
 from allauth.usersessions.models import UserSession
@@ -20,11 +21,25 @@ from django.urls import reverse
 from biwak.activity.operations import subscribe
 from biwak.collab.routing import websocket_urlpatterns
 from biwak.items import operations as ops
+from biwak.items.models import Item
 from biwak.live import announce, consumers
 from biwak.projects import locks, operations as project_ops
 from biwak.projects.models import Membership
 from biwak.reactions.operations import add_reaction, remove_reaction
 from biwak.test_utils import organization, person, project
+
+
+@contextmanager
+def slow_group_add(layer):
+    """Redis' layer awaits the network: another check runs meanwhile"""
+    group_add = layer.group_add
+
+    async def over_the_network(*args):
+        await asyncio.sleep(0.2)
+        await group_add(*args)
+
+    with patch.object(layer, "group_add", over_the_network):
+        yield
 
 
 application = AuthMiddlewareStack(URLRouter(websocket_urlpatterns))
@@ -331,6 +346,55 @@ class LiveConsumerTest(TransactionTestCase):
             project_ops.remove_member, self.project, self.cleo, actor=self.ada
         )
         await self.assertClosed(cleo)
+
+    async def test_follows_its_item_into_another_project(self):
+        """Removed from the project its item moved to, the page is closed
+        (found 2026-11-29, verification round 11: it stayed in the old
+        project's group, closed only by the 60-second check)"""
+        dora = await self.run_op(person, "Dora")
+        alpha = await self.run_op(
+            project, "Alpha", members=[self.ada, dora], all_access=False
+        )
+        beta = await self.run_op(
+            project, "Beta", members=[self.ada, dora], all_access=False
+        )
+        todolist = await self.run_op(
+            ops.create_list, project=alpha, title="Plans", creator=self.ada
+        )
+        page = await self.connect(dora, todolist)
+        await self.run_op(ops.move_to_project, todolist, project=beta, actor=self.ada)
+        # What the move tells: changed, still seen
+        while not await page.receive_nothing(timeout=0.5):
+            self.assertEqual((await self.receive(page))["type"], "changed")
+        await self.run_op(project_ops.remove_member, beta, dora, actor=self.ada)
+        await self.assertClosed(page)
+
+    async def test_two_checks_after_a_move(self):
+        """The periodic check and one for a message at once, both finding
+        the item moved: one switches the groups (found 2026-11-29,
+        verification round 11: the second ``remove()`` raised)"""
+        beta = await self.run_op(project, "Beta", members=[self.ada])
+        instances = []
+        original = consumers.LiveConsumer.connect
+
+        async def capture(consumer):
+            instances.append(consumer)
+            await original(consumer)
+
+        with patch.object(consumers.LiveConsumer, "connect", capture):
+            await self.connect(self.ada, self.shared)
+        consumer = instances[0]
+        await self.run_op(Item.objects.filter(pk=self.shared.pk).update, project=beta)
+        with slow_group_add(consumer.channel_layer):
+            results = await asyncio.gather(
+                consumer.access_check(), consumer.access_check(), return_exceptions=True
+            )
+        self.assertEqual(results, [None, None])
+        self.assertEqual(consumer.project_id, beta.pk)
+        self.assertEqual(
+            sorted(g for g in consumer.groups_joined if g.startswith("collab-project")),
+            [f"collab-project-{beta.pk}"],
+        )
 
     async def test_made_a_client_in_the_admin(self):
         """Visible still (a member, the list visible to clients), but from
