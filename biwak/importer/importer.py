@@ -1867,8 +1867,9 @@ class Importer(Resolver):
         return not (parent_visible and not rec.get("visible_to_clients"))
 
     def _moved(self, label, rec, container, kind):
+        bc_id = f" {rec['id']}" if rec.get("id") is not None else ""
         self.report.internal.append(
-            f"{label} {rec['id']} ({rec.get('title', '')!r}) into"
+            f"{label}{bc_id} ({rec.get('title', '')!r}) into"
             f' {kind} "{container["title"]} (internal)"'
         )
 
@@ -2173,7 +2174,10 @@ class Importer(Resolver):
             found = item.todolist.groups.filter(title=group.title).first()
             if found is None and not self.dry:
                 found = ops.create_group(
-                    todolist=item.todolist, title=group.title, color=group.color
+                    todolist=item.todolist,
+                    title=group.title,
+                    color=group.color,
+                    stale_after=group.stale_after,
                 )
             if found is not None and not self.dry:
                 self._remember(key, bc_id, found)
@@ -2646,8 +2650,11 @@ class Importer(Resolver):
         (decided 2026-11-29 by the user: it stopped every later run): a
         group of its title and color there, its to-dos moved into it (those
         in its twin into the new list's twin, or into the group when the
-        list is internal), the mapping on it, the old one deleted (a group
-        isn't an item, the operations don't move it). One whose list was
+        list is internal; internal ones of an internal list into the twin
+        when the new list is visible, reported), the mapping on it, the old
+        one deleted (a group isn't an item, the operations don't move it).
+        The new group keeps Biwak's "Keep untouched to-dos" and takes
+        Basecamp's position among the list's groups. One whose list was
         moved to another project in Biwak stays there, as the import never
         moves across projects: the run's new to-dos of it come into the
         list Basecamp has, ungrouped. A dry run only goes on without it."""
@@ -2668,13 +2675,28 @@ class Importer(Resolver):
         )
         with transaction.atomic():
             moved = ops.create_group(
-                todolist=item.todolist, title=group.title, color=group.color
+                todolist=item.todolist,
+                title=group.title,
+                color=group.color,
+                stale_after=group.stale_after,
             )
+            if rec.get("position"):
+                ops.move_group(moved, index=rec["position"] - 1)
             self._remember(rec_type, bc_id, moved)
             for todo in Item.objects.filter(todo__group=group).order_by(
                 "position", "pk"
             ):
-                self._move_todo(todo, item, moved, rec)
+                if item.is_client_visible and not todo.is_client_visible:
+                    # Internal where it was, into a visible list: into the
+                    # twin, as a changed one (found 2026-11-29 in
+                    # verification round 6: it went along, visible)
+                    twin, twin_group = self._internal_list(
+                        rec, moved, item.creator, item.project
+                    )
+                    self._moved("to-do", self._todo_rec(todo), self._container, "list")
+                    self._move_todo(todo, twin, twin_group, rec)
+                else:
+                    self._move_todo(todo, item, moved, rec)
             ops.delete_group(group)
             for mapped in twins:
                 old = Group.objects.get(pk=mapped.object_id)
@@ -2693,6 +2715,20 @@ class Importer(Resolver):
                     self._move_todo(todo, twin, twin_group, rec)
                 ops.delete_group(old)
         return moved
+
+    def _todo_rec(self, todo):
+        """What the report names of an imported to-do (``_moved()``)"""
+        bc_id = (
+            ImportedObject.objects
+            .filter(
+                basecamp_type__in=["Todo", "Kanban::Card"],
+                content_type=ContentType.objects.get_for_model(Item),
+                object_id=todo.pk,
+            )
+            .values_list("basecamp_id", flat=True)
+            .first()
+        )
+        return {"id": bc_id, "title": todo.title}
 
     def _todos(self, list_id, item, group, parent_visible, project):
         found = []
@@ -2795,6 +2831,7 @@ class Importer(Resolver):
                 )
             self._link(todo, text, creator)
 
+        self._match_next(bc_type, rec, item, repeat)
         todo = self._upsert(bc_type, rec, create=create, update=update, follow=True)
         if (bc_type, rec["id"]) in self._skipped:
             self._fill_schedule(todo, repeat, rec)
@@ -2820,6 +2857,53 @@ class Importer(Resolver):
                 bc_type, todo, item, rec, self._twin_key(), group=group
             )
         self._follow(bc_type, rec, todo)
+
+    def _match_next(self, bc_type, rec, todolist, repeat):
+        """A new repeating to-do of Basecamp's may be the next one of a
+        to-do completed both in Biwak, which made its own next one, and in
+        Basecamp: it's mapped to Biwak's, as well as it can be, instead of
+        a second series (decided 2026-11-29 by the user, verification round
+        6: "people only start working in Biwak for real once the Basecamp
+        project is archived, so it shouldn't happen often"). Biwak's is an
+        open next to-do (``previous``) with a rule, not imported, in the
+        same list with the same title; with several, the one due on
+        Basecamp's date, else none. ``_upsert()`` then updates it as
+        Basecamp's change. Not in a list new in this run (nothing to match,
+        no query); not in a dry run, which counts it as new."""
+        if not repeat or todolist is None:
+            return
+        if self.dry or todolist.pk in self._created_items:
+            return
+        mapped, _found = self._mapping(bc_type, rec["id"])
+        if mapped is not None:
+            return
+        imported = ImportedObject.objects.filter(
+            content_type=ContentType.objects.get_for_model(Item)
+        ).values("object_id")
+        candidates = list(
+            Item.objects
+            .filter(
+                parent=todolist,
+                kind=Kind.TODO,
+                status=Status.ACTIVE,
+                title=rec["title"],
+                todo__completed_at=None,
+                todo__previous__isnull=False,
+            )
+            .exclude(todo__recurrence="")
+            .exclude(pk__in=imported)
+            .select_related("todo")
+            .order_by("pk")
+        )
+        if len(candidates) > 1:
+            due = rec.get("due_on")
+            candidates = [
+                item
+                for item in candidates
+                if due and item.todo.due_on == dt.date.fromisoformat(due)
+            ]
+        if len(candidates) == 1:
+            self._remember(bc_type, rec["id"], candidates[0])
 
     def _twin_of_visible(self, bc_type, item, twin, rec, container, *, group=None):
         """An unchanged internal child of a container this run made visible
@@ -2862,9 +2946,16 @@ class Importer(Resolver):
         """A folder, doc or file moved in Basecamp to another folder (decided
         2026-11-28), with the new place's visibility; ``project``: where the
         new place is. One in another project in Biwak (moved there, or its
-        folder) stays there, as to-dos do (``_move_todo()``)."""
+        folder) stays there, as to-dos do (``_move_todo()``): moved into an
+        internal folder, or to the top level as internal (found 2026-11-29
+        in verification round 6: it stayed visible to clients), into the
+        twin where it is (``_internal_where_it_is()``)."""
         if item.project_id != project.pk:
-            if parent is not None and not parent.is_client_visible:
+            if (
+                not parent.is_client_visible
+                if parent is not None
+                else not rec.get("visible_to_clients")
+            ):
                 self._internal_where_it_is(item, rec)
             return
         if (bc_type, rec["id"]) not in self._created and item.parent_id != (
@@ -3155,7 +3246,10 @@ class Importer(Resolver):
             return
         self._container, self._container_is_board = rec, True
         self._container_recs["Kanban::Board", rec["id"]] = rec
-        self._missing_groups(rec["id"], item, rec.get("lists", []), COLUMN)
+        if "lists" in rec:
+            # Only from a listing that was there (verification round 6's
+            # risk: a record without it trashed all its cards)
+            self._missing_groups(rec["id"], item, rec["lists"], COLUMN)
         self._container_project = item.project if item is not None else project
         self._preload(COLUMN, rec.get("lists", []))
         for column in rec.get("lists", []):

@@ -180,7 +180,13 @@ Traps the tests cover (`schedule.py`):
   those of archived projects aren't asked. A project's paused questions
   resume together (the importer leaves them paused; `POST
   /api/v1/projects/{id}/checkins/resume/`, `biwak checkins resume
-  --project ID`).
+  --project ID`). **An imported occurrence of the date asked** (the
+  question resumed on the day of an answer imported from Basecamp)
+  becomes Biwak's: those Basecamp didn't ask are asked (and mailed), it
+  is due and summarized the next morning like the others, Basecamp's
+  answers included (`_ask()`; found 2026-11-29 in verification round 6:
+  it found the occurrence, took it as asked already, and asked nobody
+  that day).
 - **Editing the schedule** (the rule widget, `rule-widget.md`) counts
   from now: today's time only if still ahead, never a date already
   asked.

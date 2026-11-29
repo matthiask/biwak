@@ -2191,6 +2191,14 @@ class MissingFromListingsTest(ImportCase):
         self.run_import()
         self.assertEqual(self.item("New menu").status, Status.ACTIVE)
 
+    def test_a_card_table_without_its_columns(self):
+        """A record without ``lists`` lists no columns: nothing is missing
+        (verification round 6's risk: all its cards were trashed)"""
+        del self.client_.data["/card_tables/600.json"]["lists"]
+        report = self.run_import()
+        self.assertEqual(report.trashed, [])
+        self.assertEqual(self.item("New menu").status, Status.ACTIVE)
+
     def test_not_the_todos_listed_elsewhere(self):
         """Found 2026-11-29 in verification round 4: a to-do moved in Biwak
         into a group trashed in Basecamp was trashed with it. Only what no
@@ -2333,6 +2341,84 @@ class GroupMovedTest(ImportCase):
         self.assertEqual(self.item("Peel potatoes").todo.group.todolist.item, plan)
         pots = self.item("Dry the pots")
         self.assertEqual((pots.parent, pots.todo.group), (self.item("Budget"), None))
+
+    def test_keeps_its_settings(self):
+        """Biwak's "Keep untouched to-dos" stays, and it's where Basecamp
+        has it among the new list's groups (found 2026-11-29 in verification
+        round 6: made again with its title and color, at the end)"""
+        Group.objects.filter(title="Week 1").update(stale_after=365)
+        budget = self.item("Budget")
+        ops.create_group(todolist=budget.todolist, title="Later")
+        self.run_import()
+        self.assertEqual(
+            list(budget.todolist.groups.values_list("title", "stale_after")),
+            [("Week 1", 365), ("Later", Group().stale_after)],
+        )
+
+
+class GroupMovedOutOfInternalTest(ImportCase):
+    """A group moved in Basecamp from an internal list into a visible one:
+    its internal to-dos go into the "(internal)" list, also unchanged
+    ones, reported (found 2026-11-29 in verification round 6: they went
+    along, visible to clients)"""
+
+    LATER = "2026-03-01T08:00:00.000Z"
+
+    def test_internal_group_into_visible_list(self):
+        data = self.client_.data
+        group = data["/todolists/301/groups.json"][0] | {
+            "id": 3091,
+            "title": "Prices",
+            "visible_to_clients": False,
+            "parent": {"id": 302, "type": "Todolist", "title": "Budget"},
+        }
+        data["/todolists/302/groups.json"] = [group]
+        data["/todolists/3091/todos.json"] = [
+            data["/todolists/302/todos.json"][0]
+            | {
+                "id": 3092,
+                "title": "Haggle",
+                "description_attachments": [],
+                "description": "",
+                "assignees": [],
+            }
+        ]
+        self.run_import()
+        haggle = self.item("Haggle")
+        self.assertFalse(haggle.is_client_visible)
+        # "Prices" from Budget (internal) to Kitchen plan (visible)
+        data["/todolists/302/groups.json"] = []
+        data["/todolists/301/groups.json"].append(
+            group
+            | {
+                "parent": {"id": 301, "type": "Todolist", "title": "Kitchen plan"},
+                "updated_at": self.LATER,
+            }
+        )
+        report = self.run_import()
+        haggle.refresh_from_db()
+        twin = self.item("Kitchen plan (internal)")
+        self.assertEqual(
+            (haggle.parent, haggle.todo.group.title, haggle.status),
+            (twin, "Prices", Status.ACTIVE),
+        )
+        self.assertFalse(haggle.is_client_visible)
+        self.assertEqual(
+            Group.objects.get(
+                title="Prices", todolist__item__title="Kitchen plan"
+            ).todos.count(),
+            0,
+        )
+        self.assertIn(
+            "to-do 3092 ('Haggle') into list \"Kitchen plan (internal)\"",
+            report.internal,
+        )
+        self.assertEqual(visibility.check(), [])
+        # The next run leaves it there
+        report = self.run_import()
+        haggle.refresh_from_db()
+        self.assertEqual(haggle.parent, twin)
+        self.assertEqual(report.internal, [])
 
 
 class NewInTrashedTest(ImportCase):
@@ -2726,6 +2812,33 @@ class MovedOrLockedInBiwakTest(ImportCase):
         )
         self.assertEqual(visibility.check(), [])
 
+    def test_a_doc_of_a_folder_moved_away_moved_to_the_top_internal(self):
+        """To the top level, internal: the same, in its folder's
+        "(internal)" twin where it is (found 2026-11-29 in verification
+        round 6: it stayed visible to clients)"""
+        public = self.item("Public")
+        ops.move_to_project(public, project=self.other, actor=self.ada)
+        data = self.client_.data
+        data["/vaults/400/documents.json"].append(
+            data["/vaults/410/documents.json"].pop(0)
+            | {
+                "updated_at": self.LATER,
+                "visible_to_clients": False,
+                "parent": {"id": 400, "type": "Vault", "title": "Docs & Files"},
+            }
+        )
+        report = self.run_import()
+        doc = self.item("Public doc")
+        self.assertEqual(
+            (doc.parent.title, doc.project, doc.is_client_visible),
+            ("Public (internal)", self.other, False),
+        )
+        self.assertIn(
+            "doc 4101 ('Public doc') into folder \"Public (internal)\"",
+            report.as_text(),
+        )
+        self.assertEqual(visibility.check(), [])
+
     def test_a_todo_of_a_list_moved_away_moved_into_an_internal_one(self):
         """The same for to-dos (found 2026-11-29 in the risks checked
         again)"""
@@ -2904,6 +3017,70 @@ class PendingTypingTest(ImportCase):
                 )
             ),
         )
+
+
+class PendingTypingInsideTest(ImportCase):
+    """Somebody's typing not saved yet in a doc inside a folder the import
+    switches or moves is saved first as theirs, now, too (found 2026-11-29
+    in verification round 6: saved as the import's change, at Basecamp's
+    time, its mentions never told)"""
+
+    LATER = "2026-03-01T08:00:00.000Z"
+
+    def type_in_public_doc(self):
+        self.run_import()
+        item = self.item("Public doc")
+        dora = person("Dora")
+        Membership.objects.create(project=self.project, user=dora)
+        live.prepare(item.pk)
+        live.append(
+            item.pk,
+            ytext.edit(
+                live.load(item.pk),
+                f"{item.doc.content}\n\nAsk [@Dora Example](person:{dora.pk})",
+            ),
+            self.ada,
+        )
+        set_user_name(IMPORT_USER_NAME)
+        self.addCleanup(set_user_name, "manage.py test")
+        return item, dora
+
+    def assertSavedAsHers(self, item, dora, before):
+        (typed,) = Event.objects.filter(item=item, action=Action.EDITED, actor=self.ada)
+        self.assertEqual(
+            (typed.created_at >= before, "imported" in typed.data), (True, False)
+        )
+        self.assertTrue(
+            Notification.objects.filter(user=dora, event__item=item).exists()
+        )
+
+    def test_folder_switched_in_basecamp(self):
+        item, dora = self.type_in_public_doc()
+        self.client_.data["/vaults/400/vaults.json"][0] |= {
+            "updated_at": self.LATER,
+            "visible_to_clients": False,
+        }
+        before = timezone.now()
+        with self.captureOnCommitCallbacks(execute=True):
+            self.run_import()
+        self.assertFalse(self.item("Public").is_client_visible)
+        self.assertSavedAsHers(item, dora, before)
+
+    def test_folder_moved_in_basecamp(self):
+        item, dora = self.type_in_public_doc()
+        data = self.client_.data
+        data["/vaults/420/vaults.json"].append(
+            data["/vaults/400/vaults.json"].pop(0)
+            | {
+                "updated_at": self.LATER,
+                "parent": {"id": 420, "type": "Vault", "title": "Private"},
+            }
+        )
+        before = timezone.now()
+        with self.captureOnCommitCallbacks(execute=True):
+            self.run_import()
+        self.assertEqual(self.item("Public").parent, self.item("Private"))
+        self.assertSavedAsHers(item, dora, before)
 
 
 class NewAttachmentsTest(ImportCase):
@@ -5268,6 +5445,54 @@ class ScheduleMovedOnTest(ImportCase):
                 .values_list("completed_at", "recurrence")
             ),
             [(None, ""), (None, "FREQ=WEEKLY;BYDAY=MO")],
+        )
+
+    def test_completed_in_both(self):
+        """Completed in Biwak, which made its next to-do, and in Basecamp,
+        which made its own: Basecamp's is mapped to Biwak's, one series
+        (decided 2026-11-29 by the user, verification round 6: two)"""
+        todos = self.client_.data["/todolists/301/todos.json"]
+        todos[0]["repetition_schedule"] = repetition("every_week", [1])
+        todos[0]["due_on"] = "2026-12-21"
+        self.run_import()
+        item = self.item("Buy giraffe food")
+        ops.complete(item, actor=self.ada)
+        (biwaks,) = Todo.objects.filter(previous=item)
+        first = todos.pop(0)
+        when = "2026-12-20T08:00:00.000Z"
+        todos.insert(
+            0,
+            first
+            | {
+                "id": 3099,
+                "created_at": when,
+                "updated_at": when,
+                "due_on": "2026-12-28",
+                "comments_count": 0,
+            },
+        )
+        first = first | {
+            "updated_at": when,
+            "completed": True,
+            "completion": {"created_at": when, "creator": support.ADA},
+        }
+        del first["repetition_schedule"]
+        self.client_.data["/todolists/301/todos.json?completed=true"].append(first)
+        for _run in range(2):
+            self.run_import()
+            self.assertEqual(
+                list(
+                    Todo.objects.filter(
+                        item__title="Buy giraffe food", completed_at=None
+                    ).values_list("pk", "recurrence", "due_on")
+                ),
+                [(biwaks.pk, "FREQ=WEEKLY;BYDAY=MO", dt.date(2026, 12, 28))],
+            )
+        self.assertEqual(
+            ImportedObject.objects.get(
+                basecamp_type="Todo", basecamp_id=3099
+            ).object_id,
+            biwaks.pk,
         )
 
 

@@ -672,6 +672,34 @@ class AskingTest(CheckinTestCase):
         self.run_at("2027-03-23 07:00")
         self.assertEqual(self.recipients(), [self.ada.email, self.bob.email])
 
+    def test_an_imported_occurrence_of_the_day(self):
+        """Basecamp's occurrence of the day the question is resumed on: Biwak
+        asks those Basecamp didn't, and it's summarized like Biwak's (found
+        2026-11-29 in verification round 6: nobody was asked that day)"""
+        ops.pause(self.item, actor=self.ada)  # as the importer leaves it
+        occurrence = ops.add_occurrence(
+            self.item,
+            date=dt.date(2027, 3, 22),
+            asked_at=at("2027-03-22 07:00"),
+            people=[self.ada],
+        )
+        ops.create_answer(self.item, self.ada, "Fine", occurrence)
+        ops.resume(self.item, actor=self.ada, now=at("2027-03-22 08:30"))
+        self.run_at("2027-03-22 09:05")
+        self.assertEqual(self.recipients(), [self.bob.email])
+        occurrence.refresh_from_db()
+        self.assertEqual(
+            (occurrence.imported, set(occurrence.asked.all())),
+            (False, {self.ada, self.bob}),
+        )
+        self.assertEqual([o.question.item for o in ops.due(self.bob)], [self.item])
+        self.assertEqual(ops.due(self.ada), [])
+        # Not again; summarized the next morning
+        self.run_at("2027-03-22 09:10")
+        self.assertEqual(self.recipients(), [])
+        self.run_at("2027-03-23 07:00")
+        self.assertEqual(self.recipients(), [self.ada.email, self.bob.email])
+
 
 @override_settings(
     BASE_URL="https://biwak.example.org", DEFAULT_FROM_EMAIL="biwak@example.org"
