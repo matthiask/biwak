@@ -8,8 +8,7 @@ decided 2026-11-28 by the user).
 **Status:** spec written (2026-11-28); rounds 1, 2 and 3 run on
 2026-11-28; round 2's questions were answered and built the same day,
 round 3's too; rounds 4 and 5 and a second check of the risks run,
-decided and built on 2026-11-29; round 6 run and decided on 2026-11-29, being
-built. What's open now is under "Open now";
+decided and built on 2026-11-29; round 6 run, decided and built on 2026-11-29. What's open now is under "Open now";
 the rounds below are the history (each open list says where it was
 settled).
 
@@ -127,8 +126,15 @@ building; everything older is settled (see the rounds):
 - The import's first run is near its query budget (`QueriesTest`).
 - `TilesTest.test_the_trash_for_the_selection` failed once under heavy
   load: ignored unless it fails again (the user).
-- Round 6's bugs and questions (below; the flaky push sign-out test is
-  one of them: two scripts submit the sign-out form).
+- Found while building round 6: creating a check-in answer in a
+  question trashed meanwhile isn't checked under a lock; new to-dos by
+  mail raise an error for a closed list (as before); a public link reads
+  the project's archived state from the instance; `move_item()`'s check
+  that a folder isn't moved into itself runs before the locks; the
+  import's match of Basecamp's next to-do to Biwak's isn't named in the
+  report (a dry run counts it as new); after the next deploy,
+  `check_visibility` lists items in another project than their parent
+  (what round 6's first bug may have left in production's data).
 
 **Accepted** (kept as they are, see the rounds): search paging may miss
 what's edited while reading; things missing from Basecamp's listings
@@ -1205,7 +1211,10 @@ read from the code are marked). Most are races of the kind the risks
 fixed for to-dos: an operation deciding on rows it read before its
 locks.
 
-**To fix** (verified bugs):
+**Fixed** (verified bugs; built on 2026-11-29 with the decisions below,
+each in its part's spec, CLI 0.89.0 (0.87.0: `projects --discover`,
+0.88.0: `invitations create --name`, 0.89.0: `versions`, `trash`);
+choices made while building at the end):
 
 - **Moves and projects:** `move_to_project()` collects what's inside
   before locking (`items/operations.py:2231`): a to-do (doc, file)
@@ -1318,18 +1327,46 @@ version page's restore button hidden on read-only docs, its typing
 warning leaving out people who lost access; `people.md`'s 50 megapixels
 "after a JPEG's smaller scale".
 
-**Risks** (not tested): `move_todos_to()` takes the target's project
-before locking it; `reopen()` on an old instance positions it by the
-old list; `stale.mark_warned()` doesn't check again under the lock; a
-card table record without `lists` would trash all its cards; a group
-moved between Basecamp projects is trashed and restored by turns;
-a revived notification's `pushed_at` reset pushes a mention twice;
-`delete_drafts()` has the deadlock's lock order; a slow PDF holds the
-process's PDF lock (no time limit); a restored version loses its
-trailing line break; `peek()` doesn't renew tokens (`todos obsolete`'s
-message); two restores at once record two events; nothing makes a
-future `audit_tables("accounts_user")` keep the password excluded.
+**Risks**: fixed with the bugs: `move_todos_to()` taking the target's
+project before locking it, `reopen()` on an old instance, a card table
+record without `lists`, a revived notification pushing a mention twice,
+`delete_drafts()`'s lock order, a future `audit_tables()` letting
+passwords back in (`audit/test_secrets.py`). Still open (not tested):
+`stale.mark_warned()` doesn't check again under the lock; a group moved
+between Basecamp projects is trashed and restored by turns; a slow PDF
+holds the process's PDF lock (no time limit); a restored version loses
+its trailing line break; `peek()` doesn't renew tokens (`todos
+obsolete`'s message); two restores at once record two events.
 
 **Accepted** (agents' checks): `MINIMUM` not raised for the list copy's
 `confirm` (as before); the feed's paging keying runs on `actor_id`
 (pages may be longer, never wrong).
+
+**Choices made while building** (agents', kept): a move of to-dos one
+of which was moved or changed meanwhile is refused whole ("A to-do was
+moved or changed meanwhile: nothing was moved."; a group changed in the
+same list goes ahead, the import takes the fresh values); archiving,
+moving or creating into a list or folder trashed meanwhile is "This
+isn't here anymore" (`ops.Gone`); `lock_lists()` locks without joining
+the project (PostgreSQL dropped a row whose project changed: the
+`KeyError`); moves save pending typing before locking the roots; the
+import's twins follow Biwak's state for a group moved into a visible
+list, a moved group keeps its settings at Basecamp's position, an
+imported occurrence of the day becomes Biwak's (those Basecamp didn't
+ask are asked), Basecamp's next to-do is matched to Biwak's open next
+one of the same list, title and rule (the due date decides between
+several); pending typing is always saved outside `importing()`; an
+individual without organization is "Someone", where nobody reads (the
+live editor's shared labels) names are hidden, `shows_email()` shows
+everybody their own address; a digest with a batch still uploading
+waits for the next run; activating clears the invitation, the mail sets
+it again; the audit rows deleted are the scrubbed tables' only; one
+sign-out script (`frontend/sign-out.js`) clears stored docs and ends
+the push, then posts once; a trashed answer's form saves (the API and
+CLI naming a trashed answer still refused); only imported occurrences:
+the question isn't asked yet; the plain form without an answer posts
+`base=none`; the live upload checks the doc's write access only, in its
+current project; a new version alone is never a conflict (the server
+too); the CLI's `biwak versions --doc`, `versions restore`, `biwak trash
+--project`. Discover projects (asked by the user meanwhile,
+`projects-overview.md`) was built the same day.
