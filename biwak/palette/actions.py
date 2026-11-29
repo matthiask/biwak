@@ -183,7 +183,7 @@ def in_project(user, project, folder=None):
                 reverse("list_from_template", args=[project.pk]),
             )
         )
-    if ops.can_create(user, Kind.MESSAGE):
+    if ops.can_create(user, Kind.MESSAGE) and ops.takes_messages(project):
         actions.append(
             link(_("New message"), reverse("message_new", args=[project.pk]))
         )

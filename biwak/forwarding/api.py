@@ -135,9 +135,17 @@ def forwarded_file(request, forwarded_id: int, data: ForwardedFileIn):
             category = MessageCategory.objects.filter(pk=data.category_id).first()
             if category is None:
                 raise HttpError(400, _("There is no such category."))
-        item = ops.file_as_message(
-            mail, project=project, title=title, category=category, actor=request.user
-        )
+        try:
+            item = ops.file_as_message(
+                mail,
+                project=project,
+                title=title,
+                category=category,
+                actor=request.user,
+            )
+        except ValueError as exc:
+            # Archived after the check above
+            raise HttpError(400, str(exc)) from exc
     else:
         if data.list_id is None:
             raise HttpError(400, _("Give the list."))

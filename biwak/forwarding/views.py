@@ -170,14 +170,19 @@ def file_message(request, pk):
     )
     if form.is_valid():
         data = form.cleaned_data
-        item = ops.file_as_message(
-            mail,
-            project=project_for(request, data["project"].pk),
-            title=data["title"],
-            category=data["category"],
-            actor=request.user,
-        )
-        return redirect(item)
+        try:
+            item = ops.file_as_message(
+                mail,
+                project=project_for(request, data["project"].pk),
+                title=data["title"],
+                category=data["category"],
+                actor=request.user,
+            )
+        except ValueError as exc:
+            # Archived after the form checked it
+            form.add_error(None, str(exc))
+        else:
+            return redirect(item)
     return form_response(
         request,
         form,

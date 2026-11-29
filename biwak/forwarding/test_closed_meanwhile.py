@@ -73,3 +73,44 @@ class ClosedMeanwhileTest(FilingTestCase):
                 self.assertEqual(response.status_code, 400, response.content)
                 self.assertEqual(response.json()["detail"], REFUSED)
                 self.assertNothingFiled(forwarded)
+
+
+class MessageInArchivedProjectTest(ClosedMeanwhileTest):
+    """Filed as a message into a project archived after the check: refused
+    like to-dos (decided 2026-11-29 by the user)"""
+
+    REFUSED = "No messages can be posted in an archived project."
+
+    def archive(self):
+        project_ops.archive_project(self.fresh().project, actor=self.bea)
+
+    def assertNoMessage(self, forwarded):
+        self.assertFalse(Item.objects.filter(kind="message").exists())
+        self.assertTrue(ForwardedMail.objects.filter(pk=forwarded.pk).exists())
+
+    def test_the_page(self):
+        self.client.force_login(self.ada)
+        forwarded = self.forwarded("apple_mail_en.eml")
+        with self.closed_after_the_check(self.archive):
+            response = self.client.post(
+                reverse("forwarded_file_message", args=[forwarded.pk]),
+                {
+                    "title": "Fix the footer link",
+                    "project": str(self.internal.project_id),
+                },
+            )
+        self.assertContains(response, self.REFUSED)
+        self.assertNoMessage(forwarded)
+
+    def test_the_api(self):
+        self.client.force_login(self.ada)
+        forwarded = self.forwarded("apple_mail_en.eml")
+        with self.closed_after_the_check(self.archive):
+            response = self.client.post(
+                f"/api/v1/forwarded/{forwarded.pk}/file/",
+                json.dumps({"kind": "message", "project_id": self.internal.project_id}),
+                content_type="application/json",
+            )
+        self.assertEqual(response.status_code, 400, response.content)
+        self.assertEqual(response.json()["detail"], self.REFUSED)
+        self.assertNoMessage(forwarded)

@@ -49,6 +49,16 @@ round 2: the CLI hadn't).
   meanwhile is allowed: it was there before (decided 2026-11-29 by the
   user, verification round 4). The import is exempt. Recurring to-dos in archived
   projects create no next one either.
+- **No new messages in archived projects** either (decided 2026-11-29
+  by the user, after verification round 6: posting and filing a
+  forwarded mail as a message weren't refused): `ops.takes_messages()`,
+  refused in `create_message()` with the project read under its lock
+  ("No messages can be posted in an archived project.", the form's
+  error, a 400 in the API, also filing a forwarded mail as a message);
+  "New message" isn't offered there (the project's page, the messages
+  page, the palette). The import is exempt. (The palette still offers
+  "New list", "New folder" and the like in archived projects: not
+  decided.)
 - **A list trashed meanwhile** stays in the trash: archiving and
   unarchiving read its status under its lock and refuse ("This isn’t
   here anymore: …", a 400 in the API; verification round 6,

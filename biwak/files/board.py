@@ -116,16 +116,21 @@ def message_new(request, pk):
     form.mention_fields(project, "title", "content")
     if form.is_valid():
         data = form.cleaned_data
-        item = ops.create_message(
-            project=project,
-            title=data["title"],
-            content=data["content"],
-            category=data["category"],
-            creator=request.user,
-            visible=data.get("visible", False),
-            also=form.also_people(),
-        )
-        return redirect(item)
+        try:
+            item = ops.create_message(
+                project=project,
+                title=data["title"],
+                content=data["content"],
+                category=data["category"],
+                creator=request.user,
+                visible=data.get("visible", False),
+                also=form.also_people(),
+            )
+        except ValueError as exc:
+            # An archived project (specs/archiving.md)
+            form.add_error(None, str(exc))
+        else:
+            return redirect(item)
     return render(
         request,
         "files/message_form.html",

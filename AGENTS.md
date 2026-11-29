@@ -25,7 +25,9 @@ them when a decision changes (dated: "decided 2026-11-20").
   `/ws/live/` on. Deployed, the websockets need an ASGI process
   and Redis (`CACHE_URL`'s, or `REDIS_URL`), see `specs/collaboration.md`.
 - `./manage.py fairy_tasks` runs the daily jobs (trash older than 30
-  days, expired API tokens, `check_visibility` mailing admins).
+  days, expired API tokens, PDF previews that took too long on a
+  request (up to three nights, `specs/files.md`), `check_visibility`
+  mailing admins).
   `./manage.py send_mails` sends the notification mails and digests that
   are due, retries the outbox (`biwak/outbox/`) and tells about docs
   whose creator never clicked "Done" (`specs/files.md`); cron runs it

@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Biwak\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-29 11:13+0100\n"
+"POT-Creation-Date: 2026-11-29 11:43+0100\n"
 "PO-Revision-Date: 2026-11-22 14:00+0100\n"
 "Last-Translator: Biwak\n"
 "Language-Team: German\n"
@@ -2493,6 +2493,10 @@ msgstr "Nur Mitarbeitende ändern die Reihenfolge."
 #: biwak/files/api.py biwak/forwarding/api.py
 msgid "There is no such category."
 msgstr "Diese Kategorie gibt es nicht."
+
+#: biwak/files/api.py biwak/items/operations.py
+msgid "No messages can be posted in an archived project."
+msgstr "In einem archivierten Projekt kannst du keine Mitteilungen schreiben."
 
 #: biwak/files/api.py
 msgid "You can only change messages you created."
