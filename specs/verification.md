@@ -8,7 +8,8 @@ decided 2026-11-28 by the user).
 **Status:** spec written (2026-11-28); rounds 1, 2 and 3 run on
 2026-11-28; round 2's questions were answered and built the same day,
 round 3's too; rounds 4 and 5 and a second check of the risks run,
-decided and built on 2026-11-29; round 6 run, decided and built on 2026-11-29; round 7 run, decided and built on 2026-11-29; round 8 run, decided and built on 2026-11-29. What's open now is under "Open now";
+decided and built on 2026-11-29; round 6 run, decided and built on 2026-11-29; round 7 run, decided and built on 2026-11-29; round 8 run, decided and built on 2026-11-29; round 9 run and decided on
+2026-11-29, being built. What's open now is under "Open now";
 the rounds below are the history (each open list says where it was
 settled).
 
@@ -1685,3 +1686,69 @@ check-in answer trashed meanwhile says "That isn't one of your answers
 to this question."; a merge misses a top-level item created in the
 source at the same moment; the import report's `_label()` names a
 nameless person with the address (admins only).
+
+### Round 9 (2026-11-29)
+
+All nine areas and one agent settling the open risks of rounds 6–8,
+four at once, each test run alone (`--parallel 1`), on new branches
+(`verify9-<area>` at `d90129f6`). Every bug was shown by a throwaway
+test. Merging projects held up against eleven concurrent actions in
+both orders.
+
+**Fixed while the round ran:** the bulk actions' deadlocks (moving and
+trashing a selection of docs, marking to-dos obsolete or keeping them,
+alone and several at once, the to-do form saving its series' carrier,
+templates, access changes of people, removing members, making a
+project limited), the three-way folder leak (`lock_roots()` reads the
+roots again), a to-do's public link surviving its list's archiving, a
+list copied after it was trashed or moved away (`4824989c`, the rule for
+bulk actions in `access.md`). Being fixed on `fix13-import`: every later
+import run crashing once staff show an internal Basecamp folder, merging
+back and forth (the import followed the loop to the archived project),
+a twin made again losing its groups in later runs, a merged project's
+date lost when it's brought back.
+
+**To fix** (verified bugs): a merge showing clients an item shown after
+confirming (the plan's key doesn't cover which items are visible); a
+merge missing a draft created at the same moment; an answer given while
+its check-in moves created in the old project (a leak to its clients);
+moving or merging a check-in adding people asked who left or lost
+access; editing "People asked" against the old project; a client's
+drag, edit or comment on a to-do hidden or trashed meanwhile (the API
+answering 201 and "visible"); moving to another project something
+trashed meanwhile; inviting into a project archived meanwhile; ticking
+a doc's box after losing access (dropped, "saved"); the form editors
+showing clients the neutral name for a person the page names; saving a
+form unchanged rewriting a renamed person's mention label (and
+recording an edit); people added to a project never told; "Tell people
+about it?" telling nobody when the creator was deactivated or removed;
+`peek()` not renewing tokens; the import's project names over 200
+characters aborting a run.
+
+**Decided** (the user, 2026-11-29): names are required when inviting
+(page, API, CLI; replaces round 6's "optional"; existing and imported
+nameless people keep the neutral name); moving or merging a limited
+project's items into an all-access one warns ("all staff will see"),
+and the merge dialog names externals apart like clients; inactive
+assignees are added as inactive members when moved or merged into a
+limited project (kept for handover); an outbox retry is dropped when
+the person unsubscribed (or read it in the lantern) meanwhile, and waits
+for working time during quiet hours or time away; members joining
+through a merge keep their notification choice for the source; moving
+or merging a check-in counts only the people asked who still see it;
+"gone meanwhile" is 410 everywhere in the API (trashed, hidden or moved
+out of sight; closed stays 400); the API's merge and `biwak projects
+merge --confirm` send the plan's key and are refused when it changed;
+PDF previews keep the 10 seconds ("we are using async and should move
+to tasks anyway"); typing arriving while somebody is removed is accepted
+(dropped). By consistency: a doc PATCH after losing access is 410; the
+API's "Tell people" says who was left out and 409 when answered
+meanwhile; an "(internal)" twin made again is dated now, by nobody.
+
+**Ideas** (for later): previews and other slow work as background
+tasks instead of on the request (the user).
+
+**Accepted/not an issue** (the risks agent): `_create_next()`'s title
+and creator, `create_message()`'s lock order, a moved group's position,
+`_seen_pushes()` with overlapping edit sessions, a doc created in a
+folder moved meanwhile, and the three-way to-do race (accepted before).
