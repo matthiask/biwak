@@ -386,6 +386,7 @@ def project_create(request):
         cancel_url=reverse("templates") if template else reverse("projects"),
         submit_label=_("Continue") if form.stage == ORGANIZATIONS else _("Add project"),
         template="projects/project_new.html",
+        wide=True,
         extra={"clients_note": clients_note(template) if template else ""},
     )
 

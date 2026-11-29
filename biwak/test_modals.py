@@ -72,6 +72,7 @@ class WideFormsTest(TestCase):
         tasks = ops.create_list(project=camp, title="Tasks", creator=ada)
         self.client.force_login(ada)
         for url in (
+            reverse("project_create"),
             reverse("project_edit", args=[camp.pk]),
             reverse("list_edit", args=[tasks.pk]),
         ):
