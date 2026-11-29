@@ -97,7 +97,8 @@ sie kennst.
   ihren Personen, Kommentaren und Dateien. Personen bekommen die
   Organisation ihrer Firma in Basecamp, ohne Firma die Organisation der
   Domain ihrer Adresse. Erneut importiert übernimmt ein Projekt, was sich
-  in Basecamp seither geändert hat, auch Verschobenes; was du in Biwak an etwas geändert
+  in Basecamp seither geändert hat, auch Verschobenes (eine Gruppe mit
+  ihren To-dos in eine andere Liste); was du in Biwak an etwas geändert
   hast, das in Basecamp gleich geblieben ist, bleibt, ebenso Name,
   Beschreibung und Zugang eines Projekts, wo Basecamp genau das nicht
   geändert hat, und ob Kund:innen eine Liste, einen Ordner oder ein

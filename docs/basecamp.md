@@ -90,7 +90,8 @@ and public links all work much as you know them.
   people, comments and files. People get the organization of their
   Basecamp company; without one, the organization of their address's
   domain. Imported again, a project takes over what changed in
-  Basecamp since, also what was moved; what you changed in Biwak on something unchanged
+  Basecamp since, also what was moved (a group to another list with its
+  to-dos); what you changed in Biwak on something unchanged
   in Basecamp stays, and so do a project's name, description and access
   where Basecamp didn't change that one, and whether clients see a
   list, folder or check-in, unless Basecamp switched that one (a

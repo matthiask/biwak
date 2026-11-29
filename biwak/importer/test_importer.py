@@ -2212,6 +2212,89 @@ class MissingFromListingsTest(ImportCase):
         )
 
 
+class GroupMovedTest(ImportCase):
+    """A group moved in Basecamp to another list is followed, with its
+    to-dos (decided 2026-11-29 by the user, found in the risks checked
+    again: every later run stopped, "The group belongs to another list")"""
+
+    LATER = "2026-03-01T08:00:00.000Z"
+
+    def setUp(self):
+        super().setUp()
+        data = self.client_.data
+        grouped = data["/todolists/3014/todos.json"]
+        # Internal in a visible list: in the group's twin
+        grouped.append(
+            grouped[0]
+            | {"id": 3016, "title": "Wash the pots", "visible_to_clients": False}
+        )
+        self.run_import()
+        # "Week 1" from "Kitchen plan" (301) to "Budget" (302, internal)
+        group_rec = data["/todolists/301/groups.json"].pop(0)
+        group_rec |= {
+            "parent": {"id": 302, "type": "Todolist", "title": "Budget"},
+            "updated_at": self.LATER,
+        }
+        data["/todolists/302/groups.json"] = [group_rec]
+
+    def assertInBudget(self, *titles):
+        budget = self.item("Budget")
+        week = Group.objects.get(todolist=budget.todolist)
+        self.assertEqual(week.title, "Week 1")
+        for title in titles:
+            with self.subTest(title):
+                item = self.item(title)
+                self.assertEqual(
+                    (item.parent, item.todo.group, item.status),
+                    (budget, week, Status.ACTIVE),
+                )
+                self.assertFalse(item.is_client_visible)
+
+    def test_with_its_todos(self):
+        report = self.run_import()
+        self.assertInBudget("Peel potatoes", "Wash the pots")
+        # Gone from the old list and its twin, not trashed
+        self.assertFalse(
+            Group.objects.filter(
+                todolist__item__title__startswith="Kitchen plan"
+            ).exists()
+        )
+        self.assertNotIn("group: Week 1", report.as_text())
+        self.assertEqual(visibility.check(), [])
+        # The next run finds it there
+        report = self.run_import()
+        self.assertEqual(report.trashed, [])
+        self.assertInBudget("Peel potatoes", "Wash the pots")
+
+    def test_a_changed_and_a_new_todo_of_it(self):
+        grouped = self.client_.data["/todolists/3014/todos.json"]
+        grouped[0] |= {"title": "Peel more potatoes", "updated_at": self.LATER}
+        grouped.append(grouped[1] | {"id": 3017, "title": "Dry the pots"})
+        self.run_import()
+        self.assertInBudget("Peel more potatoes", "Wash the pots", "Dry the pots")
+
+    def test_into_a_list_read_before(self):
+        """Budget before Kitchen plan: the old list doesn't miss it"""
+        self.client_.data["/todosets/300/todolists.json"][0]["position"] = 0
+        report = self.run_import()
+        self.assertInBudget("Peel potatoes", "Wash the pots")
+        self.assertEqual(report.trashed, [])
+
+    def test_not_across_projects(self):
+        """Its list was moved to another project in Biwak: the group stays
+        there, a new to-do comes into Basecamp's list, ungrouped"""
+        plan = self.item("Kitchen plan")
+        zoo = project_ops.create_project(name="Zoo", actor=self.ada)
+        ops.move_to_project(plan, project=zoo, actor=self.ada)
+        grouped = self.client_.data["/todolists/3014/todos.json"]
+        grouped.append(grouped[0] | {"id": 3017, "title": "Dry the pots"})
+        report = self.run_import()
+        self.assertEqual(report.trashed, [])
+        self.assertEqual(self.item("Peel potatoes").todo.group.todolist.item, plan)
+        pots = self.item("Dry the pots")
+        self.assertEqual((pots.parent, pots.todo.group), (self.item("Budget"), None))
+
+
 class NewInTrashedTest(ImportCase):
     """New Basecamp children of a list or folder in Biwak's trash arrive
     trashed, and come back or go with it (decided 2026-11-28 by the user,

@@ -786,7 +786,19 @@ item moved alone to another project got its row in the old one). **Links to
   listing was read (`Importer._missing_groups_todos()`), and only then
   is the group's mapping noted as trashed, so a run stopped before finds
   it missing again (found 2026-11-29 in verification round 5: its
-  to-dos were never trashed). Not columns
+  to-dos were never trashed). **A group moved to another list** in
+  Basecamp (whether or not Basecamp allows it) is followed (decided
+  2026-11-29 by the user, found in the risks checked again: the next run
+  stopped at its to-dos, "The group belongs to another list", and every
+  run after it): a group listed by another list of the run isn't
+  missing; a group of its title and color is made in the new list, its
+  to-dos are moved into it as Basecamp's change (those in its twin into
+  the new list's twin, or into the group when the new list is internal),
+  the mapping moves to it and the old one is deleted
+  (`Importer._group_moved()`; Biwak can't move a group between lists).
+  One whose list was moved to another project in Biwak stays there, as
+  the import never moves across projects: the run's new to-dos of it come
+  into the list Basecamp has, ungrouped. Not columns
   (the card table's record lists them). **Comments** missing from a
   recording's comments (read completely, or a count of none) were
   trashed in Basecamp: only listed in the report ("Comments trashed in

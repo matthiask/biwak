@@ -471,6 +471,9 @@ class Importer(Resolver):
         # Basecamp IDs of the to-dos the project's listings had
         self._groups_gone = []
         self._todos_listed = set()
+        # (Basecamp type, ID) of the groups and columns the project's
+        # listings had: one missing from its list's was moved, not trashed
+        self._groups_listed = set()
         # (Basecamp type, ID) of the lists, card tables and folders this
         # run makes visible to clients (a dry run: would): their internal
         # children go into the twin also when unchanged
@@ -2487,9 +2490,9 @@ class Importer(Resolver):
             group = groups.filter(pk=mapped.object_id).first()
             if group is None:
                 continue
-            self.report.trashed.append(f"{MISSING[GROUP]}: {group.title}")
             self._groups_gone.append((
                 mapped,
+                group.title,
                 list(groups.values_list("pk", flat=True)),
             ))
 
@@ -2501,7 +2504,12 @@ class Importer(Resolver):
         only this Basecamp project's (``_missing()``)"""
         groups, self._groups_gone = self._groups_gone, []
         listed, self._todos_listed = self._todos_listed, set()
-        for mapped, pks in groups:
+        moved, self._groups_listed = self._groups_listed, set()
+        for mapped, title, pks in groups:
+            if (mapped.basecamp_type, mapped.basecamp_id) in moved:
+                # Listed in another list: moved there (``_group_moved()``)
+                continue
+            self.report.trashed.append(f"{MISSING[GROUP]}: {title}")
             todos = Item.objects.filter(todo__group__in=pks).values("pk")
             for todo_mapped in (
                 ImportedObject.objects
@@ -2537,10 +2545,70 @@ class Importer(Resolver):
 
         group = self._upsert(rec_type, rec, create=create, update=update)
         self._group_key = (rec_type, rec["id"])
+        self._groups_listed.add((rec_type, rec["id"]))
+        if (
+            group is not None
+            and todolist is not None
+            and group.todolist_id != todolist.pk
+        ):
+            group = self._group_moved(rec, group, item)
         if cards:
             self._cards(rec["id"], item, group, visible, project)
         else:
             self._todos(rec["id"], item, group, visible, project)
+
+    def _group_moved(self, rec, group, item):
+        """A group moved in Basecamp to another list (``item``) is followed
+        (decided 2026-11-29 by the user: it stopped every later run): a
+        group of its title and color there, its to-dos moved into it (those
+        in its twin into the new list's twin, or into the group when the
+        list is internal), the mapping on it, the old one deleted (a group
+        isn't an item, the operations don't move it). One whose list was
+        moved to another project in Biwak stays there, as the import never
+        moves across projects: the run's new to-dos of it come into the
+        list Basecamp has, ungrouped. A dry run only goes on without it."""
+        if self.dry or group.todolist.item.project_id != item.project_id:
+            return None
+        rec_type, bc_id = self._group_key
+        twin_type = rec_type + INTERNAL
+        twins = list(
+            ImportedObject.objects.filter(
+                Q(basecamp_type=twin_type)
+                | Q(basecamp_type__startswith=f"{twin_type}::"),
+                basecamp_id=bc_id,
+                content_type=ContentType.objects.get_for_model(Group),
+                object_id__in=Group.objects.filter(
+                    todolist__item__project=item.project
+                ).values("pk"),
+            )
+        )
+        with transaction.atomic():
+            moved = ops.create_group(
+                todolist=item.todolist, title=group.title, color=group.color
+            )
+            self._remember(rec_type, bc_id, moved)
+            for todo in Item.objects.filter(todo__group=group).order_by(
+                "position", "pk"
+            ):
+                self._move_todo(todo, item, moved, rec)
+            ops.delete_group(group)
+            for mapped in twins:
+                old = Group.objects.get(pk=mapped.object_id)
+                mapped.delete()
+                self._mappings[mapped.basecamp_type, bc_id] = None
+                todos = list(
+                    Item.objects.filter(todo__group=old).order_by("position", "pk")
+                )
+                if item.is_client_visible and todos:
+                    twin, twin_group = self._internal_list(
+                        rec, moved, item.creator, item.project
+                    )
+                else:
+                    twin, twin_group = item, moved
+                for todo in todos:
+                    self._move_todo(todo, twin, twin_group, rec)
+                ops.delete_group(old)
+        return moved
 
     def _todos(self, list_id, item, group, parent_visible, project):
         found = []
