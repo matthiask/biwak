@@ -17,9 +17,10 @@ other side.
   example), not the rest of the staff. Of addresses, they see only
   those of people in their own organization: somebody without a name is
   "Someone at Example Ltd" to them (their organization; "Someone"
-  without one). After `@` they find them as they read them, by typing
-  "Someone" or the organization's name, and their own organization's
-  people also by address.
+  without one). After `@` and in the command palette they find them as
+  they read them, by typing "Someone" or the organization's name, and
+  their own organization's people also by address; staff find them by
+  address.
 
 ## Showing and hiding
 

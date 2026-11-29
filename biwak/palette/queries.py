@@ -20,6 +20,7 @@ from biwak.bookmarks.models import Bookmark
 from biwak.formats import format_date
 from biwak.items import due
 from biwak.items.models import Item, Kind, Status
+from biwak.organizations.names import neutral_words
 from biwak.projects.models import Project
 from biwak.search.queries import Matches, prefixes, tsquery, vector
 
@@ -106,10 +107,7 @@ def jumps(user, terms):
         })
     people = people_visible_to(user).filter(is_active=True)
     for word in words:
-        people = people.filter(
-            Matches(vector("full_name"), tsquery(word))
-            | Matches(vector("short_name"), tsquery(word))
-        )
+        people = people.filter(_person_matches(word, user))
     for person in people.order_by("full_name", "email")[:LIMIT]:
         results.append({
             "kind": "person",
@@ -122,6 +120,32 @@ def jumps(user, terms):
         })
     results.sort(key=lambda r: (r["archived"], ORDER[r["kind"]], r["title"].lower()))
     return results[:LIMIT]
+
+
+def _person_matches(word, user):
+    """``Q()`` for people with a word starting with ``word`` (a ``tsquery``
+    of ``prefixes()``) in their name; people without a name as the ``@``
+    list finds them (decided 2026-11-29 by the user, verification round 8):
+    by their address for those who see it (``shows_email()``), else by
+    what they read, "Someone at <organization>". Named people aren't found
+    by their address."""
+    q = Matches(vector("full_name"), tsquery(word)) | Matches(
+        vector("short_name"), tsquery(word)
+    )
+    nameless = Q(full_name="")
+    seen = Q()
+    if user.is_client:
+        seen = Q(pk=user.pk)
+        if user.organization_id is not None:
+            seen |= Q(organization=user.organization_id)
+    q |= nameless & seen & Matches(vector("email"), tsquery(word))
+    if not user.is_client:
+        return q
+    # The word as typed, from ``'someone':*``
+    typed = word[1:-3].replace("''", "'").replace("\\\\", "\\")
+    if any(neutral.startswith(typed) for neutral in neutral_words()):
+        return q | (nameless & ~seen)
+    return q | (nameless & ~seen & Matches(vector("organization__name"), tsquery(word)))
 
 
 def color_of(project):

@@ -19,9 +19,10 @@ weisst, wie es von der anderen Seite aussieht.
   Rest der Mitarbeitenden. Adressen sehen sie nur von Personen ihrer
   eigenen Organisation: Wer keinen Namen hat, heisst für sie „Jemand von
   Example AG“ (die Organisation der Person; „Jemand“ ohne eine). Nach
-  `@` finden sie sie so, wie sie sie lesen, mit „Jemand“ oder dem Namen
-  der Organisation, und die Personen ihrer eigenen Organisation auch
-  mit der Adresse.
+  `@` und in der Befehlspalette finden sie sie so, wie sie sie lesen, mit
+  „Jemand“ oder dem Namen der Organisation, und die Personen ihrer
+  eigenen Organisation auch mit der Adresse; Mitarbeitende finden sie mit
+  der Adresse.
 
 ## Zeigen und verbergen
 

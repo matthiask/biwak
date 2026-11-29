@@ -17,7 +17,7 @@ tokens) or of the mail (``reading_as()``); nobody set reads like a client.
 import re
 
 from django.db import models
-from django.utils.translation import gettext, gettext as _
+from django.utils.translation import gettext as _
 
 from biwak.accounts.models import User, shows_email
 from biwak.accounts.quiet import away_detail, away_notice
@@ -29,6 +29,7 @@ from biwak.organizations.names import (
     display_name,
     display_names,
     mention_label,
+    neutral_words,
     safe_label,
     shown_label,
 )
@@ -177,11 +178,7 @@ def _matching(word, for_user):
         seen |= models.Q(organization=for_user.organization_id)
     q |= seen & models.Q(email__icontains=word)
     nameless = models.Q(full_name="", short_name="") & ~seen
-    # The words of "Someone at %(organization)s" and "Someone", as read
-    words = (
-        gettext("Someone at %(organization)s") % {"organization": ""}
-    ).casefold().split() + gettext("Someone").casefold().split()
-    if word.casefold() in words:
+    if word.casefold() in neutral_words():
         return q | nameless
     return q | (nameless & models.Q(organization__name__icontains=word))
 

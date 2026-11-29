@@ -82,6 +82,19 @@ def mention_label(person, name):
     return name
 
 
+def neutral_words():
+    """The words of "Someone at <organization>" and "Someone" as the reader
+    reads them (the active language), casefolded: who types them finds
+    people without a name whose address they may not see (the ``@`` list,
+    the palette)"""
+    return {
+        *(gettext("Someone at %(organization)s") % {"organization": ""})
+        .casefold()
+        .split(),
+        *gettext("Someone").casefold().split(),
+    }
+
+
 def safe_label(label):
     """Without brackets, which would end the syntax's ``[@…]`` early: an
     organization's name "Example [Zurich]" (found 2026-11-29, verification

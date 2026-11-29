@@ -38,6 +38,13 @@ focus returns where it was.
   title or name, at most 20, grouped by kind, in 3 queries. Through
   `accessible_to()`, `visible_to()` and `people_visible_to()`: a client
   never finds what they couldn't open or whom they may not know.
+  People without a name are found like the `@` list finds them (decided
+  2026-11-29 by the user, verification round 8; the search page lists
+  no people): by their address for those who see it (`shows_email()`:
+  staff, a client their own organization's), by what they read for the
+  others ("Someone at <organization>": a word starting "Someone",
+  "at" or the organization's name; `_person_matches()` in
+  `biwak/palette/queries.py`). Named people aren't found by address.
   Archived projects and their contents last, marked "Archived"; what
   clients can see with the yellow "Clients" badge of the pages (decided
   2026-11-22). The title wins the row: the hint (kind, project,
