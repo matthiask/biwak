@@ -854,11 +854,16 @@ def due(group, now):
     newest change is ``MERGE_AFTER`` old, or the oldest waiting one
     ``WAIT_AT_MOST`` (a busy thread); a batch of files still going up
     waits up to ``BATCH_WAIT`` after its newest file"""
-    newest = group["newest"][0]
-    if group["more"] and newest > now - BATCH_WAIT:
-        # More files of the batch are still going up
+    if uploading(group, now):
         return False
+    newest = group["newest"][0]
     return newest <= now - MERGE_AFTER or group["oldest"] <= now - WAIT_AT_MOST
+
+
+def uploading(group, now):
+    """Whether more files of the group's batch are still going up: up to
+    ``BATCH_WAIT`` after its newest file"""
+    return group["more"] and group["newest"][0] > now - BATCH_WAIT
 
 
 def _builder(user, kind):
@@ -938,13 +943,25 @@ def _last_digest_time(now):
 def _send_held(unsent, now):
     """What waited for the working time or the return (specs/quiet-hours.md)
     of people getting a mail per change: one mail, the digest's form, or
-    the usual mail when it's about one item (or batch) only"""
+    the usual mail when it's about one item (or batch) only. A batch of
+    files still going up isn't held any more: it waits its usual time
+    (``due()``, decided 2026-11-29 by the user, verification: its first
+    files went at the working time's start, the rest in a mail of their
+    own)."""
     count = 0
     by_user = {}
+    still_uploading = []
     for (user_id, what), group in _groups(
         unsent.filter(held_at__isnull=False, user__mail_delivery=MailDelivery.EACH)
     ).items():
+        if uploading(group, now):
+            still_uploading += group["pks"]
+            continue
         by_user.setdefault(user_id, []).append((what, group))
+    if still_uploading:
+        Notification.objects.filter(pk__in=still_uploading, **MAILABLE).update(
+            held_at=None
+        )
     users = User.objects.in_bulk(by_user)
     for user_id, groups in by_user.items():
         user = users[user_id]

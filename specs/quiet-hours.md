@@ -148,7 +148,11 @@ own time zone per question goes (`checkins.md`, decided 2026-11-22).
   round 4, 2026-11-29: the API set them away).
 - **One mail's worth:** "as usual when only one is waiting" means one
   item, or one batch of files or assigned to-dos. What waited goes at
-  the start of the working time without the 10-minute merge. Digests
+  the start of the working time without the 10-minute merge. A batch
+  of files still going up then waits its usual time, as without quiet
+  hours (`mails.uploading()`; decided 2026-11-29 by the user,
+  verification: its first files went at the start, the rest in a mail
+  of their own). Digests
   have no cap, so neither has the mail after being away.
 - **Wording:** "Out of office" (the settings' heading), "I'm back",
   "Welcome back.", "Set away…" and "End away" (admins), "Set Ada away"
