@@ -17,7 +17,7 @@ tokens) or of the mail (``reading_as()``); nobody set reads like a client.
 import re
 
 from django.db import models
-from django.utils.translation import gettext as _
+from django.utils.translation import gettext, gettext as _
 
 from biwak.accounts.models import User, shows_email
 from biwak.accounts.quiet import away_detail, away_notice
@@ -130,6 +130,29 @@ def candidates(item, query, *, for_user):
     )
 
 
+def _matching(word, for_user):
+    """``Q()`` for people matching ``word`` in the ``@`` list: names and
+    addresses as the one typing reads them (decided 2026-11-29 by the
+    user, verification round 7): clients find people without a name by
+    "Someone at <organization>" and only the addresses they see
+    (``shows_email()``: their own organization's, their own)"""
+    q = models.Q(full_name__icontains=word) | models.Q(short_name__icontains=word)
+    if not for_user.is_client:
+        return q | models.Q(email__icontains=word)
+    seen = models.Q(pk=for_user.pk)
+    if for_user.organization_id is not None:
+        seen |= models.Q(organization=for_user.organization_id)
+    q |= seen & models.Q(email__icontains=word)
+    nameless = models.Q(full_name="", short_name="") & ~seen
+    # The words of "Someone at %(organization)s" and "Someone", as read
+    words = (
+        gettext("Someone at %(organization)s") % {"organization": ""}
+    ).casefold().split() + gettext("Someone").casefold().split()
+    if word.casefold() in words:
+        return q | nameless
+    return q | (nameless & models.Q(organization__name__icontains=word))
+
+
 def candidates_for(project, visible, query, *, for_user):
     """The same for a new item of ``project``, visible to clients or not"""
     people = User.objects.active().filter(memberships__project=project)
@@ -140,12 +163,8 @@ def candidates_for(project, visible, query, *, for_user):
     elif knows_people_of(for_user, project):
         # Externals: the project's people, nobody from outside it
         people = User.objects.active().filter(project.people_q())
-    fields = ["full_name", "short_name"] + ([] if for_user.is_client else ["email"])
     for word in query.split():
-        q = models.Q()
-        for field in fields:
-            q |= models.Q(**{f"{field}__icontains": word})
-        people = people.filter(q)
+        people = people.filter(_matching(word, for_user))
     people = list(
         people
         .distinct()

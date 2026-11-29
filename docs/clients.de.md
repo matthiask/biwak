@@ -18,7 +18,10 @@ weisst, wie es von der anderen Seite aussieht.
   sehen (zum Beispiel wer einen Kommentar geschrieben hat), nicht den
   Rest der Mitarbeitenden. Adressen sehen sie nur von Personen ihrer
   eigenen Organisation: Wer keinen Namen hat, heisst für sie „Jemand von
-  Example AG“ (die Organisation der Person; „Jemand“ ohne eine).
+  Example AG“ (die Organisation der Person; „Jemand“ ohne eine). Nach
+  `@` finden sie sie so, wie sie sie lesen, mit „Jemand“ oder dem Namen
+  der Organisation, und die Personen ihrer eigenen Organisation auch
+  mit der Adresse.
 
 ## Zeigen und verbergen
 

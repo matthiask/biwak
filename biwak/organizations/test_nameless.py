@@ -99,6 +99,24 @@ class NamelessTest(TestCase):
         self.assertNotIn("olga.private", response.content.decode())
         self.assertIn("Someone at Other Client Ltd", response.content.decode())
 
+    def test_clients_find_by_what_they_read(self):
+        # Decided 2026-11-29 by the user (verification round 7): "Someone at
+        # <organization>", and their own organization's addresses
+        def found(viewer, query):
+            self.client.force_login(viewer)
+            response = self.client.get(f"/items/{self.todo.pk}/mentionable/?q={query}")
+            return {p["id"] for p in response.json()}
+
+        for query in ["Someone", "someone at", "Other Client", "Someone at Other"]:
+            with self.subTest(query=query):
+                self.assertIn(self.olga.pk, found(self.cleo, query))
+        self.assertNotIn(self.olga.pk, found(self.cleo, "Someone at Example"))
+        self.assertNotIn(self.olga.pk, found(self.cleo, "olga.private"))
+        self.assertIn(self.olga.pk, found(self.otto, "olga.private"))
+        # Named people aren't "Someone"
+        self.assertNotIn(self.otto.pk, found(self.cleo, "Someone"))
+        self.assertNotIn(self.ada.pk, found(self.otto, "ada@"))
+
     def test_a_comment(self):
         item_ops.add_comment(self.todo, author=self.olga, content="Two poles")
         self.client.force_login(self.cleo)

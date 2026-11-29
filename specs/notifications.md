@@ -183,7 +183,12 @@ outside changed nothing but fields the batch changed (decided
 - **Who is offered** (`mentionable_people(item)`): active people who can
   see the item; people matching who can't are greyed out with the reason
   ("can't see internal items", "not a member of this project"). Clients
-  find only the project's members, not by email, and see no addresses.
+  find only the project's members and see the addresses `shows_email()`
+  shows them (their own organization's, verification round 6); they
+  find people by what they read (decided 2026-11-29 by the user,
+  verification round 7): people without a name by "Someone at
+  <organization>" (each word: "Someone", "at", the organization's
+  name), and by address only those they see (`mentions._matching()`).
 - **Saving** (`mentions.update(item, text, comment=None, actor,
   event=None)`, called by the operations saving texts): ignores people
   who can't see the item (a hand-typed mention of them stays plain text)
