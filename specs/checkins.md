@@ -214,7 +214,10 @@ Traps the tests cover (`schedule.py`):
   instead of two, each told). **Told only to the people added and
   removed** (decided 2026-11-29 by the user, verification round 4), the
   net change of a merged one, whatever their subscription, not the
-  question's subscribers (`notify.people_asked_changed()`). It reads by acting, as edits do. The history
+  question's subscribers (`notify.people_asked_changed()`); somebody
+  added and removed again in one session isn't told, what waited for
+  them is deleted (found 2026-11-29, verification round 4: it stayed
+  unsent for good). It reads by acting, as edits do. The history
   shows it from the audit log ("Asked", "No longer asked") as before.
   Not when the question is created, nor the importer's adding who
   answered in Basecamp (the question's events keep Basecamp's times).

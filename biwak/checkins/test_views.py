@@ -467,6 +467,30 @@ class PagesTest(ViewsTestCase):
             sorted([self.cleo.full_name, dora.full_name]),
         )
 
+    def test_added_and_removed_again_in_one_session(self):
+        """The merged change no longer concerns them: what waited for them
+        goes (found 2026-11-29, verification round 4: it was never sent)"""
+        from biwak.activity.models import Notification
+
+        dora = person("Dora")
+        Membership.objects.create(project=self.project, user=dora)
+        people = [self.ada, self.cleo]
+        with self.captureOnCommitCallbacks(execute=True):
+            ops.update_question(self.shared, actor=self.ada, people=[*people, dora])
+        told = Notification.objects.filter(event__item=self.shared)
+        self.assertTrue(told.filter(user=dora).exists())
+        with self.captureOnCommitCallbacks(execute=True):
+            ops.update_question(self.shared, actor=self.ada, people=people)
+        self.assertFalse(told.filter(user=dora).exists())
+        # Removed and added again: nothing; removed once more: told
+        with self.captureOnCommitCallbacks(execute=True):
+            ops.update_question(self.shared, actor=self.ada, people=[self.ada])
+            ops.update_question(self.shared, actor=self.ada, people=people)
+        self.assertFalse(told.filter(user=self.cleo).exists())
+        with self.captureOnCommitCallbacks(execute=True):
+            ops.update_question(self.shared, actor=self.ada, people=[self.ada])
+        self.assertTrue(told.filter(user=self.cleo, sent_at=None).exists())
+
 
 @on_the_checkins_day
 class FormsTest(ViewsTestCase):
