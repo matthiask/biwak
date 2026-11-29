@@ -40,6 +40,7 @@ from biwak.inbound.strip import reply_text
 from biwak.inbound.tokens import token_in
 from biwak.outbox import sending as outbox
 from biwak.outbox.models import Kind as MailKind
+from biwak.projects.locks import lock_projects_of
 
 
 logger = logging.getLogger(__name__)
@@ -127,6 +128,11 @@ def _handle(message, mail, now):
     value = token_in(mail.recipients)
     if value is None and forwarding.is_inbox(mail.recipients):
         return forwarding.receive(message, mail, now)
+    if value:
+        # The item's project's lock first, as every change (specs/access.md)
+        lock_projects_of(
+            *ReplyToken.objects.filter(token=value).values_list("item", flat=True)
+        )
     token = (
         ReplyToken.objects
         .select_for_update(of=("self",))

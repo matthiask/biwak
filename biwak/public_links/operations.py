@@ -12,6 +12,7 @@ from django.utils.translation import gettext
 from biwak.activity.models import Action
 from biwak.activity.operations import record
 from biwak.items.models import SHAREABLE, Item, Status
+from biwak.projects.locks import lock_projects_of
 from biwak.public_links.models import DAYS, PublicLink
 
 
@@ -49,43 +50,18 @@ def create_public_link(item, *, days, actor):
     first: archived (or the item trashed, its list archived) since the
     request read it, refused like before (found 2026-11-29, after
     verification round 6: the link outlived the archiving and came back
-    alive with the project), archived with the reason (``Archived``), trashed with ``Gone``.
-
-    The one lock order (``lock_projects()``, decided 2026-11-29,
-    verification round 8): its parent's row (round 9), the item's row, and trashing waits for
-    it before ending the links (found 2026-11-29, verification round 7: a
-    link made while its item was trashed came back with the restore); then
-    its live link (``lock_links()``), then the project it's in now, without
-    the key. Moved meanwhile to a project the person can't open, it's
-    refused too."""
-    from biwak.items.operations import Gone, lock_projects
+    alive with the project), archived with the reason (``Archived``),
+    trashed with ``Gone``; also when its list was archived (verification
+    round 9). Moved meanwhile to a project the person can't open, it's
+    refused too (its project's lock taken where it is now,
+    ``lock_projects_of()``)."""
+    from biwak.items.operations import Gone
 
     if days not in DAYS:
         raise ValueError(f"A public link lives {', '.join(map(str, DAYS))} days.")
-    # Its parent's row first, as trashing and archiving lock it, read again
-    # once the item is locked (verification round 9, 2026-11-29: a to-do
-    # shared while its list was archived kept its link in the archived
-    # list)
-    parent_id = Item.objects.values_list("parent_id", flat=True).get(pk=item.pk)
-    while True:
-        if parent_id is not None:
-            list(
-                Item.objects
-                .select_for_update(no_key=True)
-                .filter(pk=parent_id)
-                .values_list("pk", flat=True)
-            )
-        project_id, now_in = (
-            Item.objects
-            .select_for_update(no_key=True)
-            .values_list("project_id", "parent_id")
-            .get(pk=item.pk)
-        )
-        if now_in == parent_id:
-            break
-        parent_id = now_in
-    lock_links(items=[item.pk])
-    lock_projects(project_id)
+    if not lock_projects_of(item):
+        # Deleted for good meanwhile
+        raise Gone
     item = Item.objects.select_related("project", "parent").get(pk=item.pk)
     if actor.is_client:
         raise PermissionDenied
@@ -126,6 +102,7 @@ def stop_public_link(item, *, actor):
     none (a double click: nothing happens, no event)"""
     if not can_share(actor, item):
         raise PermissionDenied
+    lock_projects_of(item)
     link = PublicLink.objects.filter(item=item).first()
     if link is None:
         return None
@@ -142,20 +119,6 @@ def _links(*, item=None, items=None, project=None):
     if items is not None:
         return PublicLink.objects.filter(item__in=items)
     return PublicLink.objects.filter(item__project=project)
-
-
-def lock_links(*, item=None, items=None, project=None):
-    """Locks the links ``end_links()`` ends (of the item and what's in it,
-    of the items by pk, or of the project) in pk order: after the items,
-    before the project's row (``lock_projects()``, decided 2026-11-29,
-    verification round 8: archiving locked the project, then the link a
-    trashing held while it waited for the project)"""
-    list(
-        _links(item=item, items=items, project=project)
-        .select_for_update(of=("self",))
-        .order_by("pk")
-        .values_list("pk", flat=True)
-    )
 
 
 def end_links(*, item=None, project=None):

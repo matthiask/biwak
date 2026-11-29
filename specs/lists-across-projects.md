@@ -124,12 +124,12 @@ Templates copy lists the same way (`templates.md`).
   round 7: who's added and dropped was decided on the old one), and completing a repeating to-do moved meanwhile creates the
   next one in the project it's in now. `check_visibility` lists items
   in another project than their parent (`access.md`). Both projects'
-  rows are locked (`ops.lock_projects()`, no key, as archiving and
-  creating messages and public links lock them; verification round 7,
-  2026-11-29: a move into a project archived meanwhile went through),
-  after the item, what's in it and their links (the one lock order,
-  `access.md`; round 8: projects first deadlocked with completing a
-  to-do in the list moved) and the switch is taken from the locked row;
+  locks are taken first, in id order, and the projects read again under
+  them (`ops.lock_projects()`, as archiving and creating messages and
+  public links take them; verification round 7, 2026-11-29: a move into
+  a project archived meanwhile went through; one lock per project,
+  `access.md`, decided 2026-11-29) and the switch is taken from the
+  locked row;
   shown meanwhile, the move is refused (`access.md`, "Decided under the
   locks").
 - **Modals** (`biwak/items/across.py`, `items/across_form.html`):

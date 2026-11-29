@@ -31,6 +31,7 @@ from biwak.items import operations as ops
 from biwak.items.models import Item, Kind, Status
 from biwak.outbox import sending as outbox
 from biwak.outbox.models import Kind as MailKind
+from biwak.projects.locks import lock_projects, lock_projects_of
 from biwak.projects.models import Project
 
 
@@ -344,6 +345,8 @@ def file_as_message(mail, *, project, title, actor, category=None):
     """An internal message by the forwarder with the text and files;
     posting it tells people as posting a message does. The forwarded mail
     is gone afterwards."""
+    # The project's lock before the mail's row (specs/access.md)
+    lock_projects(project)
     _check_filing(mail, actor)
     item = ops.create_message(
         project=project,
@@ -364,6 +367,8 @@ def file_as_todo(mail, *, todolist, title, actor, group=None):
     and the files attached, visible to clients when the list is (the
     line about the original with its recipients included); the forwarded
     mail is gone afterwards"""
+    # The project's lock before the mail's row (specs/access.md)
+    lock_projects_of(todolist)
     _check_filing(mail, actor)
     item = ops.create_todo(
         todolist=todolist,

@@ -29,6 +29,7 @@ from biwak.api_conventions import absolute
 from biwak.organizations import operations as org_ops
 from biwak.outbox import sending as outbox
 from biwak.outbox.models import Kind as MailKind
+from biwak.projects import locks
 from biwak.projects.models import Membership, Project
 
 
@@ -98,6 +99,7 @@ def add_member(
         raise ValueError(_("Templates have no members."))
     if notify not in NOTIFY_CHOICES:
         raise ValueError(f"Unknown choice {notify!r}")
+    locks.lock_projects(project)
     from biwak.checkins.operations import questions_seen, subscribe_asked
 
     seen = questions_seen([user], project=project)
@@ -575,6 +577,8 @@ def withdraw_invitation(user, *, actor):
             )
             % {"name": user.display_name}
         )
+    # Out of every project they're in (``locks.lock_everything()``)
+    locks.lock_everything()
     projects = withdrawal(user, actor=actor).projects
     for project in projects:
         # Unassigns them from the open to-dos before deciding (decided
@@ -639,7 +643,6 @@ def can_create_project(user):
     return user.is_authenticated and user.sees_all_access
 
 
-@transaction.atomic
 def suggested_color():
     """A color of the palette which no active project has, the one used
     least when all are taken; the first in the palette's order on ties"""
@@ -649,11 +652,18 @@ def suggested_color():
     return min(Color.values, key=lambda name: used[name])
 
 
-def create_project(*, name, description="", is_all_access=True, color=None, actor):
+@transaction.atomic
+def create_project(
+    *, name, description="", is_all_access=True, color=None, actor, template=None
+):
     """The creator becomes a member (``can_create_project()``). Without
-    ``color`` the project gets ``suggested_color()``; ``""`` is none."""
+    ``color`` the project gets ``suggested_color()``; ``""`` is none. The
+    ``template`` it's filled from (``fill_from_template()``) locked first
+    (``locks.lock_projects()``), the new one's lock taken once it's
+    saved (``locks.lock_created()``)."""
     if not can_create_project(actor):
         raise PermissionError("Only staff create projects.")
+    locks.lock_projects(template)
     project = Project(
         name=name.strip(),
         description=description,
@@ -662,6 +672,7 @@ def create_project(*, name, description="", is_all_access=True, color=None, acto
     )
     project.full_clean()
     project.save()
+    locks.lock_created(project)
     Membership.objects.create(project=project, user=actor)
     return project
 
@@ -681,6 +692,7 @@ def create_template(*, name, description="", color="", actor):
     project"""
     if not can_use_templates(actor):
         raise PermissionError("Only own staff create templates.")
+    locks.lock_projects()
     project = Project(
         name=name.strip(),
         description=description,
@@ -690,6 +702,7 @@ def create_template(*, name, description="", color="", actor):
     )
     project.full_clean()
     project.save()
+    locks.lock_created(project)
     return project
 
 
@@ -717,7 +730,7 @@ def fill_from_template(project, template, *, actor):
 def create_from_template(template, *, actor, members=(), **fields):
     """A new project (``create_project()`` with ``fields``) with
     ``members`` and everything the template holds"""
-    project = create_project(actor=actor, **fields)
+    project = create_project(actor=actor, template=template, **fields)
     for user in members:
         add_member(project, user, actor=actor)
     fill_from_template(project, template, actor=actor)
@@ -746,6 +759,7 @@ def update_project(
     says who made it, specs/import-basecamp.md)."""
     if not (actor is None and is_importing()) and not can_manage_project(actor):
         raise PermissionError("Only staff change projects.")
+    locks.lock_projects(project)
     given = {
         "name": name if name is _UNCHANGED else name.strip(),
         "description": description,
@@ -766,10 +780,8 @@ def update_project(
         from biwak.files.operations import save_typing
 
         # What staff who aren't members typed while they could
-        # (specs/collaboration.md); the lists of the to-dos they're taken
-        # off below locked with it, before the project's row (verification
-        # round 9, 2026-11-29)
-        save_typing(project=project, assigned=_dropped_assignees(project))
+        # (specs/collaboration.md)
+        save_typing(project=project)
     for field in fields:
         setattr(project, field, given[field])
     project.full_clean()
@@ -847,18 +859,12 @@ def offers_joining(user, project):
 @transaction.atomic
 def archive_project(project, *, actor):
     """Out of the lists and the feed; everything stays readable. Its
-    public links end for good (specs/public-links.md): its row locked
-    before deciding, as ``create_public_link()`` locks it (found
-    2026-11-29, after verification round 6), its links before it, in the
-    one lock order (``lock_projects()``, verification round 8: the link of
-    an item being trashed was waited for while holding the project)."""
-    from biwak.items.operations import lock_projects
-    from biwak.public_links.operations import end_links, lock_links
+    public links end for good (specs/public-links.md): its lock taken
+    before deciding, as ``create_public_link()`` takes it (found
+    2026-11-29, after verification round 6)."""
+    from biwak.public_links.operations import end_links
 
-    lock_links(project=project)
-    # Without the key (verification round 7): the share's lock still waits
-    # for it, events pointing at the project don't
-    lock_projects(project.pk)
+    locks.lock_projects(project)
     end_links(project=project)
     project.archived_at = timezone.now()
     project.save(update_fields=["archived_at"])
@@ -1053,9 +1059,8 @@ def merge_project(source, *, into, actor, key=None):
     members join, everything in it moves there through
     ``move_to_project()`` (what's in the trash too, staying there), it's
     archived, empty, and marked ``merged_into``; a ``merged`` event in
-    both. In the one lock order (``lock_projects()``, verification round
-    8): everything in the source first (``lock_project_items()``), then
-    both projects' rows, read again: archived meanwhile, or ``key``
+    both. Both projects' locks first (``lock_projects()``), the projects
+    read again under them: archived meanwhile, or ``key``
     (``MergePlan.key()``, what the person confirmed) differing from the
     plan now, nothing is merged. Each move then finds its locks held.
     Returns the target."""
@@ -1063,7 +1068,6 @@ def merge_project(source, *, into, actor, key=None):
 
     if not can_merge(actor):
         raise PermissionError("Only own staff merge projects.")
-    item_ops.lock_project_items(source)
     projects = item_ops.lock_projects(source.pk, into.pk)
     source, target = projects[source.pk], projects[into.pk]
     if refused := merge_refused(source, target):
@@ -1143,6 +1147,7 @@ def merged_end(project):
 
 @transaction.atomic
 def unarchive_project(project, *, actor):
+    locks.lock_projects(project)
     project.archived_at = None
     project.save(update_fields=["archived_at"])
     record(actor=actor, action=Action.UNARCHIVED, project=project)
@@ -1181,7 +1186,10 @@ WHERE a.id = p.id AND (
 
 
 def recompute_activity():
-    """Returns the number of projects whose times changed"""
-    with connection.cursor() as cursor:
+    """Returns the number of projects whose times changed; under the
+    global lock (``locks.lock_everything()``), since it writes every
+    project's row"""
+    with transaction.atomic(), connection.cursor() as cursor:
+        locks.lock_everything()
         cursor.execute(RECOMPUTE_ACTIVITY_SQL)
         return cursor.rowcount

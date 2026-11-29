@@ -7,6 +7,7 @@ from django.db.models import Max
 
 from biwak.bookmarks import links
 from biwak.bookmarks.models import Bookmark, Link
+from biwak.projects.locks import lock_projects
 
 
 @transaction.atomic
@@ -42,6 +43,7 @@ def can_manage_links(user):
 @transaction.atomic
 def add_link(*, project, url, created_by, title="", visible=False):
     """On a project. Raises ``ValidationError`` for anything but http(s) URLs."""
+    lock_projects(project)
     url = url.strip()
     position = (
         Link.objects.filter(project=project).aggregate(m=Max("position"))["m"] or 0
@@ -60,6 +62,7 @@ def add_link(*, project, url, created_by, title="", visible=False):
 
 @transaction.atomic
 def update_link(link, *, url=None, title=None, visible=None):
+    lock_projects(link.project_id)
     if url is not None:
         link.url = url.strip()
     if title is not None:
@@ -72,6 +75,7 @@ def update_link(link, *, url=None, title=None, visible=None):
 
 @transaction.atomic
 def delete_link(link):
+    lock_projects(link.project_id)
     link.delete()
 
 
@@ -80,6 +84,7 @@ def reorder_links(ids, *, user, project):
     """Puts the links of the project in the order of ``ids``, which has
     to name all the links the person sees there, each once; raises ``ValueError`` otherwise. Returns the links
     in the new order."""
+    lock_projects(project)
     found = {
         link.pk: link
         for link in Link.objects

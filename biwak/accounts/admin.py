@@ -139,10 +139,14 @@ class UserAdmin(admin.ReadWriteModelAdmin):
             made_staff,
             sight,
         )
+        from biwak.projects import locks
 
         if not change:
             super().save_model(request, obj, form, change)
             return
+        # Their access may change in every project
+        # (``locks.lock_everything()``), before their rows
+        locks.lock_everything()
         before = activation.lock_with_admins([obj.pk])[0]
         # What they typed while they could (specs/collaboration.md)
         save_typing(people=[obj.pk])

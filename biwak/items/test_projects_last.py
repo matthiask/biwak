@@ -19,7 +19,10 @@ from biwak.test_utils import person, project
 
 
 # Where the first one pauses: holding its items, about to lock a project
-# (a share, a move) or to update it with its event
+# (a share, a move) or to update it with its event. Since one lock per
+# project (decided 2026-11-29) a move takes its projects' locks first: it
+# pauses before them (a share runs to its end, holding its project's
+# lock)
 LOCKING_PROJECTS = "biwak.items.operations.lock_projects"
 RECORDING = "biwak.items.operations.record"
 

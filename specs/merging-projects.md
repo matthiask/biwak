@@ -117,13 +117,11 @@ project": `move_to_project()`, `ops.staying()`, `people_plan()`),
 
 ## Under the locks
 
-One transaction (`project_ops.merge_project()`, `@transaction.atomic`),
-in the one lock order (`ops.lock_projects()`, `access.md` "Decided under
-the locks", verification round 8: items first, project rows last):
-everything in the source first (`ops.lock_project_items()`: the docs'
-rows, the top-level items, all items and their `Todo` rows, the public
-links), then both projects' rows (pk order, without the key), read
-again; each move then finds its locks held. Refused under them, rolling back whole with the form's error (a
+One transaction (`project_ops.merge_project()`, `@transaction.atomic`)
+taking both projects' locks first, in id order (`ops.lock_projects()`,
+one lock per project, `access.md`, decided 2026-11-29: it replaced
+locking everything in the source first, then the projects' rows), the
+projects read again under them; each move then finds its locks held. Refused under them, rolling back whole with the form's error (a
 400 in the API): the source or the target archived meanwhile ("Nothing
 moves into or out of an archived project."), and **the plan changed**:
 what the person confirmed (counts, people joining, clients seeing,

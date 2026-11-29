@@ -325,6 +325,9 @@ def todos_move(request):
         if not (note or clients_note) or form.asked(f"{chosen.pk}:{value}"):
             try:
                 with transaction.atomic():
+                    # All their projects' locks before the new list
+                    # (specs/access.md, "One lock per project")
+                    ops.lock_projects(chosen.pk, *(t.project_id for t in todos))
                     if target is None:
                         target = ops.create_list(
                             project=chosen,

@@ -40,6 +40,7 @@ from biwak.api_conventions import absolute
 from biwak.items.models import STALE_AFTER, Item, Kind, StaleWarning, Status, Todo
 from biwak.outbox import sending as outbox
 from biwak.outbox.models import Kind as MailKind
+from biwak.projects import locks
 
 
 logger = logging.getLogger(__name__)
@@ -207,9 +208,12 @@ def run(now=None):
     anything is marked obsolete (decided 2026-11-28 by the user). Returns
     ``(cleared, marked, warned)``."""
     if not is_on():
-        cleared = Todo.objects.filter(stale_warned_at__isnull=False).update(
-            stale_warned_at=None
-        )
+        with transaction.atomic():
+            # To-dos of every project (``locks.lock_everything()``)
+            locks.lock_everything()
+            cleared = Todo.objects.filter(stale_warned_at__isnull=False).update(
+                stale_warned_at=None
+            )
         return (cleared, 0, 0)
     now = now or timezone.now()
     cleared = clear_warnings(now)
@@ -223,12 +227,15 @@ def clear_warnings(now):
     start date moved, kept for a year now) or aren't open any more: no
     warning. Their unsent mails are dropped when sending."""
     stale = stale_todos(now).values("pk")
-    return (
-        Todo.objects
-        .filter(stale_warned_at__isnull=False)
-        .exclude(item__in=stale)
-        .update(stale_warned_at=None)
-    )
+    with transaction.atomic():
+        # To-dos of every project (``locks.lock_everything()``)
+        locks.lock_everything()
+        return (
+            Todo.objects
+            .filter(stale_warned_at__isnull=False)
+            .exclude(item__in=stale)
+            .update(stale_warned_at=None)
+        )
 
 
 def mark_warned(now):
@@ -284,6 +291,8 @@ def warn(now):
         per_project[item.project_id] = taken + 1
         chosen.append(item)
     with transaction.atomic():
+        # To-dos of many projects (``locks.lock_everything()``)
+        locks.lock_everything()
         for item in chosen:
             Todo.objects.filter(item=item).update(stale_warned_at=now)
             StaleWarning.objects.bulk_create(
@@ -339,9 +348,8 @@ def report(now=None, *, project=None):
 @transaction.atomic
 def keep(item, *, actor):
     """ "Keep open": an internal event telling nobody, which starts the
-    clock again; the warning goes. Its list and ``Todo`` row locked
-    first (``_locked_todo()``), the event last: it updates the project's
-    row (verification round 9, 2026-11-29)."""
+    clock again; the warning goes. Its project's lock first
+    (``_locked_todo()``)."""
     from biwak.items import operations as ops
 
     ops._locked_todo(item)
@@ -354,7 +362,7 @@ def keep(item, *, actor):
 @transaction.atomic
 def keep_todos(items, *, actor):
     """``keep()`` for several to-dos (the API's ``todos/keep/``): all their
-    lists locked first, in one order (``lock_todo_lists()``, as
+    projects' locks first (``lock_todo_lists()``, as
     ``ops.mark_obsolete_todos()``)"""
     from biwak.items import operations as ops
 

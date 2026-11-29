@@ -6,6 +6,7 @@ from biwak import admin
 from biwak.accounts import sso
 from biwak.organizations import operations as org_ops
 from biwak.organizations.models import Kind, Organization, SignIn
+from biwak.projects import locks
 
 
 class OrganizationForm(forms.ModelForm):
@@ -119,6 +120,9 @@ class OrganizationAdmin(admin.ReadWriteModelAdmin):
     def _save(self, request, obj, form, change):
         # Only one is the own organization: another one loses the mark
         if obj.is_own and "kind" in form.changed_data:
+            # Everybody's access changes (``locks.lock_everything()``),
+            # before the organization's row
+            locks.lock_everything()
             obj.kind = (
                 Organization.objects.get(pk=obj.pk).kind if change else Kind.CLIENT
             )

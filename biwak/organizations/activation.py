@@ -16,7 +16,7 @@ from django.utils.translation import gettext as _, ngettext
 
 from biwak.accounts.languages import language_for
 from biwak.accounts.models import APIToken, CalendarToken, PushSubscription, User
-from biwak.projects import operations as project_ops
+from biwak.projects import locks, operations as project_ops
 
 
 class ActivationError(ValueError):
@@ -196,6 +196,9 @@ def deactivate(users, *, actor):
     deactivated."""
     from biwak.files.operations import save_typing
 
+    # Their access ends in every project (``locks.lock_everything()``),
+    # before their rows
+    locks.lock_everything()
     users = lock_with_admins([u.pk for u in users])
     _check(actor, users)
     if any(user.pk == actor.pk for user in users):

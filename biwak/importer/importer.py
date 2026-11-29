@@ -60,7 +60,8 @@ from biwak.items.models import (
 )
 from biwak.organizations import activation, operations as org_ops
 from biwak.organizations.models import Kind as OrgKind, Organization, normalize_name
-from biwak.projects import operations as project_ops
+from biwak.projects import locks, operations as project_ops
+from biwak.projects.locks import lock_projects_of
 from biwak.projects.models import Project
 
 
@@ -596,6 +597,9 @@ class Importer(Resolver):
         # The Basecamp project (bucket) being imported: stored on the
         # mappings of its recordings (``ImportedObject.basecamp_bucket``)
         self._bucket = None
+        # The project (or template) imported into: its lock first in every
+        # transaction (``_lock()``)
+        self._target = None
         # (Basecamp type, ID): Basecamp's visibility of what has a switch,
         # noted on the mapping with its state (``_settle()``)
         self._visible_seen = {}
@@ -770,6 +774,7 @@ class Importer(Resolver):
         if self.dry:
             return found
         with transaction.atomic():
+            self._lock(found)
             if found is None:
                 found = create()
                 if isinstance(found, Item):
@@ -785,6 +790,37 @@ class Importer(Resolver):
                 if not follow:
                     self._settle(bc_type, rec)
         return found
+
+    def _lock(self, found=None):
+        """The locks of the project imported into and of the one ``found``
+        (what the recording was imported as) is in now, first in the
+        transaction, in id order (specs/access.md, "One lock per
+        project"): the conversion writes attachments and categories before
+        the operation takes them"""
+        pks = {getattr(self._target, "pk", None)}
+        item = None
+        if isinstance(found, Project):
+            pks.add(found.pk)
+        elif isinstance(found, Item):
+            item = found
+            pks.add(found.project_id)
+        elif found is not None:
+            pks.add(getattr(found, "project_id", None))
+            item = (
+                getattr(found, "todolist_id", None)
+                or getattr(found, "item_id", None)
+                or getattr(found, "question_id", None)
+            )
+            if item is not None:
+                pks.add(
+                    Item.objects
+                    .filter(pk=item)
+                    .values_list("project", flat=True)
+                    .first()
+                )
+        locks.lock_projects(*pks)
+        if item is not None:
+            lock_projects_of(item)
 
     def _too_long(self, bc_type, rec):
         """Reports a title the run cuts (``fit()``), new or changed"""
@@ -1533,6 +1569,7 @@ class Importer(Resolver):
                 " project, its people are made up"
             )
             return self.report
+        self._target = None
         with importing(), self._recomputing():
             project = self._project(rec)
             if (PROJECT, rec["id"]) in self._gone:
@@ -1542,6 +1579,7 @@ class Importer(Resolver):
                 )
                 return self.report
             mapped, project = project, self._merged(project)
+            self._target = project
             self.say(f"  {len(people)} people")
             for person in people:
                 self._people_by_sgid[person.get("attachable_sgid")] = person["id"]
@@ -1615,10 +1653,12 @@ class Importer(Resolver):
             self._project_name = rec["name"]
             self._bucket = rec["id"]
             self.say(f"Template [{number}/{len(templates)}] {rec['name']}")
+            self._target = None
             with importing(), self._recomputing():
                 template = self._template(rec)
                 if (TEMPLATE, rec["id"]) in self._gone:
                     continue
+                self._target = template
                 self._dock(rec, template)
                 self._finish(rec["id"], template)
             self.say(f"  done: {self._items} items, {self._so_far()}")
@@ -1640,10 +1680,12 @@ class Importer(Resolver):
             self._project_name = rec["name"]
             self._bucket = rec["id"]
             self.say(f"The to-do list library ({len(library['todolists'])} lists)")
+            self._target = None
             with importing(), self._recomputing():
                 template = self._template(rec)
                 if (TEMPLATE, rec["id"]) in self._gone:
                     return self.report
+                self._target = template
                 for list_rec in sorted(
                     library["todolists"], key=lambda r: r.get("position", 0)
                 ):
@@ -1843,6 +1885,7 @@ class Importer(Resolver):
         if self.dry:
             return
         with transaction.atomic():
+            self._lock(item)
             parent = item.parent
             if restore and parent is not None and parent.status == Status.TRASHED:
                 Item.objects.filter(pk=item.pk).update(trashed_at=parent.trashed_at)
@@ -3680,6 +3723,8 @@ class Importer(Resolver):
             )
 
         def create():
+            # Its project's lock before its category (specs/access.md)
+            ops.lock_projects(project.pk)
             with importing(at=parse_time(rec["created_at"])):
                 return ops.create_message(
                     project=project,

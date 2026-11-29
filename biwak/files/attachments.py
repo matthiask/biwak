@@ -25,6 +25,7 @@ from biwak.files.models import (
     content_type_for,
     new_key,
 )
+from biwak.projects import locks
 
 
 # Unlinked attachments (uploaded, but the text never saved) are deleted
@@ -105,6 +106,8 @@ def upload(*, project, file, uploaded_by, item=None):
         uploaded_by=uploaded_by,
     )
     store(attachment.file, name, file)
+    # Its project's lock before writing in it (not while storing the file)
+    locks.lock_projects(project)
     attachment.save()
     return attachment
 

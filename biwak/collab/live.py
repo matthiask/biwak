@@ -22,6 +22,7 @@ from biwak.collab import ytext
 from biwak.collab.models import LiveState, LiveUpdate
 from biwak.items import operations as ops
 from biwak.items.models import Doc, Item, Kind
+from biwak.projects.locks import lock_projects_of
 
 
 # Who may do what in a doc's live session
@@ -84,7 +85,9 @@ def ensure_state(doc):
 @transaction.atomic
 def prepare(pk):
     """Makes sure the doc has its state before the first editor syncs;
-    returns the doc's project"""
+    returns the doc's project. Its project's lock first, as every change
+    (``lock_projects_of()``)."""
+    lock_projects_of(pk)
     doc = Doc.objects.select_for_update(of=("self",)).select_related("item").get(pk=pk)
     ensure_state(doc)
     return doc.item.project_id

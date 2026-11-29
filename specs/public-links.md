@@ -24,7 +24,7 @@ operations, views, API).
   user, verification: it said only to-dos, messages, docs and files can
   be shared); the pages don't offer "Share…" there. Drafts are a 404,
   like everywhere. `create_public_link()` decides on the item read again
-  under its project's row lock, which `archive_project()` takes first:
+  under its project's lock, which `archive_project()` takes first:
   archived (or the item trashed, its list archived) since the request
   read it, it's refused as an item read that way (decided 2026-11-29,
   after verification round 6: the link outlived the archiving and came
@@ -34,15 +34,11 @@ operations, views, API).
   user, verification round 8: a bare 403 before), archived the reason (`Archived`: the API's 400
   and the modal's error, "Nothing in an archived project or list can be
   shared.", not a bare 403 "You may not do this."; 2026-11-29,
-  verification round 7). It locks the item's row first (without the key), as every
-  change does before its event updates the project, then its live
-  link, then the project it's in now, without the key too
-  (`lock_projects()`, as `archive_project()` locks it): locking the
-  project fully blocked the event of a move holding the item, a
-  deadlock (2026-11-29, verification round 7). Items first, projects
-  last, everywhere (`access.md`, decided 2026-11-29, verification round
-  8); archiving locks the project's links before the project (it
-  deadlocked with trashing a shared item).
+  verification round 7). It takes the lock of the project the item is in now first
+  (`lock_projects_of()`, as `archive_project()` and trashing take it;
+  one lock per project, `access.md`, decided 2026-11-29 after the row
+  locks of verification rounds 7 to 9 deadlocked) and decides on the
+  item read again under it.
 - **By staff, on any item they see** (internal or visible to clients):
   the second, destructive button is the safeguard. Clients can't create
   public links, like the visibility switches (`access.md`).
