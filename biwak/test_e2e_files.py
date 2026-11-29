@@ -44,9 +44,12 @@ class TilesTest(E2ETestCase):
         return Item.objects.get(pk=item.pk).parent
 
     def wait_for_files(self, page):
-        page.wait_for_function("() => !!document.querySelector('[data-tiles]')")
-        # The chunk with the script is loaded after the page
-        page.wait_for_load_state("networkidle")
+        # The chunk with the script is loaded after the page: "networkidle"
+        # (no request for half a second) can come before it on a busy
+        # machine
+        page.wait_for_function(
+            "() => document.querySelector('[data-tiles]')?.tilesReady"
+        )
 
     def test_dragging_onto_a_folder_up_and_a_breadcrumb(self):
         page = self.page
