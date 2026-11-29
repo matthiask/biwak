@@ -119,18 +119,25 @@ again; each move then finds its locks held. Refused under them, rolling back who
 400 in the API): the source or the target archived meanwhile ("Nothing
 moves into or out of an archived project."), and **the plan changed**:
 what the person confirmed (counts, people joining, clients seeing,
-people dropped) is compared with the plan computed under the locks
-(`merge_plan()`'s `key()`), "Pitch or Website changed meanwhile:
-nothing was merged." Sending it again shows the new plan. Each item's
-move takes its own locks as before (`lock_lists()` after the
-projects'); an item shown to clients meanwhile refuses the whole merge
-(`ShownMeanwhile`).
+people dropped, and which items clients see: the IDs of the visible
+items whose parent isn't) is compared with the plan computed under the
+locks (`merge_plan()`'s `key()`), "Pitch or Website changed meanwhile:
+nothing was merged." Sending it again shows the new plan. An item
+shown to clients after confirming changes the key (decided 2026-11-29,
+verification round 9: the key covered no visibility, and each move
+compared the row read under the locks with itself, so the target's
+clients saw what the plan didn't say). Each item's move takes its own
+locks as before (`lock_lists()` after the projects').
 
-Known, not solved here: a list, folder, doc, file or check-in created
-at the top of the source in the same moment (they don't lock the
-project) and committed after the merge read the source can end up in
-the archived source; it can be moved by hand. One committed before the
-merge locked the projects changes the plan, so the merge is refused.
+What moves is what's at the top of the source as read under the
+projects' locks, drafts included (verification round 9, 2026-11-29: a
+"New doc" made at the same moment, which doesn't change the counts,
+stayed in the archived source). Known, not solved here: a list,
+folder, doc, file or check-in created at the top of the source in the
+same moment (they don't lock the project) and committed after the
+merge read the source can end up in the archived source; it can be
+moved by hand. One committed before the merge locked the projects
+changes the plan, so the merge is refused.
 
 ## Basecamp
 

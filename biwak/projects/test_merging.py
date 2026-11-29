@@ -12,6 +12,7 @@ from biwak.checkins.models import Occurrence
 from biwak.checkins.support import at, on_the_checkins_day
 from biwak.items import operations as ops, visibility
 from biwak.items.models import Item, Kind, Status
+from biwak.items.test_checked_under_locks import meanwhile
 from biwak.items.test_lock_order import Race
 from biwak.projects import operations as project_ops
 from biwak.projects.models import Membership, Project
@@ -237,23 +238,49 @@ class MergeTest(Fixture, TestCase):
         self.merge(key=key)
         self.assertTrue(Item.objects.filter(project=self.website, title="New"))
 
-    def test_shown_meanwhile(self):
-        """An item shown to clients after the merge read it: refused whole"""
-        stale = Item.objects.get(pk=self.budget.pk)
-        visibility.set_switch(self.budget, visible=True)
-        items = Item.objects.filter(project=self.pitch, parent=None)
+    def test_shown_after_confirming(self):
+        """Budget shown to clients after Ada confirmed the plan (Dora sees
+        Pitch's visible items already): Dora would see what the plan
+        didn't say (found 2026-11-29, verification round 9: the key
+        covered no visibility, and each move compared the row read under
+        the locks with itself)"""
+        key = project_ops.merge_plan(self.pitch, self.website).key()
+        visibility.set_switch(Item.objects.get(pk=self.budget.pk), visible=True)
+        with self.assertRaises(project_ops.MergeChanged):
+            self.merge(key=key)
+        self.assertFalse(
+            Item.objects.visible_to(self.dora).filter(pk=self.budget.pk).exists()
+        )
 
-        def stale_items(*args, **kwargs):
-            return [stale if i.pk == stale.pk else i for i in items.order_by("pk")]
-
-        from unittest import mock
-
-        with (
-            mock.patch.object(project_ops, "_merged_roots", side_effect=stale_items),
-            self.assertRaises(ops.ShownMeanwhile),
+    def test_a_draft_made_at_the_same_moment_moves_too(self):
+        """ "New doc" in Pitch while the merge locks it (a draft doesn't
+        change the plan): it moves (found 2026-11-29, verification round
+        9: it stayed in the archived project)"""
+        made = []
+        key = project_ops.merge_plan(self.pitch, self.website).key()
+        with meanwhile(
+            ops,
+            "lock_projects",
+            lambda: made.append(ops.create_draft(project=self.pitch, creator=self.bob)),
         ):
-            self.merge()
-        self.assertTrue(Item.objects.filter(project=self.pitch).exists())
+            self.merge(key=key)
+        made[0].refresh_from_db()
+        self.assertEqual(made[0].project, self.website)
+        self.assertFalse(Item.objects.filter(project=self.pitch).exists())
+
+    def test_a_doc_made_at_the_same_moment_changes_the_plan(self):
+        key = project_ops.merge_plan(self.pitch, self.website).key()
+        with (
+            meanwhile(
+                ops,
+                "lock_projects",
+                lambda: ops.create_doc(
+                    project=self.pitch, title="Late", creator=self.bob
+                ),
+            ),
+            self.assertRaises(project_ops.MergeChanged),
+        ):
+            self.merge(key=key)
 
 
 @on_the_checkins_day
