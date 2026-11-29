@@ -504,12 +504,30 @@ versions.
   limit confirmed by the user 2026-11-29: "50 megapixels is a lot"; in
   `biwak/images.py`, shared with profile images, `people.md`), JPEGs decoded at
   the smallest scale still 400 pixels wide (Pillow's `draft()`).
-  pdfium isn't thread safe: a process renders one PDF at a time, and a
-  first page that renders slowly holds up the process's other PDF
-  previews, without a time limit (open question, after verification
-  round 6). Requests for a preview being made wait for it instead of
-  making it again (decided 2026-11-29, after verification round 6: a
-  slow PDF's requests rendered it once each, one after the other).
+  **A PDF's first page is rendered in a child process** with a time
+  limit (decided 2026-11-29 by the user, after verification round 6:
+  pdfium isn't thread safe, so a process rendered one PDF at a time, and
+  one slow first page held up every other PDF preview of the process,
+  without a limit): `python -m biwak.files.pdf_page` (only pypdfium2 and
+  Pillow, its own pdfium, started with exec rather than a fork of the
+  server's threads), killed after **10 seconds** on a request
+  (`PDF_TIMEOUT`). Too long, the file has no preview (404, remembered
+  like a broken file, on the file's page and through a public link
+  alike) and is **tried again at night** by `fairy_tasks`
+  (`previews.retry()`): one try a night, each within **60 seconds**
+  (`NIGHT_TIMEOUT`), up to **three nights** (`NIGHT_TRIES`,
+  `FileVersion.preview_tries`), then none for good. At night, reading
+  the file failing (the storage, the network) uses up a try like a
+  timeout; a file pdfium or Pillow refuses has none for good at once, on
+  a request or at night, and isn't tried at night. On a request, a
+  storage error stays an error (500), not remembered: the next request
+  tries again. Only current versions are tried; a new version starts
+  over, as any new file. The preview views aren't in a transaction
+  (`non_atomic_requests`): a 404 rolled back that it took too long, and
+  a render of seconds held one open. Requests for a preview being made
+  wait for it instead of making it again (decided 2026-11-29, after
+  verification round 6: a slow PDF's requests rendered it once each, one
+  after the other).
 
 ## Who may change what
 

@@ -207,6 +207,9 @@ class FileVersion(ContentTypeMixin, models.Model):
         verbose_name=_("uploaded by"),
     )
     uploaded_at = models.DateTimeField(_("uploaded at"), default=timezone.now)
+    # The nights its preview is tried again: it took too long on a request
+    # (``biwak.files.previews.retry()``)
+    preview_tries = models.PositiveSmallIntegerField(_("preview tries left"), default=0)
 
     class Meta:
         ordering = ["-uploaded_at", "-pk"]

@@ -3,31 +3,42 @@
 A WebP thumbnail 400 pixels wide, at most 4000 high (images smaller than
 that keep their size), made on the first request and stored next to the file
 (``files/<project>/<key>/preview/preview.webp``). PDFs show their first page
-(pypdfium2, no system packages). Like downloads, previews are only served
+(pypdfium2, no system packages), rendered in a child process with a time
+limit (``biwak.files.pdf_page``). Like downloads, previews are only served
 after the visibility check.
 """
 
 import io
 import logging
+import subprocess
+import sys
 import threading
 import weakref
 
+from django.conf import settings
 from django.core.files.base import ContentFile
-from PIL import ImageOps
+from PIL import Image, ImageOps
 
 from biwak.files import attachments
-from biwak.files.models import failed_preview_name, preview_name
+from biwak.files.models import FileVersion, failed_preview_name, preview_name
+from biwak.files.pdf_page import HEIGHT, WIDTH, scale as _scale
 from biwak.images import open_image
 
 
+__all__ = ["HEIGHT", "WIDTH"]
+
 logger = logging.getLogger(__name__)
 
-WIDTH = 400
-# At most ten times as high as wide: a tall, thin PDF page at 400 pixels
-# wide was a bitmap of gigabytes (found 2026-11-29, verification round 6)
-HEIGHT = 4000
-# pdfium isn't thread safe
-_pdfium = threading.Lock()
+# A PDF's first page on a request, in seconds; at night, the tries left
+# (``retry()``, in ``fairy_tasks``) and their limit (decided 2026-11-29 by
+# the user, after verification round 6)
+PDF_TIMEOUT = 10
+NIGHT_TIMEOUT = 60
+NIGHT_TRIES = 3
+# The child rendering a PDF's first page: its own pdfium (one per process,
+# not thread safe), killed after the limit. Started with ``exec``, not a
+# fork of the server's threads.
+PDF_RENDERER = [sys.executable, "-m", "biwak.files.pdf_page"]
 # One request of the process makes a preview, the others for the same file
 # wait for it (``_making()``)
 _previews = weakref.WeakValueDictionary()
@@ -43,9 +54,8 @@ def _making(name):
         return lock
 
 
-def _scale(width, height):
-    """The factor fitting ``width`` x ``height`` into ``WIDTH`` x ``HEIGHT``"""
-    return min(WIDTH / max(width, 1), HEIGHT / max(height, 1))
+class TimedOut(Exception):
+    """Rendering took longer than its limit"""
 
 
 def _image(data):
@@ -58,17 +68,26 @@ def _image(data):
     return ImageOps.exif_transpose(image)
 
 
-def _pdf_page(data):
-    import pypdfium2
-
-    with _pdfium:
-        pdf = pypdfium2.PdfDocument(data)
-        try:
-            page = pdf[0]
-            scale = _scale(page.get_width(), page.get_height())
-            return page.render(scale=scale).to_pil()
-        finally:
-            pdf.close()
+def _pdf_page(data, *, timeout=None):
+    """The first page, rendered by ``PDF_RENDERER`` within ``timeout``
+    seconds (``PDF_TIMEOUT``), ``TimedOut`` otherwise; an error when
+    pdfium refuses the file"""
+    try:
+        done = subprocess.run(
+            PDF_RENDERER,
+            input=data,
+            capture_output=True,
+            timeout=PDF_TIMEOUT if timeout is None else timeout,
+            cwd=settings.BASE_DIR,
+            check=False,
+        )
+    except subprocess.TimeoutExpired:
+        raise TimedOut from None
+    if done.returncode:
+        raise ValueError(done.stderr.decode(errors="replace")[-1000:])
+    image = Image.open(io.BytesIO(done.stdout))
+    image.load()
+    return image
 
 
 def _webp(image):
@@ -84,16 +103,20 @@ def _webp(image):
     return out.getvalue()
 
 
-def render(version):
-    """The preview's WebP bytes, or None if the file can't be shown. Reading
-    the file isn't in the ``try``: a storage error is an error (a 500), not
-    a file without a preview, remembered for good (found 2026-11-28,
-    verification of the risks)"""
-    load = _pdf_page if version.content_type == "application/pdf" else _image
+def render(version, *, timeout=None):
+    """The preview's WebP bytes, or None if the file can't be shown (pdfium
+    or Pillow refuse it). Reading the file isn't in the ``try``: a storage
+    error is an error (a 500), not a file without a preview, remembered for
+    good (found 2026-11-28, verification of the risks); a PDF taking longer
+    than ``timeout`` seconds neither (``TimedOut``, ``_make()``)."""
     with version.file.storage.open(version.file.name, "rb") as file:
         data = file.read()
     try:
-        return _webp(load(data))
+        if version.content_type == "application/pdf":
+            return _webp(_pdf_page(data, timeout=timeout))
+        return _webp(_image(data))
+    except TimedOut:
+        raise
     except Exception:  # broken or exotic files: no preview, not an error
         logger.warning("No preview for file version %s", version.pk, exc_info=True)
         return None
@@ -115,23 +138,64 @@ def preview_for(version):
 def _make(version, storage, name):
     """``preview_for()`` under the lock for ``name``: checked again, a
     request before this one may have made it meanwhile (a slow PDF's
-    requests rendered it again one after the other, behind ``_pdfium``;
-    found 2026-11-29 after verification round 6)"""
+    requests rendered it again one after the other; found 2026-11-29 after
+    verification round 6). A PDF taking too long has none, remembered, and
+    is tried again at night (``retry()``)."""
     if storage.exists(name):
         return name
     failed = failed_preview_name(version.file.name)
     if storage.exists(failed):
         return None
-    data = render(version)
+    try:
+        data = render(version)
+    except TimedOut:
+        logger.warning("The preview of file version %s took too long", version.pk)
+        storage.save(failed, ContentFile(b""))
+        FileVersion.objects.filter(pk=version.pk).update(preview_tries=NIGHT_TRIES)
+        return None
     if data is None:
         # Remember it: rendering reads and parses the whole file
         storage.save(failed, ContentFile(b""))
         return None
+    _store(storage, name, data)
+    return name
+
+
+def _store(storage, name, data):
     saved = storage.save(name, ContentFile(data))
     if saved != name:
         # A request at the same time was faster: keep its preview only
         storage.delete(saved)
-    return name
+
+
+def retry():
+    """The previews which took too long on a request, tried again, one try
+    a night (``fairy_tasks``) within ``NIGHT_TIMEOUT``, up to
+    ``NIGHT_TRIES`` times; also reading the file failing (the storage, the
+    network) uses up a try. A file pdfium refuses has none for good at
+    once, as on a request (decided 2026-11-29 by the user, after
+    verification round 6). Only current versions: an older one's preview
+    isn't shown."""
+    for version in FileVersion.objects.filter(preview_tries__gt=0).order_by("pk"):
+        tries = version.preview_tries - 1
+        if version.upload.versions.values_list("pk", flat=True)[0] != version.pk:
+            tries = 0
+        else:
+            storage = version.file.storage
+            try:
+                data = render(version, timeout=NIGHT_TIMEOUT)
+            except Exception:
+                logger.warning(
+                    "The preview of file version %s failed again",
+                    version.pk,
+                    exc_info=True,
+                )
+            else:
+                tries = 0
+                if data is not None:
+                    _store(storage, preview_name(version.file.name), data)
+                    storage.delete(failed_preview_name(version.file.name))
+        FileVersion.objects.filter(pk=version.pk).update(preview_tries=tries)
 
 
 def serve(version):

@@ -4,6 +4,7 @@ public links and the public page itself, which needs no sign-in"""
 from django import forms
 from django.contrib.auth.decorators import login_not_required
 from django.core.exceptions import PermissionDenied
+from django.db import transaction
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.translation import gettext_lazy as _, ngettext
@@ -189,10 +190,12 @@ def public_download(request, token):
     return _private(attachments.serve(link.item.upload.versions.all()[0]))
 
 
+@transaction.non_atomic_requests
 @login_not_required
 @require_GET
 def public_preview(request, token):
-    """The preview of the file's current version, through the token"""
+    """The preview of the file's current version, through the token; not
+    in a transaction, as ``file_preview()``"""
     link = _open(token)
     if link.item.kind != Kind.FILE:
         raise Http404

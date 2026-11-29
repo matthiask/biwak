@@ -2,7 +2,9 @@ import html
 import io
 import json
 import re
+import sys
 import threading
+import time
 from unittest.mock import patch
 from urllib.parse import parse_qs, quote, urlsplit
 
@@ -10,6 +12,7 @@ import boto3
 import pypdfium2
 from django.core.files.base import ContentFile
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.core.management import call_command
 from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 from moto import mock_aws
@@ -1613,6 +1616,28 @@ class PreviewTest(Fixture, TestCase):
         self.assertEqual(results, [name, name])
         self.assertEqual(len(calls), 1)
 
+    def test_a_pdf_rendering_too_long_has_none(self):
+        """Rendered in a child process, killed after ``PDF_TIMEOUT`` and
+        remembered like a broken file (decided 2026-11-29 by the user,
+        after verification round 6: one slow first page held up every
+        other PDF preview of the process, without a time limit)"""
+        item = self.upload("slow.pdf", content=pdf(), visible=True)
+        hanging = [sys.executable, "-c", "import time; time.sleep(30)"]
+        start = time.monotonic()
+        with (
+            patch.object(previews, "PDF_TIMEOUT", 0.5),
+            patch.object(previews, "PDF_RENDERER", hanging),
+            self.assertLogs("biwak.files.previews", "WARNING"),
+        ):
+            self.assertEqual(self.preview(self.ada, item)[0].status_code, 404)
+        self.assertLess(time.monotonic() - start, 10)
+        # Tried again at night
+        self.assertEqual(item.upload.versions.get().preview_tries, 3)
+        # Remembered: not rendered again
+        with patch.object(previews, "render", return_value=None) as render:
+            self.assertEqual(self.preview(self.ada, item)[0].status_code, 404)
+        render.assert_not_called()
+
     def test_a_failed_preview_is_not_rendered_again(self):
         item = self.upload("broken.png", content=b"not an image", visible=True)
         with self.assertLogs("biwak.files.previews", "WARNING"):
@@ -1690,6 +1715,100 @@ class PreviewTest(Fixture, TestCase):
         )
         _response, body = self.preview(self.ada, item)
         self.assertEqual(Image.open(io.BytesIO(body)).size, (400, 400))
+
+
+HANGING = [sys.executable, "-c", "import time; time.sleep(30)"]
+REFUSING = [sys.executable, "-c", "import sys; sys.exit('Not a PDF')"]
+
+
+class NightPreviewTest(Fixture, TestCase):
+    """A PDF preview which took too long on a request is tried again at
+    night (``fairy_tasks``), one try a night with a longer limit, up to
+    three nights; reading the file failing uses up a try too, a file pdfium
+    refuses has none for good (decided 2026-11-29 by the user, after
+    verification round 6)"""
+
+    def setUp(self):
+        super().setUp()
+        self.item = self.upload("slow.pdf", content=pdf(), visible=True)
+        with (
+            patch.object(previews, "PDF_TIMEOUT", 0.5),
+            patch.object(previews, "PDF_RENDERER", HANGING),
+            self.assertLogs("biwak.files.previews", "WARNING"),
+        ):
+            self.assertEqual(self.preview().status_code, 404)
+
+    def preview(self):
+        self.client.force_login(self.ada)
+        return self.client.get(reverse("file_preview", args=[self.item.pk]))
+
+    def tries(self):
+        return self.item.upload.versions.get().preview_tries
+
+    def night(self, renderer=None):
+        with (
+            patch.object(previews, "NIGHT_TIMEOUT", 0.5),
+            patch.object(previews, "PDF_RENDERER", renderer or previews.PDF_RENDERER),
+        ):
+            previews.retry()
+
+    def test_made_at_night(self):
+        call_command("fairy_tasks", stdout=io.StringIO())
+        self.assertEqual(self.tries(), 0)
+        response = self.preview()
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(Image.open(io.BytesIO(read(response))).size, (400, 800))
+
+    def test_three_nights_then_none_for_good(self):
+        for left in (2, 1, 0):
+            with self.assertLogs("biwak.files.previews", "WARNING"):
+                self.night(HANGING)
+            self.assertEqual(self.tries(), left)
+        # No fourth try
+        with patch.object(previews, "render") as render:
+            self.night()
+        render.assert_not_called()
+        self.assertEqual(self.preview().status_code, 404)
+
+    def test_reading_the_file_failing_uses_up_a_try(self):
+        storage = self.item.upload.versions.get().file.storage
+
+        def broken(*args, **kwargs):
+            raise OSError("Connection reset by peer")
+
+        with (
+            patch.object(storage, "open", broken),
+            self.assertLogs("biwak.files.previews", "WARNING"),
+        ):
+            self.night()
+        self.assertEqual(self.tries(), 2)
+        self.night()
+        self.assertEqual(self.preview().status_code, 200)
+
+    def test_refused_by_pdfium_none_for_good(self):
+        with self.assertLogs("biwak.files.previews", "WARNING"):
+            self.night(REFUSING)
+        self.assertEqual(self.tries(), 0)
+        self.assertEqual(self.preview().status_code, 404)
+
+    def test_a_broken_file_isnt_tried_at_night(self):
+        item = self.upload("broken.pdf", content=b"not a pdf", visible=True)
+        self.client.force_login(self.ada)
+        with self.assertLogs("biwak.files.previews", "WARNING"):
+            response = self.client.get(reverse("file_preview", args=[item.pk]))
+        self.assertEqual(response.status_code, 404)
+        self.assertEqual(item.upload.versions.get().preview_tries, 0)
+
+    def test_a_new_version_starts_over(self):
+        old = self.item.upload.versions.get()
+        operations.replace_upload(self.item, file("slow2.pdf", pdf()), actor=self.ada)
+        self.assertEqual(self.preview().status_code, 200)
+        # The old version's isn't shown: not tried
+        with patch.object(previews, "render") as render:
+            self.night()
+        render.assert_not_called()
+        old.refresh_from_db()
+        self.assertEqual(old.preview_tries, 0)
 
 
 class PreviewSizeTest(SimpleTestCase):

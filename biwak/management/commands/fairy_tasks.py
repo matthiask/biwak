@@ -6,6 +6,7 @@ from biwak.accounts.middleware import set_user_name
 from biwak.accounts.models import prune_api_tokens
 from biwak.files.attachments import delete_unlinked
 from biwak.files.operations import save_pending
+from biwak.files.previews import retry as retry_previews
 from biwak.forwarding.operations import delete_old as delete_forwarded
 from biwak.inbound.tokens import prune as prune_replies
 from biwak.items import stale
@@ -26,7 +27,7 @@ class Command(BaseCommand):
         " never saved after a day, warning about stale to-dos and marking"
         " those warned 14 days ago obsolete (STALE_TODOS),"
         " saving what was typed into docs live and"
-        " not saved yet, deleting new docs left empty after a day, recomputing the projects' activity times, comparing the stored visibility with"
+        " not saved yet, deleting new docs left empty after a day, recomputing the projects' activity times, trying again the PDF previews which took too long, comparing the stored visibility with"
         " the tree and mailing admins about differences"
     )
 
@@ -46,6 +47,7 @@ class Command(BaseCommand):
             "delete_public_links": delete_public_links,
             "delete_forwarded": delete_forwarded,
             "recompute_activity": recompute_activity,
+            "retry_previews": retry_previews,
             # With STALE_TODOS (specs/stale-todos.md)
             "stale_todos": stale.run,
             "check_visibility": lambda: call_command(

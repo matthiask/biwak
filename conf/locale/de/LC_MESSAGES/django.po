@@ -2853,6 +2853,10 @@ msgid "uploaded at"
 msgstr "hochgeladen am"
 
 #: biwak/files/models.py
+msgid "preview tries left"
+msgstr "verbleibende Versuche für die Vorschau"
+
+#: biwak/files/models.py
 msgid "file version"
 msgstr "Dateiversion"
 
