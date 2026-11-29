@@ -3131,9 +3131,8 @@ class Importer(Resolver):
             # externals are imported inactive, and are asked once activated
             # (decided 2026-11-29 by the user, verification round 4: they
             # were left out)
-            item.refresh_from_db(fields=["status"])
             sees = (
-                self._who_sees(item)
+                people_who_see(item.project, item.is_client_visible, active=False)
                 if item.status != Status.TRASHED
                 else User.objects.none()
             )
