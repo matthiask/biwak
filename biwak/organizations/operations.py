@@ -219,14 +219,33 @@ def lock_joined(org):
         )
         row = cursor.fetchone()
     if row is None:
-        raise ValidationError(
-            _("%(organization)s was merged into another one or deleted meanwhile.")
-            % {"organization": org}
-        )
+        raise gone_meanwhile(org)
     if (row[0] == Kind.OWN) != org.is_own:
         raise locks.Busy
     org.kind = row[0]
     return org
+
+
+def gone_meanwhile(org):
+    """The ``ValidationError`` for ``org`` merged or deleted after the
+    request read it"""
+    return ValidationError(
+        _("%(organization)s was merged into another one or deleted meanwhile.")
+        % {"organization": org}
+    )
+
+
+def read_again(*organizations):
+    """Reads ``organizations`` again (the instances take the stored
+    values), after their rows' locks: decided on as they are now (found
+    2026-11-29, verification round 11: merged, deleted or marked the own
+    one meanwhile); ``gone_meanwhile()`` for one that's gone"""
+    found = Organization.objects.in_bulk([org.pk for org in organizations])
+    for org in organizations:
+        if org.pk not in found:
+            raise gone_meanwhile(org)
+        for column in Organization._meta.concrete_fields:
+            setattr(org, column.attname, getattr(found[org.pk], column.attname))
 
 
 def can_touch(user, *organizations, person=None):
@@ -544,13 +563,24 @@ def update_organization(org, *, actor, name=None, domains=None, kind=None, move=
         org.name = clean_name(name, instance=org)
         fields.append("name")
     if kind is not None and kind != org.kind:
+        kind = clean_kind(kind)
+        # Who moves in at the same moment is waited for (``lock_joined()``),
+        # its kind read again under the lock (found 2026-11-29,
+        # verification round 11: marked the own one meanwhile)
+        now = (
+            Organization.objects
+            .select_for_update()
+            .filter(pk=org.pk)
+            .values_list("kind", flat=True)
+            .first()
+        )
+        if now is None:
+            raise gone_meanwhile(org)
+        org.kind = now
         if org.is_own:
             raise ValidationError(
                 _("There is always your own organization: mark another one instead.")
             )
-        kind = clean_kind(kind)
-        # Who moves in at the same moment is waited for (``lock_joined()``)
-        Organization.objects.select_for_update().filter(pk=org.pk).exists()
         check_kind(org, kind)
         org.kind = kind
         fields.append("kind")
@@ -637,11 +667,19 @@ def merge(source, target, *, actor, confirmed=False):
     # Its people's access changes: the locks of the projects they see (and
     # every all-access one when they become own staff), read again under
     # them (``locks.lock_access()``)
+    staff = target.is_own
     locks.lock_access(
         lambda: source.people.values_list("pk", flat=True),
-        staff=target.is_own,
+        staff=staff,
         organizations=[source, target],
     )
+    # Decided on as they are now (found 2026-11-29, verification round 11:
+    # a target merged meanwhile was an ``IntegrityError`` at the commit)
+    read_again(source, target)
+    if target.is_own and not staff:
+        # Its people become own staff: the all-access projects weren't
+        # locked
+        raise locks.Busy
     _check_touch(actor, source, target)
     if source.is_own:
         raise ValidationError(
