@@ -134,7 +134,7 @@ class TemplatePageTest(Base, TestCase):
         self.client.force_login(self.ada)
         url = reverse("project_edit", args=[self.template.pk])
         response = self.client.get(url, headers=MODAL)
-        assert_modal(self, response, title="Edit the template")
+        assert_modal(self, response, title="Edit template")
         self.assertNotContains(response, "is_all_access")
 
     def test_palette(self):

@@ -73,6 +73,9 @@ read as a verb, binning the project).
   project…" where that's the only way it moves (lists, messages,
   check-ins); "Move to…" where it also moves within the project (to-dos,
   folders, docs, files).
+- **A dialog's title is its entry without the "…"**: "Edit project"
+  ("Edit template"), "Edit list", "Move to another project", "Merge into
+  another project" (decided 2026-11-29 by the user).
 - **Nouns for pages, verbs for actions:** the project's trash is
   "Deleted items" (its page's title too); "Move to trash" and the trash
   elsewhere stay.

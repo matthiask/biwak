@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Biwak\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-29 22:09+0100\n"
+"POT-Creation-Date: 2026-11-29 22:11+0100\n"
 "PO-Revision-Date: 2026-11-22 14:00+0100\n"
 "Last-Translator: Biwak\n"
 "Language-Team: German\n"
@@ -4430,7 +4430,7 @@ msgid "Shown as"
 msgstr "Anzeigen als"
 
 #: biwak/items/views.py
-msgid "Edit the list"
+msgid "Edit list"
 msgstr "Liste bearbeiten"
 
 #: biwak/organizations/activation.py
@@ -6090,11 +6090,11 @@ msgid "Open to-dos in it assigned to %(name)s lose %(name)s as assignee."
 msgstr "Offene To-dos darin, die %(name)s zugewiesen sind, verlieren %(name)s als zugewiesene Person."
 
 #: biwak/projects/views.py
-msgid "Edit the template"
+msgid "Edit template"
 msgstr "Vorlage bearbeiten"
 
 #: biwak/projects/views.py
-msgid "Edit the project"
+msgid "Edit project"
 msgstr "Projekt bearbeiten"
 
 #: biwak/public_links/api.py
@@ -9525,6 +9525,15 @@ msgstr "Öffentlich geteilt bis %(date)s"
 #, python-format
 msgid "Color: %(color)s"
 msgstr "Farbe: %(color)s"
+
+#~ msgid "Edit the list"
+#~ msgstr "Liste bearbeiten"
+
+#~ msgid "Edit the template"
+#~ msgstr "Vorlage bearbeiten"
+
+#~ msgid "Edit the project"
+#~ msgstr "Projekt bearbeiten"
 
 #~ msgid "Merge into…"
 #~ msgstr "Zusammenführen mit…"

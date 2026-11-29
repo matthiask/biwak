@@ -681,7 +681,7 @@ def project_edit(request, pk):
     return form_response(
         request,
         form,
-        title=_("Edit the template") if project.is_template else _("Edit the project"),
+        title=_("Edit template") if project.is_template else _("Edit project"),
         wide=True,
         project=project,
         cancel_url=project.get_absolute_url(),

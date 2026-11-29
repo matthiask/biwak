@@ -1545,7 +1545,7 @@ def list_edit(request, pk):
     return form_response(
         request,
         form,
-        title=_("Edit the list"),
+        title=_("Edit list"),
         wide=True,
         item=item,
         parent=item,
