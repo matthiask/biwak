@@ -3198,7 +3198,10 @@ class Importer(Resolver):
             return
         self._container, self._container_is_board = rec, True
         self._container_recs["Kanban::Board", rec["id"]] = rec
-        self._missing_groups(rec["id"], item, rec.get("lists", []), COLUMN)
+        if "lists" in rec:
+            # Only from a listing that was there (verification round 6's
+            # risk: a record without it trashed all its cards)
+            self._missing_groups(rec["id"], item, rec["lists"], COLUMN)
         self._container_project = item.project if item is not None else project
         self._preload(COLUMN, rec.get("lists", []))
         for column in rec.get("lists", []):

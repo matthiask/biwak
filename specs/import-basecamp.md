@@ -837,7 +837,9 @@ item moved alone to another project got its row in the old one). **Links to
   2026-11-29 by the user; they weren't, so their cards stayed active):
   trashed with the cards no listing had elsewhere, restored when listed
   again (`MISSING`, `GROUPED`). Columns aren't archived, so no archived
-  listing is asked. **The report names what a missing group or column
+  listing is asked. A record without `lists` concludes nothing, as a
+  listing not found (2026-11-29, verification round 6's risk: all its
+  cards were trashed). **The report names what a missing group or column
   trashed** (decided 2026-11-29 by the user): under "group: Week 1",
   `to-do in group "Week 1": Peel potatoes` (`card in column …` for
   cards), each that wasn't in the trash already. **Comments** missing from a

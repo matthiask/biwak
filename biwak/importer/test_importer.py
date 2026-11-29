@@ -2191,6 +2191,14 @@ class MissingFromListingsTest(ImportCase):
         self.run_import()
         self.assertEqual(self.item("New menu").status, Status.ACTIVE)
 
+    def test_a_card_table_without_its_columns(self):
+        """A record without ``lists`` lists no columns: nothing is missing
+        (verification round 6's risk: all its cards were trashed)"""
+        del self.client_.data["/card_tables/600.json"]["lists"]
+        report = self.run_import()
+        self.assertEqual(report.trashed, [])
+        self.assertEqual(self.item("New menu").status, Status.ACTIVE)
+
     def test_not_the_todos_listed_elsewhere(self):
         """Found 2026-11-29 in verification round 4: a to-do moved in Biwak
         into a group trashed in Basecamp was trashed with it. Only what no
