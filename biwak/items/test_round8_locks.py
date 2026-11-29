@@ -266,3 +266,106 @@ class GroupDeletedMeanwhileTest(TestCase):
             )
         self.assertRedirects(response, self.launch.get_absolute_url())
         self.assertContains(response, "deleted meanwhile")
+
+
+class TrashUnderTheLockTest(TestCase):
+    """``trash()`` decides on the row locked and read again (verification
+    round 8, 2026-11-29)"""
+
+    def setUp(self):
+        self.ada = person("Ada")
+        self.first = project("First", members=[self.ada])
+        self.list = ops.create_list(
+            project=self.first, title="Chores", creator=self.ada
+        )
+        self.todo = ops.create_todo(todolist=self.list, title="Water", creator=self.ada)
+
+    def trashed(self):
+        from biwak.activity.models import Action, Event
+
+        return list(
+            Event.objects.filter(item=self.todo, action=Action.TRASHED).values_list(
+                "project__name", flat=True
+            )
+        )
+
+    def test_twice_at_once(self):
+        """Two events before"""
+        stale = fresh(self.todo)
+        ops.trash(fresh(self.todo), actor=self.ada)
+        ops.trash(stale, actor=self.ada)
+        self.assertEqual(self.trashed(), ["First"])
+
+
+class ShownAnywayTest(TestCase):
+    """The API's ``show_to_clients: true`` says to show it whatever it
+    shows: shown meanwhile, the move goes ahead (decided 2026-11-29,
+    verification round 8; refused with ``ShownMeanwhile`` before)"""
+
+    def setUp(self):
+        from biwak.items.test_checked_under_locks import APIMixin
+
+        self.ada = person("Ada")
+        self.bea = person("Bea")
+        self.cleo = person("Cleo", client=True)
+        self.project = project(members=[self.ada, self.bea, self.cleo])
+        self.internal = ops.create_list(
+            project=self.project, title="Internal", creator=self.ada
+        )
+        self.later = ops.create_list(
+            project=self.project, title="Later", creator=self.ada
+        )
+        self.budget = ops.create_todo(
+            todolist=self.internal, title="Raise the rate", creator=self.ada
+        )
+        self.api = lambda *args: APIMixin.api(self, *args)
+
+    def show(self, item):
+        return lambda: ops.set_visibility(fresh(item), visible=True, actor=self.bea)
+
+    def test_moving_a_to_do(self):
+        from biwak.items.test_checked_under_locks import meanwhile
+
+        for path, data in [
+            (f"todos/{self.budget.pk}/move/", {"list_id": self.later.pk}),
+            ("todos/move/", {"ids": [self.budget.pk], "list_id": self.later.pk}),
+            (f"lists/{self.later.pk}/todos/move/", {"todo_ids": [self.budget.pk]}),
+        ]:
+            with self.subTest(path):
+                ops.move_todos(
+                    [fresh(self.budget)], todolist=fresh(self.internal), actor=self.ada
+                )
+                ops.set_visibility(fresh(self.later), visible=False, actor=self.ada)
+                with meanwhile(ops, "lock_lists", self.show(self.later)):
+                    response = self.api(
+                        "post", path, data | {"show_to_clients": True}, self.ada
+                    )
+                self.assertEqual(response.status_code, 200, response.content)
+                self.assertTrue(fresh(self.budget).is_client_visible)
+
+    def test_moving_a_doc(self):
+        from biwak.items import visibility
+        from biwak.items.test_checked_under_locks import meanwhile
+
+        folder = ops.create_folder(project=self.project, title="F", creator=self.ada)
+        doc = ops.create_doc(
+            project=self.project, title="Plan", content="Text", creator=self.ada
+        )
+        with meanwhile(visibility, "lock_roots", self.show(folder)):
+            response = self.api(
+                "post",
+                f"items/{doc.pk}/move/",
+                {"parent_id": folder.pk, "show_to_clients": True},
+                self.ada,
+            )
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertTrue(fresh(doc).is_client_visible)
+
+    def test_a_client_hidden_meanwhile_is_still_refused(self):
+        todo = ops.create_todo(todolist=self.internal, title="Mine", creator=self.ada)
+        ops.set_visibility(fresh(self.later), visible=True, actor=self.ada)
+        ops.set_visibility(fresh(self.internal), visible=True, actor=self.ada)
+        stale = fresh(self.later)
+        ops.set_visibility(fresh(self.later), visible=False, actor=self.ada)
+        with self.assertRaises(ops.ShownMeanwhile), ops.shown_anyway():
+            ops.move_todos([fresh(todo)], todolist=stale, actor=self.cleo)

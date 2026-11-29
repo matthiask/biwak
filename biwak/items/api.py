@@ -1040,9 +1040,14 @@ def todos_move_selected(request, data: MoveSelectedIn):
     if refused:
         raise Refused(*refused)
     try:
-        ops.move_todos_to(
-            todos, todolist=target, group=group, index=data.index, actor=request.user
-        )
+        with ops.shown_anyway(confirmed=data.show_to_clients):
+            ops.move_todos_to(
+                todos,
+                todolist=target,
+                group=group,
+                index=data.index,
+                actor=request.user,
+            )
     except ValueError as exc:
         raise refusal(exc) from exc
     return _todos_out(request, todos)
@@ -1200,9 +1205,14 @@ def todo_move(request, todo_id: int, data: TodoMoveIn):
     if shown := showing([item], target, data.show_to_clients):
         raise Refused(shown)
     try:
-        ops.move_todo(
-            item, todolist=target, group=group, index=data.index, actor=request.user
-        )
+        with ops.shown_anyway(confirmed=data.show_to_clients):
+            ops.move_todo(
+                item,
+                todolist=target,
+                group=group,
+                index=data.index,
+                actor=request.user,
+            )
     except ValueError as exc:
         # Into an archived list or project (ops.refuse_closed())
         raise refusal(exc) from exc
@@ -1230,13 +1240,14 @@ def todos_move(request, list_id: int, data: MoveManyIn):
     if shown := showing(todos.values(), target, data.show_to_clients):
         raise Refused(shown)
     try:
-        ops.move_todos(
-            [todos[pk] for pk in ids],
-            todolist=target,
-            group=group,
-            index=data.index,
-            actor=request.user,
-        )
+        with ops.shown_anyway(confirmed=data.show_to_clients):
+            ops.move_todos(
+                [todos[pk] for pk in ids],
+                todolist=target,
+                group=group,
+                index=data.index,
+                actor=request.user,
+            )
     except ValueError as exc:
         raise refusal(exc) from exc
     return [todo_out(item_for(request, pk, Kind.TODO), request.user) for pk in ids]
@@ -1610,7 +1621,8 @@ def item_restore(request, item_id: int, data: RestoreIn | None = None):
             )
         )
     try:
-        ops.restore(item, actor=request.user)
+        with ops.shown_anyway(confirmed=bool(data and data.show_to_clients)):
+            ops.restore(item, actor=request.user)
     except ValueError as exc:
         raise refusal(exc) from exc
     return item_out(item_for(request, item_id))

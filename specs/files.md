@@ -503,7 +503,11 @@ versions.
 - The title is the file's name when uploaded and stays when a version
   is replaced; each version has its own name. "Replace" uploads a new
   version (URL, comments and earlier versions stay) and records
-  `edited`.
+  `edited`. It decides on the file's row locked and read again: trashed
+  meanwhile (or moved to a project the uploader can't open) it's
+  refused, "This isn't here anymore…" (the page's message, a 410 in
+  the API; verification round 8, 2026-11-29: a new version on a
+  trashed file).
 - **Previews:** a WebP thumbnail 400 pixels wide (smaller images aren't
   enlarged) of images (Pillow) and PDFs' first page (pypdfium2, no
   system packages), made on the first request and stored as

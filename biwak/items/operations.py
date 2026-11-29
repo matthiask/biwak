@@ -10,6 +10,8 @@ import copy
 import datetime as dt
 import uuid
 from collections import Counter
+from contextlib import contextmanager
+from contextvars import ContextVar
 
 from django.core.exceptions import PermissionDenied
 from django.core.files import File
@@ -1699,15 +1701,35 @@ class ShownMeanwhile(MovedMeanwhile):
         )
 
 
+_shown_anyway = ContextVar("shown_anyway", default=False)
+
+
+@contextmanager
+def shown_anyway(*, confirmed=True):
+    """Inside it a move or a restore goes ahead when what it decided on
+    was shown to clients meanwhile: the request said to show it anyway
+    (the API's ``show_to_clients: true``), whatever it shows (decided
+    2026-11-29, verification round 8: the explicit confirmation was
+    refused with ``ShownMeanwhile``). A client's to-do hidden from them
+    meanwhile is still refused."""
+    token = _shown_anyway.set(bool(confirmed))
+    try:
+        yield
+    finally:
+        _shown_anyway.reset(token)
+
+
 def refuse_shown(was, now, *, actor=None, restoring=False):
     """``ShownMeanwhile`` when the stored visibility of what a move or a
     restore decided on (``was``: the request's instance, ``now``: the
-    locked row) turned visible, or turned internal for a client ``actor``
-    (a client's move never hides a to-do from them); not while
-    importing"""
+    locked row) turned visible (unless ``shown_anyway()``), or turned
+    internal for a client ``actor`` (a client's move never hides a to-do
+    from them); not while importing"""
     if is_importing() or was == now:
         return
-    if now or (actor is not None and actor.is_client):
+    if (now and not _shown_anyway.get()) or (
+        not now and actor is not None and actor.is_client
+    ):
         raise ShownMeanwhile(restoring=restoring)
 
 
@@ -2010,7 +2032,12 @@ def move_item(item, *, parent, actor):
         raise Gone
     # The folder shown or the item hidden meanwhile: the move would show
     # clients what the request didn't ask about (verification round 7)
-    if asks(parent, item) and not asked and not is_importing():
+    if (
+        asks(parent, item)
+        and not asked
+        and not is_importing()
+        and not _shown_anyway.get()
+    ):
         raise ShownMeanwhile
     # Under the locks: two folders moved into each other at once, the
     # second sees the first's move (found 2026-11-29, after verification
@@ -2127,7 +2154,20 @@ def trash(item, *, actor):
     """Soft and recoverable; active descendants follow, and come back with
     it, those trashed earlier stay trashed. An archived item comes back
     archived, its public links don't. Its followers (``FOLLOWERS``) not in
-    the trash yet go with it, with its ``trashed_at``."""
+    the trash yet go with it, with its ``trashed_at``.
+
+    Decides on the row locked and read again, its parent's first, as
+    ``restore()`` does (verification round 8, 2026-11-29: two trashings
+    at once recorded two events): in the trash already, nothing
+    happens."""
+    if parent_id := Item.objects.filter(pk=item.pk).values_list("parent", flat=True)[0]:
+        list(Item.objects.select_for_update(no_key=True).filter(pk=parent_id))
+    item.refresh_from_db(
+        fields=["status", "trashed_at", "parent", "project", "is_client_visible"],
+        from_queryset=Item.objects.select_for_update(),
+    )
+    if item.status == Status.TRASHED:
+        return
     _trash(item, actor=actor, at=timezone.now())
     for follower in _followers(item):
         if follower.status != Status.TRASHED:
@@ -2186,7 +2226,12 @@ def restore(item, *, actor):
     # Its list or folder moved meanwhile to a project with other clients:
     # it would show them what the request didn't ask about (found
     # 2026-11-29, verification round 8)
-    if not asked and not is_importing() and visibility.shown_by_restoring(item):
+    if (
+        not asked
+        and not is_importing()
+        and not _shown_anyway.get()
+        and visibility.shown_by_restoring(item)
+    ):
         raise ShownMeanwhile(restoring=True)
     if (
         item.parent_id

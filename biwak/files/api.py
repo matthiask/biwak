@@ -654,7 +654,8 @@ def item_move(request, item_id: int, data: ItemMoveIn):
             )
         )
     try:
-        ops.move_item(item, parent=folder, actor=request.user)
+        with ops.shown_anyway(confirmed=data.show_to_clients):
+            ops.move_item(item, parent=folder, actor=request.user)
     except ValueError as exc:
         raise refusal(exc) from exc
     return item_out(item_for(request, item_id))
@@ -728,7 +729,8 @@ def files_move(request, project_id: int, data: SelectionMoveIn):
             )
         )
     try:
-        operations.move_items(items, parent=folder, actor=request.user)
+        with ops.shown_anyway(confirmed=data.show_to_clients):
+            operations.move_items(items, parent=folder, actor=request.user)
     except ValueError as exc:
         raise refusal(exc) from exc
     return _selected_out(items)

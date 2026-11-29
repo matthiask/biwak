@@ -535,6 +535,27 @@ def save_typing(*, item=None, project=None, user=None, people=None):
     if people is not None:
         docs = docs.filter(live_updates__user__in=people)
     pks = list(docs.distinct().order_by("pk").values_list("pk", flat=True))
+    # In the one order before saving any (``ops.lock_projects()``): the
+    # docs' rows, their items, then their projects' rows, which each
+    # save's event updates (verification round 8, 2026-11-29: saved in
+    # turn, a project's row was held before the next doc's rows, and a
+    # doc moving between the two projects deadlocked with it)
+    if pks:
+        list(
+            Doc.objects
+            .select_for_update(of=("self",))
+            .filter(pk__in=pks)
+            .order_by("pk")
+            .values_list("pk", flat=True)
+        )
+        projects = list(
+            Item.objects
+            .select_for_update()
+            .filter(pk__in=pks)
+            .order_by("pk")
+            .values_list("project_id", flat=True)
+        )
+        ops.lock_projects(*projects)
     with not_importing():
         for pk in pks:
             save_live(pk)
@@ -782,8 +803,18 @@ def set_messages_order(project, order, *, actor):
 @transaction.atomic
 def replace_upload(item, file, *, actor):
     """Uploads a new version: the URL, the comments and the earlier
-    versions stay. Raises ``attachments.UploadError`` over the limit."""
+    versions stay. Raises ``attachments.UploadError`` over the limit,
+    ``ops.Gone`` for a file trashed meanwhile or moved to a project the
+    uploader can't open (decided on its row locked and read again after
+    the upload's; verification round 8, 2026-11-29: a new version on a
+    trashed file)."""
     upload = Upload.objects.select_for_update().get(item=item)
+    item.refresh_from_db(
+        fields=["status", "project"], from_queryset=Item.objects.select_for_update()
+    )
+    if item.status == Status.TRASHED:
+        raise ops.Gone
+    ops.refuse_unseen(item, actor)
     version = ops.new_version(upload, file, uploaded_by=actor)
     item.updated_at = _now()
     item.save(update_fields=["updated_at"])

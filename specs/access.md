@@ -326,7 +326,10 @@ on the hot path.
   turned visible meanwhile, the move would show what nobody was asked
   about, so it's refused ("It was shown to clients or hidden from them
   meanwhile: nothing was moved.", the form's error, a 400 in the API;
-  sending it again asks the question). Turned internal meanwhile, a
+  sending it again asks the question; the API's explicit
+  `show_to_clients: true` goes ahead, it says to show it whatever it
+  shows: `ops.shown_anyway()`, decided 2026-11-29, verification round
+  8). Turned internal meanwhile, a
   staff member's move goes ahead (hiding asks nothing); a client's move
   into a list hidden meanwhile is refused the same way, since it would
   hide their to-do from them. Compared: the target list of to-dos
@@ -362,7 +365,14 @@ on the hot path.
   message locks only the project; a share locks the item, its link,
   then the project (archived meanwhile, still refused). Once an
   operation holds a project's row it locks no more items: it records
-  its events after it holds what it changes.
+  its events after it holds what it changes. Saving the typing before
+  taking access away (`files.operations.save_typing()`) locks all the
+  docs' rows, their items, then their projects before saving any
+  (verification round 8, 2026-11-29: saved in turn, it deadlocked with
+  a doc moving between two of the projects). Trashing locks the
+  parent's row, then the item, and reads it again: in the trash
+  already, nothing happens (two trashings at once recorded two
+  events).
 - Comments, files attached to texts and events follow their item.
 - **Events store whether their item was visible when they happened**
   (`Event.is_client_visible`, after the visibility review): events keep
