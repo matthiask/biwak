@@ -266,7 +266,8 @@ page lists them; "Activate…" (there, or on the person's page) activates
 them, with a checkbox to send the invitation mail (not to addresses that
 bounced, and not to somebody in no project: invite them to one instead,
 which activates them too);
-nothing else changes. "Deactivate…" is for somebody who left:
+they're subscribed to the open to-dos assigned to them, nothing else
+changes. "Deactivate…" is for somebody who left:
 they are signed out everywhere, their API tokens, calendar link and
 devices for push notifications are deleted and they can't sign in, while what they did stays. They stay
 assigned to their to-dos, marked as inactive, until someone hands them

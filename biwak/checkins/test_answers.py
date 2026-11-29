@@ -3,7 +3,6 @@ import datetime as dt
 from django.core import mail
 from django.core.exceptions import ValidationError
 from django.core.files.base import ContentFile
-from django.db import IntegrityError, transaction
 
 from biwak.accounts.models import NotificationLevel
 from biwak.activity import mentions
@@ -70,17 +69,6 @@ class AnsweringTest(AnswerTestCase):
             self.item, user=self.ada, content="Then", occurrence=self.first
         )
         self.assertNotEqual(other.pk, first.pk)
-        # And the database says so too
-        with self.assertRaises(IntegrityError), transaction.atomic():
-            Answer.objects.create(
-                item=Item.objects.create(
-                    project=self.project, parent=self.item, kind=Kind.ANSWER,
-                    title="x", creator=self.ada,
-                ),
-                occurrence=self.second,
-                author=self.ada,
-                content="Twice",
-            )  # fmt: skip
 
     def test_two_people_answer_the_same_occurrence(self):
         ops.answer(self.item, user=self.ada, content="One")

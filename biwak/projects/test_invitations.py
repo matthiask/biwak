@@ -326,6 +326,27 @@ class FormTest(TestCase):
 
         self.assertFalse(Organization.objects.filter(name="Brand New Ltd").exists())
 
+    def test_two_rows_creating_the_same_organization(self):
+        """Both go into the one new organization (verification round 4,
+        2026-11-29: a 500)"""
+        from biwak.organizations.models import Organization
+
+        self.client.force_login(self.ada)
+        row = {"organization": "Brand New Ltd", "create_organization": "on"}
+        response = self.post(
+            self.url,
+            self.data(
+                {"email": "dora@example.net", **row},
+                {"email": "eve@example.net", **row | {"organization": "brand new ltd"}},
+            ),
+        )
+        self.assertEqual(response.status_code, 302)
+        org = Organization.objects.get(name="Brand New Ltd")
+        self.assertEqual(
+            sorted(org.people.values_list("email", flat=True)),
+            ["dora@example.net", "eve@example.net"],
+        )
+
     def test_admins_choose_staff(self):
         self.client.force_login(self.root)
         self.assertContains(self.client.get(self.url), 'name="person-0-is_client"')

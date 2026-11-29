@@ -79,10 +79,20 @@ class OrganizationFieldMixin:
             )
         return data
 
-    def organization(self, actor, *, kind):
+    def organization(self, actor, *, kind, created=None):
         """The cleaned organization, created now if new, of ``kind``: the
-        one of the person going into it (``org_ops.kind_for()``)"""
+        one of the person going into it (``org_ops.kind_for()``).
+        ``created``: the organizations created for other rows of the same
+        form by their lowercase names, filled in here, so rows naming the
+        same new one go into it together (verification round 4,
+        2026-11-29: the second was a 500)"""
         org = self.cleaned_data.get(self.organization_field_name)
-        if isinstance(org, NewOrganization):
-            return org_ops.create_organization(name=str(org), kind=kind, actor=actor)
-        return org
+        if not isinstance(org, NewOrganization):
+            return org
+        created = {} if created is None else created
+        key = str(org).lower()
+        if key not in created:
+            created[key] = org_ops.create_organization(
+                name=str(org), kind=kind, actor=actor
+            )
+        return created[key]

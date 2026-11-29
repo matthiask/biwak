@@ -307,7 +307,8 @@ aktiviert. „Inaktiv“ auf der Seite Personen zeigt sie; „Aktivieren…“
 (dort oder auf der Seite der Person) aktiviert sie, mit einer Checkbox,
 um die Einladungsmail zu senden (nicht an Adressen, deren Mails
 zurückkamen, und nicht an jemanden ohne Projekt: Lade die Person
-stattdessen in eines ein, das aktiviert sie auch); sonst ändert sich nichts. „Deaktivieren…“ ist für
+stattdessen in eines ein, das aktiviert sie auch); sie abonnieren die
+offenen To-dos, die ihnen zugewiesen sind, sonst ändert sich nichts. „Deaktivieren…“ ist für
 jemanden, der nicht mehr dabei ist: Die Person wird überall abgemeldet,
 ihre API-Tokens, ihr Kalenderlink und ihre Geräte für
 Push-Benachrichtigungen werden gelöscht, und sie kann sich

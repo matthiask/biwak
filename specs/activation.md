@@ -36,7 +36,8 @@ The form is `biwak/projects/invitations.py` with `frontend/invite.js`;
 - **A row per person:** address, name, organization (suggested from the
   domain by `for_new_person()`, empty means the domain's; a name that
   doesn't exist asks "Create …?", created only when the round is saved,
-  `organizations.md`) and, for admins, staff or client. **Filled in
+  `organizations.md`; rows naming the same new one go into it together,
+  verification round 4, 2026-11-29: the second row was a 500) and, for admins, staff or client. **Filled in
   from the address** (decided 2026-11-22): on leaving the address field
   the row shows the domain's organization (`for_new_person()`, free-mail
   domains fill nothing, an unknown domain leaves it empty), and for
@@ -147,9 +148,14 @@ nobody gets mail or a sign-in before someone decides; own staff active
 in Basecamp are created active (decided 2026-11-22,
 `import-basecamp.md`).
 
-- Sets `is_active`; nothing else changes (memberships, subscriptions,
-  assignments made by the import stay). Already active people are
-  skipped quietly.
+- Sets `is_active`; memberships, subscriptions and assignments made by
+  the import stay. **Subscribes them to the open to-dos assigned to
+  them** that they see (`subscribe_assigned()`, decided 2026-11-29 by
+  the user, verification round 4: "if they are assigned they have to
+  receive updates"; the import brings Basecamp's subscribers, often not
+  the assignees), explicitly, like assigning. Completed to-dos stay as
+  they are. The questions they're asked stay as they were
+  (`checkins.md`). Already active people are skipped quietly.
 - **The mail is optional** (decided 2026-11-21, a checkbox, off by
   default): the invitation mail above, naming the projects they're in,
   through the outbox; `invited_by` and `invited_at` are set then, so they

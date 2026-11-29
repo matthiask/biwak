@@ -27,7 +27,8 @@ Mitarbeitende öffnen **Check-ins** auf der Seite des Projekts und wählen
   aber nicht gefragt und können nicht hinzugefügt werden. Die Seite der
   Frage markiert sie mit „(inaktiv)“ oder „(nicht gefragt: sieht den
   Check-in nicht)“; sind sie zurück, werden sie wieder gefragt.
-  Die Aktivität sagt, wer hinzugekommen ist und wer entfernt wurde.
+  Die Aktivität sagt, wer hinzugekommen ist und wer entfernt wurde; nur
+  sie werden benachrichtigt, nicht die Abonnent:innen der Frage.
 
 „Pausieren“ hält das Fragen an, und „Fortsetzen“ beginnt es wieder;
 Daten, die während der Pause verpasst wurden, werden nicht nachgeholt.
@@ -43,10 +44,13 @@ antworten, gefragt oder nicht („Antworten“ auf der Seite der Frage).
 Öffne den Link, schreibe deine Antwort (Markdown, mit Erwähnungen und
 Anhängen) und „Antwort speichern“. Steht in der Mail „Antworte auf diese
 Mail, um zu antworten.“, antwortest du auch, indem du auf die Mail
-antwortest. Antwortest du nochmals, änderst du deine Antwort und holst sie aus dem
-Papierkorb zurück; zeigt das Kund:innen, was sie nicht sahen (Kommentare
-von der Zeit, als die Frage intern war), sagt es das Formular vorher,
-und eine Antwort per Mail wird nicht gepostet. Ein
+antwortest. Antwortest du nochmals, änderst du deine Antwort. Mitarbeitende
+holen ihre Antwort aus dem Papierkorb zurück, indem sie nochmals antworten;
+zeigt das Kund:innen, was sie nicht sahen (Kommentare von der Zeit, als
+die Frage intern war), sagt es das Formular vorher, und eine Antwort per
+Mail wird nicht gepostet. Kund:innen, deren Antwort im Papierkorb ist,
+antworten neu; Mitarbeitende können die alte weiterhin aus dem
+Papierkorb wiederherstellen. Ein
 Check-in, der auf dich wartet, steht auf dem Start und auf der Seite des
 Projekts.
 
@@ -73,8 +77,9 @@ das, und „Verwalten…“ fügt weitere hinzu. Deine
 Benachrichtigungsstufe spielt hier keine Rolle: Abonniert heisst, du
 hörst von den Antworten. Antworten abonniert dich für deine eigene
 Antwort (Kommentare dazu erreichen dich), nicht für die aller.
-Gefragte, die das Projekt verlassen und zurückkommen, abonnieren die
-Frage wieder; wer später zu „Gefragte Personen“ hinzukommt, abonniert
+Gefragte, die die Frage eine Weile nicht sehen, abonnieren sie wieder,
+sobald sie sie sehen (zurück im Projekt, das Projekt wieder für alle
+Mitarbeitenden offen, die Frage wieder für Kund:innen sichtbar); wer später zu „Gefragte Personen“ hinzukommt, abonniert
 sie nicht.
 
 Alle Abonnent:innen wählen auf der Seite der Frage, wie sie von

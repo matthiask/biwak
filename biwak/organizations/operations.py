@@ -75,9 +75,16 @@ def made_client(user, *, actor):
     from biwak.teams.models import TeamMember
 
     # What they created as staff stays out of what they change
-    # (``items.operations.can_change()``, decided 2026-11-28)
-    user.client_since = timezone.now()
-    user.save(update_fields=["client_since"])
+    # (``items.operations.can_change()``, decided 2026-11-28): the period
+    # they were staff ends now
+    now = timezone.now().isoformat()
+    periods = list(user.staff_periods)
+    if periods and periods[-1][1] is None:
+        periods[-1] = [periods[-1][0], now]
+    else:
+        periods.append([None, now])
+    user.staff_periods = periods
+    user.save(update_fields=["staff_periods"])
     seen = Item.objects.filter(
         is_client_visible=True,
         project__memberships__user=user,
@@ -93,6 +100,14 @@ def made_client(user, *, actor):
     for item in todos.select_related("todo", "project"):
         item_ops.unassign(item, [user], actor=actor)
     TeamMember.objects.filter(user=user).delete()
+
+
+def made_staff(user):
+    """A client made staff (the Django admin): a period as staff starts,
+    so made a client again they keep what they created as a client
+    (decided 2026-11-29, verification round 4, specs/access.md)"""
+    user.staff_periods = [*user.staff_periods, [timezone.now().isoformat(), None]]
+    user.save(update_fields=["staff_periods"])
 
 
 def left_own_staff(user, *, actor):

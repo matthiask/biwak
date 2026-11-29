@@ -413,17 +413,19 @@ class AnswerIn(Schema):
     occurrence_id: int | None = None
     show_to_clients: bool = Field(
         default=False,
-        description="Your answer in the trash shows clients what they didn't"
-        " see when it was trashed: answer (and restore it) anyway (else 400,"
-        " saying what it shows).",
+        description="Staff: your answer in the trash shows clients what they"
+        " didn't see when it was trashed: answer (and restore it) anyway"
+        " (else 400, saying what it shows). Clients whose answer is in the"
+        " trash answer anew, this is ignored.",
     )
 
 
 @router.post("checkins/{question_id}/answer/", response=AnswerOut)
 def answer_create(request, question_id: int, data: AnswerIn):
     """Your answer to the occurrence (default: the latest), or the change
-    of the one you gave; you answer once per occurrence. Anybody who sees
-    the question, asked or not."""
+    of the one you gave; you answer once per occurrence (staff's answer in
+    the trash comes back, a client's in the trash stays there and they
+    answer anew). Anybody who sees the question, asked or not."""
     item = question_for(request, question_id)
     if not data.content.strip():
         bad_request(_("The answer is empty."))

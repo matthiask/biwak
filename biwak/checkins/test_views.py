@@ -429,6 +429,44 @@ class PagesTest(ViewsTestCase):
         ops.update_question(self.shared, actor=self.ada, people=[self.ada, self.cleo])
         self.assertEqual(Event.objects.count(), count)
 
+    def test_title_and_people_merge_with_the_next_save(self):
+        """The form saving the title and the people asked twice: two
+        lines, not four (decided 2026-11-29 by the user, verification
+        round 4)"""
+        from biwak.activity.models import Action
+
+        dora = person("Dora")
+        Membership.objects.create(project=self.project, user=dora)
+        for title in ["Shared, renamed", "Shared, again"]:
+            ops.update_question(
+                self.shared,
+                actor=self.ada,
+                title=title,
+                people=[self.ada, self.cleo, dora],
+            )
+            ops.update_question(
+                self.shared, actor=self.ada, title=title + "!", people=[self.ada]
+            )
+        edits = Event.objects.filter(item=self.shared, action=Action.EDITED)
+        self.assertEqual(sorted("people_was" in e.data for e in edits), [False, True])
+
+    def test_people_asked_told_only_to_who_was_added_or_removed(self):
+        """Not the subscribers (decided 2026-11-29 by the user,
+        verification round 4)"""
+        from biwak.activity.models import Notification
+        from biwak.activity.operations import subscribe
+
+        dora = person("Dora")
+        Membership.objects.create(project=self.project, user=dora)
+        subscribe(self.bob, self.shared)
+        with self.captureOnCommitCallbacks(execute=True):
+            ops.update_question(self.shared, actor=self.ada, people=[self.ada, dora])
+        told = Notification.objects.filter(event__item=self.shared)
+        self.assertEqual(
+            sorted(told.values_list("user__full_name", flat=True)),
+            sorted([self.cleo.full_name, dora.full_name]),
+        )
+
 
 @on_the_checkins_day
 class FormsTest(ViewsTestCase):

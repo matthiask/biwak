@@ -416,3 +416,25 @@ class StaffMovedOutTest(TestCase):
         response = self.client.post(f"/admin/accounts/user/{self.bob.pk}/change/", data)
         self.assertEqual(response.status_code, 302)
         self.check()
+
+    def test_made_a_client_in_the_django_admin(self):
+        """Leaves the templates' people asked too (decided 2026-11-29 by
+        the user, verification round 4)"""
+        clients = organization("Example Ltd")
+        self.client.force_login(self.root)
+        data = {
+            "email": self.bob.email,
+            "full_name": self.bob.full_name,
+            "short_name": "",
+            "language": "",
+            "organization": clients.pk,
+            "is_client": "on",
+            "is_active": "on",
+            "is_admin": "",
+            "mail_undeliverable_at_0": "",
+            "mail_undeliverable_at_1": "",
+        }
+        response = self.client.post(f"/admin/accounts/user/{self.bob.pk}/change/", data)
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(self.asked(self.question), {self.root})
+        self.assertEqual(self.assignees(self.kickoff), {self.root})

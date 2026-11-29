@@ -524,8 +524,8 @@ msgid "created by an invitation"
 msgstr "mit einer Einladung angelegt"
 
 #: biwak/accounts/models.py
-msgid "client since"
-msgstr "Kund:in seit"
+msgid "staff periods"
+msgstr "Zeiten als Mitarbeitende"
 
 #: biwak/accounts/models.py
 msgid "left on"
@@ -8956,6 +8956,9 @@ msgstr "Öffentlich geteilt bis %(date)s"
 #, python-format
 msgid "Color: %(color)s"
 msgstr "Farbe: %(color)s"
+
+#~ msgid "client since"
+#~ msgstr "Kund:in seit"
 
 #, python-format
 #~ msgid "Clients won't see %(count)d to-do any more: the list is internal."

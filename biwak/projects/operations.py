@@ -655,7 +655,14 @@ def update_project(
     for field in fields:
         setattr(project, field, given[field])
     project.full_clean()
+    from biwak.checkins import operations as checkin_ops
+
+    # All-access again: the own staff asked on its check-ins see them again,
+    # subscribed again (decided 2026-11-29 by the user, verification round 4)
+    opened = "is_all_access" in fields and is_all_access
+    seen = checkin_ops.asked_sight(project=project) if opened else {}
     project.save(update_fields=fields)
+    checkin_ops.subscribe_regaining(seen, project=project)
     record(actor=actor, action=Action.EDITED_PROJECT, project=project)
     if limited:
         Subscription.objects.filter(item__project=project).exclude(

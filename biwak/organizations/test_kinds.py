@@ -282,6 +282,23 @@ class DjangoAdminTest(KindsTestCase):
         self.cleo.refresh_from_db()
         self.assertFalse(self.cleo.is_client)
 
+    def test_somebody_left_who_doesnt_fit(self):
+        """A client left in an external organization (from before the kind
+        was stored): changing something else, deactivating too, isn't
+        refused (verification round 4, 2026-11-29)"""
+        gil = person("Gil", client=True, organization=self.agency)
+        response = self.post_person(gil, full_name="Gil Renamed")
+        self.assertEqual(response.status_code, 302)
+        gil.refresh_from_db()
+        response = self.post_person(gil, is_active="")
+        self.assertEqual(response.status_code, 302)
+        gil.refresh_from_db()
+        self.assertFalse(gil.is_active)
+        self.assertEqual(gil.full_name, "Gil Renamed")
+        # Changing the organization or "is client" still checks
+        response = self.post_person(gil, organization=self.empty.pk, is_client="")
+        self.assertContains(response, "which has only clients")
+
     def test_the_kind(self):
         self.client.force_login(self.root)
         url = f"/admin/organizations/organization/{self.clients.pk}/change/"

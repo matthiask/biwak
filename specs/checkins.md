@@ -43,17 +43,26 @@ and answering, `mails.py`).
   round 2): added to the project again, moved into another
   organization (`subscribe_asked()`, from `add_member()` and
   `organizations.access_changed()`), automatically, so an earlier
-  unsubscribing stays; not while importing. **Only a change that gives
+  unsubscribing stays; not while importing. **Any change giving them
+  sight of the question again subscribes them** (decided 2026-11-29 by
+  the user, verification round 4: the project made all-access again, the
+  question made visible again didn't): `asked_sight()` before and
+  `subscribe_regaining()` after `update_project()`'s save and
+  `set_visibility()`'s switch of a question. **Only a change that gives
   them sight of the question they didn't have subscribes them** (decided
   2026-11-28 by the user, verification round 3: people added to "People
   asked" later, never subscribed, were subscribed when activated again
   or when their organization was merged): `questions_seen()` before the
   change, `subscribe_asked(seen=…)` after it. Sight is judged as if the
   person were active, as `forget_lost_access()` does, so activating
-  subscribes nobody (deactivating kept their subscriptions; what they
+  subscribes nobody to questions (to-dos assigned to them it does,
+  `activation.md`, decided 2026-11-29; deactivating kept their subscriptions; what they
   lost meanwhile comes back with what gives them sight again). An
-  inactive person who gains sight (moved into another organization)
-  isn't subscribed: inactive people can't be. The question in the trash
+  inactive person who gains sight (moved into another organization) is
+  subscribed like an active one: subscriptions of inactive people are
+  judged as if they were active also when they get sight back (decided
+  2026-11-29 by the user, verification round 4: deactivated, moved out
+  and back, they weren't; `subscribe(even_inactive=True)`). The question in the trash
   counts as seen (decided 2026-11-28, verification round 3: who got
   access back while it was there wasn't subscribed when it was
   restored); they're subscribed then, and hear about it once it's
@@ -61,9 +70,20 @@ and answering, `mails.py`).
 - **Anybody who can see the question answers** (decided 2026-11-21),
   asked or not: `can_answer()` is active and `can_see()`; pages, API,
   CLI and mail replies alike. Answering subscribes the author to their
-  own answer, not to the question. One answer per person and occurrence;
-  answering again changes it (also from the trash). Restoring it that
-  way asks like the trash page when it shows clients something new
+  own answer, not to the question. **One active answer per person and
+  occurrence** (decided 2026-11-29 by the user, verification round 4: a
+  client whose answer was in the trash was told about internal comments
+  and, answering, restored it with them; restoring is staff only):
+  answering again changes it (`active_answer()`, the newest); staff's
+  answer in the trash comes back by answering (`restorable_answer()`),
+  a client's stays in the trash, restorable, and they answer anew, told
+  nothing about the old one (the page, the API ignoring
+  `show_to_clients`, the CLI, a reply by mail). No constraint in the
+  database (the trash lives on the item): `answer()` checks under the
+  occurrence's lock. Restoring the old one next to a newer one is a
+  staff decision, from the trash as any item; both show then, and
+  answering again changes the newer. Restoring it by answering
+  asks like the trash page when it shows clients something new
   (`visibility.shown_by_restoring()`; decided 2026-11-28 by the user,
   verification round 3: an internal comment came back to clients
   without a word): `answer()` raises `RestoringShows` unless
@@ -120,8 +140,9 @@ and answering, `mails.py`).
   schedule on the day never asks a date twice); `asked` is whom it was
   asked, so who is missing is judged against them.
 - **Kind `answer`** (parent: its question), commentable:
-  `Answer(Detail)` with `content`, `occurrence` and `author` (unique per
-  occurrence). Its title follows the question's.
+  `Answer(Detail)` with `content`, `occurrence` and `author` (one active
+  answer per author and occurrence, checked by `answer()`; no constraint
+  since 2026-11-29). Its title follows the question's.
 - Audited: the tables people change (not `Occurrence`, not `next_at`).
 
 ## Asking
@@ -176,7 +197,14 @@ Traps the tests cover (`schedule.py`):
   on …", only the people the reader may know, `feed.attach()`), never
   merged with another edit (`_mergeable()`), but merging with the
   person's next change of the people in the editing session (the first
-  `people_was` stays). It reads by acting, as edits do. The history
+  `people_was` stays): `record()` looks for the person's newest change
+  of the people for it, and for their newest other edit for those
+  (decided 2026-11-29 by the user, verification round 4: the form saving
+  the title and the people never merged with its next save, four events
+  instead of two, each told). **Told only to the people added and
+  removed** (decided 2026-11-29 by the user, verification round 4), the
+  net change of a merged one, whatever their subscription, not the
+  question's subscribers (`notify.people_asked_changed()`). It reads by acting, as edits do. The history
   shows it from the audit log ("Asked", "No longer asked") as before.
   Not when the question is created, nor the importer's adding who
   answered in Basecamp (the question's events keep Basecamp's times).

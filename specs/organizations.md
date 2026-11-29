@@ -131,13 +131,20 @@ moving people without an organization along 2026-11-23; the kind stored
   open to-dos (`left_own_staff()`, decided 2026-11-28 by the user,
   verification round 2; `templates.md`) and leave the people asked of
   their check-ins; `mark_own()` does the same for everybody who stops
-  being own staff (decided 2026-11-28 by the user, verification). A client becomes
+  being own staff (decided 2026-11-28 by the user, verification), and
+  so does making own staff a client in the Django admin (decided
+  2026-11-29 by the user, verification round 4: they stayed among the
+  templates' people asked). A client becomes
   staff only in the own organization, an external one or none (an
   individual, an external then), staff a client only in the own
   organization, a client one or none; the form refuses the other kind
   ("Cleo Example is staff and Example Ltd a client organization, which
   has only clients."), also for another organization chosen there, and
-  takes both changed at once (decided 2026-11-28, `UserAdminForm`).
+  takes both changed at once (decided 2026-11-28, `UserAdminForm`). It
+  checks only when the organization or "is client" changes: somebody
+  left in an organization they don't fit (from before the kinds) is
+  changed otherwise, deactivated too (verification round 4,
+  2026-11-29: every change was refused).
 - **The display** "Ada, Example Ltd", with the organization's current
   name, for clients and externals, not own staff; also in the `@` list.
 - **Files:** "clients of the same organization replace, rename and move

@@ -819,3 +819,44 @@ class AccessBackTest(CheckinTestCase):
         project_ops.add_member(self.project, self.cleo, actor=self.ada)
         item_ops.restore(shared, actor=self.ada)
         self.assertTrue(self.subscribed(self.cleo, shared))
+
+    def test_all_access_again(self):
+        """Any change giving people asked sight of the question again
+        subscribes them (decided 2026-11-29 by the user, verification
+        round 4)"""
+        dora = person("Dora")
+        item = self.question("Team", people=[self.ada, dora])
+        self.assertTrue(self.subscribed(dora, item))
+        project_ops.update_project(self.project, actor=self.ada, is_all_access=False)
+        self.assertFalse(self.subscribed(dora, item))
+        project_ops.update_project(self.project, actor=self.ada, is_all_access=True)
+        self.assertTrue(self.subscribed(dora, item))
+
+    def test_visible_again(self):
+        """Back in the project while the question was internal"""
+        shared = self.question("Shared", visible=True, people=[self.ada, self.cleo])
+        item_ops.set_visibility(shared, visible=False, actor=self.ada)
+        project_ops.remove_member(self.project, self.cleo, actor=self.ada)
+        project_ops.add_member(self.project, self.cleo, actor=self.ada)
+        self.assertFalse(self.subscribed(self.cleo, shared))
+        item_ops.set_visibility(shared, visible=True, actor=self.ada)
+        self.assertTrue(self.subscribed(self.cleo, shared))
+
+    def test_inactive_get_sight_back(self):
+        """Judged as if active also when they get sight back (decided
+        2026-11-29 by the user, verification round 4)"""
+        from biwak.organizations import activation, operations as org_ops
+        from biwak.organizations.models import Organization
+        from biwak.test_utils import organization
+
+        dora = person("Dora")
+        root = person("Root", is_admin=True)
+        item = self.question("Team", people=[self.ada, dora])
+        activation.deactivate([dora], actor=root)
+        agency = organization("Example External Agency", kind="external")
+        org_ops.set_organization(dora, agency, actor=root)
+        self.assertFalse(self.subscribed(dora, item))
+        org_ops.set_organization(dora, Organization.objects.own(), actor=root)
+        self.assertTrue(self.subscribed(dora, item))
+        activation.activate([dora], actor=root)
+        self.assertTrue(self.subscribed(dora, item))

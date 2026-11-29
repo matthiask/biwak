@@ -143,3 +143,129 @@ class RestoringAnswersCLITest(CLITest):
         )
         self.assertEqual(result.exit_code, 0, result.output)
         self.assertEqual(Item.objects.get(pk=answer.pk).status, Status.ACTIVE)
+
+
+class ClientsAnswerAnewTest(CheckinTestCase):
+    """Cleo's answer got an internal remark while the question was internal
+    and went to the trash; the question was shown to clients again since.
+    A client answers anew, told nothing about the old answer (decided
+    2026-11-29 by the user, verification round 4): restoring is staff
+    only."""
+
+    def setUp(self):
+        super().setUp()
+        self.item = self.question("Shared", visible=True, people=[self.ada, self.cleo])
+        self.run_at("2027-03-22 09:00")
+        self.old = ops.answer(self.item, user=self.cleo, content="Fine")
+        items_ops.set_visibility(self.item, visible=False, actor=self.ada)
+        items_ops.add_comment(self.old, author=self.bob, content="Internal remark")
+        items_ops.trash(self.old, actor=self.cleo)
+        items_ops.set_visibility(self.item, visible=True, actor=self.ada)
+        self.url = f"/questions/{self.item.pk}/answer/"
+
+    def answers(self):
+        return list(
+            Item.objects
+            .filter(answer__author=self.cleo)
+            .order_by("pk")
+            .values_list("status", "answer__content")
+        )
+
+    def test_answering_anew(self):
+        new = ops.answer(self.item, user=self.cleo, content="Better")
+        self.assertNotEqual(new.pk, self.old.pk)
+        self.assertEqual(
+            self.answers(),
+            [(Status.TRASHED, "Fine"), (Status.ACTIVE, "Better")],
+        )
+        # Answering again changes the new one
+        self.assertEqual(
+            ops.answer(self.item, user=self.cleo, content="Best").pk, new.pk
+        )
+        self.assertEqual(
+            self.answers(), [(Status.TRASHED, "Fine"), (Status.ACTIVE, "Best")]
+        )
+
+    def test_the_page_says_nothing(self):
+        self.client.force_login(self.cleo)
+        response = self.client.get(self.url)
+        self.assertNotContains(response, "Answering restores")
+        self.assertNotContains(response, ASKS)
+        self.assertNotContains(response, 'name="show_to_clients"')
+        response = self.client.post(
+            self.url, {"content": "Better", "show_to_clients": "1"}
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(
+            self.answers(),
+            [(Status.TRASHED, "Fine"), (Status.ACTIVE, "Better")],
+        )
+        response = self.client.get(response.url, follow=True)
+        self.assertNotContains(response, "Internal remark")
+
+    def test_api(self):
+        _token, secret = APIToken.create_for(user=self.cleo, title="T", access="write")
+        response = self.client.post(
+            f"/api/v1/checkins/{self.item.pk}/answer/",
+            {"content": "Better", "show_to_clients": True},
+            content_type="application/json",
+            headers={"authorization": f"Bearer {secret}"},
+        )
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertNotEqual(response.json()["id"], self.old.pk)
+        self.assertEqual(
+            self.answers(),
+            [(Status.TRASHED, "Fine"), (Status.ACTIVE, "Better")],
+        )
+
+    def test_staff_restore_it_next_to_the_new_one(self):
+        """Restoring it next to the newer one is a staff decision"""
+        ops.answer(self.item, user=self.cleo, content="Better")
+        items_ops.restore(Item.objects.get(pk=self.old.pk), actor=self.ada)
+        self.assertEqual(
+            self.answers(), [(Status.ACTIVE, "Fine"), (Status.ACTIVE, "Better")]
+        )
+        # Answering again changes the newest
+        ops.answer(self.item, user=self.cleo, content="Best")
+        self.assertEqual(
+            self.answers(), [(Status.ACTIVE, "Fine"), (Status.ACTIVE, "Best")]
+        )
+
+    def test_staff_answering_restores_only_without_a_newer_one(self):
+        """Staff's answer in the trash comes back by answering (round 3),
+        not when there's an active one"""
+        ops.answer(self.item, user=self.ada, content="Ada's")
+        trashed = ops.answer(self.item, user=self.ada, content="Ada's")
+        items_ops.trash(trashed, actor=self.ada)
+        self.assertEqual(
+            ops.answer(self.item, user=self.ada, content="Again").pk, trashed.pk
+        )
+        self.assertEqual(Item.objects.get(pk=trashed.pk).status, Status.ACTIVE)
+
+
+@replying
+class ClientsAnswerAnewByMailTest(ReceiveMixin, CheckinTestCase):
+    def test_answers_anew(self):
+        visible = self.question("Shared", visible=True, people=[self.cleo])
+        self.run_at("2027-03-22 09:00")
+        reply_to = self.sent(self.cleo)[-1].extra_headers["Reply-To"]
+        token = reply_to.removeprefix("r-").split("@")[0]
+        old = ops.answer(visible, user=self.cleo, content="Fine")
+        items_ops.set_visibility(visible, visible=False, actor=self.ada)
+        items_ops.add_comment(old, author=self.bob, content="Internal remark")
+        items_ops.trash(old, actor=self.cleo)
+        items_ops.set_visibility(visible, visible=True, actor=self.ada)
+        self.sent()
+        message = self.receive(
+            sample(
+                "gmail_de.eml",
+                token,
+                replace=[("ada@example.org", self.cleo.email)],
+            )
+        )
+        self.assertEqual(message.status, InboundStatus.POSTED)
+        self.assertEqual(Item.objects.get(pk=old.pk).status, Status.TRASHED)
+        self.assertEqual(
+            Item.objects.filter(answer__author=self.cleo, status=Status.ACTIVE).count(),
+            1,
+        )

@@ -453,12 +453,7 @@ def question_answer(request, pk):
     if not ops.can_answer(request.user, item):
         raise PermissionDenied
     occurrence = _chosen_occurrence(request, item)
-    existing = (
-        Answer.objects
-        .filter(occurrence=occurrence, author=request.user)
-        .not_trashed()
-        .first()
-    )
+    existing = ops.active_answer(occurrence, request.user)
     form = AnswerForm(
         request.POST or None,
         initial={"content": existing.content if existing else ""},
@@ -469,10 +464,10 @@ def question_answer(request, pk):
     base = request.POST.get("base") or (
         editing.version(existing.item) if existing else ""
     )
-    # Answering again restores the answer from the trash: the form says
-    # what that shows clients first, a post from before asks (decided
-    # 2026-11-28, specs/access.md)
-    trashed = ops.trashed_answer(item, request.user, occurrence)
+    # Staff's answering again restores the answer from the trash: the form
+    # says what that shows clients first, a post from before asks (decided
+    # 2026-11-28, specs/access.md); clients answer anew
+    trashed = ops.restorable_answer(occurrence, request.user)
     shows = restored_note(trashed) if trashed else ""
     if form.is_valid():
         try:

@@ -127,7 +127,11 @@ class Answer(Detail):
         related_name="answers",
         verbose_name=_("occurrence"),
     )
-    # The item's creator, repeated for the constraint
+    # The item's creator, repeated for finding a person's answers. One
+    # active answer per person and occurrence, checked by
+    # ``operations.answer()`` under the occurrence's lock: the trash lives
+    # on the item, and staff may restore an older answer next to a newer
+    # one (decided 2026-11-29 by the user, verification round 4)
     author = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
@@ -138,11 +142,6 @@ class Answer(Detail):
     objects = AnswerQuerySet.as_manager()
 
     class Meta:
-        constraints = [
-            models.UniqueConstraint(
-                fields=["occurrence", "author"], name="one_answer_per_occurrence"
-            )
-        ]
         verbose_name = _("check-in answer")
         verbose_name_plural = _("check-in answers")
 

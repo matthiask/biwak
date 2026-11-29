@@ -37,7 +37,10 @@ class UserAdminForm(forms.ModelForm):
     """The rules of deactivating (specs/activation.md): not oneself, and an
     active admin stays (``is_active`` and ``is_admin``); people fit into
     their organization's kind: a client organization has only clients, an
-    external one only staff (decided 2026-11-28, specs/organizations.md)"""
+    external one only staff (decided 2026-11-28, specs/organizations.md),
+    checked when the organization or "is client" changes: somebody left in
+    one they don't fit (from before the kinds) can still be changed
+    otherwise, deactivated too (verification round 4, 2026-11-29)"""
 
     class Meta:
         model = User
@@ -49,7 +52,8 @@ class UserAdminForm(forms.ModelForm):
         user = self.instance
         org = data.get("organization", user.organization if user.pk else None)
         is_client = data.get("is_client", user.is_client)
-        message = misfit_message(
+        moved = {"organization", "is_client"} & set(self.changed_data)
+        message = (moved or user.pk is None) and misfit_message(
             org,
             is_client=is_client,
             name=user if user.pk else data.get("full_name") or data.get("email"),
@@ -123,13 +127,15 @@ class UserAdmin(admin.ReadWriteModelAdmin):
         anymore, like moving them on the pages
         (``organizations.operations.access_changed()``); becoming a client
         also unassigns them from what they can't see and takes them out of
-        their teams (``made_client()``), leaving the own staff from the
-        templates' to-dos (``left_own_staff()``)."""
+        their teams (``made_client()``); leaving the own staff, as an
+        external or a client, takes them off the templates' to-dos and
+        people asked (``left_own_staff()``)."""
         from biwak.organizations import activation
         from biwak.organizations.operations import (
             access_changed,
             left_own_staff,
             made_client,
+            made_staff,
             sight,
         )
 
@@ -157,11 +163,15 @@ class UserAdmin(admin.ReadWriteModelAdmin):
             obj.is_client,
         ):
             access_changed([obj.pk], seen=seen)
+        if before.is_client and not obj.is_client:
+            made_staff(obj)
         if obj.is_client and not before.is_client:
             made_client(obj, actor=request.user)
-        elif before.sees_all_access and not obj.sees_all_access:
+        if before.sees_all_access and not obj.sees_all_access:
             # Own staff moved to an external organization (decided
-            # 2026-11-28)
+            # 2026-11-28) or made a client (decided 2026-11-29 by the user,
+            # verification round 4: they stayed among the templates'
+            # people asked)
             left_own_staff(obj, actor=request.user)
 
     @admin.action(description=_("Mail to the selected people works again"))

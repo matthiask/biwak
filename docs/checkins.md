@@ -23,7 +23,8 @@ check-in":
   internal) stay in the list until you take them out, but aren't asked
   and can't be added. The question's page marks them "(inactive)" or
   "(not asked: can't see the check-in)"; back, they're asked again.
-  The activity says who was added and who was taken out.
+  The activity says who was added and who was taken out; only they are
+  notified, not the question's subscribers.
 
 "Pause" stops the asking and "Resume" starts it again; dates missed
 while paused aren't asked afterwards. Questions that were paused (for
@@ -36,10 +37,12 @@ When the question is due, everybody asked gets a mail with a link to
 the answer form. Anybody who can see the question may answer too, asked
 or not ("Answer" on the question's page). Open the link, write your answer (Markdown, with
 mentions and attachments) and "Save the answer". When the mail says
-"Reply to this mail to answer.", replying to it answers too. Answering again changes your answer, and brings it back from the trash;
-when that shows clients what they didn't see (comments made while the
-question was internal), the form says so first and a reply by mail isn't
-posted. A check-in waiting for
+"Reply to this mail to answer.", replying to it answers too. Answering again changes your answer. Staff bring their answer back
+from the trash by answering again; when that shows clients what they
+didn't see (comments made while the question was internal), the form
+says so first and a reply by mail isn't posted. Clients whose answer is
+in the trash answer anew; staff can still restore the old one from the
+trash. A check-in waiting for
 you shows on Home and on the project's page.
 
 There are no reminders: the mail is the only time you are asked. Who
@@ -62,8 +65,10 @@ are the people asked and whoever created the question. Like on any item,
 "Manage…" adds others. Your notification level doesn't matter here:
 subscribed means you hear about the answers. Answering subscribes you to
 your own answer (comments on it reach you), not to everybody's. People
-asked who leave the project and come back are subscribed again; added
-to "People asked" later, they aren't subscribed.
+asked who can't see the question for a while are subscribed again when
+they can (back in the project, the project open to all staff again, the
+question visible to clients again); added to "People asked" later, they
+aren't subscribed.
 
 Each subscriber chooses on the question's page how they hear about
 answers ("Mails about answers"):

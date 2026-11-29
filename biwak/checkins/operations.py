@@ -420,15 +420,37 @@ def subscribe_asked(user, *, seen, project=None):
     brings it back (decided 2026-11-28 by the user, verification round 2),
     and only that: people added to "People asked" later aren't subscribed
     by a change that leaves their sight as it was (decided 2026-11-28 by
-    the user, verification round 3)."""
-    if not user.is_active or is_importing():
+    the user, verification round 3). Inactive people too: their
+    subscriptions are judged as if they were active, also when they get
+    sight back (decided 2026-11-29 by the user, verification round 4)."""
+    if is_importing():
         # The importer brings the source's subscriptions
         return
     before = seen.get(user.pk, set())
     now = questions_seen([user], project=project).get(user.pk, set())
     items = Item.objects.filter(pk__in=now - before).exclude(subscriptions__user=user)
     for item in items.order_by("pk"):
-        subscribe(user, item, explicit=False)
+        subscribe(user, item, explicit=False, even_inactive=True)
+
+
+def asked_sight(*, project, question=None):
+    """``questions_seen()`` of the people asked on the project's questions
+    (or on ``question``), before a change that may give them sight of them
+    again, for ``subscribe_regaining()`` after it (decided 2026-11-29 by
+    the user, verification round 4: any change giving them sight again,
+    e.g. the project made all-access again or the question visible
+    again)"""
+    asked = Question.objects.filter(item__project=project)
+    if question is not None:
+        asked = asked.filter(item=question)
+    people = User.objects.filter(questions_asked__in=asked).distinct()
+    return questions_seen(list(people), project=project)
+
+
+def subscribe_regaining(seen, *, project):
+    """``subscribe_asked()`` for the people of ``asked_sight()``"""
+    for user in User.objects.filter(pk__in=seen).order_by("pk"):
+        subscribe_asked(user, seen=seen, project=project)
 
 
 def _answered_ids(occurrence):
@@ -669,36 +691,70 @@ def _occurrence(item, occurrence):
 @transaction.atomic
 def answer(item, *, user, content, occurrence=None, base=None, show_to_clients=False):
     """The person's answer to the occurrence (default: the latest): creates
-    it, or changes the one they gave (``Answer`` is unique per occurrence
-    and person); answering brings an answer from the trash
-    back, ``RestoringShows`` unless ``show_to_clients`` when that shows
-    clients what they didn't see. ``NotAllowed`` unless they see the question. The author is
-    subscribed to their own answer (``create_item()``), so comments on it
-    reach them; not to the question, whose subscribers stay the deliberate
-    list (decided 2026-11-21, specs/checkins.md)."""
+    it, or changes the active one they gave (the newest, when staff
+    restored an older one next to it). One active answer per person and
+    occurrence (decided 2026-11-29 by the user, verification round 4):
+    staff's answer in the trash comes back by answering
+    (``restorable_answer()``), ``RestoringShows`` unless ``show_to_clients``
+    when that shows clients what they didn't see; clients answer anew, told
+    nothing about the old one (restoring is staff only). ``NotAllowed``
+    unless they see the question. The author is subscribed to their own
+    answer (``create_item()``), so comments on it reach them; not to the
+    question, whose subscribers stay the deliberate list (decided
+    2026-11-21, specs/checkins.md)."""
     if not can_answer(user, item):
         raise NotAllowed(f"{user} can't answer {item}")
     occurrence = _occurrence(item, occurrence)
-    # Serializes answers to one occurrence (the constraint would catch a race)
+    # Serializes answers to one occurrence: one active answer per person
+    # (the trash lives on the item, no constraint can say it)
     Occurrence.objects.select_for_update().get(pk=occurrence.pk)
-    existing = (
-        Answer.objects
-        .select_related("item")
-        .filter(occurrence=occurrence, author=user)
-        .first()
-    )
+    existing = active_answer(occurrence, user)
+    if existing is None and (trashed := restorable_answer(occurrence, user)):
+        if not show_to_clients and visibility.shown_by_restoring(trashed):
+            raise RestoringShows(trashed)
+        items_ops.restore(trashed, actor=user)
+        existing = Answer.objects.select_related("item").get(item=trashed)
     if existing is None:
         answer_item = create_answer(item, user, content, occurrence)
         read_by_acting(user, item, answer_item)
         return answer_item
     answer_item = existing.item
-    if answer_item.status == Status.TRASHED:
-        if not show_to_clients and visibility.shown_by_restoring(answer_item):
-            raise RestoringShows(answer_item)
-        items_ops.restore(answer_item, actor=user)
     update_answer(existing, content, actor=user, base=base)
     read_by_acting(user, item, answer_item)
     return answer_item
+
+
+def active_answer(occurrence, user):
+    """The person's ``Answer`` to the occurrence not in the trash, the
+    newest if staff restored an older one next to it"""
+    return (
+        Answer.objects
+        .select_related("item")
+        .filter(occurrence=occurrence, author=user)
+        .not_trashed()
+        .order_by("-item__created_at", "-pk")
+        .first()
+    )
+
+
+def restorable_answer(occurrence, user):
+    """The person's answer in the trash that answering the occurrence
+    brings back: staff's newest, while they have none active. Clients
+    answer anew (decided 2026-11-29 by the user, verification round 4:
+    restoring is staff only, and a client was told about and shown
+    internal comments)."""
+    if user.is_client or active_answer(occurrence, user) is not None:
+        return None
+    return (
+        Item.objects
+        .filter(
+            answer__occurrence=occurrence,
+            answer__author=user,
+            status=Status.TRASHED,
+        )
+        .order_by("-created_at", "-pk")
+        .first()
+    )
 
 
 @transaction.atomic
@@ -717,13 +773,6 @@ def add_occurrence(item, *, date, asked_at, people=()):
     if was_created:
         occurrence.asked.set(people)
     return occurrence
-
-
-def trashed_answer(item, user, occurrence):
-    """The person's answer to the occurrence when it's in the trash"""
-    return Item.objects.filter(
-        answer__occurrence=occurrence, answer__author=user, status=Status.TRASHED
-    ).first()
 
 
 def create_answer(question_item, user, content, occurrence):

@@ -55,7 +55,8 @@ def _check(actor, users):
 
 @transaction.atomic
 def activate(users, *, actor, mail=False):
-    """Sets ``is_active`` and clears ``left_at``; nothing else changes. With ``mail`` the
+    """Sets ``is_active`` and clears ``left_at``, subscribes them to the
+    open to-dos assigned to them (``subscribe_assigned()``). With ``mail`` the
     invitation mail (naming the projects the person is in) goes out through
     the outbox and the person counts as invited until they sign in, except
     to addresses that bounced; refused (``ActivationError``) for people in
@@ -98,9 +99,35 @@ def activate(users, *, actor, mail=False):
         # Activating gives sight of nothing they didn't have before
         # deactivating: the questions they're asked stay as they were
         # (``checkins.operations.subscribe_asked()``, decided 2026-11-28)
+        subscribe_assigned(user)
         mailed = mail and mail_invitation(user, actor=actor)
         done.append((user, mailed))
     return done
+
+
+def subscribe_assigned(user):
+    """Subscribes the person to the open to-dos assigned to them that they
+    see: "if they are assigned they have to receive updates" (decided
+    2026-11-29 by the user, verification round 4; the import brings
+    Basecamp's subscribers, often not the assignees). Assigned means
+    subscribed, so it overrides an earlier unsubscribing, like
+    assigning."""
+    from biwak.activity.operations import subscribe
+    from biwak.items.models import Item, Kind
+
+    todos = (
+        Item.objects
+        .visible_to(user)
+        .filter(
+            kind=Kind.TODO,
+            todo__assignees=user,
+            todo__completed_at__isnull=True,
+        )
+        .exclude(subscriptions__user=user)
+        .order_by("pk")
+    )
+    for item in todos:
+        subscribe(user, item)
 
 
 def mail_invitation(user, *, actor):

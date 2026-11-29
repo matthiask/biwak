@@ -10,7 +10,6 @@ from django.db import connection
 from django.test import TestCase
 from django.utils import timezone
 
-from biwak.accounts.models import User
 from biwak.items import operations as ops
 from biwak.organizations import operations as org_ops
 from biwak.test_utils import organization, person, project
@@ -22,6 +21,16 @@ def made_client(user, actor):
     user.organization = organization("Example Client Ltd")
     user.save()
     org_ops.made_client(user, actor=actor)
+
+
+def made_staff(user):
+    """What the Django admin does (``UserAdmin.save_model()``)"""
+    from biwak.organizations.models import Organization
+
+    user.is_client = False
+    user.organization = Organization.objects.own()
+    user.save()
+    org_ops.made_staff(user)
 
 
 class FormerStaffTest(TestCase):
@@ -94,19 +103,50 @@ class FormerStaffTest(TestCase):
         upload.save()
         self.assertFalse(ops.can_change(cleo, upload))
 
-    def test_backfill(self):
-        """From the audit log: when ``is_client`` was last ticked"""
+    def test_a_client_made_staff_and_client_again(self):
+        """Keeps what they created as a client: only what they created as
+        staff is staff's (decided 2026-11-28 by the user, verification
+        round 2; round 4: it all was)"""
         made_client(self.gil, self.root)
-        User.objects.update(client_since=None)
-        backfill = importlib.import_module(
-            "biwak.accounts.migrations.0031_client_since"
-        ).backfill
-        with connection.schema_editor() as schema_editor:
-            backfill(None, schema_editor)
+        as_client = ops.create_doc(
+            project=self.website, title="As a client", creator=self.gil, visible=True
+        )
+        made_staff(self.gil)
+        as_staff = ops.create_doc(
+            project=self.website, title="As staff", creator=self.gil, visible=True
+        )
+        made_client(self.gil, self.root)
         self.gil.refresh_from_db()
-        self.assertIsNotNone(self.gil.client_since)
+        self.assertTrue(ops.can_change(self.gil, as_client))
+        self.assertFalse(ops.can_change(self.gil, as_staff))
         self.assertFalse(ops.can_change(self.gil, self.doc))
+
+    def test_backfill(self):
+        """From the audit log: the periods between unticking and ticking
+        ``is_client``"""
+        made_client(self.gil, self.root)
+        made_staff(self.gil)
+        made_client(self.gil, self.root)
+        migration = importlib.import_module(
+            "biwak.accounts.migrations.0032_staff_periods"
+        )
+        periods = migration.audited_periods(connection)
+        # One transaction: the audit log's times are all the same
+        self.assertEqual(
+            [[start is None, end is None] for start, end in periods[self.gil.pk]],
+            [[True, False], [False, False]],
+        )
         # Clients from the start have none
         cleo = person("Cleo", client=True)
-        cleo.refresh_from_db()
-        self.assertIsNone(cleo.client_since)
+        self.assertNotIn(cleo.pk, periods)
+
+    def test_periods(self):
+        periods_of = importlib.import_module(
+            "biwak.accounts.migrations.0032_staff_periods"
+        ).periods_of
+        t1, t2, t3 = (dt.datetime(2026, 11, day, tzinfo=dt.UTC) for day in (1, 2, 3))
+        self.assertEqual(
+            periods_of([(t1, True), (t2, False), (t3, True)]),
+            [[None, t1.isoformat()], [t2.isoformat(), t3.isoformat()]],
+        )
+        self.assertEqual(periods_of([(t1, False)]), [[t1.isoformat(), None]])
