@@ -7,7 +7,7 @@ from django.urls import reverse
 from biwak.items import operations as ops
 from biwak.items.models import Editing, Message, Todo
 from biwak.richtext.test_paste import FIXTURES, GOOGLE_DOCS, MAIL
-from biwak.test_e2e import E2ETestCase, expect
+from biwak.test_e2e import E2ETestCase, expect, nav
 
 
 NOTES = "Packing\n\n- [ ] tent\n- [x] stove\n- [ ] rope"
@@ -197,7 +197,7 @@ class ToolbarTest(E2ETestCase):
         self.field.evaluate(SELECT, text)
 
     def caret_at_end(self):
-        self.box.press("ControlOrMeta+End")
+        self.box.press(nav("ControlOrMeta+End"))
 
     def value(self):
         return self.field.input_value()
@@ -454,7 +454,7 @@ class UnchangedTest(E2ETestCase):
     def test_saving_unchanged(self):
         self.assertEqual(self.field.input_value(), self.OLD)
         self.box.click()
-        self.box.press("ControlOrMeta+End")
+        self.box.press(nav("ControlOrMeta+End"))
         self.box.press_sequentially("x")
         self.box.press("Backspace")
         self.assertEqual(self.field.input_value(), self.OLD)
@@ -464,7 +464,7 @@ class UnchangedTest(E2ETestCase):
 
     def test_an_edit_keeps_the_other_blocks(self):
         self.box.click()
-        self.box.press("ControlOrMeta+End")
+        self.box.press(nav("ControlOrMeta+End"))
         self.box.press_sequentially("ing")
         self.box.press("ControlOrMeta+Enter")
         self.page.wait_for_url(f"**{self.message.get_absolute_url()}")
@@ -554,7 +554,7 @@ class PasteTest(E2ETestCase):
 
     def test_blocks_go_in_as_blocks(self):
         self.put("Intro")
-        self.box.press("ControlOrMeta+End")
+        self.box.press(nav("ControlOrMeta+End"))
         self.copy("<ul><li>one</li><li><b>two</b></li></ul>", "one two")
         self.paste()
         expect(self.field).to_have_value("Intro\n\n- one\n- **two**")
@@ -606,7 +606,7 @@ class PasteTest(E2ETestCase):
         self.put(f"Hi [@Bob](person:{self.bob.pk}) **there**")
         self.box.press("ControlOrMeta+a")
         self.box.press("ControlOrMeta+c")
-        self.box.press("ControlOrMeta+End")
+        self.box.press(nav("ControlOrMeta+End"))
         self.box.press("Enter")
         self.box.press("ControlOrMeta+v")
         line = f"Hi [@Bob](person:{self.bob.pk}) **there**"
@@ -731,7 +731,7 @@ class TableTest(E2ETestCase):
         for button in self.bar.locator("button").all():
             expect(button).not_to_be_focused()
         # Out of the table: no bar
-        self.box.press("ControlOrMeta+Home")
+        self.box.press(nav("ControlOrMeta+Home"))
         self.set_markdown(self.field, "Text only")
         expect(self.bar).to_be_hidden()
 
@@ -776,7 +776,7 @@ class PasteMarkdownTest(E2ETestCase):
     def test_a_table_and_links(self):
         self.paste("| a | b |\n| :--- | --- |\n| 1 | 2 |")
         expect(self.box.locator("table")).to_have_count(1)
-        self.box.press("ControlOrMeta+End")
+        self.box.press(nav("ControlOrMeta+End"))
         self.paste("See [the plan](https://example.org/plan).")
         expect(self.box.locator("a")).to_have_text("the plan")
 

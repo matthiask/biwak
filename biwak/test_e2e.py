@@ -19,6 +19,7 @@ helpers); the tests are in ``test_e2e_<area>.py`` by area.
 import asyncio
 import os
 import socket
+import sys
 import threading
 import time
 
@@ -43,6 +44,23 @@ try:
     import uvicorn
 except ImportError:  # pragma: no cover
     uvicorn = None
+
+
+# Home and End don't move the caret in a Mac's browser (they scroll); the
+# Mac's keys are Meta with the arrows. ``nav("ControlOrMeta+End")`` gives
+# the keys for the machine the tests run on (Linux in CI, a Mac locally).
+MAC_KEYS = {
+    "ControlOrMeta+Home": "Meta+ArrowUp",
+    "ControlOrMeta+End": "Meta+ArrowDown",
+    "Home": "Meta+ArrowLeft",
+    "End": "Meta+ArrowRight",
+    "Shift+End": "Shift+Meta+ArrowRight",
+}
+
+
+def nav(keys):
+    """``keys`` moving the caret as the platform's browser understands them"""
+    return MAC_KEYS.get(keys, keys) if sys.platform == "darwin" else keys
 
 
 @tag("e2e")

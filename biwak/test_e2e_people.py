@@ -5,7 +5,7 @@ import re
 from django.urls import reverse
 
 from biwak.items.models import Comment, Item
-from biwak.test_e2e import E2ETestCase, expect
+from biwak.test_e2e import E2ETestCase, expect, nav
 from biwak.test_utils import person
 
 
@@ -256,7 +256,7 @@ class TeamsTest(E2ETestCase):
         textarea = page.locator("form:has([name=form][value=comment]) textarea")
         # Dan is mentioned already: not twice
         self.set_markdown(textarea, f"[@Dan](person:{self.dan.pk}) and")
-        self.editor(textarea).press("ControlOrMeta+End")
+        self.editor(textarea).press(nav("ControlOrMeta+End"))
         self.editor(textarea).press_sequentially(" @desi")
         listbox = page.locator(".wb-mentions:not([hidden])")
         listbox.wait_for()

@@ -11,7 +11,7 @@ from biwak.accounts.models import APIToken, User
 from biwak.activity.models import Notification
 from biwak.items import operations as ops
 from biwak.items.models import Doc, Item
-from biwak.test_e2e import ASGIServerThread, E2ETestCase, expect, uvicorn
+from biwak.test_e2e import ASGIServerThread, E2ETestCase, expect, nav, uvicorn
 from biwak.test_utils import bare_doc
 
 
@@ -82,7 +82,7 @@ class CollabTest(E2ETestCase):
         content = self.content(page)
         content.click()
         if end:
-            page.keyboard.press("ControlOrMeta+End")
+            page.keyboard.press(nav("ControlOrMeta+End"))
             page.keyboard.press("Enter")
         page.keyboard.type(text)
 
@@ -123,7 +123,7 @@ class CollabTest(E2ETestCase):
         self.content(page).locator("p", has_text="Agenda").click()
         button.click()
         expect(self.content(page).locator("h1")).to_have_text("Agenda")
-        self.content(page).press("End")
+        self.content(page).press(nav("End"))
         self.content(page).press("Enter")
         page.keyboard.type("Points")
         button.click()
@@ -140,8 +140,8 @@ class CollabTest(E2ETestCase):
         self.content(page).click()
 
         def select_agenda():
-            page.keyboard.press("ControlOrMeta+Home")
-            page.keyboard.press("Shift+End")
+            page.keyboard.press(nav("ControlOrMeta+Home"))
+            page.keyboard.press(nav("Shift+End"))
 
         select_agenda()
         bar.locator('[data-toolbar-action="bold"]').click()
@@ -165,7 +165,7 @@ class CollabTest(E2ETestCase):
     def test_tables_in_a_live_doc(self):
         page = self.editor(self.ada)
         self.content(page).click()
-        page.keyboard.press("ControlOrMeta+End")
+        page.keyboard.press(nav("ControlOrMeta+End"))
         page.keyboard.press("Enter")
         page.locator('[data-collab] [data-toolbar-action="table"]').click()
         page.keyboard.type("Day")
@@ -251,7 +251,7 @@ class CollabTest(E2ETestCase):
         ]
         for page in pages:
             self.content(page).click()
-            page.keyboard.press("ControlOrMeta+End")
+            page.keyboard.press(nav("ControlOrMeta+End"))
             page.keyboard.press("Enter")
         # Interleaved, a word each
         for words in zip(*[
@@ -361,8 +361,8 @@ class CollabTest(E2ETestCase):
         self.type(bob, "Bob's line")
         self.wait_for_text(ada, "Agenda\n\nBob's line")
         self.content(ada).click()
-        ada.keyboard.press("ControlOrMeta+Home")
-        ada.keyboard.press("End")
+        ada.keyboard.press(nav("ControlOrMeta+Home"))
+        ada.keyboard.press(nav("End"))
         ada.keyboard.type(" by Ada")
         self.wait_for_text(bob, "Agenda by Ada\n\nBob's line")
         ada.keyboard.press("ControlOrMeta+z")
@@ -371,7 +371,7 @@ class CollabTest(E2ETestCase):
         self.wait_for_text(bob, "Agenda by Ada\n\nBob's line")
         # Composing on Ada's side while Bob types
         self.content(ada).click()
-        ada.keyboard.press("ControlOrMeta+Home")
+        ada.keyboard.press(nav("ControlOrMeta+Home"))
         compose(ada, ["に", "にほ"], "日本")
         bob.keyboard.type("!")
         final = self.converged(ada, bob)
