@@ -238,6 +238,9 @@ class Report:
         # Basecamp's next to-dos of ones completed in both, mapped to
         # Biwak's next ones (dry: to map), "list "…": title"
         self.matched = []
+        # Folders Biwak moved into one Basecamp moved into them: moved out
+        # again first (``Importer._unnest()``), "project: "…" out of "…""
+        self.unnested = []
         # Files "downloaded", "cached" (from the cache), "not redirected"
         # (not cacheable): the client's counts
         self.files = Counter()
@@ -285,6 +288,10 @@ class Report:
                 self.too_large,
             ),
             ("Several tools of a kind, merged:", self.several),
+            (
+                "Folders nested the other way in Basecamp, moved out again:",
+                self.unnested,
+            ),
             (
                 (
                     "Switched off in Basecamp, not imported (--include-disabled"
@@ -484,6 +491,9 @@ class Importer(Resolver):
         # The records of the lists, card tables and top-level folders read
         # in this run, by (Basecamp type, ID): for their twins
         self._container_recs = {}
+        # Folder item ID: the ID of its parent folder (None: the top) where
+        # this run read it in Basecamp (``_unnest()``)
+        self._read_in = {}
         # (Basecamp type, ID) of the group or column being imported, for its
         # twin in the internal list
         self._group_key = None
@@ -2984,6 +2994,8 @@ class Importer(Resolver):
         if (bc_type, rec["id"]) not in self._created and item.parent_id != (
             parent.pk if parent else None
         ):
+            if parent is not None and item.kind == Kind.FOLDER:
+                self._unnest(item, parent)
             was_in = self._trashed_at(item.parent_id)
             changing = self._now() if now else self._changing(rec, item, [Action.MOVED])
             with changing:
@@ -2991,6 +3003,37 @@ class Importer(Resolver):
             item.refresh_from_db()
             self._out_of_trash(item, was_in, rec)
             self._in_trash(item)
+
+    def _unnest(self, folder, parent):
+        """Basecamp moved ``folder`` into ``parent``, which Biwak moved into
+        ``folder`` (or into a folder in it): Basecamp wins, Biwak's move is
+        undone first (decided 2026-11-29 by the user, verification round 7:
+        "A folder can't be moved into itself." aborted every later run).
+        The folder in ``folder`` holding ``parent`` goes where this run read
+        it in Basecamp, else where ``folder`` is, now, as the import's
+        change; reported."""
+        inside = Item.objects.descendants(folder)
+        if not inside.filter(pk=parent.pk).exists():
+            return
+        child = parent
+        while child.parent_id != folder.pk:
+            child = Item.objects.get(pk=child.parent_id)
+        where = self._read_in.get(child.pk, folder.parent_id)
+        if where is not None:
+            where = (
+                Item.objects
+                .filter(pk=where, project_id=folder.project_id)
+                .exclude(pk=folder.pk)
+                .exclude(pk__in=inside.values("pk"))
+                .first()
+            )
+            if where is None and folder.parent_id is not None:
+                where = Item.objects.get(pk=folder.parent_id)
+        with self._now():
+            ops.move_item(child, parent=where, actor=None)
+        self.report.unnested.append(
+            f'{folder.project.name}: "{child.title}" out of "{folder.title}"'
+        )
 
     def _internal_where_it_is(self, item, rec):
         """Moved in Basecamp into an internal list or folder while its
@@ -3510,6 +3553,8 @@ class Importer(Resolver):
                 self._rename_twin("Vault", rec)
 
         item = self._upsert("Vault", rec, create=create, update=update, follow=True)
+        if item is not None:
+            self._read_in[item.pk] = parent.pk if parent is not None else None
         basecamp = visible
         if not nested:
             visible = self._container_visible("Vault", rec, item, visible)

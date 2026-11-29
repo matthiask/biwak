@@ -99,7 +99,9 @@ sie kennst.
   eine Organisation von Kund:innen, ihre Externen bekommen keine),
   ohne Firma die Organisation der Domain ihrer Adresse. Erneut importiert übernimmt ein Projekt, was sich
   in Basecamp seither geändert hat, auch Verschobenes (eine Gruppe mit
-  ihren To-dos in eine andere Liste); was du in Biwak an etwas geändert
+  ihren To-dos in eine andere Liste; zwei Ordner, die du umgekehrt
+  ineinander verschoben hast als Basecamp, kommen so, wie sie in
+  Basecamp sind); was du in Biwak an etwas geändert
   hast, das in Basecamp gleich geblieben ist, bleibt, ebenso Name,
   Beschreibung und Zugang eines Projekts, wo Basecamp genau das nicht
   geändert hat, und ob Kund:innen eine Liste, einen Ordner oder ein

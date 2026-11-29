@@ -2626,6 +2626,32 @@ class MovesTest(ImportCase):
         self.assertFalse(upload.is_client_visible)
         self.assertMoved(upload)
 
+    def test_folders_nested_the_other_way_in_biwak(self):
+        """Biwak moved "Mixed" into "Public", Basecamp "Public" into "Mixed":
+        Basecamp wins, Biwak's move undone first, now (decided 2026-11-29 by
+        the user, verification round 7: "A folder can't be moved into
+        itself." aborted every later run)"""
+        public, mixed = self.item("Public"), self.item("Mixed")
+        ops.move_item(mixed, parent=public, actor=self.ada)
+        self.move("/vaults/400/vaults.json", "/vaults/430/vaults.json")
+        before = timezone.now()
+        report = self.run_import()
+        public.refresh_from_db()
+        mixed.refresh_from_db()
+        self.assertEqual((mixed.parent, public.parent), (None, mixed))
+        self.assertEqual(report.unnested, ['Camp kitchen: "Mixed" out of "Public"'])
+        self.assertIn(
+            "Folders nested the other way in Basecamp, moved out again:\n"
+            '  Camp kitchen: "Mixed" out of "Public"',
+            report.as_text(),
+        )
+        undone = Event.objects.filter(item=mixed, action=Action.MOVED).latest("pk")
+        self.assertEqual((undone.actor, undone.data["imported"]), (None, "basecamp"))
+        self.assertGreaterEqual(undone.created_at, before)
+        self.assertMoved(public)
+        self.assertEqual(visibility.check(), [])
+        self.assertEqual(self.run_import().unnested, [])
+
     def test_not_for_unchanged_ones_nor_in_a_dry_run(self):
         food = self.item("Buy giraffe food")
         self.move("/todolists/301/todos.json", "/todolists/302/todos.json")
