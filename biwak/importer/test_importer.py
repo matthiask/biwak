@@ -5526,10 +5526,9 @@ class ScheduleMovedOnTest(ImportCase):
             [(None, ""), (None, "FREQ=WEEKLY;BYDAY=MO")],
         )
 
-    def test_completed_in_both(self):
-        """Completed in Biwak, which made its next to-do, and in Basecamp,
-        which made its own: Basecamp's is mapped to Biwak's, one series
-        (decided 2026-11-29 by the user, verification round 6: two)"""
+    def completed_in_both(self, when="2026-12-20T08:00:00.000Z", **changes):
+        """Completed in Biwak, which made its next to-do, and in Basecamp
+        (at ``when``), which made its own, 3099 (``changes``); Biwak's"""
         todos = self.client_.data["/todolists/301/todos.json"]
         todos[0]["repetition_schedule"] = repetition("every_week", [1])
         todos[0]["due_on"] = "2026-12-21"
@@ -5538,7 +5537,6 @@ class ScheduleMovedOnTest(ImportCase):
         ops.complete(item, actor=self.ada)
         (biwaks,) = Todo.objects.filter(previous=item)
         first = todos.pop(0)
-        when = "2026-12-20T08:00:00.000Z"
         todos.insert(
             0,
             first
@@ -5548,7 +5546,8 @@ class ScheduleMovedOnTest(ImportCase):
                 "updated_at": when,
                 "due_on": "2026-12-28",
                 "comments_count": 0,
-            },
+            }
+            | changes,
         )
         first = first | {
             "updated_at": when,
@@ -5557,6 +5556,13 @@ class ScheduleMovedOnTest(ImportCase):
         }
         del first["repetition_schedule"]
         self.client_.data["/todolists/301/todos.json?completed=true"].append(first)
+        return biwaks
+
+    def test_completed_in_both(self):
+        """Completed in Biwak, which made its next to-do, and in Basecamp,
+        which made its own: Basecamp's is mapped to Biwak's, one series
+        (decided 2026-11-29 by the user, verification round 6: two)"""
+        biwaks = self.completed_in_both()
         # The report names the match, the dry run too, counted as an update
         # (decided 2026-11-29 by the user: easier to check)
         for dry_run, heading in [
@@ -5583,6 +5589,64 @@ class ScheduleMovedOnTest(ImportCase):
                 basecamp_type="Todo", basecamp_id=3099
             ).object_id,
             biwaks.pk,
+        )
+
+    def test_completed_in_both_biwaks_subscribers_stay(self):
+        """The matched to-do is Biwak's: Basecamp's subscribers are only
+        added, who unsubscribed in Biwak isn't subscribed again (found
+        2026-11-29 in verification round 7: taken for new, its
+        subscriptions were replaced)"""
+        from biwak.activity import operations as activity_ops
+
+        biwaks = self.completed_in_both()
+        self.client_.data["/recordings/3099/subscription.json"] = {
+            "subscribed": True,
+            "count": 1,
+            "subscribers": [support.ADA],
+        }
+        dan = person("Dan")
+        project_ops.add_member(self.project, dan, actor=self.ada)
+        activity_ops.subscribe(dan, biwaks.item, added_by=dan)
+        activity_ops.unsubscribe(self.ada, biwaks.item)
+        self.assertEqual(
+            self.run_import().matched, ['list "Kitchen plan": Buy giraffe food']
+        )
+        subscribed = self.names(User.objects.filter(subscriptions__item=biwaks.item))
+        self.assertIn("Dan Example", subscribed)
+        self.assertNotIn("Ada Example", subscribed)
+
+    def test_completed_in_both_changed_now(self):
+        """Its values were set at its creation in Biwak, after Basecamp's
+        time: Basecamp's change happens now, noted as the import's, and it
+        keeps its creation time (found 2026-11-29 in verification round 7:
+        dated before it existed, its ``created_at`` moved back)"""
+        biwaks = self.completed_in_both(
+            "2026-11-20T08:00:00.000Z", due_on="2026-12-14", assignees=[support.ADA]
+        )
+        created_at = biwaks.item.created_at
+        before = timezone.now()
+        self.run_import()
+        item = Item.objects.get(pk=biwaks.pk)
+        self.assertEqual(
+            (item.todo.due_on, item.created_at), (dt.date(2026, 12, 14), created_at)
+        )
+        changes = Event.objects.filter(item=item, data__imported="basecamp")
+        self.assertEqual(
+            set(changes.values_list("action", flat=True)),
+            {Action.EDITED, Action.ASSIGNED, Action.UNASSIGNED},
+        )
+        for event in changes:
+            self.assertIsNone(event.actor)
+            self.assertGreaterEqual(event.created_at, before)
+        # Changed again in Basecamp: still its own creation time
+        self.client_.data["/todolists/301/todos.json"][0] |= {
+            "updated_at": "2026-12-01T08:00:00.000Z",
+            "title": "Buy more giraffe food",
+        }
+        self.run_import()
+        item.refresh_from_db()
+        self.assertEqual(
+            (item.title, item.created_at), ("Buy more giraffe food", created_at)
         )
 
 

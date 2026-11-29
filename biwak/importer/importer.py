@@ -453,6 +453,9 @@ class Importer(Resolver):
         self._created_items = set()  # their Biwak items' IDs
         # A dry run's matches of ``_match_next()``: (type, ID) to the item
         self._dry_matches = {}
+        # The IDs of Biwak's next to-dos matched to Basecamp's (in this run
+        # or before, ``done["matched"]``): Biwak's own items
+        self._matched_items = set()
         # (Basecamp type, ID) of those deleted in Biwak: nothing in them is
         # imported either
         self._gone = set()
@@ -800,8 +803,11 @@ class Importer(Resolver):
         if subscriptions and item is not None:
             mapped = self._mappings.get((bc_type, rec["id"]))
             # Never read completely: new, or a run stopped before its
-            # subscribers (rows from before the state was stored too)
-            new = mapped is None or mapped.basecamp_updated_at is None
+            # subscribers (rows from before the state was stored too); not
+            # Biwak's next to-do matched to it (``_match_next()``)
+            new = mapped is None or (
+                mapped.basecamp_updated_at is None and not mapped.done.get("matched")
+            )
             self._subscriptions(rec, item, new=new)
         done = item is not None and complete
         if done and settle:
@@ -2248,7 +2254,11 @@ class Importer(Resolver):
             self._stamp(item, rec)
 
     def _stamp(self, item, rec):
-        """The original times; the operations wrote now"""
+        """The original times; the operations wrote now. Not on Biwak's
+        next to-do matched to Basecamp's, which keeps its own (found
+        2026-11-29 in verification round 7: its creation was moved back)"""
+        if item.pk in self._matched_items:
+            return
         Item.objects.filter(pk=item.pk).update(
             created_at=parse_time(rec["created_at"]),
             updated_at=parse_time(rec.get("updated_at") or rec["created_at"]),
@@ -2901,6 +2911,10 @@ class Importer(Resolver):
         no query). Named in the report; a dry run, which maps nothing,
         counts it as the update it would be (``_dry_matches``, decided
         2026-11-29 by the user: easier to check)."""
+        known = self._mappings.get((bc_type, rec["id"]))
+        if known is not None and known.done.get("matched"):
+            # Matched before
+            self._matched_items.add(known.object_id)
         if not repeat or todolist is None or todolist.pk in self._created_items:
             return
         mapped, _found = self._mapping(bc_type, rec["id"])
@@ -2935,7 +2949,14 @@ class Importer(Resolver):
             if self.dry:
                 self._dry_matches[bc_type, rec["id"]] = candidates[0]
             else:
-                self._remember(bc_type, rec["id"], candidates[0])
+                # Noted: Biwak's item, never taken for new (found
+                # 2026-11-29 in verification round 7: its subscriptions were
+                # replaced, ``_follow()``), its creation a change of every
+                # field (``_undoes_biwak()``)
+                self._remember(
+                    bc_type, rec["id"], candidates[0], done={"matched": True}
+                )
+                self._matched_items.add(candidates[0].pk)
             self.report.matched.append(f'list "{todolist.title}": {rec["title"]}')
 
     def _twin_of_visible(self, bc_type, item, twin, rec, container, *, group=None):
@@ -3262,6 +3283,11 @@ class Importer(Resolver):
         (``_changing()``)"""
         events = Event.objects.all()
         if actions is not None:
+            if isinstance(target, Item) and target.pk in self._matched_items:
+                # Biwak's next to-do matched to Basecamp's: its creation set
+                # every field (found 2026-11-29 in verification round 7:
+                # Basecamp's change was dated before it existed)
+                actions = [*actions, Action.CREATED]
             events = events.filter(action__in=actions)
         if isinstance(target, Item):
             events = events.filter(item=target)
