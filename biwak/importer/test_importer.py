@@ -2840,6 +2840,99 @@ class MovesTest(ImportCase):
         self.assertEqual(dry.internal, report.internal)
         self.assertEqual(visibility.check(), [])
 
+    def test_into_a_deleted_twin_made_again(self):
+        """What goes into an "(internal)" twin staff deleted goes into one
+        made again (decided 2026-11-29 by the user, found among
+        verification round 8's risks: nothing moved, the report said it
+        went into the twin)"""
+        self.box_moved_out()
+        self.item("Mixed (internal)").delete()
+        self.move(
+            "/vaults/410/documents.json",
+            "/vaults/431/documents.json",
+            visible_to_clients=False,
+        )
+        self.client_.data["/vaults/431/documents.json"].append(
+            support.recording(
+                4311,
+                "Document",
+                "Boxed doc",
+                support.ADA,
+                self.LATER,
+                parent={"id": 431, "type": "Vault", "title": "Box"},
+                content="<div>In the box</div>",
+                comments_count=0,
+            )
+        )
+        dry = self.run_import(dry_run=True)
+        report = self.run_import()
+        twin = self.item("Mixed (internal)")
+        self.assertEqual((twin.parent, twin.is_client_visible), (None, False))
+        self.assertEqual(
+            (self.item("Public doc").parent, self.item("Boxed doc").parent),
+            (twin, twin),
+        )
+        self.assertFalse(self.item("Public doc").is_client_visible)
+        self.assertEqual(
+            report.internal,
+            [
+                "doc 4101 ('Public doc') into folder \"Mixed (internal)\"",
+                "doc 4311 ('Boxed doc') into folder \"Mixed (internal)\"",
+            ],
+        )
+        self.assertEqual(dry.internal, report.internal)
+        for counted in (dry, report):
+            self.assertEqual(counted.counts["internal folders"]["created"], 1)
+        self.assertEqual(visibility.check(), [])
+        # The next run finds it
+        report = self.run_import()
+        self.assertEqual(self.item("Mixed (internal)"), twin)
+        self.assertEqual(report.internal, [])
+
+    def test_a_todo_into_a_deleted_twin_made_again(self):
+        """A list's twin and its groups the same"""
+        self.client_.data["/todolists/3014/todos.json"][0] |= {
+            "visible_to_clients": False,
+            "updated_at": self.LATER,
+        }
+        self.run_import()
+        twin = self.item("Kitchen plan (internal)")
+        self.assertEqual(self.item("Peel potatoes").todo.group.title, "Week 1")
+        twin.delete()
+        self.client_.data["/todolists/3014/todos.json"].append(
+            support.recording(
+                3016,
+                "Todo",
+                "Boil potatoes",
+                support.ADA,
+                self.LATER,
+                parent={"id": 3014, "type": "Todolist", "title": "Week 1"},
+                content="Boil potatoes",
+                description="",
+                description_attachments=[],
+                completed=False,
+                starts_on=None,
+                due_on=None,
+                assignees=[],
+                completion_subscribers=[],
+                steps=[],
+            )
+        )
+        dry = self.run_import(dry_run=True)
+        report = self.run_import()
+        boil = self.item("Boil potatoes")
+        self.assertEqual(
+            (boil.parent.title, boil.todo.group.title),
+            ("Kitchen plan (internal)", "Week 1"),
+        )
+        self.assertFalse(boil.is_client_visible)
+        self.assertEqual(
+            report.internal,
+            ["to-do 3016 ('Boil potatoes') into list \"Kitchen plan (internal)\""],
+        )
+        self.assertEqual(dry.internal, report.internal)
+        self.assertEqual(visibility.check(), [])
+
     def test_visible_into_an_internal_folder_staying_where_it_is(self):
         """What is visible in Basecamp goes into the folder all the same"""
         box = self.box_moved_out()
