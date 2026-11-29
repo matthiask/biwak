@@ -763,4 +763,49 @@ events without actor merge in the timeline and the feed; password
 hashes would be audited (`createsuperuser`); writes in the ASGI process
 outside `save_live()` are unnamed.
 
-**Questions** (put to the user, 2026-11-29): below, with the answers.
+**Decided** (the user, 2026-11-29; to build, each into its part's
+spec):
+
+- **Visibility:** a client answering an occurrence whose answer of theirs
+  is in the trash answers anew, told nothing about the old one; one
+  active answer per person and occurrence (the trashed one stays
+  restorable; restoring it next to a newer one is a staff decision).
+  Clients move their message to another project only when the move asks
+  nothing (it stays visible, no new clients see it), the recommendation
+  taken. Filing a forwarded mail into a visible list stays marked only.
+  Moving into an internal list doesn't ask anywhere, like the switch:
+  the pages stop asking (it may say what it hid). `assigned_by` of
+  somebody the reader may not know is "Someone".
+- **Import:** an item is compared only with the listing of the Basecamp
+  project it came from (stored on the mapping). A trashed group trashes
+  only the to-dos no listing of the run had elsewhere. Internal children
+  of a container made visible move into the twin also unchanged; an
+  internal answer keeps its question internal and is reported. Listings
+  that decide trashing are always asked fresh. The import's doc changes
+  apply whoever the author is. Its trashing is dated now after any later
+  Biwak change. Clients and externals imported inactive who answered are
+  added to "People asked" (asked once activated).
+- **Notifications:** a held push's 12 hours count from its first try.
+  Reading clears "marked unread" (a merged edit is mailed again). What
+  waited for digest people goes with the next 07:00. Retries to somebody
+  who can't see the item any more are given up. What waits isn't mailed
+  after unsubscribing.
+- **To-dos:** changes by nobody don't count as project activity. Copies
+  keep the original `assigned_by`. Restoring into a list archived
+  meanwhile is allowed. Remembered filters that stopped being valid are
+  dropped. The project cards count my open to-dos like "My to-dos"; a
+  "repeats until" before the due date is refused.
+- **People and check-ins:** subscriptions of inactive people are judged
+  as if active also when they get sight back. Staff made a client in the
+  Django admin leave templates' "People asked". Activating subscribes
+  people to the to-dos assigned to them ("if they are assigned they have
+  to receive updates"). Clients in the own organization see staff's
+  addresses ("they know those addresses anyway"). Any change giving
+  people asked sight of the question again subscribes them. A change of
+  "People asked" is told only to the people added and removed. A paused
+  question's occurrences aren't due ("paused is paused").
+- **Docs, history, CLI:** "Save as a version" on an empty draft says
+  "Nothing to save yet." Several typists are logged by their IDs.
+  Typing is dated when saved. Mentions in the history are shown like on
+  the pages. `MINIMUM` becomes 0.83.0. Externals change only their own
+  notification choices (`organizations.md` corrected).
