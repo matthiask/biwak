@@ -159,7 +159,7 @@ Benachrichtigung und eine Mail für alle („Ada hat 5 Dateien in
 Protokolle hochgeladen“), nicht eine pro Datei; weitere Dateien, die
 innerhalb von zehn Minuten in denselben Ordner hochgeladen werden,
 kommen dazu, und die Mail wartet, bis alle Dateien oben sind, höchstens
-eine Stunde.
+eine Stunde; eine tägliche Zusammenfassung auch.
 
 Die Seite einer Datei zeigt eine Vorschau für Bilder (bis 50 Megapixel)
 und PDFs, ihre

@@ -247,10 +247,7 @@ class QuietHoursTest(QuietBase):
             Notification.objects.filter(user=self.bob).delete()
 
 
-class HeldBatchTest(QuietBase):
-    """A batch of files still going up when the working time starts waits
-    its usual time (decided 2026-11-29 by the user, verification)"""
-
+class Uploading:
     def upload(self, when, name, *, more):
         with time_machine.travel(at(when), tick=False):
             self.act(
@@ -263,6 +260,11 @@ class HeldBatchTest(QuietBase):
                     more=more,
                 )
             )
+
+
+class HeldBatchTest(Uploading, QuietBase):
+    """A batch of files still going up when the working time starts waits
+    its usual time (decided 2026-11-29 by the user, verification)"""
 
     def test_one_mail_with_the_whole_batch(self):
         self.folder = ops.create_folder(
@@ -279,6 +281,53 @@ class HeldBatchTest(QuietBase):
         (message,) = self.to_bob()
         self.assertIn("a.txt", message.body)
         self.assertIn("b.txt", message.body)
+
+
+class DigestBatchTest(Uploading, QuietBase):
+    """A digest waits for a batch of files still going up, and takes it
+    whole (decided 2026-11-29 by the user, verification round 6: it took
+    the part held or from before midnight, the rest came the next day)"""
+
+    def setUp(self):
+        super().setUp()
+        self.bob.mail_delivery = MailDelivery.DIGEST
+        self.bob.working_from = dt.time(9, 30)
+        self.bob.save()
+        self.folder = ops.create_folder(
+            project=self.project, title="Minutes", creator=self.ada, visible=True
+        )
+
+    def uploaded(self, message):
+        return [
+            line.strip() for line in message.body.splitlines() if "uploaded" in line
+        ]
+
+    def test_at_the_start_of_the_working_time(self):
+        self.upload(f"{MONDAY} 09:28", "a.txt", more=True)
+        self.send(f"{MONDAY} 09:29")
+        self.send(f"{MONDAY} 09:30")
+        self.upload(f"{MONDAY} 09:31", "b.txt", more=True)
+        self.send(f"{MONDAY} 09:32")
+        self.assertEqual(self.to_bob(), [])
+        self.upload(f"{MONDAY} 09:35", "c.txt", more=False)
+        self.send(f"{MONDAY} 09:36")
+        (message,) = self.to_bob()
+        self.assertEqual(
+            self.uploaded(message), ["Ada Example uploaded 3 files to Minutes."]
+        )
+
+    def test_across_midnight_without_quiet_hours(self):
+        self.bob.quiet_hours = False
+        self.bob.save()
+        self.upload("2026-11-19 23:58", "a.txt", more=True)
+        self.upload("2026-11-20 00:01", "b.txt", more=False)
+        self.send("2026-11-20 07:00")
+        (message,) = self.to_bob()
+        self.assertEqual(
+            self.uploaded(message), ["Ada Example uploaded 2 files to Minutes."]
+        )
+        self.send("2026-11-21 07:00")
+        self.assertEqual(self.to_bob(), [])
 
 
 class QuietDigestTest(QuietBase):
