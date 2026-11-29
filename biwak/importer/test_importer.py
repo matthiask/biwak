@@ -2586,6 +2586,34 @@ class CachedCommentsTest(ImportCase):
         self.assertEqual(len(self.fresh), 1)
 
 
+class FreshListingsTest(ImportCase):
+    def test_listings_which_decide_trashing(self):
+        """Never from the hour's answer cache (decided 2026-11-29 by the
+        user, verification round 4: another person's run, or one with
+        ``--no-cache``, meanwhile trashed and restored again)"""
+        self.run_import()
+        self.client_.data["/questionnaires/500/questions.json"].pop(0)
+        self.client_.data["/todolists/301/groups.json"].pop(0)
+        self.client_.fresh.clear()
+        self.run_import()
+        trashed = {
+            f"/projects/recordings.json?bucket={support.PROJECT}&status=trashed"
+            f"&type={bc_type.replace(':', '%3A')}"
+            for bc_type in importer_module.TRASHED
+        }
+        self.assertLessEqual(
+            trashed
+            | {
+                "/questionnaires/500/questions.json",
+                "/questionnaires/500/questions.json?status=archived",
+                f"/buckets/{support.PROJECT}/inboxes/900/forwards.json",
+                "/todolists/301/groups.json",
+                "/todolists/301/groups.json?status=archived",
+            },
+            set(self.client_.fresh),
+        )
+
+
 class UnchangedTest(ImportCase):
     """A later run skips recordings whose ``updated_at`` and comment count
     are as stored: no update, no requests for comments and subscribers"""

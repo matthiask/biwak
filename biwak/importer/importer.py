@@ -1428,6 +1428,7 @@ class Importer(Resolver):
                         type=bc_type,
                         bucket=bucket_id,
                         status="trashed",
+                        fresh=True,
                     )
                 )
             except api.NotFound:
@@ -1519,7 +1520,8 @@ class Importer(Resolver):
         for path in self._archived_listings[bc_type]:
             try:
                 found |= {
-                    rec["id"] for rec in self.client.paginate(path, status="archived")
+                    rec["id"]
+                    for rec in self.client.paginate(path, status="archived", fresh=True)
                 }
             except api.NotFound:
                 pass
@@ -2213,7 +2215,9 @@ class Importer(Resolver):
         self._container_project = item.project if item is not None else project
         self._todos(rec["id"], item, None, visible, project)
         try:
-            groups = list(self.client.paginate(f"/todolists/{rec['id']}/groups.json"))
+            groups = list(
+                self.client.paginate(f"/todolists/{rec['id']}/groups.json", fresh=True)
+            )
         except api.NotFound:
             groups = []
         else:
@@ -2253,7 +2257,7 @@ class Importer(Resolver):
             listed |= {
                 rec["id"]
                 for rec in self.client.paginate(
-                    f"/todolists/{list_id}/groups.json", status="archived"
+                    f"/todolists/{list_id}/groups.json", status="archived", fresh=True
                 )
             }
         except api.NotFound:
@@ -2760,7 +2764,8 @@ class Importer(Resolver):
         try:
             forwards = list(
                 self.client.paginate(
-                    f"/buckets/{bucket_id}/inboxes/{inbox_id}/forwards.json"
+                    f"/buckets/{bucket_id}/inboxes/{inbox_id}/forwards.json",
+                    fresh=True,
                 )
             )
         except api.NotFound:
@@ -3040,7 +3045,7 @@ class Importer(Resolver):
 
     def _questionnaire(self, questionnaire_id, project):
         path = f"/questionnaires/{questionnaire_id}/questions.json"
-        questions = list(self.client.paginate(path))
+        questions = list(self.client.paginate(path, fresh=True))
         self._listing("Question", questions)
         self._archived_listings["Question"].append(path)
         self._preload("Question", questions)

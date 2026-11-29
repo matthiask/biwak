@@ -264,7 +264,15 @@ were written on what was imported before).
   (found 2026-11-28 in verification round 1). Comments are read again
   when the listing's `updated_at` is newer than the cached answer
   (`paginate(newer_than=)`) or the answer has another number of comments
-  than the listing says. Downloads still ask the API for the
+  than the listing says. **The listings which decide trashing** are
+  always asked (decided 2026-11-29 by the user, verification round 4: a
+  dry run's answer, or another person's run, within the hour could trash
+  what a run with `--no-cache` meanwhile restored, and the other way
+  round): the recordings' `status=trashed` listings, and the questions',
+  forwards' and groups' listings with their `status=archived` ones
+  (`paginate(fresh=True)`; the answers are still stored). Not the to-dos'
+  listings, which a missing group's to-dos are compared with: they are
+  most of the requests. Downloads still ask the API for the
   redirect (the signed location is short-lived). The report counts
   "Basecamp answers: N from the cache".
 - **Few queries** (decided 2026-11-23: the import may run locally

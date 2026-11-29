@@ -304,15 +304,17 @@ class BasecampClient:
     def get(self, path, **params):
         return json.loads(self._answer(self._url(path, params))[0])
 
-    def paginate(self, path, *, newer_than=None, **params):
+    def paginate(self, path, *, newer_than=None, fresh=False, **params):
         """All items of a collection, following the ``Link: rel="next"``.
         ``newer_than``: a cached answer fetched before isn't used (what the
         importer knows changed since, found 2026-11-28). Once a page was
         asked, the next ones are asked too: pages of different times miss
         what moved between them (found 2026-11-28 in the verification's
-        risks: page 1 expired, page 2 not, a person on page 2 missed)."""
+        risks: page 1 expired, page 2 not, a person on page 2 missed).
+        ``fresh``: asked in any case, for the listings which decide
+        trashing (decided 2026-11-29 by the user, verification round 4);
+        the answers are stored all the same."""
         url = self._url(path, params)
-        fresh = False
         while url:
             body, link, cached = self._answer(url, newer_than, fresh=fresh)
             fresh = fresh or not cached
