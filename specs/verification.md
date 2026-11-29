@@ -1026,3 +1026,18 @@ waits as of then, so it doesn't depend on a `send_mails` run
 several typists isn't read as a person (`auditing.md`). Accepted: a
 repeat moved to the next to-do follows only what the editor sees
 (`todos.md`).
+Docs and files: images pasted from another item get their own row in
+every text, not only docs (`files.md`; staff pasting an internal item's
+image into a visible text share it); pending typing is saved before
+organization changes, merging, marking the own organization,
+deactivating and the Django admin's changes (`collaboration.md`); "Attach
+files" showed before the live editor's first sync and dropped what was
+chosen (the browser test drives the real button again); the consumer
+tests waited for quiet instead of the text. Import: messages, docs,
+files and forwards follow Basecamp's switch always ("the importer should
+follow Basecamp", the user), the "only where Basecamp changed it" rule
+stays for lists, card tables, folders and questions; `--since` reads the
+internal children of a container made visible; a skipped recording's
+Basecamp project is noted. CI had failed on `main` since round 3 (the
+admin's organization form needs its kind, a template's list asks before
+making staff members, an old migration's test): fixed 2026-11-29.
