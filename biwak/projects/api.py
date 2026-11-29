@@ -4,7 +4,7 @@ import datetime as dt
 from typing import Literal
 
 from django.core.exceptions import ValidationError
-from django.core.validators import validate_email
+from django.core.validators import MaxLengthValidator, validate_email
 from django.db import transaction
 from django.db.models.functions import Lower
 from django.shortcuts import get_object_or_404
@@ -346,6 +346,13 @@ def invitee_organization(data):
         validate_email(data.email)
     except ValidationError as exc:
         raise ValueError(_("Enter a valid email address.")) from exc
+    # As long as the columns allow: a 400, not a 500 (found 2026-11-29,
+    # verification round 7); Django's message
+    for value, field in [(data.email, "email"), (data.name, "full_name")]:
+        try:
+            MaxLengthValidator(User._meta.get_field(field).max_length)(value.strip())
+        except ValidationError as exc:
+            raise ValueError(exc.messages[0]) from exc
     organization = None
     if data.organization_id is not None:
         organization = Organization.objects.filter(pk=data.organization_id).first()

@@ -218,6 +218,8 @@ class InviteRow(Form):
 
     email = forms.EmailField(
         label=_("Email"),
+        # ``User.email``'s (verification round 7)
+        max_length=254,
         required=False,
         widget=forms.EmailInput(attrs={"placeholder": _("Email")}),
     )

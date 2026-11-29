@@ -197,6 +197,14 @@ class FormTest(TestCase):
         with self.captureOnCommitCallbacks(execute=True):
             return self.client.post(url, data)
 
+    def test_an_address_too_long(self):
+        # Longer than the column: the row's error (verification round 7)
+        address = f"{'a' * 60}.{'b' * 60}@{'c' * 60}.{'d' * 60}.example.org"
+        self.client.force_login(self.ada)
+        response = self.post(self.url, self.data({"email": address}))
+        self.assertContains(response, "at most 254 characters")
+        self.assertFalse(User.objects.filter(email=address).exists())
+
     def test_a_name_for_somebody_with_an_account(self):
         # Filled in when they have none, else kept and said (decided
         # 2026-11-29 by the user, verification round 7)
@@ -929,6 +937,31 @@ class APITest(TestCase):
         self.assertEqual(len(mail.outbox), 1)
         dora = User.objects.get(email="dora@example.net")
         self.assertEqual(project_ops.notify_choice(dora, self.shop), "tagged")
+
+    def test_too_long(self):
+        # Longer than the columns: a 400, not a 500 (found 2026-11-29,
+        # verification round 7)
+        address = f"{'a' * 60}.{'b' * 60}@{'c' * 60}.{'d' * 60}.example.org"
+        self.assertEqual(len(address), 255)
+        for row, error in [
+            ({"email": "dora@example.net", "name": "x" * 201}, "at most 200"),
+            ({"email": address}, "at most 254"),
+        ]:
+            with self.subTest(error):
+                response = self.call(
+                    self.ada,
+                    "post",
+                    "invitations/",
+                    {"people": [row], "projects": [self.shop.pk]},
+                )
+                self.assertEqual(response.status_code, 400, response.content)
+                self.assertIn(error, response.json()["errors"][0]["detail"])
+                response = self.call(
+                    self.ada, "post", f"projects/{self.shop.pk}/members/invite/", row
+                )
+                self.assertEqual(response.status_code, 400, response.content)
+                self.assertIn(error, response.json()["detail"])
+        self.assertFalse(User.objects.filter(email__startswith="dora").exists())
 
     def test_a_name_for_somebody_with_an_account(self):
         # Decided 2026-11-29 by the user (verification round 7): an account

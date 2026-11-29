@@ -36,6 +36,8 @@ class InviteRow(OrganizationFieldMixin, Form):
 
     email = forms.EmailField(
         label=gettext_lazy("Email"),
+        # ``User.email``'s (found 2026-11-29, verification round 7: a 500)
+        max_length=254,
         widget=forms.EmailInput(attrs={"placeholder": gettext_lazy("Email")}),
     )
     full_name = forms.CharField(

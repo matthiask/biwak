@@ -66,7 +66,9 @@ The form is `biwak/projects/invitations.py` with `frontend/invite.js`;
   verification round 2, 2026-11-28: it invited and mailed).
 - **All or nothing:** errors per row (the address of somebody who left,
   "activate them first", staff invited by a non-admin, an organization
-  the inviter may not touch).
+  the inviter may not touch, a name over 200 or an address over 254
+  characters: found 2026-11-29, verification round 7, a 500 in the API
+  and for addresses on the pages).
 - **People waiting to be activated** (imported, inactive, no `left_at`;
   decided by the user 2026-11-28, verification round 1) are activated
   by inviting them, by whoever may activate them (waiting staff by
