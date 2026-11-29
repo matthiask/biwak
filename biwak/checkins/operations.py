@@ -113,9 +113,11 @@ def _check_people(item, people, *, actor, kept=()):
 
 
 def _newer():
-    """Occurrences of the same question with a later date"""
+    """Occurrences of the same question with a later date, asked in Biwak:
+    an imported one isn't due, and a newer one didn't hide Biwak's latest
+    (found 2026-11-29, verification round 7)"""
     return Occurrence.objects.filter(
-        question=OuterRef("question"), date__gt=OuterRef("date")
+        question=OuterRef("question"), date__gt=OuterRef("date"), imported=False
     )
 
 

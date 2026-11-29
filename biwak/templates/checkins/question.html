@@ -72,7 +72,7 @@
               >{% translate "Answer" %}</a>
             {% endif %}
           </h2>
-          {% if forloop.first and missing %}
+          {% if occurrence == latest and missing %}
             <p class="small text-body-secondary">
               {% translate "Hasn't answered yet:" %}
               {% for person in missing %}<a

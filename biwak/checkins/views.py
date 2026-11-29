@@ -344,7 +344,9 @@ def question(request, pk):
     occurrences, more = _occurrence_page(item, request)
     answers = _answers(request, occurrences)
     latest = ops.latest_occurrence(item)
-    is_latest_page = bool(occurrences) and occurrences[0] == latest
+    # Not always the first row: an imported occurrence may be newer (found
+    # 2026-11-29, verification round 7)
+    is_latest_page = latest is not None and latest in occurrences
     rows = [(o, answers[o.pk]) for o in occurrences]
     people = sorted(
         item.project.people_known_to(user, question.people.all()),

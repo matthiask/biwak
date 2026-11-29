@@ -6,7 +6,7 @@ import datetime as dt
 
 from biwak.accounts.models import APIToken
 from biwak.checkins import operations as ops
-from biwak.checkins.models import Answer
+from biwak.checkins.models import Answer, Occurrence
 from biwak.checkins.support import CheckinTestCase, at
 from biwak.items import operations as items_ops
 from biwak.test_cli import CLITest
@@ -83,6 +83,29 @@ class ImportedOccurrencesTest(CheckinTestCase):
         )
         self.assertEqual(ops.missing(asked), [self.bob])
 
+    def test_a_newer_imported_one_doesnt_hide_biwaks(self):
+        """Biwak's latest stays due and shows who hasn't answered (found
+        2026-11-29, verification round 7: the imported one, newer, hid it
+        from "due" and from "Hasn't answered yet")"""
+        self.run_at("2027-03-22 09:00")
+        asked = ops.latest_occurrence(self.item)
+        self.assertEqual([o.pk for o in ops.due(self.ada)], [asked.pk])
+        self.assertEqual(
+            [o["occurrence_id"] for o in self.api("get", "me/checkins/due/").json()],
+            [asked.pk],
+        )
+        self.client.force_login(self.ada)
+        page = self.client.get(f"/questions/{self.item.pk}/")
+        self.assertContains(page, "answered yet", count=1)
+        occurrences = self.api("get", f"checkins/{self.item.pk}/occurrences/").json()
+        self.assertEqual(
+            [
+                (o["id"], o["missing"] and [p["name"] for p in o["missing"]])
+                for o in occurrences["results"]
+            ],
+            [(self.imported.pk, None), (asked.pk, ["Ada Example", "Bob Example"])],
+        )
+
 
 class ImportedOccurrenceCLITest(CLITest):
     def test_answer_without_occurrence(self):
@@ -105,3 +128,32 @@ class ImportedOccurrenceCLITest(CLITest):
         self.assertNotEqual(result.exit_code, 0, result.output)
         self.assertIn("hasn't been asked yet", result.output)
         self.assertFalse(Answer.objects.exists())
+
+    def test_show_includes_biwaks_latest(self):
+        """``--limit 1`` showed only the imported round, newer than
+        Biwak's latest, without who hasn't answered (found 2026-11-29,
+        verification round 7)"""
+        item = ops.create_question(
+            project=self.project,
+            title="How are you?",
+            creator=self.ada,
+            people=[self.ada],
+            now=at("2027-03-19 12:00"),
+            rule="FREQ=WEEKLY;BYDAY=MO",
+            starts_on=dt.date(2027, 3, 15),
+            time_of_day=dt.time(9, 0),
+        )
+        asked = Occurrence.objects.create(
+            question=item.question,
+            date=dt.date(2027, 3, 22),
+            asked_at=at("2027-03-22 09:00"),
+        )
+        asked.asked.add(self.ada)
+        imported = ops.add_occurrence(
+            item, date=dt.date(2027, 3, 29), asked_at=at("2027-03-29 09:00")
+        )
+        result = self.biwak("checkins", "show", item.pk)
+        self.assertEqual(result.exit_code, 0, result.output)
+        self.assertIn(f"(#{imported.pk})", result.output)
+        self.assertIn(f"(#{asked.pk})", result.output)
+        self.assertIn("Hasn't answered yet: Ada", result.output)

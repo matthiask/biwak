@@ -328,6 +328,13 @@ Traps the tests cover (`schedule.py`):
   `?occurrence=` a 404, the API (400) and the CLI "The question hasn't
   been asked yet."; an imported occurrence is answered by choosing it
   (its own "Answer", `?occurrence=`, `occurrence_id`, `--occurrence`).
+  **An imported occurrence newer than Biwak's latest** (the import ran
+  again after Biwak asked) hides nothing: Biwak's latest stays due
+  (`due()`'s newer ones are Biwak's only) and shows who hasn't answered
+  under its own date on the page, not under the first row's; the API's
+  `missing` is on it; `biwak checkins show` shows the occurrences down
+  to it, `--limit` or more (CLI 0.90.1) (2026-11-29, verification
+  round 7).
 - API: questions, occurrences with answers (cursor-paginated), answering,
   the mail mode, `GET /api/v1/me/checkins/due/`. CLI: `biwak checkins
   --project PROJECT`, `biwak checkins show|answer|due|create|update|pause|resume|mail`
