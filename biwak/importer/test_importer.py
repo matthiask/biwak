@@ -1592,6 +1592,21 @@ class TrashedTest(ImportCase):
         self.assertEqual(event.actor, None)
         self.assertGreaterEqual(event.created_at, before)
 
+    def test_now_after_any_later_change_in_biwak(self):
+        """Found 2026-11-29 in verification round 4: at Basecamp's older
+        time it sorted before a completion in Biwak ("completed" after
+        "trashed"); dated now after any later Biwak change (decided
+        2026-11-29 by the user)"""
+        self.run_import()
+        item = self.item("Raise the rate for Cleo")
+        ops.complete(item, actor=self.ada)
+        self.trash_in_basecamp("/todolists/301/todos.json", 1, "Todo")
+        before = timezone.now()
+        self.run_import()
+        event = Event.objects.get(item=item, action=Action.TRASHED)
+        self.assertEqual(event.actor, None)
+        self.assertGreaterEqual(event.created_at, before)
+
     def test_once_restoring_in_biwak_sticks(self):
         self.run_import()
         self.trash_in_basecamp("/todolists/301/todos.json", 1, "Todo")

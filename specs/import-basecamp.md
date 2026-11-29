@@ -657,10 +657,12 @@ item moved alone to another project got its row in the old one). **Links to
 - **Trashed and deleted** (decided 2026-11-28 by the user, found in
   verification round 1: both were ignored or came back): what is trashed
   in Basecamp after it was imported is trashed in Biwak, as Basecamp's
-  change (at its `updated_at`, by nobody; now when it was restored in
+  change (at its `updated_at`, by nobody; now when it was changed in
   Biwak after that, `_changing()`, found 2026-11-28 in the
   verification's risks: the timeline said "restored" of what was in the
-  trash), once: the mapping remembers it
+  trash; any change since decided 2026-11-29 by the user, verification
+  round 4: it sorted before a completion in Biwak, "completed" after
+  "trashed"), once: the mapping remembers it
   (`trashed_at`), so restoring it in Biwak sticks. Basecamp's listings
   leave trashed recordings out; `/projects/recordings.json?type=T&bucket=B&status=trashed`
   lists them (the Basecamp CLI's `recordings --status trashed`), a request

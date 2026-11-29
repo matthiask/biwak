@@ -1438,16 +1438,15 @@ class Importer(Resolver):
                 mapped, item = self._mapping(bc_type, rec["id"])
                 if item is None or mapped.trashed_at is not None:
                     continue
-                # Now when it undoes a restore in Biwak after Basecamp's
-                # time (found 2026-11-28 in the verification's risks: the
-                # timeline said "restored" of what was in the trash)
+                # Now after any change in Biwak since Basecamp's time (found
+                # 2026-11-28 in the verification's risks: the timeline said
+                # "restored" of what was in the trash; 2026-11-29 in round
+                # 4: "completed" after "trashed")
                 self._trash(
                     mapped,
                     item,
                     label,
-                    lambda rec=rec, item=item: self._changing(
-                        rec, item, [Action.RESTORED]
-                    ),
+                    lambda rec=rec, item=item: self._changing(rec, item, None),
                 )
 
     def _trash(self, mapped, item, label, changing):
@@ -1989,7 +1988,8 @@ class Importer(Resolver):
     def _changing(self, rec, target, actions, *, when=None):
         """Basecamp's change of ``target`` (an item, or a project or
         template), which may undo a change made in Biwak: when the
-        target's last event of ``actions`` is newer than Basecamp's change
+        target's last event of ``actions`` (None: any) is newer than
+        Basecamp's change
         (``when``, by default its ``updated_at``), it happens now, without
         a person, noted as the import's (decided 2026-11-27 for completing,
         2026-11-28 by the user for every field: at Basecamp's time it would
@@ -2613,10 +2613,13 @@ class Importer(Resolver):
                 ops.reopen(todo, actor=None)
 
     def _undoes_biwak(self, target, actions, when):
-        """Whether the last ``actions`` event of the item (or of the project
-        or template itself) is newer than Basecamp's change: then Basecamp's
-        state undoes what was done in Biwak (``_changing()``)"""
-        events = Event.objects.filter(action__in=actions)
+        """Whether the last ``actions`` event (None: any) of the item (or
+        of the project or template itself) is newer than Basecamp's change:
+        then Basecamp's state undoes what was done in Biwak
+        (``_changing()``)"""
+        events = Event.objects.all()
+        if actions is not None:
+            events = events.filter(action__in=actions)
         if isinstance(target, Item):
             events = events.filter(item=target)
         else:
