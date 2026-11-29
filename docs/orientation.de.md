@@ -63,8 +63,8 @@ Mitteilungen, Dokumente und Dateien, Check-ins, Mitglieder.
 - Die Seite des Projekts zeigt seine To-do-Listen, die neuesten
   Mitteilungen, Dokumente und Dateien, Check-ins, die auf dich warten,
   Links und die neueste Aktivität. Das Menü „Mehr“ hat die
-  Benachrichtigungsstufe des Projekts, das Archivieren und den
-  Papierkorb; eine Liste wird über ihr eigenes Menü „Mehr“ archiviert.
+  Benachrichtigungsstufe des Projekts, das Archivieren, das
+  Zusammenführen und den Papierkorb; eine Liste wird über ihr eigenes Menü „Mehr“ archiviert.
 - Mitarbeitende fügen Links nach aussen hinzu (eine Design-Datei, die
   Live-Website) mit „Link hinzufügen“ auf der Seite des Projekts oder in
   der Befehlspalette.
@@ -89,6 +89,18 @@ Mitteilungen, Dokumente und Dateien, Check-ins, Mitglieder.
   keine neuen To-dos oder Mitteilungen. Kommentare und Antworten auf
   früher gestellte Check-ins gehen weiterhin; die Fragen werden nicht
   mehr gestellt.
+- **Zusammenführen:** Zwei Projekte, die sich als eines herausstellen,
+  werden mit „Zusammenführen mit…“ im Menü „Mehr“ desjenigen, das
+  verschwinden soll, zu einem (Mitarbeitende). Wähle das Projekt, mit
+  dem es zusammengeführt wird; der Dialog sagt dann, was dorthin
+  verschoben wird, wer dazukommt (Kund:innen mit Namen), welche
+  Kund:innen was sehen werden und wer etwas verliert, bevor
+  „Zusammenführen“ es tut. Alles wird verschoben: Listen, Mitteilungen,
+  Ordner, Dokumente, Dateien und Check-ins, auch archivierte Listen und
+  was im Papierkorb liegt (dort weiterhin im Papierkorb). Listen mit
+  gleichem Namen bleiben nebeneinander. Alle Personen des Projekts
+  kommen ins andere, und das zusammengeführte Projekt wird archiviert,
+  leer; seine Seite und das Archiv sagen, wohin es gegangen ist.
 
 ## Vorlagen
 

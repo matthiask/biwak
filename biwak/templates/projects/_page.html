@@ -90,6 +90,15 @@
                 class="text-body-secondary ms-1"
                 title="{% translate 'Limited: members only' %}"
               >{% icon "lock" %}</span>{% endif %}
+            {% if project.merged_into_id %}
+              <span class="text-body-secondary small ms-1" data-merged-into>
+                {% if project.merged_into_name %}
+                  {% blocktranslate with target=project.merged_into_name %}merged into {{ target }}{% endblocktranslate %}
+                {% else %}
+                  {% translate "merged into another project" %}
+                {% endif %}
+              </span>
+            {% endif %}
           </a>
         </div>
       {% empty %}

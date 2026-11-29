@@ -69,6 +69,13 @@
               data-modal
             >{% if project.is_template %}{% translate "Edit the template" %}{% else %}{% translate "Edit the project" %}{% endif %}</a>
             <a class="dropdown-item" href="{% url 'project_trash' project.pk %}">{% translate "Trash" %}</a>
+            {% if can_merge %}
+              <a
+                class="dropdown-item"
+                href="{% url 'project_merge' project.pk %}"
+                data-modal
+              >{% translate "Merge into…" %}</a>
+            {% endif %}
             <form method="post" action="{% url 'project_archive' project.pk %}">
               {% csrf_token %}
               {% if project.archived_at %}
@@ -94,7 +101,17 @@
       <a href="{% url 'templates' %}">{% translate "All templates" %}</a>
     </div>
   {% endif %}
-  {% if project.archived_at %}
+  {% if project.merged_into_id %}
+    {# Merged and archived (specs/merging-projects.md): the target named only for those who may open it #}
+    <div class="alert alert-info" data-merged-into>
+      {% if merged_into %}
+        {% capture as target %}<a href="{{ merged_into.get_absolute_url }}">{{ merged_into }}</a>{% endcapture %}
+        {% blocktranslate with when=project.archived_at|moment:"on" %}Merged into {{ target }} {{ when }}.{% endblocktranslate %}
+      {% else %}
+        {% blocktranslate with when=project.archived_at|moment:"on" %}Merged into another project {{ when }}.{% endblocktranslate %}
+      {% endif %}
+    </div>
+  {% elif project.archived_at %}
     <div class="alert alert-info">
       {% blocktranslate with when=project.archived_at|moment:"on" %}Archived {{ when }}. Everything stays readable.{% endblocktranslate %}
     </div>

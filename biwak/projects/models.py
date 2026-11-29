@@ -118,6 +118,17 @@ class Project(models.Model):
     is_template = models.BooleanField(_("template"), default=False, editable=False)
     created_at = models.DateTimeField(_("created at"), default=timezone.now)
     archived_at = models.DateTimeField(_("archived at"), null=True, blank=True)
+    # Merged into that one, archived and empty since
+    # (specs/merging-projects.md); the importer follows it
+    merged_into = models.ForeignKey(
+        "self",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="+",
+        verbose_name=_("merged into"),
+        editable=False,
+    )
     # Stored by record() and recomputed nightly (specs/projects-overview.md);
     # the client column only counts events of items visible to clients, so
     # internal work never reorders or dates a client's projects

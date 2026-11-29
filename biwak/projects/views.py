@@ -48,6 +48,22 @@ def project_for(request, pk):
     return get_object_or_404(Project.objects.accessible_to(request.user), pk=pk)
 
 
+def merged_names(projects, user):
+    """The projects, each with ``merged_into_name``: the name of the
+    project it was merged into if the person may open that one, else ""
+    (specs/merging-projects.md)"""
+    projects = list(projects)
+    names = dict(
+        Project.objects
+        .accessible_to(user)
+        .filter(pk__in={p.merged_into_id for p in projects} - {None})
+        .values_list("pk", "name")
+    )
+    for project in projects:
+        project.merged_into_name = names.get(project.merged_into_id, "")
+    return projects
+
+
 def _list_context(request, *, archived=False, discover=False):
     order = request.GET.get("order")
     if order not in ProjectOrder.values:
@@ -58,7 +74,7 @@ def _list_context(request, *, archived=False, discover=False):
     if archived:
         # A plain alphabetical list, without cards; the others are to
         # discover (decided 2026-11-29 by the user)
-        projects = archived_projects(request.user)
+        projects = merged_names(archived_projects(request.user), request.user)
     elif discover:
         # A plain alphabetical list too, with "Join" (decided 2026-11-29),
         # the archived ones below
@@ -730,6 +746,14 @@ def project_detail(request, pk):
             "lists": lists,
             "archived_count": archived_count,
             "can_manage": project_ops.can_manage_project(request.user),
+            # Only where there's a project to merge into
+            # (specs/merging-projects.md)
+            "can_merge": project_ops.merge_targets(request.user, project).exists(),
+            # Named only for those who may open it
+            "merged_into": project.merged_into
+            if project.merged_into_id
+            and project.merged_into.is_accessible_to(request.user)
+            else None,
             "can_create_lists": ops.can_create(request.user, Kind.LIST),
             # Avatars by organization, as on the people page (decided
             # 2026-11-28, GitHub issue #4)

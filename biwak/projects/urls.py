@@ -1,6 +1,13 @@
 from django.urls import path
 
-from biwak.projects import all_projects, home, invitations, template_views, views
+from biwak.projects import (
+    all_projects,
+    home,
+    invitations,
+    merging,
+    template_views,
+    views,
+)
 
 
 urlpatterns = [
@@ -42,6 +49,7 @@ urlpatterns = [
     ),
     path("projects/<int:pk>/edit/", views.project_edit, name="project_edit"),
     path("projects/<int:pk>/archive/", views.project_archive, name="project_archive"),
+    path("projects/<int:pk>/merge/", merging.project_merge, name="project_merge"),
     path("projects/<int:pk>/lists/new/", views.list_new, name="list_new"),
     path("projects/<int:pk>/lists/order/", views.list_order, name="list_order"),
     path("projects/<int:pk>/trash/", views.project_trash, name="project_trash"),

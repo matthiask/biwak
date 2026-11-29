@@ -458,6 +458,15 @@ def for_page(request, context):
         item = None
     if name in PROJECT_PAGES and isinstance(project, Project):
         page += in_project(user, project, folder=item if name == "folder" else None)
+    if (
+        name == "project"
+        and isinstance(project, Project)
+        and project_ops.merge_targets(user, project).exists()
+    ):
+        # Where the project's "More" menu has it (specs/merging-projects.md)
+        page.append(
+            modal(_("Merge into…"), reverse("project_merge", args=[project.pk]))
+        )
     if name == "project_files" and isinstance(project, Project) and not user.is_client:
         # The top level's order, the project's (specs/files.md, "Folders")
         page.append(

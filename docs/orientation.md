@@ -56,8 +56,8 @@ lists, messages, docs and files, check-ins, members.
   one moved or copied there, are members.
 - The project's page shows its to-do lists, the latest messages, docs
   and files, check-ins waiting for you, links and the latest activity.
-  The "More" menu has the project's notification level, archiving and
-  the trash; a list is archived from its own "More" menu.
+  The "More" menu has the project's notification level, archiving,
+  merging and the trash; a list is archived from its own "More" menu.
 - Staff add outside links (a design file, the live site) with "Add a
   link" on the project's page or in the command palette.
 - **Members** lists who is in the project, by organization: your own
@@ -78,6 +78,16 @@ lists, messages, docs and files, check-ins, members.
   archive. Everything in them stays readable, but nothing new comes in:
   no new to-dos or messages. Comments and answers to check-ins asked
   before still go in; the questions aren't asked anymore.
+- **Merging:** two projects that turned out to be one become one with
+  "Merge into…" in the "More" menu of the one that should go (staff).
+  Choose the project to merge it into; the dialog then says what moves
+  there, who joins it (clients named), which clients will see what, and
+  who loses something, before "Merge" does it. Everything moves:
+  lists, messages, folders, docs, files and check-ins, the archived
+  lists and what's in the trash too (still in the trash there). Lists
+  of the same name stay side by side. All the project's people join
+  the other one, and the merged project is archived, empty; its page
+  and the archive say where it went.
 
 ## Templates
 

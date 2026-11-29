@@ -57,6 +57,8 @@ class Action(models.TextChoices):
     # To-dos added to a list from a text, one event for all
     # (specs/todos-from-text.md)
     ADDED_TODOS = "added_todos", pgettext_lazy("action", "added to-dos")
+    # A project merged into another one, in both (specs/merging-projects.md)
+    MERGED = "merged", pgettext_lazy("action", "merged")
 
 
 class EventQuerySet(models.QuerySet):

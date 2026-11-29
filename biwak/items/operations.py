@@ -2572,12 +2572,22 @@ def copy_list(
 
 
 def move_people(item, project):
-    """``people_plan()`` of moving the item into ``project``: the assignees
-    of its open to-dos and the people asked on a check-in, like assignees
-    (decided 2026-11-29, specs/merging-projects.md), added there, those and
-    the subscribers of it and what's in it dropped (people asked stay in
-    "People asked", not asked while they don't see it)"""
-    items = Item.objects.descendants(item, include_self=True)
+    """``people_plan()`` of moving the item into ``project``
+    (``moving_people()`` of it and what's in it)"""
+    return moving_people(
+        Item.objects.descendants(item, include_self=True),
+        project,
+        visible=item.is_client_visible,
+    )
+
+
+def moving_people(items, project, *, visible):
+    """``people_plan()`` of moving ``items`` (visible to clients or not)
+    into ``project``: the assignees of their open to-dos and the people
+    asked on their check-ins, like assignees (decided 2026-11-29,
+    specs/merging-projects.md), added there, those and their subscribers
+    dropped (people asked stay in "People asked", not asked while they
+    don't see it)"""
     return people_plan(
         User.objects.filter(
             Q(
@@ -2589,7 +2599,7 @@ def move_people(item, project):
         ),
         User.objects.filter(subscriptions__item__in=items),
         project,
-        item.is_client_visible,
+        visible,
     )
 
 

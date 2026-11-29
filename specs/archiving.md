@@ -16,7 +16,8 @@ unless "Include archived" (`search.md`). Archiving and bringing back are
 in the project's "More" menu (`projects-overview.md`). API: `PATCH
 projects/{id}/ {"archived": …}` (staff); CLI: `biwak projects
 archive|unarchive ID` (decided 2026-11-28 by the user, verification
-round 2: the CLI hadn't).
+round 2: the CLI hadn't). Merging a project into another archives it, empty, marked
+`merged_into` (`merging-projects.md`, 2026-11-29).
 
 ## Lists
 
