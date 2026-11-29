@@ -6,6 +6,7 @@ import datetime as dt
 
 import time_machine
 from django.core import mail
+from django.core.files.uploadedfile import SimpleUploadedFile
 
 from biwak.accounts.models import MailDelivery
 from biwak.activity import lantern, mentions
@@ -244,6 +245,40 @@ class QuietHoursTest(QuietBase):
                 Notification.objects.filter(user=self.bob, held_at__isnull=False)
             )
             Notification.objects.filter(user=self.bob).delete()
+
+
+class HeldBatchTest(QuietBase):
+    """A batch of files still going up when the working time starts waits
+    its usual time (decided 2026-11-29 by the user, verification)"""
+
+    def upload(self, when, name, *, more):
+        with time_machine.travel(at(when), tick=False):
+            self.act(
+                lambda: ops.create_upload(
+                    project=self.project,
+                    file=SimpleUploadedFile(name, b"x"),
+                    creator=self.ada,
+                    parent=self.folder,
+                    batch="a" * 32,
+                    more=more,
+                )
+            )
+
+    def test_one_mail_with_the_whole_batch(self):
+        self.folder = ops.create_folder(
+            project=self.project, title="Minutes", creator=self.ada, visible=True
+        )
+        self.upload(f"{MONDAY} 07:58", "a.txt", more=True)
+        self.send(f"{MONDAY} 07:59")
+        self.send(f"{MONDAY} 08:00")
+        self.assertEqual(self.to_bob(), [])
+        self.upload(f"{MONDAY} 08:01", "b.txt", more=False)
+        self.send(f"{MONDAY} 08:10")
+        self.assertEqual(self.to_bob(), [])
+        self.send(f"{MONDAY} 08:12")
+        (message,) = self.to_bob()
+        self.assertIn("a.txt", message.body)
+        self.assertIn("b.txt", message.body)
 
 
 class QuietDigestTest(QuietBase):

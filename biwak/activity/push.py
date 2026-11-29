@@ -79,12 +79,15 @@ def _wanted():
 def pending():
     """The notifications still to push: wanted, not pushed, not read or
     marked unread in the lantern, for people with a device subscribed
-    before the notification (subscribing doesn't push what was before)"""
+    before the notification (subscribing doesn't push what was before):
+    before it started waiting, which a merged edit doesn't move (found
+    2026-11-29, verification: ``created_at`` does, a mention from before
+    subscribing was pushed)"""
     return Notification.objects.filter(
         _wanted(),
         Exists(
             PushSubscription.objects.filter(
-                user=OuterRef("user"), created_at__lte=OuterRef("created_at")
+                user=OuterRef("user"), created_at__lte=OuterRef("waiting_since")
             )
         ),
         pushed_at__isnull=True,

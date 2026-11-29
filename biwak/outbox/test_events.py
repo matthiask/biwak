@@ -300,6 +300,27 @@ class DeliveryEventsTest(TestCase):
         )
         self.cleo.refresh_from_db()
         self.assertIsNone(self.cleo.mail_undeliverable_at)
+        self.assertIsNotNone(self.cleo.mail_cleared_at)
+
+    def test_bounces_of_mails_sent_before_clearing_are_ignored(self):
+        """Decided 2026-11-29 by the user (verification): a bounce reported
+        late of a mail sent before the mark was cleared doesn't mark the
+        address again; one of a mail sent after it does"""
+        earlier = self.later_mail("earlier-id", kind=Kind.NOTIFICATION)
+        self.post(event("email.bounced", bounce=PERMANENT))
+        self.cleo.refresh_from_db()
+        self.cleo.mail_undeliverable_at = None
+        self.cleo.save(update_fields=["mail_undeliverable_at"])
+        self.cleo.refresh_from_db()
+        earlier.refresh_from_db()
+        self.assertGreater(self.cleo.mail_cleared_at, earlier.sent_at)
+        self.post(event("email.bounced", email_id="earlier-id", bounce=PERMANENT))
+        self.cleo.refresh_from_db()
+        self.assertIsNone(self.cleo.mail_undeliverable_at)
+        self.later_mail("later-id", kind=Kind.NOTIFICATION)
+        self.post(event("email.bounced", email_id="later-id", bounce=PERMANENT))
+        self.cleo.refresh_from_db()
+        self.assertIsNotNone(self.cleo.mail_undeliverable_at)
 
     def test_shown_on_the_persons_page(self):
         self.post(event("email.bounced", bounce=PERMANENT))

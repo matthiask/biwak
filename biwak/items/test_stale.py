@@ -2,11 +2,15 @@
 
 import datetime as dt
 import json
+import threading
+import time
 import zoneinfo
+from unittest.mock import patch
 
 import time_machine
 from django.core import mail
-from django.test import TestCase, override_settings
+from django.db import close_old_connections, connection, transaction
+from django.test import TestCase, TransactionTestCase, override_settings
 from django.utils import timezone
 
 from biwak.accounts.models import APIToken, MailDelivery
@@ -636,3 +640,53 @@ class KeepingTest(StaleBase):
                 self.assertFalse(
                     Event.objects.filter(item=item, action=Action.KEPT).exists()
                 )
+
+
+class TwoRunsTest(TransactionTestCase):
+    def test_a_failing_run_leaves_the_warning_for_the_next(self):
+        """The first run claims the warning and fails building the mail
+        (rolled back); the second, waiting meanwhile, didn't claim it and
+        leaves it alone (found 2026-11-29, verification: marked sent,
+        never mailed)"""
+        ada = person("Ada")
+        p = project(members=[ada])
+        todolist = ops.create_list(project=p, title="Chores", creator=ada)
+        item = ops.create_todo(todolist=todolist, title="Water", creator=ada)
+        warning = StaleWarning.objects.create(user=ada, item=item)
+        now = timezone.now()
+        claimed, fail = threading.Event(), threading.Event()
+        original = stale._still_warned
+        results = {}
+
+        def still_warned(user, items, now):
+            if threading.current_thread().name == "first":
+                claimed.set()
+                fail.wait(10)
+                raise RuntimeError("building failed")
+            return original(user, items, now)
+
+        def run(name):
+            try:
+                with transaction.atomic():
+                    results[name] = stale._send(
+                        ada, [warning.pk], now, timezone.localtime(now)
+                    )
+            except Exception as exc:  # noqa: BLE001
+                results[name] = type(exc).__name__
+            finally:
+                close_old_connections()
+                connection.close()
+
+        with patch.object(stale, "_still_warned", still_warned):
+            first = threading.Thread(target=run, args=["first"], name="first")
+            first.start()
+            self.assertTrue(claimed.wait(10))
+            second = threading.Thread(target=run, args=["second"], name="second")
+            second.start()
+            time.sleep(0.3)  # the second waits for the first's rows
+            fail.set()
+            first.join(10)
+            second.join(10)
+        self.assertEqual(results, {"first": "RuntimeError", "second": 0})
+        warning.refresh_from_db()
+        self.assertIsNone(warning.sent_at)

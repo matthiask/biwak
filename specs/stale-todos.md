@@ -142,7 +142,10 @@ obsolete:
   notification in the lantern. Kind `stale` in the outbox, sent by
   `send_mails` from `DIGEST_AT` (07:00) or, with quiet hours, in the
   working time; skipped while away (the to-dos are marked obsolete all
-  the same, the colleagues following them are told).
+  the same, the colleagues following them are told). Two runs at once:
+  each marks sent only the warnings it claimed (locked, skipping those
+  another run holds), so one failing leaves its warnings for the next
+  (verification, 2026-11-29: the waiting run marked them sent too).
 - **One mail per person and day**, plain text and HTML, in
   `language_for(recipient)`: subject "[Biwak] 12 to-dos will be marked
   as obsolete" (`ngettext`; decided 2026-11-26), heading the same with

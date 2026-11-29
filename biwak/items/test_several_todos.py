@@ -5,6 +5,7 @@ modals, the API; marking several obsolete or keeping them open (the API)"""
 import datetime as dt
 
 from django.core import mail
+from django.core.exceptions import PermissionDenied
 from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
@@ -15,7 +16,7 @@ from biwak.activity.mails import send_mails
 from biwak.activity.models import Action, Event, Notification
 from biwak.activity.operations import set_level_override, subscribe
 from biwak.items import operations as ops
-from biwak.items.models import Group, Todo
+from biwak.items.models import Group, Item, Todo
 from biwak.items.test_assign_several import Selection
 from biwak.test_utils import assert_modal, assert_modal_redirect, person, project
 
@@ -370,6 +371,25 @@ class MoveAcrossTest(TestCase):
             self.move([self.tent])
         self.tent.refresh_from_db()
         self.assertEqual(self.tent.project, self.pitch)
+
+    def test_clients_are_refused(self):
+        """By the operation itself, like ``move_to_project()`` (found
+        2026-11-29, verification: only its callers refused)"""
+        with self.assertRaises(PermissionDenied):
+            ops.move_todos_to([self.tent], todolist=self.plans, actor=self.cleo)
+        self.tent.refresh_from_db()
+        self.assertEqual(self.tent.project, self.pitch)
+
+    def test_into_a_list_trashed_meanwhile(self):
+        """Its status checked on the locked row (found 2026-11-29,
+        verification)"""
+        stale = Item.objects.get(pk=self.plans.pk)
+        ops.trash(Item.objects.get(pk=self.plans.pk), actor=self.ada)
+        with self.assertRaises(ValueError):
+            ops.move_todos_to([self.tent], todolist=stale, actor=self.ada)
+        self.tent.refresh_from_db()
+        self.assertEqual(self.tent.project, self.pitch)
+        self.assertFalse(self.website.memberships.filter(user=self.bob).exists())
 
     def test_within_a_project_as_before(self):
         other = ops.create_list(project=self.website, title="Other", creator=self.ada)

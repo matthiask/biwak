@@ -138,7 +138,8 @@ Templates copy lists the same way (`templates.md`).
   preselected; copying an archived list or one of an archived project
   is possible. Moving to another project is staff only
   (`ops.can_move_to_project()`: not offered to clients, 403 on the page
-  and in the API, refused by `move_to_project()`), clients' own messages
+  and in the API, refused by `move_to_project()` and, for to-dos from
+  another project, `move_todos_to()`: verification, 2026-11-29), clients' own messages
   too (decided 2026-11-29 by the user, verification round 4: "Exposing
   to more staff is fine. I don't know why clients would need to move
   messages anyway."; before, clients moved messages they created into

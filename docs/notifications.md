@@ -237,6 +237,8 @@ It starts again once a mail sent to the address after the rejected one
 arrives (a sign-in code, say), an admin changes the address or clears it in the admin
 (People, "Mail to the selected people works again"); what happened in between isn't mailed afterwards, it's in the
 lantern.
+A rejection reported later of a mail sent before then changes nothing
+either.
 
 ## Replying by mail
 

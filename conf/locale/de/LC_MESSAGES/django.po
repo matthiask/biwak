@@ -584,6 +584,10 @@ msgid "Mail to the address bounced or was marked as spam. Clear it once the addr
 msgstr "Mails an die Adresse kamen zurück oder wurden als Spam markiert. Leere das Feld, sobald die Adresse wieder funktioniert."
 
 #: biwak/accounts/models.py
+msgid "mail undeliverable mark cleared at"
+msgstr "Markierung „Mail unzustellbar“ entfernt am"
+
+#: biwak/accounts/models.py
 msgid "keyboard shortcuts"
 msgstr "Tastenkürzel"
 

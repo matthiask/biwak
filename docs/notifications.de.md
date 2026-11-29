@@ -277,6 +277,8 @@ abgelehnten an die Adresse ging (etwa ein Anmeldecode), ein Admin die Adresse ä
 der Administration zurücksetzt (Personen, „Mails an die ausgewählten
 Personen funktionieren wieder“); was dazwischen passiert ist, wird nicht
 nachträglich gemailt, es ist in der Laterne.
+Auch eine später gemeldete Ablehnung einer Mail, die vorher gesendet
+wurde, ändert dann nichts.
 
 ## Per Mail antworten
 

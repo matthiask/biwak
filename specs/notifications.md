@@ -422,7 +422,11 @@ large).
   to-do completed in the evening and reopened before the 07:00 digest is
   in no digest, and the cancelled ones after midnight are deleted with
   the others. A completion already mailed is
-  followed by a mail of the reopening, so the inbox ends up right. The
+  followed by a mail of the reopening, so the inbox ends up right. One
+  marked sent without a mail (`skipped`, e.g. while the address
+  bounced) and still unread counts as not mailed: its reopening cancels
+  out in mails as in the lantern, both deleted (verification,
+  2026-11-29: the reopening was mailed alone). The
   lantern does the same with the unread ones (`lantern.md`), also when
   one of them was mailed already: someone may get both mails while the
   lantern shows neither, by design (the inbox ends up right, the lantern

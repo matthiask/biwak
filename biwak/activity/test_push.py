@@ -267,6 +267,52 @@ class WhatPushesTest(PushBase):
         self.phone.save()
         self.assertEqual(push.send_due(self.later()), 0)
 
+    def test_not_a_merged_mention_from_before_subscribing(self):
+        """A merged edit moves ``created_at``, not ``waiting_since`` (found
+        2026-11-29, verification: it was pushed)"""
+        start = timezone.now() + dt.timedelta(minutes=1)
+        with time_machine.travel(start, tick=False):
+            self.act(
+                lambda: ops.update_todo(
+                    self.todo,
+                    actor=self.ada,
+                    notes=f"Two poles, {mentions.syntax(self.bob)}?",
+                )
+            )
+        self.phone.created_at = start + dt.timedelta(minutes=1)
+        self.phone.save()
+        with time_machine.travel(start + dt.timedelta(minutes=2), tick=False):
+            self.act(
+                lambda: ops.update_todo(
+                    self.todo,
+                    actor=self.ada,
+                    notes=f"Three poles, {mentions.syntax(self.bob)}?",
+                )
+            )
+        # Merged: one notification
+        self.assertEqual(Notification.objects.filter(user=self.bob).count(), 1)
+        self.assertEqual(push.send_due(start + dt.timedelta(minutes=13)), 0)
+
+    def test_a_mention_after_marking_unread_gets_its_own_hours(self):
+        """Its 12 hours of trying start again, as for one marked sent
+        without a mail and told again (found 2026-11-29, verification)"""
+        self.act(lambda: ops.update_todo(self.todo, actor=self.ada, notes="Two poles"))
+        long_ago = timezone.now() - dt.timedelta(hours=13)
+        Notification.objects.filter(user=self.bob).update(
+            marked_unread_at=timezone.now(),
+            pushed_at=long_ago,
+            push_tried_at=long_ago,
+        )
+        with time_machine.travel(self.later(1), tick=False):
+            self.act(
+                lambda: ops.update_todo(
+                    self.todo,
+                    actor=self.ada,
+                    notes=f"Two poles, {mentions.syntax(self.bob)}?",
+                )
+            )
+        self.assertEqual(push.send_due(self.later(13)), 1)
+
     def test_nothing_without_keys(self):
         self.mention(self.bob)
         with override_settings(WEBPUSH_VAPID_PRIVATE_KEY=""):

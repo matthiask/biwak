@@ -285,7 +285,11 @@ on the hot path.
   verification): one racing a switch reads its result, or the switch
   waits and recomputes what it added. Adding to-dos from a text too
   (`add_from_text()`, verification round 4, 2026-11-29: it stored the
-  list's switch from the instance in memory).
+  list's switch from the instance in memory). A move locks the root it
+  leaves too, both in pk order (`lock_roots()`, `ops.lock_lists()` for
+  to-dos; verification, 2026-11-29: a switch of the list a to-do, or the
+  folder a doc, just left stored it visible inside an internal one).
+  Lists and to-dos lock in one order (`specs/todos.md`).
 - Comments, files attached to texts and events follow their item.
 - **Events store whether their item was visible when they happened**
   (`Event.is_client_visible`, after the visibility review): events keep

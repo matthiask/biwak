@@ -14,7 +14,7 @@ from biwak.accounts.models import APIToken
 from biwak.activity import feed
 from biwak.activity.mails import describe
 from biwak.activity.models import Action, Event
-from biwak.activity.operations import record
+from biwak.activity.operations import importing, record
 from biwak.items import operations as ops
 from biwak.items.models import Item
 from biwak.projects.operations import archive_project
@@ -1035,6 +1035,25 @@ class ToggleNetTest(FeedBase):
         self.assertEqual(
             self.shown(), [Action.COMPLETED, Action.REOPENED, Action.COMPLETED]
         )
+
+    def test_biwak_and_the_import_are_different_people(self):
+        """Without an actor both: Biwak's jobs and the import's own changes
+        (``data["imported"]``) are told apart, as in the history (decided
+        2026-11-29 by the user, verification)"""
+        ops.mark_obsolete(self.todo, actor=None)  # the stale job
+        with importing(at=timezone.now(), noted="basecamp"):
+            ops.reopen(self.todo, actor=None)
+        self.assertEqual(self.shown(), [Action.REOPENED, Action.MARKED_OBSOLETE])
+
+    def test_lines_of_biwak_and_the_import_arent_merged(self):
+        other = ops.create_todo(todolist=self.shared, title="Other", creator=self.ada)
+        Event.objects.all().delete()
+        ops.mark_obsolete(self.todo, actor=None)
+        with importing(at=timezone.now(), noted="basecamp"):
+            ops.mark_obsolete(other, actor=None)
+        events = list(feed.feed_events(self.ada))
+        feed.attach(events, self.ada)
+        self.assertEqual([len(entry.events) for entry in feed.merge(events)], [1, 1])
 
     def test_more_than_an_hour_apart_shows(self):
         event_at(self.ada, Action.COMPLETED, self.todo, NOW - dt.timedelta(minutes=61))
