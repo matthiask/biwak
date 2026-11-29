@@ -31,7 +31,10 @@ darin erstellt wird. Einem Projekt beizutreten abonniert dich für
 nichts, was es schon gibt. „Nicht mehr abonnieren“ geht bei allem, ausser
 bei einem To-do, dem du zugewiesen bist: dort „Zuweisung an mich
 aufheben“. Was dazu noch auf die Mail gewartet hat, wird dann nicht mehr
-gemailt (ausser es erwähnt dich); die Laterne behält es. Eine Mail zu
+gemailt (ausser es erwähnt dich); die Laterne behält es. Dasselbe für
+das, was du nur über eine Frage, Liste oder einen Ordner hörst, die du
+nicht mehr abonnierst: ihre Antworten, Verschiebungen zwischen ihren
+Spalten, Neues darin, ausser du abonnierst diesen Eintrag selbst. Eine Mail zu
 einem Eintrag hat einen Link, um ihn nicht mehr
 zu abonnieren; eine Mail zu mehreren hochgeladenen Dateien, zu mehreren
 To-dos, die dir auf einmal zugewiesen wurden („Ada hat dir 23 To-dos

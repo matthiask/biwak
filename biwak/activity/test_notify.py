@@ -1,5 +1,6 @@
 import datetime as dt
 
+from django.core import mail
 from django.db import IntegrityError, connection, transaction
 from django.test import TestCase
 from django.test.utils import CaptureQueriesContext
@@ -7,7 +8,7 @@ from django.utils import timezone
 
 from biwak.accounts.models import NotificationLevel
 from biwak.activity import lantern, mails, mentions
-from biwak.activity.mails import _deliverable
+from biwak.activity.mails import _deliverable, send_mails
 from biwak.activity.models import (
     Action,
     Event,
@@ -435,6 +436,30 @@ class WatchingListsTest(TestCase):
             index=index,
             actor=actor or self.ada,
         )
+
+    def send(self):
+        mail.outbox.clear()
+        with self.captureOnCommitCallbacks(execute=True):
+            send_mails(now=timezone.now() + dt.timedelta(minutes=15))
+        return [m.subject for m in mail.outbox if m.to == [self.bob.email]]
+
+    def test_unwatching_stops_waiting_column_moves(self):
+        """Unsubscribing from the list stops the mails waiting about moves
+        told only because the person watched it (decided 2026-11-29 by the
+        user, verification round 5); not those of a to-do they're
+        subscribed to themselves"""
+        # Watching after the to-do was created: not subscribed to it
+        self.watch(self.bob)
+        self.assertEqual(self.told(self.move(self.doing)), {self.bob})
+        unsubscribe(self.bob, self.board)
+        self.assertEqual(self.send(), [])
+
+    def test_unwatching_keeps_moves_of_subscribed_to_dos(self):
+        self.watch(self.bob)
+        subscribe(self.bob, self.todo)
+        self.assertEqual(self.told(self.move(self.doing)), {self.bob})
+        unsubscribe(self.bob, self.board)
+        self.assertEqual(self.send(), ["[Website] Fix the login"])
 
     def test_everything_for_a_list_subscribes_to_it(self):
         self.watch(self.bob)

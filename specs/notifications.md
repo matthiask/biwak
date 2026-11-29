@@ -66,7 +66,13 @@ outside changed nothing but fields the batch changed (decided
   `unsubscribe()` marks the item's unsent notifications sent and pushed
   without a mail (`skipped`; they stay in the lantern), except those that would
   tell them unsubscribed too (mentioning or assigning them, reactions
-  to theirs, sharing with them).
+  to theirs, sharing with them). Unsubscribing from a container (a check-in
+  question, a watched list, a folder) also stops what waits about the
+  items in it they'd hear of only through it: a question's answers
+  ("a mail per answer"), a list's column moves and to-dos moved in, new
+  posts; not what's about an item they're subscribed to themselves
+  (decided 2026-11-29 by the user, verification round 5,
+  `operations._skip_waiting()`).
 - Subscribing to a container also means hearing about items created in
   it later, as "Levels" says: on "everything" (a list's watchers: every
   new to-do, even when not assigned); on "only what concerns me" new

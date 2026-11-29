@@ -29,7 +29,9 @@ in it later. Joining a project subscribes you to nothing that exists
 already. "Unsubscribe" works on anything, except a to-do you are
 assigned to: "Unassign me" instead. What was still waiting to be mailed
 about it isn't mailed then (unless it mentions you); the lantern keeps
-it. A mail about one item has a link to
+it. The same for what you'd hear only through a question, list or
+folder you unsubscribe from: its answers, moves between its columns,
+what's new in it, unless you're subscribed to that item itself. A mail about one item has a link to
 unsubscribe from it; a mail about several uploaded files, about several
 to-dos assigned to you at once ("Ada assigned you 23 to-dos"), dated
 at once ("Ada changed the dates of 23 to-dos") or moved into a list you
