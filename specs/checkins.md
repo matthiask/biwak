@@ -205,7 +205,9 @@ Traps the tests cover (`schedule.py`):
   /api/v1/projects/{id}/checkins/resume/`, `biwak checkins resume
   --project ID`). **An imported occurrence of the date asked** (the
   question resumed on the day of an answer imported from Basecamp)
-  becomes Biwak's: those Basecamp didn't ask are asked (and mailed), it
+  becomes Biwak's: those Basecamp didn't ask are asked (and mailed),
+  except who answered it in Biwak already (2026-11-29, verification
+  round 7: they were asked again), it
   is due and summarized the next morning like the others, Basecamp's
   answers included (`_ask()`; found 2026-11-29 in verification round 6:
   it found the occurrence, took it as asked already, and asked nobody
