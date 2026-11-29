@@ -33,14 +33,14 @@ operations, views, API).
   and the modal's error, "Nothing in an archived project or list can be
   shared.", not a bare 403 "You may not do this."; 2026-11-29,
   verification round 7). It locks the item's row first (without the key), as every
-  change does before its event updates the project, then the project
-  it's in now, without the key too (`lock_projects()`, as
-  `archive_project()` locks it): locking the project fully blocked the
-  event of a move holding the item, a deadlock (2026-11-29,
-  verification round 7). Unlike creates and moves to other projects it
-  doesn't lock the project before the item: moves within a project and
-  trashing lock the item and update the project only with their event,
-  so that deadlocked too (checked 2026-11-29). Moved meanwhile to a project the person can't
+  change does before its event updates the project, then its live
+  link, then the project it's in now, without the key too
+  (`lock_projects()`, as `archive_project()` locks it): locking the
+  project fully blocked the event of a move holding the item, a
+  deadlock (2026-11-29, verification round 7). Items first, projects
+  last, everywhere (`access.md`, decided 2026-11-29, verification round
+  8); archiving locks the project's links before the project (it
+  deadlocked with trashing a shared item). Moved meanwhile to a project the person can't
   open, it's refused the same way.
 - **By staff, on any item they see** (internal or visible to clients):
   the second, destructive button is the safeguard. Clients can't create

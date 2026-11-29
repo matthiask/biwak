@@ -51,17 +51,13 @@ def create_public_link(item, *, days, actor):
     verification round 6: the link outlived the archiving and came back
     alive with the project), archived with the reason (``Archived``).
 
-    The item's row first, as every change locks its item before its event
-    updates the project (``record()``), and trashing waits for it before
-    ending the links (found 2026-11-29, verification round 7: a link made
-    while its item was trashed came back with the restore); then the
-    project it's in now (``lock_projects()``, without the key: a full lock
-    blocked the events of a move holding the item, a deadlock). Not the
-    project first, as creates and moves to other projects lock it: moves
-    within a project and trashing lock the item and update the project
-    only with their event, and locking the project first deadlocked with
-    them (checked 2026-11-29). Moved meanwhile to a project
-    the person can't open, it's refused too."""
+    The one lock order (``lock_projects()``, decided 2026-11-29,
+    verification round 8): the item's row first, and trashing waits for
+    it before ending the links (found 2026-11-29, verification round 7: a
+    link made while its item was trashed came back with the restore); then
+    its live link (``lock_links()``), then the project it's in now, without
+    the key. Moved meanwhile to a project the person can't open, it's
+    refused too."""
     from biwak.items.operations import lock_projects
 
     if days not in DAYS:
@@ -72,6 +68,7 @@ def create_public_link(item, *, days, actor):
         .values_list("project_id", flat=True)
         .get(pk=item.pk)
     )
+    lock_links(items=[item.pk])
     lock_projects(project_id)
     item = Item.objects.select_related("project", "parent").get(pk=item.pk)
     if (
@@ -118,15 +115,36 @@ def stop_public_link(item, *, actor):
     return link
 
 
+def _links(*, item=None, items=None, project=None):
+    if item is not None:
+        return PublicLink.objects.filter(
+            item__in=Item.objects.descendants(item, include_self=True)
+        )
+    if items is not None:
+        return PublicLink.objects.filter(item__in=items)
+    return PublicLink.objects.filter(item__project=project)
+
+
+def lock_links(*, item=None, items=None, project=None):
+    """Locks the links ``end_links()`` ends (of the item and what's in it,
+    of the items by pk, or of the project) in pk order: after the items,
+    before the project's row (``lock_projects()``, decided 2026-11-29,
+    verification round 8: archiving locked the project, then the link a
+    trashing held while it waited for the project)"""
+    list(
+        _links(item=item, items=items, project=project)
+        .select_for_update(of=("self",))
+        .order_by("pk")
+        .values_list("pk", flat=True)
+    )
+
+
 def end_links(*, item=None, project=None):
     """Trashing an item (with what's in it) or archiving its project ends
     the links for good: restoring or unarchiving doesn't bring them back
     (decided 2026-11-22). No events of their own, the trashing or
     archiving says it."""
-    if item is not None:
-        items = Item.objects.descendants(item, include_self=True)
-        return PublicLink.objects.filter(item__in=items).delete()[0]
-    return PublicLink.objects.filter(item__project=project).delete()[0]
+    return _links(item=item, project=project).delete()[0]
 
 
 def delete_expired(*, now=None):
