@@ -64,7 +64,7 @@ def _send_all(build, occurrence, pks):
                 message = build(user, occurrence)
             # Its own transaction: the outbox sends it once it's committed
             with transaction.atomic():
-                outbox.send(message, MailKind.CHECKIN)
+                outbox.send(message, MailKind.CHECKIN, item=item)
         except Exception:
             logger.exception("Sending a check-in mail failed")
 

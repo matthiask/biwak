@@ -18,6 +18,7 @@ from django.utils.dateparse import parse_datetime
 from django.utils.translation import gettext, pgettext
 
 from biwak.accounts.models import User
+from biwak.activity import mentions
 from biwak.audit.models import IMPORT_USER_NAME, LoggedAction
 from biwak.items.models import Group, Item, Kind, Status, TodoList
 from biwak.projects.models import Project
@@ -111,6 +112,9 @@ class Change:
     new: str | None = None
     # ``[("+", line), ("-", line), (" ", line)]`` for texts
     diff: list | None = None
+    # Several people typing a doc (``user`` None, ``user_name`` their
+    # names; decided 2026-11-29 by the user, verification round 4)
+    users: list = dataclasses.field(default_factory=list)
 
 
 def diff_lines(old, new, context=1):
@@ -226,7 +230,7 @@ def _assignment(row, who, people):
     )
 
 
-def _updates(row, who, show, fields):
+def _updates(row, who, show, fields, text):
     for column, (label, kind) in fields.get(row.table_name, {}).items():
         if column not in (row.changed_fields or {}):
             continue
@@ -237,8 +241,11 @@ def _updates(row, who, show, fields):
         if kind == PAUSED:
             change.label = gettext("Paused") if new else gettext("Resumed")
         if kind == TEXT:
+            old, new = text(old), text(new)
             change.old, change.new = old or None, new or None
             change.diff = diff_lines(old, new)
+        elif column == "title":
+            change.old, change.new = text(old) or None, text(new) or None
         else:
             change.old, change.new = show(kind, old), show(kind, new)
         yield change
@@ -280,11 +287,21 @@ def history(item, viewer):
     they can see."""
     rows = _rows(item)
     show = _show(rows, viewer, item)
+
+    def text(raw):
+        """Mentions as the pages show them to the viewer: ``@`` and the
+        current name of who they may know (decided 2026-11-29 by the user,
+        verification round 4: the stored syntax was shown)"""
+        if not raw:
+            return raw
+        with mentions.reading_as(viewer):
+            return mentions.plain(raw, item)
+
     fields = _fields(item)
     people = {
         u.pk: u
         for u in User.objects.filter(
-            pk__in={r.user_id for r in rows if r.user_id} | _ids(rows, "user_id")
+            pk__in={pk for r in rows for pk in r.user_ids} | _ids(rows, "user_id")
         )
     }
     # Assigned and asked: named only if the viewer may know them (clients
@@ -296,10 +313,18 @@ def history(item, viewer):
         if row.event_id in stamping:
             continue
         user = people.get(row.user_id)
+        several = [] if user else [people[pk] for pk in row.user_ids if pk in people]
         who = {
             "when": row.created_at,
             "user": user,
-            "user_name": "" if user else (row.user_name or "🧚"),
+            "users": several,
+            "user_name": (
+                ""
+                if user
+                else ", ".join(str(u) for u in several)
+                if several
+                else (row.user_name or "🧚")
+            ),
         }
         if row.table_name in _people_tables():
             if row.action in {"I", "D"}:
@@ -311,9 +336,9 @@ def history(item, viewer):
                     field="created",
                     label=gettext("Created"),
                     kind="created",
-                    new=row.row_data.get("title"),
+                    new=text(row.row_data.get("title")),
                 )
             )
         elif row.action == "U":
-            changes += _updates(row, who, show, fields)
+            changes += _updates(row, who, show, fields, text)
     return list(reversed(changes))

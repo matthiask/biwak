@@ -108,7 +108,13 @@ def doc_edit(request, pk):
         if live.access(request.user, item.pk) != live.WRITE:
             raise PermissionDenied
         operations.save_version(item, actor=request.user)
-        messages.success(request, _("Saved as a version."))
+        item.refresh_from_db()
+        if item.is_draft:
+            # A draft with nothing typed yet stays one: no version (decided
+            # 2026-11-29 by the user, verification round 4)
+            messages.info(request, _("Nothing to save yet."))
+        else:
+            messages.success(request, _("Saved as a version."))
         return redirect("doc_edit", item.pk)
     return _editor(request, item)
 

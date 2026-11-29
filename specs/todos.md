@@ -41,7 +41,9 @@ groupings and "assigned by" 2026-11-21; filters on a list 2026-11-24).
   `Assignment` (todo, user, `assigned_by` nullable, `assigned_at`; the
   old table name `items_todo_assignees`, audited). `assign()` records its
   actor, or `assigned_by={user pk: assigner}`; the next recurring to-do
-  keeps each assignment's assigner, the importer leaves it empty
+  keeps each assignment's assigner, so does a copied list (and a
+  project or list made from a template; decided 2026-11-29 by the user,
+  verification round 4), the importer leaves it empty
   (Basecamp doesn't say).
 - **The picker** (`frontend/people-picker.js`, `PeopleField`, also for
   subscribers and whom to notify): pills with
@@ -249,7 +251,12 @@ groupings and "assigned by" 2026-11-21; filters on a list 2026-11-24).
   hand to a completed to-do whose next one exists (in the trash too)
   starts a new series: completing it creates a next one (decided
   2026-11-28 by the user, verification round 3; it used to create none,
-  silently).
+  silently). A form opened before the to-do was completed and saved
+  afterwards doesn't give it the rule back (decided 2026-11-29 by the
+  user, verification round 4: it did, two series once reopened and
+  completed): the to-do's form carries the rule, end and count it showed
+  (`recurrence_shown`), and leaves the repeat alone when they're posted
+  unchanged; the API and the CLI only change it when given.
 - Comments and attachments stay with the completed to-do; the new one
   links to it ("Previous: completed on 3 March by Ada"). The new one's
   notes show the same files: attachments of its own (new keys, the notes
@@ -257,8 +264,16 @@ groupings and "assigned by" 2026-11-21; filters on a list 2026-11-24).
   their last row (decided 2026-11-28, verification round 1,
   `files.md`).
 - **Ending:** an end date, a count, or removing the rule (which removes
-  both ends). No next one in an archived list or an archived project
+  both ends). An end date before the due date is refused where it's
+  given (form, API: "The repeats can't end before the due date.",
+  `ops.check_repeats_until()`; decided 2026-11-29 by the user,
+  verification round 4); moving the due date past it later isn't. The
+  CLI can't set the end date (it shows it). No next one in an archived list or an archived project
   (`archiving.md`).
+- **Restoring** a to-do from the trash into a list archived meanwhile
+  is allowed, though nothing new goes into an archived list: it was
+  there before (decided 2026-11-29 by the user, verification round 4,
+  `archiving.md`).
 - **API:** `recurrence` (preset or RRULE; `null` or `""` removes it),
   `recurrence_description`, `recurrence_ends_on`, `recurrence_count`,
   `previous_id` on `TodoOut`. `previous_id` only names a previous

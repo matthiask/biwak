@@ -55,6 +55,12 @@ outside changed nothing but fields the batch changed (decided
   ones. Unsubscribing is how to stop hearing about one item; the
   subscribers box ("You're subscribed / Subscribe") is the one setting
   per item. Levels (below) decide who gets subscribed automatically.
+  What waits to be mailed or pushed about the item isn't sent after
+  unsubscribing (decided 2026-11-29 by the user, verification round 4):
+  `unsubscribe()` marks the item's unsent notifications sent and pushed
+  without a mail (they stay in the lantern), except those that would
+  tell them unsubscribed too (mentioning or assigning them, reactions
+  to theirs, sharing with them).
 - Subscribing to a container also means hearing about items created in
   it later, as "Levels" says: on "everything" (a list's watchers: every
   new to-do, even when not assigned); on "only what concerns me" new

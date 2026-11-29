@@ -30,7 +30,9 @@ Eine Liste oder einen Ordner zu abonnieren sagt dir auch, was später
 darin erstellt wird. Einem Projekt beizutreten abonniert dich für
 nichts, was es schon gibt. „Nicht mehr abonnieren“ geht bei allem, ausser
 bei einem To-do, dem du zugewiesen bist: dort „Zuweisung an mich
-aufheben“. Eine Mail zu einem Eintrag hat einen Link, um ihn nicht mehr
+aufheben“. Was dazu noch auf die Mail gewartet hat, wird dann nicht mehr
+gemailt (ausser es erwähnt dich); die Laterne behält es. Eine Mail zu
+einem Eintrag hat einen Link, um ihn nicht mehr
 zu abonnieren; eine Mail zu mehreren hochgeladenen Dateien, zu mehreren
 To-dos, die dir auf einmal zugewiesen wurden („Ada hat dir 23 To-dos
 zugewiesen“), deren Daten auf einmal geändert wurden („Ada hat die
@@ -111,7 +113,8 @@ Seite „Alle Benachrichtigungen“ hat die ganze Liste mit „Ungelesen“ und
 - **Alle als gelesen markieren**, oder markiere einen Eintrag als
   gelesen oder ungelesen. Was du als ungelesen markierst, bleibt in der
   Laterne und wird nicht mehr gemailt, ausser eine Änderung daran
-  erwähnt dich zum ersten Mal.
+  erwähnt dich zum ersten Mal. Liest du ihn wieder, werden Änderungen
+  wie gewohnt gemailt.
 - Ein To-do, das dieselbe Person erledigt und wieder öffnet, zeigt nur
   die Änderung am Ende, oder nichts, wenn es wieder ist wie am Anfang;
   Mails tun dasselbe.
@@ -235,13 +238,17 @@ alles sofort.
   nach Projekt gruppiert wie die Zusammenfassung (oder als die übliche
   Mail, wenn es um einen Eintrag geht). Mit der täglichen
   Zusammenfassung kommt sie zu Beginn deiner ersten Arbeitszeit des
-  Tages statt um 07:00, nur an Arbeitstagen.
+  Tages statt um 07:00, nur an Arbeitstagen. Schaltest du die
+  Ruhezeiten aus, kommt, was auf die Zusammenfassung gewartet hat, mit
+  der nächsten um 07:00.
 - **Abwesend bis zu einem Tag** (Einstellungen, „Abwesenheit“), mit
   einer einzeiligen Notiz, wenn du willst („ab dem 4. zurück, frag
   solange Bob“): In der Zeit wird nichts gemailt, auch keine
   Zusammenfassungen. Am Tag nach diesem Tag endet sie von selbst, und
   eine Mail sagt, was in der Zeit passiert ist, unter Beachtung der
-  Ruhezeiten; „Ich bin zurück“ beendet sie früher. Admins tragen jemanden
+  Ruhezeiten; „Ich bin zurück“ beendet sie früher. Mit der täglichen
+  Zusammenfassung kommt, was in der Zeit passiert ist, mit der nächsten
+  um 07:00. Admins tragen jemanden
   auf der Seite der Person als abwesend ein („Abwesenheit eintragen…“),
   wenn es vergessen ging.
 - **Nichts überspringt das Warten:** Erwähnungen, „Jetzt

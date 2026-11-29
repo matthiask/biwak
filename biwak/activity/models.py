@@ -333,6 +333,9 @@ class Notification(models.Model):
     # Pushed to the person's devices, or not to be pushed any more (quiet
     # hours, away: nothing later; specs/web-push.md)
     pushed_at = models.DateTimeField(_("pushed at"), null=True, blank=True)
+    # The first try to push it, which the push's 12 hours of trying count
+    # from (decided 2026-11-29 by the user, verification round 4)
+    push_tried_at = models.DateTimeField(_("push tried at"), null=True, blank=True)
 
     class Meta:
         ordering = ["created_at", "pk"]

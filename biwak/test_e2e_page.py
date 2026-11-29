@@ -754,6 +754,22 @@ class FiltersTest(E2ETestCase):
         expect(page.locator("#id_assignee option:checked")).to_have_text("Anybody")
         self.assertEqual(self.errors, [])
 
+    def test_filters_that_stopped_being_valid_are_dropped(self):
+        """A remembered filter that isn't valid any more (a project gone, a
+        person no longer to choose) isn't restored again; the valid ones
+        stay (decided 2026-11-29 by the user, verification round 4)"""
+        page = self.page
+        self.goto(page, "/todos/?project=999999&state=completed")
+        expect(page.locator("#id_project")).to_have_attribute("aria-invalid", "true")
+        self.assertEqual(
+            page.evaluate("localStorage.getItem('filters:/todos/')"), "state=completed"
+        )
+        self.goto(page, "/")
+        expect(page.locator(".wb-nav-links a", has_text="To-dos")).to_have_attribute(
+            "href", "/todos/?state=completed"
+        )
+        self.assertEqual(self.errors, [])
+
     def test_search_is_not_remembered(self):
         page = self.page
         self.goto(page, "/search/?q=Plan")

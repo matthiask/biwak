@@ -91,6 +91,17 @@ class BeingStaleTest(StaleBase):
         )
         self.assertEqual(self.stale(run_at), {"Due", "Touched"})
 
+    def test_days_are_local_across_a_clock_change(self):
+        """The 90 days are local days: an hour off across the change to
+        winter time (decided 2026-11-29 by the user, verification round 4)"""
+        self.make("Due", age=200, due_on=dt.date(2026, 8, 1))
+        self.assertEqual(
+            self.stale(dt.datetime(2026, 10, 29, 23, 30, tzinfo=ZURICH)), set()
+        )
+        self.assertEqual(
+            self.stale(dt.datetime(2026, 10, 30, 0, 0, 1, tzinfo=ZURICH)), {"Due"}
+        )
+
     def test_starting_later(self):
         self.make(
             "Later",

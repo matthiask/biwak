@@ -14,7 +14,9 @@
     <div class="card mb-2">
       <div class="card-body py-2">
         <div class="small text-body-secondary">
-          <strong>{% if change.user %}{% person_link change.user %}{% else %}{{ change.user_name }}{% endif %}</strong>
+          <strong
+          >{% if change.user %}{% person_link change.user %}{% elif change.users %}{% for user in change.users %}{% person_link user %}{% if not forloop.last %},
+                {% endif %}{% endfor %}{% else %}{{ change.user_name }}{% endif %}</strong>
           · {{ change.when|moment }}
         </div>
         <div>

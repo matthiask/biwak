@@ -1674,8 +1674,8 @@ msgid "project"
 msgstr "Projekt"
 
 #: biwak/activity/models.py biwak/bookmarks/models.py biwak/files/models.py
-#: biwak/inbound/models.py biwak/items/models.py biwak/public_links/models.py
-#: biwak/reactions/models.py
+#: biwak/inbound/models.py biwak/items/models.py biwak/outbox/models.py
+#: biwak/public_links/models.py biwak/reactions/models.py
 msgid "item"
 msgstr "Eintrag"
 
@@ -1763,6 +1763,10 @@ msgstr "zurückgehalten am"
 #: biwak/activity/models.py
 msgid "pushed at"
 msgstr "gepusht am"
+
+#: biwak/activity/models.py
+msgid "push tried at"
+msgstr "Push zuerst versucht am"
 
 #: biwak/activity/models.py biwak/outbox/models.py
 msgid "notification"
@@ -2621,6 +2625,10 @@ msgstr "Wollen davon hören."
 #: biwak/files/common.py
 msgid "They hear about it and its comments."
 msgstr "Wer abonniert ist, hört davon und von den Kommentaren dazu."
+
+#: biwak/files/docs.py
+msgid "Nothing to save yet."
+msgstr "Noch nichts zu speichern."
 
 #: biwak/files/docs.py
 msgid "Saved as a version."
@@ -3908,6 +3916,10 @@ msgstr "Ein Startdatum braucht eine Fälligkeit."
 #: biwak/items/operations.py
 msgid "The start date can't be after the due date."
 msgstr "Das Startdatum kann nicht nach der Fälligkeit liegen."
+
+#: biwak/items/operations.py
+msgid "The repeats can't end before the due date."
+msgstr "Die Wiederholungen können nicht vor der Fälligkeit enden."
 
 #: biwak/items/operations.py
 #, python-format

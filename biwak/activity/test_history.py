@@ -119,6 +119,27 @@ class HistoryTest(TestCase):
         )
         self.assertEqual(first.diff[-1], ("+", "Eight"))
 
+    def test_mentions_shown_like_on_the_pages(self):
+        """``@`` and the current name, not the stored syntax (decided
+        2026-11-29 by the user, verification round 4)"""
+        from biwak.activity import mentions
+
+        set_user_name(self.ada)
+        ops.update_todo(
+            self.item(),
+            actor=self.ada,
+            title=f"Draft for {mentions.syntax(self.bob)}",
+            notes=f"One\nTwo, {mentions.syntax(self.bob)}\nThree",
+        )
+        self.bob.short_name = "Bobby"
+        self.bob.save()
+        notes, title = [
+            c for c in history.history(self.item(), self.ada) if c.kind == "changed"
+        ]
+        self.assertEqual((title.old, title.new), ("Draft", "Draft for @Bobby"))
+        self.assertEqual(notes.diff[1:3], [("-", "Two"), ("+", "Two, @Bobby")])
+        self.assertEqual(notes.new, "One\nTwo, @Bobby\nThree")
+
     def test_names_link_to_the_persons_page(self):
         set_user_name(self.bob)
         ops.update_todo(self.item(), actor=self.bob, title="Final")

@@ -27,7 +27,9 @@ You are subscribed to an item when you:
 Subscribing to a list or a folder also tells you about what is created
 in it later. Joining a project subscribes you to nothing that exists
 already. "Unsubscribe" works on anything, except a to-do you are
-assigned to: "Unassign me" instead. A mail about one item has a link to
+assigned to: "Unassign me" instead. What was still waiting to be mailed
+about it isn't mailed then (unless it mentions you); the lantern keeps
+it. A mail about one item has a link to
 unsubscribe from it; a mail about several uploaded files, about several
 to-dos assigned to you at once ("Ada assigned you 23 to-dos"), dated
 at once ("Ada changed the dates of 23 to-dos") or moved into a list you
@@ -94,7 +96,8 @@ shows what you've read already in the same entry, quieter. The page "All notific
   to the item, at the comment where it applies.
 - **Mark all as read**, or mark one item as read or unread. What you
   mark as unread stays in the lantern and isn't mailed any more, unless
-  a change to it mentions you for the first time.
+  a change to it mentions you for the first time. Once you read it
+  again, changes are mailed as usual.
 - A to-do completed and reopened by the same person shows only the
   change in the end, or nothing when it's back where it started; mails
   do the same.
@@ -200,11 +203,15 @@ everything as it happens.
   grouped by project like the digest (or the usual mail when it's about
   one item). With the daily digest, it comes at the start of your
   first working time of the day instead of 07:00, on working days only.
+  Turning quiet hours off, what waited for the digest comes with the
+  next one at 07:00.
 - **Away until a day** (Settings, "Out of office"), with an optional
   note of one line ("back on the 4th, ask Bob meanwhile"): nothing is
   mailed meanwhile, digests neither. The day after that day it ends by
   itself and one mail says what happened meanwhile, respecting quiet
-  hours; "I'm back" ends it earlier. Admins set somebody away on their
+  hours; "I'm back" ends it earlier. With the daily digest, what
+  happened meanwhile comes with the next digest at 07:00. Admins set
+  somebody away on their
   page ("Set away…") when they forgot.
 - **Nothing skips the wait:** mentions, "Tell them now" and check-in
   summaries wait too. Sign-in codes, security mails, invitations,

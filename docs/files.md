@@ -111,7 +111,8 @@ people with "Manage…" next to the subscribers.
   older than ten minutes; within ten minutes everybody's typing goes
   into the same version, which names who started it and the others who
   typed in it. "Save as a version" makes one on request (with nothing
-  typed since the last one, it keeps that one). Open an older version and "Restore this
+  typed since the last one, it keeps that one; in a new doc with nothing
+  typed yet, it says "Nothing to save yet."). Open an older version and "Restore this
   version" saves its text as a new version.
 - Staff can make a doc read-only ("Make read-only"); nobody can edit
   it until it's made editable again.

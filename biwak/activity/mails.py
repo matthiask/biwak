@@ -762,7 +762,14 @@ def _prepare(user, pks, now, build, kind):
     ).delete()
     if message is None:
         return False
-    outbox.send(message, kind)
+    items = {n.event.item_id for n in deliverable}
+    # About one item: a retry checks they still see it (the outbox)
+    about = (
+        deliverable[0].event.item
+        if kind == MailKind.NOTIFICATION and len(items) == 1
+        else None
+    )
+    outbox.send(message, kind, item=about)
     return True
 
 
@@ -862,10 +869,24 @@ def hold(now):
     )
     held = {user.pk for user in people if mails_held(user, now)}
     if held:
+        # Held since before the last 07:00: still held after it, so the
+        # digest after that 07:00 has passed waits for the next
+        # (``send_mails()``)
         Notification.objects.filter(
-            user__in=held, held_at__isnull=True, **MAILABLE
+            Q(held_at__isnull=True) | Q(held_at__lt=_last_digest_time(now)),
+            user__in=held,
+            **MAILABLE,
         ).update(held_at=now)
     return held
+
+
+def _last_digest_time(now):
+    """The last 07:00 (``DIGEST_AT``) up to ``now``"""
+    local = timezone.localtime(now)
+    day = local.date()
+    if local.time() < DIGEST_AT:
+        day -= dt.timedelta(days=1)
+    return timezone.make_aware(dt.datetime.combine(day, DIGEST_AT))
 
 
 def _send_held(unsent, now):
@@ -932,11 +953,18 @@ def send_mails(*, now=None):
         )
 
     # Digests: at 07:00 (with quiet hours: at the start of the working
-    # time), the unsent notifications of the days before and what waited
+    # time), the unsent notifications of the days before and what waited;
+    # without quiet hours what waited goes with the first 07:00 after it
+    # stopped waiting (``hold()`` moves ``held_at`` past each 07:00 it
+    # still waits: decided 2026-11-29 by the user, verification round 4,
+    # it went at once on "I'm back" or turning quiet hours off)
     local = timezone.localtime(now)
     midnight = local.replace(hour=0, minute=0, second=0, microsecond=0)
     waiting = unsent.filter(
-        Q(created_at__lt=midnight) | Q(held_at__isnull=False),
+        Q(user__quiet_hours=True, held_at__isnull=False)
+        | Q(created_at__lt=midnight, held_at__isnull=True)
+        | Q(created_at__lt=midnight, user__quiet_hours=True)
+        | Q(held_at__lt=_last_digest_time(now)),
         user__mail_delivery=MailDelivery.DIGEST,
     )
     if local.time() < DIGEST_AT:

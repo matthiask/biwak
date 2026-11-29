@@ -17,7 +17,6 @@ from django.core import signing
 from django.db import transaction
 from django.db.models import (
     DateTimeField,
-    ExpressionWrapper,
     F,
     Func,
     Max,
@@ -80,6 +79,30 @@ class LocalMidnight(Func):
         super().__init__(F(field), Value(settings.TIME_ZONE))
 
 
+class LocalDaysLater(Func):
+    """A moment ``days`` later in the installation's time zone: local days,
+    not 24 hours each (decided 2026-11-29 by the user, verification round
+    4: across a clock change it was an hour off local midnight)"""
+
+    template = (
+        "((%(moment)s AT TIME ZONE %(zone)s)"
+        " + %(days)s * interval '1 day') AT TIME ZONE %(zone)s"
+    )
+    output_field = DateTimeField()
+
+    def __init__(self, moment, days):
+        super().__init__(F(moment), F(days), Value(settings.TIME_ZONE))
+
+    def as_sql(self, compiler, connection, **extra):
+        moment, days, zone = (
+            compiler.compile(expression) for expression in self.source_expressions
+        )
+        return (
+            self.template % {"moment": moment[0], "days": days[0], "zone": zone[0]},
+            [*moment[1], *zone[1], *days[1], *zone[1]],
+        )
+
+
 def open_todos():
     """Open to-dos which may get stale: not trashed, not in a template, not
     in an archived list or project, annotated with ``touched_at`` (the
@@ -111,12 +134,7 @@ def stale_todos(now):
     """The open to-dos which are stale at ``now``, the oldest first"""
     return (
         open_todos()
-        .annotate(
-            stale_from=ExpressionWrapper(
-                F("touched_at") + F("stale_days") * Value(dt.timedelta(days=1)),
-                output_field=DateTimeField(),
-            )
-        )
+        .annotate(stale_from=LocalDaysLater("touched_at", "stale_days"))
         .filter(stale_from__lt=now)
         .order_by("touched_at", "pk")
     )

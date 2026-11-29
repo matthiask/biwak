@@ -222,7 +222,8 @@ only). Copies of the list and projects from a template keep it.
 
 Choose how often it repeats: daily, weekly, monthly or yearly, with an
 interval, weekdays, or the nth weekday of the month. Optionally set
-"Repeats until" or "Repeats left". In lists and on the to-dos page, a
+"Repeats until" (not before the due date) or "Repeats left". In lists
+and on the to-dos page, a
 repeating to-do shows a repeat icon; pointing at it says how it repeats.
 
 Completing a repeating to-do creates the next one at the end of the
@@ -270,7 +271,8 @@ The filters apply as you change them:
 
 "Assigned to me" at the top (when someone else is chosen) shows your
 to-dos again, with the other filters kept. Your browser remembers the
-filters; "Reset filters" (there when a filter is set) forgets them. To-dos of archived
+filters, except one that isn't valid any more (a project gone, say);
+"Reset filters" (there when a filter is set) forgets them. To-dos of archived
 lists don't show here, those of archived projects and templates only on
 their own project's page.
 

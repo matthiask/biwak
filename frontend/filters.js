@@ -2,7 +2,8 @@
 // form or page has data-remember; view choices like the grouping and the
 // order are query parameters too) stores its query in the browser, per
 // path, whenever it loads: going back to the defaults (the empty choices, an
-// empty query) forgets the stored one. The links marked data-restore-filters (the top bar's, the
+// empty query) forgets the stored one, and filters it refused aren't
+// stored. The links marked data-restore-filters (the top bar's, the
 // project page's "All to-dos") and the palette's links (through
 // withFilters()) go to such a page with the stored query. "Reset filters"
 // (data-reset-filters) forgets it. Other links keep their own query.
@@ -34,9 +35,22 @@ export function withFilters(href) {
   return stored ? `${url.pathname}?${stored}` : href
 }
 
+// Filters the page refused (Django marks their fields aria-invalid: a
+// project gone, a person no longer to choose) aren't remembered, so they
+// aren't restored again (decided 2026-11-29 by the user, verification
+// round 4: the remembered link showed an empty page for good)
+function invalid(name) {
+  return [...document.getElementsByName(name)].some(
+    (field) => field.getAttribute("aria-invalid") === "true",
+  )
+}
+
 function filtersOf(search) {
   const params = new URLSearchParams(search)
   for (const name of NOT_FILTERS) params.delete(name)
+  for (const name of new Set(params.keys())) {
+    if (invalid(name)) params.delete(name)
+  }
   return params.toString()
 }
 

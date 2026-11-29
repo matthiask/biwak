@@ -186,6 +186,14 @@ def check_dates(starts_on, due_on):
         raise InvalidDates(gettext("The start date can't be after the due date."))
 
 
+def check_repeats_until(ends_on, due_on):
+    """Raises ``InvalidDates`` for a "repeats until" before the due date
+    (decided 2026-11-29 by the user, verification round 4): the forms, the
+    API and the operations, where the end is given"""
+    if ends_on is not None and due_on is not None and ends_on < due_on:
+        raise InvalidDates(gettext("The repeats can't end before the due date."))
+
+
 def _todos_in(todolist_item, group):
     """The open to-dos of a list's group (or the ungrouped ones), in order;
     the list and the group as objects or IDs"""
@@ -239,6 +247,8 @@ def create_todo(
     one in an archived project (``refuse_closed()``). A rule counts from
     the due date (``recurrence_anchor``)."""
     check_dates(starts_on, due_on)
+    if recurrence:
+        check_repeats_until(recurrence_ends_on, due_on)
     refuse_closed(todolist)
     TodoList.objects.select_for_update().get(item=todolist)
     if group is not None and group.todolist_id != todolist.pk:
@@ -969,6 +979,8 @@ def update_todo(
             for name, value in given.items()
         }
         fields_now = _recurrence_fields(*merged.values(), stored=todo.recurrence)
+        if recurrence_ends_on is not _UNCHANGED:
+            check_repeats_until(fields_now["recurrence_ends_on"], todo.due_on)
         for name, value in fields_now.items():
             if getattr(todo, name) != value:
                 setattr(todo, name, value)
@@ -2009,12 +2021,17 @@ def copy_list(
             recurrence_count=todo.recurrence_count,
             recurrence_anchor=anchor,
         )
-        assignees = [
-            a.user_id for a in todo.assignment_set.all() if a.user_id in staying_ids
-        ]
+        # Who assigned them stays (decided 2026-11-29 by the user,
+        # verification round 4)
+        assigners = {
+            a.user_id: a.assigned_by_id
+            for a in todo.assignment_set.all()
+            if a.user_id in staying_ids
+        }
+        assignees = list(assigners)
         Assignment.objects.bulk_create([
-            Assignment(todo_id=new.pk, user_id=pk, assigned_by=actor, assigned_at=now)
-            for pk in assignees
+            Assignment(todo_id=new.pk, user_id=pk, assigned_by_id=by, assigned_at=now)
+            for pk, by in assigners.items()
         ])
         # Assigned means subscribed (specs/subscribers.md), told by nobody:
         # one event for the copy. Deactivated people stay assigned

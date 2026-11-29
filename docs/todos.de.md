@@ -264,8 +264,8 @@ einer Vorlage behalten das.
 
 Wähle, wie oft es sich wiederholt: täglich, wöchentlich, monatlich oder
 jährlich, mit einem Abstand, Wochentagen oder dem n-ten Wochentag im
-Monat. Wenn du willst, setze „Wiederholt sich bis“ oder „Verbleibende
-Wiederholungen“. In Listen und auf der To-do-Seite zeigt ein
+Monat. Wenn du willst, setze „Wiederholt sich bis“ (nicht vor der
+Fälligkeit) oder „Verbleibende Wiederholungen“. In Listen und auf der To-do-Seite zeigt ein
 wiederkehrendes To-do ein Wiederholungssymbol; zeigst du darauf, steht
 da, wie es sich wiederholt.
 
@@ -322,8 +322,9 @@ Die Filter wirken, sobald du sie änderst:
 
 „Mir zugewiesen“ oben (wenn jemand anderes gewählt ist) zeigt wieder
 deine To-dos, mit den anderen Filtern. Dein Browser merkt sich die
-Filter; „Filter zurücksetzen“ (da, wenn ein Filter gesetzt ist) vergisst
-sie. To-dos archivierter Listen erscheinen hier nicht, die archivierter
+Filter, ausser einen, der nicht mehr gilt (etwa ein Projekt, das es
+nicht mehr gibt); „Filter zurücksetzen“ (da, wenn ein Filter gesetzt
+ist) vergisst sie. To-dos archivierter Listen erscheinen hier nicht, die archivierter
 Projekte und von Vorlagen nur auf der Seite ihres eigenen Projekts.
 
 ## Der Kalender

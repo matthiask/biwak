@@ -76,7 +76,10 @@ project) is stale when the latest of these is more than its group's
 
 Dates count from the start of their day in the installation's time zone
 (`TIME_ZONE`), like every other date (fixed 2026-11-28, verification:
-they were compared at midnight UTC, an hour or two late).
+they were compared at midnight UTC, an hour or two late), and the 90
+(or 180) days are local days (`stale.LocalDaysLater`, decided
+2026-11-29 by the user, verification round 4: added in UTC, they were an
+hour off local midnight across a clock change).
 
 What that makes count, with the code as it is (decided 2026-11-26:
 whatever needs no special cases): editing, ticking a box in its notes

@@ -45,7 +45,9 @@ round 2: the CLI hadn't).
   nor the palette's "New to-do"), the API's create and moves, dragging,
   "Move to…" and the selection's "Move…" say so. Reordering what's
   there stays, as does moving to-dos out of an archived list in an
-  active project. The import is exempt. Recurring to-dos in archived
+  active project. Restoring a to-do from the trash into a list archived
+  meanwhile is allowed: it was there before (decided 2026-11-29 by the
+  user, verification round 4). The import is exempt. Recurring to-dos in archived
   projects create no next one either.
 - `archived` and `unarchived` events, in the feed and the history,
   notifying nobody (`notify.SILENT`).

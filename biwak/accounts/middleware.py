@@ -7,9 +7,14 @@ from django.utils.translation import activate, deactivate
 
 
 def set_user_name(user):
-    """Who the audit log (biwak/audit/) records for changes, a person or a
-    name like ``Fairy tasks``"""
-    if not isinstance(user, str):
+    """Who the audit log (biwak/audit/) records for changes, a person, a
+    name like ``Fairy tasks`` or several people (a list, ``users-5,7``:
+    their IDs, which the history reads, ``audit_user_ids()``; decided
+    2026-11-29 by the user, verification round 4: their short names could
+    read as somebody else, or vanish)"""
+    if isinstance(user, (list, tuple)):
+        user = _several(user)
+    elif not isinstance(user, str):
         user = f"user-{user.pk}-{user.get_short_name()}"
     # PostgreSQL keeps only ASCII in application_name (others become
     # escapes like \xc3\xbc) and 63 bytes: "Jürg" is written "Jurg"
@@ -17,6 +22,21 @@ def set_user_name(user):
     connections["default"].cursor().execute(
         "SET SESSION application_name TO %s", [user]
     )
+
+
+# PostgreSQL's limit of application_name
+NAME_BYTES = 63
+
+
+def _several(users):
+    """``users-5,7``: as many IDs as fit, the first ones"""
+    name = "users-"
+    for i, user in enumerate(users):
+        part = f"{',' if i else ''}{user.pk}"
+        if len(name) + len(part) > NAME_BYTES:
+            break
+        name += part
+    return name
 
 
 @contextmanager

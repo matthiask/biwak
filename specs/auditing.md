@@ -43,7 +43,12 @@ forever.
   and forwarded mails run as the person. Saving what was typed live
   names who typed it, whoever caused the save (a pause, a viewer
   opening the page, `fairy_tasks`): one person as usual, several by
-  their short names ("Bob, Ada", decided 2026-11-28); the job's own name
+  their IDs (`users-5,7`, as many as fit in 63 bytes; the history names
+  each, `audit_user_ids()`; decided 2026-11-29 by the user, verification
+  round 4: by their short names, "Bob, Ada" since 2026-11-28, a short
+  name `user-<id>-…` named that person and one without Latin letters
+  vanished; rows from before stay text, only `user-<id>-…` at the start
+  is read as a person); the job's own name
   comes back afterwards (`user_name_kept()`; not in a transaction a
   database error aborted, whose rollback takes it back anyway: resetting
   there hid the error behind "current transaction is aborted", fixed
@@ -70,7 +75,11 @@ forever.
   subscriptions, which are a log themselves or change too often.
 - **Reading it:** the admin's "Logged actions" (filter by table and
   action); for one item its "History" (the "More" menu, staff only),
-  which condenses it with text diffs (`feed.md`). **The import's own
+  which condenses it with text diffs (`feed.md`). Mentions in titles
+  and texts show as on the pages, `@` and the current name of whom the
+  reader may know (`mentions.plain()`; decided 2026-11-29 by the user,
+  verification round 4: the stored `[@Dora](person:5)` was shown).
+  **The import's own
   stamping is left out** (decided 2026-11-28 by the user, verification
   round 2: an imported to-do read "Completed" twice, once at the run's
   time, once at Basecamp's): updates by "Basecamp import"

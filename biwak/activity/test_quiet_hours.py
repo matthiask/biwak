@@ -308,6 +308,19 @@ class QuietDigestTest(QuietBase):
             self.send_at(moment)
             self.assertEqual(len(self.to_bob()), count, moment)
 
+    def test_turning_them_off_waits_for_the_next_digest(self):
+        """What waited goes with the next 07:00 digest, not at once
+        (decided 2026-11-29 by the user, verification round 4)"""
+        self.comment("2026-11-20 18:30")
+        self.send("2026-11-20 19:00")
+        self.bob.quiet_hours = False
+        self.bob.save()
+        self.send("2026-11-20 20:00")
+        self.send("2026-11-21 06:59")
+        self.assertEqual(self.to_bob(), [])
+        self.send("2026-11-21 07:00")
+        self.assertEqual(len(self.to_bob()), 1)
+
 
 class AwayTest(QuietBase):
     """Away until Wednesday 25 November 2026"""
@@ -366,6 +379,35 @@ class AwayTest(QuietBase):
         self.send(f"{MONDAY} 10:01")
         (message,) = self.to_bob()
         self.assertTrue(message.subject.startswith("[Biwak] What happened"))
+
+    def test_back_early_with_digests(self):
+        """ "I'm back": what waited for digest people goes with the next
+        07:00 digest (decided 2026-11-29 by the user, verification round
+        4)"""
+        self.bob.mail_delivery = MailDelivery.DIGEST
+        self.bob.save()
+        self.comment(f"{MONDAY} 09:00", content="One")
+        self.send("2026-11-24 07:00")
+        self.bob.away_until = None
+        self.bob.save()
+        self.send("2026-11-24 10:01")
+        self.send("2026-11-25 06:59")
+        self.assertEqual(self.to_bob(), [])
+        self.send("2026-11-25 07:00")
+        (message,) = self.to_bob()
+        self.assertIn("1 comment by Ada Example.", message.body)
+
+    def test_back_before_seven_with_digests(self):
+        self.bob.mail_delivery = MailDelivery.DIGEST
+        self.bob.save()
+        self.comment(f"{MONDAY} 09:00", content="One")
+        self.send("2026-11-24 06:00")
+        self.bob.away_until = None
+        self.bob.save()
+        self.send("2026-11-24 06:30")
+        self.assertEqual(self.to_bob(), [])
+        self.send("2026-11-24 07:00")
+        self.assertEqual(len(self.to_bob()), 1)
 
     def test_questions_arent_held_by_quiet_hours(self):
         """Check-in questions are asked at their own time; people away

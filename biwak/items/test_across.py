@@ -141,6 +141,27 @@ class CopyListTest(Fixture, TestCase):
         _tent, stove = ops.open_todos(copy)
         self.assertEqual(list(stove.todo.assignees.all()), [])
 
+    def test_assigned_by_kept(self):
+        """Copies keep who assigned them, also nobody (decided 2026-11-29
+        by the user, verification round 4)"""
+        from biwak.items.models import Assignment
+
+        Assignment.objects.filter(todo__item=self.tent, user=self.bob).update(
+            assigned_by=self.bob
+        )
+        Assignment.objects.filter(todo__item=self.tent, user=self.ada).update(
+            assigned_by=None
+        )
+        tent, _stove = ops.open_todos(self.copy(visible=True))
+        self.assertEqual(
+            dict(
+                Assignment.objects.filter(todo__item=tent).values_list(
+                    "user", "assigned_by"
+                )
+            ),
+            {self.ada.pk: None, self.bob.pk: self.bob.pk},
+        )
+
     def test_title(self):
         """The list's own; " (copy)", " (copy 2)" only on a clash ignoring
         case (decided 2026-11-22)"""

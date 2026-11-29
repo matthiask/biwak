@@ -433,6 +433,36 @@ class QuietTest(PushBase):
         self.webpush.side_effect = None
         self.assertEqual(push.send_due(at("2026-11-23 17:00")), 1)
 
+    def test_quiet_hours_turned_off_meanwhile(self):
+        """The 12 hours count from the first try, not from when it became
+        due by the current settings (decided 2026-11-29 by the user,
+        verification round 4: turning quiet hours off dropped it untried)"""
+        self.quiet_mention("2026-11-20 18:30")
+        self.assertEqual(push.send_due(at("2026-11-21 10:00")), 0)
+        self.bob.quiet_hours = False
+        self.bob.save()
+        self.assertEqual(push.send_due(at("2026-11-21 10:01")), 1)
+
+    def test_working_days_added_meanwhile(self):
+        self.quiet_mention("2026-11-20 18:30")
+        self.assertEqual(push.send_due(at("2026-11-21 10:00")), 0)
+        self.bob.working_days = list(range(7))
+        self.bob.save()
+        self.assertEqual(push.send_due(at("2026-11-22 08:00")), 1)
+
+    def test_failing_just_before_the_working_times_end(self):
+        """One failure at 17:59 is tried again at the next start: the 12
+        hours of trying are the person's working time (decided 2026-11-29
+        building round 4's decisions)"""
+        self.quiet_mention("2026-11-20 17:40")
+        self.webpush.side_effect = WebPushException(
+            "failed", response=Mock(status_code=500)
+        )
+        with self.assertLogs("biwak.activity.push", "WARNING"):
+            self.assertEqual(push.send_due(at("2026-11-20 17:59")), 0)
+        self.webpush.side_effect = None
+        self.assertEqual(push.send_due(at("2026-11-23 08:00")), 1)
+
 
 class FailuresTest(PushBase):
     def failing(self, status):

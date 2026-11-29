@@ -127,7 +127,10 @@ verification round 2).
   (`Notification.marked_unread_at`); an edit merged into it stays
   unmailed, a new event is mailed as usual. An edit merged into it that
   mentions them for the first time since is mailed and pushed (decided
-  2026-11-28: a first mention tells, `notify._tell()`).
+  2026-11-28: a first mention tells, `notify._tell()`). Reading clears
+  the mark: an edit merged in after reading is mailed and pushed as
+  usual (decided 2026-11-29 by the user, verification round 4: it stayed
+  unmailed for good).
 - **Switching mail back from "none":** whatever is unread and wasn't
   marked unread by hand goes with the next mail or digest. To a mail
   per change (decided 2026-11-28, it was a mail per item): what piled
