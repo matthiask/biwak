@@ -336,7 +336,10 @@ the content in a card (`card`, `card-body`, like the to-do's page, its
   the doc not changed (`updated_at` stays), no event, and nobody's
   whole-text save a conflict (decided 2026-11-28 by the user,
   verification round 3: the copy was the saver's, so others' saves
-  based on the version before were refused).
+  based on the version before were refused). On a draft with nothing
+  typed it saves nothing and says "Nothing to save yet." (decided
+  2026-11-29 by the user, verification round 4: it said "Saved as a
+  version.").
   Its `edited` events go only to who changed something (decided
   2026-11-28 by the user, verification round 2: the saver got one, and
   was a co-author, for others' typing merged): with others' typing

@@ -788,6 +788,18 @@ class EditTest(Fixture, TestCase):
             ["Typed", "Shared **text**"],
         )
 
+    def test_save_as_a_version_of_an_empty_draft(self):
+        """Nothing saved, and it says so (decided 2026-11-29 by the user,
+        verification round 4: it said "Saved as a version.")"""
+        doc = ops.create_draft(project=self.project, creator=self.ada)
+        self.client.force_login(self.ada)
+        response = self.client.post(
+            self.url("doc_edit", doc), {"new_version": "1"}, follow=True
+        )
+        self.assertContains(response, "Nothing to save yet.")
+        self.assertNotContains(response, "Saved as a version.")
+        self.assertFalse(doc.doc.versions.exists())
+
     def test_clients_watch_docs_staff_created(self):
         """Clients change only what they created (specs/access.md); the
         others they watch (decided 2026-11-20)"""

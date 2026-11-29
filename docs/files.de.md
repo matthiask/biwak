@@ -132,7 +132,8 @@ hinzu.
   kommt, was alle tippen, in dieselbe Version, die nennt, wer sie
   begonnen hat und wer sonst darin getippt hat. „Als Version speichern“
   erstellt eine auf Wunsch (wurde seit der letzten nichts getippt,
-  behält es diese). Öffne eine
+  behält es diese; in einem neuen Dokument, in dem noch nichts steht,
+  heisst es „Noch nichts zu speichern.“). Öffne eine
   ältere Version, und „Diese Version wiederherstellen“ speichert ihren
   Text als neue Version.
 - Mitarbeitende können ein Dokument schreibgeschützt machen
