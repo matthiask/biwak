@@ -8,7 +8,8 @@ decided 2026-11-28 by the user).
 **Status:** spec written (2026-11-28); rounds 1, 2 and 3 run on
 2026-11-28; round 2's questions were answered and built the same day,
 round 3's too; rounds 4 and 5 and a second check of the risks run,
-decided and built on 2026-11-29; round 6 run, decided and built on 2026-11-29; round 7 run, decided and built on 2026-11-29. What's open now is under "Open now";
+decided and built on 2026-11-29; round 6 run, decided and built on 2026-11-29; round 7 run, decided and built on 2026-11-29; round 8 run and decided on
+2026-11-29, being built. What's open now is under "Open now";
 the rounds below are the history (each open list says where it was
 settled).
 
@@ -1611,7 +1612,22 @@ a trashed folder; a dry run's match didn't report its cut title
   `biwak projects --discover` with `--joinable` or `--all` ignores
   `--discover`.
 
-**Questions** (for the user): below, with the answers once given.
+**Decided** (the user, 2026-11-29; to build, each in its part's spec):
+"Tell people about it?" tells whoever still sees the doc, skipping the
+others (like new posts), the page saying who was left out; stored
+neutral mention labels are shown as the reader's current name for the
+person, in the reader's language; the palette and search find nameless
+people like the `@` list (clients by what they read and by addresses
+they may see, staff by address); inviting an account without a name by
+somebody who may not name it says why ("Only admins name staff: … stays
+without a name."); `biwak projects join` and the API say "Already a
+member" like the page; a refusal of something gone meanwhile (`ops.Gone`,
+also a public link for an item trashed meanwhile) answers **410 Gone**
+in the API ("it's not really a bad request, just one we do not want to
+honor"), with its message; the import dates a comment on a matched next
+to-do, and Basecamp's own move after undoing an opposite nesting, now
+when older; people who answered an imported occurrence in Biwak are
+added to "asked" at the takeover, without a mail.
 
 **Risks** (not tested): `ops.trash()` doesn't lock or read the item again
 (two trashings, two events; a moved item's event in the old project);
