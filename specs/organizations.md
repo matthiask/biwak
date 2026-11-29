@@ -285,10 +285,21 @@ audit log), delete only without people. Externals manage none
   organizations wouldn't repeat"): the same groups as the project's
   people page, each organization's name once (or "Without an
   organization") over a row of avatars linked to the people's pages,
-  named by their title, inactive people greyed
-  (`projects/_member_avatars.html`, `{% person_avatar %}`). Only there:
-  the people page lists everybody with names ("when we look at people we
-  want to see them all").
+  named by their title (`projects/_member_avatars.html`,
+  `{% person_avatar %}`). Only there: the people page lists everybody
+  with names ("when we look at people we want to see them all").
+- **Inactive people are hidden** (decided 2026-11-29 by the user, GitHub
+  issue #6: "manage people on projects: hide inactive people (in the
+  sidebar of the overview as well)"): members who can't sign in (waiting
+  to be activated, or who left) aren't in the project page's "Members"
+  (an organization with nobody else isn't either) nor in the people
+  page's groups. Those managing members (own staff) find them at the end
+  of the people page, collapsed under a quiet "N inactive people"
+  (`<details>`, `data-inactive-people`), in the same groups and rows
+  ("Remove", the notification choice); clients and externals don't see
+  them. Pickers, mentions and assignees offered active people already;
+  names in texts, events and assignments keep showing them as inactive,
+  and the API's members list keeps them with `is_active`.
 - **A project's people page by organization** (`project_groups()` in
   `biwak/organizations/people.py`): own staff, client organizations,
   external organizations (by name), then people without an organization;

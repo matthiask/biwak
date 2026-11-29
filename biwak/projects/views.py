@@ -522,14 +522,27 @@ def project_people(request, pk):
         )
         invitation_actions(m.user, request.user)
     rows = [(m, notify_row(request.user, project, m.user)) for m in memberships]
+    # Inactive people (waiting to be activated, or who left) are hidden;
+    # those managing members find them behind "N inactive people" (decided
+    # 2026-11-29 by the user, GitHub issue #6)
+    inactive = [row for row in rows if not row[0].user.is_active]
     return render(
         request,
         "projects/people.html",
         {
             "project": project,
             "groups": project_groups(
-                project, rows, can_add=can_manage, viewer=request.user
+                project,
+                [row for row in rows if row[0].user.is_active],
+                can_add=can_manage,
+                viewer=request.user,
             ),
+            "inactive_groups": project_groups(
+                project, inactive, can_add=False, viewer=request.user
+            )
+            if can_manage
+            else [],
+            "inactive_count": len(inactive) if can_manage else 0,
             "notify_choices": [
                 (value, NOTIFY_LABELS[value]) for value in project_ops.NOTIFY_CHOICES
             ],
@@ -797,14 +810,16 @@ def project_detail(request, pk):
             "can_create_lists": ops.can_create(request.user, Kind.LIST)
             and ops.takes_new(project),
             # Avatars by organization, as on the people page (decided
-            # 2026-11-28, GitHub issue #4)
+            # 2026-11-28, GitHub issue #4), the active people only (decided
+            # 2026-11-29, GitHub issue #6)
             "member_groups": project_groups(
                 project,
                 [
                     (m,)
-                    for m in project.memberships.select_related(
-                        "user__organization"
-                    ).order_by(Lower("user__full_name"), "user__email")
+                    for m in project.memberships
+                    .filter(user__is_active=True)
+                    .select_related("user__organization")
+                    .order_by(Lower("user__full_name"), "user__email")
                 ],
                 can_add=False,
                 viewer=request.user,

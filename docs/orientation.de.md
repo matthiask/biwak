@@ -73,7 +73,10 @@ Mitteilungen, Dokumente und Dateien, Check-ins, Mitglieder.
   Externen. Die Seite des Projekts zeigt jede Organisation einmal mit
   einer Reihe von Bildern ihrer Personen (der Name erscheint beim
   Darüberfahren, ein Klick öffnet ihre Seite); „Verwalten“ (oder
-  „Alle“) zeigt sie mit Namen. Mitarbeitende fügen dort Personen hinzu („Personen von …
+  „Alle“) zeigt sie mit Namen. Inaktive Personen (noch nicht aktiviert
+  oder nicht mehr dabei) werden nicht gezeigt; Mitarbeitende finden sie
+  zugeklappt unter „2 inaktive Personen“ am Ende dieser Liste.
+  Mitarbeitende fügen dort Personen hinzu („Personen von …
   hinzufügen“ für eine Organisation im Projekt) oder laden sie per Mail
   ein (siehe [Personen](#personen)), und entfernen sie mit „Entfernen“
   in ihrer Zeile, was vorher nachfragt. Kund:innen und Externe können

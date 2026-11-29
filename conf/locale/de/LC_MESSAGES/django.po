@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Biwak\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-29 20:31+0100\n"
+"POT-Creation-Date: 2026-11-29 21:48+0100\n"
 "PO-Revision-Date: 2026-11-22 14:00+0100\n"
 "Last-Translator: Biwak\n"
 "Language-Team: German\n"
@@ -1030,7 +1030,8 @@ msgstr "Stattdessen wird die Zeichnung angezeigt."
 
 #: biwak/accounts/views.py biwak/items/operations.py biwak/projects/views.py
 #: biwak/templates/accounts/settings.html
-#: biwak/templates/files/upload_form.html biwak/templates/projects/people.html
+#: biwak/templates/files/upload_form.html
+#: biwak/templates/projects/_people_groups.html
 #: biwak/templates/reactions/confirm_remove.html
 msgid "Remove"
 msgstr "Entfernen"
@@ -2563,6 +2564,11 @@ msgid "You can only trash what you created."
 msgstr "Du kannst nur in den Papierkorb legen, was du erstellt hast."
 
 #: biwak/files/api.py
+#, python-format
+msgid "Send “confirm”: “%(key)s” to move it anyway."
+msgstr "Sende „confirm“: „%(key)s“, um es trotzdem zu verschieben."
+
+#: biwak/files/api.py
 msgid "Only staff move things to another project."
 msgstr "Nur Mitarbeitende verschieben etwas in ein anderes Projekt."
 
@@ -2577,11 +2583,6 @@ msgstr "Nur was zuoberst im Projekt liegt, kann dorthin verschoben werden."
 #: biwak/files/api.py
 msgid "Only staff create these."
 msgstr "Nur Mitarbeitende erstellen solche Einträge."
-
-#: biwak/files/api.py
-#, python-format
-msgid "Send “confirm”: “%(key)s” to move it anyway."
-msgstr "Sende „confirm“: „%(key)s“, um es trotzdem zu verschieben."
 
 #: biwak/files/api.py
 msgid "You can only change docs you created."
@@ -2765,7 +2766,7 @@ msgstr "Bearbeiten…"
 #: biwak/templates/checkins/question_form.html
 #: biwak/templates/files/file_form.html biwak/templates/files/message_form.html
 #: biwak/templates/generic/form.html biwak/templates/items/_todo_form.html
-#: biwak/templates/modal_form.html biwak/templates/projects/people.html
+#: biwak/templates/modal_form.html biwak/templates/projects/_people_groups.html
 msgid "Save"
 msgstr "Speichern"
 
@@ -5445,13 +5446,13 @@ msgid "%(field)s can't be empty."
 msgstr "%(field)s darf nicht leer sein."
 
 #: biwak/projects/api.py
-msgid "Only own staff merge projects."
-msgstr "Nur Mitarbeitende der eigenen Organisation führen Projekte zusammen."
-
-#: biwak/projects/api.py
 #, python-format
 msgid "Send “confirm”: “%(key)s” to merge them."
 msgstr "Sende „confirm“: „%(key)s“, um sie zusammenzuführen."
+
+#: biwak/projects/api.py
+msgid "Only own staff merge projects."
+msgstr "Nur Mitarbeitende der eigenen Organisation führen Projekte zusammen."
 
 #: biwak/projects/api.py
 #, python-format
@@ -5480,7 +5481,7 @@ msgstr "Team oder Kund:in"
 
 #: biwak/projects/invitations.py
 #: biwak/templates/organizations/organization_detail.html
-#: biwak/templates/projects/people.html
+#: biwak/templates/projects/_people_groups.html
 msgid "Client"
 msgstr "Kund:in"
 
@@ -5940,11 +5941,11 @@ msgstr "Alles Neue: Jede neue Mitteilung, jedes neue Dokument und jede neue Date
 msgid "The choice has been saved."
 msgstr "Die Wahl wurde gespeichert."
 
-#: biwak/projects/views.py biwak/templates/projects/people.html
+#: biwak/projects/views.py biwak/templates/projects/_people_groups.html
 msgid "Your notifications"
 msgstr "Deine Benachrichtigungen"
 
-#: biwak/projects/views.py biwak/templates/projects/people.html
+#: biwak/projects/views.py biwak/templates/projects/_people_groups.html
 #, python-format
 msgid "Notifications of %(name)s"
 msgstr "Benachrichtigungen von %(name)s"
@@ -5953,7 +5954,7 @@ msgstr "Benachrichtigungen von %(name)s"
 msgid "Add someone"
 msgstr "Jemanden hinzufügen"
 
-#: biwak/projects/views.py biwak/templates/projects/people.html
+#: biwak/projects/views.py biwak/templates/projects/_people_groups.html
 #, python-format
 msgid "Add people from %(organization)s"
 msgstr "Personen von %(organization)s hinzufügen"
@@ -6555,7 +6556,7 @@ msgstr "Diese Seite gibt es nicht, oder du kannst sie nicht sehen."
 msgid "Server error"
 msgstr "Serverfehler"
 
-#: biwak/templates/500.html
+#: biwak/templates/500.html biwak/templates/base.html
 msgid "Something went wrong. Please try again later."
 msgstr "Etwas ist schiefgelaufen. Bitte versuche es später noch einmal."
 
@@ -8941,6 +8942,11 @@ msgstr "Noch keine Projekte."
 msgid "every project, also the limited ones you're not a member of (to join them), with what's left to do."
 msgstr "jedes Projekt, auch die eingeschränkten, in denen du nicht Mitglied bist (um beizutreten), mit dem, was noch zu tun ist."
 
+#: biwak/templates/projects/_people_groups.html
+#, python-format
+msgid "Remove %(name)s from the project"
+msgstr "%(name)s aus dem Projekt entfernen"
+
 #: biwak/templates/projects/all.html
 msgid "Active staff"
 msgstr "Aktive Mitarbeitende"
@@ -9057,13 +9063,15 @@ msgid "Invite by email"
 msgstr "Per Mail einladen"
 
 #: biwak/templates/projects/people.html
-#, python-format
-msgid "Remove %(name)s from the project"
-msgstr "%(name)s aus dem Projekt entfernen"
-
-#: biwak/templates/projects/people.html
 msgid "No members yet."
 msgstr "Noch keine Mitglieder."
+
+#: biwak/templates/projects/people.html
+#, python-format
+msgid "%(counter)s inactive person"
+msgid_plural "%(counter)s inactive people"
+msgstr[0] "%(counter)s inaktive Person"
+msgstr[1] "%(counter)s inaktive Personen"
 
 #: biwak/templates/projects/people.html
 msgid "All staff can open this project. Members are listed, can be mentioned and are included when someone notifies everybody in the project."

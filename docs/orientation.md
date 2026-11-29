@@ -64,7 +64,9 @@ lists, messages, docs and files, check-ins, members.
   first, then the clients' organizations, then externals'. The project's
   page shows each organization once with a row of its people's pictures
   (the name shows on hovering, a click opens their page); "Manage" (or
-  "All") lists them with their names. Staff add
+  "All") lists them with their names. Inactive people (not activated
+  yet, or who left) aren't shown; staff find them collapsed under "2
+  inactive people" at the end of that list. Staff add
   people there, "Add people from …" an organization in the project, or
   invite them by email (see [People](#people)), and remove them with
   "Remove" in their row, which asks first.
