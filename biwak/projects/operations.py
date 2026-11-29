@@ -716,6 +716,20 @@ def projects_to_join(user):
     )
 
 
+def offers_joining(user, project):
+    """Whether the pages of ``project``, which the person can open, say
+    they aren't a member, with "Join" (specs/projects-overview.md): own
+    staff not in it, as ``projects_to_join()`` (archived ones too, as the
+    join button always offered); clients and externals are members of
+    everything they open, templates have no members"""
+    return (
+        user.is_authenticated
+        and user.sees_all_access
+        and not project.is_template
+        and not project.is_member(user)
+    )
+
+
 @transaction.atomic
 def archive_project(project, *, actor):
     """Out of the lists and the feed; everything stays readable. Its

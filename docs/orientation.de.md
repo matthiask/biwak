@@ -46,7 +46,9 @@ Mitteilungen, Dokumente und Dateien, Check-ins, Mitglieder.
   die für alle Mitarbeitenden offen sind und die du öffnen kannst, ohne
   Mitglied zu sein, mit „Beitreten“. Wer beitritt, steht bei den
   Mitgliedern, kann erwähnt werden und ist dabei, wenn jemand alle im
-  Projekt benachrichtigt.
+  Projekt benachrichtigt. Jede Seite eines Projekts, in dem du nicht
+  Mitglied bist, sagt das, mit „Beitreten“, das dich auf dieselbe Seite
+  zurückbringt.
 - Ein Projekt ist offen für alle Mitarbeitenden oder auf seine
   Mitglieder eingeschränkt; Kund:innen sehen nur Projekte, in denen sie
   Mitglied sind, und darin nur, was ihnen gezeigt wird

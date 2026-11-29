@@ -43,7 +43,9 @@ lists, messages, docs and files, check-ins, members.
 - **Discover projects** (staff) lists the other projects open to all
   staff, which you can open without being a member, with "Join". Joining
   lists you among the members, lets people mention you and includes you
-  when somebody notifies everybody in the project.
+  when somebody notifies everybody in the project. Every page of a
+  project you aren't a member of says so, with "Join", which brings you
+  back to the same page.
 - A project is open to all staff or limited to its members; clients
   only see projects they are members of, and in them only what is shown
   to them ([Clients](clients.md)). Whoever can't open a project any

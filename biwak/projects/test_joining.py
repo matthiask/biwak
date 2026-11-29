@@ -7,6 +7,7 @@ from django.urls import reverse
 
 from biwak.accounts.models import APIToken
 from biwak.bookmarks import operations as bookmarks
+from biwak.items import operations as ops
 from biwak.projects import operations as project_ops
 from biwak.projects.models import Project
 from biwak.test_utils import external, person, project, tags
@@ -151,3 +152,110 @@ class APITest(JoiningBase):
     def test_archived_ones_are_all_one_can_open(self):
         self.assertEqual(self.api(self.ada, archived="true"), ["Old"])
         self.assertEqual(self.api(self.ada, archived="true", discover="true"), ["Old"])
+
+
+class MarkerTest(JoiningBase):
+    """On every page of a project one isn't a member of, "Join" back to the
+    same page"""
+
+    def setUp(self):
+        super().setUp()
+        self.list = ops.create_list(
+            project=self.other, title="Launch", creator=self.ada, visible=True
+        )
+        self.todo = ops.create_todo(todolist=self.list, title="Tent", creator=self.ada)
+        self.message = ops.create_message(
+            project=self.other, title="Hello", creator=self.ada, visible=True
+        )
+        self.doc = ops.create_doc(
+            project=self.other, title="Plan", creator=self.ada, visible=True
+        )
+
+    def get(self, user, url):
+        self.client.force_login(user)
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 200, url)
+        return response
+
+    def markers(self, response):
+        return tags(response.content.decode(), cls="wb-join-marker")
+
+    def pages(self, p):
+        return [
+            p.get_absolute_url(),
+            reverse("project_people", args=[p.pk]),
+            reverse("project_messages", args=[p.pk]),
+            reverse("project_feed", args=[p.pk]),
+        ]
+
+    def test_on_the_project_page_and_every_page_in_it(self):
+        urls = [
+            *self.pages(self.other),
+            self.list.get_absolute_url(),
+            self.todo.get_absolute_url(),
+            self.message.get_absolute_url(),
+            self.doc.get_absolute_url(),
+        ]
+        for url in urls:
+            with self.subTest(url=url):
+                response = self.get(self.ada, url)
+                self.assertEqual(len(self.markers(response)), 1)
+                self.assertContains(response, "You're not a member of this project.")
+                self.assertContains(
+                    response, f'<input type="hidden" name="next" value="{url}">'
+                )
+                # The one "Join": the header has none of its own
+                self.assertContains(
+                    response, reverse("project_join", args=[self.other.pk]), count=1
+                )
+
+    def test_not_for_members(self):
+        for url in self.pages(self.mine):
+            with self.subTest(url=url):
+                response = self.get(self.ada, url)
+                self.assertEqual(self.markers(response), [])
+                self.assertNotContains(response, "/join/")
+
+    def test_never_for_clients_and_externals(self):
+        """They're members of every project they open"""
+        for user in [self.cleo, self.pia]:
+            for url in self.pages(self.mine):
+                with self.subTest(user=user, url=url):
+                    self.assertEqual(self.markers(self.get(user, url)), [])
+
+    def test_not_for_templates(self):
+        response = self.get(self.ada, self.template.get_absolute_url())
+        self.assertEqual(self.markers(response), [])
+        self.assertNotContains(response, "/join/")
+
+    def test_archived_projects_as_the_join_button_always_did(self):
+        """``projects_to_join()`` has the archived projects one can open"""
+        response = self.get(self.ada, self.archived.get_absolute_url())
+        self.assertEqual(len(self.markers(response)), 1)
+
+    def test_joining_goes_back_to_the_page(self):
+        self.client.force_login(self.ada)
+        url = self.todo.get_absolute_url()
+        response = self.client.post(
+            reverse("project_join", args=[self.other.pk]), {"next": url}
+        )
+        self.assertRedirects(response, url)
+        self.assertTrue(self.other.is_member(self.ada))
+        self.assertEqual(self.markers(self.get(self.ada, url)), [])
+
+    def test_not_elsewhere(self):
+        self.client.force_login(self.ada)
+        response = self.client.post(
+            reverse("project_join", args=[self.other.pk]),
+            {"next": "https://example.com/"},
+        )
+        self.assertRedirects(response, self.other.get_absolute_url())
+
+    def test_clients_and_externals_cant_join(self):
+        self.client.force_login(self.cleo)
+        response = self.client.post(reverse("project_join", args=[self.other.pk]))
+        self.assertEqual(response.status_code, 403)
+        self.client.force_login(self.pia)
+        response = self.client.post(reverse("project_join", args=[self.other.pk]))
+        self.assertEqual(response.status_code, 404)
+        self.assertFalse(self.other.is_member(self.pia))

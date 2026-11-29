@@ -14,7 +14,13 @@ from biwak.accounts.models import Color, User, own_staff
 from biwak.activity import feed
 from biwak.activity.models import Action, Event
 from biwak.files import queries as file_queries
-from biwak.forms import ColorSwatches, Form, ModelForm, PersonChoiceField
+from biwak.forms import (
+    ColorSwatches,
+    Form,
+    ModelForm,
+    PersonChoiceField,
+    next_url,
+)
 from biwak.items import glance, operations as ops, visibility
 from biwak.items.models import Item, Kind, Status
 from biwak.modals import form_response
@@ -347,12 +353,13 @@ def project_create(request):
 @require_POST
 def project_join(request, pk):
     """Staff join all-access projects, admins also limited ones (recorded:
-    specs/access.md); joining subscribes to nothing that exists already"""
+    specs/access.md); joining subscribes to nothing that exists already.
+    Back to ``next`` (the page the marker was on), else to the project"""
     if request.user.is_client:
         raise PermissionDenied
     project = get_object_or_404(project_ops.projects_to_join(request.user), pk=pk)
     project_ops.add_member(project, request.user, actor=request.user)
-    return redirect(project)
+    return redirect(next_url(request) or project)
 
 
 NOTIFY_LABELS = {
@@ -726,7 +733,6 @@ def project_detail(request, pk):
             "front_messages": file_queries.front_messages(project, request.user),
             "front_files": file_queries.front_files(project, request.user),
             "root_counts": file_queries.root_counts(project, request.user),
-            "is_member": project.is_member(request.user),
             "events": events,
         },
     )

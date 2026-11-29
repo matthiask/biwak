@@ -39,6 +39,22 @@ or not, with nothing showing who is a member.
   projects yet." otherwise.
 - The command palette has "Discover projects" for them, like "All
   projects" and "Go to templates".
+- **A marker on every page of a project you're not a member of**: "You're
+  not a member of this project." with "Join", a quiet line above the
+  page's header (`projects/_join_marker.html` through `{% join_marker
+  project %}`: on the project's page, and in `_breadcrumbs.html`, so
+  every page in the project has it, items and deep links included).
+  Joining goes back to the same page (`next`, `next_url()`; elsewhere,
+  as from the discover list and "All projects", to the project). Who
+  gets it is who the join button was for (`offers_joining()` in
+  `biwak/projects/operations.py`, matching `projects_to_join()`): own
+  staff not in the project; not on templates (no members), never for
+  clients and externals (members of all they open); on archived
+  all-access projects too, which one can join as before (limited ones
+  one isn't in don't open at all).
+- **The header's "Join" is gone** (decided on the way, 2026-11-29): the
+  marker says the same on the project's page and on phones, and one
+  "Join" per page is calmer than two.
 - Home stays as it was (`dashboard.md`): its cards are the bookmarked
   projects, else the recent ones one is a member of, both on the page.
 

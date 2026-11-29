@@ -1,0 +1,13 @@
+{% load biwak i18n %}
+{% if project %}
+  <div class="wb-join-marker" role="note">
+    <span>{% translate "You're not a member of this project." %}</span>
+    <form method="post" action="{% url 'project_join' project.pk %}">
+      {% csrf_token %}
+      <input type="hidden" name="next" value="{{ next }}">
+      <button type="submit" class="btn btn-sm btn-quiet">
+        {% icon "person-plus" %}<span>{% translate "Join" %}</span>
+      </button>
+    </form>
+  </div>
+{% endif %}
