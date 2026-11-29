@@ -156,7 +156,8 @@ instead, like `archived=true` (alphabetical; empty for clients and
 externals, as `joinable/` is for everybody but admins; `templates`
 wins; with `archived=true` the archived ones to discover, and
 `archived=true` alone one's own archived projects, as on the page), and
-`biwak projects --discover [--archived]` shows them (CLI 0.87.0; older
-CLIs keep working, `MINIMUM` stays). The agent skills
+`biwak projects --discover [--archived]` shows them (CLI 0.87.0;
+`MINIMUM` 0.87.0 since 2026-11-29, decided by the user, verification
+round 7: older skills didn't find them). The agent skills
 finding a project by name (`biwak-weekly-summary`, `biwak-from-mail`)
 look there too.
