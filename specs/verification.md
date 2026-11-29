@@ -1964,7 +1964,9 @@ one access check at a time (5). A save in flight when the editor left
 retries like the save at leaving, 30 seconds (risk 2); `send_mails`
 saves the typing of docs nobody edits (`save_left()`, the decision;
 risk 3). Typing during an access change stays dropped when its typist
-lost access (risk 1, `collaboration.md`): asked.
+lost access (risk 1, `collaboration.md`): accepted by the user, who also
+confirmed the 0.2 and 1 second and a busy draft's "Done" going back to
+its editor (2026-11-29).
 
 **Across projects, jobs and the import**
 

@@ -89,7 +89,8 @@ for or removes somebody else.
   without a limit for the doc's row a move held, every waiting typist
   held a thread of the pool until the process' websockets stopped, and
   with an access change to the typist it deadlocked): its database calls
-  wait for a row lock at most 0.2 seconds (`locks.briefly()`,
+  wait for a row lock at most 0.2 seconds (`locks.briefly()`, the 0.2 and
+  the retry's second decided 2026-11-29 by the user,
   `lock_timeout`, below PostgreSQL's deadlock check), and nothing
   takes a project's lock waiting. Typing whose rows are busy is kept in
   the connection, in order, stored a second later (or with the next
@@ -119,7 +120,7 @@ for or removes somebody else.
   doc with the live text, the typing still pending (found 2026-11-29,
   verification round 11: a 503 while the project was held); a draft
   goes back to its editor with "try again" (its typing may be what makes
-  it a doc), the API's `tell` answers that 503. `send_mails`, every
+  it a doc; decided 2026-11-29 by the user), the API's `tell` answers that 503. `send_mails`, every
   minute, saves the typing of docs nobody edits anymore (no editing
   marker, the newest typing older than the 30 seconds of the retries
   after leaving), skipping a busy project without waiting until the
@@ -168,8 +169,8 @@ for or removes somebody else.
   kept in the editor's connection) until the operation commits; stored
   after it, it's judged at the next save like any later typing, so
   dropped when its typist can't change the doc anymore (found 2026-11-29,
-  verification round 11; a fraction of a second of typing, asked of the
-  user whether that's fine).
+  verification round 11; a fraction of a second of typing from somebody
+  losing access: accepted, decided 2026-11-29 by the user).
   `save_live()` saves one doc for other callers (the import's doc
   update). Inside the import too the typing saved before a switch or a
   move is its typist's, now, telling as usual (`save_typing()` leaves

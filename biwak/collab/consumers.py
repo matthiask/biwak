@@ -75,7 +75,7 @@ CLOSE_NOT_FOUND = 4404
 SAVE_AFTER = 3
 SAVE_AT_LEAST_EVERY = 30
 # Typing not stored because its rows were busy is tried again after this
-# long (seconds, **?**: a value the spec didn't fix)
+# long (seconds; decided 2026-11-29 by the user)
 RETRY_AFTER = 1
 # Checks whether the person may still see and edit the doc this often
 # besides the changes telling the editors (live.check_access()), and

@@ -140,8 +140,8 @@ def waiting_at_most(seconds):
         _waiting.reset(token)
 
 
-# How long the websockets' database calls wait for a row lock (seconds,
-# **?**: a value the spec didn't fix): below PostgreSQL's
+# How long the websockets' database calls wait for a row lock (seconds;
+# decided 2026-11-29 by the user): below PostgreSQL's
 # ``deadlock_timeout`` (a second), so they give up before a deadlock is
 # even looked for
 BRIEFLY = 0.2
