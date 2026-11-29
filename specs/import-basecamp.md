@@ -818,6 +818,14 @@ item moved alone to another project got its row in the old one). **Links to
   the new list's twin, or into the group when the new list is internal),
   the mapping moves to it and the old one is deleted
   (`Importer._group_moved()`; Biwak can't move a group between lists).
+  From an internal list into a visible one, its internal to-dos go into
+  the new list's twin, also unchanged ones, reported like the others
+  (found 2026-11-29 in verification round 6: they went along, visible to
+  clients). The new group keeps Biwak's "Keep untouched to-dos" (also
+  its twins' groups take the original's) and comes where Basecamp has it
+  among the list's groups, its `position` (found 2026-11-29 in
+  verification round 6: made again with its title and color, at the
+  end).
   One whose list was moved to another project in Biwak stays there, as
   the import never moves across projects: the run's new to-dos of it come
   into the list Basecamp has, ungrouped. **Columns** missing from their

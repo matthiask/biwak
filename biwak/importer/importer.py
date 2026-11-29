@@ -1867,8 +1867,9 @@ class Importer(Resolver):
         return not (parent_visible and not rec.get("visible_to_clients"))
 
     def _moved(self, label, rec, container, kind):
+        bc_id = f" {rec['id']}" if rec.get("id") is not None else ""
         self.report.internal.append(
-            f"{label} {rec['id']} ({rec.get('title', '')!r}) into"
+            f"{label}{bc_id} ({rec.get('title', '')!r}) into"
             f' {kind} "{container["title"]} (internal)"'
         )
 
@@ -2173,7 +2174,10 @@ class Importer(Resolver):
             found = item.todolist.groups.filter(title=group.title).first()
             if found is None and not self.dry:
                 found = ops.create_group(
-                    todolist=item.todolist, title=group.title, color=group.color
+                    todolist=item.todolist,
+                    title=group.title,
+                    color=group.color,
+                    stale_after=group.stale_after,
                 )
             if found is not None and not self.dry:
                 self._remember(key, bc_id, found)
@@ -2646,8 +2650,11 @@ class Importer(Resolver):
         (decided 2026-11-29 by the user: it stopped every later run): a
         group of its title and color there, its to-dos moved into it (those
         in its twin into the new list's twin, or into the group when the
-        list is internal), the mapping on it, the old one deleted (a group
-        isn't an item, the operations don't move it). One whose list was
+        list is internal; internal ones of an internal list into the twin
+        when the new list is visible, reported), the mapping on it, the old
+        one deleted (a group isn't an item, the operations don't move it).
+        The new group keeps Biwak's "Keep untouched to-dos" and takes
+        Basecamp's position among the list's groups. One whose list was
         moved to another project in Biwak stays there, as the import never
         moves across projects: the run's new to-dos of it come into the
         list Basecamp has, ungrouped. A dry run only goes on without it."""
@@ -2668,13 +2675,28 @@ class Importer(Resolver):
         )
         with transaction.atomic():
             moved = ops.create_group(
-                todolist=item.todolist, title=group.title, color=group.color
+                todolist=item.todolist,
+                title=group.title,
+                color=group.color,
+                stale_after=group.stale_after,
             )
+            if rec.get("position"):
+                ops.move_group(moved, index=rec["position"] - 1)
             self._remember(rec_type, bc_id, moved)
             for todo in Item.objects.filter(todo__group=group).order_by(
                 "position", "pk"
             ):
-                self._move_todo(todo, item, moved, rec)
+                if item.is_client_visible and not todo.is_client_visible:
+                    # Internal where it was, into a visible list: into the
+                    # twin, as a changed one (found 2026-11-29 in
+                    # verification round 6: it went along, visible)
+                    twin, twin_group = self._internal_list(
+                        rec, moved, item.creator, item.project
+                    )
+                    self._moved("to-do", self._todo_rec(todo), self._container, "list")
+                    self._move_todo(todo, twin, twin_group, rec)
+                else:
+                    self._move_todo(todo, item, moved, rec)
             ops.delete_group(group)
             for mapped in twins:
                 old = Group.objects.get(pk=mapped.object_id)
@@ -2693,6 +2715,20 @@ class Importer(Resolver):
                     self._move_todo(todo, twin, twin_group, rec)
                 ops.delete_group(old)
         return moved
+
+    def _todo_rec(self, todo):
+        """What the report names of an imported to-do (``_moved()``)"""
+        bc_id = (
+            ImportedObject.objects
+            .filter(
+                basecamp_type__in=["Todo", "Kanban::Card"],
+                content_type=ContentType.objects.get_for_model(Item),
+                object_id=todo.pk,
+            )
+            .values_list("basecamp_id", flat=True)
+            .first()
+        )
+        return {"id": bc_id, "title": todo.title}
 
     def _todos(self, list_id, item, group, parent_visible, project):
         found = []

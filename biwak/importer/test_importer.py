@@ -2334,6 +2334,84 @@ class GroupMovedTest(ImportCase):
         pots = self.item("Dry the pots")
         self.assertEqual((pots.parent, pots.todo.group), (self.item("Budget"), None))
 
+    def test_keeps_its_settings(self):
+        """Biwak's "Keep untouched to-dos" stays, and it's where Basecamp
+        has it among the new list's groups (found 2026-11-29 in verification
+        round 6: made again with its title and color, at the end)"""
+        Group.objects.filter(title="Week 1").update(stale_after=365)
+        budget = self.item("Budget")
+        ops.create_group(todolist=budget.todolist, title="Later")
+        self.run_import()
+        self.assertEqual(
+            list(budget.todolist.groups.values_list("title", "stale_after")),
+            [("Week 1", 365), ("Later", Group().stale_after)],
+        )
+
+
+class GroupMovedOutOfInternalTest(ImportCase):
+    """A group moved in Basecamp from an internal list into a visible one:
+    its internal to-dos go into the "(internal)" list, also unchanged
+    ones, reported (found 2026-11-29 in verification round 6: they went
+    along, visible to clients)"""
+
+    LATER = "2026-03-01T08:00:00.000Z"
+
+    def test_internal_group_into_visible_list(self):
+        data = self.client_.data
+        group = data["/todolists/301/groups.json"][0] | {
+            "id": 3091,
+            "title": "Prices",
+            "visible_to_clients": False,
+            "parent": {"id": 302, "type": "Todolist", "title": "Budget"},
+        }
+        data["/todolists/302/groups.json"] = [group]
+        data["/todolists/3091/todos.json"] = [
+            data["/todolists/302/todos.json"][0]
+            | {
+                "id": 3092,
+                "title": "Haggle",
+                "description_attachments": [],
+                "description": "",
+                "assignees": [],
+            }
+        ]
+        self.run_import()
+        haggle = self.item("Haggle")
+        self.assertFalse(haggle.is_client_visible)
+        # "Prices" from Budget (internal) to Kitchen plan (visible)
+        data["/todolists/302/groups.json"] = []
+        data["/todolists/301/groups.json"].append(
+            group
+            | {
+                "parent": {"id": 301, "type": "Todolist", "title": "Kitchen plan"},
+                "updated_at": self.LATER,
+            }
+        )
+        report = self.run_import()
+        haggle.refresh_from_db()
+        twin = self.item("Kitchen plan (internal)")
+        self.assertEqual(
+            (haggle.parent, haggle.todo.group.title, haggle.status),
+            (twin, "Prices", Status.ACTIVE),
+        )
+        self.assertFalse(haggle.is_client_visible)
+        self.assertEqual(
+            Group.objects.get(
+                title="Prices", todolist__item__title="Kitchen plan"
+            ).todos.count(),
+            0,
+        )
+        self.assertIn(
+            "to-do 3092 ('Haggle') into list \"Kitchen plan (internal)\"",
+            report.internal,
+        )
+        self.assertEqual(visibility.check(), [])
+        # The next run leaves it there
+        report = self.run_import()
+        haggle.refresh_from_db()
+        self.assertEqual(haggle.parent, twin)
+        self.assertEqual(report.internal, [])
+
 
 class NewInTrashedTest(ImportCase):
     """New Basecamp children of a list or folder in Biwak's trash arrive
