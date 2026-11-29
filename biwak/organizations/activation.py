@@ -180,6 +180,8 @@ def deactivate(users, *, actor):
     (decided 2026-11-28); people who left already are skipped. Refused (``ActivationError``) for oneself and
     when no active admin would be left; all or nothing. Returns the people
     deactivated."""
+    from biwak.files.operations import save_typing
+
     users = lock_with_admins([u.pk for u in users])
     _check(actor, users)
     if any(user.pk == actor.pk for user in users):
@@ -187,6 +189,8 @@ def deactivate(users, *, actor):
     leaving = {user.pk for user in users if deactivatable(user)}
     if any(user.is_admin and user.is_active for user in users if user.pk in leaving):
         check_admins_left(leaving)
+    # What they typed while they could (specs/collaboration.md)
+    save_typing(people=leaving)
     done = []
     for user in users:
         if user.pk not in leaving:

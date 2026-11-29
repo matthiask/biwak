@@ -159,8 +159,10 @@ file is uploaded and a link (an image shows in place) is inserted into
 the text. Files up to 100 MB. Attachments belong to the item whose text
 they're in and aren't listed in folders. Who can open an attachment is
 who can see the item. In a doc, an image shows at once in everybody's
-editor; an image copied from another item becomes the doc's own when
-it's saved, if you can see that item.
+editor. An image or file copied from another item into a text (a doc,
+a to-do's notes, a message, a comment, an answer) becomes that text's
+own when it's saved, if you can see the item it came from; otherwise it
+shows as "attachment".
 
 ## Visibility
 

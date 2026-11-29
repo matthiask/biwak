@@ -113,19 +113,23 @@ def link(item, text, *, actor):
     """Links the attachments ``text`` references to ``item``: those without
     item yet, uploaded by ``actor`` (the one saving the text), in the
     item's project or one it (or what it's in) moved from, for a form left
-    open across the move; those come along. Called by the operations
-    saving texts, in their transaction."""
+    open across the move; those come along. Returns the text to store:
+    references to other items' attachments the actor can see changed to
+    rows of the item's own (``share_seen()``). Called by the operations
+    saving texts, in their transaction, before they store it."""
+    if actor is not None:
+        text = share_seen(item, text, people=[actor])
     keys = set(REFERENCE.findall(text or ""))
     if not keys:
-        return 0
+        return text
     found = Attachment.objects.filter(key__in=keys, item=None, uploaded_by=actor)
-    linked = found.filter(project=item.project_id).update(item=item)
+    found.filter(project=item.project_id).update(item=item)
     foreign = found.exclude(project=item.project_id)
     if foreign.exists():
-        linked += foreign.filter(project__in=_moved_from(item)).update(
+        foreign.filter(project__in=_moved_from(item)).update(
             item=item, project=item.project_id
         )
-    return linked
+    return text
 
 
 def share_seen(item, text, *, people):
@@ -134,7 +138,9 @@ def share_seen(item, text, *, people):
     can see: pasted from another item, new keys pointing at the same
     stored files, the same uploader (like the next to-do of a repeating
     one); a file is deleted with its last row. Decided 2026-11-29 by the
-    user, verification round 5: they rendered as "attachment"."""
+    user, verification round 5: they rendered as "attachment". Every text
+    gets them through ``link()``; docs typed live by several people
+    through ``files.operations._store()``."""
     keys = set(REFERENCE.findall(text or ""))
     if not keys:
         return text

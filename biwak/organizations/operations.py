@@ -635,7 +635,11 @@ def merge(source, target, *, actor, confirmed=False):
             )
         if not confirmed:
             raise ValidationError(merge_warning(source, target), code="confirm")
+    from biwak.files.operations import save_typing
+
     moved = list(source.people.values_list("pk", flat=True))
+    # What they typed while they could (specs/collaboration.md)
+    save_typing(people=moved)
     seen = sight(moved)
     source.people.update(organization=target)
     domains = [d for d in source.domains if d not in target.domains]
@@ -672,6 +676,8 @@ def delete_organization(org, *, actor):
 @transaction.atomic
 def set_organization(user, org, *, actor):
     """Moves the person into ``org`` (or none)"""
+    from biwak.files.operations import save_typing
+
     if user.organization_id == (org.pk if org else None):
         return user
     current = user.organization if user.organization_id else None
@@ -690,6 +696,8 @@ def set_organization(user, org, *, actor):
         # Without an organization, staff are the own organization
         _no_admin_externals([user], own_after=org is not None and org.is_own)
     was_own_staff = user.sees_all_access
+    # What they typed while they could (specs/collaboration.md)
+    save_typing(people=[user])
     seen = sight([user.pk])
     user.organization = org
     user.save(update_fields=["organization"])
@@ -704,6 +712,7 @@ def mark_own(org, *, actor):
     """Marks the own organization (admins only); exactly one
     is marked (decided 2026-11-21), so another one loses it"""
     from biwak.accounts.models import User, own_staff
+    from biwak.files.operations import save_typing
 
     if not (actor.is_authenticated and actor.is_admin):
         raise PermissionError(_("Only admins mark your own organization."))
@@ -720,6 +729,8 @@ def mark_own(org, *, actor):
     # questions they're asked subscribe them again (decided 2026-11-29 by
     # the user, verification round 5)
     affected = [*unmarked, *org.people.values_list("pk", flat=True)]
+    # What they typed while they could (specs/collaboration.md)
+    save_typing(people=affected)
     seen = sight(affected)
     own_before = set(User.objects.filter(own_staff()).values_list("pk", flat=True))
     for old in Organization.objects.filter(kind=Kind.OWN):

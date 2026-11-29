@@ -832,10 +832,10 @@ def create_answer(question_item, user, content, occurrence):
         creator=user,
         position=0,  # Answers are ordered by date
     )
+    content = attachments.link(item, content, actor=user)
     Answer.objects.create(
         item=item, content=content, occurrence=occurrence, author=user
     )
-    attachments.link(item, content, actor=user)
     event = items_ops.created(item, user)
     mentions.update(item, content, actor=user, event=event)
     return item
@@ -851,11 +851,10 @@ def update_answer(answer, content, *, actor, base=None):
     if content == answer.content:
         return
     previous = answer.content
-    answer.content = content
+    answer.content = content = attachments.link(item, content, actor=actor)
     answer.save(update_fields=["content"])
     item.updated_at = timezone.now()
     item.save(update_fields=["updated_at"])
-    attachments.link(item, content, actor=actor)
     event = record(actor=actor, action=Action.EDITED, project=item.project, item=item)
     mentions.update(item, content, actor=actor, event=event, previous=previous)
     read_by_acting(actor, item)

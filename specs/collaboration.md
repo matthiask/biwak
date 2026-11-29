@@ -121,6 +121,13 @@ for or removes somebody else.
   save a few seconds later): `files.operations.save_typing()` in moves
   to another project and between folders, visibility switches, removing
   a member (their docs) and a project made limited, before the change;
+  also, for the docs the people concerned typed in, moving people to
+  another organization (`set_organization()`, the Django admin), merging
+  organizations, marking another one as the own (`mark_own()`), making
+  staff a client (the Django admin, before it saves) and deactivating
+  (`activation.deactivate()`), decided 2026-11-29 by the user,
+  verification round 5. "Reset sign-in…" doesn't: it ends sessions, not
+  what the person may see, so their typing is merged at the save.
   `save_live()` saves one doc for other callers (the import's doc
   update).
 - **Storing writes Markdown** (`collab/ytext.py`): the document
@@ -141,7 +148,10 @@ for or removes somebody else.
 - **The page:** "Edit" opens the editor (`/docs/<id>/edit/`), "Watch
   live" for who can't edit. A status line (connecting, saved as you
   type, offline, watching, gone), who else is here, "Save as a
-  version", attaching files. Read-only until the first sync. The title
+  version", attaching files. Read-only until the first sync: the
+  toolbar and "Attach files" show only while one may type (found
+  2026-11-29: a file chosen before the first sync was dropped without a
+  word; Playwright's `set_input_files` hit that window). The title
   is the text's first line (`files.md`, "Docs"). Without JavaScript the
   page shows the text. Typing `@` lists people as in every field.
 - **Read-only** (`Doc.read_only`, staff on the page, `read_only` in

@@ -130,6 +130,7 @@ class UserAdmin(admin.ReadWriteModelAdmin):
         their teams (``made_client()``); leaving the own staff, as an
         external or a client, takes them off the templates' to-dos and
         people asked (``left_own_staff()``)."""
+        from biwak.files.operations import save_typing
         from biwak.organizations import activation
         from biwak.organizations.operations import (
             access_changed,
@@ -143,6 +144,8 @@ class UserAdmin(admin.ReadWriteModelAdmin):
             super().save_model(request, obj, form, change)
             return
         before = activation.lock_with_admins([obj.pk])[0]
+        # What they typed while they could (specs/collaboration.md)
+        save_typing(people=[obj.pk])
         seen = sight([obj.pk])
         deactivating = before.is_active and not obj.is_active
         activating = not before.is_active and obj.is_active
