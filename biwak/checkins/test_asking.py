@@ -719,6 +719,29 @@ class AskingTest(CheckinTestCase):
         self.assertEqual(self.recipients(), [])
         self.assertEqual(ops.due(self.ada), [])
 
+    def test_who_answered_in_biwak_is_asked_without_a_mail(self):
+        """Taken over, who answered it in Biwak is among the people asked,
+        without a mail, so trashing the answer makes them missing (decided
+        2026-11-29, verification round 8)"""
+        ops.pause(self.item, actor=self.ada)
+        occurrence = ops.add_occurrence(
+            self.item,
+            date=dt.date(2027, 3, 22),
+            asked_at=at("2027-03-22 07:00"),
+            people=[self.bob],
+        )
+        answer = ops.answer(
+            self.item, user=self.ada, content="Biwak", occurrence=occurrence
+        )
+        ops.resume(self.item, actor=self.ada, now=at("2027-03-22 08:30"))
+        self.sent()
+        self.run_at("2027-03-22 09:05")
+        self.assertEqual(self.recipients(), [])
+        self.assertEqual(set(occurrence.asked.all()), {self.ada, self.bob})
+        item_ops.trash(answer, actor=self.ada)
+        occurrence.refresh_from_db()
+        self.assertIn(self.ada, ops.missing(occurrence))
+
 
 @override_settings(
     BASE_URL="https://biwak.example.org", DEFAULT_FROM_EMAIL="biwak@example.org"
