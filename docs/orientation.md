@@ -239,8 +239,9 @@ they may know. Setting yourself away: [Notifications](notifications.md).
 email" on a project's people page (with that project chosen), opens one
 form for several people at once. Choose the projects, whether they are
 notified "Only when tagged" (the default) or about "Everything new", and fill a row per person:
-address, name, organization (left empty: the one of the address's
-domain) and, for admins, staff or client. Leaving the address fills in
+address, name (optional: without one, people who may not see the
+address read "Someone at" the organization), organization (left empty:
+the one of the address's domain) and, for admins, staff or client. Leaving the address fills in
 the organization of its domain and, for admins, the role that fits it:
 staff for your own and external organizations, client otherwise, unless
 you changed those fields in that row. A new organization typed in a row

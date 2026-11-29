@@ -11,7 +11,7 @@ from django.db import models
 from django.db.models import Q
 from django.db.models.functions import Lower
 from django.utils import timezone
-from django.utils.translation import gettext_lazy as _
+from django.utils.translation import gettext, gettext_lazy as _
 
 
 def verify_email(user):
@@ -119,6 +119,24 @@ def own_staff(prefix=""):
     (``User.sees_all_access``); ``prefix`` for lookups through a relation,
     e.g. ``"user__"``"""
     return Q(**{f"{prefix}is_client": False, f"{prefix}organization__kind": "own"})
+
+
+def shows_email(viewer, user):
+    """Whether ``viewer`` sees ``user``'s address: staff and externals
+    everybody's they see, clients only those of their own organization,
+    everybody their own (decided 2026-11-29 by the user, verification:
+    everywhere, the People page, a project's people page and the API);
+    nobody (no reader, not signed in) none"""
+    if viewer is None or not viewer.is_authenticated:
+        return False
+    return (
+        not viewer.is_client
+        or viewer.pk == user.pk
+        or (
+            viewer.organization_id is not None
+            and user.organization_id == viewer.organization_id
+        )
+    )
 
 
 class User(AbstractBaseUser):
@@ -287,7 +305,31 @@ class User(AbstractBaseUser):
         verbose_name_plural = _("people")
 
     def __str__(self):
-        return self.full_name or self.email
+        from biwak.accounts.readers import reader
+
+        return self.name_for(reader())
+
+    def name_for(self, viewer):
+        """The full name; without one the address for those who see it
+        (``shows_email()``), "Someone at Example Ltd" for the others,
+        "Someone" for an individual (decided 2026-11-29 by the user,
+        verification round 6: clients read other organizations' addresses).
+        ``__str__()`` for who reads now (``readers.reader()``: nobody reads
+        like a client)."""
+        if self.full_name:
+            return self.full_name
+        if shows_email(viewer, self):
+            return self.email
+        return self.someone()
+
+    def someone(self):
+        """The name of a person without one for those who may not see their
+        address"""
+        if self.organization_id:
+            return gettext("Someone at %(organization)s") % {
+                "organization": self.organization.name
+            }
+        return gettext("Someone")
 
     def save(self, *args, **kwargs):
         if self._state.adding and not self.mark:
@@ -379,9 +421,19 @@ class User(AbstractBaseUser):
         return str(self)
 
     def get_short_name(self):
-        return (
-            self.short_name or self.full_name.split(" ")[0] or self.email.split("@")[0]
-        )
+        from biwak.accounts.readers import reader
+
+        return self.short_name_for(reader())
+
+    def short_name_for(self, viewer):
+        """The short name, else the full name's first word, else the
+        address's local part for those who see the address, else
+        ``someone()``"""
+        if name := self.short_name or self.full_name.split(" ")[0]:
+            return name
+        if shows_email(viewer, self):
+            return self.email.split("@")[0]
+        return self.someone()
 
     @property
     def is_away(self):

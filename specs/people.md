@@ -109,6 +109,20 @@ people only).
   reactions' "Who?", the lantern, pickers): `get_short_name()` (the short
   name if set, else the first word of the full name). The full name in
   every `title`.
+- **Without a name** (decided 2026-11-29 by the user, verification round
+  6: invited without one, people were shown to clients by their
+  address): names stay optional (invitations, `biwak invitations create
+  --name`, one address). A person without a full name is their address
+  only to those who see it (`shows_email()`: staff and externals,
+  clients of the same organization, the person); the others read
+  "Someone at Example Ltd" (German "Jemand von Example AG"), "Someone"
+  ("Jemand") for an individual, decided building it. Also as the short
+  name (the address's local part otherwise). `User.name_for(viewer)` and
+  `short_name_for(viewer)`; `__str__()` and `get_short_name()` ask them
+  for who reads now (`biwak/accounts/readers.py`, the request's person
+  or the mail's recipient; nobody, as in the live editor's labels shared
+  by everybody in a doc, reads like a client), so every page, mail
+  sender, the API's `name` and the `@` list follow.
 - **The same first name** (decided 2026-11-21, several staff share one):
   where someone else the viewer may know has the same short name, it
   becomes "Moritz F." (the last name's first letter); if that still

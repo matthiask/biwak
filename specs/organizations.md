@@ -241,7 +241,9 @@ audit log), delete only without people. Externals manage none
   own organization, everywhere: the People page, a project's people page
   and the API's `members/` (`people.shows_email()`, decided 2026-11-29 by
   the user, verification: the project's page and the API showed clients
-  none).
+  none), the `@` list too (verification round 6: it showed clients none),
+  and nobody without a name by their address (`people.md`, "Names").
+  `shows_email()` lives in `biwak/accounts/models.py` now.
 - **Active people only** by default (decided 2026-11-23 by the user:
   "the default in the people list should be active people", the
   "Everybody" filter became "Active"), for everybody; inactive people

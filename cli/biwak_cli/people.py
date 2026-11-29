@@ -207,6 +207,13 @@ def invitations(ctx, as_json):
     " one of each address's domain.",
 )
 @click.option("--organization-id", type=int, help="The same by ID.")
+@click.option(
+    "--name",
+    default="",
+    help="The new person's full name, with one address (optional: without"
+    ' one, those who may not see the address read "Someone at" the'
+    " organization).",
+)
 @click.option("--staff", is_flag=True, help="Staff instead of clients (admins).")
 @notify_option
 @json_option
@@ -215,6 +222,7 @@ def invitations_create(
     projects,
     organization,
     organization_id,
+    name,
     staff,
     notify_about_everything,
     as_json,
@@ -223,7 +231,11 @@ def invitations_create(
     new people (clients unless --staff) get one mail naming the projects,
     people with an account are added. All or nothing: an address that
     can't be invited invites nobody."""
+    if name and len(emails) > 1:
+        raise click.UsageError("--name names one person: give one address.")
     person = {"organization": organization, "is_client": not staff}
+    if name:
+        person["name"] = name
     if organization_id is not None:
         person["organization_id"] = organization_id
     data = request(
