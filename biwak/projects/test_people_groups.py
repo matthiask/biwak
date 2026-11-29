@@ -137,3 +137,70 @@ class PeopleGroupsTest(TestCase):
         self.client.force_login(self.ada)
         response = self.client.get(f"/projects/{empty.pk}/people/")
         self.assertContains(response, "No members yet.")
+
+
+class InactivePeopleTest(TestCase):
+    """Inactive members (waiting to be activated, or who left) are hidden;
+    those managing members find them collapsed behind "N inactive people"
+    (decided 2026-11-29 by the user, GitHub issue #6)"""
+
+    def setUp(self):
+        organization("Example Team", is_own=True)
+        self.ada = person("Ada")
+        self.cleo = person("Cleo", client=True, organization="Alpine Clients")
+        self.gil = person(
+            "Gil", client=True, organization="Zebra Clients", is_active=False
+        )
+        self.hal = person("Hal", is_active=False)
+        self.camp = project("Camp", members=[self.ada, self.cleo, self.gil, self.hal])
+        self.url = f"/projects/{self.camp.pk}/people/"
+
+    def page(self, user):
+        self.client.force_login(user)
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 200)
+        return response.content.decode()
+
+    def test_staff_find_them_collapsed(self):
+        html = self.page(self.ada)
+        visible, inactive = html.split("data-inactive-people", 1)
+        self.assertIn("Cleo Example", visible)
+        self.assertNotIn("Gil Example", visible)
+        self.assertNotIn("Zebra Clients", visible)
+        self.assertNotIn("Hal Example", visible)
+        self.assertIn("2 inactive people", inactive)
+        # The same rows, removable
+        self.assertIn(f'id="member-{self.gil.pk}"', inactive)
+        self.assertIn(
+            f"/projects/{self.camp.pk}/people/{self.gil.pk}/remove/", inactive
+        )
+        self.assertIn(
+            f"/projects/{self.camp.pk}/people/{self.hal.pk}/remove/", inactive
+        )
+        self.assertIn("Zebra Clients", inactive)
+        self.assertNotIn("Cleo Example", inactive)
+
+    def test_one(self):
+        self.camp.memberships.filter(user=self.hal).delete()
+        self.assertIn("1 inactive person", self.page(self.ada))
+
+    def test_none(self):
+        self.camp.memberships.filter(user__in=[self.gil, self.hal]).delete()
+        html = self.page(self.ada)
+        self.assertNotIn("data-inactive-people", html)
+        self.assertNotIn("inactive", html)
+
+    def test_only_inactive_members(self):
+        self.camp.memberships.filter(user__in=[self.ada, self.cleo]).delete()
+        html = self.page(self.ada)
+        self.assertIn("No members yet.", html)
+        self.assertIn("2 inactive people", html)
+
+    def test_clients_dont_see_them(self):
+        html = self.page(self.cleo)
+        self.assertIn("Ada Example", html)
+        self.assertNotIn("Gil Example", html)
+        self.assertNotIn("Hal Example", html)
+        self.assertNotIn("Zebra Clients", html)
+        self.assertNotIn("data-inactive-people", html)
+        self.assertNotIn("inactive", html)

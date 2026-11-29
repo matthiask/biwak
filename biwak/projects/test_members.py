@@ -452,12 +452,28 @@ class MembersBoxTest(TestCase):
         )
         self.assertEqual(box.count("Zebra Clients"), 1)
         people = re.findall(r'href="/people/(\d+)/"', box)
-        self.assertEqual(people, [str(u.pk) for u in (ada, zoe, cleo, dora, pia, finn)])
-        # Named by the avatar's title, greyed when inactive
+        # Inactive people are hidden (decided 2026-11-29, GitHub issue #6)
+        self.assertEqual(people, [str(u.pk) for u in (ada, zoe, cleo, pia, finn)])
+        # Named by the avatar's title
         self.assertIn('title="Cleo Example"', box)
-        self.assertIn('title="Dora Example (inactive)"', box)
-        self.assertIn("wb-avatar-inactive", box)
+        self.assertNotIn("Dora", box)
+        self.assertNotIn("wb-avatar-inactive", box)
         self.assertNotIn("Cleo Example, Zebra Clients", box)
+
+    def test_an_organization_of_inactive_people_only_is_left_out(self):
+        """Inactive people are hidden from the box (decided 2026-11-29 by the
+        user, GitHub issue #6), so is an organization with nobody else, for
+        staff and clients alike"""
+        ada = person("Ada")
+        cleo = person("Cleo", client=True, organization="Alpine Clients")
+        gil = person("Gil", client=True, organization="Zebra Clients", is_active=False)
+        p = project(members=[ada, cleo, gil])
+        for viewer in [ada, cleo]:
+            with self.subTest(viewer=viewer):
+                box = self.box(viewer, p)
+                self.assertIn(f'href="/people/{cleo.pk}/"', box)
+                self.assertNotIn(f'href="/people/{gil.pk}/"', box)
+                self.assertNotIn("Zebra Clients", box)
 
     def test_a_client_sees_the_same(self):
         ada = person("Ada")

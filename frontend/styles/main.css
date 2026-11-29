@@ -846,6 +846,38 @@ h3,
   border-color: var(--wb-field-border);
 }
 
+/* Checkboxes and radios next to their labels (GitHub issue #8, decided
+   2026-11-29): centered on the label's first line whatever their size
+   (larger on touch screens, below), with room between them; Bootstrap's
+   fixed offsets only fit its own size */
+:root {
+  --wb-check-gap: 0.625rem;
+}
+
+.form-check {
+  --wb-check-size: 1em;
+  padding-left: calc(var(--wb-check-size) + var(--wb-check-gap));
+}
+
+.form-check .form-check-input {
+  width: var(--wb-check-size);
+  height: var(--wb-check-size);
+  margin-top: calc((1lh - var(--wb-check-size)) / 2);
+  margin-left: calc(-1 * (var(--wb-check-size) + var(--wb-check-gap)));
+}
+
+/* A radio inside its label (the repeat rule's "on day", "on the") */
+.form-check-label:has(> .form-check-input) {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--wb-check-gap);
+}
+
+.form-check-label > .form-check-input {
+  flex-shrink: 0;
+  margin: 0;
+}
+
 /* Disabled fields (e.g. the mail address in the settings): Bootstrap's
    grey is the fields' own here, so no fill, a dashed border, muted text */
 :is(.form-control, .form-select):disabled {
@@ -3341,7 +3373,7 @@ main:has([data-hide-title]) [data-edit-open] {
 
 .wb-filters .form-check {
   display: flex;
-  gap: 0.5rem;
+  gap: var(--wb-check-gap);
   align-items: center;
   min-height: calc(1.5rem + 0.75rem + var(--bs-border-width) * 2);
   padding-left: 0;
@@ -3881,6 +3913,10 @@ a.is-drop-target,
   .form-check-input {
     width: 1.25rem;
     height: 1.25rem;
+  }
+
+  .form-check {
+    --wb-check-size: 1.25rem;
   }
 
   .wb-tiles .wb-tile-menu > summary {
