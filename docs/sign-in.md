@@ -1,6 +1,7 @@
 # Signing in
 
-Biwak has no passwords. You sign in with your email address:
+Biwak has no passwords, the admin pages neither. You sign in with your
+email address:
 
 - **A code by mail:** enter your address, Biwak mails you a code, type it
   in. It works when the mail is read on the phone and Biwak is open on the

@@ -395,7 +395,14 @@ Like Basecamp's bright yellow:
 No single sign-on as the only way in: not every client has a Google or
 Microsoft account (decided 2026-11-20). No passwords: allauth's password
 pages answer 404 (`biwak/urls.py`); add them only if somebody really
-needs them. Nobody signs up: people are invited (`activation.md`).
+needs them. **Passwords are never checked** (decided 2026-11-29 by the
+user, verification round 6: one set with `changepassword` or
+`createsuperuser` opened the admin): `User.check_password()` is always
+false and `has_usable_password()` too (allauth would offer to confirm
+with it), so no backend signs anybody in with one; the admin's login
+page (`/admin/login/`) sends to the normal sign-in with its `next`,
+admins signed in go on there, others get a 403 (`signin.admin_login`).
+The hash isn't audited (`auditing.md`). Nobody signs up: people are invited (`activation.md`).
 
 **django-allauth** instead of Governance's `django-authlib` (decided
 2026-11-20): codes, passkeys, authenticator apps, Google and Microsoft in

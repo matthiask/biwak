@@ -262,6 +262,10 @@ Tests: `biwak/accounts/test_sso_social.py`, `test_sso_required.py`,
   after creation, whatever `expires_at` says or `fairy_tasks` did), not
   extended by use, existing ones cut on switching.
 - **Calendar links outliving it:** none for these people.
+- **A password around the provider** (set with `changepassword` or
+  `createsuperuser`, the admin's login page): never checked, the admin's
+  login is the normal sign-in (decided 2026-11-29 by the user,
+  verification round 6; `access.md`).
 - **Deactivated people:** refused by every way (allauth's `pre_login`,
   `check_social()`, Django's backend for sessions, `for_secret()` for
   tokens).

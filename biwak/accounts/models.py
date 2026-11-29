@@ -487,6 +487,20 @@ class User(AbstractBaseUser):
         """Django's admin, not the staff/client distinction"""
         return self.is_admin
 
+    def check_password(self, raw_password):
+        """Passwords are never checked (decided 2026-11-29 by the user,
+        verification round 6): people sign in by code, passkey or their
+        organization's provider, the admin too (specs/access.md)"""
+        return False
+
+    async def acheck_password(self, raw_password):
+        return False
+
+    def has_usable_password(self):
+        """Not even one set with ``changepassword``: allauth would offer to
+        confirm with it (reauthenticating)"""
+        return False
+
     def has_perm(self, perm, obj=None):
         return self.is_active and self.is_admin
 

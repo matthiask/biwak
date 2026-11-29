@@ -147,6 +147,8 @@ urlpatterns = [
     path("accounts/login/", signin.login),
     path("accounts/login/code/", signin.request_login_code),
     path("accounts/", include("allauth.urls")),
+    # Passwords are never checked: the normal sign-in (specs/access.md)
+    path("admin/login/", signin.admin_login),
     path("admin/", admin.site.urls),
 ]
 
