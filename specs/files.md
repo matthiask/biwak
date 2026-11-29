@@ -259,7 +259,10 @@ the counts of the top level's folders, docs and files.
   trashed, or you can’t see it anymore." (the form's error, a 400 in the
   API, a 404 for "New doc" as before; the import is exempt). The
   folder's project is taken from there too, and a move into a folder
-  moved to another project meanwhile is refused the same way. The check
+  moved to another project meanwhile is refused the same way, as is
+  creating in one moved to a project the creator can't open (decided
+  2026-11-29 by the user, verification round 7; where they can, it's
+  created there). The check
   that a folder doesn't go into itself or below runs under the same
   locks: two folders moved into each other at once, the second is
   refused with "A folder can't be moved into itself." (decided

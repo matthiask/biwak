@@ -45,7 +45,9 @@ class RestoringAnswersTest(CheckinTestCase):
 
     def test_nothing_new_goes_on(self):
         """Trashed while clients saw it: as before"""
-        items_ops.restore(self.answer, actor=self.ada)
+        # As it is now: shown with the question (an instance from before
+        # is refused, ``refuse_shown()``)
+        items_ops.restore(Item.objects.get(pk=self.answer.pk), actor=self.ada)
         items_ops.trash(Item.objects.get(pk=self.answer.pk), actor=self.ada)
         ops.answer(self.item, user=self.ada, content="Better")
         self.assertEqual(self.status(), Status.ACTIVE)

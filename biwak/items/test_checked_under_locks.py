@@ -426,3 +426,273 @@ class SwitchedMeanwhileAPITest(APIMixin, TestCase):
             )
         self.assertContains(response, "be subscribed to this")
         self.assertFalse(self.todo.subscriptions.filter(user=self.cleo).exists())
+
+
+class MovedAwayTest(TestCase):
+    """Creating into a folder or list moved meanwhile to a project the
+    creator can't see it in: refused like moves (decided 2026-11-29 by the
+    user, verification round 7)"""
+
+    def setUp(self):
+        self.ada = person("Ada")  # staff, not in the limited project
+        self.bob = person("Bob")
+        self.cleo = person("Cleo", client=True)
+        self.first = project("First", members=[self.ada, self.bob, self.cleo])
+        self.second = project("Second", members=[self.bob], all_access=False)
+        self.folder = ops.create_folder(
+            project=self.first, title="Plans", creator=self.bob
+        )
+        self.list = ops.create_list(
+            project=self.first, title="Chores", creator=self.bob, visible=True
+        )
+
+    def move_away(self, item, to=None):
+        stale = fresh(item)
+        ops.move_to_project(fresh(item), project=to or self.second, actor=self.bob)
+        return stale
+
+    def test_uploading_into_a_folder_moved_to_a_project_one_cant_open(self):
+        from django.core.files.base import ContentFile
+
+        stale = self.move_away(self.folder)
+        with self.assertRaises(ops.Gone):
+            ops.create_upload(
+                project=self.first,
+                file=ContentFile(b"Tent", name="tent.txt"),
+                creator=self.ada,
+                parent=stale,
+            )
+        self.assertFalse(Item.objects.filter(parent=self.folder).exists())
+
+    def test_a_doc_and_a_folder(self):
+        stale = self.move_away(self.folder)
+        with self.assertRaises(ops.Gone):
+            ops.create_doc(
+                project=self.first, title="Plan", creator=self.ada, parent=stale
+            )
+        with self.assertRaises(ops.Gone):
+            ops.create_folder(
+                project=self.first, title="Old", creator=self.ada, parent=stale
+            )
+
+    def test_a_clients_to_do_in_a_list_moved_away(self):
+        stale = self.move_away(self.list)
+        with self.assertRaises(ops.Gone):
+            ops.create_todo(todolist=stale, title="Water", creator=self.cleo)
+        self.assertFalse(Item.objects.filter(parent=self.list).exists())
+
+    def test_a_clients_to_do_through_the_api(self):
+        """The text kept: the client's form or command sends it again"""
+        with meanwhile(ops, "create_todo", lambda: self.move_away(self.list)):
+            response = APIMixin.api(
+                self,
+                "post",
+                f"lists/{self.list.pk}/todos/",
+                {"title": "Water"},
+                self.cleo,
+            )
+        self.assertContains(response, "anymore", status_code=400)
+
+    def test_created_there_when_one_sees_it(self):
+        """Staff in an all-access project, as before"""
+        third = project("Third", members=[self.bob])
+        stale = self.move_away(self.list, to=third)
+        todo = ops.create_todo(todolist=stale, title="Water", creator=self.ada)
+        self.assertEqual(todo.project_id, third.pk)
+
+
+class GroupDeletedMeanwhileTest(APIMixin, TestCase):
+    """An ``IntegrityError`` (a 500) on creating or moving into it"""
+
+    def setUp(self):
+        self.ada = person("Ada")
+        self.project = project(members=[self.ada])
+        self.list = ops.create_list(
+            project=self.project, title="Board", creator=self.ada
+        )
+        self.group = ops.create_group(todolist=self.list.todolist, title="Doing")
+
+    def delete(self):
+        ops.delete_group(ops.Group.objects.get(pk=self.group.pk))
+
+    def immediate(self):
+        from django.db import connection
+
+        with connection.cursor() as cursor:
+            cursor.execute("SET CONSTRAINTS ALL IMMEDIATE")
+
+    def test_creating(self):
+        stale = ops.Group.objects.get(pk=self.group.pk)
+        self.delete()
+        self.immediate()
+        with self.assertRaises(ops.GroupGone):
+            ops.create_todo(
+                todolist=fresh(self.list), title="Call", creator=self.ada, group=stale
+            )
+
+    def test_moving(self):
+        todo = ops.create_todo(todolist=self.list, title="Call", creator=self.ada)
+        stale = ops.Group.objects.get(pk=self.group.pk)
+        self.delete()
+        self.immediate()
+        with self.assertRaises(ops.GroupGone):
+            ops.move_todos(
+                [fresh(todo)], todolist=fresh(self.list), group=stale, actor=self.ada
+            )
+
+    def test_creating_through_the_api(self):
+        self.immediate()
+        with meanwhile(ops, "create_todo", self.delete):
+            response = self.api(
+                "post",
+                f"lists/{self.list.pk}/todos/",
+                {"title": "Call", "group_id": self.group.pk},
+                self.ada,
+            )
+        self.assertContains(response, "deleted meanwhile", status_code=400)
+
+    def test_the_inline_form_of_a_deleted_column(self):
+        """A 404: the script said "Not saved, please try again." for ever"""
+        self.delete()
+        self.client.force_login(self.ada)
+        response = self.client.post(
+            f"/lists/{self.list.pk}/",
+            {"title": "Call", "group": self.group.pk},
+            headers={"X-Biwak-Fragment": "1"},
+        )
+        self.assertContains(response, "deleted meanwhile", status_code=422)
+
+
+class ListMovedMeanwhileTest(TestCase):
+    """A to-do whose list moved to another project after the request read
+    it"""
+
+    def setUp(self):
+        self.ada = person("Ada")
+        self.cleo = person("Cleo", client=True)
+        self.first = project("First", members=[self.ada, self.cleo])
+        self.second = project("Second", members=[self.ada])
+        self.shared = ops.create_list(
+            project=self.first, title="Shared", creator=self.ada, visible=True
+        )
+        self.other = ops.create_list(
+            project=self.first, title="Other", creator=self.ada, visible=True
+        )
+        self.todo = ops.create_todo(
+            todolist=self.shared, title="Call", creator=self.cleo
+        )
+
+    def move_away(self):
+        ops.move_to_project(fresh(self.shared), project=self.second, actor=self.ada)
+
+    def test_moving_it(self):
+        """Untranslated: "Moving to-dos between projects isn't possible" """
+        stale = fresh(self.todo)
+        self.move_away()
+        with self.assertRaises(ops.MovedMeanwhile):
+            ops.move_todos([stale], todolist=fresh(self.other), actor=self.ada)
+
+    def test_the_selections_move(self):
+        """Taken for a move from another project: across without the
+        people confirmation"""
+        stale = fresh(self.todo)
+        self.move_away()
+        with self.assertRaises(ops.MovedMeanwhile):
+            ops.move_todos_to([stale], todolist=fresh(self.other), actor=self.ada)
+        self.assertEqual(fresh(self.todo).project_id, self.second.pk)
+
+    def test_a_clients_selection_move_on_the_page(self):
+        """A 403"""
+        from biwak.items import assigning
+
+        self.client.force_login(self.cleo)
+        with meanwhile(assigning.ops, "move_todos_to", self.move_away):
+            response = self.client.post(
+                f"/todos/move/?items={self.todo.pk}",
+                {"target": str(self.other.pk), "index": "end"},
+            )
+        self.assertContains(response, "meanwhile")
+
+    def test_into_a_list_moved_meanwhile(self):
+        stale = fresh(self.other)
+        ops.move_to_project(fresh(self.other), project=self.second, actor=self.ada)
+        with self.assertRaisesMessage(ops.MovedMeanwhile, "another project meanwhile"):
+            ops.move_todos([fresh(self.todo)], todolist=stale, actor=self.ada)
+
+
+class ArchivedMeanwhileMoreTest(TestCase):
+    def setUp(self):
+        from biwak.projects import operations as project_ops
+        from biwak.projects.models import Project
+
+        self.ada = person("Ada")
+        self.source = project("Source", members=[self.ada])
+        self.target = project("Target", members=[self.ada])
+        self.stale = Project.objects.get(pk=self.target.pk)
+        self.launch = ops.create_list(
+            project=self.target, title="Launch", creator=self.ada
+        )
+        self.stale_list = fresh(self.launch)
+        project_ops.archive_project(self.target, actor=self.ada)
+
+    def test_copying_a_list_into_it(self):
+        todolist = ops.create_list(project=self.source, title="Plan", creator=self.ada)
+        with self.assertRaisesMessage(ValueError, "archived project"):
+            ops.copy_list(todolist, project=self.stale, title="Plan", actor=self.ada)
+
+    def test_moving_to_dos_into_a_list_of_it(self):
+        todolist = ops.create_list(project=self.source, title="Plan", creator=self.ada)
+        todo = ops.create_todo(todolist=todolist, title="Call", creator=self.ada)
+        with self.assertRaisesMessage(ValueError, "archived project"):
+            ops.move_todos_to([fresh(todo)], todolist=self.stale_list, actor=self.ada)
+        self.assertEqual(fresh(todo).project_id, self.source.pk)
+
+
+class RepeatingTrashedMeanwhileTest(TestCase):
+    def test_completing_it(self):
+        """Completed in the trash, no next to-do (decided 2026-11-29 by the
+        user, verification round 7: an active one was started)"""
+        import datetime as dt
+
+        from biwak.items.models import Status
+
+        ada = person("Ada")
+        p = project(members=[ada])
+        todolist = ops.create_list(project=p, title="Chores", creator=ada)
+        todo = ops.create_todo(
+            todolist=todolist,
+            title="Water",
+            creator=ada,
+            due_on=dt.date(2026, 11, 20),
+            recurrence="FREQ=DAILY",
+        )
+        stale = fresh(todo)
+        ops.trash(fresh(todo), actor=ada)
+        ops.complete(stale, actor=ada)
+        self.assertTrue(fresh(todo).todo.is_completed)
+        self.assertFalse(Item.objects.filter(todo__previous=todo).exists())
+        self.assertEqual(fresh(todo).todo.recurrence, "FREQ=DAILY")
+        self.assertEqual(fresh(todo).status, Status.TRASHED)
+
+
+class RefusedDragTest(TestCase):
+    def test_the_reason_after_the_reload(self):
+        """A 400 without a message: the script reloads the page"""
+        ada = person("Ada")
+        p = project(members=[ada])
+        board = ops.create_list(project=p, title="Board", creator=ada)
+        todo = ops.create_todo(todolist=board, title="Call", creator=ada)
+        group = ops.create_group(todolist=board.todolist, title="Doing")
+        self.client.force_login(ada)
+        with meanwhile(
+            ops,
+            "move_todos",
+            lambda: ops.delete_group(ops.Group.objects.get(pk=group.pk)),
+        ):
+            response = self.client.post(
+                f"/lists/{board.pk}/todos/move/",
+                {"todos": [todo.pk], "group": group.pk, "index": "0"},
+            )
+        self.assertContains(response, "deleted meanwhile", status_code=400)
+        page = self.client.get(f"/lists/{board.pk}/")
+        self.assertContains(page, "deleted meanwhile")

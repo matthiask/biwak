@@ -106,7 +106,8 @@ Templates copy lists the same way (`templates.md`).
   created in the new project (it stayed in the old project inside the
   moved list, its clients seeing it; the other order was a 500).
   `move_todos_to()` takes the target list's project under its lock
-  too, and completing a repeating to-do moved meanwhile creates the
+  too (moved to another project meanwhile, refused since verification
+  round 7: who's added and dropped was decided on the old one), and completing a repeating to-do moved meanwhile creates the
   next one in the project it's in now. `check_visibility` lists items
   in another project than their parent (`access.md`). Both projects'
   rows are locked before the item (`ops.lock_projects()`, no key, as

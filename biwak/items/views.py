@@ -377,8 +377,15 @@ def todolist(request, pk):
             data = form.cleaned_data
             group = None
             if group_id := data["group"]:
-                group = get_object_or_404(Group, pk=group_id, todolist=todolist)
+                group = Group.objects.filter(pk=group_id).first()
+                if group is not None and group.todolist_id != todolist.pk:
+                    raise Http404
             try:
+                if group_id and group is None:
+                    # A column deleted since the page was shown: its inline
+                    # form says so (verification round 7, 2026-11-29: a
+                    # 404, "Not saved, please try again." for ever)
+                    raise ops.GroupGone
                 todo = ops.create_todo(
                     todolist=item,
                     title=data["title"],
@@ -617,10 +624,9 @@ def todo_move(request, pk):
             actor=request.user,
         )
     except ValueError as exc:
-        # Into an archived list or project (ops.refuse_closed())
-        return HttpResponse(
-            str(exc), status=400, content_type="text/plain; charset=utf-8"
-        )
+        # Into an archived list or project (ops.refuse_closed()), changed
+        # meanwhile
+        return refused_drag(request, exc)
     if request.headers.get("HX-Request") or request.POST.get("quiet"):
         return HttpResponse(status=204)
     return redirect(item if target_value else target)
@@ -758,9 +764,17 @@ def todos_move(request, pk):
             actor=request.user,
             **neighbours,
         )
-    except ValueError:
-        return HttpResponse(status=400)
+    except ValueError as exc:
+        return refused_drag(request, exc)
     return HttpResponse(status=204)
+
+
+def refused_drag(request, exc):
+    """A refused drag's 400 with the reason: the script reloads the page
+    (``frontend/http.js``), which shows it as a message (verification round
+    7, 2026-11-29: it reloaded without one)"""
+    messages.error(request, str(exc))
+    return HttpResponse(str(exc), status=400, content_type="text/plain; charset=utf-8")
 
 
 @require_POST
