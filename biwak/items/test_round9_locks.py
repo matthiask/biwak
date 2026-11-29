@@ -1,0 +1,92 @@
+"""Found in verification round 9 (2026-11-29, specs/access.md "Decided
+under the locks"): what's locked is read again under the lock"""
+
+import threading
+import time
+from unittest.mock import patch
+
+from django.core.files.base import ContentFile
+from django.db import close_old_connections, connection, transaction
+from django.test import TransactionTestCase
+
+from biwak.items import operations as ops
+from biwak.items.models import Item
+from biwak.test_utils import person, project
+
+
+def fresh(item):
+    return Item.objects.select_related("project", "parent").get(pk=item.pk)
+
+
+class ThreeWayTest(TransactionTestCase):
+    """T1 moves folder A under folder C; T2 moves file D out of A into the
+    internal folder B: it locked A (D's root when it looked), not C; T3
+    shows C at the same moment: its recompute took D (in C's tree when it
+    read it) and, once T2 committed, stored D, now in B, visible"""
+
+    def test_the_file_moved_into_an_internal_folder_stays_internal(self):
+        ada = person("Ada")
+        p = project(members=[ada])
+        a = ops.create_folder(project=p, title="A", creator=ada)
+        b = ops.create_folder(project=p, title="B", creator=ada)
+        c = ops.create_folder(project=p, title="C", creator=ada)
+        d = ops.create_upload(
+            project=p, file=ContentFile(b"x", name="d.txt"), creator=ada, parent=a
+        )
+        errors = {}
+        t1_paused, go1 = threading.Event(), threading.Event()
+        t2_paused, go2 = threading.Event(), threading.Event()
+        real_record = ops.record
+        threads = {}
+
+        def record(*args, **kwargs):
+            me = threading.current_thread()
+            if me is threads.get("t1") and not t1_paused.is_set():
+                t1_paused.set()
+                go1.wait(10)
+            if me is threads.get("t2") and not t2_paused.is_set():
+                t2_paused.set()
+                go2.wait(10)
+            return real_record(*args, **kwargs)
+
+        def run(name, work):
+            def target():
+                try:
+                    with transaction.atomic():
+                        work()
+                except Exception as exc:  # noqa: BLE001
+                    errors[name] = exc
+                finally:
+                    t1_paused.set() if name == "t1" else None
+                    t2_paused.set() if name == "t2" else None
+                    close_old_connections()
+                    connection.close()
+
+            return threading.Thread(target=target)
+
+        with patch.object(ops, "record", record):
+            threads["t1"] = run(
+                "t1", lambda: ops.move_item(fresh(a), parent=fresh(c), actor=ada)
+            )
+            threads["t2"] = run(
+                "t2", lambda: ops.move_item(fresh(d), parent=fresh(b), actor=ada)
+            )
+            threads["t3"] = run(
+                "t3", lambda: ops.set_visibility(fresh(c), visible=True, actor=ada)
+            )
+            threads["t1"].start()
+            t1_paused.wait(10)
+            threads["t2"].start()
+            time.sleep(0.3)  # T2 waits for A
+            go1.set()
+            t2_paused.wait(10)
+            threads["t3"].start()
+            time.sleep(0.3)  # T3 waits for D
+            go2.set()
+            for thread in threads.values():
+                thread.join(20)
+        self.assertEqual({k: repr(e)[:200] for k, e in errors.items()}, {})
+        d = fresh(d)
+        self.assertEqual(d.parent_id, b.pk)
+        self.assertTrue(fresh(c).is_client_visible)
+        self.assertFalse(d.is_client_visible)

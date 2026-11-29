@@ -396,6 +396,11 @@ on the hot path.
   lists. Copying a list reads it again under its lock: trashed
   meanwhile or moved to a project the copier can't open, it's refused
   (`ops.Gone`, `refuse_moved_away()`).
+  Moves lock the roots the items have once their roots are locked
+  (`visibility.lock_roots()` reads them again and locks the new ones,
+  verification round 9, 2026-11-29: a file moved out of a folder which
+  moved under another root meanwhile, switched at the same moment, was
+  stored visible inside an internal folder).
 - Comments, files attached to texts and events follow their item.
 - **Events store whether their item was visible when they happened**
   (`Event.is_client_visible`, after the visibility review): events keep
