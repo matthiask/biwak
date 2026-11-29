@@ -205,14 +205,20 @@ def file_todo(request, pk):
             group = get_object_or_404(
                 Group, pk=int(group_id), todolist=todolist.todolist
             )
-        item = ops.file_as_todo(
-            mail,
-            todolist=todolist,
-            group=group,
-            title=data["title"],
-            actor=request.user,
-        )
-        return redirect(item)
+        try:
+            item = ops.file_as_todo(
+                mail,
+                todolist=todolist,
+                group=group,
+                title=data["title"],
+                actor=request.user,
+            )
+        except ValueError as exc:
+            # The list (or its project) closed since the form offered it
+            # (``refuse_closed()``): the mail stays
+            form.add_error(None, str(exc))
+        else:
+            return redirect(item)
     return form_response(
         request,
         form,
