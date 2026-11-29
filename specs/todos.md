@@ -30,9 +30,15 @@ groupings and "assigned by" 2026-11-21; filters on a list 2026-11-24).
   **Deactivating keeps them** (decided 2026-11-22, `handover.md`): an
   assignment documents who did or was to do the work; inactive people
   show as such and their to-dos are handed over with "Assign…".
+  **Losing sight unassigns too** (decided 2026-11-29 by the user,
+  verification round 5): organization changes, a project made limited,
+  a list hidden from clients or to-dos moved into an internal one take
+  whoever can't open them any more off the open ones (`access.md`).
 - **The edit form** offers who's still assigned but can't be assigned
-  anymore, without dropping them automatically (confirmed 2026-11-21:
-  a client on a to-do made internal, `ops.assignable_or_assigned()`),
+  anymore, without dropping them automatically (confirmed 2026-11-21,
+  `ops.assignable_or_assigned()`; a client on a to-do made internal was
+  the example until hiding unassigned them, 2026-11-29: now e.g. one
+  assigned before that),
   so saving never drops anybody silently; taking them out unassigns them.
   The API's `PATCH todos/{id}/` (and `biwak todos update --assign`) keeps
   them the same way: those assigned already may be sent back, not added
@@ -276,7 +282,12 @@ groupings and "assigned by" 2026-11-21; filters on a list 2026-11-24).
   carrying the series (the next ones followed, `ops.series_carrier()`),
   and the page says so ("This to-do was completed meanwhile: …"); one
   series. Without such a one (the series ended) it goes on the to-do
-  itself, as a repeat given by hand.
+  itself, as a repeat given by hand. The next ones are followed only as
+  far as the editor sees them (accepted 2026-11-29, round 5's open
+  point): a client, or staff outside a limited project, doesn't change a
+  to-do they can't open (moved into an internal list, another project,
+  the trash); their repeat goes on the to-do itself as when the series
+  ended, and the series goes on unchanged.
 - Comments and attachments stay with the completed to-do; the new one
   links to it ("Previous: completed on 3 March by Ada"). The new one's
   notes show the same files: attachments of its own (new keys, the notes

@@ -18,7 +18,10 @@ impossible to find afterwards.
 - **Removing someone from a project still takes them off its open
   to-dos** (the question says so, `organizations.md`): a deliberate act
   on one project, and an active person shouldn't stay assigned to what
-  they can't open.
+  they can't open. So does anything else taking sight away: organization
+  changes, a project made limited, a list hidden from clients or to-dos
+  moved into an internal one (decided 2026-11-29 by the user,
+  verification round 5, `access.md`); completed to-dos keep them.
 - **Inactive people show as such** everywhere people show, not only
   assignees, so one rule (decided 2026-11-22): their mark greyed and
   "(inactive)" after the name, or a title on the mark where there's no

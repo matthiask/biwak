@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Biwak\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-29 04:40+0100\n"
+"POT-Creation-Date: 2026-11-29 05:00+0100\n"
 "PO-Revision-Date: 2026-11-22 14:00+0100\n"
 "Last-Translator: Biwak\n"
 "Language-Team: German\n"
@@ -1678,8 +1678,9 @@ msgid "project"
 msgstr "Projekt"
 
 #: biwak/activity/models.py biwak/bookmarks/models.py biwak/files/models.py
-#: biwak/inbound/models.py biwak/items/models.py biwak/outbox/models.py
-#: biwak/public_links/models.py biwak/reactions/models.py
+#: biwak/inbound/models.py biwak/items/models.py biwak/outbox/admin.py
+#: biwak/outbox/models.py biwak/public_links/models.py
+#: biwak/reactions/models.py
 msgid "item"
 msgstr "Eintrag"
 

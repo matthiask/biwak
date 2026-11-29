@@ -17,7 +17,9 @@ coming in are `notifications.md`.
 - **`OutgoingMail`:** the serialized message, its kind, attempts, next
   attempt, sent, Resend's message ID, the last error, the delivery
   state. Not audited (only the system writes it); a read-only admin with
-  a state filter (waiting, sent, given up).
+  a state filter (waiting, sent, given up), showing the item a mail is
+  about (`item`, linked to its page; found missing 2026-11-29,
+  verification round 4).
 - **Queued in the transaction of the change** (notifications and
   digests where they're marked sent, invitations, refused replies,
   login codes); check-in mails after the commit (they look at who sees

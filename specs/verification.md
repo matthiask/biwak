@@ -1007,3 +1007,15 @@ working time's start; making a list internal while clients are assigned
 wasn't looked at; Playwright's `set_input_files` on "Attach files" sent
 no request (the browser test uploads with `fetch`);
 `test_an_api_edit_arrives_in_the_editors` failed once in a long run.
+
+**Built afterwards** (2026-11-29, rounds 4 and 5's open points for
+notifications, to-dos and the admin): hiding a list or moving to-dos
+into an internal one unassigns clients from the open ones they can't
+open any more (showing it again doesn't bring them back, `access.md`);
+somebody added to and removed from "People asked" in one session isn't
+told (`checkins.md`); "I'm back" and changing the quiet hours hold what
+waits as of then, so it doesn't depend on a `send_mails` run
+(`quiet-hours.md`); the outbox admin shows the item; an old row of
+several typists isn't read as a person (`auditing.md`). Accepted: a
+repeat moved to the next to-do follows only what the editor sees
+(`todos.md`).

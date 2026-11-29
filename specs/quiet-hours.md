@@ -125,7 +125,15 @@ own time zone per question goes (`checkins.md`, decided 2026-11-22).
   (decided 2026-11-29 by the user, verification round 5): `hold()`
   moves `held_at` past each start of their working time it still holds
   it (`quiet.last_working_start()`, `mails._last_release()`), and the
-  digest leaves out what was held since the last start.
+  digest leaves out what was held since the last start. This doesn't
+  depend on a `send_mails` run having held it since the last release
+  (found 2026-11-29, verification round 5: with cron down, it went at
+  once): "I'm back" (`end_away()`) and changing the quiet hours or the
+  working time (`set_notification_settings()`) first hold what waits
+  for the person, if their mails wait at that moment, as of then
+  (`mails.hold_before_release()`), so it goes at the next release after
+  the change. Away ending by itself needs nothing: it ends at midnight,
+  and the next release is after that anyway.
 - **Working time:** `working_from` inclusive, `working_until`
   exclusive, both on the same day (no working time over midnight; quiet hours
   need a working day, turning them off keeps the days and hours);

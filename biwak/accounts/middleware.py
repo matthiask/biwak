@@ -15,7 +15,8 @@ def set_user_name(user):
     if isinstance(user, (list, tuple)):
         user = _several(user)
     elif not isinstance(user, str):
-        user = f"user-{user.pk}-{user.get_short_name()}"
+        # Without commas: a name with ", " is text (``audit_user_id()``)
+        user = f"user-{user.pk}-{user.get_short_name().replace(',', '')}"
     # PostgreSQL keeps only ASCII in application_name (others become
     # escapes like \xc3\xbc) and 63 bytes: "Jürg" is written "Jurg"
     user = unicodedata.normalize("NFKD", user).encode("ascii", "ignore").decode()

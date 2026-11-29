@@ -918,6 +918,30 @@ def unassign_unseen(user, *, actor):
         unassign(item, [user], actor=actor)
 
 
+def unassign_hidden(pks, *, actor):
+    """Takes assignees off the open to-dos (trashed ones too) among
+    the items with the IDs ``pks`` which they can't open any more: the list hidden from clients
+    or the to-dos moved into an internal one, the rule of
+    ``unassign_unseen()`` (decided 2026-11-29 by the user, verification
+    round 5; specs/access.md). Completed to-dos keep them; showing the list
+    again doesn't bring them back. Judged as if active."""
+    todos = Item.objects.filter(
+        pk__in=pks,
+        kind=Kind.TODO,
+        todo__completed_at__isnull=True,
+    )
+    unseen = {}
+    people = User.objects.filter(assigned_todos__item__in=todos).distinct()
+    for user in people.order_by("pk"):
+        user.is_active = True
+        seen = Item.objects.visible_to(user, with_trashed=True).values("pk")
+        hidden = todos.filter(todo__assignees=user).exclude(pk__in=seen)
+        for pk in hidden.values_list("pk", flat=True):
+            unseen.setdefault(pk, []).append(user)
+    for item in todos.filter(pk__in=unseen).select_related("todo", "project"):
+        unassign(item, unseen[item.pk], actor=actor)
+
+
 _UNCHANGED = object()
 
 
@@ -1431,6 +1455,9 @@ def move_todos(
     # Moved in from another list (or project): the list's watchers follow
     # them like new to-dos (decided 2026-11-28)
     subscribe_watchers(todolist, [i for i in items if i.pk in moved_in])
+    # Into an internal list: who can't open them any more is unassigned
+    # (decided 2026-11-29 by the user, verification round 5)
+    unassign_hidden(list(moved_in), actor=actor)
     _renumber(siblings)
     for list_id, group_id in sources:
         if (list_id, group_id) != (todolist.pk, group.pk if group else None):
@@ -1543,6 +1570,11 @@ def set_visibility(item, *, visible, actor):
         checkin_ops.subscribe_regaining(seen, project=item.project)
     else:
         visibility.set_switch(item, visible=visible)
+    if not visible:
+        unassign_hidden(
+            list(Item.objects.descendants(item).values_list("pk", flat=True)),
+            actor=actor,
+        )
     record(
         actor=actor,
         action=Action.VISIBILITY_CHANGED,

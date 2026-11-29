@@ -335,6 +335,13 @@ def notify(event_pk):
         # Nothing that happens inside a template tells anybody
         # (specs/templates.md)
         return []
+    if people_asked_changed(event):
+        # Added and removed again in one session (a merged change): what
+        # waited for them goes, it no longer concerns them (found
+        # 2026-11-29, verification round 4: it was never sent)
+        Notification.objects.filter(event=event, sent_at=None).exclude(
+            user__in=candidates(event)
+        ).delete()
     seeing = who_can_see(event.item)
     if not event.is_client_visible:
         # The event happened while the item was internal: clients never

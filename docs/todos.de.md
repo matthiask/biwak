@@ -201,8 +201,10 @@ die Seite sagt es.
   Mitglieder zuweisen. Solange jemand zugewiesen ist, kann die Person
   das To-do nicht „Nicht mehr abonnieren“ (stattdessen „Zuweisung an
   mich aufheben“). Wird jemand aus dem Projekt entfernt, verliert die Person
-  ihre offenen To-dos darin; der Verlauf zeigt es, niemand wird
-  benachrichtigt. Erledigte To-dos behalten sie. Deaktivierte Personen
+  ihre offenen To-dos darin; ebenso, wenn sie ein To-do sonst nicht mehr
+  sehen kann, etwa weil seine Liste vor Kund:innen verborgen oder es in
+  eine interne Liste verschoben wird (wieder zeigen weist sie nicht
+  wieder zu). Der Verlauf zeigt es, niemand wird benachrichtigt. Erledigte To-dos behalten sie. Deaktivierte Personen
   bleiben zugewiesen, bis jemand ihre To-dos übergibt; ihr Profilbild
   ist ausgegraut und „(inaktiv)“ folgt ihrem Namen. Für neue Zuweisungen
   werden sie nicht angeboten, bleiben aber, wenn du die anderen änderst.

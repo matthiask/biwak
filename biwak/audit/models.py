@@ -12,8 +12,12 @@ IMPORT_USER_NAME = "Basecamp import"
 
 
 def audit_user_id(user_name):
-    """The person of ``user-<id>-<short name>``, else None"""
-    match = re.search(r"^user-([0-9]+)-", user_name or "")
+    """The person of ``user-<id>-<short name>``, else None. Not with ", "
+    in it: several typists were logged by their short names joined so
+    before 2026-11-29, and the first could look like ``user-<id>-`` (found
+    2026-11-29, verification round 4); single names have no comma since
+    (``set_user_name()``)."""
+    match = re.search(r"^user-([0-9]+)-(?!.*, )", user_name or "")
     return int(match.groups()[0]) if match else None
 
 

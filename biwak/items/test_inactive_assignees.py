@@ -181,7 +181,9 @@ class InactiveAssigneesTest(TestCase):
 @on_the_checkins_day
 class InactiveInTemplatesTest(TestCase):
     """A template's assignees and people asked who were deactivated stay on
-    the new project's to-dos and questions, unsubscribed (decided 2026-11-28)"""
+    the new project's to-dos and questions (decided 2026-11-28), not
+    subscribed to the to-dos, subscribed to the questions (decided
+    2026-11-29 by the user, verification round 5)"""
 
     def setUp(self):
         self.root = person("Root", is_admin=True)
@@ -219,10 +221,11 @@ class InactiveInTemplatesTest(TestCase):
         self.assertEqual(list(todo.todo.assignees.all()), [self.gil])
         question = Item.objects.get(project=website, kind=Kind.QUESTION)
         self.assertEqual(set(question.question.people.all()), {self.ada, self.gil})
-        self.assertFalse(
-            Subscription.objects.filter(
-                item__in=[todo, question], user=self.gil
-            ).exists()
+        self.assertFalse(Subscription.objects.filter(item=todo, user=self.gil).exists())
+        # Subscribed to the question, judged as if active (decided
+        # 2026-11-29 by the user, verification round 5)
+        self.assertTrue(
+            Subscription.objects.filter(item=question, user=self.gil).exists()
         )
         # Not asked: only active people are
         self.assertEqual(checkin_ops._recipients(question.question), [self.ada])

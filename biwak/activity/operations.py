@@ -466,6 +466,14 @@ def set_notification_settings(
     given; raises ``ValidationError`` for working hours which end before
     they start or quiet hours without working days"""
     fields = []
+    if any(
+        value is not None
+        for value in [quiet_hours, working_days, working_from, working_until]
+    ):
+        from biwak.activity.mails import hold_before_release
+
+        # What waits now goes at the next release after the change
+        hold_before_release(user)
     if favicon is not None:
         user.lantern_in_favicon = favicon
         fields.append("lantern_in_favicon")
