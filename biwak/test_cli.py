@@ -907,7 +907,7 @@ class CLIRefusalsNameOptionsTest(CLITest):
         visible = ops.create_todo(todolist=self.list, title="Open", creator=self.ada)
         ops.assign(visible, [self.cleo], actor=self.ada)
         output = self.refused("todos", "move", visible.pk, "--list", elsewhere.pk)
-        self.assertIn("Add --confirm to move anyway.", output)
+        self.assertRegex(output, r"Add --confirm \w+ to move\.")
         folder = ops.create_folder(
             project=self.project, title="Specs", creator=self.ada, visible=True
         )
@@ -915,7 +915,7 @@ class CLIRefusalsNameOptionsTest(CLITest):
         output = self.refused("folders", "move", doc.pk, folder.pk)
         self.assertIn("Add --show-to-clients to move anyway.", output)
         output = self.refused("items", "move", self.list.pk, "--to", self.lonely.pk)
-        self.assertIn("Add --confirm to move anyway.", output)
+        self.assertRegex(output, r"Add --confirm \w+ to move\.")
 
     def test_visible_in_a_project_without_clients(self):
         reason = "This project has no clients: what's created in it is internal."

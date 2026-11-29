@@ -116,7 +116,8 @@ class RestoringAfterItsListMovedTest(TestCase):
     def test_to_a_project_with_other_clients(self):
         """Restoring asks when it comes back visible to clients who didn't
         see it; its list moved meanwhile to a project with other clients,
-        the item's visibility the same"""
+        the item's visibility the same: refused since verification round
+        10 (``ops.MovedAway``), what the request read was the old project"""
         ada = person("Ada")
         cleo = person("Cleo", client=True)
         p = project(members=[ada, cleo])
@@ -129,7 +130,7 @@ class RestoringAfterItsListMovedTest(TestCase):
         other = project("Other", members=[ada, dana])
         ops.move_to_project(fresh(todolist), project=other, actor=ada)
         self.assertIsNotNone(visibility.shown_by_restoring(fresh(todo)))
-        with self.assertRaises(ops.ShownMeanwhile):
+        with self.assertRaises(ops.MovedAway):
             ops.restore(stale, actor=ada)
         # Asked again, it goes ahead
         ops.restore(fresh(todo), actor=ada)
@@ -166,7 +167,8 @@ class EditFormAssignWhileHiddenTest(TestCase):
 class AssignMovedMeanwhileTest(TestCase):
     """ "Assign…" on to-dos whose list moved meanwhile to another project:
     judged against the old project, ``assign()``'s plain ``ValueError`` was
-    a 500 (``lock_todo_lists()`` takes the parent, not the project)"""
+    a 500 (``lock_todo_lists()`` takes the parent, not the project); since
+    verification round 10 refused (``ops.MovedAway``, a 410)"""
 
     def setUp(self):
         from biwak.items.test_checked_under_locks import meanwhile
@@ -197,7 +199,9 @@ class AssignMovedMeanwhileTest(TestCase):
                 {"ids": [self.copy.pk], "people": [self.cleo.pk]},
                 content_type="application/json",
             )
-        self.assertContains(response, "be assigned to", status_code=400)
+        self.assertContains(
+            response, "moved to another project meanwhile", status_code=410
+        )
         self.assertFalse(self.copy.todo.assignees.exists())
 
     def test_the_page(self):
@@ -205,7 +209,9 @@ class AssignMovedMeanwhileTest(TestCase):
             response = self.client.post(
                 f"/todos/assign/?items={self.copy.pk}", {"people": [self.cleo.pk]}
             )
-        self.assertContains(response, "be assigned to")
+        self.assertContains(
+            response, "moved to another project meanwhile", status_code=410
+        )
         self.assertFalse(self.copy.todo.assignees.exists())
 
 

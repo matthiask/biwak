@@ -460,9 +460,14 @@ class NotificationsTest(AnswerTestCase):
         visible = self.question("Shared", visible=True, people=[self.ada, self.cleo])
         self.run_at("2027-04-05 09:00")
         ops.set_mail_mode(visible, user=self.cleo, mode=Mode.EACH)
-        ops.set_mail_mode(
-            self.item, user=self.cleo, mode=Mode.EACH
-        )  # not allowed to see
+        # Not allowed to see: refused, and chosen while they still saw it
+        # nothing tells them either
+        with self.assertRaises(item_ops.Gone):
+            ops.set_mail_mode(self.item, user=self.cleo, mode=Mode.EACH)
+        QuestionMail.objects.create(
+            question=self.item.question, user=self.cleo, mode=Mode.EACH
+        )
+        Subscription.objects.create(item=self.item, user=self.cleo)
         told = self.notified(lambda: ops.answer(visible, user=self.ada, content="One"))
         self.assertEqual(told, {self.cleo})
         told = self.notified(

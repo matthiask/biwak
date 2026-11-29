@@ -1,6 +1,7 @@
 """The ``biwak projects`` command of projects-overview.md"""
 
 import json
+import re
 
 from biwak import test_cli
 from biwak.bookmarks import operations as bookmarks
@@ -222,10 +223,13 @@ class TodoMoveCLITest(test_cli.CLITest):
         result = self.biwak("todos", "move", self.a.pk, "--list", elsewhere.pk)
         self.assertEqual(result.exit_code, 1)
         self.assertIn("Bob Example will be added to Other.", result.output)
+        # The plan's key (decided 2026-11-29 by the user, verification
+        # round 10)
+        key = re.search(r"Add --confirm (\w+) to move\.", result.output)[1]
         result = self.biwak(
-            "todos", "move", self.a.pk, "--list", elsewhere.pk, "--confirm"
+            "todos", "move", self.a.pk, "--list", elsewhere.pk, "--confirm", key
         )
-        self.assertEqual(result.exit_code, 0)
+        self.assertEqual(result.exit_code, 0, result.output)
         self.a.refresh_from_db()
         self.assertEqual(self.a.parent_id, elsewhere.pk)
 

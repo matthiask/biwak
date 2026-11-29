@@ -33,7 +33,8 @@ document.addEventListener("keydown", (event) => {
 // the button if it overflows, and cap its width and shift it if it's
 // wider than the space on either side. Inside something scrolling, which
 // cuts off what sticks out (the board's columns), it's placed on the
-// screen below its button instead, and closes when anything scrolls.
+// screen below its button instead (above it at the screen's bottom), and
+// closes when anything scrolls.
 
 const MARGIN = 8
 const POPUP = ":scope > .dropdown-menu, :scope > .wb-reaction-picker"
@@ -63,9 +64,16 @@ function place(details) {
     style.maxWidth = `${screen - 2 * MARGIN}px`
     style.top = `${button.bottom}px`
     style.right = "auto"
-    const width = popup.getBoundingClientRect().width
+    const { width, height } = popup.getBoundingClientRect()
     const left = Math.min(button.right, screen - MARGIN) - width
     style.left = `${Math.max(MARGIN, left)}px`
+    // Below the screen's bottom, where it can't be scrolled to (scrolling
+    // closes it): above its button, or as far up as it has to
+    const bottom = document.documentElement.clientHeight - MARGIN
+    if (button.bottom + height > bottom) {
+      const above = button.top - height
+      style.top = `${Math.max(MARGIN, above >= MARGIN ? above : bottom - height)}px`
+    }
     return
   }
 
