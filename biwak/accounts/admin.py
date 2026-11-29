@@ -37,7 +37,10 @@ class UserAdminForm(forms.ModelForm):
     """The rules of deactivating (specs/activation.md): not oneself, and an
     active admin stays (``is_active`` and ``is_admin``); people fit into
     their organization's kind: a client organization has only clients, an
-    external one only staff (decided 2026-11-28, specs/organizations.md)"""
+    external one only staff (decided 2026-11-28, specs/organizations.md),
+    checked when the organization or "is client" changes: somebody left in
+    one they don't fit (from before the kinds) can still be changed
+    otherwise, deactivated too (verification round 4, 2026-11-29)"""
 
     class Meta:
         model = User
@@ -49,7 +52,8 @@ class UserAdminForm(forms.ModelForm):
         user = self.instance
         org = data.get("organization", user.organization if user.pk else None)
         is_client = data.get("is_client", user.is_client)
-        message = misfit_message(
+        moved = {"organization", "is_client"} & set(self.changed_data)
+        message = (moved or user.pk is None) and misfit_message(
             org,
             is_client=is_client,
             name=user if user.pk else data.get("full_name") or data.get("email"),
