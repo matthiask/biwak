@@ -2696,8 +2696,17 @@ class Importer(Resolver):
         Basecamp's position among the list's groups. One whose list was
         moved to another project in Biwak stays there, as the import never
         moves across projects: the run's new to-dos of it come into the
-        list Basecamp has, ungrouped. A dry run only goes on without it."""
-        if self.dry or group.todolist.item.project_id != item.project_id:
+        list Basecamp has, ungrouped. A dry run only goes on without it,
+        naming the internal to-dos going into the new list's twin (found
+        2026-11-29 in verification round 7: it named none)."""
+        if group.todolist.item.project_id != item.project_id:
+            return None
+        if self.dry:
+            if item.is_client_visible:
+                for todo in Item.objects.filter(
+                    todo__group=group, is_client_visible=False
+                ).order_by("position", "pk"):
+                    self._moved("to-do", self._todo_rec(todo), self._container, "list")
             return None
         rec_type, bc_id = self._group_key
         twin_type = rec_type + INTERNAL
@@ -2891,9 +2900,16 @@ class Importer(Resolver):
                     self._sync_assignees(todo, rec.get("assignees", []), None)
             self._completion(todo, rec, new=bool(created))
             self._stamp(todo, rec)
-        elif twinned and todo is not None and not self.dry:
-            self._twin_of_visible(
-                bc_type, todo, item, rec, self._twin_key(), group=group
+        elif todo is not None:
+            self._untouched(
+                bc_type,
+                todo,
+                item,
+                rec,
+                project,
+                twinned=twinned,
+                container=self._twin_key(),
+                group=group,
             )
         self._follow(bc_type, rec, todo)
 
@@ -2973,6 +2989,28 @@ class Importer(Resolver):
         else:
             self._move_item(bc_type, item, twin, rec, twin.project, now=True)
 
+    def _untouched(
+        self, bc_type, found, place, rec, project, *, twinned, container, group=None
+    ):
+        """After ``_upsert()`` for what isn't written on (``_touch()``): an
+        internal child of a container the run made visible into the twin
+        (``_twin_of_visible()``); in a dry run, a changed recording's move
+        is followed only to report what the run puts into an "(internal)"
+        twin where it is (``_internal_where_it_is()``, found 2026-11-29 in
+        verification round 7: the dry run didn't list it), writing
+        nothing, not one going into its container's twin, which is
+        reported already"""
+        if not self.dry:
+            if twinned:
+                self._twin_of_visible(
+                    bc_type, found, place, rec, container, group=group
+                )
+        elif not twinned and (bc_type, rec["id"]) not in self._skipped:
+            if found.kind == Kind.TODO:
+                self._move_todo(found, place, group, rec)
+            else:
+                self._move_item(bc_type, found, place, rec, project)
+
     def _move_todo(self, todo, todolist, group, rec, *, now=False):
         """Moved in Basecamp to another list, group or card table column
         (decided 2026-11-28), with the new place's visibility. One moved to
@@ -2984,7 +3022,7 @@ class Importer(Resolver):
             if not todolist.is_client_visible:
                 self._internal_where_it_is(todo, rec)
             return
-        if now and todo.parent_id == todolist.pk:
+        if self.dry or (now and todo.parent_id == todolist.pk):
             return
         group_id = Todo.objects.get(item=todo).group_id
         if (todo.parent_id, group_id) != (todolist.pk, group.pk if group else None):
@@ -3011,6 +3049,8 @@ class Importer(Resolver):
                 else not rec.get("visible_to_clients")
             ):
                 self._internal_where_it_is(item, rec)
+            return
+        if self.dry:
             return
         if (bc_type, rec["id"]) not in self._created and item.parent_id != (
             parent.pk if parent else None
@@ -3110,17 +3150,20 @@ class Importer(Resolver):
                 "created_at": container.created_at.isoformat(),
                 "updated_at": container.created_at.isoformat(),
             }
+        kind = "list" if item.kind == Kind.TODO else "folder"
+        self._moved(label, rec, original, kind)
+        if self.dry:
+            # Only reported (found 2026-11-29 in verification round 7)
+            return
         if item.kind == Kind.TODO:
             twin, group = self._twin_list_of(
                 item, original, mapped.basecamp_type == "Kanban::Board", container
             )
-            kind = "list"
         else:
             internal = self._internal_folder(
                 original, container.project, container.creator
             )
-            twin, group, kind = internal(item.project_id), None, "folder"
-        self._moved(label, rec, original, kind)
+            twin, group = internal(item.project_id), None
         with self._changing(rec, item, [Action.MOVED]):
             if item.kind == Kind.TODO:
                 ops.move_todo(item, todolist=twin, group=group, actor=None)
@@ -3588,9 +3631,15 @@ class Importer(Resolver):
             self._move_item("Vault", item, parent, rec, project)
             self._top_visibility("Vault", item, visible, rec, basecamp=basecamp)
             self._stamp(item, rec)
-        elif twinned and item is not None and not self.dry:
-            self._twin_of_visible(
-                "Vault", item, parent, rec, ("Vault", internal.container["id"])
+        elif item is not None:
+            self._untouched(
+                "Vault",
+                item,
+                parent,
+                rec,
+                project,
+                twinned=twinned,
+                container=internal and ("Vault", internal.container["id"]),
             )
         if ("Vault", rec["id"]) not in self._gone:
             self._vault(
@@ -3669,9 +3718,15 @@ class Importer(Resolver):
             # Basecamp's switch, always (decided 2026-11-29 by the user)
             self._top_visibility("Document", item, visible, rec)
             self._stamp(item, rec)
-        elif twinned and item is not None and not self.dry:
-            self._twin_of_visible(
-                "Document", item, parent, rec, ("Vault", internal.container["id"])
+        elif item is not None:
+            self._untouched(
+                "Document",
+                item,
+                parent,
+                rec,
+                project,
+                twinned=twinned,
+                container=internal and ("Vault", internal.container["id"]),
             )
         self._follow("Document", rec, item)
 
@@ -3739,9 +3794,15 @@ class Importer(Resolver):
             # Basecamp's switch, always (decided 2026-11-29 by the user)
             self._top_visibility("Upload", item, visible, rec)
             self._stamp(item, rec)
-        elif twinned and item is not None and not self.dry:
-            self._twin_of_visible(
-                "Upload", item, parent, rec, ("Vault", internal.container["id"])
+        elif item is not None:
+            self._untouched(
+                "Upload",
+                item,
+                parent,
+                rec,
+                project,
+                twinned=twinned,
+                container=internal and ("Vault", internal.container["id"]),
             )
         self._follow("Upload", rec, item)
 

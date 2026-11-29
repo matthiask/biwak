@@ -2448,7 +2448,12 @@ class GroupMovedOutOfInternalTest(ImportCase):
                 "updated_at": self.LATER,
             }
         )
+        # The dry run names it too, writing nothing (found 2026-11-29 in
+        # verification round 7: it named none)
+        dry = self.run_import(dry_run=True)
+        self.assertEqual(self.item("Haggle").parent, self.item("Budget"))
         report = self.run_import()
+        self.assertEqual(dry.internal, report.internal)
         haggle.refresh_from_db()
         twin = self.item("Kitchen plan (internal)")
         self.assertEqual(
@@ -2797,6 +2802,19 @@ class MovedOrLockedInBiwakTest(ImportCase):
         self.camp = Project.objects.get(name="Camp kitchen")
         self.other = project_ops.create_project(name="Zoo", actor=self.ada)
 
+    def dry_then_run(self, item):
+        """The dry run names what goes into an "(internal)" twin as the run
+        does, writing nothing (found 2026-11-29 in verification round 7:
+        it named nothing moved there where it is)"""
+        parent = item.parent_id
+        dry = self.run_import(dry_run=True)
+        item.refresh_from_db()
+        self.assertEqual(item.parent_id, parent)
+        report = self.run_import()
+        self.assertNotEqual(report.internal, [])
+        self.assertEqual(dry.internal, report.internal)
+        return report
+
     def test_a_todo_moved_to_another_project_and_changed_in_basecamp(self):
         food = self.item("Buy giraffe food")
         target = ops.create_list(project=self.other, title="Zoo list", creator=self.ada)
@@ -2879,7 +2897,7 @@ class MovedOrLockedInBiwakTest(ImportCase):
                 "parent": {"id": 420, "type": "Vault", "title": "Private"},
             }
         )
-        report = self.run_import()
+        report = self.dry_then_run(doc)
         doc.refresh_from_db()
         self.assertEqual(
             (doc.parent.title, doc.project, doc.is_client_visible),
@@ -2906,7 +2924,7 @@ class MovedOrLockedInBiwakTest(ImportCase):
                 "parent": {"id": 400, "type": "Vault", "title": "Docs & Files"},
             }
         )
-        report = self.run_import()
+        report = self.dry_then_run(self.item("Public doc"))
         doc = self.item("Public doc")
         self.assertEqual(
             (doc.parent.title, doc.project, doc.is_client_visible),
@@ -2934,7 +2952,7 @@ class MovedOrLockedInBiwakTest(ImportCase):
                 "updated_at": self.LATER,
             }
         )
-        self.run_import()
+        self.dry_then_run(food)
         food.refresh_from_db()
         self.assertEqual(
             (food.parent.title, food.project, food.is_client_visible),
