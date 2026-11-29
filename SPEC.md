@@ -278,3 +278,7 @@ building it.
   remove themselves, so that they can't get around the organization's
   decisions about who works on a project, and notifications cover not
   hearing about it (`specs/organizations.md`).
+- 2026-11-29: The projects page lists one's own projects and the
+  bookmarked ones; the other all-access projects are under "Discover
+  projects", and every page of a project one isn't a member of says so,
+  with "Join" (`specs/projects-overview.md`).

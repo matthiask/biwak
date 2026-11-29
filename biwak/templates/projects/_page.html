@@ -1,14 +1,23 @@
 {% load biwak i18n %}
 {% comment %}
   The projects page's content, which htmx swaps as a whole when switching
-  between active and archived projects. Archiving is in the project's own
-  menu; the page says "Archived Website." with an Undo afterwards.
+  between active, archived and the projects to discover (all-access ones
+  one isn't a member of and hasn't bookmarked). Archiving is in the
+  project's own menu; the page says "Archived Website." with an Undo
+  afterwards.
 {% endcomment %}
 <div id="projects-page">
   <div class="wb-page-header">
-    <h1>{% if archived %}{% translate "Archived projects" %}{% else %}{% translate "Projects" %}{% endif %}</h1>
+    {% if archived %}
+      {% translate "Archived projects" as heading %}
+    {% elif discover %}
+      {% translate "Discover projects" as heading %}
+    {% else %}
+      {% translate "Projects" as heading %}
+    {% endif %}
+    <h1>{{ heading }}</h1>
     <div class="wb-page-actions">
-      {% if not archived %}
+      {% if not archived and not discover %}
         <form method="get" data-autosubmit data-remember class="d-flex align-items-center gap-2">
           <label class="small" for="id_order">{% translate "Order" %}</label>
           <select name="order" id="id_order" class="form-select form-select-sm w-auto">
@@ -19,7 +28,7 @@
           <button type="submit" class="btn btn-sm btn-quiet" data-autosubmit-button>{% translate "Apply" %}</button>
         </form>
       {% endif %}
-      {% if archived %}
+      {% if archived or discover %}
         <a
           href="{% url 'projects' %}"
           hx-get="{% url 'projects' %}"
@@ -39,6 +48,17 @@
           hx-push-url="true"
           class="btn btn-sm btn-quiet"
         >{% translate "Archive" context "the archived ones" %}</a>
+        {% if can_discover %}
+          <a
+            href="{% url 'projects' %}?discover=1"
+            hx-get="{% url 'projects' %}?discover=1"
+            hx-target="#projects-page"
+            hx-select="#projects-page"
+            hx-swap="outerHTML"
+            hx-push-url="true"
+            class="btn btn-sm btn-quiet"
+          >{% translate "Discover projects" %}</a>
+        {% endif %}
         {% if can_use_templates %}
           <a href="{% url 'templates' %}" class="btn btn-sm btn-quiet">{% translate "Templates" %}</a>
         {% endif %}
@@ -76,13 +96,48 @@
         <div class="list-group-item text-body-secondary">{% translate "No archived projects." %}</div>
       {% endfor %}
     </div>
+  {% elif discover %}
+    <div class="list-group mb-4">
+      {% for project in projects %}
+        <div class="list-group-item d-flex justify-content-between align-items-center gap-2">
+          <div class="flex-grow-1 min-w-0">
+            <a
+              class="text-decoration-none"
+              href="{{ project.get_absolute_url }}"
+            >{% project_dot project %}{{ project }}</a>
+            {% if project.description_first_line %}
+              <p class="small text-body-secondary text-truncate mb-0">
+                {{ project.description_first_line|excerpt:160 }}
+              </p>
+            {% endif %}
+          </div>
+          <form method="post" action="{% url 'project_join' project.pk %}">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-sm btn-quiet">
+              {% icon "person-plus" %}<span>{% translate "Join" %}</span>
+            </button>
+          </form>
+        </div>
+      {% empty %}
+        <div class="list-group-item text-body-secondary">{% translate "No projects to discover." %}</div>
+      {% endfor %}
+    </div>
   {% else %}
     <div class="wb-project-grid mb-4">
       {% for project in projects %}
         {% include "projects/_card.html" %}
       {% endfor %}
     </div>
-    {% if not projects %}<p class="text-body-secondary">{% translate "No projects yet." %}</p>{% endif %}
+    {% if not projects %}
+      <p class="text-body-secondary">
+        {% if can_discover %}
+          {% translate "You're not in a project yet." %}
+          <a href="{% url 'projects' %}?discover=1">{% translate "Discover projects" %}</a>
+        {% else %}
+          {% translate "No projects yet." %}
+        {% endif %}
+      </p>
+    {% endif %}
   {% endif %}
   {% if all_projects %}
     <p class="text-body-secondary small">

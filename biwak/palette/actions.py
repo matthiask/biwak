@@ -138,6 +138,15 @@ def everywhere(user):
     ]
     if project_ops.can_create_project(user):
         actions.append(modal(_("New project"), reverse("project_create")))
+    if user.sees_all_access:
+        # Like the projects page's link (specs/projects-overview.md)
+        actions.append(
+            link(
+                _("Discover projects"),
+                reverse("projects") + "?discover=1",
+                exact=True,
+            )
+        )
     if project_ops.can_use_templates(user):
         # Own staff (specs/templates.md), like the projects page's link
         actions.append(link(_("Go to templates"), reverse("templates")))

@@ -994,6 +994,18 @@ h3,
   margin-bottom: 1rem;
 }
 
+/* A project one can open without being a member, on all its pages
+   (projects/_join_marker.html): a quiet line with "Join" */
+.wb-join-marker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+  margin-bottom: 0.75rem;
+  color: var(--bs-secondary-color);
+  font-size: 0.875rem;
+}
+
 /* The page of something clients can see (items/_client_tab.html): a slim
    tab at the window's right edge, staying while scrolling, instead of a
    banner taking a line of the page */

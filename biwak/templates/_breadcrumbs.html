@@ -4,6 +4,8 @@
   `area_url`: "Check-ins"), folders (`crumbs`) and the item above it
   (`parent`). With `drop`, the area and the folders are drop targets
   (`frontend/files.js`), the area (the top level) only with `drop_top`.
+  Below them, on every page in a project one isn't a member of, "Join"
+  (`join_marker`).
 {% endcomment %}
 <nav class="small mb-2 wb-breadcrumbs" aria-label="{% translate 'Breadcrumbs' %}">
   <a href="{{ project.get_absolute_url }}">{{ project }}</a>
@@ -18,3 +20,4 @@
     >{{ crumb|item_title }}</a>{% endfor %}
   {% if parent %}/ <a href="{{ parent.get_absolute_url }}">{{ parent|item_title }}</a>{% endif %}
 </nav>
+{% join_marker project %}

@@ -13,7 +13,11 @@ through every entry point (`AGENTS.md`).
 - **Projects are all-access or limited** (decided 2026-11-20, like
   Basecamp):
   - **All-access**: every own staff member can open the project, see
-    everything in it and join it with one click.
+    everything in it and join it with one click: every page of the
+    project says when one isn't a member, with "Join", and the projects
+    page lists only one's own (and bookmarked) projects, the others under
+    "Discover projects" (decided 2026-11-29 by the user,
+    `projects-overview.md`).
   - **Limited**: only members see it; staff join by invitation. For
     what not everybody should see (HR, finances, some client projects).
   - Admins see the list of all projects, limited ones included, and can

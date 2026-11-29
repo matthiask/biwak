@@ -640,6 +640,21 @@ def public_link_badge(context, item):
     )
 
 
+@register.inclusion_tag("projects/_join_marker.html", takes_context=True)
+def join_marker(context, project):
+    """ "You're not a member of this project." with "Join", back to the same
+    page, on every page of a project the person can open without being a
+    member (specs/projects-overview.md): the project's, through the
+    breadcrumbs every page in it"""
+    from biwak.projects.operations import offers_joining
+
+    request = context.get("request")
+    user = getattr(request, "user", None)
+    if project is None or user is None or not offers_joining(user, project):
+        return {"project": None}
+    return {"project": project, "next": request.get_full_path()}
+
+
 @register.inclusion_tag("items/_due_badge.html")
 def due_badge(todo, date_format="MONTH_DAY_FORMAT", *, badge_only=False):
     """A to-do's due date (``todo``: the item's ``Todo`` detail), as a

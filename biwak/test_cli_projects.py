@@ -41,6 +41,24 @@ class ProjectsCLITest(test_cli.CLITest):
         self.assertIn("20", self.biwak("projects").output)
         self.assertEqual(self.biwak("projects", "--order", "x").exit_code, 2)
 
+    def test_discover(self):
+        """The all-access projects Ada isn't in and hasn't bookmarked, as on
+        the page (specs/projects-overview.md)"""
+        project("Other")
+        marked = project("Marked")
+        bookmarks.add_bookmark(self.ada, project=marked)
+        self.assertEqual(self.names("--order", "name"), ["Marked", "Website", "Zebra"])
+        self.assertEqual(self.names("--discover"), ["Other"])
+        output = self.biwak("projects", "--discover").output
+        self.assertIn("Other", output)
+        self.assertNotIn("Zebra", output)
+        cleo = person("Cleo", client=True)
+        Membership.objects.create(project=self.zebra, user=cleo)
+        self.assertEqual(
+            self.biwak("projects", "--discover", "--json", user=cleo).stdout.strip(),
+            "[]",
+        )
+
     def test_archive_and_unarchive(self):
         """The API had ``archived`` (decided 2026-11-28 by the user,
         verification round 2)"""

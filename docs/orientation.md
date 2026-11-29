@@ -33,12 +33,19 @@ notifications are marked; see [Notifications](notifications.md).
 A project is the place where the work on one thing happens: to-do
 lists, messages, docs and files, check-ins, members.
 
-- **Projects** in the bar lists the projects you can open as cards, with
+- **Projects** in the bar lists the projects you're a member of, and
+  those you bookmarked, as cards, with
   your open and overdue to-dos (not those starting later, like "My
   to-dos") and the last activity; click anywhere on
   a card to open the project. Bookmarked
   projects (the bookmark icon on a card) come first. "Activity" and
   "A–Z" switch the order; your choice is remembered.
+- **Discover projects** (staff) lists the other projects open to all
+  staff, which you can open without being a member, with "Join". Joining
+  lists you among the members, lets people mention you and includes you
+  when somebody notifies everybody in the project. Every page of a
+  project you aren't a member of says so, with "Join", which brings you
+  back to the same page.
 - A project is open to all staff or limited to its members; clients
   only see projects they are members of, and in them only what is shown
   to them ([Clients](clients.md)). Whoever can't open a project any

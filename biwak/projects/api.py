@@ -20,7 +20,11 @@ from biwak.organizations.models import Organization
 from biwak.organizations.people import shows_email
 from biwak.projects import operations as project_ops
 from biwak.projects.models import Project
-from biwak.projects.overview import activity_column, overview
+from biwak.projects.overview import (
+    activity_column,
+    discover as discover_projects,
+    overview,
+)
 from biwak.projects.views import project_for
 
 
@@ -82,12 +86,16 @@ def project_list(
     archived: bool = False,
     order: Literal["activity", "name"] | None = None,
     templates: bool = False,
+    discover: bool = False,
 ):
-    """The projects the person can open, active ones unless ``archived``:
-    bookmarked ones first, then by ``order`` (activity by
-    default), the latest activity first or by name. Archived ones by name,
-    bookmarked ones first. ``templates``: the templates instead (own staff;
-    the archived ones with ``archived``), by name."""
+    """The active projects the person is a member of or bookmarked, as on
+    the projects page, unless ``archived``: bookmarked ones first, then by
+    ``order`` (activity by default), the latest activity first or by name.
+    Archived ones (all the person can open) by name, bookmarked ones first.
+    ``discover``: the active all-access projects the person isn't a member
+    of and hasn't bookmarked, to join, by name ("Discover projects"; empty
+    for clients and externals). ``templates``: the templates instead (own
+    staff; the archived ones with ``archived``), by name."""
     if templates:
         projects = (
             Project.objects
@@ -107,6 +115,8 @@ def project_list(
                 Bookmark.objects.filter(user=request.user, project=OuterRef("pk"))
             )
         ).order_by("-is_bookmarked", Lower("name"), "pk")
+    elif discover:
+        projects = discover_projects(request.user)
     else:
         projects = overview(request.user, order)
     return [project_out(project, request.user) for project in projects]

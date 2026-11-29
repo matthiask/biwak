@@ -17,10 +17,12 @@ as an internal message.
 
 ## 1. Read the week
 
-Find the project (ask when the name matches several), and today's date:
+Find the project (ask when the name matches several; `--discover` lists
+the projects open to all staff you aren't a member of), and today's date:
 
     biwak me --json
     biwak projects --json
+    biwak projects --discover --json
 
 What happened over the last 7 days (`--since` is the date 7 days ago),
 newest first:
