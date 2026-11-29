@@ -188,6 +188,18 @@ def _staff_creates(request, kind):
         raise HttpError(403, _("Only staff create folders, docs and files."))
 
 
+def given_text(data, field):
+    """A text field of a ``PATCH``: ``null`` is a 400, not an empty text
+    (decided 2026-11-29 by the user, verification round 5; like
+    ``"archived": null``)"""
+    value = getattr(data, field)
+    if value is None:
+        raise HttpError(
+            400, _("Leave out what doesn't change instead of sending null.")
+        )
+    return value
+
+
 def clean_title(title):
     """The title without surrounding spaces; 400 if nothing is left"""
     title = (title or "").strip()
@@ -413,7 +425,7 @@ def message_update(request, message_id: int, data: MessagePatch):
         changes["title"] = clean_title(data.title)
     if "content" in given:
         changes["content"] = resolve_mentions(
-            item, data.content or "", author=request.user
+            item, given_text(data, "content"), author=request.user
         )
     if "category_id" in given:
         changes["category"] = _category(data.category_id)
@@ -866,15 +878,15 @@ def doc_update(request, doc_id: int, data: DocPatch):
     read_only = data.read_only if "read_only" in given else None
     if read_only is not None and request.user.is_client:
         raise HttpError(403, _("Only staff make docs read-only."))
-    if read_only is False:
-        operations.set_read_only(item, read_only=False, actor=request.user)
     changes = {}
     if "title" in given and "content" not in given:
         raise HttpError(400, _("The title is the text's first line."))
     if "content" in given:
         changes["content"] = resolve_mentions(
-            item, data.content or "", author=request.user
+            item, given_text(data, "content"), author=request.user
         )
+    if read_only is False:
+        operations.set_read_only(item, read_only=False, actor=request.user)
     if changes or data.new_version:
         try:
             operations.update_doc(
@@ -1141,7 +1153,7 @@ def file_update(request, file_id: int, data: FilePatch):
         changes["title"] = clean_title(data.title)
     if "description" in given:
         changes["description"] = resolve_mentions(
-            item, data.description or "", author=request.user
+            item, given_text(data, "description"), author=request.user
         )
     operations.update_upload(item, actor=request.user, **changes)
     return file_out(item_for(request, file_id, Kind.FILE), request.user)

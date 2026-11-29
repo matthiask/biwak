@@ -35,7 +35,10 @@ API first: everything the web interface does is possible through the API
   the view, where `ATOMIC_REQUESTS` alone commits). A NUL character in a
   text is a 400, `"archived": null` too (verification round 2,
   2026-11-28: a 409 lifted a doc's read-only option, a 500, an
-  "unarchived" event on a project never archived). The CLI repeating a
+  "unarchived" event on a project never archived), and `null` for a
+  text (`content` of messages and docs, `description` of files: "Leave
+  out what doesn't change instead of sending null."; decided 2026-11-29
+  by the user, verification round 5: it emptied the text). The CLI repeating a
   request after logging in again sends its files from their start (they
   were uploaded empty).
   Empty uploads are a 400, as the pages' forms refuse them (decided
