@@ -315,8 +315,13 @@ on the hot path.
   about, so it's refused ("It was shown to clients or hidden from them
   meanwhile: nothing was moved.", the form's error, a 400 in the API;
   sending it again asks the question). Turned internal meanwhile, a
-  staff member's move goes ahead (hiding asks nothing). Compared:
-  the item moved to another project.
+  staff member's move goes ahead (hiding asks nothing); a client's move
+  into a list hidden meanwhile is refused the same way, since it would
+  hide their to-do from them. Compared: the target list of to-dos
+  (`todos.md`), the folder and the moved item of folders, docs and
+  files (`files.md`), the item moved to another project, the trashed
+  item a restore brings back (its list or folder shown meanwhile:
+  "…nothing was restored.").
 - Comments, files attached to texts and events follow their item.
 - **Events store whether their item was visible when they happened**
   (`Event.is_client_visible`, after the visibility review): events keep

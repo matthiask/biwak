@@ -184,7 +184,14 @@ groupings and "assigned by" 2026-11-21; filters on a list 2026-11-24).
   (who may move it, whether to ask about showing it to clients) was the
   old list. A client's drag of a to-do staff had just moved into an
   internal list brought it back into a visible one. Its group is taken
-  as it is now. The import takes it all over instead.
+  as it is now. The import takes it all over instead. The target list
+  is compared too (verification round 7, 2026-11-29: `refuse_shown()`,
+  the moves, "Move to…" and the selection's "Move…"): shown to clients
+  after the request read it, the move is refused ("It was shown to
+  clients or hidden from them meanwhile: nothing was moved."), the
+  question having been decided on the internal list; hidden meanwhile,
+  staff's move goes ahead and a client's is refused (it would hide
+  their to-do from them, `access.md`).
 
 ## The to-do's page
 

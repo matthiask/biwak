@@ -264,7 +264,14 @@ the counts of the top level's folders, docs and files.
   locks: two folders moved into each other at once, the second is
   refused with "A folder can't be moved into itself." (decided
   2026-11-29, after verification round 6: the tree refused it, with its
-  own message).
+  own message). The moved item is read again under the same locks with
+  its status: trashed meanwhile (with its folder), it's refused like a
+  trashed folder (verification round 7, 2026-11-29: moved out into an
+  active folder, it stayed trashed and didn't come back with its
+  folder). A move that would show clients something the request didn't
+  ask about (the folder shown, or the item hidden, meanwhile) is
+  refused: "It was shown to clients or hidden from them meanwhile:
+  nothing was moved." (`access.md`, "Decided under the locks").
 - **Selecting several** (decided 2026-11-21: no checkboxes, it looks
   nicer, at the price of being less discoverable): Ctrl-click (Cmd on a
   Mac) adds or removes a tile, Shift-click a range, a plain click opens.

@@ -1569,6 +1569,19 @@ def _read_again(items, locked, target):
         item.todo.group_id = row["todo__group_id"]
 
 
+def _refuse_target_shown(items, todolist, locked, *, actor):
+    """``refuse_shown()`` for to-dos coming into the list ``todolist`` (the
+    request's instance; ``locked`` from ``lock_lists()``): shown meanwhile,
+    the question was decided on the old switch; hidden, a client's to-do
+    would be hidden from them (found 2026-11-29, verification round 7)"""
+    if any(item.parent_id != todolist.pk for item in items):
+        refuse_shown(
+            todolist.is_client_visible,
+            locked[todolist.pk].is_client_visible,
+            actor=actor,
+        )
+
+
 @transaction.atomic
 def move_todos(
     items,
@@ -1605,6 +1618,7 @@ def move_todos(
     # back into a visible one)
     locked = lock_lists(todolist.pk, *(i.parent_id for i in items))
     _read_again(items, locked, todolist.pk)
+    _refuse_target_shown(items, todolist, locked, actor=actor)
     todolist = locked[todolist.pk]
     sources = {(i.parent_id, i.todo.group_id) for i in items}
     if group is not None and group.todolist_id != todolist.pk:
@@ -1731,6 +1745,18 @@ def reorder(items):
     _renumber(items)
 
 
+def asks(folder, item):
+    """Whether moving the folder, doc or file into ``folder`` asks about
+    showing it to clients (``visibility.shown_by_moving_items()``), by
+    their stored visibility"""
+    return (
+        folder is not None
+        and folder.is_client_visible
+        and not item.is_client_visible
+        and not item.is_draft
+    )
+
+
 @transaction.atomic
 def move_item(item, *, parent, actor):
     """Moves a folder, doc or file (or another item) into another folder or
@@ -1742,20 +1768,36 @@ def move_item(item, *, parent, actor):
     # into, before the item, as a switch locks them.
     _save_typing(item)
     visibility.lock_roots(item, parent)
+    # What the request's question was decided on (``asks()``)
+    asked = asks(parent, item)
     if parent is not None:
         # Trashed meanwhile, nothing goes in (verification round 6,
         # 2026-11-29: it was active inside the trashed folder)
         parent = locked_folder(parent)
     # Locked and read again, saving only what the move changes: an instance
     # read before somebody else's change doesn't take it back (found
-    # 2026-11-28, verification: a trashing, a title)
+    # 2026-11-28, verification: a trashing, a title); its status too
+    # (verification round 7, 2026-11-29: one trashed with its folder
+    # meanwhile was moved out of it, trashed, and didn't come back with it)
     item.refresh_from_db(
-        fields=["parent", "project", "visible_to_clients"],
+        fields=[
+            "parent",
+            "project",
+            "visible_to_clients",
+            "is_client_visible",
+            "status",
+        ],
         from_queryset=Item.objects.select_for_update(),
     )
     if parent is not None and parent.project_id != item.project_id:
         # Moved to another project meanwhile
         raise Gone
+    if item.status == Status.TRASHED and not is_importing():
+        raise Gone
+    # The folder shown or the item hidden meanwhile: the move would show
+    # clients what the request didn't ask about (verification round 7)
+    if asks(parent, item) and not asked and not is_importing():
+        raise ShownMeanwhile
     # Under the locks: two folders moved into each other at once, the
     # second sees the first's move (found 2026-11-29, after verification
     # round 6: refused by the tree, with its message)
@@ -1892,12 +1934,22 @@ def restore(item, *, actor):
     their own stay. Decides on the row locked and read again: two restores
     at once recorded two events (found 2026-11-29, after verification
     round 6), the second is refused like a later one."""
+    seen = item.is_client_visible
     item.refresh_from_db(
-        fields=["status", "trashed_at", "archived_when_trashed", "parent"],
+        fields=[
+            "status",
+            "trashed_at",
+            "archived_when_trashed",
+            "parent",
+            "is_client_visible",
+        ],
         from_queryset=Item.objects.select_for_update(),
     )
     if item.status != Status.TRASHED:
         raise ValueError(gettext("The item isn't in the trash."))
+    # Shown meanwhile (what it's in switched): the request asked nothing
+    # (verification round 7, 2026-11-29)
+    refuse_shown(seen, item.is_client_visible, restoring=True)
     if (
         item.parent_id
         and Item.objects.filter(pk=item.parent_id, status=Status.TRASHED).exists()
@@ -2604,6 +2656,7 @@ def move_todos_to(items, *, todolist, group=None, index=None, actor):
     # 2026-11-29: its project was taken before), the to-dos too
     locked = lock_lists(todolist.pk, *(item.parent_id for item in items))
     _read_again(items, locked, todolist.pk)
+    _refuse_target_shown(items, todolist, locked, actor=actor)
     todolist = locked[todolist.pk]
     project = todolist.project
     foreign = [item for item in items if item.project_id != project.pk]

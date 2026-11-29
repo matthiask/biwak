@@ -187,3 +187,149 @@ class ArchivedMeanwhileTest(TestCase):
         with self.assertRaisesMessage(ValueError, "archived project"):
             ops.move_to_project(fresh(doc), project=self.stale, actor=self.ada)
         self.assertEqual(fresh(doc).project_id, self.source.pk)
+
+
+class TargetShownMeanwhileTest(APIMixin, TestCase):
+    """The question decided on the target as the request read it: shown
+    before the move locks it, the move is refused"""
+
+    def setUp(self):
+        self.ada = person("Ada")
+        self.bea = person("Bea")
+        self.cleo = person("Cleo", client=True)
+        self.project = project(members=[self.ada, self.bea, self.cleo])
+        self.internal = ops.create_list(
+            project=self.project, title="Internal", creator=self.ada
+        )
+        self.later = ops.create_list(
+            project=self.project, title="Later", creator=self.ada
+        )
+        self.budget = ops.create_todo(
+            todolist=self.internal, title="Raise the rate", creator=self.ada
+        )
+        ops.add_comment(self.budget, author=self.ada, content="Cleo pays too little")
+
+    def show(self, item):
+        return lambda: ops.set_visibility(fresh(item), visible=True, actor=self.bea)
+
+    def test_moving_a_to_do(self):
+        stale = fresh(self.later)
+        self.show(self.later)()
+        with self.assertRaises(ops.ShownMeanwhile):
+            ops.move_todos([fresh(self.budget)], todolist=stale, actor=self.ada)
+        self.assertFalse(fresh(self.budget).is_client_visible)
+
+    def test_moving_a_to_do_through_the_api(self):
+        with meanwhile(ops, "lock_lists", self.show(self.later)):
+            response = self.api(
+                "post",
+                f"todos/{self.budget.pk}/move/",
+                {"list_id": self.later.pk},
+                self.ada,
+            )
+        self.assertContains(response, "meanwhile", status_code=400)
+        self.assertFalse(fresh(self.budget).is_client_visible)
+
+    def test_the_selections_move_through_the_api(self):
+        with meanwhile(ops, "lock_lists", self.show(self.later)):
+            response = self.api(
+                "post",
+                "todos/move/",
+                {"ids": [self.budget.pk], "list_id": self.later.pk},
+                self.ada,
+            )
+        self.assertContains(response, "meanwhile", status_code=400)
+        self.assertFalse(fresh(self.budget).is_client_visible)
+
+    def test_move_to_on_the_page(self):
+        self.client.force_login(self.ada)
+        with meanwhile(ops, "move_todo", self.show(self.later)):
+            response = self.client.post(
+                f"/todos/{self.budget.pk}/move-to/",
+                {"target": str(self.later.pk), "index": "end"},
+            )
+        self.assertContains(response, "meanwhile")
+        self.assertFalse(fresh(self.budget).is_client_visible)
+
+    def test_moving_a_doc(self):
+        doc = ops.create_doc(
+            project=self.project, title="Rates", creator=self.ada, content="Cleo"
+        )
+        folder = ops.create_folder(
+            project=self.project, title="Later", creator=self.ada
+        )
+        with meanwhile(visibility, "lock_roots", self.show(folder)):
+            response = self.api(
+                "post", f"items/{doc.pk}/move/", {"parent_id": folder.pk}, self.ada
+            )
+        self.assertContains(response, "meanwhile", status_code=400)
+        self.assertFalse(fresh(doc).is_client_visible)
+
+    def test_moving_several_docs_on_the_page(self):
+        doc = ops.create_doc(
+            project=self.project, title="Rates", creator=self.ada, content="Cleo"
+        )
+        folder = ops.create_folder(
+            project=self.project, title="Later", creator=self.ada
+        )
+        self.client.force_login(self.ada)
+        with meanwhile(visibility, "lock_roots", self.show(folder)):
+            response = self.client.post(
+                f"/projects/{self.project.pk}/files/move/",
+                {"items": [doc.pk], "folder": folder.pk},
+            )
+        self.assertContains(response, "meanwhile")
+        self.assertFalse(fresh(doc).is_client_visible)
+
+    def test_restoring(self):
+        ops.trash(fresh(self.budget), actor=self.ada)
+        with meanwhile(ops, "restore", self.show(self.internal)):
+            response = self.api(
+                "post", f"items/{self.budget.pk}/restore/", {}, self.ada
+            )
+        self.assertContains(response, "meanwhile", status_code=400)
+        self.assertEqual(fresh(self.budget).status, "trashed")
+
+    def test_a_clients_move_into_a_list_hidden_meanwhile(self):
+        """It would hide her to-do from her"""
+        shared = ops.create_list(
+            project=self.project, title="Shared", creator=self.ada, visible=True
+        )
+        other = ops.create_list(
+            project=self.project, title="Other", creator=self.ada, visible=True
+        )
+        todo = ops.create_todo(todolist=shared, title="Call me", creator=self.cleo)
+        stale = fresh(other)
+        ops.set_visibility(fresh(other), visible=False, actor=self.ada)
+        with self.assertRaises(ops.ShownMeanwhile):
+            ops.move_todos([fresh(todo)], todolist=stale, actor=self.cleo)
+        self.assertEqual(fresh(todo).parent_id, shared.pk)
+
+    def test_staffs_move_into_a_list_hidden_meanwhile(self):
+        """Hiding asks nothing: it goes ahead"""
+        shared = ops.create_list(
+            project=self.project, title="Shared", creator=self.ada, visible=True
+        )
+        stale = fresh(shared)
+        ops.set_visibility(fresh(shared), visible=False, actor=self.ada)
+        ops.move_todos([fresh(self.budget)], todolist=stale, actor=self.ada)
+        self.assertEqual(fresh(self.budget).parent_id, shared.pk)
+        self.assertEqual(visibility.check(), [])
+
+
+class TrashedMeanwhileTest(TestCase):
+    def test_moving_a_doc_whose_folder_was_trashed_meanwhile(self):
+        """It was moved out of the trashed folder into an active one,
+        trashed, and didn't come back with its folder"""
+        ada = person("Ada")
+        p = project(members=[ada])
+        old = ops.create_folder(project=p, title="Old", creator=ada)
+        new = ops.create_folder(project=p, title="New", creator=ada)
+        doc = ops.create_doc(project=p, title="Plan", creator=ada, parent=old)
+        stale = fresh(doc)
+        ops.trash(fresh(old), actor=ada)
+        with self.assertRaises(ops.Gone):
+            ops.move_item(stale, parent=fresh(new), actor=ada)
+        ops.restore(fresh(old), actor=ada)
+        self.assertEqual(fresh(doc).parent_id, old.pk)
+        self.assertEqual(fresh(doc).status, "active")
