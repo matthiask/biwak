@@ -65,7 +65,14 @@ its item's.
   yet, in the item's project, uploaded by the person saving. Also those
   in a project the item (or what it's in) moved from, which come along:
   a form left open across a move uploads into the old project (decided
-  2026-11-28, the moved items' events say where from). Once linked
+  2026-11-28, the moved items' events say where from). **The live
+  editor's uploads are linked at once** (decided 2026-11-29 by the user,
+  verification round 5: the other open editors couldn't load an image
+  until the save linked it): its `data-attachments` carries `?item=`
+  (`attachments_attrs project item`), the upload view links them to the
+  doc if the person may write in it (`live.access()`, 404 else);
+  `Attachment.objects.visible_to()` lets a draft's creator see its
+  attachments. Once linked
   an attachment stays with its item. Unlinked ones are visible only to
   their uploader; `fairy_tasks` deletes them after a day, also while
   the form or offline editor they were uploaded from is still open

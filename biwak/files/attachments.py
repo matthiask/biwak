@@ -88,13 +88,16 @@ def check_size(file):
 
 @cleans_up_files
 @transaction.atomic
-def upload(*, project, file, uploaded_by):
-    """Stores the file as an attachment without item; the caller checked
-    that the person may open the project"""
+def upload(*, project, file, uploaded_by, item=None):
+    """Stores the file as an attachment without item (linked when the text
+    referencing it is saved), or of ``item``, a doc edited live (linked at
+    once, so the other editors load it); the caller checked that the
+    person may open the project, and write in the doc"""
     check_size(file)
     name = clean_name(file.name)
     attachment = Attachment(
         project=project,
+        item=item,
         key=new_key(),
         name=name,
         size=file.size,

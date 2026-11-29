@@ -1,7 +1,7 @@
 from django import forms
 from django.contrib.auth.decorators import login_not_required
 from django.core.files.storage import default_storage
-from django.http import JsonResponse
+from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404
 from django.utils.http import content_disposition_header
 from django.utils.translation import gettext as _
@@ -10,6 +10,7 @@ from django.views.static import serve as static_serve
 
 from biwak.files import attachments
 from biwak.files.models import INLINE_TYPES, Attachment, content_type_for
+from biwak.items.models import Item
 from biwak.projects.views import project_for
 
 
@@ -24,11 +25,30 @@ def attachment_json(attachment):
     }
 
 
+def _live_doc(request, project):
+    """``?item=``: the doc of the live editor the file is attached in,
+    which the person may write in (404 else), linked at once so the other
+    open editors load it before the save links it (decided 2026-11-29 by
+    the user, verification round 5)"""
+    from biwak.collab import live
+
+    if not (pk := request.GET.get("item")):
+        return None
+    try:
+        pk = int(pk)
+    except ValueError as error:
+        raise Http404("Bad item") from error
+    if live.access(request.user, pk) != live.WRITE:
+        raise Http404("No doc to write in")
+    return get_object_or_404(Item, pk=pk, project=project)
+
+
 @require_POST
 def attachment_upload(request, pk):
     """Dropping, pasting or attaching a file in a text field
     (frontend/attachments.js): the attachment and the Markdown to insert"""
     project = project_for(request, pk)
+    item = _live_doc(request, project)
     if not (file := request.FILES.get("file")):
         return JsonResponse({"detail": _("No file.")}, status=400)
     if not file.size:
@@ -40,7 +60,7 @@ def attachment_upload(request, pk):
         )
     try:
         attachment = attachments.upload(
-            project=project, file=file, uploaded_by=request.user
+            project=project, file=file, uploaded_by=request.user, item=item
         )
     except attachments.UploadError as exc:
         return JsonResponse({"detail": str(exc)}, status=413)

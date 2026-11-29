@@ -98,12 +98,13 @@ def attachment_path(attachment, filename):
 class AttachmentQuerySet(models.QuerySet):
     def visible_to(self, user):
         """Attachments of items the person sees (the one check,
-        ``Item.objects.visible_to()``), and their own unlinked uploads in
-        projects they can open"""
+        ``Item.objects.visible_to()``; their own drafts too, which images
+        are linked to at once), and their own unlinked uploads in projects
+        they can open"""
         if not user.is_authenticated or not user.is_active:
             return self.none()
         return self.filter(
-            Q(item__in=Item.objects.visible_to(user))
+            Q(item__in=Item.objects.visible_to(user, drafts=True))
             | Q(
                 item__isnull=True,
                 uploaded_by=user,

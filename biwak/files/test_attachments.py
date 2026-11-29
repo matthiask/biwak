@@ -667,3 +667,57 @@ class RollbackTest(Fixture, TestCase):
                 item, ContentFile(b"y", name="b.txt"), actor=self.ada
             )
         self.assertEqual(stored_files(self.project), before)
+
+
+class LiveDocUploadTest(Fixture, TestCase):
+    """An image attached in the live editor is linked to the doc at once,
+    so the other open editors load it before the save (decided 2026-11-29
+    by the user, verification round 5: only its uploader could)"""
+
+    def post_file(self, item):
+        return self.client.post(
+            f"/projects/{self.project.pk}/attachments/?item={item.pk}",
+            {"file": SimpleUploadedFile("photo.png", PNG)},
+        )
+
+    def test_linked_at_once(self):
+        doc = ops.create_doc(project=self.project, title="Minutes", creator=self.ada)
+        self.client.force_login(self.ada)
+        response = self.client.get(f"/docs/{doc.pk}/edit/")
+        self.assertContains(
+            response,
+            f'data-attachments="/projects/{self.project.pk}/attachments/'
+            f'?item={doc.pk}"',
+        )
+        response = self.post_file(doc)
+        self.assertEqual(response.status_code, 201)
+        key = response.json()["key"]
+        self.assertEqual(Attachment.objects.get(key=key).item_id, doc.pk)
+        self.client.force_login(self.bob)
+        self.assertEqual(self.status(f"/attachments/{key}/image"), 200)
+        # Not to the client, who doesn't see the internal doc
+        self.client.force_login(self.cleo)
+        self.assertEqual(self.status(f"/attachments/{key}/image"), 404)
+
+    def test_a_draft(self):
+        """Its creator's draft: they see it, nobody else"""
+        draft = ops.create_draft(project=self.project, creator=self.ada)
+        self.client.force_login(self.ada)
+        key = self.post_file(draft).json()["key"]
+        self.assertEqual(Attachment.objects.get(key=key).item_id, draft.pk)
+        self.assertEqual(self.status(f"/attachments/{key}/image"), 200)
+        self.client.force_login(self.bob)
+        self.assertEqual(self.status(f"/attachments/{key}/image"), 404)
+
+    def test_only_into_docs_they_may_change(self):
+        doc = ops.create_doc(
+            project=self.project, title="Minutes", creator=self.ada, visible=True
+        )
+        internal = ops.create_doc(project=self.project, title="Notes", creator=self.ada)
+        self.client.force_login(self.cleo)
+        # Somebody else's doc, and one they don't see: 404
+        self.assertEqual(self.post_file(doc).status_code, 404)
+        self.assertEqual(self.post_file(internal).status_code, 404)
+        self.client.force_login(self.ada)
+        self.assertEqual(self.post_file(self.todo).status_code, 404)
+        self.assertFalse(Attachment.objects.exists())

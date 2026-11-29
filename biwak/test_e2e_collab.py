@@ -202,6 +202,45 @@ class CollabTest(E2ETestCase):
         self.wait_for_stored("- [ ] tent\n- [x] rope\n- [ ] fuel\n", doc)
         self.assertFalse(self.errors)
 
+    def test_an_image_attached_shows_in_the_other_editors(self):
+        """Ada attaches a photo in the live editor (what collab.js does: the
+        upload to its container's address, then insertMarkdown()); Bob's
+        editor loads it at once, before the save, and after it (decided
+        2026-11-29 by the user, verification round 5: a 404 for him until
+        the save linked it)"""
+        import io
+
+        from PIL import Image
+
+        out = io.BytesIO()
+        Image.new("RGB", (40, 30), (200, 30, 30)).save(out, "PNG")
+        ada = self.editor(self.ada)
+        bob = self.editor(self.bob)
+        ada.evaluate(
+            """async (bytes) => {
+                const container = document.querySelector('[data-collab]')
+                const body = new FormData()
+                body.append('file', new File(
+                    [new Uint8Array(bytes)], 'photo.png', {type: 'image/png'}))
+                const token = document.querySelector(
+                    '[name=csrfmiddlewaretoken]').value
+                const response = await fetch(container.dataset.attachments, {
+                    method: 'POST', body, headers: {'X-CSRFToken': token}})
+                const data = await response.json()
+                container.collab.editor.insertMarkdown(data.markdown)
+            }""",
+            list(out.getvalue()),
+        )
+        width = "document.querySelector('img.wb-attachment-image')?.naturalWidth"
+        bob.wait_for_function(f"() => {width} > 0")
+        for _ in range(100):
+            if "attachment:" in self.stored():
+                break
+            time.sleep(0.1)
+        self.assertIn("attachment:", self.stored())
+        self.assertGreater(ada.evaluate(width), 0)
+        self.assertGreater(bob.evaluate(width), 0)
+
     def test_three_people_typing_at_once(self):
         """Ada, Bob and Cleo (a client, in a doc she created) type at the
         same time and see each other's text and cursors"""

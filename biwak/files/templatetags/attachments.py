@@ -10,14 +10,19 @@ register = template.Library()
 
 
 @register.simple_tag
-def attachments_attrs(project):
+def attachments_attrs(project, item=None):
     """The attributes of a form whose text fields take attachments
-    (frontend/attachments.js); with files/_attach_button.html inside"""
+    (frontend/attachments.js); with files/_attach_button.html inside.
+    ``item``: the doc of the live editor, which its uploads are linked to
+    at once (``views._live_doc()``)"""
+    url = reverse("attachment_upload", kwargs={"pk": project.pk})
+    if item is not None:
+        url = f"{url}?item={item.pk}"
     return format_html(
         'data-attachments="{}" data-attachments-max="{}"'
         ' data-attachments-too-large="{}" data-attachments-uploading="{}"'
         ' data-attachments-failed="{}"',
-        reverse("attachment_upload", kwargs={"pk": project.pk}),
+        url,
         MAX_SIZE,
         gettext("Files can be at most %(size)s MB.") % {"size": MAX_SIZE // 2**20},
         # The scripts put in the name (specs/languages.md: words in any order)
