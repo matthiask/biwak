@@ -36,6 +36,17 @@ class AnsweringByMailTest(ReceiveMixin, CheckinTestCase):
         )
         self.assertEqual(message.answer, answer.item)
 
+    def test_access_lost_meanwhile(self):
+        """Between ``can_reply()`` and the answer: as if it had been
+        before (found 2026-11-29, verification round 7: the API's and the
+        page's 500, the same here)"""
+        from unittest import mock
+
+        with mock.patch.object(ops, "can_answer", side_effect=[True] + [False] * 9):
+            message = self.receive(sample("gmail_de.eml", self.token()))
+        self.assertEqual(message.status, InboundStatus.NO_ACCESS)
+        self.assertFalse(Answer.objects.exists())
+
     def test_in_an_archived_project(self):
         """Answering stays allowed there, like comments (decided 2026-11-29
         by the user, verification round 7)"""

@@ -115,7 +115,11 @@ and answering, `mails.py`).
   400 in the API and the CLI, a reply by mail answered as for a question
   trashed before (`no_access`, its attachments not kept) (decided
   2026-11-29, after verification round 6: the answer was active inside
-  the trashed question). **Answered elsewhere meanwhile**: the
+  the trashed question). **Access lost meanwhile** (made internal, the
+  person removed): `answer()`'s `NotAllowed` is answered as the check
+  before it, 404 for what they can't see anymore, else 403 (the page,
+  the API: "You can't answer this question."), a reply by mail as
+  `no_access` (2026-11-29, verification round 7: a 500). **Answered elsewhere meanwhile**: the
   plain form opened without an answer of the person's carries
   `base=none` (`ops.NO_ANSWER`), and `answer()` refuses it like a stale
   edit (`StaleEdit`, the text kept in the form) when the person has an

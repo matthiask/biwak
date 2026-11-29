@@ -54,7 +54,10 @@ _UNCHANGED = object()
 
 
 class NotAllowed(Exception):
-    """The person isn't asked this question (views and the API answer 403)"""
+    """The person can't answer this question; views and the API check
+    first, and answer access lost since as their check does (403, 404 for
+    what they can't see anymore), a reply by mail as ``no_access`` (found
+    2026-11-29, verification round 7: a 500)"""
 
 
 class RestoringShows(ValueError):

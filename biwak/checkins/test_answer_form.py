@@ -5,6 +5,7 @@ theirs by answering; decided 2026-11-29 by the user, verification round
 yet, the save is refused like a stale edit, the text kept"""
 
 import re
+from unittest import mock
 
 from biwak.checkins import operations as ops
 from biwak.checkins.models import Answer
@@ -16,6 +17,33 @@ from biwak.items.models import Item, Status
 def hidden(response, name):
     found = re.search(rf'name="{name}" value="([^"]*)"', response.content.decode())
     return found[1] if found else None
+
+
+class AccessLostMeanwhileTest(CheckinTestCase):
+    def test_404_or_403_not_a_500(self):
+        """Between the view's check and the operation: answered as the
+        check does (found 2026-11-29, verification round 7: the API's 500,
+        the page's the same)"""
+        visible = self.question("Shared", visible=True, people=[self.cleo])
+        self.run_at("2027-03-22 09:00")
+        self.client.force_login(self.cleo)
+        url = f"/questions/{visible.pk}/answer/"
+        original = ops.answer
+
+        def made_internal(item, **kwargs):
+            items_ops.set_visibility(
+                Item.objects.get(pk=item.pk), visible=False, actor=self.ada
+            )
+            return original(item, **kwargs)
+
+        with mock.patch.object(ops, "answer", made_internal):
+            response = self.client.post(url, {"content": "Fine"})
+        self.assertEqual(response.status_code, 404)
+        items_ops.set_visibility(visible, visible=True, actor=self.ada)
+        with mock.patch.object(ops, "can_answer", side_effect=[True, False, False]):
+            response = self.client.post(url, {"content": "Fine"})
+        self.assertEqual(response.status_code, 403)
+        self.assertFalse(Answer.objects.exists())
 
 
 class TrashedMeanwhileTest(CheckinTestCase):

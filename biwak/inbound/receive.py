@@ -174,7 +174,7 @@ def _handle(message, mail, now):
 
 
 def _post(message, mail, token):
-    from biwak.checkins.operations import restorable_answer
+    from biwak.checkins.operations import NotAllowed, restorable_answer
     from biwak.items import visibility
     from biwak.items.operations import Gone
 
@@ -200,9 +200,10 @@ def _post(message, mail, token):
     set_user_name(user)
     try:
         return _post_content(message, token, text, files, skipped)
-    except Gone:
+    except Gone, NotAllowed:
         # The question trashed since ``can_reply()`` (found 2026-11-29,
-        # after verification round 6): as if it had been before
+        # after verification round 6), or access to it lost (verification
+        # round 7): as if it had been before
         return InboundStatus.NO_ACCESS
 
 
