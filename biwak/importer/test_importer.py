@@ -2201,6 +2201,57 @@ class MissingFromListingsTest(ImportCase):
         self.assertEqual(report.trashed, [])
         self.assertEqual(self.item("New menu").status, Status.ACTIVE)
 
+    def test_a_group_moved_to_another_imported_project(self):
+        """Found 2026-11-29 after verification round 6: the old project's
+        runs trashed the group again and the new one's restored it, back
+        and forth. Only the listing of the Basecamp project it is in now
+        decides, as for forwards; it stays in its list, as a list moved
+        there would (the import never moves across projects)."""
+        data = self.client_.data
+        todoset = {"id": 310, "title": "To-dos", "type": "Todoset"}
+        data["/projects/101.json"] = data[f"/projects/{support.PROJECT}.json"] | {
+            "id": 101,
+            "name": "Zoo",
+            "dock": [
+                {"id": 310, "title": "To-dos", "name": "todoset", "enabled": True}
+            ],
+        }
+        data["/projects/101/people.json"] = [support.ADA]
+        data["/todosets/310.json"] = support.tool("todoset", 310, "To-dos")
+        data["/todosets/310/todolists.json"] = [
+            data["/todosets/300/todolists.json"][1]
+            | {
+                "id": 311,
+                "title": "Enclosures",
+                "name": "Enclosures",
+                "parent": todoset,
+                "groups_url": f"{support.BASE}/todolists/311/groups.json",
+            }
+        ]
+        data["/todosets/310/todolists.json?status=archived"] = []
+        data["/todolists/311/todos.json"] = []
+        # Moved in Basecamp into the other project's list
+        group = data["/todolists/301/groups.json"].pop(0)
+        data["/todolists/311/groups.json"] = [
+            group | {"parent": {"id": 311, "type": "Todolist", "title": "Enclosures"}}
+        ]
+        # Missing from its project before the other one is imported: trashed,
+        # then restored by the other one's run (as a forward moved there)
+        self.run_import()
+        self.assertEqual(self.item("Peel potatoes").status, Status.TRASHED)
+        Importer(self.client_, actor=self.ada).run(101)
+        potatoes = self.item("Peel potatoes")
+        self.assertEqual(potatoes.status, Status.ACTIVE)
+        self.assertEqual(potatoes.project.name, "Camp kitchen")
+        self.assertEqual(potatoes.todo.group.title, "Week 1")
+        # From then on neither run changes it
+        for _ in range(2):
+            report = self.run_import()
+            self.assertEqual(report.trashed, [])
+            other = Importer(self.client_, actor=self.ada).run(101)
+            self.assertEqual(other.restored, [])
+        self.assertEqual(self.item("Peel potatoes").status, Status.ACTIVE)
+
     def test_not_the_todos_listed_elsewhere(self):
         """Found 2026-11-29 in verification round 4: a to-do moved in Biwak
         into a group trashed in Basecamp was trashed with it. Only what no
