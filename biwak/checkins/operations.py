@@ -513,17 +513,30 @@ def ask_due(*, now=None):
 
 def _ask(question, date, now):
     """The occurrence of the rule's ``date``, unless it was asked already
-    (the schedule was edited on the day)"""
+    (the schedule was edited on the day). One imported from Basecamp for
+    the date becomes Biwak's: those Basecamp didn't ask are asked, and
+    it's summarized like the others (found 2026-11-29 in verification
+    round 6: resumed on the day, nobody was asked)."""
     occurrence, was_created = Occurrence.objects.get_or_create(
         question=question, date=date, defaults={"asked_at": now}
     )
+    asked = set()
     if not was_created:
-        return None
+        if not occurrence.imported:
+            return None
+        occurrence.imported = False
+        occurrence.summarized_at = None
+        occurrence.save(update_fields=["imported", "summarized_at"])
+        asked = set(occurrence.asked.values_list("pk", flat=True))
     # People away aren't asked: no mail, not missing (specs/quiet-hours.md);
     # away on the occurrence's date, which after downtime or a gap before
     # midnight is a day before the run's
-    people = [person for person in _recipients(question) if not is_away(person, date)]
-    occurrence.asked.set(people)
+    people = [
+        person
+        for person in _recipients(question)
+        if not is_away(person, date) and person.pk not in asked
+    ]
+    occurrence.asked.add(*people)
     mails.after_commit(mails.question_mail, occurrence, people)
     return occurrence
 

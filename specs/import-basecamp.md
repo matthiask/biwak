@@ -466,7 +466,10 @@ same way.
   summaries of past check-ins (it did, found 2026-11-22), and are never
   "due" (`Occurrence.imported`; decided 2026-11-29 by the user,
   verification round 6: Basecamp's last one, months old, was due after
-  "Resume" with its answer trashed). Tests run
+  "Resume" with its answer trashed), until Biwak asks the question for
+  that date itself (resumed on the day): then it's Biwak's, those not
+  asked yet are asked (`checkins.md`, found 2026-11-29 in verification
+  round 6: nobody was asked that day). Tests run
   `send_mails` with the after-commit callbacks, where mails are sent.
 - **Visibility** as in Basecamp, so a client never sees what was internal
   there: top-level containers and items get Basecamp's
