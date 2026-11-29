@@ -92,8 +92,9 @@ moving people without an organization along 2026-11-23; the kind stored
   external organization is one of the kind external
   (`Organization.objects.external()`). Externals see only the projects they're members of and know all
   of those projects' people (`access.md`); they edit and archive the
-  projects they're in and change members' notification choices on the
-  people page, like other staff.
+  projects they're in, and change only their own notification choices,
+  like clients (`notifications.md`; this line said "members'" until
+  2026-11-29, decided by the user).
 - **The own organization always exists:** `Organization.objects.own()`
   creates "Our organization" if none is marked, for admins to rename;
   `createsuperuser` puts the admin there. It can't be deleted, merged into
