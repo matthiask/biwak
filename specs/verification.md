@@ -8,8 +8,7 @@ decided 2026-11-28 by the user).
 **Status:** spec written (2026-11-28); rounds 1, 2 and 3 run on
 2026-11-28; round 2's questions were answered and built the same day,
 round 3's too; rounds 4 and 5 and a second check of the risks run,
-decided and built on 2026-11-29; round 6 run, decided and built on 2026-11-29; round 7 run, decided and built on 2026-11-29; round 8 run, decided and built on 2026-11-29; round 9 run and decided on
-2026-11-29, being built. What's open now is under "Open now";
+decided and built on 2026-11-29; round 6 run, decided and built on 2026-11-29; round 7 run, decided and built on 2026-11-29; round 8 run, decided and built on 2026-11-29; round 9 run, decided and built on 2026-11-29. What's open now is under "Open now";
 the rounds below are the history (each open list says where it was
 settled).
 
@@ -1778,3 +1777,20 @@ tasks instead of on the request (the user).
 and creator, `create_message()`'s lock order, a moved group's position,
 `_seen_pushes()` with overlapping edit sessions, a doc created in a
 folder moved meanwhile, and the three-way to-do race (accepted before).
+
+**Built afterwards** (2026-11-29): all of round 9's bugs and decisions
+(`fix13-lock-order`, `fix13-import`, `fix14-locks`, `fix14-merge`,
+`fix14-people`; CLI 0.95.0, `MINIMUM` 0.94.0). Confirmed by the user
+afterwards: `MINIMUM` 0.94.0 (older CLIs can't confirm a merge by its
+key); the "added to" mail (a mail only, not in the lantern or digest);
+the all-access warning also for moving to-dos into another project's
+list; the merge mark cleared when merged into; `PROTECT` on
+`merged_into`; a rebuilt twin naming a person as its creator; old
+local-part labels as built (there are no accounts without names).
+Changed by the user: names when inviting are filled in by the form
+(name and organization) when the address matches somebody the inviter
+can know without doubt (a member of an all-access project, an existing
+invitation); to build. Next (the user): one lock per project
+(`pg_advisory_xact_lock`, transaction-scoped, works behind PgBouncer in
+transaction mode) instead of the fine-grained row order; background
+tasks (`background-tasks.md`).
