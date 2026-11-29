@@ -525,3 +525,69 @@ class APITest(SubscribersTestCase):
         self.assertEqual(
             {r["person"]["short_name"] for r in response.json()["subscribers"]}, {"Ada"}
         )
+
+
+class ClientSharesInternalMeanwhileTest(TestCase):
+    """``share()`` reads the item again under its root's lock but checked
+    only the people added, not that the actor still sees it (found
+    2026-11-29, verification round 8: Bob told "Cleo shared it", the API's
+    answer showing the subscribers of an internal item)"""
+
+    def setUp(self):
+        from biwak.items.test_checked_under_locks import fresh
+
+        self.ada = person("Ada")
+        self.bob = person("Bob")
+        self.cleo = person("Cleo", client=True)
+        website = project("Website", members=[self.ada, self.bob, self.cleo])
+        self.list = ops.create_list(
+            project=website, title="Launch", creator=self.ada, visible=True
+        )
+        self.todo = ops.create_todo(todolist=self.list, title="Copy", creator=self.cleo)
+        self.hide = lambda: ops.set_visibility(
+            fresh(self.list), visible=False, actor=self.ada
+        )
+
+    def assert_not_shared(self):
+        self.assertFalse(
+            Event.objects.filter(action=Action.SHARED, actor=self.cleo).exists()
+        )
+        self.assertFalse(
+            Subscription.objects.filter(user=self.bob, item=self.todo).exists()
+        )
+
+    def test_the_operation(self):
+        stale = ops.Item.objects.get(pk=self.todo.pk)
+        self.hide()
+        with self.assertRaises(ops.Gone):
+            share(stale, [self.bob], actor=self.cleo, notify=True, note="Look")
+        self.assert_not_shared()
+
+    def test_through_the_api(self):
+        from biwak.items import visibility
+        from biwak.items.test_checked_under_locks import APIMixin, meanwhile
+
+        with meanwhile(visibility, "lock_roots", self.hide):
+            response = APIMixin.api(
+                self,
+                "post",
+                f"items/{self.todo.pk}/subscribers/",
+                {"people": [self.bob.pk], "notify": True, "note": "Look"},
+                self.cleo,
+            )
+        self.assertEqual(response.status_code, 410, response.content)
+        self.assertNotIn(b"Bob", response.content)
+        self.assert_not_shared()
+
+    def test_on_the_page(self):
+        from biwak.items import visibility
+        from biwak.items.test_checked_under_locks import meanwhile
+
+        self.client.force_login(self.cleo)
+        with meanwhile(visibility, "lock_roots", self.hide):
+            response = self.client.post(
+                f"/items/{self.todo.pk}/subscribers/",
+                {"people": [self.bob.pk], "notify": "on", "note": "Look"},
+            )
+        self.assertEqual(response.status_code, 404)
+        self.assert_not_shared()
