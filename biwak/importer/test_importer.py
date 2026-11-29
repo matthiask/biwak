@@ -1382,6 +1382,46 @@ class BiwakChangesStayTest(ImportCase):
         plan.refresh_from_db()
         self.assertTrue(plan.is_client_visible)
 
+    def test_a_folder_staff_made_visible(self):
+        """An internal top-level folder of Basecamp ("Private", with the
+        internal subfolder "Deeper") shown to clients in Biwak: later runs
+        went on (found 2026-11-29 in verification round 9: every one
+        crashed, dry runs too), its internal children unchanged in
+        Basecamp stay, a new internal one goes into "Private (internal)",
+        as for lists"""
+        self.run_import()
+        private = self.item("Private")
+        ops.set_visibility(private, visible=True, actor=self.ada)
+        self.run_import(dry_run=True)
+        self.run_import()
+        self.assertTrue(self.item("Deeper").is_client_visible)
+        self.client_.data["/vaults/420/documents.json"].append(
+            support.recording(
+                4202,
+                "Document",
+                "Secret plan",
+                support.ADA,
+                self.LATER,
+                parent={"id": 420, "type": "Vault", "title": "Private"},
+                visible=False,
+                content="<div>Secret</div>",
+                content_attachments=[],
+            )
+        )
+        dry = self.run_import(dry_run=True)
+        report = self.run_import()
+        plan = self.item("Secret plan")
+        self.assertEqual(plan.parent, self.item("Private (internal)"))
+        self.assertFalse(plan.is_client_visible)
+        self.assertEqual(
+            report.internal,
+            ["doc 4202 ('Secret plan') into folder \"Private (internal)\""],
+        )
+        self.assertEqual(dry.internal, report.internal)
+        private.refresh_from_db()
+        self.assertTrue(private.is_client_visible)
+        self.assertEqual(visibility.check(), [])
+
     def test_the_switch_of_what_has_no_children_follows_basecamp(self):
         """Messages, docs, files and forwards follow Basecamp's switch
         whenever they changed there, as before round 5 (decided 2026-11-29

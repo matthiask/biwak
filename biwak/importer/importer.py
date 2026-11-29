@@ -3806,8 +3806,6 @@ class Importer(Resolver):
             return
         project = self._project_of(parent, project)
         creator = self._user(rec.get("creator"))
-        if not nested and visible:
-            internal = self._internal_folder(rec, project, creator)
         if not nested:
             self._container_recs["Vault", rec["id"]] = rec
 
@@ -3839,6 +3837,11 @@ class Importer(Resolver):
         basecamp = visible
         if not nested:
             visible = self._container_visible("Vault", rec, item, visible)
+            # Its twin by the visibility it has in Biwak, staff's switch too
+            # (found 2026-11-29 in verification round 9: one staff showed
+            # to clients had none, every later run crashed on its internal
+            # children)
+            internal = self._internal_folder(rec, project, creator) if visible else None
         if item is not None and self._touch("Vault", rec):
             self._move_item("Vault", item, parent, rec, project)
             self._top_visibility("Vault", item, visible, rec, basecamp=basecamp)
