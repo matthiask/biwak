@@ -175,7 +175,17 @@ groupings and "assigned by" 2026-11-21; filters on a list 2026-11-24).
   checked on the request's instance), and the API's create answers 400
   "No to-dos can be added to this list." (round 6: a 500). New to-dos
   take the locked list's project (round 6, 2026-11-29: a list moved to
-  another project meanwhile, `lists-across-projects.md`).
+  another project meanwhile, `lists-across-projects.md`); moved to one
+  the creator can't see it in (staff not in a limited project, a client
+  not a member), creating is refused like moves, "This isn’t here
+  anymore: …", the form keeping the text (decided 2026-11-29 by the
+  user, verification round 7: created there, a client stayed subscribed
+  in a project they aren't in). The group is read again under the same
+  lock, as deleting one takes it: deleted meanwhile, creating and moving
+  into it are refused with "This group was deleted meanwhile." (the
+  form's error, the inline form's line, a 400 in the API; verification
+  round 7: an `IntegrityError`, the inline form of a deleted column said
+  "Not saved, please try again." for ever).
 - **Moving reads the to-dos again** under the lists' locks
   (`_read_again()`, verification round 6, 2026-11-29): one in another
   list than the request read, or leaving its list after it was shown,
@@ -184,7 +194,21 @@ groupings and "assigned by" 2026-11-21; filters on a list 2026-11-24).
   (who may move it, whether to ask about showing it to clients) was the
   old list. A client's drag of a to-do staff had just moved into an
   internal list brought it back into a visible one. Its group is taken
-  as it is now. The import takes it all over instead.
+  as it is now. The import takes it all over instead. The target list
+  is compared too (verification round 7, 2026-11-29: `refuse_shown()`,
+  the moves, "Move to…" and the selection's "Move…"): shown to clients
+  after the request read it, the move is refused ("It was shown to
+  clients or hidden from them meanwhile: nothing was moved."), the
+  question having been decided on the internal list; hidden meanwhile,
+  staff's move goes ahead and a client's is refused (it would hide
+  their to-do from them, `access.md`). A to-do whose list moved to
+  another project meanwhile is "moved meanwhile" too, and so is a move
+  into a list moved to another project ("The list was moved to another
+  project meanwhile: nothing was moved."; verification round 7: an
+  untranslated refusal, the selection's "Move…" went across projects
+  without the people question, a client got a 403). A refused drag's
+  reason shows after the page reloads (a message, `views.refused_drag()`;
+  it reloaded without one).
 
 ## The to-do's page
 
@@ -330,7 +354,10 @@ groupings and "assigned by" 2026-11-21; filters on a list 2026-11-24).
   come in and the series ends; decided 2026-11-29 by the user,
   verification round 5, the refusal aborted the run). The
   CLI can't set the end date (it shows it). No next one in an archived list or an archived project
-  (`archiving.md`).
+  (`archiving.md`), nor for one in the trash: completed there (trashed
+  after the page was shown), it's completed and keeps its rule, which
+  goes on once it's restored and reopened (decided 2026-11-29 by the
+  user, verification round 7: an active next one was started).
 - **Restoring** a to-do from the trash into a list archived meanwhile
   is allowed, though nothing new goes into an archived list: it was
   there before (decided 2026-11-29 by the user, verification round 4,

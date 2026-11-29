@@ -362,9 +362,16 @@ def share(item, people, *, actor, notify=False, note=""):
     them now") the ``shared`` event tells each of them at once, with the
     note (one line, ``NOTE_LENGTH`` characters at most), whatever their
     level. Returns the people, newly subscribed or not."""
+    from biwak.items import visibility
+
     note = " ".join(note.split())
     if len(note) > NOTE_LENGTH:
         raise ValueError(f"The note has at most {NOTE_LENGTH} characters.")
+    # Who sees it decided on the item read again under its root's lock,
+    # as a switch and a move take it (found 2026-11-29, verification round
+    # 7: a client was subscribed to an item made internal meanwhile)
+    visibility.lock_roots(item)
+    item.refresh_from_db(fields=["project", "is_client_visible"])
     people = list(dict.fromkeys(people))
     allowed = set(
         subscribable_people(item, actor)
@@ -373,7 +380,9 @@ def share(item, people, *, actor, notify=False, note=""):
     )
     for user in people:
         if user.pk not in allowed:
-            raise ValueError(f"{user} can't be subscribed to {item}")
+            raise ValueError(
+                gettext("%(person)s can't be subscribed to this.") % {"person": user}
+            )
     for user in people:
         subscribe(user, item, added_by=actor)
     if people and notify:

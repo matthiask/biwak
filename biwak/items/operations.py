@@ -43,6 +43,7 @@ from biwak.items import editing, visibility
 from biwak.items.models import (
     STALE_AFTER,
     STALE_AFTER_LONG,
+    SWITCHABLE,
     Assignment,
     Comment,
     Doc,
@@ -122,6 +123,27 @@ def created(item, creator, **data):
     )
 
 
+class GroupGone(ValueError):
+    """The group to create or move into was deleted after the request read
+    it (found 2026-11-29, verification round 7: an ``IntegrityError``)"""
+
+    def __init__(self):
+        super().__init__(gettext("This group was deleted meanwhile."))
+
+
+def _group_again(group, todolist_item):
+    """The group read again under its list's lock (``lock_lists()``, as
+    deleting a group takes it): ``GroupGone`` when it was deleted"""
+    if group is None:
+        return None
+    found = Group.objects.filter(pk=group.pk).first()
+    if found is None:
+        raise GroupGone
+    if found.todolist_id != todolist_item.pk:
+        raise ValueError(gettext("The group belongs to another list."))
+    return found
+
+
 class Gone(ValueError):
     """What a change goes into was trashed (or moved to another project)
     after the request read it (found 2026-11-29, verification round 6)"""
@@ -134,21 +156,39 @@ class Gone(ValueError):
         )
 
 
-def locked_folder(folder):
+def locked_folder(folder, creator=None):
     """The folder to create or move something into, read again with its
     row locked, after its root's (``visibility.lock_roots()``, as a create
     or a move locks them): its project as it is now. ``Gone`` when it was
-    trashed meanwhile (found 2026-11-29, verification round 6: what went
+    trashed meanwhile, or for a ``creator`` who can't see it in the project
+    it was moved to meanwhile (``refuse_moved_away()``) (found 2026-11-29, verification round 6: what went
     in was active inside a trashed folder and purged with it); not while
     importing, which brings the source's items wherever they are, like
     ``refuse_closed()``."""
     visibility.lock_roots(folder)
     # Without a join, as ``lock_lists()``
     list(Item.objects.select_for_update().filter(pk=folder.pk))
-    folder = Item.objects.select_related("project").get(pk=folder.pk)
-    if folder.status == Status.TRASHED and not is_importing():
+    locked = Item.objects.select_related("project").get(pk=folder.pk)
+    if locked.status == Status.TRASHED and not is_importing():
         raise Gone
-    return folder
+    if creator is not None:
+        refuse_moved_away(folder, locked, creator)
+    return locked
+
+
+def refuse_moved_away(container, locked, creator):
+    """``Gone`` when the list or folder to create something in (the
+    request's instance ``container``, ``locked`` read again under its lock)
+    was moved to another project meanwhile and the creator can't see it
+    there: a project staff can't open (limited, not a member), one a
+    client isn't a member of (decided 2026-11-29 by the user,
+    verification round 7: refused like moves). Not while importing."""
+    if (
+        locked.project_id != container.project_id
+        and not is_importing()
+        and not Item.objects.visible_to(creator).filter(pk=locked.pk).exists()
+    ):
+        raise Gone
 
 
 @transaction.atomic
@@ -237,6 +277,20 @@ def check_repeats_until(ends_on, due_on):
         raise InvalidDates(gettext("The repeats can't end before the due date."))
 
 
+def lock_projects(*pks):
+    """Locks projects' rows in pk order, returning them read again by pk:
+    before anything in them, as ``create_message()``, ``archive_project()``
+    and ``create_public_link()`` lock them, so archiving waits or is seen
+    (found 2026-11-29, verification round 7: a move and a copy into a
+    project archived meanwhile went through). No key: what's inserted
+    pointing at the project (events) isn't blocked."""
+    pks = sorted(set(pks))
+    list(
+        Project.objects.select_for_update(no_key=True).filter(pk__in=pks).order_by("pk")
+    )
+    return Project.objects.in_bulk(pks)
+
+
 def lock_lists(*pks):
     """Locks lists for changing their to-dos, returning their items read
     again by pk. The one lock order for lists and to-dos (found 2026-11-29,
@@ -318,8 +372,12 @@ def create_todo(
     # 2026-11-29, verification)
     root = lock_lists(todolist.pk)[todolist.pk]
     refuse_closed(root)
-    if group is not None and group.todolist_id != todolist.pk:
-        raise ValueError("The group belongs to another list")
+    group = _group_again(group, root)
+    # Moved to another project meanwhile: refused for a creator who can't
+    # see it there (decided 2026-11-29 by the user, verification round 7:
+    # created there, a client stayed subscribed in a project they aren't
+    # in), the text kept by the form
+    refuse_moved_away(todolist, root, creator)
     # The locked list as it is now: moved to another project meanwhile, the
     # request's was in the old one (found 2026-11-29, verification round 6)
     todolist = root
@@ -371,7 +429,7 @@ def create_message(
     archived project, read under its lock (``takes_messages()``, decided
     2026-11-29 by the user: like to-dos); the import brings them anyway."""
     if not is_importing():
-        project = Project.objects.select_for_update().get(pk=project.pk)
+        project = lock_projects(project.pk)[project.pk]
         if not takes_messages(project):
             raise ValueError(
                 gettext("No messages can be posted in an archived project.")
@@ -398,7 +456,7 @@ def create_folder(*, project, title, creator, parent=None, visible=False, color=
     """In a folder: the folder's project, ``Gone`` when it was trashed
     meanwhile (``locked_folder()``), like docs and files"""
     if parent is not None:
-        parent = locked_folder(parent)
+        parent = locked_folder(parent, creator)
         project = parent.project
     item = create_item(
         project=project,
@@ -430,7 +488,7 @@ def create_doc(
     content = with_heading(title, content)
     title = doc_title(content)
     if parent is not None:
-        parent = locked_folder(parent)
+        parent = locked_folder(parent, creator)
         project = parent.project
     item = create_item(
         project=project,
@@ -470,7 +528,7 @@ def create_draft(*, project, creator, parent=None):
     event, only its creator sees it, its creator the only subscriber.
     Internal at the top level, in a folder as the folder says."""
     if parent is not None:
-        parent = locked_folder(parent)
+        parent = locked_folder(parent, creator)
         project = parent.project
     item = create_item(
         project=project,
@@ -528,7 +586,7 @@ def create_upload(
     ``attachments.UploadError`` for files over the limit."""
     attachments.check_size(file)
     if parent is not None:
-        parent = locked_folder(parent)
+        parent = locked_folder(parent, creator)
         project = parent.project
     item = create_item(
         project=project,
@@ -788,12 +846,20 @@ def assign(item, users, *, actor, mentioned=None, assigned_by=None, batch=None):
     ``batch``: the to-dos of one "Assign…" share it on their events, which
     the lantern and the mails merge into one entry per person told
     (specs/handover.md)."""
+    # Its list's lock first, as hiding the list takes it before it
+    # unassigns those who can't see it (``unassign_hidden()``): one
+    # assigned at the same moment stayed assigned to an internal to-do
+    # (found 2026-11-29, verification round 7)
+    _locked_todo(item)
     todo = item.todo
     users = [u for u in users if not todo.assignees.filter(pk=u.pk).exists()]
     allowed = _assignable(item, actor) if users else {}
     for user in users:
         if user.pk not in allowed:
-            raise ValueError(f"{user} can't be assigned to {item}")
+            raise ValueError(
+                gettext("%(person)s can't be assigned to this to-do.")
+                % {"person": user}
+            )
     for user in users:
         # Nobody becomes a member of a template (specs/templates.md)
         if not allowed[user.pk] and not item.project.is_template:
@@ -892,6 +958,8 @@ def assign_todos(items, users, *, actor, replace=False):
     Returns ``{item: [newly assigned]}``."""
     items = list(items)
     users = list(users)
+    # Their lists first, in one order (``assign()`` locks each)
+    lock_lists(*(item.parent_id for item in items))
     allowed = {}
     refused = {}
     for item in items:
@@ -1092,7 +1160,8 @@ def update_todo(
     (specs/handover.md). ``shifted``: the dates and "repeats until" move
     by the same days, so the end isn't checked (decided 2026-11-29 by the
     user, verification round 5: one postponed past it was refused)."""
-    Todo.objects.select_for_update().get(item=item)
+    # Its list's lock first, as ``assign()`` takes it (verification round 7)
+    _locked_todo(item)
     editing.check_base(item, base, actor=actor)
     editing.stop(item, actor)
     todo = Todo.objects.get(item=item)
@@ -1282,8 +1351,11 @@ def _locked_todo(item):
         if todo.item.parent_id == list_id:
             # Its project too: moved to another one since the instance was
             # read, the next one went into the old (found 2026-11-29,
-            # verification round 6)
+            # verification round 6); its status and title too (round 7:
+            # trashed meanwhile, completing it started an active next one)
             item.project_id = todo.item.project_id
+            item.status = todo.item.status
+            item.title = todo.item.title
             return todo
         # Moved since the instance was read: that list instead
         list_id = item.parent_id = todo.item.parent_id
@@ -1298,6 +1370,10 @@ def _create_next(item, todo, *, actor):
     moved on; a rule given again by hand starts a new series (decided
     2026-11-28 by the user, verification round 3)."""
     if todo.recurrence_count is not None and todo.recurrence_count <= 0:
+        return None
+    if item.status == Status.TRASHED:
+        # Completed in the trash, its series stays on it (decided
+        # 2026-11-29 by the user, verification round 7)
         return None
     # The series' own date, so a postponed one doesn't shift the rest
     # (decided 2026-11-28); the due date for one without
@@ -1471,10 +1547,45 @@ class MovedMeanwhile(ValueError):
     read it: what it decided on (who may, whether to ask about showing it
     to clients) was the old list (found 2026-11-29, verification round 6)"""
 
-    def __init__(self):
+    def __init__(self, message=None):
         super().__init__(
-            gettext("A to-do was moved or changed meanwhile: nothing was moved.")
+            message
+            or gettext("A to-do was moved or changed meanwhile: nothing was moved.")
         )
+
+
+class ShownMeanwhile(MovedMeanwhile):
+    """What the request moves or restores, or where it goes, was shown to
+    clients after it read it (or, for a client's move, hidden from them):
+    under the locks the move would show clients what the request didn't
+    ask about, or hide a client's to-do from them (found 2026-11-29,
+    verification round 7). Hidden meanwhile, a staff member's move goes
+    ahead: hiding asks nothing."""
+
+    def __init__(self, *, restoring=False):
+        super().__init__(
+            gettext(
+                "It was shown to clients or hidden from them meanwhile:"
+                " nothing was restored."
+            )
+            if restoring
+            else gettext(
+                "It was shown to clients or hidden from them meanwhile:"
+                " nothing was moved."
+            )
+        )
+
+
+def refuse_shown(was, now, *, actor=None, restoring=False):
+    """``ShownMeanwhile`` when the stored visibility of what a move or a
+    restore decided on (``was``: the request's instance, ``now``: the
+    locked row) turned visible, or turned internal for a client ``actor``
+    (a client's move never hides a to-do from them); not while
+    importing"""
+    if is_importing() or was == now:
+        return
+    if now or (actor is not None and actor.is_client):
+        raise ShownMeanwhile(restoring=restoring)
 
 
 def _read_again(items, locked, target):
@@ -1505,6 +1616,8 @@ def _read_again(items, locked, target):
         row = rows[item.pk]
         if not is_importing() and (
             row["parent_id"] != item.parent_id
+            # Its list moved to another project (verification round 7)
+            or row["project_id"] != item.project_id
             or (
                 row["parent_id"] != target
                 and (row["is_client_visible"], row["status"])
@@ -1517,6 +1630,32 @@ def _read_again(items, locked, target):
         item.status = row["status"]
         item.project_id = row["project_id"]
         item.todo.group_id = row["todo__group_id"]
+
+
+def _refuse_target_shown(items, todolist, locked, *, actor):
+    """``refuse_shown()`` for to-dos coming into the list ``todolist`` (the
+    request's instance; ``locked`` from ``lock_lists()``): shown meanwhile,
+    the question was decided on the old switch; hidden, a client's to-do
+    would be hidden from them (found 2026-11-29, verification round 7)"""
+    if any(item.parent_id != todolist.pk for item in items):
+        refuse_shown(
+            todolist.is_client_visible,
+            locked[todolist.pk].is_client_visible,
+            actor=actor,
+        )
+
+
+def _refuse_target_moved(todolist, locked):
+    """``MovedMeanwhile`` when the target list (the request's instance) was
+    moved to another project meanwhile: what the request decided on (who's
+    added and dropped there) was the old project (found 2026-11-29,
+    verification round 7)"""
+    if locked[todolist.pk].project_id != todolist.project_id and not is_importing():
+        raise MovedMeanwhile(
+            gettext(
+                "The list was moved to another project meanwhile: nothing was moved."
+            )
+        )
 
 
 @transaction.atomic
@@ -1546,7 +1685,7 @@ def move_todos(
     if not items:
         return
     if len({i.pk for i in items}) != len(items):
-        raise ValueError("A to-do can't be moved twice at once")
+        raise ValueError(gettext("A to-do can't be moved twice at once."))
     # The lists they leave too: a switch of one waits (found 2026-11-29,
     # verification: it stored a to-do that just left visible in an internal
     # list); the target's status checked on the locked row, the to-dos
@@ -1555,15 +1694,16 @@ def move_todos(
     # back into a visible one)
     locked = lock_lists(todolist.pk, *(i.parent_id for i in items))
     _read_again(items, locked, todolist.pk)
+    _refuse_target_shown(items, todolist, locked, actor=actor)
+    _refuse_target_moved(todolist, locked)
     todolist = locked[todolist.pk]
     sources = {(i.parent_id, i.todo.group_id) for i in items}
-    if group is not None and group.todolist_id != todolist.pk:
-        raise ValueError("The group belongs to another list")
+    group = _group_again(group, todolist)
     if any(i.parent_id != todolist.pk for i in items):
         refuse_closed(todolist)
     _from = _from or {}
     if any(i.project_id != todolist.project_id and i.pk not in _from for i in items):
-        raise ValueError("Moving to-dos between projects isn't possible")
+        raise ValueError(gettext("To-dos can't move to another project."))
     batch = {"batch": uuid.uuid4().hex} if len(items) > 1 else {}
 
     moved = {i.pk for i in items}
@@ -1681,6 +1821,18 @@ def reorder(items):
     _renumber(items)
 
 
+def asks(folder, item):
+    """Whether moving the folder, doc or file into ``folder`` asks about
+    showing it to clients (``visibility.shown_by_moving_items()``), by
+    their stored visibility"""
+    return (
+        folder is not None
+        and folder.is_client_visible
+        and not item.is_client_visible
+        and not item.is_draft
+    )
+
+
 @transaction.atomic
 def move_item(item, *, parent, actor):
     """Moves a folder, doc or file (or another item) into another folder or
@@ -1692,20 +1844,36 @@ def move_item(item, *, parent, actor):
     # into, before the item, as a switch locks them.
     _save_typing(item)
     visibility.lock_roots(item, parent)
+    # What the request's question was decided on (``asks()``)
+    asked = asks(parent, item)
     if parent is not None:
         # Trashed meanwhile, nothing goes in (verification round 6,
         # 2026-11-29: it was active inside the trashed folder)
         parent = locked_folder(parent)
     # Locked and read again, saving only what the move changes: an instance
     # read before somebody else's change doesn't take it back (found
-    # 2026-11-28, verification: a trashing, a title)
+    # 2026-11-28, verification: a trashing, a title); its status too
+    # (verification round 7, 2026-11-29: one trashed with its folder
+    # meanwhile was moved out of it, trashed, and didn't come back with it)
     item.refresh_from_db(
-        fields=["parent", "project", "visible_to_clients"],
+        fields=[
+            "parent",
+            "project",
+            "visible_to_clients",
+            "is_client_visible",
+            "status",
+        ],
         from_queryset=Item.objects.select_for_update(),
     )
     if parent is not None and parent.project_id != item.project_id:
         # Moved to another project meanwhile
         raise Gone
+    if item.status == Status.TRASHED and not is_importing():
+        raise Gone
+    # The folder shown or the item hidden meanwhile: the move would show
+    # clients what the request didn't ask about (verification round 7)
+    if asks(parent, item) and not asked and not is_importing():
+        raise ShownMeanwhile
     # Under the locks: two folders moved into each other at once, the
     # second sees the first's move (found 2026-11-29, after verification
     # round 6: refused by the tree, with its message)
@@ -1744,9 +1912,34 @@ def _save_typing(item):
     save_typing(item=item)
 
 
+class SwitchMoved(ValueError):
+    """The item to switch was moved into a folder after the request read
+    it: it has no switch of its own anymore (found 2026-11-29,
+    verification round 7: a doc shown on the old instance was stored
+    visible inside an internal folder)"""
+
+    def __init__(self):
+        super().__init__(
+            gettext(
+                "It was moved into a folder meanwhile: the folder decides who sees it."
+            )
+        )
+
+
 @transaction.atomic
 def set_visibility(item, *, visible, actor):
+    """Turns the switch of a top-level item on or off; decides on the item
+    read again under its root's lock, as moves lock it (``SwitchMoved``
+    for one moved into a folder meanwhile, its project taken over when it
+    moved to another one; found 2026-11-29, verification round 7)"""
     _save_typing(item)
+    visibility.lock_roots(item)
+    item.refresh_from_db(
+        fields=["parent", "project", "visible_to_clients", "is_client_visible"],
+        from_queryset=Item.objects.select_for_update(),
+    )
+    if item.kind in SWITCHABLE and not item.has_switch:
+        raise SwitchMoved
     if item.kind == Kind.QUESTION:
         from biwak.checkins import operations as checkin_ops
 
@@ -1817,12 +2010,22 @@ def restore(item, *, actor):
     their own stay. Decides on the row locked and read again: two restores
     at once recorded two events (found 2026-11-29, after verification
     round 6), the second is refused like a later one."""
+    seen = item.is_client_visible
     item.refresh_from_db(
-        fields=["status", "trashed_at", "archived_when_trashed", "parent"],
+        fields=[
+            "status",
+            "trashed_at",
+            "archived_when_trashed",
+            "parent",
+            "is_client_visible",
+        ],
         from_queryset=Item.objects.select_for_update(),
     )
     if item.status != Status.TRASHED:
         raise ValueError(gettext("The item isn't in the trash."))
+    # Shown meanwhile (what it's in switched): the request asked nothing
+    # (verification round 7, 2026-11-29)
+    refuse_shown(seen, item.is_client_visible, restoring=True)
     if (
         item.parent_id
         and Item.objects.filter(pk=item.parent_id, status=Status.TRASHED).exists()
@@ -2257,6 +2460,9 @@ def copy_list(
     to a template: assignees who don't see the copy there are left out."""
     if item.kind != Kind.LIST:
         raise ValueError("Only lists are copied")
+    # Locked and read again, as archiving locks it (verification round 7,
+    # 2026-11-29: copied into a project archived meanwhile)
+    project = lock_projects(project.pk)[project.pk]
     if project.archived_at is not None:
         raise ValueError(gettext("Nothing can be added to an archived project."))
     source = item.todolist
@@ -2401,8 +2607,23 @@ def move_to_project(item, *, project, actor):
     # in the new project (found 2026-11-29, verification round 6: it stayed
     # in the old one, its clients seeing it)
     _save_typing(item)
-    locked = lock_lists(item.pk)[item.pk]
-    item.parent_id, item.project = locked.parent_id, locked.project
+    # Both projects first, as archiving locks them (verification round 7,
+    # 2026-11-29: a move into a project archived meanwhile went through),
+    # then the item; moved to another project in between, that one
+    while True:
+        source_pk = Item.objects.values_list("project_id", flat=True).get(pk=item.pk)
+        projects = lock_projects(source_pk, project.pk)
+        locked = lock_lists(item.pk)[item.pk]
+        if locked.project_id == source_pk:
+            break
+    # The switch as it is now too (verification round 7: a list hidden
+    # while it moved was stored visible in the new project); shown
+    # meanwhile, the request didn't ask about the new project's clients
+    refuse_shown(item.is_client_visible, locked.is_client_visible)
+    item.parent_id, item.project = locked.parent_id, projects[source_pk]
+    item.visible_to_clients = locked.visible_to_clients
+    item.is_client_visible = locked.is_client_visible
+    project = projects[project.pk]
     if item.kind not in MOVABLE or item.parent_id is not None:
         raise ValueError(gettext("Only what's at the top of a project moves there."))
     source = item.project
@@ -2512,10 +2733,22 @@ def move_todos_to(items, *, todolist, group=None, index=None, actor):
     # Locked before anybody is added or dropped; the target's status and
     # project read again (``lock_lists()``; verification round 6,
     # 2026-11-29: its project was taken before), the to-dos too
+    # The projects first, as archiving locks them (verification round 7,
+    # 2026-11-29: moved into a project archived meanwhile)
+    projects = lock_projects(
+        *Item.objects.filter(pk__in=[todolist.pk, *(i.pk for i in items)]).values_list(
+            "project_id", flat=True
+        )
+    )
     locked = lock_lists(todolist.pk, *(item.parent_id for item in items))
     _read_again(items, locked, todolist.pk)
+    _refuse_target_shown(items, todolist, locked, actor=actor)
+    _refuse_target_moved(todolist, locked)
     todolist = locked[todolist.pk]
-    project = todolist.project
+    if not {todolist.project_id, *(i.project_id for i in items)} <= projects.keys():
+        # Moved again between reading and locking
+        raise MovedMeanwhile
+    project = todolist.project = projects[todolist.project_id]
     foreign = [item for item in items if item.project_id != project.pk]
     if not foreign:
         return move_todos(
@@ -2525,7 +2758,7 @@ def move_todos_to(items, *, todolist, group=None, index=None, actor):
     # (found 2026-11-29, verification)
     if not can_move_to_project(actor):
         raise PermissionDenied
-    sources = {item.project_id: item.project for item in foreign}
+    sources = {item.project_id: projects[item.project_id] for item in foreign}
     counts = Counter(item.project_id for item in foreign)
     if project.archived_at is not None or any(
         source.archived_at is not None for source in sources.values()
@@ -2559,13 +2792,17 @@ def move_todos_to(items, *, todolist, group=None, index=None, actor):
     Item.objects.filter(pk__in=pks).update(project=project)
     Event.objects.filter(item__in=pks).update(project=project)
     Attachment.objects.filter(item__in=pks).update(project=project)
+    came_from = {item.pk: sources[item.project_id] for item in foreign}
+    # As stored now, which ``move_todos()`` reads again
+    for item in foreign:
+        item.project_id = project.pk
     move_todos(
         items,
         todolist=todolist,
         group=group,
         index=index,
         actor=actor,
-        _from={item.pk: sources[item.project_id] for item in foreign},
+        _from=came_from,
     )
     hide_past(pks)
     # One line for all in each project they left (decided 2026-11-22)
