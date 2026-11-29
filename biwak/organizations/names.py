@@ -40,8 +40,17 @@ def display_names(viewer):
 
         people = list(
             known_people(viewer)
+            # The organization for people without a name ("Someone at …",
+            # ``shows_email()``; verification round 8)
             .select_related(None)
-            .only("full_name", "short_name", "email")
+            .select_related("organization")
+            .only(
+                "full_name",
+                "short_name",
+                "email",
+                "organization_id",
+                "organization__name",
+            )
             .order_by()
         )
         by_name = defaultdict(list)

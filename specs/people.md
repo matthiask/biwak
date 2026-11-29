@@ -141,7 +141,9 @@ people only).
   becomes "Moritz F." (the last name's first letter); if that still
   collides, everybody involved gets the full name. `display_names(viewer)`
   in `biwak/organizations/names.py`, computed once per viewer (a request's
-  user, a mail's recipient) over `known_people()`, not stored; `{%
+  user, a mail's recipient) over `known_people()`, not stored, in one
+  query (people without a name took two more each until 2026-11-29,
+  verification round 8); `{%
   short_name person %}` in templates. The `@` list writes the form unique
   for the one typing. Not for the API's and CLI's `short_name` (data),
   the live editor's labels (one for all who see it) or the audit log.
