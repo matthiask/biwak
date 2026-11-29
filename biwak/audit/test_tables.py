@@ -213,3 +213,65 @@ class SecretsTest(TestCase):
             scrub(None, schema_editor)
         self.assert_no_secrets()
         self.assertEqual(self.rows().count(), 6)
+
+
+class PasswordTest(TestCase):
+    """Users' ``password`` is left out (decided 2026-11-29 by the user,
+    verification round 6: passwords are never checked, and
+    ``changepassword`` put the hash into the audit log)"""
+
+    def rows(self):
+        return LoggedAction.objects.filter(table_name="accounts_user")
+
+    def assert_no_passwords(self):
+        for row in self.rows():
+            for data in [row.row_data or {}, row.changed_fields or {}]:
+                self.assertNotIn("password", data, (row.action, data))
+
+    def test_changepassword_and_createsuperuser(self):
+        from io import StringIO
+        from unittest import mock
+
+        from django.core.management import call_command
+
+        from biwak.test_utils import person
+
+        LoggedAction.objects.all().delete()
+        ada = person("Ada", is_admin=True)
+        with mock.patch("getpass.getpass", return_value="Made-up passphrase 1"):
+            call_command("changepassword", ada.email, stdout=StringIO())
+        call_command(
+            "createsuperuser",
+            email="root@example.org",
+            interactive=False,
+            stdout=StringIO(),
+        )
+        # The new password changed nothing else: no row
+        self.assertEqual([r.action for r in self.rows()], ["I", "I"])
+        self.assert_no_passwords()
+
+    def test_existing_rows_are_scrubbed(self):
+        import importlib
+
+        from django.db import connection
+
+        from biwak.test_utils import person
+
+        scrub = importlib.import_module(
+            "biwak.audit.migrations.0004_passwords_left_out"
+        ).scrub
+        LoggedAction.objects.all().delete()
+        ada = person("Ada")
+        ada.full_name = "Adele Example"
+        ada.save()
+        # As they were written before
+        for row in self.rows():
+            LoggedAction.objects.filter(pk=row.pk).update(
+                row_data=(row.row_data or {}) | {"password": "hash"},
+                changed_fields=(row.changed_fields or {}) | {"password": "hash"},
+            )
+        with connection.schema_editor() as schema_editor:
+            scrub(None, schema_editor)
+        self.assert_no_passwords()
+        self.assertEqual(self.rows().count(), 2)
+        self.assertEqual(self.rows()[1].changed_fields, {"full_name": "Adele Example"})
