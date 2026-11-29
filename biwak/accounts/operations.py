@@ -67,7 +67,10 @@ def set_preferences(
 
 
 def can_set_away(actor, person):
-    """People set their own; admins others' (when someone forgot)"""
+    """People set their own; admins others' (when someone forgot), not of
+    somebody who left (verification round 4, 2026-11-29: the API did)"""
+    if not person.is_active:
+        return False
     return actor.pk == person.pk or (actor.is_admin and actor.is_active)
 
 

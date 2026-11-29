@@ -122,7 +122,9 @@ own time zone per question goes (`checkins.md`, decided 2026-11-22).
   fields, `is_away` compares with today.
 - **Away for others:** admins only (`can_set_away()`), on the person's
   page ("Set away…" as a modal, `organizations.people.person_away`;
-  "End away" while away) and the API; not for oneself there (the settings) and not for inactive people.
+  "End away" while away) and the API; not for oneself there (the settings) and not for inactive people
+  (`can_set_away()` refuses them, so the API answers 403; verification
+  round 4, 2026-11-29: the API set them away).
 - **One mail's worth:** "as usual when only one is waiting" means one
   item, or one batch of files or assigned to-dos. What waited goes at
   the start of the working time without the 10-minute merge. Digests
