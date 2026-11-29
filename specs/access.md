@@ -153,6 +153,11 @@ through every entry point (`AGENTS.md`).
     render as for a client.
 - **Turning visibility off** hides the content again, including comments
   clients wrote; the question says so.
+- **Reactions follow the item like comments** (decided 2026-11-29 by
+  the user, verification round 5): reactions made while it was internal
+  show when it's shown, like the comments written meanwhile; the
+  question doesn't count them ("12 to-dos and 34 comments", not
+  reactions), and they aren't asked about separately.
 - **Moving internal to-dos into a visible list** asks first, like the
   switch (decided by the user 2026-11-28, verification round 1; before,
   they and every comment written while internal were shown without a
