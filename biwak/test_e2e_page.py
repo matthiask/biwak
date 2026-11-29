@@ -3,10 +3,12 @@ navigation's search, htmx, keyboard shortcuts, filters and the home page"""
 
 import re
 
+from django.test import override_settings
 from django.urls import reverse
 
 from biwak import schedules, test_e2e_modals
-from biwak.accounts.models import CalendarToken
+from biwak.accounts.models import CalendarToken, PushSubscription
+from biwak.activity.test_push import KEYS
 from biwak.items import operations as ops
 from biwak.items.models import Comment, Item
 from biwak.projects import operations as project_ops
@@ -219,6 +221,40 @@ class MenuPlacementTest(E2ETestCase):
         expect(popup).to_be_visible()
         self.settle(self.page)
         self.assertGreaterEqual(popup.bounding_box()["x"], 0)
+
+    @override_settings(**KEYS)
+    def test_cut_off_at_the_bottom_of_the_screen(self):
+        """Inside something scrolling, a menu whose button is at the bottom
+        of the screen opens above it: below, it was off the screen, where
+        nothing can be clicked (scrolling closes it)"""
+        PushSubscription.objects.create(
+            user=self.ada,
+            endpoint="https://push.example.org/send/phone",
+            p256dh="BKey",
+            auth="secret",
+        )
+        self.page = page = self.login(self.ada, viewport={"width": 1280, "height": 740})
+        self.goto(page, "/accounts/settings/")
+        menu = page.locator("#push-devices details.wb-menu")
+        summary = menu.locator("summary")
+        summary.evaluate(
+            "(el) => window.scrollBy(0, el.getBoundingClientRect().bottom"
+            " - window.innerHeight + 4)"
+        )
+        summary.click()
+        popup = menu.locator(".dropdown-menu")
+        expect(popup).to_be_visible()
+        self.settle(page)
+        box = popup.bounding_box()
+        self.assertGreaterEqual(box["y"], 0, box)
+        self.assertLessEqual(box["y"] + box["height"], 740, box)
+        # Above its button (a pixel or two of rounding)
+        self.assertLessEqual(
+            box["y"] + box["height"], summary.bounding_box()["y"] + 2, box
+        )
+        with page.expect_navigation():
+            popup.get_by_role("button", name="Remove").click()
+        self.assertFalse(PushSubscription.objects.exists())
 
 
 class NavSearchTest(E2ETestCase):

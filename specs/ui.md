@@ -86,7 +86,9 @@ feedback rounds (`ui-feedback.md`).
   on the screen (`frontend/menus.js`); inside something scrolling, which
   cuts off what sticks out (the board's columns), it's placed on the
   screen below its button and closes when anything scrolls (2026-11-23:
-  the group menu of a board column was cut off).
+  the group menu of a board column was cut off); above it when the
+  button is at the screen's bottom (2026-11-29: the push devices' menu
+  opened off the screen, where nothing could be clicked).
 - **Shared pieces come from an include** (comments, subscribers, the
   "More" menu's entries, breadcrumbs, the to-do row), not a copy.
 
