@@ -120,7 +120,12 @@ own time zone per question goes (`checkins.md`, decided 2026-11-22).
   and without quiet hours a held notification goes with the digest
   once `held_at` is before the last 07:00 (`mails._last_digest_time()`).
   With quiet hours the digest goes at the start of the working time,
-  as before.
+  and so does what waited: at the next start of the working time after
+  it stopped waiting, not at once on "I'm back" during the working time
+  (decided 2026-11-29 by the user, verification round 5): `hold()`
+  moves `held_at` past each start of their working time it still holds
+  it (`quiet.last_working_start()`, `mails._last_release()`), and the
+  digest leaves out what was held since the last start.
 - **Working time:** `working_from` inclusive, `working_until`
   exclusive, both on the same day (no working time over midnight; quiet hours
   need a working day, turning them off keeps the days and hours);

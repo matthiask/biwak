@@ -212,7 +212,8 @@ everything as it happens.
   mailed meanwhile, digests neither. The day after that day it ends by
   itself and one mail says what happened meanwhile, respecting quiet
   hours; "I'm back" ends it earlier. With the daily digest, what
-  happened meanwhile comes with the next digest at 07:00. Admins set
+  happened meanwhile comes with the next digest at 07:00, with quiet
+  hours at the next start of your working time. Admins set
   somebody away on their
   page ("Set away…") when they forgot.
 - **Nothing skips the wait:** mentions, "Tell them now" and check-in

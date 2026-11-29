@@ -869,17 +869,31 @@ def hold(now):
         mail_undeliverable_at__isnull=True,
         pk__in=Notification.objects.filter(**MAILABLE).values("user"),
     )
-    held = {user.pk for user in people if mails_held(user, now)}
-    if held:
-        # Held since before the last 07:00: still held after it, so the
-        # digest after that 07:00 has passed waits for the next
-        # (``send_mails()``)
+    held = [user for user in people if mails_held(user, now)]
+    # Held since before the last 07:00 (with quiet hours: the last start of
+    # the working time): still held after it, so the digest after it has
+    # passed waits for the next (``send_mails()``)
+    by_release = {}
+    for user in held:
+        by_release.setdefault(_last_release(user, now), []).append(user.pk)
+    for release, ids in by_release.items():
         Notification.objects.filter(
-            Q(held_at__isnull=True) | Q(held_at__lt=_last_digest_time(now)),
-            user__in=held,
+            Q(held_at__isnull=True) | Q(held_at__lt=release),
+            user__in=ids,
             **MAILABLE,
         ).update(held_at=now)
-    return held
+    return {user.pk for user in held}
+
+
+def _last_release(user, now):
+    """When a digest person's held notifications last could have gone: the
+    last start of their working time with quiet hours (decided 2026-11-29
+    by the user, verification round 5), else the last 07:00"""
+    from biwak.accounts.quiet import last_working_start
+
+    if user.quiet_hours:
+        return last_working_start(user, now) or _last_digest_time(now)
+    return _last_digest_time(now)
 
 
 def _last_digest_time(now):
@@ -972,14 +986,27 @@ def send_mails(*, now=None):
     if local.time() < DIGEST_AT:
         waiting = waiting.filter(user__quiet_hours=True)
     digests = {}
-    for pk, user_id in waiting.values_list("pk", "user"):
+    held = {}
+    for pk, user_id, held_at in waiting.values_list("pk", "user", "held_at"):
         digests.setdefault(user_id, []).append(pk)
+        if held_at is not None:
+            held.setdefault(user_id, []).append((pk, held_at))
     users = User.objects.in_bulk(digests)
     today = local.date()
-    for user_id, pks in digests.items():
+    for user_id, found in digests.items():
         user = users[user_id]
         if not _digest_due(user, local):
             continue
+        pks = found
+        if user.quiet_hours and held.get(user_id):
+            # With quiet hours, what waited goes at the next start of the
+            # working time after it stopped waiting, not at once on "I'm
+            # back" (decided 2026-11-29 by the user, verification round 5)
+            release = _last_release(user, now)
+            later = {pk for pk, held_at in held[user_id] if held_at >= release}
+            pks = [pk for pk in found if pk not in later]
+            if not pks:
+                continue
         count += _mail(
             user,
             pks,
