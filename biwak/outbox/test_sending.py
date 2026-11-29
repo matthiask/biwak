@@ -13,6 +13,9 @@ from django.test import TestCase, TransactionTestCase, override_settings
 from django.utils import timezone
 
 from biwak.accounts.models import MailDelivery
+from biwak.activity.operations import subscribe
+from biwak.activity.test_mails import MailsBase
+from biwak.items import operations as ops
 from biwak.outbox import sending as outbox
 from biwak.outbox.models import Kind, OutgoingMail, deserialize, serialize
 from biwak.projects import operations as project_ops
@@ -533,3 +536,51 @@ class TwoAtOnceTest(TransactionTestCase):
         self.assertFalse(waited, "the second run waited for the first")
         self.assertEqual(results, {"first": {"sent": 1}, "second": {}})
         self.assertEqual(len(sent), 1)
+
+
+class AboutAnItemTest(MailsBase):
+    """Retries of a mail about an item to somebody who can't see it any
+    more are given up (decided 2026-11-29 by the user, verification round
+    4); mails not about an item stay as they are"""
+
+    def test_given_up_once_hidden(self):
+        subscribe(self.cleo, self.todo)
+        self.act(lambda: ops.add_comment(self.todo, author=self.ada, content="One"))
+        later = timezone.now() + dt.timedelta(minutes=11)
+        with failing(), self.assertLogs("biwak.outbox.sending", "WARNING"):
+            self.assertEqual(self.send(later), 2)
+        self.act(lambda: ops.set_visibility(self.shared, visible=False, actor=self.ada))
+        mail.outbox.clear()
+        self.assertEqual(
+            outbox.retry(now=later + dt.timedelta(minutes=2)),
+            {"dropped": 1, "sent": 1},
+        )
+        self.assertEqual([m.to for m in mail.outbox], [[self.bob.email]])
+        dropped = OutgoingMail.objects.get(given_up_at__isnull=False)
+        self.assertEqual(dropped.recipients, [self.cleo.email])
+        self.assertEqual(
+            dropped.last_error,
+            "Not sent: the recipient can't see it any more. OSError: down",
+        )
+
+    def test_trashed(self):
+        self.act(lambda: ops.add_comment(self.todo, author=self.ada, content="One"))
+        later = timezone.now() + dt.timedelta(minutes=11)
+        with failing(), self.assertLogs("biwak.outbox.sending", "WARNING"):
+            self.assertEqual(self.send(later), 1)
+        self.act(lambda: ops.trash(self.todo, actor=self.ada))
+        self.assertEqual(
+            outbox.retry(now=later + dt.timedelta(minutes=2)), {"dropped": 1}
+        )
+
+    def test_mails_not_about_an_item_go(self):
+        with (
+            failing(),
+            self.assertLogs("biwak.outbox.sending", "WARNING"),
+            self.captureOnCommitCallbacks(execute=True),
+        ):
+            outbox.send(message(to=self.cleo.email), Kind.DIGEST)
+        self.act(lambda: ops.set_visibility(self.shared, visible=False, actor=self.ada))
+        self.assertEqual(
+            outbox.retry(now=timezone.now() + dt.timedelta(minutes=2)), {"sent": 1}
+        )

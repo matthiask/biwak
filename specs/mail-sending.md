@@ -52,7 +52,13 @@ coming in are `notifications.md`.
   undeliverable ("Not sent: the address was marked undeliverable.") or
   every recipient switched to "No mails" ("Not sent: the recipient
   switched to no mails.", decided 2026-11-28 by the user, verification
-  round 3; a switch to the digest leaves a mail already written alone).
+  round 3; a switch to the digest leaves a mail already written alone);
+  or, for a mail about one item (a notification mail of one item, a
+  check-in's mails: `OutgoingMail.item`), no recipient who can still see
+  the item, trashed or deleted meanwhile too ("Not sent: the recipient
+  can't see it any more.", decided 2026-11-29 by the user, verification
+  round 4). Mails not about one item (digests, batches, stale to-dos,
+  the mail after quiet hours of several items) stay as they are.
   Addresses that aren't a person's never stop a mail. The first attempt
   after the commit doesn't check: its sender just did. A retry after a
   429 checks too, although the 429 didn't count as an attempt (fixed

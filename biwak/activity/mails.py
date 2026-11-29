@@ -762,7 +762,14 @@ def _prepare(user, pks, now, build, kind):
     ).delete()
     if message is None:
         return False
-    outbox.send(message, kind)
+    items = {n.event.item_id for n in deliverable}
+    # About one item: a retry checks they still see it (the outbox)
+    about = (
+        deliverable[0].event.item
+        if kind == MailKind.NOTIFICATION and len(items) == 1
+        else None
+    )
+    outbox.send(message, kind, item=about)
     return True
 
 

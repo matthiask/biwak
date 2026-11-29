@@ -45,9 +45,10 @@ RETENTION = dt.timedelta(days=90)
 RETRY_BATCH = 200
 
 
-def send(message, kind, *, now=None):
+def send(message, kind, *, item=None, now=None):
     """Queues the message (a Django ``EmailMessage``) and sends it after the
-    commit; returns the row"""
+    commit; returns the row. ``item``: the item it's about, if one, which
+    its recipients must still see for a retry (``_undeliverable()``)."""
     now = now or timezone.now()
     kind = Kind(kind)
     expires_at = None
@@ -64,6 +65,7 @@ def send(message, kind, *, now=None):
         # it only if that attempt never happened (a crash in between)
         next_attempt_at=now + BACKOFF[0],
         expires_at=expires_at,
+        item=item,
     )
     transaction.on_commit(partial(deliver, row.pk), robust=True)
     return row
@@ -114,7 +116,8 @@ def _undeliverable(row):
     """Why the row isn't to be tried again, or "": every recipient is a
     person deactivated since, or one whose address was marked undeliverable
     or who switched to "No mails" (for the kinds that stops; decided
-    2026-11-28). Addresses which aren't a person's don't stop anything."""
+    2026-11-28), or who can't see the item it's about any more (decided
+    2026-11-29 by the user, verification round 4). Addresses which aren't a person's don't stop anything."""
     from django.db.models.functions import Lower
 
     from biwak.accounts.models import MailDelivery, User
@@ -136,7 +139,28 @@ def _undeliverable(row):
         return "Not sent: the address was marked undeliverable."
     if all(delivery == MailDelivery.NONE for *_rest, delivery in people):
         return "Not sent: the recipient switched to no mails."
+    if row.item_id and not _seeing(row.item_id, addresses):
+        return "Not sent: the recipient can't see it any more."
     return ""
+
+
+def _seeing(item_id, addresses):
+    """Whether one of the people at ``addresses`` can still see the item
+    (``notify.who_can_see()``; none when it was deleted)"""
+    from django.db.models.functions import Lower
+
+    from biwak.activity.notify import who_can_see
+    from biwak.items.models import Item
+
+    item = Item.objects.select_related("project").filter(pk=item_id).first()
+    if item is None:
+        return False
+    return (
+        who_can_see(item)
+        .annotate(address=Lower("email"))
+        .filter(address__in=addresses)
+        .exists()
+    )
 
 
 def attempt(row, *, now):
