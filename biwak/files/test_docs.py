@@ -992,7 +992,13 @@ class VersionsTest(Fixture, TestCase):
             " the restored one.",
         )
         self.assertContains(response, "Bob is typing")
+        # Cleo's typing is dropped: she can't change Ada's doc (found
+        # 2026-11-29, verification round 6: she was named)
         live.append(self.shared.pk, typed, self.cleo)
+        self.assertContains(self.client.get(url), "Bob is typing")
+        dora = person("Dora")
+        self.project.memberships.create(user=dora)
+        live.append(self.shared.pk, typed, dora)
         self.assertContains(self.client.get(url), "Several people are typing")
         # Not where nothing can be restored
         latest = self.url("doc_version", self.shared, self.versions[0].pk)
@@ -1001,6 +1007,12 @@ class VersionsTest(Fixture, TestCase):
     def test_restoring_a_read_only_doc_is_refused(self):
         operations.set_read_only(self.shared, read_only=True, actor=self.ada)
         self.client.force_login(self.ada)
+        # No button (found 2026-11-29, verification round 6: refused on
+        # press)
+        page = self.client.get(
+            self.url("doc_version", self.shared, self.versions[-1].pk)
+        )
+        self.assertNotContains(page, "Restore this version")
         response = self.client.post(
             self.url("doc_version_restore", self.shared, self.versions[-1].pk),
             follow=True,

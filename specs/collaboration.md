@@ -148,7 +148,11 @@ for or removes somebody else.
   kept others' typing and lost typing in a block it removed). The
   version's page warns the person restoring when somebody else has
   typing not saved yet ("Bob is typing: what isn't saved yet is kept in
-  the version before the restored one."). The current version isn't
+  the version before the restored one."), naming only who may still
+  change the doc (`live.may_write()`): the typing of those who can't is
+  dropped, not kept (found 2026-11-29, verification round 6: they were
+  named). A read-only doc's version page has no restore button (found
+  2026-11-29, verification round 6: refused on press). The current version isn't
   restored (`CurrentVersion`): the page has no button for it, a post
   says "That's the doc's current version.", the API answers it with a
   400 (decided 2026-11-29 by the user, verification round 6: it saved

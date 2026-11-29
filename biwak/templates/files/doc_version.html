@@ -12,7 +12,7 @@
     </h1>
     <div class="wb-page-actions">
       <a class="btn btn-sm btn-quiet" href="{% url 'doc_versions' item.pk %}">{% translate "All versions" %}</a>
-      {% if not is_latest %}
+      {% if can_restore %}
         <form method="post" action="{% url 'doc_version_restore' item.pk version.pk %}">
           {% csrf_token %}
           <button type="submit" class="btn btn-sm btn-quiet">{% translate "Restore this version" %}</button>

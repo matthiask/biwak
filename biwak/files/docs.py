@@ -266,6 +266,9 @@ def doc_version(request, pk, version_pk):
         # versions instead of a 404 (decided 2026-11-28)
         return redirect("doc_versions", item.pk)
     before, is_latest = queries.neighbours(versions, version)
+    # Not on read-only docs, where it's refused (found 2026-11-29,
+    # verification round 6)
+    can_restore = not is_latest and not item.doc.read_only
     return render(
         request,
         "files/doc_version.html",
@@ -274,8 +277,8 @@ def doc_version(request, pk, version_pk):
             "breadcrumbs": breadcrumbs(item),
             "version": version,
             "before": before,
-            "is_latest": is_latest,
-            "typing": None if is_latest else _typing(request.user, item),
+            "can_restore": can_restore,
+            "typing": _typing(request.user, item) if can_restore else None,
             "diff": diff_lines(before.content if before else "", version.content),
         },
     )
@@ -284,12 +287,16 @@ def doc_version(request, pk, version_pk):
 def _typing(viewer, item):
     """Who else typed in the doc what isn't saved yet: restoring saves it
     first, as a version of its own (decided 2026-11-29 by the user,
-    verification round 6)"""
-    typists = list(
-        User.objects.filter(
+    verification round 6). Not those whose typing is dropped, who can't
+    change the doc anymore (``live.may_write()``; found 2026-11-29,
+    verification round 6: they were named)."""
+    typists = [
+        user
+        for user in User.objects.filter(
             pk__in=LiveUpdate.objects.filter(doc_id=item.pk).values("user")
         ).exclude(pk=viewer.pk)
-    )
+        if live.may_write(user, item)
+    ]
     if not typists:
         return None
     if len(typists) > 1:

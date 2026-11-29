@@ -139,8 +139,8 @@ hinzu.
   wird vorher gespeichert, in der Version davor; die Seite der Version
   sagt, wenn jemand tippt.
 - Mitarbeitende können ein Dokument schreibgeschützt machen
-  („Schreibgeschützt machen“); niemand kann es bearbeiten, bis es wieder
-  bearbeitbar ist.
+  („Schreibgeschützt machen“); niemand kann es bearbeiten oder eine
+  seiner Versionen wiederherstellen, bis es wieder bearbeitbar ist.
 
 ### Dateien
 
