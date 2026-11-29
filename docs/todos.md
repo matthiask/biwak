@@ -271,7 +271,8 @@ The filters apply as you change them:
 
 "Assigned to me" at the top (when someone else is chosen) shows your
 to-dos again, with the other filters kept. Your browser remembers the
-filters; "Reset filters" (there when a filter is set) forgets them. To-dos of archived
+filters, except one that isn't valid any more (a project gone, say);
+"Reset filters" (there when a filter is set) forgets them. To-dos of archived
 lists don't show here, those of archived projects and templates only on
 their own project's page.
 

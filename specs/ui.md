@@ -114,7 +114,11 @@ feedback rounds (`ui-feedback.md`).
   filter is set. Other links keep their own query: arriving at a filter
   page by a plain link stores that query, so a plain link without one
   clears the stored filters ("All projects" shows all projects, decided
-  2026-11-22 by the user).
+  2026-11-22 by the user). Filters the page refused (their fields
+  `aria-invalid`: a project gone, a person no longer to choose) aren't
+  stored, the valid ones are (decided 2026-11-29 by the user,
+  verification round 4: the restoring link showed an empty page for
+  good).
 - **View choices** (groupings, orderings) are query parameters
   remembered like filters, never fields on `User` (2026-11-21: no row,
   no audit entry per click).
