@@ -4,6 +4,7 @@ from contextvars import ContextVar
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
+from django.db.models import Q
 from django.db.models.functions import Greatest
 from django.utils import timezone
 from django.utils.translation import gettext
@@ -182,6 +183,16 @@ def record(*, actor, action, project, item=None, internal=False, **data):
             # 2026-11-28, verification round 3)
             notifications__sent_at__isnull=False
         )
+        if action == Action.EDITED:
+            # A change of a check-in's people asked merges only with the
+            # actor's last one, other edits with theirs: the form saving
+            # both never merged with its next save (decided 2026-11-29 by
+            # the user, verification round 4, ``_mergeable()``)
+            events = events.filter(
+                Q(data__has_key="people_was")
+                if "people_was" in data
+                else ~Q(data__has_key="people_was")
+            )
         if group_move:
             # Only into the actor's newest move of the item, and only when
             # that one is a column move: never across a move to another

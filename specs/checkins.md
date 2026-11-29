@@ -196,7 +196,14 @@ Traps the tests cover (`schedule.py`):
   on …", only the people the reader may know, `feed.attach()`), never
   merged with another edit (`_mergeable()`), but merging with the
   person's next change of the people in the editing session (the first
-  `people_was` stays). It reads by acting, as edits do. The history
+  `people_was` stays): `record()` looks for the person's newest change
+  of the people for it, and for their newest other edit for those
+  (decided 2026-11-29 by the user, verification round 4: the form saving
+  the title and the people never merged with its next save, four events
+  instead of two, each told). **Told only to the people added and
+  removed** (decided 2026-11-29 by the user, verification round 4), the
+  net change of a merged one, whatever their subscription, not the
+  question's subscribers (`notify.people_asked_changed()`). It reads by acting, as edits do. The history
   shows it from the audit log ("Asked", "No longer asked") as before.
   Not when the question is created, nor the importer's adding who
   answered in Basecamp (the question's events keep Basecamp's times).

@@ -69,6 +69,12 @@ def watchers(todolist):
     return [user for user in people if levels[user.pk] == NotificationLevel.EVERYTHING]
 
 
+def people_asked_changed(event):
+    """A change of a check-in's people asked (``checkins.operations
+    .set_people()``), told only to who was added or removed"""
+    return event.action == Action.EDITED and "people_was" in event.data
+
+
 def can_see(user, item):
     """The one check (specs/access.md), now, not when the event happened"""
     return Item.objects.visible_to(user).filter(pk=item.pk).exists()
@@ -161,8 +167,13 @@ def wanting(people, event):
     (``created``, to-dos added from text) on "everything". Reactions and sharing tell on every
     level, like a mention."""
     item = event.item
-    if event.action in {Action.REACTED, Action.SHARED} or moved_in(event):
-        # A move into a list: its watchers (``candidates()``)
+    if (
+        event.action in {Action.REACTED, Action.SHARED}
+        or moved_in(event)
+        or people_asked_changed(event)
+    ):
+        # A move into a list: its watchers (``candidates()``); a change of
+        # the people asked: who was added or removed
         return list(people)
     mentioned = set(event.data.get("mentioned", ()))
     if item.kind == Kind.ANSWER and event.action == Action.CREATED:
@@ -247,6 +258,13 @@ def candidates(event):
         if author is None or author == event.actor_id:
             return User.objects.none()
         return User.objects.active().filter(pk=author)
+    if people_asked_changed(event):
+        # Only who was added or removed, never the question's subscribers
+        # (decided 2026-11-29 by the user, verification round 4); merged,
+        # from the first people to the last
+        ids = set(event.data["people_was"]) ^ set(event.data.get("people", ()))
+        ids.discard(event.actor_id)
+        return User.objects.active().filter(pk__in=ids)
     if event.action == Action.SHARED:
         # Only those it was shared with, never the other subscribers
         ids = set(event.data.get("people", ()))

@@ -27,7 +27,8 @@ Mitarbeitende öffnen **Check-ins** auf der Seite des Projekts und wählen
   aber nicht gefragt und können nicht hinzugefügt werden. Die Seite der
   Frage markiert sie mit „(inaktiv)“ oder „(nicht gefragt: sieht den
   Check-in nicht)“; sind sie zurück, werden sie wieder gefragt.
-  Die Aktivität sagt, wer hinzugekommen ist und wer entfernt wurde.
+  Die Aktivität sagt, wer hinzugekommen ist und wer entfernt wurde; nur
+  sie werden benachrichtigt, nicht die Abonnent:innen der Frage.
 
 „Pausieren“ hält das Fragen an, und „Fortsetzen“ beginnt es wieder;
 Daten, die während der Pause verpasst wurden, werden nicht nachgeholt.

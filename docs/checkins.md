@@ -23,7 +23,8 @@ check-in":
   internal) stay in the list until you take them out, but aren't asked
   and can't be added. The question's page marks them "(inactive)" or
   "(not asked: can't see the check-in)"; back, they're asked again.
-  The activity says who was added and who was taken out.
+  The activity says who was added and who was taken out; only they are
+  notified, not the question's subscribers.
 
 "Pause" stops the asking and "Resume" starts it again; dates missed
 while paused aren't asked afterwards. Questions that were paused (for
