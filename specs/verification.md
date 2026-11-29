@@ -1996,6 +1996,21 @@ a person added in the admin doesn't lock their organization's row.
 Risk: the API answers a plan changed under the locks (`PlanChanged`)
 with a plain 400 without the new key.
 
+Built (2026-11-29): error answers to htmx requests aren't swapped in
+(`frontend/refusals.js`): the form keeps what was typed and the error
+page's text (`[data-refusal]`) shows above it, or at the bottom of the
+screen for buttons (reactions, bookmarks, "Stop"); an open modal
+answered 503 or 410 keeps its fields and says why (`modal.js`); a tick
+answered so goes back saying it (`specs/ui.md`, "Refusals"). Editing a
+link deleted meanwhile is `Gone`; a reply by mail decides "shown since"
+again under the lock (`ShownSince`); the upload page stores all its
+files before the first takes the lock; reactions, subscribing, adding
+subscribers and "New doc" let `MovedAway` through to its 410. No new
+project links in archived projects (`add_link()`, the pages, the API,
+the CLI). The API asks again with the new key when the plan changed
+under the locks, for moves (`PlanChanged`) and merges (`MergeChanged`)
+alike, so the CLI names the `--confirm` to add.
+
 **Decided** (2026-11-29, the user): `send_mails` (every minute) saves
 the pending typing of docs nobody edits anymore, skipping busy projects
 without waiting; project links are refused in archived projects like
