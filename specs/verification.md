@@ -1882,3 +1882,13 @@ and the stale to-dos' warnings choose under each project's lock
 (`access.md`); issue #5's follow-ups (`activation.md`); reactions check
 again that the person sees the item, and editing a list trashed
 meanwhile is refused (`Gone`).
+
+**Settled after round 10** (2026-11-29, branch `fix16-risks`): a
+project made all-access while somebody asked on its check-ins changed
+their access: the access change's set didn't have it (not committed,
+not even when read again under the people's rows), and making it
+all-access read them as they were before; subscribed as an external, or
+not subscribed again as own staff. Making a project all-access now
+locks those people's rows (`asked_sight(lock=True)`, `access.md`).
+Making one limited needs nothing: it's in the set of everybody seeing
+it.

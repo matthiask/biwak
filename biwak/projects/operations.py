@@ -868,9 +868,11 @@ def update_project(
     from biwak.checkins import operations as checkin_ops
 
     # All-access again: the own staff asked on its check-ins see them again,
-    # subscribed again (decided 2026-11-29 by the user, verification round 4)
+    # subscribed again (decided 2026-11-29 by the user, verification round 4),
+    # their rows locked: an access change of theirs doesn't see it opened
+    # before the commit (specs/access.md, "People's access")
     opened = "is_all_access" in fields and is_all_access
-    seen = checkin_ops.asked_sight(project=project) if opened else {}
+    seen = checkin_ops.asked_sight(project=project, lock=True) if opened else {}
     project.save(update_fields=fields)
     checkin_ops.subscribe_regaining(seen, project=project)
     record(actor=actor, action=Action.EDITED_PROJECT, project=project)

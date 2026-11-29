@@ -463,17 +463,26 @@ def subscribe_asked(user, *, seen, project=None):
         subscribe(user, item, explicit=False, even_inactive=True)
 
 
-def asked_sight(*, project, question=None):
+def asked_sight(*, project, question=None, lock=False):
     """``questions_seen()`` of the people asked on the project's questions
     (or on ``question``), before a change that may give them sight of them
     again, for ``subscribe_regaining()`` after it (decided 2026-11-29 by
     the user, verification round 4: any change giving them sight again,
     e.g. the project made all-access again or the question visible
-    again)"""
+    again). With ``lock`` their rows are locked first (``FOR NO KEY
+    UPDATE``, in id order, under the project's lock), for making the
+    project all-access: an access change of theirs
+    (``locks.lock_access()``, which locks them ``FOR UPDATE``) didn't
+    find the project in its set while it wasn't committed; so it waits
+    for this change, then finds the project in its set, or this waits for
+    it and reads them as they are after it (found 2026-11-29 after
+    verification round 10)."""
     asked = Question.objects.filter(item__project=project)
     if question is not None:
         asked = asked.filter(item=question)
-    people = User.objects.filter(questions_asked__in=asked).distinct()
+    people = User.objects.filter(pk__in=asked.values("people")).order_by("pk")
+    if lock:
+        people = people.select_for_update(no_key=True)
     return questions_seen(list(people), project=project)
 
 

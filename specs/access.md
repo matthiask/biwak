@@ -420,7 +420,17 @@ on the hot path.
     grown, everything is rolled back to a savepoint taken before and
     taken again with both sets (taking the missing ones on top would wait
     for a project lock while holding the people's rows, which a
-    membership being added there waits for). Deactivating locks every
+    membership being added there waits for). A project made all-access
+    isn't in that set until it commits (not even read under the rows), so
+    making one all-access locks the rows of the people it decides on,
+    those asked on its check-ins (`checkins.asked_sight(lock=True)`, after
+    its lock): an access change of theirs waits for it and then finds the
+    project in its set, or it waits for the access change and reads them
+    as they are after it (found 2026-11-29 after verification round 10:
+    somebody moving to an external organization meanwhile was subscribed
+    again, somebody becoming own staff wasn't). Making one limited needs
+    nothing more: it's in the set of everybody seeing it, they meet at its
+    lock. Deactivating locks every
     active admin's row in the same statement (the last admin). The jobs
     writing in many projects work per project, each in a transaction of
     its own: the stale to-dos' warnings (chosen under the lock),
