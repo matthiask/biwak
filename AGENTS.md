@@ -13,7 +13,9 @@ them when a decision changes (dated: "decided 2026-11-20").
   In parallel, a process per CPU with a copy of the test database
   (`--parallel 1` for one). Coverage only when asked:
   `COVERAGE=1 ./runtests.sh`; CI doesn't measure it, nothing read it
-  (decided 2026-11-21).
+  (decided 2026-11-21). `--shard K/N` runs the K-th of N parts (whole
+  test classes; CI runs the Django tests in three), `--durations 50`
+  lists the slowest tests (decided 2026-11-29).
 - Node and yarn come from `mise.toml` (`mise install`), as in CI. Yarn,
   never npm: `yarn add`, `yarn <bin>`, only `yarn.lock` committed
   (decided 2026-11-22: npm was very slow).
