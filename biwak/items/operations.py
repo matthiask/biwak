@@ -1191,8 +1191,12 @@ def _create_next(item, todo, *, actor):
             "recurrence_anchor",
         ]
     )
+    # Only who sees it, like the list's watchers (decided 2026-11-29 by the
+    # user, verification round 5: a client subscribed to a to-do moved into
+    # an internal list was subscribed to its internal next one)
+    seeing = set(who_can_see(following).values_list("pk", flat=True))
     for subscription in item.subscriptions.select_related("user"):
-        if subscription.user.is_active:
+        if subscription.user_id in seeing:
             subscribe(subscription.user, following, added_by=subscription.added_by)
     # Watching the list, as for a new to-do (decided 2026-11-28)
     subscribe_watchers(todolist, [following])

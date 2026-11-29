@@ -9,7 +9,7 @@ from django.utils.html import strip_tags
 from biwak import schedules
 from biwak.accounts.models import APIToken, NotificationLevel
 from biwak.activity.models import Action, Event, Subscription
-from biwak.activity.operations import importing, set_level_override
+from biwak.activity.operations import importing, set_level_override, subscribe
 from biwak.items import operations as ops
 from biwak.items.models import Item, Todo
 from biwak.organizations import activation
@@ -349,6 +349,19 @@ class OperationsTest(RecurrenceTestCase):
         ops.complete(item, actor=self.ada)
         new = self.following(item)
         self.assertTrue(Subscription.objects.filter(item=new, user=dan).exists())
+        self.assertFalse(Subscription.objects.filter(item=new, user=self.cleo).exists())
+
+    def test_only_who_sees_it_stays_subscribed(self):
+        """A client subscribed to a to-do moved into an internal list isn't
+        subscribed to its next one (decided 2026-11-29 by the user,
+        verification round 5)"""
+        item = self.todo("FREQ=WEEKLY")
+        subscribe(self.cleo, item)
+        ops.move_todos([item], todolist=self.internal, actor=self.ada)
+        ops.complete(item, actor=self.ada)
+        new = self.following(item)
+        self.assertFalse(new.is_client_visible)
+        self.assertTrue(Subscription.objects.filter(item=new, user=self.ada).exists())
         self.assertFalse(Subscription.objects.filter(item=new, user=self.cleo).exists())
 
     def test_assignees_removed_from_the_project_arent_brought_back(self):
