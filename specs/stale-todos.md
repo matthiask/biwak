@@ -47,7 +47,14 @@ like GitHub's "Close as not planned").
   (decided 2026-11-28 by the user, verification round 3: a request per
   to-do stopped halfway). A completed to-do stays as it is; the CLI
   says "#12 Tent was completed already." for it, not "Marked …"
-  (verification round 4, 2026-11-29).
+  (verification round 4, 2026-11-29), and "#12 Tent was obsolete
+  already." for an obsolete one (round 5, the CLI asks first).
+- **Completing an obsolete to-do makes it done**, everywhere: the page's
+  toggle (`done=1`), the API's `complete/`, `biwak todos complete`
+  (decided 2026-11-29 by the user, verification round 5: it stayed
+  obsolete and the CLI said "Completed"). `complete()` clears
+  `obsolete`, records `completed`, and a recurring one creates its next
+  one, as after reopening it.
 - **Shown:** completed rows and the to-do's page show "Obsolete" (muted
   and struck through like done ones, with the word as a badge) and
   "Marked as obsolete by Ada on 3 March", or "Marked as obsolete after

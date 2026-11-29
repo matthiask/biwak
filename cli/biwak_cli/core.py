@@ -221,6 +221,15 @@ def _invalid(error, names):
     return f"{field}: {error['msg']}".lstrip(": ")
 
 
+def peek(path):
+    """The API's JSON for a ``GET`` of ``path``, or ``None`` when it refuses
+    (nothing said): what's there before a change that names the refusal
+    itself"""
+    url, token = current()
+    response = _send("GET", url, path, token)
+    return response.json() if response.ok else None
+
+
 def request(method, path, *, options=None, fields=None, **kwargs):
     """The API's JSON (``None`` for an answer without content), or terminate
     with its error. An expired token is replaced through the browser with

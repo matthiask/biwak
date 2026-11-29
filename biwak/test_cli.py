@@ -290,6 +290,24 @@ class CLICommandsTest(CLITest):
         self.assertIn(f"#{done.pk} Tent was completed already.", output)
         self.assertFalse(Todo.objects.get(item=done).obsolete)
 
+    def test_obsolete_already(self):
+        """Not marked again, and says so (verification round 5)"""
+        todo = ops.create_todo(todolist=self.list, title="Tent", creator=self.ada)
+        ops.mark_obsolete(todo, actor=self.ada)
+        before = Todo.objects.get(item=todo).completed_at
+        output = self.biwak("todos", "obsolete", todo.pk).output
+        self.assertNotIn("Marked", output)
+        self.assertIn(f"#{todo.pk} Tent was obsolete already.", output)
+        self.assertEqual(Todo.objects.get(item=todo).completed_at, before)
+
+    def test_completing_an_obsolete_one_makes_it_done(self):
+        """Decided 2026-11-29 by the user, verification round 5"""
+        todo = ops.create_todo(todolist=self.list, title="Tent", creator=self.ada)
+        ops.mark_obsolete(todo, actor=self.ada)
+        output = self.biwak("todos", "complete", todo.pk).output
+        self.assertIn(f"Completed #{todo.pk} Tent.", output)
+        self.assertFalse(Todo.objects.get(item=todo).obsolete)
+
     def test_obsolete_and_keep_several_all_or_nothing(self):
         """One request (decided 2026-11-28 by the user, verification round
         3: a request per to-do stopped halfway)"""

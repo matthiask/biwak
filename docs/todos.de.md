@@ -172,7 +172,9 @@ erledigen kann, kann es auch als hinfällig markieren; „Wieder öffnen“
 macht es rückgängig. Es steht bei den erledigten, durchgestrichen und
 mit „Hinfällig“, und seine Seite sagt, wer es wann markiert hat. Ein
 wiederholtes To-do, das als hinfällig markiert wird, erzeugt kein
-nächstes: die Serie endet.
+nächstes: die Serie endet. Ein hinfälliges To-do zu erledigen (über die
+API, das CLI) macht es erledigt, und ein wiederholtes erzeugt dann sein
+nächstes.
 
 Die Seite des To-dos zeigt seine Angaben (zugewiesen an, fällig am,
 beginnt am, Wiederholung, wann und von wem es erstellt wurde) und

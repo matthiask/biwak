@@ -112,8 +112,42 @@ class OperationsTest(ObsoleteBase):
         ops.complete(other, actor=self.ada)
         self.assertTrue(Item.objects.filter(todo__previous=other).exists())
 
+    def test_completing_an_obsolete_one_makes_it_done(self):
+        """Decided 2026-11-29 by the user, verification round 5: it stayed
+        obsolete; a recurring one's series goes on, as after reopening"""
+        todo = ops.create_todo(
+            todolist=self.list,
+            title="Water the plants",
+            creator=self.ada,
+            due_on=self.todo.created_at.date(),
+            recurrence="FREQ=WEEKLY",
+        )
+        ops.mark_obsolete(todo, actor=self.ada)
+        ops.complete(todo, actor=self.bob)
+        done = self.reload(todo)
+        self.assertFalse(done.obsolete)
+        self.assertEqual(done.completed_by, self.bob)
+        self.assertEqual(
+            Event.objects.filter(item=todo).first().action, Action.COMPLETED
+        )
+        self.assertTrue(Item.objects.filter(todo__previous=todo).exists())
+        # Done already: nothing happens
+        ops.complete(todo, actor=self.ada)
+        self.assertEqual(self.reload(todo).completed_by, self.bob)
+        self.assertEqual(
+            Event.objects.filter(item=todo, action=Action.COMPLETED).count(), 1
+        )
+
 
 class PagesTest(ObsoleteBase):
+    def test_completing_an_obsolete_one(self):
+        ops.mark_obsolete(self.todo, actor=self.ada)
+        self.client.force_login(self.cleo)
+        self.client.post(f"/todos/{self.todo.pk}/toggle/", {"done": "1"})
+        todo = self.reload(self.todo)
+        self.assertFalse(todo.obsolete)
+        self.assertEqual(todo.completed_by, self.cleo)
+
     def test_more_menu_and_palette(self):
         url = f"/todos/{self.todo.pk}/obsolete/"
         for user in [self.ada, self.cleo]:
@@ -196,6 +230,12 @@ class APITest(ObsoleteBase):
         self.assertTrue(response.json()["results"][0]["obsolete"])
         response = self.call(self.ada, f"todos/{self.todo.pk}/reopen/")
         self.assertFalse(response.json()["obsolete"])
+
+    def test_completing_an_obsolete_one(self):
+        ops.mark_obsolete(self.todo, actor=self.ada)
+        response = self.call(self.cleo, f"todos/{self.todo.pk}/complete/")
+        self.assertFalse(response.json()["obsolete"])
+        self.assertFalse(self.reload(self.todo).obsolete)
 
     def test_client_gets_404_for_internal(self):
         todo = ops.create_todo(todolist=self.internal, title="Secret", creator=self.ada)

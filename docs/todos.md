@@ -144,7 +144,9 @@ in its "More" menu (or the command palette) completes it without it
 counting as done. Whoever can complete a to-do can mark it obsolete;
 "Reopen" undoes it. It shows among the completed ones, struck through
 with "Obsolete", and its page says who marked it and when. A repeating
-to-do marked obsolete creates no next one: the series ends.
+to-do marked obsolete creates no next one: the series ends. Completing
+an obsolete to-do (the API, the CLI) makes it done, and a repeating one
+then creates its next one.
 
 The to-do's page shows its facts (assigned to, due on, starts on, repeats,
 when and by whom it was created) and notes. Click them, the title or "Edit" (<kbd>e</kbd>) to change them in

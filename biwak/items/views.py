@@ -772,7 +772,8 @@ def todo_toggle(request, pk):
     done = request.POST.get("done")
     if done not in {"0", "1"}:
         return HttpResponse(status=400)
-    if done == "1" and not item.todo.is_completed:
+    if done == "1":
+        # Done already, nothing happens; an obsolete one becomes done
         ops.complete(item, actor=request.user)
     elif done == "0" and item.todo.is_completed:
         ops.reopen(item, actor=request.user)

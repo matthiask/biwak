@@ -17,6 +17,7 @@ from biwak_cli.core import (
     names,
     need,
     paginate,
+    peek,
     request,
     table,
     terminate,
@@ -772,12 +773,19 @@ def _at_once(action, todo_ids):
 def todo_obsolete(todo_ids, as_json):
     """Mark TODOs as obsolete: completed, but not done; reopen undoes it.
     Completed ones stay as they are. Several at once: all or nothing"""
+    # What they were, to say only what changed (verification round 5)
+    before = {
+        todo_id: (peek(f"todos/{todo_id}/") or {}).get("completed_at")
+        for todo_id in dict.fromkeys(todo_ids)
+    }
     done = _at_once("obsolete", todo_ids)
     if as_json:
         return echo_json(done)
     for data in done:
-        if data["obsolete"]:
+        if before.get(data["id"]) is None:
             click.echo(f"Marked #{data['id']} {data['title']} as obsolete.")
+        elif data["obsolete"]:
+            click.echo(f"#{data['id']} {data['title']} was obsolete already.")
         else:
             click.echo(f"#{data['id']} {data['title']} was completed already.")
     return None

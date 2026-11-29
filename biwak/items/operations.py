@@ -1086,13 +1086,17 @@ def date_todos(items, *, actor, dates, due_on=None, days=0):
 
 @transaction.atomic
 def complete(item, *, actor):
-    """Completes the to-do for all its assignees"""
+    """Completes the to-do for all its assignees; an obsolete one becomes
+    done (decided 2026-11-29 by the user, verification round 5), its
+    series going on as after reopening it. Done already, nothing
+    happens."""
     todo = Todo.objects.select_for_update().get(item=item)
-    if todo.is_completed:
+    if todo.is_completed and not todo.obsolete:
         return
     todo.completed_at = timezone.now()
     todo.completed_by = actor
-    todo.save(update_fields=["completed_at", "completed_by"])
+    todo.obsolete = False
+    todo.save(update_fields=["completed_at", "completed_by", "obsolete"])
     record(actor=actor, action=Action.COMPLETED, project=item.project, item=item)
     if todo.recurrence:
         _create_next(item, todo, actor=actor)
