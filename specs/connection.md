@@ -56,7 +56,7 @@ restart while offline loses nothing.
 - **Cleared** once the server has it: while synced the editor asks for
   the server's state vector (message 101, at most once a second, rate
   limited); the copy goes once that covers it, and what it lacks is sent
-  again. Also cleared on logging out (`stored-docs.js`).
+  again. Also cleared on logging out (`stored-docs.js`, from `sign-out.js`).
 - **The guard:** the page carries the history of the server's
   `LiveState` (its `created_at`, `live.history()`); copies of another
   history are deleted, never merged (a recreated state would duplicate

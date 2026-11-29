@@ -1,7 +1,7 @@
 // The live editor keeps unsent changes in the browser (specs/connection.md,
 // frontend/collab.js): one IndexedDB database per person and doc. Logging
-// out removes them all, so that the next person on this browser finds
-// nothing.
+// out removes them all (frontend/sign-out.js), so that the next person on
+// this browser finds nothing.
 
 export const PREFIX = "biwak-doc-"
 
@@ -33,17 +33,3 @@ export async function clearStoredDocs() {
     // No storage, nothing to remove
   }
 }
-
-// The logout form clears first, then logs out
-document.addEventListener("submit", async (event) => {
-  const form = event.target
-  if (event.defaultPrevented || !form.matches?.('form[action$="/logout/"]'))
-    return
-  event.preventDefault()
-  leaving.now = true
-  await Promise.race([
-    clearStoredDocs(),
-    new Promise((resolve) => setTimeout(resolve, 2000)),
-  ])
-  form.submit()
-})

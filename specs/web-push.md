@@ -230,6 +230,13 @@ In this order, each step with its tests:
   person's device of that cookie, and the one whose endpoint
   `frontend/push.js` adds to every sign-out form (`push_endpoint`; the
   page's `data-sign-out` names the URL) after unsubscribing the browser.
+  One script signs out (`frontend/sign-out.js`): it clears the docs kept
+  in the browser and unsubscribes, then posts the form once
+  (verification round 6, 2026-11-29: `stored-docs.js` and `push.js` each
+  had a submit listener posting the form; when the first one's post won,
+  `push_endpoint` wasn't sent and the logout was posted twice, which is
+  why `test_signing_out_ends_it_on_this_device` failed now and then;
+  shown by delaying `getRegistration()`).
   Without JavaScript the cookie alone does it; the browser's own
   subscription then stays, unused. Only Django's `logout()` sends the
   signal, so expired sessions keep the device; single sign-on's 24-hour

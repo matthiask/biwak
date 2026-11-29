@@ -37,6 +37,8 @@ import "./view-edit.js"
 import "./lantern.js"
 // Push notifications on this device, in the settings (specs/web-push.md)
 import "./push.js"
+// Clearing stored docs and ending pushes, then signing out
+import "./sign-out.js"
 import "./autosubmit.js"
 import "./submit-shortcut.js"
 import "./save-on-change.js"
