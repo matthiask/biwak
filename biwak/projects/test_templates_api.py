@@ -119,6 +119,15 @@ class TemplatesAPITest(Fixture, TestCase):
             self.ada,
             {"project_id": website.pk, "title": "Onboarding Dan"},
         )
+        # Bob, assigned in the template, becomes a member: asked first
+        # (verification round 5, 2026-11-29)
+        self.assertEqual(response.status_code, 400, response.content)
+        response = self.api(
+            "post",
+            f"lists/{self.list.pk}/copy/",
+            self.ada,
+            {"project_id": website.pk, "title": "Onboarding Dan", "confirm": True},
+        )
         self.assertEqual(response.status_code, 201, response.content)
         self.assertTrue(
             Item.objects.filter(

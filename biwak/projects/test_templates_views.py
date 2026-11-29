@@ -292,6 +292,20 @@ class ListFromTemplateTest(Base, TestCase):
             },
             headers=MODAL,
         )
+        # Bob, assigned in the template, becomes a member: asked first
+        # (verification round 5, 2026-11-29: staff assignees become members)
+        self.assertContains(response, "Bob Example will be added to Website.")
+        response = self.client.post(
+            url,
+            {
+                "step": "copy",
+                "source": self.list.pk,
+                "title": "Onboarding Dan",
+                "dates": "remove",
+                "confirmed": f"{self.list.pk}:0",
+            },
+            headers=MODAL,
+        )
         copy = Item.objects.get(project=self.website, title="Onboarding Dan")
         assert_modal_redirect(self, response, copy.get_absolute_url())
         self.assertEqual(

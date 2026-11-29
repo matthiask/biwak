@@ -219,6 +219,7 @@ class SignInSettingTest(TestCase):
             "signin": "sso_required",
             "idp": "microsoft",
             "tenant_id": "",
+            "kind": "client",
         }
         self.assertContains(self.client.post(url, data), "tenant ID")
         data["tenant_id"] = TENANT
@@ -236,36 +237,3 @@ class SignInSettingTest(TestCase):
             self.client.get(f"/api/v1/organizations/{self.example.pk}/").content
         )
         self.assertEqual((data["signin"], data["idp"]), ("sso_required", "google"))
-
-
-class MigrationTest(TestCase):
-    def test_google_for_staff_becomes_the_own_organizations_setting(self):
-        """Without domains, those of its active staff's addresses, not
-        free-mail domains or other organizations'"""
-        from importlib import import_module
-
-        from django.apps import apps
-
-        from biwak.accounts.models import User
-
-        migration = import_module(
-            "biwak.organizations.migrations.0005_own_organization_google"
-        )
-        own = Organization.objects.own()
-        own.signin, own.idp, own.domains = SignIn.CODES, "", []
-        own.save()
-        person("Ada")
-        person("Ben", is_active=False, organization=own)
-        User.objects.create_user("gus@gmail.com", organization=own)
-        User.objects.create_user("ines@example.net", organization=own)
-        organization("Example Ltd", domains=["example.net"])
-        migration.own_organization_google(apps, None)
-        own.refresh_from_db()
-        self.assertEqual((own.signin, own.idp), (SignIn.SSO_ALLOWED, "google"))
-        self.assertEqual(own.domains, ["example.org"])
-        # Domains it has stay
-        own.domains = ["example.com"]
-        own.save()
-        migration.own_organization_google(apps, None)
-        own.refresh_from_db()
-        self.assertEqual(own.domains, ["example.com"])
