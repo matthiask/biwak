@@ -4547,6 +4547,36 @@ class RepeatTest(ImportCase):
             Todo.objects.get(item__title="Buy giraffe food").recurrence, ""
         )
 
+    def test_ending_before_the_due_date(self):
+        """Postponed in Basecamp past the series' end: both dates come in,
+        the series ends (decided 2026-11-29 by the user, verification round
+        5: the refusal aborted the run)"""
+        food = self.todos()[0]  # due 2026-06-01
+        food["repetition_schedule"] = repetition(
+            "every_week", [1], end_date="2026-05-25"
+        )
+        self.run_import()
+        todo = Todo.objects.get(item__title="Buy giraffe food")
+        self.assertEqual(todo.due_on, dt.date(2026, 6, 1))
+        self.assertEqual(todo.recurrence_ends_on, dt.date(2026, 5, 25))
+        ops.complete(todo.item, actor=self.ada)
+        self.assertFalse(Todo.objects.filter(previous=todo.item).exists())
+
+    def test_postponed_past_the_end_by_a_later_run(self):
+        food = self.todos()[0]
+        food["due_on"] = "2026-05-18"
+        food["repetition_schedule"] = repetition(
+            "every_week", [1], end_date="2026-05-25"
+        )
+        self.run_import()
+        food["due_on"] = "2026-06-01"
+        food["starts_on"] = None
+        food["updated_at"] = "2026-02-01T08:00:00.000Z"
+        self.run_import()
+        todo = Todo.objects.get(item__title="Buy giraffe food")
+        self.assertEqual(todo.due_on, dt.date(2026, 6, 1))
+        self.assertEqual(todo.recurrence_ends_on, dt.date(2026, 5, 25))
+
 
 class ScheduleMovedOnTest(ImportCase):
     def test_no_schedule_again_for_one_reopened(self):

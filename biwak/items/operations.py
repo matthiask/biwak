@@ -189,7 +189,12 @@ def check_dates(starts_on, due_on):
 def check_repeats_until(ends_on, due_on):
     """Raises ``InvalidDates`` for a "repeats until" before the due date
     (decided 2026-11-29 by the user, verification round 4): the forms, the
-    API and the operations, where the end is given"""
+    API and the operations, where the end is given. Not while importing:
+    Basecamp lets a to-do be postponed past its series' end, which then
+    simply ends (decided 2026-11-29 by the user, verification round 5: the
+    refusal aborted the run)."""
+    if is_importing():
+        return
     if ends_on is not None and due_on is not None and ends_on < due_on:
         raise InvalidDates(gettext("The repeats can't end before the due date."))
 

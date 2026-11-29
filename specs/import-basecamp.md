@@ -615,6 +615,10 @@ item moved alone to another project got its row in the old one). **Links to
   with a rule while importing would make a next one); `end_date` is the
   end date, the time of day is dropped (to-dos have dates). A schedule
   we don't know is a problem in the report and the to-do doesn't repeat.
+  An end before the due date (postponed in Basecamp past the series'
+  end) comes in as it is and the series ends (decided 2026-11-29 by the
+  user, verification round 5: `check_repeats_until()`'s refusal aborted
+  the run; it doesn't refuse while importing).
   `recurrence_of()`:
 
   | `frequency` | `days` | Rule |
