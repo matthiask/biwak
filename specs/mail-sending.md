@@ -111,7 +111,10 @@ coming in are `notifications.md`.
   bounced or complained mail to the address, or with the mark when none
   is kept any more. The bounced mail itself, one sent before it, or one
   sent before another that bounced later leave it. Cleared any way,
-  what piled up is dropped.
+  what piled up is dropped, and when is kept (`User.mail_cleared_at`):
+  bounces and complaints of mails sent before it are ignored (decided
+  2026-11-29 by the user, verification: one reported late marked the
+  address again right after an admin cleared it).
 - **Shown** on the person's page (staff and the person), their
   settings page and the admin. **Not on the login page** (decided
   2026-11-21): it would tell whoever types an address that it has an

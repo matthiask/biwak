@@ -3,7 +3,9 @@
 or a complaint marks the address undeliverable (``User.mail_undeliverable_at``):
 no more notification mails, digests and check-in mails go to it. A mail
 sent after the bounced one and delivered clears it (decided 2026-11-28 by
-the user, verification rounds 2 and 3: a sign-in code got through)."""
+the user, verification rounds 2 and 3: a sign-in code got through). A bounce
+of a mail sent before the mark was last cleared (``User.mail_cleared_at``)
+is ignored (decided 2026-11-29 by the user, verification)."""
 
 import logging
 from email.utils import parseaddr
@@ -80,10 +82,18 @@ def record(event, *, now=None):
         if delivery == Delivery.DELIVERED:
             _clear(addresses, row)
         if hard:
+            sent_at = row.sent_at or row.created_at
             for address in addresses - _delivered_since(row):
-                marked = User.objects.filter(
-                    email__iexact=address, mail_undeliverable_at__isnull=True
-                ).update(mail_undeliverable_at=now)
+                # Not when the mail went before the mark was last cleared
+                # (decided 2026-11-29 by the user, verification)
+                marked = (
+                    User.objects
+                    .filter(email__iexact=address, mail_undeliverable_at__isnull=True)
+                    .filter(
+                        Q(mail_cleared_at__isnull=True) | Q(mail_cleared_at__lt=sent_at)
+                    )
+                    .update(mail_undeliverable_at=now)
+                )
                 if marked:
                     logger.warning(
                         "Mail to %s is undeliverable (%s)", address, delivery

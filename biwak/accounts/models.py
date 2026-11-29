@@ -255,6 +255,13 @@ class User(AbstractBaseUser):
         ),
     )
 
+    # When the mark was last cleared (an admin, a delivery, a new address):
+    # bounces of mails sent before it are ignored (decided 2026-11-29 by the
+    # user, verification; ``outbox.events.record()``)
+    mail_cleared_at = models.DateTimeField(
+        _("mail undeliverable mark cleared at"), null=True, blank=True
+    )
+
     # Single-key shortcuts, on by default (decided 2026-11-21); Ctrl+K
     # always works
     keyboard_shortcuts = models.BooleanField(_("keyboard shortcuts"), default=True)
@@ -317,6 +324,10 @@ class User(AbstractBaseUser):
             and not self.mail_undeliverable_at
             and (fields is None or "mail_undeliverable_at" in fields)
         )
+        if cleared:
+            self.mail_cleared_at = timezone.now()
+            if fields is not None:
+                fields = kwargs["update_fields"] = [*fields, "mail_cleared_at"]
         super().save(*args, **kwargs)
         if cleared:
             self._drop_waiting_mails()

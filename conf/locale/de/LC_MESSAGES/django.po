@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Biwak\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-29 05:00+0100\n"
+"POT-Creation-Date: 2026-11-29 08:17+0100\n"
 "PO-Revision-Date: 2026-11-22 14:00+0100\n"
 "Last-Translator: Biwak\n"
 "Language-Team: German\n"
@@ -582,6 +582,10 @@ msgstr "Mail unzustellbar seit"
 #: biwak/accounts/models.py
 msgid "Mail to the address bounced or was marked as spam. Clear it once the address works again."
 msgstr "Mails an die Adresse kamen zurück oder wurden als Spam markiert. Leere das Feld, sobald die Adresse wieder funktioniert."
+
+#: biwak/accounts/models.py
+msgid "mail undeliverable mark cleared at"
+msgstr "Markierung „Mail unzustellbar“ entfernt am"
 
 #: biwak/accounts/models.py
 msgid "keyboard shortcuts"
