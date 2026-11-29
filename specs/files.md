@@ -259,7 +259,12 @@ the counts of the top level's folders, docs and files.
   trashed, or you can’t see it anymore." (the form's error, a 400 in the
   API, a 404 for "New doc" as before; the import is exempt). The
   folder's project is taken from there too, and a move into a folder
-  moved to another project meanwhile is refused the same way.
+  moved to another project meanwhile is refused the same way. The check
+  that a folder doesn't go into itself or below runs under the same
+  locks: two folders moved into each other at once, the second is
+  refused with "A folder can't be moved into itself." (decided
+  2026-11-29, after verification round 6: the tree refused it, with its
+  own message).
 - **Selecting several** (decided 2026-11-21: no checkboxes, it looks
   nicer, at the price of being less discoverable): Ctrl-click (Cmd on a
   Mac) adds or removes a tile, Shift-click a range, a plain click opens.

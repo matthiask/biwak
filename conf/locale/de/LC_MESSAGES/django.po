@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Biwak\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-29 09:45+0100\n"
+"POT-Creation-Date: 2026-11-29 11:13+0100\n"
 "PO-Revision-Date: 2026-11-22 14:00+0100\n"
 "Last-Translator: Biwak\n"
 "Language-Team: German\n"
@@ -4216,10 +4216,6 @@ msgstr "Wiederherstellen und Kund:innen zeigen?"
 #: biwak/items/views.py biwak/templates/projects/trash.html
 msgid "Restore"
 msgstr "Wiederherstellen"
-
-#: biwak/items/views.py
-msgid "Restore what it was in first."
-msgstr "Stelle zuerst wieder her, worin er war."
 
 #: biwak/items/views.py
 msgid "Shown as"
@@ -9071,6 +9067,9 @@ msgstr "Öffentlich geteilt bis %(date)s"
 #, python-format
 msgid "Color: %(color)s"
 msgstr "Farbe: %(color)s"
+
+#~ msgid "Restore what it was in first."
+#~ msgstr "Stelle zuerst wieder her, worin er war."
 
 #~ msgid "client since"
 #~ msgstr "Kund:in seit"

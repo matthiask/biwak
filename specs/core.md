@@ -65,7 +65,10 @@ they aren't in it: an imported list's or folder's "(internal)" twin
 (decided 2026-11-28, `import-basecamp.md`). Staff see a project's
 trash and restore from it; clients rename, archive and trash only what
 they created. Restoring into a place clients see asks first, like
-moving (`access.md`). `fairy_tasks` deletes what has been in the trash for 30
+moving (`access.md`). Restoring decides on the item read again under its
+lock: of two restores at once (a double submit), the second is refused
+("The item isn't in the trash."), one "restored" event (decided
+2026-11-29, after verification round 6). `fairy_tasks` deletes what has been in the trash for 30
 days.
 
 ## Text
