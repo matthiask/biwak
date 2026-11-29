@@ -55,9 +55,13 @@ jobs:
         uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
       - name: Install dependencies
         run: uv sync
-      # The catalog's tests run msgfmt and makemessages (specs/languages.md)
+      # The catalog's tests run msgfmt and makemessages (specs/languages.md);
+      # the runner's package lists are usually recent enough, updating them
+      # takes the most time
       - name: Install gettext
-        run: command -v msgfmt || (sudo apt-get update && sudo apt-get install -y gettext)
+        run: |
+          command -v msgfmt || sudo apt-get install -y --no-install-recommends gettext \
+            || (sudo apt-get update && sudo apt-get install -y --no-install-recommends gettext)
       - name: Install Node and yarn (mise.toml)
         uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b # v5.2.7
       # The stylesheet test reads the built CSS
@@ -112,6 +116,16 @@ jobs:
         uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
       - name: Install dependencies
         run: uv sync
+      # The browser is downloaded once per version of Playwright; the system
+      # packages it needs are installed every time
+      - name: Find the version of Playwright
+        id: playwright
+        run: echo "version=$(uv run python -c 'import importlib.metadata as m; print(m.version("playwright"))')" >> "$GITHUB_OUTPUT"
+      - name: Cache the browser
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
       - name: Install the browser for the end-to-end tests
         run: uv run playwright install --with-deps chromium
       - name: Install Node and yarn (mise.toml)
