@@ -48,6 +48,7 @@ class OutgoingMailAdmin(admin.ModelAdmin):
     fields = [
         "kind",
         "recipients",
+        "about",
         "created_at",
         "attempts",
         "next_attempt_at",
@@ -66,6 +67,16 @@ class OutgoingMailAdmin(admin.ModelAdmin):
     @admin.display(description=_("to"))
     def to(self, obj):
         return ", ".join(obj.recipients)
+
+    @admin.display(description=_("item"))
+    def about(self, obj):
+        """The item a notification or check-in mail is about, linked to its
+        page (``OutgoingMail.item``)"""
+        if obj.item is None:
+            return "-"
+        return format_html(
+            '<a href="{}">{}</a>', obj.item.get_absolute_url(), obj.item.title
+        )
 
     @admin.display(description=_("state"))
     def state(self, obj):

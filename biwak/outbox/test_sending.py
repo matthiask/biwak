@@ -584,3 +584,18 @@ class AboutAnItemTest(MailsBase):
         self.assertEqual(
             outbox.retry(now=timezone.now() + dt.timedelta(minutes=2)), {"sent": 1}
         )
+
+    def test_the_item_in_the_admin(self):
+        """Shown, read only, linked to its page (found 2026-11-29,
+        verification round 4)"""
+        self.act(lambda: ops.add_comment(self.todo, author=self.ada, content="One"))
+        self.send(timezone.now() + dt.timedelta(minutes=11))
+        row = OutgoingMail.objects.filter(item=self.todo).first()
+        self.client.force_login(person("Root", is_admin=True))
+        response = self.client.get(f"/admin/outbox/outgoingmail/{row.pk}/change/")
+        self.assertContains(
+            response,
+            f'<a href="{self.todo.get_absolute_url()}">{self.todo.title}</a>',
+            html=True,
+        )
+        self.assertNotContains(response, 'name="item"')
