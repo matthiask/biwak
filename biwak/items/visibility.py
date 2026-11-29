@@ -11,6 +11,7 @@ same transaction. ``check()`` compares the stored values with the tree,
 from django.db.models import F
 
 from biwak.items.models import Comment, Item, Status
+from biwak.projects.locks import lock_projects_of
 
 
 def expected(item):
@@ -26,7 +27,9 @@ def locked_root(item):
     again, its row locked until the end of the transaction: a create or
     move racing a switch reads the switch's result, or the switch waits for
     it and recomputes what it added (found 2026-11-28, verification). The
-    root before what's in it, as a switch locks them."""
+    root before what's in it, as a switch locks them; its project's lock
+    first (``lock_projects_of()``, held already by the operation)."""
+    lock_projects_of(item)
     pk = item.pk
     if item.parent_id is not None:
         pk = root_pk(item)
@@ -41,22 +44,18 @@ def root_pk(item):
 
 
 def lock_roots(*items):
-    """Locks the roots of the items (None: the top level, nothing) in pk
-    order, for a move: the root it leaves and the one it goes into, so a
-    switch of either waits for it or is seen (found 2026-11-29,
-    verification: a switch of the folder a doc just left stored it
-    visible). Their roots read again once locked, and those they have now
-    locked too, as ``_locked_todo()`` does: an item moved under another
-    root meanwhile is in that one's tree (verification round 9,
-    2026-11-29: a folder moved into another one while a file moved out of
-    it, that one switched at the same moment stored the file visible
-    inside an internal folder)."""
+    """Locks the roots of the items (None: the top level, nothing), for a
+    move: the root it leaves and the one it goes into, so a switch of
+    either waits for it or is seen (found 2026-11-29, verification: a
+    switch of the folder a doc just left stored it visible). Their
+    projects' locks first (``lock_projects_of()``): every move holds them,
+    so the roots read under them stay theirs (verification round 9 read
+    them again in a loop, before the project lock: a folder moved into
+    another one while a file moved out of it)."""
     items = [item for item in items if item is not None]
-    locked = set()
-    while missing := {root_pk(item) for item in items} - locked:
-        pks = sorted(missing)
-        list(Item.objects.select_for_update().filter(pk__in=pks).order_by("pk"))
-        locked.update(pks)
+    lock_projects_of(*items)
+    pks = sorted({root_pk(item) for item in items})
+    list(Item.objects.select_for_update().filter(pk__in=pks).order_by("pk"))
 
 
 def recompute(item):

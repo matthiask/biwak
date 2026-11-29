@@ -20,6 +20,7 @@ from biwak.activity.models import (
 )
 from biwak.items.models import Item, Kind, Todo
 from biwak.live import announce
+from biwak.projects.locks import lock_projects
 from biwak.projects.models import Project
 
 
@@ -182,6 +183,10 @@ def record(*, actor, action, project, item=None, internal=False, **data):
             and stored is not None
             and stored["is_client_visible"]
         )
+    # Held already by the operation, which takes it first (before any row
+    # lock or write: ``lock_projects()``); taken here otherwise, which the
+    # order check refuses in tests when it wrote before
+    lock_projects(project_id)
     now = _occurred_at.get() or timezone.now()
     event = None
     # Edits merge, and so do moves between the groups of a list (board

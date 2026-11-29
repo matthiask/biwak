@@ -78,6 +78,7 @@ class SaveTypingLockOrderTest(TransactionTestCase):
         race = Race(
             lambda: ops.move_to_project(fresh(moving), project=second, actor=ada),
             lambda: operations.save_typing(people=[ada]),
-            pause="biwak.items.operations.lock_projects",
+            # Holding both projects' locks (one lock per project)
+            pause="biwak.items.operations._save_typing",
         )
         self.assertEqual({k: repr(e)[:200] for k, e in race.errors.items()}, {})

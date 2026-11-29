@@ -66,9 +66,9 @@ round 2: the CLI hadn't). Merging a project into another archives it, empty, mar
   decided.)
 - **A project archived meanwhile** takes nothing moved or copied into
   it: moving to another project, the selection's "Move…" and "Copy…"
-  lock the projects' rows (`ops.lock_projects()`, no key, as
-  archiving and posting lock them; after their items since verification
-  round 8, `access.md`) and read them again (verification
+  take the projects' locks (`ops.lock_projects()`, as archiving and
+  posting take them; one lock per project, `access.md`) and read them
+  again (verification
   round 7, 2026-11-29: they went through on the request's instance),
   refusing with "Nothing moves into or out of an archived project." or
   "Nothing can be added to an archived project.".

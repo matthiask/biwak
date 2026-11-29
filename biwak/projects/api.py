@@ -257,6 +257,7 @@ def project_create(request, data: ProjectIn):
             is_all_access=data.is_all_access,
             color=data.color,
             actor=request.user,
+            template=template,
         )
         for user in members:
             project_ops.add_member(project, user, actor=request.user)

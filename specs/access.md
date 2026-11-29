@@ -303,14 +303,7 @@ on the hot path.
   leaves too, both in pk order (`lock_roots()`, `ops.lock_lists()` for
   to-dos; verification, 2026-11-29: a switch of the list a to-do, or the
   folder a doc, just left stored it visible inside an internal one).
-  Lists and to-dos lock in one order (`specs/todos.md`). Docs lock their
-  `Doc` row before items, as every doc's save does: a move or a switch
-  locks the `Doc` rows of the docs in what it moves first, then the
-  roots (verification round 6, 2026-11-29: `move_item()` locked the
-  roots first and deadlocked with a doc's save, moving a doc while its
-  typing was saved, or switching a folder while it moved), and saves
-  the typing once it holds its items (round 8: the typing's event
-  locked the project before them).
+  All of it under the project's lock ("One lock per project" below).
 - **Decided under the locks** (verification round 7, 2026-11-29): what
   a request decided on is read again once the operation holds its
   locks. The switch reads its item again under its root's lock: moved
@@ -361,72 +354,88 @@ on the hot path.
   what's in the trash on purpose, `trashed=True`); trashing or
   restoring an item deleted for good meanwhile is `ops.Gone` too (an
   `IndexError` before).
-  **One lock order: items first, project rows last** (decided
-  2026-11-29, verification round 8, replacing round 7's projects
-  first; `ops.lock_projects()`). Items as their orders say: the `Doc`
-  rows of docs, roots and lists (`lock_roots()`, `ops.lock_lists()`),
-  their `TodoList` rows, what's in them (items, then `Todo` rows), then
-  public links (`public_links.operations.lock_links()`), then the
-  projects' rows (no key, pk order). Every change updates its project's
-  row with its event (`record()`), so that's the order they all had;
-  round 7's moves to another project, the selection's "Move…" and
-  "Copy…", which locked the projects first, deadlocked with completing,
-  creating or editing what they moved and with sharing it (PostgreSQL
-  aborted one, a 500). Moves to another project lock the item, what's
-  in it and its links, then both projects, and read `archived_at` under
-  that lock (a project archived meanwhile still refuses them);
-  archiving locks the project's links, then the project; posting a
-  message locks only the project; a share locks the item's parent (its
-  list or folder, as archiving and trashing lock it; verification round
-  9: a to-do shared while its list was archived kept its link), the
-  item, its link, then the project (archived meanwhile, still refused). Once an
-  operation holds a project's row it locks no more items: it records
-  its events after it holds what it changes. Saving the typing before
-  taking access away (`files.operations.save_typing()`) locks all the
-  docs' rows, their items, then their projects before saving any
-  (verification round 8, 2026-11-29: saved in turn, it deadlocked with
-  a doc moving between two of the projects). Before people's access
-  changes in every project (another organization, merging
-  organizations, marking the own one, deactivating, made a client), it
-  also locks the lists of their open to-dos, then the projects of
-  those and of their memberships with the docs' ones, in pk order:
-  what follows unassigns them there (verification round 9, 2026-11-29:
-  the next project's row was locked after the doc's, and a list moving
-  between the two deadlocked with it). Removing a member and making a
-  project limited do the same for the project: the lists of the open
-  to-dos they take people off, before the project's row (an event after
-  it waited for a to-do a drag held). Trashing locks the
-  parent's row, then the item, and reads it again: in the trash
-  already, nothing happens (two trashings at once recorded two
-  events). Marking a to-do obsolete and "Keep open" lock its list,
-  then its `Todo` row (`_locked_todo()`), as completing does
-  (verification round 9: with the `Todo` row alone, the event's key
-  share on the to-do's item waited for a move holding it).
-  **Bulk actions lock everything first** (decided 2026-11-29,
-  verification round 9): an action on several things in one
-  transaction runs its operation per thing, and the first one's event
-  holds the project's row, so the next one's rows are locked after it.
-  It locks the rows of all of them in the one order before changing
-  any: the to-dos' lists (`lock_todo_lists()`: "Assign…", "Due date…",
-  the API's `todos/keep/` and `todos/obsolete/`,
-  `ops.mark_obsolete_todos()`, `stale.keep_todos()`); the selection's
-  "Move to…" and "Move to trash" of folders, docs and files
-  (`files.operations.move_items()`, `trash_items()`) lock the docs'
-  rows of all of them and what's in them, the roots they leave and go
-  into, the folder they go into (or their parents, trashing), then
-  their items, before the first move or trashing. The to-do's form
-  saving a changed repeat on the to-do carrying the series
-  (`todos.md`, `ops.update_todo_and_carrier()`) locks both lists first.
-  A new project from a template locks everything of the template
-  (`lock_project_items()`) before saving its typing and copying its
-  lists. Copying a list reads it again under its lock: trashed
-  meanwhile or moved to a project the copier can't open, it's refused
-  (`ops.Gone`, `refuse_moved_away()`).
-  Moves lock the roots the items have once their roots are locked
-  (`visibility.lock_roots()` reads them again and locks the new ones,
-  verification round 9, 2026-11-29: a file moved out of a folder which
-  moved under another root meanwhile, switched at the same moment, was
-  stored visible inside an internal folder).
+  **One lock per project** (decided 2026-11-29 by the user, replacing
+  the one order of row locks of verification rounds 6 to 9). Requests
+  run at the same time, and many operations read, decide, then write
+  (who sees what, archived or not, where a folder is): interleaved
+  without locks, they stored wrong results, worst of all leaks. Row
+  locks guarded that, but they need one global order, every new
+  operation was a new chance to get it wrong, and every round found
+  another deadlock. So every operation that writes in a project takes
+  that project's lock first, before any row lock or write
+  (`biwak/projects/locks.py`: `pg_advisory_xact_lock(NAMESPACE,
+  project_id)`, two ints, a constant namespace). It's PostgreSQL's
+  transaction-level advisory lock: held until the commit or rollback (a
+  rollback to a savepoint releases what was taken after it), released
+  by PostgreSQL itself, and it works behind PgBouncer in transaction
+  mode: nothing session-scoped, no `SET`, nothing beyond the
+  `application_name` the audit log keeps (`auditing.md`). Our own small
+  helper, no dependency (django-pgware's advisory locks are
+  session-scoped). A lock held already costs no query.
+  - **Where:** in the operations, which every entry point calls (pages,
+    API, CLI, mail replies, the importer, jobs), not in a middleware:
+    the helpers locking what an operation changes take it first
+    (`lock_projects_of()` in `lock_lists()`, `_locked_todo()`,
+    `visibility.lock_roots()`, `locked_root()`, `_lock_docs()`,
+    `_lock_parent()`, a doc's `_locked()`, `save_live()`), creating
+    takes it in `create_item()`, and operations without such a helper
+    take it as their first line. `record()` takes it too, for an
+    operation that didn't (an error in tests if it wrote before).
+  - **Where an item is now:** the item's project read from the database
+    (not the instance), its lock taken, the project read again under it,
+    and the new one's lock taken too when it moved meanwhile
+    (`lock_projects_of()`). That's the one exception to the order: it
+    can wait for an operation holding the new project and wanting the
+    old one, which needs two moves between the same two projects at that
+    moment (PostgreSQL then aborts one).
+  - **Across projects:** moving to another project, moving to-dos into
+    another project's list, copying a list, a template's copy, merging,
+    the selection's "Move…" (with a new list) take all their projects'
+    locks at the start, in id order. A new project's lock is taken once
+    it's saved (`lock_created()`: nobody else knows it yet), the
+    template's before it (`create_project(template=…)`).
+  - **People's access** (another organization, merging organizations,
+    marking the own one, deactivating, made a client in the admin,
+    withdrawing an invitation, an organization created or changed with
+    people moving into it) changes it in every project they're in: these
+    take the global lock exclusively (`lock_everything()`, the key 0),
+    which every project lock takes shared first; nobody else holds a
+    project's lock then, and they take none (simpler than collecting the
+    projects, which may change until they're locked). So do the jobs
+    writing in every project (the stale to-dos' warnings, the projects'
+    activity times). Removing a member and making a project limited
+    concern one project: its lock.
+  - **Jobs** take them where they write, per transaction: asking
+    check-ins, summarizing them, marking stale to-dos obsolete, telling
+    about docs nobody told, deleting drafts and purging the trash, the
+    importer through the operations.
+  - **What's read again stays:** the refusals above (`Gone`,
+    `MovedMeanwhile`, `ShownMeanwhile`, `SwitchMoved`, …) decide on what's
+    read under the project's lock, and so do these: trashing what's in
+    the trash already does nothing (two trashings at once recorded two
+    events); copying a list trashed or moved away meanwhile is refused
+    (`ops.Gone`, `refuse_moved_away()`, verification round 9); moving to
+    or out of, sharing in and inviting into a project archived meanwhile
+    are refused, and so is sharing a to-do whose list was archived
+    meanwhile (round 9: it kept its link). The row locks taken after it stay
+    where they guard a read-decide-write (lists, roots, `Todo` and `Doc`
+    rows; they can't deadlock under the project lock); what was only
+    there for the order went: the projects' rows locked last
+    (`lock_projects()` takes the advisory locks and reads the projects),
+    `lock_project_items()`, the items locked ahead (`_lock_items()`),
+    the selection's rows (`_lock_selection()`), the public links' rows
+    (`lock_links()`), `lock_todo_lists()` pre-locking every list (it
+    reads the lists again under the projects' locks), `lock_roots()`'s
+    loop, the lists locked ahead for people's access changes in
+    `save_typing()`, a share's loop over its parent.
+  - **Checked in tests:** under `settings.CHECK_LOCK_ORDER` (on in
+    tests) a project lock after a row lock or a write (`INSERT`,
+    `UPDATE`, `DELETE`, `FOR UPDATE`/`SHARE`) in the same transaction, a
+    project's lock after a higher one's, or the global lock after a
+    project's, raises `LockOrderError` naming where the row lock was; so
+    a new operation can't bring deadlocks back. Outside projects, before
+    anything else: an API token's `last_used_at`, a mail received, an
+    organization created for invitations or a move.
 - Comments, files attached to texts and events follow their item.
 - **Events store whether their item was visible when they happened**
   (`Event.is_client_visible`, after the visibility review): events keep

@@ -40,7 +40,9 @@ from biwak.items.models import (
     Status,
     Upload,
 )
-from biwak.projects.models import FilesOrdering, Membership, MessagesOrder, Project
+from biwak.projects import locks
+from biwak.projects.locks import lock_projects_of
+from biwak.projects.models import FilesOrdering, MessagesOrder, Project
 from biwak.richtext import checklists
 
 
@@ -104,6 +106,7 @@ def update_message(
 ):
     """Changes what's given; ``category`` is a ``MessageCategory`` or None.
     ``base``: see ``items.operations.update_todo()``."""
+    lock_projects_of(item)
     message = Message.objects.select_for_update().get(item=item)
     editing.check_base(item, base, actor=actor)
     editing.stop(item, actor)
@@ -149,6 +152,7 @@ def pin_message(item, *, actor):
     message changes nothing."""
     if actor.is_client:
         raise PermissionDenied
+    lock_projects_of(item)
     message = Message.objects.select_for_update().get(item=item)
     if message.pinned_at is not None:
         return False
@@ -162,6 +166,7 @@ def pin_message(item, *, actor):
 def unpin_message(item, *, actor):
     if actor.is_client:
         raise PermissionDenied
+    lock_projects_of(item)
     message = Message.objects.select_for_update().get(item=item)
     if message.pinned_at is None:
         return False
@@ -179,7 +184,9 @@ def _now():
 
 
 def _locked(item):
-    """The doc's row, locked for the transaction"""
+    """The doc's row, locked for the transaction, after its project's lock
+    (``lock_projects_of()``)"""
+    lock_projects_of(item)
     return Doc.objects.select_for_update(of=("self",)).get(item=item)
 
 
@@ -513,7 +520,9 @@ def save_live(pk):
     """Saves what was typed live (``collab.consumers``, after a pause and
     when the editor leaves, the doc's pages, ``save_pending()``). The audit
     log names who typed it, not who caused the save (decided 2026-11-28),
-    and the name set before comes back afterwards."""
+    and the name set before comes back afterwards. Its project's lock
+    first, as every change (``lock_projects_of()``)."""
+    lock_projects_of(pk)
     doc = (
         Doc.objects
         .select_for_update(of=("self",))
@@ -527,12 +536,11 @@ def save_live(pk):
         return _save(doc.item, doc, name_authors=True)
 
 
-def save_typing(*, item=None, project=None, user=None, people=None, assigned=None):
+def save_typing(*, item=None, project=None, user=None, people=None):
     """Saves what was typed and isn't saved yet in the doc ``item`` and the
     docs inside it, or in the docs of ``project`` (``user``, or ``people``,
-    users or IDs: those they typed in; ``assigned``, users: who'll be taken
-    off their open to-dos there, their lists locked too), before an
-    operation that may take access
+    users or IDs: those they typed in), before an operation that may take
+    access
     away from who typed it: a move to another project or between folders,
     a visibility switch, removing members, a project made limited, moving
     people to another organization, merging organizations, marking
@@ -545,6 +553,16 @@ def save_typing(*, item=None, project=None, user=None, people=None, assigned=Non
     saved as theirs, now, telling as usual (``not_importing()``, found
     2026-11-29 in verification round 6: it was saved as the import's
     change, at Basecamp's time, its mentions never told)."""
+    # The locks of what changes: the item's project, the project, or for
+    # people's access changes every project (``locks.lock_everything()``:
+    # what follows takes them out of projects and off their open to-dos
+    # there), before reading what's pending
+    if item is not None:
+        lock_projects_of(item)
+    elif project is not None:
+        locks.lock_projects(project)
+    else:
+        locks.lock_everything()
     docs = live.pending()
     if item is not None:
         docs = docs.filter(item__in=Item.objects.descendants(item, include_self=True))
@@ -555,59 +573,6 @@ def save_typing(*, item=None, project=None, user=None, people=None, assigned=Non
     if people is not None:
         docs = docs.filter(live_updates__user__in=people)
     pks = list(docs.distinct().order_by("pk").values_list("pk", flat=True))
-    # People's access changing (``people`` without ``item``, or those
-    # ``assigned`` who lose it): what follows takes them out of the
-    # projects (``project``, or every one: ``organizations.operations
-    # .access_changed()``) and off their open to-dos there, recording in
-    # those projects, so the lists of those to-dos, their projects and
-    # those of their memberships are locked here too (verification round
-    # 9, 2026-11-29: an event after the project's row waited for a to-do a
-    # drag held, and the next project's row was locked after the docs'
-    # one, deadlocking with a list moving between the two)
-    if assigned is None and item is None:
-        assigned = people
-    across = assigned is not None
-    if not pks and not across:
-        return
-    # In the one order before saving any (``ops.lock_projects()``): the
-    # docs' rows, the lists, the items, then the projects' rows, which each
-    # save's event updates (verification round 8, 2026-11-29: saved in
-    # turn, a project's row was held before the next doc's rows, and a
-    # doc moving between the two projects deadlocked with it)
-    list(
-        Doc.objects
-        .select_for_update(of=("self",))
-        .filter(pk__in=pks)
-        .order_by("pk")
-        .values_list("pk", flat=True)
-    )
-    projects = []
-    if across:
-        todos = Item.objects.filter(
-            kind=Kind.TODO,
-            todo__assignees__in=assigned,
-            todo__completed_at__isnull=True,
-        )
-        memberships = Membership.objects.filter(user__in=assigned)
-        if project is not None:
-            todos = todos.filter(project=project)
-            memberships = memberships.filter(project=project)
-        todos = list(todos.distinct())
-        ops.lock_todo_lists(todos)
-        projects = [
-            *Item.objects.filter(pk__in=[todo.pk for todo in todos]).values_list(
-                "project_id", flat=True
-            ),
-            *memberships.values_list("project_id", flat=True),
-        ]
-    projects += (
-        Item.objects
-        .select_for_update()
-        .filter(pk__in=pks)
-        .order_by("pk")
-        .values_list("project_id", flat=True)
-    )
-    ops.lock_projects(*projects)
     with not_importing():
         for pk in pks:
             save_live(pk)
@@ -678,8 +643,8 @@ def tell(item, *, actor, also=(), note="", unattended=False):
     and ``tell_unanswered()`` can't both tell; returns None when this call
     didn't tell, else those left out.
 
-    Who sees it is decided under its root's lock, after the doc's row (the
-    one order, ``ops.lock_projects()``): those who can't see it anymore
+    Who sees it is decided under its project's lock, its root's after the
+    doc's row: those who can't see it anymore
     (a folder hidden meanwhile) are left out and returned, the others
     told, like a new post (``notify_people()``; decided 2026-11-29 by the
     user, verification round 8: ``share()`` refused them, which aborted
@@ -690,6 +655,7 @@ def tell(item, *, actor, also=(), note="", unattended=False):
     verification round 9: nobody was told and the question was gone)."""
     from biwak.items import visibility
 
+    lock_projects_of(item)
     doc = (
         Doc.objects
         .select_for_update(of=("self",))
@@ -739,6 +705,7 @@ def tell_unanswered(*, now=None):
     count = 0
     for pk in unanswered.order_by("pk").values_list("pk", flat=True):
         with transaction.atomic():
+            lock_projects_of(pk)
             doc = (
                 Doc.objects
                 .select_for_update(of=("self",), skip_locked=True)
@@ -774,6 +741,7 @@ def set_read_only(item, *, read_only, actor):
 def update_folder(item, *, actor, title=_UNCHANGED, color=_UNCHANGED):
     """Renames a folder or sets its color: an edit like any other. A
     color alone is just a setting (like the order): no event."""
+    lock_projects_of(item)
     folder = item.folder
     if color is not _UNCHANGED and color != folder.color:
         if color:
@@ -803,62 +771,15 @@ def _outermost(items):
     return [item for item in items if item.pk not in inside]
 
 
-def _lock_selection(items, *, parents=(), roots=(), no_key=False):
-    """Locks the rows of a selection (``items`` with what's in them) in
-    the one order before an operation per item changes any (decided
-    2026-11-29, verification round 9: the first one's event held the
-    project's row, the next one then locked its ``Doc`` and item rows,
-    and a doc's save holding them deadlocked with it;
-    ``ops.lock_projects()``): the docs' rows, the roots of ``roots``
-    (``visibility.lock_roots()``), the ``parents`` (``no_key`` as
-    ``trash()`` locks them), then the items"""
-    from biwak.items import visibility
-
-    pks = sorted({
-        pk
-        for item in items
-        for pk in Item.objects.descendants(item, include_self=True).values_list(
-            "pk", flat=True
-        )
-    })
-    list(
-        Doc.objects
-        .select_for_update(of=("self",))
-        .filter(pk__in=pks)
-        .order_by("pk")
-        .values_list("pk", flat=True)
-    )
-    visibility.lock_roots(*roots)
-    parents = sorted({pk for pk in parents if pk is not None})
-    list(
-        Item.objects
-        .select_for_update(no_key=no_key)
-        .filter(pk__in=parents)
-        .order_by("pk")
-        .values_list("pk", flat=True)
-    )
-    list(
-        Item.objects
-        .select_for_update()
-        .filter(pk__in=pks)
-        .order_by("pk")
-        .values_list("pk", flat=True)
-    )
-
-
 @transaction.atomic
 def move_items(items, *, parent, actor):
     """Moves several folders, docs and files (dragged, or the selection's
     "Move to…") with ``move_item()``; those already there stay, what's
     inside a folder among them goes with it. All or none: a folder into
-    itself raises ``ValueError``. Their rows locked first
-    (``_lock_selection()``), as ``move_item()`` locks them."""
+    itself raises ``ValueError``. Their projects' locks first
+    (``lock_projects_of()``), and the folder's they go into."""
+    lock_projects_of(*items, parent)
     items = _outermost(items)
-    _lock_selection(
-        items,
-        parents=[parent.pk] if parent else [],
-        roots=[*items, parent],
-    )
     for item in items:
         if item.parent_id != (parent.pk if parent else None):
             ops.move_item(item, parent=parent, actor=actor)
@@ -867,23 +788,17 @@ def move_items(items, *, parent, actor):
 @transaction.atomic
 def trash_items(items, *, actor):
     """The selection's "Move to trash" (``trash()`` each; what's inside a
-    trashed folder follows it, also when it's selected too). Their rows
-    locked first (``_lock_selection()``), their parents before them, as
-    ``trash()`` locks them."""
+    trashed folder follows it, also when it's selected too). Their
+    projects' locks first (``lock_projects_of()``)."""
+    lock_projects_of(*items)
     items = _outermost(items)
-    _lock_selection(
-        items,
-        parents=Item.objects.filter(pk__in=[item.pk for item in items]).values_list(
-            "parent", flat=True
-        ),
-        no_key=True,
-    )
     for item in items:
         item.refresh_from_db(fields=["status"])
         if item.status != Status.TRASHED:
             ops.trash(item, actor=actor)
 
 
+@transaction.atomic
 def set_ordering(target, ordering, *, actor):
     """The order of a folder's contents (``target`` its item) or of the
     project's top level (``target`` the project), for everybody; staff
@@ -891,6 +806,10 @@ def set_ordering(target, ordering, *, actor):
     if actor.is_client:
         raise PermissionDenied
     ordering = FilesOrdering(ordering)
+    if isinstance(target, Project):
+        locks.lock_projects(target)
+    else:
+        lock_projects_of(target)
     if isinstance(target, Project):
         Project.objects.filter(pk=target.pk).update(files_ordering=ordering)
         target.files_ordering = ordering
@@ -900,12 +819,14 @@ def set_ordering(target, ordering, *, actor):
     return ordering
 
 
+@transaction.atomic
 def set_messages_order(project, order, *, actor):
     """The order of the project's message board, for everybody; staff
     only. Just a setting, like ``set_ordering()``: no event."""
     if actor.is_client:
         raise PermissionDenied
     order = MessagesOrder(order)
+    locks.lock_projects(project)
     Project.objects.filter(pk=project.pk).update(messages_order=order)
     project.messages_order = order
     return order
@@ -923,6 +844,7 @@ def replace_upload(item, file, *, actor):
     uploader can't open (decided on its row locked and read again after
     the upload's; verification round 8, 2026-11-29: a new version on a
     trashed file)."""
+    lock_projects_of(item)
     upload = Upload.objects.select_for_update().get(item=item)
     item.refresh_from_db(
         fields=["status", "project"], from_queryset=Item.objects.select_for_update()
@@ -947,6 +869,7 @@ def replace_upload(item, file, *, actor):
 
 @transaction.atomic
 def update_upload(item, *, actor, title=_UNCHANGED, description=_UNCHANGED, base=None):
+    lock_projects_of(item)
     upload = Upload.objects.select_for_update().get(item=item)
     editing.check_base(item, base, actor=actor)
     editing.stop(item, actor)

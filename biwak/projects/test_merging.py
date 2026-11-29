@@ -464,6 +464,7 @@ class LockOrderTest(TransactionTestCase):
             Race(
                 self.merge,
                 self.complete,
-                pause="biwak.items.operations.lock_projects",
+                # Holding both projects' locks (one lock per project)
+                pause="biwak.items.operations.move_to_project",
             )
         )

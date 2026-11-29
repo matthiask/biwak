@@ -61,9 +61,10 @@ from biwak.items.models import (
     Upload,
 )
 from biwak.live import announce as live
-from biwak.projects import operations as project_ops
+from biwak.projects import locks, operations as project_ops
+from biwak.projects.locks import lock_projects_of
 from biwak.projects.models import Membership, Project, knows_people_of
-from biwak.public_links.operations import end_links, lock_links
+from biwak.public_links.operations import end_links
 from biwak.richtext import checklists
 from biwak.richtext.text import line_breaks
 
@@ -90,6 +91,8 @@ def create_item(
     siblings of the same kind unless given. ``root``: the parent's root,
     locked and read again by the caller already (``lock_lists()``), whose
     switch it takes."""
+    # Held already when the operation locked the parent
+    locks.lock_projects(project)
     if position is None:
         siblings = Item.objects.filter(project=project, parent=parent, kind=kind)
         position = _next_position(siblings)
@@ -228,7 +231,6 @@ def create_list(*, project, title, creator, description="", visible=False):
     return item
 
 
-@transaction.atomic
 def _checked_color(color):
     """A palette name or "" (specs/core.md, "Group colors"); ValueError for
     anything else, the clients' amber included"""
@@ -245,7 +247,9 @@ def _checked_stale_after(days):
     return days
 
 
+@transaction.atomic
 def create_group(*, todolist, title, color="", stale_after=STALE_AFTER):
+    lock_projects_of(todolist.pk)
     live.changed(todolist.item, action="grouped")
     return Group.objects.create(
         todolist=todolist,
@@ -304,52 +308,26 @@ def check_repeats_until(ends_on, due_on):
 
 
 def lock_projects(*pks):
-    """Locks projects' rows in pk order, returning them read again by pk,
-    so archiving waits or is seen (found 2026-11-29, verification round 7:
-    a move and a copy into a project archived meanwhile went through). No
-    key: what's inserted pointing at the project (events) isn't blocked.
+    """Takes the projects' locks (``locks.lock_projects()``: in id order,
+    held until the transaction ends) and returns them read again by pk, so
+    archiving waits or is seen (found 2026-11-29, verification round 7: a
+    move and a copy into a project archived meanwhile went through).
 
-    The one lock order (decided 2026-11-29, verification round 8, replacing
-    round 7's projects first; specs/access.md, "Decided under the locks"):
-    items first, project rows last. Items as their orders say: a doc's
-    ``Doc`` row before the items (``_lock_docs()``), roots and lists, then
-    ``TodoList`` rows (``lock_lists()``), then what's in them (to-dos'
-    items, then ``Todo`` rows, ``_lock_items()``), public links
-    (``public_links.operations.lock_links()``), then the projects. Every
-    change updates its project's row with its event (``record()``,
-    ``_touch_project()``), so that's the order they all have; a move, a
-    copy, a share or archiving taking the projects first deadlocked with
-    them (completing a to-do while its list moved to another project).
-    After a project's row, nothing locks an item: an operation records
-    its events once it holds everything it changes."""
-    pks = sorted(set(pks))
-    list(
-        Project.objects.select_for_update(no_key=True).filter(pk__in=pks).order_by("pk")
-    )
-    return Project.objects.in_bulk(pks)
-
-
-def _lock_items(*pks):
-    """Locks items' rows in pk order (``lock_lists()`` for lists and roots
-    first), then the ``Todo`` rows of the to-dos among them, before the
-    projects (``lock_projects()``)"""
-    pks = sorted(set(pks))
-    list(Item.objects.select_for_update().filter(pk__in=pks).order_by("pk"))
-    list(
-        Todo.objects
-        .select_for_update()
-        .filter(item__in=pks)
-        .order_by("pk")
-        .values_list("pk", flat=True)
-    )
+    One lock per project (decided 2026-11-29 by the user, specs/access.md,
+    replacing the one order of row locks of rounds 7 to 9): every
+    operation writing in a project takes its lock first, before any row
+    lock or write; one spanning projects takes all of theirs at the start.
+    The row locks taken after it (lists, roots, ``Todo`` and ``Doc`` rows)
+    can't deadlock then: whoever wants them holds the project's lock."""
+    locks.lock_projects(*pks)
+    return Project.objects.in_bulk(set(pks))
 
 
 def _lock_docs(item):
-    """Locks the ``Doc`` rows of the docs in ``item`` (or of it) in pk order,
-    before its items, as a doc's save locks its row before its item:
-    ``_save_typing()`` saves them after the operation's items are locked,
-    so its event updates the project last (``lock_projects()``, decided
-    2026-11-29, verification round 8)"""
+    """Locks the ``Doc`` rows of the docs in ``item`` (or of it), after its
+    project's lock (``lock_projects_of()``), before its items: a doc's save
+    locks its row before its item"""
+    lock_projects_of(item)
     list(
         Doc.objects
         .select_for_update(of=("self",))
@@ -359,57 +337,31 @@ def _lock_docs(item):
     )
 
 
-def lock_project_items(project):
-    """Everything in ``project`` locked in the one order, before its row
-    (``lock_projects()``; merging it, specs/merging-projects.md): the
-    docs' rows, its top-level items (roots and lists, ``lock_lists()``),
-    all its items and their ``Todo`` rows, its public links. Returns the
-    pks of the top-level items locked."""
-    pks = list(Item.objects.filter(project=project).values_list("pk", flat=True))
-    list(
-        Doc.objects
-        .select_for_update(of=("self",))
-        .filter(item__in=pks)
-        .order_by("pk")
-        .values_list("pk", flat=True)
-    )
-    roots = list(
-        Item.objects.filter(project=project, parent=None).values_list("pk", flat=True)
-    )
-    lock_lists(*roots)
-    _lock_items(*pks)
-    lock_links(project=project)
-    return roots
-
-
 def lock_todo_lists(items):
-    """The lists the to-dos are in now locked (``lock_lists()``), in one
-    order: those of the instances, read again under the locks, and the
-    list one moved to meanwhile after them; their ``parent_id`` taken
-    over (found 2026-11-29, verification round 8: "Due date…" locked them
-    in the selection's order and deadlocked with a drag)"""
-    pks = [item.pk for item in items]
-    locked = lock_lists(*(item.parent_id for item in items))
-    while True:
-        parents = dict(Item.objects.filter(pk__in=pks).values_list("pk", "parent_id"))
-        if not (missing := set(parents.values()) - set(locked)):
-            break
-        locked.update(lock_lists(*missing))
+    """The lists the to-dos are in now locked (``lock_lists()``), after
+    their projects' locks (``lock_projects_of()``, which every move
+    holds): read again under them, their ``parent_id`` taken over"""
+    lock_projects_of(*items)
+    parents = dict(
+        Item.objects.filter(pk__in=[item.pk for item in items]).values_list(
+            "pk", "parent_id"
+        )
+    )
+    locked = lock_lists(*parents.values())
     for item in items:
-        item.parent_id = parents[item.pk]
+        item.parent_id = parents.get(item.pk, item.parent_id)
     return locked
 
 
 def lock_lists(*pks):
     """Locks lists for changing their to-dos, returning their items read
-    again by pk. The one lock order for lists and to-dos (found 2026-11-29,
-    verification: completing a repeating to-do deadlocked with dragging it
-    to a column, "Add from text" with creating one): the lists' items
-    first (a list is at the top level, its own root, as a switch locks it,
-    ``visibility.locked_root()``), then their ``TodoList`` rows, each in pk
-    order, then ``Todo`` rows. A move locks the lists it leaves too, so a
-    switch of one of them waits and leaves the moved to-dos alone."""
-    pks = sorted(set(pks))
+    again by pk: their projects' locks first (``lock_projects_of()``),
+    then the lists' items (a list is at the top level, its own root, as a
+    switch locks it, ``visibility.locked_root()``), then their
+    ``TodoList`` rows. A move locks the lists it leaves too, so a switch
+    of one of them waits and leaves the moved to-dos alone."""
+    pks = sorted(set(pks) - {None})
+    lock_projects_of(*pks)
     # Locked without a join, then read: locked with its project joined, a
     # list moved to another project meanwhile wasn't found (PostgreSQL
     # checks the join again with the old project's row; found 2026-11-29,
@@ -833,6 +785,7 @@ def tick(item, *, actor, index, version, comment=None, checked=None):
     ``checklists.NoCheckbox`` if there's no such box, ``Gone`` when the
     person can't see it (or change a doc) anymore, checked under the
     locks (verification round 9, 2026-11-29). Returns the new text."""
+    lock_projects_of(item)
     from biwak.checkins import operations as checkin_ops
     from biwak.files import operations as file_ops
 
@@ -1104,8 +1057,8 @@ def assign_todos(items, users, *, actor, replace=False):
     Returns ``{item: [newly assigned]}``."""
     items = list(items)
     users = list(users)
-    # Their lists first, in one order (``assign()`` locks each), those
-    # they're in now (verification round 8)
+    # All their projects' locks first (``lock_todo_lists()``), the lists
+    # read where they're now (verification round 8)
     lock_todo_lists(items)
     allowed = {}
     refused = {}
@@ -1164,6 +1117,7 @@ def assign_todos(items, users, *, actor, replace=False):
 def unassign(item, users, *, actor):
     """Removes assignees; those who were assigned are recorded
     (``UNASSIGNED``, "Ada removed Bob" on the timeline, nobody is told)"""
+    lock_projects_of(item)
     todo = item.todo
     removed = [u for u in users if todo.assignees.filter(pk=u.pk).exists()]
     if not removed:
@@ -1406,10 +1360,10 @@ def update_todo_and_carrier(item, *, carrier, rule, actor, **changes):
     """The to-do's form: ``update_todo()`` with ``changes``, and the
     repeat ``rule`` on the to-do now carrying the series when the form's
     was completed meanwhile (``carrier``, ``series_carrier()``; decided
-    2026-11-29 by the user, verification round 5), or on it. Both lists
-    first, in one order: the first save's event holds the project's row
-    (verification round 9, 2026-11-29: the carrier in another list was
-    locked after it, and deadlocked)."""
+    2026-11-29 by the user, verification round 5), or on it. Both
+    projects' locks first (``lock_todo_lists()``; verification round 9,
+    2026-11-29: the carrier in another list was locked after the first
+    save's event, and deadlocked)."""
     if carrier is None:
         return update_todo(item, actor=actor, **changes, **rule)
     lock_todo_lists([item, carrier])
@@ -1430,8 +1384,8 @@ def date_todos(items, *, actor, dates, due_on=None, days=0):
     All or nothing: ``InvalidDates`` changes nothing."""
     delta = dt.timedelta(days=days)
     batch = uuid.uuid4().hex if len(items) > 1 else None
-    # All their lists first, in one order (``update_todo()`` locks each),
-    # the dates read under the locks (verification round 8, 2026-11-29)
+    # All their projects' locks first (``lock_todo_lists()``), the dates
+    # read under them (verification round 8, 2026-11-29)
     items = list(items)
     lock_todo_lists(items)
     for item in items:
@@ -1510,7 +1464,7 @@ def mark_obsolete(item, *, actor):
 @transaction.atomic
 def mark_obsolete_todos(items, *, actor):
     """``mark_obsolete()`` for several to-dos (the API's
-    ``todos/obsolete/``): all their lists locked first, in one order
+    ``todos/obsolete/``): all their projects' locks first
     (``lock_todo_lists()``, as "Due date…" does; verification round 9,
     2026-11-29: the first one's event held the project's row while the
     next one waited for a dragged to-do's rows)"""
@@ -1522,31 +1476,28 @@ def mark_obsolete_todos(items, *, actor):
 
 def _locked_todo(item, actor=None):
     """The to-do's row locked after its list's (``lock_lists()``), for
-    changes which may add to the list: the list it's in now, read again
-    under the lock (a move locks the list it leaves). ``Gone`` for a
-    client ``actor`` who doesn't see it now (``refuse_unseen()``; found
-    2026-11-29, verification round 9: a client's edit of a to-do whose
-    list staff had just hidden went through on the old instance)."""
-    list_id = item.parent_id
-    while True:
-        lock_lists(list_id)
-        todo = (
-            Todo.objects
-            .select_for_update(of=("self",))
-            .select_related("item")
-            .get(item=item)
-        )
-        if todo.item.parent_id == list_id:
-            # Its project too: moved to another one since the instance was
-            # read, the next one went into the old (found 2026-11-29,
-            # verification round 6); its status and title too (round 7:
-            # trashed meanwhile, completing it started an active next one)
-            item.project_id = todo.item.project_id
-            item.status = todo.item.status
-            item.title = todo.item.title
-            break
-        # Moved since the instance was read: that list instead
-        list_id = item.parent_id = todo.item.parent_id
+    changes which may add to the list: its project's lock first
+    (``lock_projects_of()``), then the list it's in now, read again under
+    it (a move holds the lock). Its project, list, status and title taken
+    over: moved to another project since the instance was read, the next
+    one went into the old (found 2026-11-29, verification round 6);
+    trashed meanwhile, completing it started an active next one (round
+    7). ``Gone`` for a client ``actor`` who doesn't see it now
+    (``refuse_unseen()``; found 2026-11-29, verification round 9: a
+    client's edit of a to-do whose list staff had just hidden went
+    through on the old instance)."""
+    lock_projects_of(item)
+    item.parent_id = Item.objects.values_list("parent_id", flat=True).get(pk=item.pk)
+    lock_lists(item.parent_id)
+    todo = (
+        Todo.objects
+        .select_for_update(of=("self",))
+        .select_related("item")
+        .get(item=item)
+    )
+    item.project_id = todo.item.project_id
+    item.status = todo.item.status
+    item.title = todo.item.title
     if actor is not None and actor.is_client:
         refuse_unseen(item, actor)
     return todo
@@ -1927,10 +1878,6 @@ def move_todos(
     _refuse_target_shown(items, todolist, locked, actor=actor)
     _refuse_target_moved(todolist, locked)
     todolist = locked[todolist.pk]
-    # All of them before the first event updates the project (a share of
-    # one holds it, then wants the project; ``lock_projects()``,
-    # verification round 8)
-    _lock_items(*(i.pk for i in items))
     sources = {(i.parent_id, i.todo.group_id) for i in items}
     group = _group_again(group, todolist)
     if any(i.parent_id != todolist.pk for i in items):
@@ -2054,6 +2001,7 @@ def delete_group(group):
 def reorder(items):
     """Top-level items of one kind (e.g. the lists on the project page) in
     the given order"""
+    lock_projects_of(*items)
     _renumber(items)
 
 
@@ -2074,12 +2022,10 @@ def move_item(item, *, parent, actor):
     """Moves a folder, doc or file (or another item) into another folder or
     to the top level, with its subtree; recomputes visibility. A folder
     can't go into itself or what's in it."""
-    # The docs' rows in it first: a doc's save locks its ``Doc`` row, then
-    # its item (found 2026-11-29, verification round 6: locking the roots
-    # first deadlocked with it). Then the roots it leaves and goes into,
-    # before the item, as a switch locks them; the typing saved once the
-    # items are locked (its event updates the project, which comes last,
-    # ``lock_projects()``; verification round 8)
+    # Its project's lock first (``_lock_docs()``), then the docs' rows in
+    # it: a doc's save locks its ``Doc`` row, then its item. Then the
+    # roots it leaves and goes into, before the item, as a switch locks
+    # them; the typing saved once the items are locked
     _lock_docs(item)
     visibility.lock_roots(item, parent)
     # What the request's question was decided on (``asks()``)
@@ -2182,8 +2128,8 @@ def set_visibility(item, *, visible, actor):
     read again under its root's lock, as moves lock it (``SwitchMoved``
     for one moved into a folder meanwhile, its project taken over when it
     moved to another one; found 2026-11-29, verification round 7)"""
-    # The docs' rows, the root, the item, then the typing saved (its event
-    # updates the project, last: ``lock_projects()``, verification round 8)
+    # Its project's lock (``_lock_docs()``), the docs' rows, the root, the
+    # item, then the typing saved
     _lock_docs(item)
     visibility.lock_roots(item)
     project_was = item.project_id
@@ -2278,7 +2224,9 @@ def _lock_parent(item):
     """Locks the parent's row of the item as stored, before the item's, as
     trashing and restoring take them; ``Gone`` when the item was deleted
     for good meanwhile (purged from the trash, a draft deleted; found
-    2026-11-29, verification round 9: an ``IndexError``)"""
+    2026-11-29, verification round 9: an ``IndexError``). Its project's
+    lock first (``lock_projects_of()``)."""
+    lock_projects_of(item)
     parents = list(Item.objects.filter(pk=item.pk).values_list("parent", flat=True))
     if not parents:
         raise Gone
@@ -2442,6 +2390,7 @@ def update_list(
 ):
     """Changes what's given and differs; records an edit only then, like
     ``update_todo()``"""
+    lock_projects_of(item)
     todolist = item.todolist
     edited = False
     if title is not _UNCHANGED and title != item.title:
@@ -2559,11 +2508,12 @@ def delete_drafts(*, now=None):
     count = 0
     for draft in old.order_by("pk"):
         with transaction.atomic():
-            # The doc's row before the item's, as a doc's save locks them
-            # (verification round 6, 2026-11-29: the other way round
-            # deadlocked with it). Typing arriving now (``live.append()``)
-            # waits for this lock (its foreign key), so none slips in
-            # between the check and the delete.
+            # Its project's lock first (``lock_projects_of()``), then the
+            # doc's row before the item's, as a doc's save locks them.
+            # Typing arriving now (``live.append()``) waits for this lock
+            # (its foreign key), so none slips in between the check and the
+            # delete.
+            lock_projects_of(draft)
             Doc.objects.select_for_update(of=("self",)).filter(
                 item_id=draft.pk
             ).exists()
@@ -2585,9 +2535,14 @@ def purge_trash(*, now=None):
     cutoff = (now or timezone.now()) - dt.timedelta(days=TRASH_DAYS)
     old = Item.objects.filter(status=Status.TRASHED, trashed_at__lt=cutoff)
     count = old.count()
-    # Roots first is enough: children cascade
+    # Roots first is enough: children cascade; each under its project's
+    # lock, as every change (specs/access.md, "One lock per project")
     for item in old.exclude(parent__in=old).order_by("pk"):
-        item.delete()
+        with transaction.atomic():
+            lock_projects_of(item)
+            # Restored meanwhile, it stays
+            if old.filter(pk=item.pk).exists():
+                item.delete()
     return count
 
 
@@ -2787,11 +2742,12 @@ def copy_list(
     ``quiet`` (a new project from a template, specs/templates.md): the
     title as it is and no event, the copier subscribed. Nobody is added
     to a template: assignees who don't see the copy there are left out."""
+    # Both projects' locks first (specs/access.md, "One lock per project")
+    lock_projects(item.project_id, project.pk)
     if item.kind != Kind.LIST:
         raise ValueError("Only lists are copied")
-    # Locked and read again, as archiving locks it (verification round 7,
-    # 2026-11-29: copied into a project archived meanwhile); the list
-    # copied first, the project last (``lock_projects()``, round 8)
+    # Read again under the locks, as archiving takes them (verification
+    # round 7, 2026-11-29: copied into a project archived meanwhile)
     locked = lock_lists(item.pk)[item.pk]
     # Trashed meanwhile, or moved to a project the copier can't open:
     # refused like creating in it (verification round 9, 2026-11-29: it
@@ -2975,28 +2931,23 @@ def move_to_project(item, *, project, actor, trace=True, trashed=False):
     ``trashed`` (the merge moves what's in the trash too): trashed after
     the request read it, ``Gone`` (found 2026-11-29, verification round
     9: the page moved it, the API answered 404)."""
+    # Both projects' locks first (specs/access.md, "One lock per project")
+    lock_projects(item.project_id, project.pk)
     if not can_move_to_project(actor):
         raise PermissionDenied
-    # The one lock order, items first, projects last (``lock_projects()``,
-    # decided 2026-11-29, verification round 8: the projects first
-    # deadlocked with every change recording its event). The docs' rows in
-    # it first (as a doc's save locks them before its item); then its row
-    # locked and read again before what's in it is collected: a to-do, doc
-    # or file created in it at the same moment locks it too, and comes
-    # along, or waits and is created in the new project (found 2026-11-29,
-    # verification round 6: it stayed in the old one, its clients seeing
-    # it); then what's in it, its links, and both projects, as archiving
-    # locks them (verification round 7: a move into a project archived
-    # meanwhile went through). Held, its project doesn't change.
-    _lock_docs(item)
+    # Its row locked and read again under the projects' locks before
+    # what's in it is collected: a to-do, doc or file created in it at the
+    # same moment waits for the lock, and is created in the new project
+    # (found 2026-11-29, verification round 6: it stayed in the old one,
+    # its clients seeing it); both projects read again, as archiving takes
+    # their locks (verification round 7: a move into a project archived
+    # meanwhile went through)
     locked = lock_lists(item.pk)[item.pk]
     if locked.status == Status.TRASHED and not trashed:
         raise Gone
     pks = list(
         Item.objects.descendants(item, include_self=True).values_list("pk", flat=True)
     )
-    _lock_items(*pks)
-    lock_links(item=item)
     source_pk = locked.project_id
     projects = lock_projects(source_pk, project.pk)
     # The typing in it saved under the locks, before anybody loses access
@@ -3123,26 +3074,23 @@ def move_todos_to(items, *, todolist, group=None, index=None, actor):
     to the list. The target list's watchers are told (``move_todos()``'s
     events, decided 2026-11-28), nobody else. Into another project staff
     only (``can_move_to_project()``)."""
+    # All their projects' locks first (specs/access.md, "One lock per project")
+    lock_projects(todolist.project_id, *(item.project_id for item in items))
     # Locked before anybody is added or dropped; the target's status and
     # project read again (``lock_lists()``; verification round 6,
-    # 2026-11-29: its project was taken before), the to-dos too. The one
-    # lock order (``lock_projects()``, decided 2026-11-29, verification
-    # round 8: the projects first deadlocked with completing a to-do):
-    # the lists, the to-dos, their links, then the projects, as archiving
-    # locks them (verification round 7: moved into a project archived
-    # meanwhile)
+    # 2026-11-29: its project was taken before), the to-dos too, and the
+    # projects, as archiving takes their locks (verification round 7:
+    # moved into a project archived meanwhile)
     locked = lock_lists(todolist.pk, *(item.parent_id for item in items))
     _read_again(items, locked, todolist.pk)
     _refuse_target_shown(items, todolist, locked, actor=actor)
     _refuse_target_moved(todolist, locked)
     todolist = locked[todolist.pk]
-    _lock_items(*(item.pk for item in items))
     foreign = [item for item in items if item.project_id != todolist.project_id]
     if not foreign:
         return move_todos(
             items, todolist=todolist, group=group, index=index, actor=actor
         )
-    lock_links(items=[item.pk for item in foreign])
     projects = lock_projects(todolist.project_id, *(i.project_id for i in foreign))
     project = todolist.project = projects[todolist.project_id]
     # Refused here too, not only by the callers, like ``move_to_project()``
@@ -3479,16 +3427,13 @@ def copy_template(template, project, *, actor):
     (new files), and the client visibility. No comments, reactions,
     history or events: created silently, the actor subscribed to what a
     creator is. Archived lists, trashed items and drafts are left out."""
+    # Both projects' locks first (specs/access.md, "One lock per project")
+    lock_projects(template.pk, project.pk)
     if not template.is_template:
         raise ValueError("Only templates are copied into new projects.")
     # The docs as their editors show them (found 2026-11-29, verification)
     from biwak.files.operations import save_typing
 
-    # Everything of the template locked in the one order first: saving
-    # the typing holds its project's row, and its lists were locked after
-    # it (verification round 9, 2026-11-29: deadlocked with completing a
-    # to-do of it)
-    lock_project_items(template)
     save_typing(project=template)
     project.files_ordering = template.files_ordering
     project.messages_order = template.messages_order

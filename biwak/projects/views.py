@@ -290,6 +290,8 @@ def _create_project(form, data, *, actor):
     a template; ``InvitationError`` rolls it all back"""
     project = project_ops.create_project(
         actor=actor,
+        # Its lock before the new project's (specs/access.md)
+        template=data.get("template"),
         **{
             field: data[field]
             for field in ["name", "description", "is_all_access", "color"]

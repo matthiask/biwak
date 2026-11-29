@@ -11,6 +11,7 @@ from django.test import TestCase
 from biwak.accounts.models import APIToken
 from biwak.items import operations as ops, visibility
 from biwak.items.models import Item
+from biwak.projects import locks
 from biwak.test_utils import person, project
 
 
@@ -28,7 +29,9 @@ def meanwhile(module, name, change):
     def wrapper(*args, **kwargs):
         if not done:
             done.append(True)
-            change()
+            # Another transaction for the lock order check
+            with locks.meanwhile():
+                change()
         return real(*args, **kwargs)
 
     return mock.patch.object(module, name, wrapper)

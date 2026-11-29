@@ -161,17 +161,13 @@ groupings and "assigned by" 2026-11-21; filters on a list 2026-11-24).
   address in the bar (`hx-replace-url`), so reloading and live updates
   (which fetch the page's address) keep what was loaded. The API
   (`lists/{id}/todos/completed/`) has its cursor.
-- **One lock order** for lists and to-dos (`ops.lock_lists()`,
-  verification, 2026-11-29: completing a repeating to-do deadlocked with
-  dragging it to a column or deleting its group, "Add from text" with
-  creating a to-do): the lists' items (a list is its own root, as a
-  switch locks it), then their `TodoList` rows, each in pk order, then
-  `Todo` rows; projects' rows last (`access.md`, verification round 8).
-  "Due date…" and "Assign…" lock all the lists first, those the to-dos
-  are in now (`ops.lock_todo_lists()`; round 8: "Due date…" locked them
-  in the selection's order and deadlocked with a drag); ticking a
-  to-do's checkbox takes its list's lock before its `Todo` row (round 8:
-  it deadlocked with completing it). Creating, "Add from text", moving (the lists left too),
+- **Locks** for lists and to-dos (`ops.lock_lists()`): the project's
+  lock first (one lock per project, `access.md`, decided 2026-11-29:
+  the row locks' order deadlocked in every verification round), then
+  the lists' items (a list is its own root, as a switch locks it), their
+  `TodoList` rows, then `Todo` rows. "Due date…" and "Assign…" take all
+  their projects' locks first and read the lists the to-dos are in now
+  (`ops.lock_todo_lists()`). Creating, "Add from text", moving (the lists left too),
   completing and reopening (the list it's in now, read again under the
   lock; reopening a to-do moved meanwhile put it among the old list's,
   verification round 6) and moving or deleting a group take it. Whether

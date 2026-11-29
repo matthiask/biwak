@@ -13,6 +13,7 @@ from biwak.accounts.models import APIToken
 from biwak.items import operations as ops
 from biwak.items.models import Comment, Item, Status
 from biwak.items.test_checked_under_locks import meanwhile
+from biwak.projects import locks
 from biwak.test_utils import person, project
 
 
@@ -31,7 +32,9 @@ def after_reading(module, name, change, *, call=1):
         found = real(*args, **kwargs)
         calls.append(1)
         if len(calls) == call:
-            change()
+            # Another transaction for the lock order check
+            with locks.meanwhile():
+                change()
         return found
 
     return mock.patch.object(module, name, reading)

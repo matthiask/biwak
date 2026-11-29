@@ -164,6 +164,18 @@ class OrderCheckTest(TestCase):
             self.first.save(update_fields=["description"])
             locks.lock_projects(self.first)
 
+    def test_an_operation_writing_before_its_lock(self):
+        """``record()`` takes the lock when the operation didn't"""
+        todolist = ops.create_list(project=self.first, title="Chores", creator=self.ada)
+        with (
+            self.assertRaisesRegex(locks.LockOrderError, "after a row lock"),
+            transaction.atomic(),
+        ):
+            Item.objects.filter(pk=todolist.pk).update(title="Renamed")
+            ops.record(
+                actor=self.ada, action="edited", project=self.first, item=todolist
+            )
+
     def test_the_global_lock_after_a_project_lock(self):
         with (
             self.assertRaisesRegex(locks.LockOrderError, "before any project"),
