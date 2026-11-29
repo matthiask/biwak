@@ -251,6 +251,8 @@ there only duplicated it.
 - Links and bookmarks record no events and don't appear in the feed.
 - API: `GET`/`POST projects/{id}/links/` (in order), `PATCH`/`DELETE
   links/{id}/`, `PUT projects/{id}/links/order/` (all IDs);
-  `visible_to_clients` is the link's own switch. CLI: `biwak links
+  `visible_to_clients` is the link's own switch. Editing a link deleted
+  after the request read it is refused (`Gone`, a 410; verification
+  round 11, 2026-11-29: it was inserted again). CLI: `biwak links
   --project PROJECT`, `biwak links create PROJECT URL [--title]
   [--clients]`, `biwak links delete LINK`.

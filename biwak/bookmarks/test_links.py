@@ -6,6 +6,8 @@ from biwak.audit.models import LoggedAction
 from biwak.bookmarks import links, operations as ops
 from biwak.bookmarks.models import Link
 from biwak.bookmarks.test_bookmarks import BookmarkBase
+from biwak.items import operations as item_ops
+from biwak.projects import locks
 
 
 class KindTest(SimpleTestCase):
@@ -344,3 +346,24 @@ class LinkTest(BookmarkBase):
         )
         self.assertEqual(response.status_code, 403)
         self.assertEqual(Link.objects.count(), 2)
+
+
+class LinkRacesTest(BookmarkBase):
+    """Verification round 11 (2026-11-29)"""
+
+    def setUp(self):
+        super().setUp()
+        self.link = ops.add_link(
+            project=self.project, url="https://example.org/one", created_by=self.ada
+        )
+
+    def test_editing_a_link_deleted_meanwhile(self):
+        """The request read the link, it's deleted before the operation
+        takes the lock: ``Gone``, like ``update_list()`` (it was inserted
+        again)"""
+        stale = Link.objects.get(pk=self.link.pk)
+        with locks.meanwhile():
+            ops.delete_link(Link.objects.get(pk=self.link.pk))
+        with self.assertRaises(item_ops.Gone):
+            ops.update_link(stale, title="Renamed")
+        self.assertFalse(Link.objects.filter(pk=self.link.pk).exists())
