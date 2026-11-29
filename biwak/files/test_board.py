@@ -23,16 +23,18 @@ from biwak.test_utils import person, project
 
 
 class Fixture:
-    def setUp(self):
-        self.ada = person("Ada")
-        self.bob = person("Bob")
-        self.cleo = person("Cleo", client=True)
-        self.project = project(members=[self.ada, self.bob, self.cleo])
-        self.news = MessageCategory.objects.create(name="News", emoji="📣")
-        self.shared = self.post("Shared news", visible=True, category=self.news)
-        self.secret = self.post("Secret plans", content="Internal **only**")
+    @classmethod
+    def setUpTestData(cls):
+        cls.ada = person("Ada")
+        cls.bob = person("Bob")
+        cls.cleo = person("Cleo", client=True)
+        cls.project = project(members=[cls.ada, cls.bob, cls.cleo])
+        cls.news = MessageCategory.objects.create(name="News", emoji="📣")
+        cls.shared = cls.post(cls, "Shared news", visible=True, category=cls.news)
+        cls.secret = cls.post(cls, "Secret plans", content="Internal **only**")
 
     def post(self, title, *, creator=None, visible=False, content="", **kwargs):
+        """A message in the project (``self`` the class in setUpTestData)"""
         return ops.create_message(
             project=self.project,
             title=title,
