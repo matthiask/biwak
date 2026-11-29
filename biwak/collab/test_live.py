@@ -604,3 +604,86 @@ class AuditNameTest(TestCase):
         with connection.cursor() as cursor:
             cursor.execute("SELECT current_setting('application_name')")
             self.assertEqual(cursor.fetchone()[0], "Fairy tasks")
+
+
+class TypingBeforeLosingAccessTest(TestCase):
+    """What somebody typed while they could is saved before an operation
+    takes their access away (decided 2026-11-29 by the user, verification
+    round 5: ``merge()`` judged ``may_write()`` at the save, a few seconds
+    later, and dropped it)"""
+
+    def setUp(self):
+        from biwak.items import operations as ops
+
+        self.ops = ops
+        self.ada = person("Ada")
+        self.bob = person("Bob")
+        self.cleo = person("Cleo", client=True)
+        self.first = project(
+            "First", members=[self.ada, self.bob, self.cleo], all_access=False
+        )
+        self.second = project("Second", members=[self.ada], all_access=False)
+        self.item = bare_doc(
+            project=self.first, title="Minutes", content="Agenda", creator=self.ada
+        )
+
+    def type(self, user, text, item=None):
+        doc = (item or self.item).doc
+        if not LiveState.objects.filter(doc=doc).exists():
+            live.prepare(doc.pk)
+        live.append(doc.pk, ytext.edit(live.load(doc.pk), text), user)
+
+    def content(self, item=None):
+        return Item.objects.get(pk=(item or self.item).pk).doc.content
+
+    def test_moved_to_another_project(self):
+        self.type(self.bob, "Agenda and what Bob wrote")
+        self.ops.move_to_project(self.item, project=self.second, actor=self.ada)
+        self.assertIn("what Bob wrote", self.content())
+        operations.save_live(self.item.pk)
+        self.assertIn("what Bob wrote", self.content())
+
+    def test_a_folder_moved_to_another_project(self):
+        folder = self.ops.create_folder(
+            project=self.first, title="Notes", creator=self.ada
+        )
+        self.ops.move_item(self.item, parent=folder, actor=self.ada)
+        self.type(self.bob, "Agenda and what Bob wrote")
+        self.ops.move_to_project(folder, project=self.second, actor=self.ada)
+        self.assertIn("what Bob wrote", self.content())
+
+    def test_removed_from_the_project(self):
+        from biwak.projects import operations as project_ops
+
+        self.type(self.bob, "Agenda and what Bob wrote")
+        project_ops.remove_member(self.first, self.bob, actor=self.ada)
+        self.assertIn("what Bob wrote", self.content())
+
+    def test_made_internal(self):
+        doc = self.ops.create_doc(
+            project=self.first, title="Wishes", creator=self.cleo, visible=True
+        )
+        self.type(self.cleo, "# Wishes\n\nWhat Cleo wrote", item=doc)
+        self.ops.set_visibility(doc, visible=False, actor=self.ada)
+        self.assertIn("What Cleo wrote", self.content(doc))
+
+    def test_moved_into_an_internal_folder(self):
+        doc = self.ops.create_doc(
+            project=self.first, title="Wishes", creator=self.cleo, visible=True
+        )
+        folder = self.ops.create_folder(
+            project=self.first, title="Internal", creator=self.ada
+        )
+        self.type(self.cleo, "# Wishes\n\nWhat Cleo wrote", item=doc)
+        self.ops.move_item(doc, parent=folder, actor=self.ada)
+        self.assertIn("What Cleo wrote", self.content(doc))
+
+    def test_project_made_limited(self):
+        from biwak.projects import operations as project_ops
+
+        dora = person("Dora")
+        shared = project("Shared", members=[self.ada])
+        item = bare_doc(project=shared, title="Plan", content="Plan", creator=self.ada)
+        self.type(dora, "Plan by Dora", item=item)
+        project_ops.update_project(shared, actor=self.ada, is_all_access=False)
+        self.assertIn("by Dora", self.content(item))

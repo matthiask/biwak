@@ -457,6 +457,26 @@ def save_live(pk):
         return _save(doc.item, doc, name_authors=True)
 
 
+def save_typing(*, item=None, project=None, user=None):
+    """Saves what was typed and isn't saved yet in the doc ``item`` and the
+    docs inside it, or in the docs of ``project`` (``user``: those they
+    typed in), before an operation that may take access away from who
+    typed it: a move to another project or between folders, a visibility
+    switch, removing members, a project made limited. ``merge()`` judges who may write at the save, so typing from
+    while they could would be dropped (decided 2026-11-29 by the user,
+    verification round 5). Call it in the operation's transaction, before
+    the change; ``save_live()`` saves one doc."""
+    docs = live.pending()
+    if item is not None:
+        docs = docs.filter(item__in=Item.objects.descendants(item, include_self=True))
+    if project is not None:
+        docs = docs.filter(item__project=project)
+    if user is not None:
+        docs = docs.filter(live_updates__user=user)
+    for pk in docs.distinct().order_by("pk").values_list("pk", flat=True):
+        save_live(pk)
+
+
 def save_pending():
     """Saves what was typed but not saved, e.g. when the server stopped
     while somebody was typing (``fairy_tasks``)"""
