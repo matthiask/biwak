@@ -70,7 +70,10 @@ its item's.
   verification round 5: the other open editors couldn't load an image
   until the save linked it): its `data-attachments` carries `?item=`
   (`attachments_attrs project item`), the upload view links them to the
-  doc if the person may write in it (`live.access()`, 404 else);
+  doc if the person may write in it (`live.access()`, 404 else), in
+  the doc's project whatever the URL's (found 2026-11-29, verification
+  round 6: an editor left open across a move to another project got a
+  404);
   `Attachment.objects.visible_to()` lets a draft's creator see its
   attachments. Once linked
   an attachment stays with its item. Unlinked ones are visible only to
@@ -374,7 +377,10 @@ the content in a card (`card`, `card-body`, like the to-do's page, its
   `biwak docs update DOC --new-version` quitting the editor without
   changes sends `new_version` alone, so it keeps the newest one too
   ("Kept the newest version of #12."; decided 2026-11-29 by the user,
-  verification round 5: it said "No changes." and kept none).
+  verification round 5: it said "No changes." and kept none). It
+  sends no `base_version` then, and the API checks one only with
+  `content`, for a whole-text save (found 2026-11-29, verification round
+  6: refused with a 409 when somebody typed meanwhile, older CLIs too).
   Its `edited` events go only to who changed something (decided
   2026-11-28 by the user, verification round 2: the saver got one, and
   was a co-author, for others' typing merged): with others' typing
@@ -382,7 +388,9 @@ the content in a card (`card`, `card-body`, like the to-do's page, its
   the version is the saver's and records no event. Unchanged saves do
   nothing. Restoring saves the old title and content as a new version,
   exactly; typing not saved yet is saved first, into the version before
-  (decided 2026-11-29 by the user, `collaboration.md`).
+  (decided 2026-11-29 by the user, `collaboration.md`); the current
+  version not at all, a 400 in the API (decided 2026-11-29 by the user,
+  verification round 6).
   A version that doesn't exist (anymore: the newest is made again with
   a new ID within its window) leads to the doc's versions, its page and
   its restore button alike; the API answers 404 (decided 2026-11-28).
@@ -486,7 +494,8 @@ versions.
   2026-11-29, verification round 6: a tiny PDF with a tall, thin page
   rendered a bitmap of gigabytes): at most 4000 pixels high too (a PDF
   page rendered at that scale, a tall image scaled to it); images with
-  more than 50 million pixels have none (checked before decoding; the
+  more than 50 million pixels have none (checked before decoding, a
+  JPEG's after the smaller scale it's decoded at, below; the
   limit confirmed by the user 2026-11-29: "50 megapixels is a lot"; in
   `biwak/images.py`, shared with profile images, `people.md`), JPEGs decoded at
   the smallest scale still 400 pixels wide (Pillow's `draft()`).
@@ -535,4 +544,6 @@ CLI: `--attach FILE` on commands writing texts (appended at the end),
 `biwak messages --project ID [--order latest|newest]`, `biwak messages show|create`,
 `biwak files --project ID [--folder FOLDER]` (with "Order:"), `biwak folders
 create|update|move|order`, `biwak files upload|replace|download`, `biwak docs
-show|create|update` (`update` in `$EDITOR`).
+show|create|update` (`update` in `$EDITOR`), `biwak versions --doc DOC`
+and `biwak versions restore DOC VERSION` (staff; decided 2026-11-29 by
+the user, verification round 6, `api-cli.md`).

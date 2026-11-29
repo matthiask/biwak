@@ -992,7 +992,13 @@ class VersionsTest(Fixture, TestCase):
             " the restored one.",
         )
         self.assertContains(response, "Bob is typing")
+        # Cleo's typing is dropped: she can't change Ada's doc (found
+        # 2026-11-29, verification round 6: she was named)
         live.append(self.shared.pk, typed, self.cleo)
+        self.assertContains(self.client.get(url), "Bob is typing")
+        dora = person("Dora")
+        self.project.memberships.create(user=dora)
+        live.append(self.shared.pk, typed, dora)
         self.assertContains(self.client.get(url), "Several people are typing")
         # Not where nothing can be restored
         latest = self.url("doc_version", self.shared, self.versions[0].pk)
@@ -1001,6 +1007,12 @@ class VersionsTest(Fixture, TestCase):
     def test_restoring_a_read_only_doc_is_refused(self):
         operations.set_read_only(self.shared, read_only=True, actor=self.ada)
         self.client.force_login(self.ada)
+        # No button (found 2026-11-29, verification round 6: refused on
+        # press)
+        page = self.client.get(
+            self.url("doc_version", self.shared, self.versions[-1].pk)
+        )
+        self.assertNotContains(page, "Restore this version")
         response = self.client.post(
             self.url("doc_version_restore", self.shared, self.versions[-1].pk),
             follow=True,
@@ -1008,6 +1020,17 @@ class VersionsTest(Fixture, TestCase):
         self.assertContains(response, "The doc is read-only.")
         self.shared.doc.refresh_from_db()
         self.assertEqual(self.shared.doc.content, "Three")
+
+    def test_restoring_the_current_version_is_refused(self):
+        """The page has no button for it; a post says so (decided
+        2026-11-29 by the user, verification round 6: the API's)"""
+        self.client.force_login(self.ada)
+        response = self.client.post(
+            self.url("doc_version_restore", self.shared, self.versions[0].pk),
+            follow=True,
+        )
+        self.assertContains(response, "the doc&#x27;s current version.")
+        self.assertEqual(len(self.shared.doc.versions.all()), len(self.versions))
 
     def test_internal_docs_versions_are_staff_only_and_404_for_clients(self):
         self.client.force_login(self.bob)

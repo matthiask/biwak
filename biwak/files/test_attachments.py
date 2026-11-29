@@ -705,6 +705,21 @@ class LiveDocUploadTest(Fixture, TestCase):
         self.client.force_login(self.cleo)
         self.assertEqual(self.status(f"/attachments/{key}/image"), 404)
 
+    def test_after_a_move_to_another_project(self):
+        """The editor left open across a move keeps uploading (verification
+        round 6: a 404), into the doc's new project"""
+        doc = ops.create_doc(project=self.project, title="Minutes", creator=self.ada)
+        self.client.force_login(self.ada)
+        self.client.get(f"/docs/{doc.pk}/edit/")
+        other = project("Other", members=[self.ada])
+        ops.move_to_project(doc, project=other, actor=self.ada)
+        response = self.post_file(doc)
+        self.assertEqual(response.status_code, 201)
+        attachment = Attachment.objects.get(key=response.json()["key"])
+        self.assertEqual(
+            (attachment.item_id, attachment.project_id), (doc.pk, other.pk)
+        )
+
     def test_a_draft(self):
         """Its creator's draft: they see it, nobody else"""
         draft = ops.create_draft(project=self.project, creator=self.ada)

@@ -1075,6 +1075,77 @@ class CLIListsAndVisibilityTest(CLITest):
         result = self.biwak("items", "restore", tent.pk, user=self.cleo)
         self.assertIn("403: Only staff restore from the trash.", result.output)
 
+    def test_trash(self):
+        """A project's trash (decided 2026-11-29 by the user, verification
+        round 6: the API had it, the CLI didn't)"""
+        self.assertEqual(
+            self.biwak("trash", "--project", self.project.pk).output,
+            "The trash is empty.\n",
+        )
+        internal = ops.create_list(
+            project=self.project, title="Internal", creator=self.ada
+        )
+        ops.create_todo(todolist=internal, title="Tent", creator=self.ada)
+        tarp = ops.create_todo(todolist=self.list, title="Tarp", creator=self.ada)
+        ops.trash(internal, actor=self.ada)
+        ops.trash(tarp, actor=self.ada)
+        output = self.biwak("trash", "--project", self.project.pk).output
+        self.assertIn(f"{internal.pk}  list  Internal", output)
+        self.assertIn(f"{tarp.pk}  todo  Tarp", output)
+        tarp_line = next(line for line in output.splitlines() if "Tarp" in line)
+        self.assertIn("[clients]", tarp_line)
+        # Not what went with its list
+        self.assertNotIn("Tent", output)
+        data = json.loads(
+            self.biwak("trash", "--project", self.project.pk, "--json").stdout
+        )
+        self.assertEqual({d["id"] for d in data}, {internal.pk, tarp.pk})
+        result = self.biwak("trash")
+        self.assertEqual(result.exit_code, 2)
+        self.assertIn("Missing option '--project'", result.output)
+        result = self.biwak("trash", "--project", self.project.pk, user=self.cleo)
+        self.assertEqual(result.exit_code, 1)
+        self.assertIn("403: Only staff see the trash.", result.output)
+
+    def test_doc_versions(self):
+        """A doc's versions and restoring one (decided 2026-11-29 by the
+        user, verification round 6)"""
+        from biwak.files import operations as file_ops
+
+        doc = ops.create_doc(
+            project=self.project, title="Minutes", content="One", creator=self.ada
+        )
+        file_ops.update_doc(
+            doc, actor=self.ada, content="# Minutes\n\nTwo", new_version=True
+        )
+        old, current = doc.doc.versions.last(), doc.doc.versions.first()
+        output = self.biwak("versions", "--doc", doc.pk).output
+        lines = output.splitlines()
+        self.assertTrue(lines[1].startswith(f"{current.pk}  Minutes"), output)
+        self.assertIn("current", lines[1])
+        self.assertTrue(lines[2].startswith(f"{old.pk}  Minutes"), output)
+        self.assertIn("Ada", lines[2])
+        self.assertNotIn("current", lines[2])
+        data = json.loads(self.biwak("versions", "--doc", doc.pk, "--json").stdout)
+        self.assertEqual([d["id"] for d in data], [current.pk, old.pk])
+        result = self.biwak("versions", "restore", doc.pk, old.pk)
+        self.assertEqual(result.exit_code, 0, result.output)
+        self.assertEqual(
+            result.output, f"Restored version #{old.pk} of #{doc.pk} Minutes.\n"
+        )
+        doc.doc.refresh_from_db()
+        self.assertEqual(doc.doc.content, "# Minutes\n\nOne")
+        # The current one is refused (the API's 400)
+        newest = doc.doc.versions.first().pk
+        result = self.biwak("versions", "restore", doc.pk, newest, "--json")
+        self.assertEqual(result.exit_code, 1)
+        self.assertIn("400: That's the doc's current version.", result.output)
+        result = self.biwak("versions")
+        self.assertEqual(result.exit_code, 2)
+        self.assertIn("Missing option '--doc'", result.output)
+        result = self.biwak("versions", "--doc", self.list.pk)
+        self.assertEqual(result.exit_code, 1)
+
 
 class CLITimesTest(CLITest):
     """The API's timestamps in the installation's time zone, which the API

@@ -124,6 +124,10 @@ def _newer():
 # How far back a question's first date may be set (decided 2026-11-28 by the
 # user, verification): a typo in the year would ask from long ago
 STARTS_AT_MOST = relativedelta(years=1)
+# The ``base`` of an answer form opened without an answer of the person's
+# (decided 2026-11-29 by the user, verification round 6: answered by mail
+# meanwhile, the form replaced it silently)
+NO_ANSWER = "none"
 
 
 def check_starts_on(starts_on, *, was=None, now=None):
@@ -469,7 +473,11 @@ def _answered_ids(occurrence):
 
 def missing(occurrence):
     """Those asked who haven't answered, still asked and still
-    allowed to see the question"""
+    allowed to see the question; nobody for an imported occurrence
+    (decided 2026-11-29 by the user, verification round 6: Basecamp's
+    last one listed who answered there and had the answer trashed)"""
+    if occurrence.imported:
+        return []
     done = _answered_ids(occurrence)
     return [u for u in _recipients(occurrence.question, occurrence) if u.pk not in done]
 
@@ -691,10 +699,15 @@ def answers_of(occurrence):
 
 
 def latest_occurrence(item):
-    """The question's latest ``Occurrence`` (``schedule.latest_due()`` is
-    the date the rule asks)"""
+    """The question's latest ``Occurrence`` asked in Biwak, the default to
+    answer and the one missing people (``schedule.latest_due()`` is the
+    date the rule asks). Imported ones aren't (decided 2026-11-29 by the
+    user, verification round 6): with only those, None, as if never asked."""
     return (
-        Occurrence.objects.filter(question__item=item).order_by("-date", "-pk").first()
+        Occurrence.objects
+        .filter(question__item=item, imported=False)
+        .order_by("-date", "-pk")
+        .first()
     )
 
 
@@ -735,7 +748,9 @@ def answer(
     unless they see the question. The author is subscribed to their own
     answer (``create_item()``), so comments on it reach them; not to the
     question, whose subscribers stay the deliberate list (decided
-    2026-11-21, specs/checkins.md)."""
+    2026-11-21, specs/checkins.md). ``base``: as ``update_answer()``'s;
+    ``NO_ANSWER`` (a form opened without an answer) raises ``StaleEdit``
+    when the person has an active answer now."""
     if not can_answer(user, item):
         raise NotAllowed(f"{user} can't answer {item}")
     if answer is not None:
@@ -757,6 +772,10 @@ def answer(
             )
     else:
         existing = active_answer(occurrence, user)
+    if base == NO_ANSWER:
+        if existing is not None:
+            raise editing.StaleEdit(*editing.last_change(existing.item))
+        base = None
     if existing is None and (trashed := restorable_answer(occurrence, user)):
         if not show_to_clients and visibility.shown_by_restoring(trashed):
             raise RestoringShows(trashed)

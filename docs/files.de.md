@@ -139,8 +139,8 @@ hinzu.
   wird vorher gespeichert, in der Version davor; die Seite der Version
   sagt, wenn jemand tippt.
 - Mitarbeitende können ein Dokument schreibgeschützt machen
-  („Schreibgeschützt machen“); niemand kann es bearbeiten, bis es wieder
-  bearbeitbar ist.
+  („Schreibgeschützt machen“); niemand kann es bearbeiten oder eine
+  seiner Versionen wiederherstellen, bis es wieder bearbeitbar ist.
 
 ### Dateien
 
@@ -161,7 +161,8 @@ innerhalb von zehn Minuten in denselben Ordner hochgeladen werden,
 kommen dazu, und die Mail wartet, bis alle Dateien oben sind, höchstens
 eine Stunde; eine tägliche Zusammenfassung auch.
 
-Die Seite einer Datei zeigt eine Vorschau für Bilder (bis 50 Megapixel)
+Die Seite einer Datei zeigt eine Vorschau für Bilder (PNG, WebP und
+andere bis 50 Megapixel, JPEGs auch grössere)
 und PDFs, ihre
 Beschreibung, Kommentare und „Herunterladen“. „Ersetzen“ (oder „Neue
 Version hochladen“) setzt eine neue Version an ihre Stelle: Der Link,

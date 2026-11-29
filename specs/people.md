@@ -32,7 +32,10 @@ Decided 2026-11-21:
   previews' limit, `biwak/images.py`, checked before decoding: a small
   file can decode to a huge bitmap; refused with "The image has too
   many pixels (50 megapixels at most).", found 2026-11-29, verification
-  round 7), cut to the middle square,
+  round 7); a JPEG's pixels are counted after its smaller scale, the
+  smallest still 256 pixels across that it's decoded at (Pillow's
+  `draft()`, up to an eighth), so a larger photo is fine (wording
+  2026-11-29, verification round 6), cut to the middle square,
   scaled to 256 pixels and stored as WebP (`operations.image_data()`,
   storage name `people/<id>/<version>.webp`, a random version per
   upload); "Remove" goes back to the person's drawn mark. People set only their

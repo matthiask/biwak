@@ -262,7 +262,8 @@ Weiss auf ihrer Farbe. Alle bekommen beim Erstellen ihres Kontos eine
 Zeichnung, die wenige Personen ihrer Organisation haben. Wähle deine in
 den Einstellungen unter „Profilbild“: Unter **Gezeichnet** speichert ein
 Klick auf eine Zeichnung sie; unter **Foto** lädst du stattdessen ein
-JPEG-, PNG- oder WebP-Bild hoch (höchstens 5 MB und 50 Megapixel). Das
+JPEG-, PNG- oder WebP-Bild hoch (höchstens 5 MB; PNG- und WebP-Bilder
+höchstens 50 Megapixel). Das
 Foto wird gezeigt, solange du eins
 hast, „Entfernen“ bringt die Zeichnung zurück. Die Farbe gehört zu
 deinem Konto und lässt sich nicht wählen.

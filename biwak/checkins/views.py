@@ -471,9 +471,25 @@ def question_answer(request, pk):
             existing = ops.chosen_answer(item, request.user, int(chosen))
         except ValueError as error:
             raise Http404("Bad answer") from error
-        if existing is None:
-            raise Http404("Not an answer of yours")
-        occurrence = existing.occurrence
+        if existing is not None:
+            occurrence = existing.occurrence
+        else:
+            # Trashed meanwhile (another tab): the form answers its
+            # occurrence, a client anew, staff restoring theirs (decided
+            # 2026-11-29 by the user, verification round 6: a 404, the text
+            # lost)
+            trashed = (
+                Answer.objects
+                .filter(item=int(chosen), occurrence__question__item=item)
+                .filter(author=request.user)
+                .select_related("occurrence")
+                .first()
+            )
+            if trashed is None:
+                raise Http404("Not an answer of yours")
+            occurrence = trashed.occurrence
+            existing = ops.active_answer(occurrence, request.user)
+            chosen = None
     else:
         occurrence = _chosen_occurrence(request, item)
         existing = ops.active_answer(occurrence, request.user)
@@ -485,7 +501,7 @@ def question_answer(request, pk):
         "mentionable", args=[item.pk]
     )
     base = request.POST.get("base") or (
-        editing.version(existing.item) if existing else ""
+        editing.version(existing.item) if existing else ops.NO_ANSWER
     )
     # Staff's answering again restores the answer from the trash: the form
     # says what that shows clients first, a post from before asks (decided

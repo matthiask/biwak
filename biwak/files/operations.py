@@ -61,6 +61,12 @@ class DocReadOnly(Exception):
     """The doc is read-only: nobody edits it until staff turn that off"""
 
 
+class CurrentVersion(Exception):
+    """Restoring the doc's current version: there's nothing to restore, and
+    the typing saved first would be undone (decided 2026-11-29 by the
+    user, verification round 6)"""
+
+
 class UnknownBase(Exception):
     """``base_version`` isn't a version of the doc"""
 
@@ -411,15 +417,17 @@ def update_doc(
     versions, and ``DocConflict`` when it (the newest version
     when the text was read) isn't the newest anymore and somebody else
     typed in a newer one since (not when only the actor did, found
-    2026-11-28, verification round 2). The Basecamp import writes on
+    2026-11-28, verification round 2); only with ``content``: a version
+    alone is no whole-text save (found 2026-11-29, verification round 6).
+    The Basecamp import writes on
     read-only docs too (``is_importing()``, decided 2026-11-28: Basecamp
     wins); the doc stays read-only."""
     doc = _locked(item)
     if doc.read_only and not is_importing():
         raise DocReadOnly
-    if base_version is not None:
-        if not _is_base(doc, base_version):
-            raise UnknownBase
+    if base_version is not None and not _is_base(doc, base_version):
+        raise UnknownBase
+    if base_version is not None and content is not _UNCHANGED:
         # Also a version of the actor's with somebody else's typing merged
         # into it
         for newer in (
@@ -550,12 +558,15 @@ def restore_doc_version(item, version, *, actor):
     yet is saved first, as its typists' (``save_live()``), so it's kept in
     the version before (decided 2026-11-29 by the user, verification round
     6: applied to the typing as a diff, the restore kept others' typing in
-    it and lost typing in a block it removed)."""
+    it and lost typing in a block it removed). ``CurrentVersion`` for the
+    newest."""
     doc = _locked(item)
     if version.doc_id != doc.pk:
         raise ValueError("The version belongs to another doc")
     if doc.read_only:
         raise DocReadOnly
+    if doc.versions.values_list("pk", flat=True).first() == version.pk:
+        raise CurrentVersion
     with user_name_kept():
         _save(item, doc, name_authors=True)
     live.apply_text(doc, version.content, user=actor)

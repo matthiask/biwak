@@ -52,12 +52,18 @@ Mail wird nicht gepostet. Kund:innen, deren Antwort im Papierkorb ist,
 antworten neu; Mitarbeitende können die alte weiterhin aus dem
 Papierkorb wiederherstellen. Dann stehen beide da, jede mit ihrem eigenen
 „Bearbeiten“; antwortest du nochmals, änderst du die neuere. Ein
+Formular, das offen blieb, während deine Antwort in den Papierkorb kam,
+speichert deinen Text genauso. Ein Formular, das du geöffnet hast,
+bevor du anderswo (etwa per Mail) geantwortet hast, speichert nicht über
+diese Antwort: Es sagt es und behält deinen Text. Ein
 Check-in, der auf dich wartet, steht auf dem Start und auf der Seite des
 Projekts.
 
 Es gibt keine Erinnerungen: Die Mail ist das einzige Mal, dass du
 gefragt wirst. Wer noch nicht geantwortet hat, steht auf der Seite der
-Frage. Wer abwesend ist (siehe
+Frage. Runden aus Basecamp nennen niemanden, und „Antworten“ (auf der
+Seite, im CLI) beantwortet die letzte Runde, die Biwak gefragt hat; eine
+importierte Runde beantwortest du mit ihrem eigenen „Antworten“. Wer abwesend ist (siehe
 [Benachrichtigungen](notifications.de.md)), wird dieses Mal nicht
 gefragt und fehlt nicht.
 

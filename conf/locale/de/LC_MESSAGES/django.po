@@ -2579,6 +2579,10 @@ msgstr "%(name)s hat eine neuere Version gespeichert."
 msgid "Only staff see the versions."
 msgstr "Nur Mitarbeitende sehen die Versionen."
 
+#: biwak/files/api.py biwak/files/docs.py
+msgid "That's the doc's current version."
+msgstr "Das ist die aktuelle Version des Dokuments."
+
 #: biwak/files/api.py
 msgid "Only the doc's creator is asked."
 msgstr "Nur wer das Doc erstellt hat, wird gefragt."

@@ -94,7 +94,22 @@ and answering, `mails.py`).
   active answers to the question). The form posts the answer it shows,
   also without `?answer=` (found 2026-11-29, verification round 6: with
   another one active meanwhile it edited the newest, and the stale edit
-  check blamed the person). A person's answers page pages by
+  check blamed the person). **The answer trashed meanwhile** (another
+  tab), the form saves the text as the plain form would, answering the
+  answer's occurrence: a client's answers anew, staff's restores their
+  answer by answering (asking first where that shows clients something
+  new); the inline "Edit" (`?answer=`) of a trashed answer opens that
+  form (decided 2026-11-29 by the user, verification round 6: a 404 and
+  the text lost, since the form posted its answer). The API's
+  `answer_id` and the CLI's `--answer` naming a trashed answer stay
+  refused: they name one on purpose. **Answered elsewhere meanwhile**: the
+  plain form opened without an answer of the person's carries
+  `base=none` (`ops.NO_ANSWER`), and `answer()` refuses it like a stale
+  edit (`StaleEdit`, the text kept in the form) when the person has an
+  active answer to the occurrence by then, given by mail, the API or
+  another tab (decided 2026-11-29 by the user, verification round 6: it
+  replaced that answer silently, `check_base()` skipping without a
+  base). The API and mail replies send no base, as before. A person's answers page pages by
   date, so a date's two answers show together. Restoring it by answering
   asks like the trash page when it shows clients something new
   (`visibility.shown_by_restoring()`; decided 2026-11-28 by the user,
@@ -291,7 +306,20 @@ Traps the tests cover (`schedule.py`):
 - Staff create, edit, pause and resume questions; the person's open
   questions ("due") on the project page and Home. Imported occurrences
   are never due (decided 2026-11-29 by the user, verification round 6;
-  `import-basecamp.md`).
+  `import-basecamp.md`), **miss nobody and aren't the default to
+  answer** (decided 2026-11-29 by the user, verification round 6:
+  Basecamp's last one, months old and never summarized, was the target
+  of "Answer", and a trashed answer put its author under "hasn't
+  answered yet"): `missing()` is nobody for them (the page's "Hasn't
+  answered yet", the API's `missing`), `latest_occurrence()` the latest
+  asked in Biwak (the page's "Answer" at the top, the form without
+  `?occurrence=`, the API without `occurrence_id` and its
+  `latest_occurrence_id`, `biwak checkins answer` without
+  `--occurrence`). With only imported ones the question counts as not
+  asked yet, the smallest rule: no "Answer" at the top, the form without
+  `?occurrence=` a 404, the API (400) and the CLI "The question hasn't
+  been asked yet."; an imported occurrence is answered by choosing it
+  (its own "Answer", `?occurrence=`, `occurrence_id`, `--occurrence`).
 - API: questions, occurrences with answers (cursor-paginated), answering,
   the mail mode, `GET /api/v1/me/checkins/due/`. CLI: `biwak checkins
   --project PROJECT`, `biwak checkins show|answer|due|create|update|pause|resume|mail`

@@ -440,6 +440,25 @@ class FilesCLITest(test_cli.CLITest):
         self.assertIn(f"Kept the newest version of #{doc.pk}.", result.output)
         self.assertTrue(doc.doc.versions.get().kept)
 
+    def test_a_version_now_while_somebody_types(self):
+        """Without changes it sends ``new_version`` alone, never refused
+        (verification round 6: it sent ``base_version``, a 409 when
+        somebody typed meanwhile)"""
+        doc = ops.create_doc(
+            project=self.project, title="Minutes", content="One", creator=self.ada
+        )
+
+        def edit(text, **kwargs):
+            operations.update_doc(doc, actor=self.bob, content="# Minutes\n\nBob's")
+            return text
+
+        with patch.object(click, "edit", side_effect=edit):
+            result = self.biwak("docs", "update", doc.pk, "--new-version")
+        self.assertEqual(result.exit_code, 0, result.output)
+        self.assertIn(f"Kept the newest version of #{doc.pk}.", result.output)
+        doc.doc.refresh_from_db()
+        self.assertEqual(doc.doc.content, "# Minutes\n\nBob's")
+
     def test_read_only_docs(self):
         doc = ops.create_doc(
             project=self.project, title="Minutes", content="One", creator=self.ada

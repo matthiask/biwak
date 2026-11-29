@@ -103,7 +103,7 @@ def _question_context(request, items):
     pks = [item.pk for item in items]
     latest = dict(
         Occurrence.objects
-        .filter(question__in=pks)
+        .filter(question__in=pks, imported=False)  # ops.latest_occurrence()
         .order_by("question", "-date", "-pk")
         .distinct("question")
         .values_list("question", "pk")
@@ -283,6 +283,9 @@ def question_update(request, question_id: int, data: QuestionPatch):
             if value in (None, ""):
                 bad_request(_("Leave out what doesn't change instead of sending null."))
             changes[field] = value
+    # ``paused`` too (verification round 6: null was ignored)
+    if "paused" in given and data.paused is None:
+        bad_request(_("Leave out what doesn't change instead of sending null."))
     if "schedule" in changes:
         anchor = changes.get("starts_on", item.question.starts_on)
         changes["rule"] = _rule(changes.pop("schedule"), anchor)
