@@ -34,10 +34,28 @@ from pycrdt import (
 from biwak.collab import live, ytext
 from biwak.items import editing
 from biwak.items.models import Item
+from biwak.projects.locks import Busy
 
 
 logger = logging.getLogger(__name__)
 
+
+def db(function):
+    """``function`` run in a thread of the pool, not in the one thread all
+    of the process' websockets share (``thread_sensitive=False``; decided
+    2026-11-29 by the user, verification round 10: a save waiting for its
+    project's lock froze every editor of the process). Safe with Django's
+    connections: they're per thread, every call is a transaction of its
+    own (or none), and ``database_sync_to_async`` closes what's broken or
+    too old before and after it. A connection per pool thread, not one
+    per websocket (``ThreadSensitiveContext`` would give each its own
+    thread and connection)."""
+    return database_sync_to_async(function, thread_sensitive=False)
+
+
+# The server is busy (the doc's project is being changed): the editor
+# connects again (WebSocket's "Try Again Later")
+CLOSE_TRY_AGAIN = 1013
 # Ours: whether the editor may type (a varuint, 1 or 0) after connecting
 # and whenever it changes
 MESSAGE_MODE = 100
@@ -150,6 +168,7 @@ class DocConsumer(AsyncWebsocketConsumer):
         self.clock = 0
         self.save_task = self.check_task = None
         self.dirty_since = None
+        self.save_failed = False
         self.checked_at = 0
         self.limits = {
             YMessageType.AWARENESS: Bucket(*AWARENESS_RATE),
@@ -160,7 +179,12 @@ class DocConsumer(AsyncWebsocketConsumer):
         self.dropped = set()
         self.marked = False
         await self.accept()
-        found = await database_sync_to_async(self._found)()
+        try:
+            found = await db(self._found)()
+        except Busy:
+            # A new doc's state can't be made now: connecting again
+            await self.close(code=CLOSE_TRY_AGAIN)
+            return
         if found is None:
             await self.refuse()
             return
@@ -181,7 +205,7 @@ class DocConsumer(AsyncWebsocketConsumer):
         # Once more: a change before joining told nobody (again after
         # joining another project's group: the doc moved meanwhile)
         while True:
-            self.mode, project_id = await database_sync_to_async(self._access)()
+            self.mode, project_id = await db(self._access)()
             if self.mode is None:
                 await self.refuse()
                 return
@@ -204,8 +228,12 @@ class DocConsumer(AsyncWebsocketConsumer):
         for task in [self.save_task, self.check_task]:
             if task is not None:
                 task.cancel()
-        if self.dirty_since is not None:
-            await self.save()
+        if self.dirty_since is not None and not await self.save(again=False):
+            # Busy: tried again after pauses for a while (the typing is
+            # stored, the doc's page and ``save_pending()`` save it too)
+            task = asyncio.create_task(save_after_leaving(self.pk))
+            _leaving.add(task)
+            task.add_done_callback(_leaving.discard)
         if self.marked:
             await self.unmark()
             # The person's other tabs on the doc set it again
@@ -278,7 +306,7 @@ class DocConsumer(AsyncWebsocketConsumer):
             await self.access_check()
             if self.mode is None:
                 return
-            doc = await database_sync_to_async(live.load)(self.pk)
+            doc = await db(live.load)(self.pk)
             await self.send(bytes_data=handle_sync_message(data, doc))
             await self.send(bytes_data=create_sync_message(doc))
             return
@@ -290,7 +318,7 @@ class DocConsumer(AsyncWebsocketConsumer):
         update = read_message(data[1:])
         if update == EMPTY_UPDATE or not ytext.is_valid(update):
             return
-        await database_sync_to_async(live.append)(self.pk, update, self.user)
+        await db(live.append)(self.pk, update, self.user)
         await self.group_send("doc.update", update=update)
         self.schedule_save()
 
@@ -372,7 +400,7 @@ class DocConsumer(AsyncWebsocketConsumer):
             await self.refuse()
             return
         self.checked_at = asyncio.get_running_loop().time()
-        mode, project_id = await database_sync_to_async(self._access)()
+        mode, project_id = await db(self._access)()
         if mode is None:
             await self.refuse()
             return
@@ -435,7 +463,7 @@ class DocConsumer(AsyncWebsocketConsumer):
 
     async def send_have(self):
         """The state vector of the doc as the server has it now"""
-        doc = await database_sync_to_async(live.load)(self.pk)
+        doc = await db(live.load)(self.pk)
         clocks = ytext.clocks(doc)
         encoder = Encoder()
         encoder.write_var_uint(MESSAGE_HAVE)
@@ -455,7 +483,7 @@ class DocConsumer(AsyncWebsocketConsumer):
         removes it when they may not anymore (specs/editor.md, "Ticking
         while someone edits")"""
         if self.mode == live.WRITE:
-            await database_sync_to_async(self._start)()
+            await db(self._start)()
             self.marked = True
         else:
             await self.unmark()
@@ -466,7 +494,7 @@ class DocConsumer(AsyncWebsocketConsumer):
     async def unmark(self):
         if self.marked:
             self.marked = False
-            await database_sync_to_async(editing.stop)(self.pk, self.user)
+            await db(editing.stop)(self.pk, self.user)
 
     async def check_periodically(self):
         while True:
@@ -480,6 +508,9 @@ class DocConsumer(AsyncWebsocketConsumer):
         if self.dirty_since is None:
             self.dirty_since = now
         delay = min(SAVE_AFTER, max(0, self.dirty_since + SAVE_AT_LEAST_EVERY - now))
+        if self.save_failed:
+            # Not at every keystroke while the project is busy
+            delay = SAVE_AFTER
         if self.save_task is not None:
             self.save_task.cancel()
         self.save_task = asyncio.create_task(self.save_later(delay))
@@ -490,11 +521,45 @@ class DocConsumer(AsyncWebsocketConsumer):
         self.save_task = None
         await self.save()
 
-    async def save(self):
-        from biwak.files import operations
+    async def save(self, *, again=True):
+        """Saves what was typed if nobody holds the doc's project
+        (``save_live(wait=False)``: never waiting, decided 2026-11-29 by the
+        user, verification round 10); busy or failed, it's still to be
+        saved since then, tried again after the next pause (``again``)
+        instead of at the next update only. Returns whether it saved."""
+        since, self.dirty_since = self.dirty_since, None
+        saved = await save_now(self.pk)
+        self.save_failed = not saved
+        if not saved:
+            self.dirty_since = min(
+                (when for when in [since, self.dirty_since] if when is not None),
+                default=None,
+            )
+            if again and self.save_task is None:
+                self.schedule_save()
+        return saved
 
-        self.dirty_since = None
-        try:
-            await database_sync_to_async(operations.save_live)(self.pk)
-        except Exception:
-            logger.exception("Saving doc %s failed", self.pk)
+
+# Saves tried again after an editor left (``save_after_leaving()``), kept
+# until they end (the event loop keeps only weak references)
+_leaving = set()
+
+
+async def save_now(pk):
+    """Whether ``save_live()`` saved (False when busy or failed)"""
+    from biwak.files import operations
+
+    try:
+        return await db(operations.save_live)(pk, wait=False) is not None
+    except Exception:
+        logger.exception("Saving doc %s failed", pk)
+        return False
+
+
+async def save_after_leaving(pk):
+    """An editor's last save, busy when it left: tried again after every
+    ``SAVE_AFTER`` for ``SAVE_AT_LEAST_EVERY`` seconds"""
+    for _ in range(max(1, int(SAVE_AT_LEAST_EVERY // SAVE_AFTER))):
+        await asyncio.sleep(SAVE_AFTER)
+        if await save_now(pk):
+            return

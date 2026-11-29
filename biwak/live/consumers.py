@@ -25,11 +25,11 @@ import asyncio
 import json
 from collections import Counter
 
-from channels.db import database_sync_to_async
 from channels.generic.websocket import AsyncWebsocketConsumer
 
 from biwak.accounts import sso
 from biwak.collab import live as collab
+from biwak.collab.consumers import db
 from biwak.items.models import Item
 from biwak.live import announce
 
@@ -91,7 +91,7 @@ class LiveConsumer(AsyncWebsocketConsumer):
                 await self.refuse(CLOSE_NOT_FOUND)
                 return
             self.item = int(value)
-        found = await database_sync_to_async(self._access)()
+        found = await db(self._access)()
         if found is not True:
             await self.refuse(found)
             return
@@ -199,7 +199,7 @@ class LiveConsumer(AsyncWebsocketConsumer):
             # Logged out (the session may not be deleted yet)
             await self.refuse(CLOSE_NO_LOGIN)
             return
-        found = await database_sync_to_async(self._access)()
+        found = await db(self._access)()
         if found is not True:
             await self.refuse(found)
             return
