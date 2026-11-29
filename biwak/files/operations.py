@@ -20,6 +20,7 @@ from biwak.activity.models import Action
 from biwak.activity.notify import told_by_default
 from biwak.activity.operations import (
     is_importing,
+    not_importing,
     read_by_acting,
     record,
     share,
@@ -505,7 +506,11 @@ def save_typing(*, item=None, project=None, user=None, people=None):
     ``merge()`` judges who may write at the save, so typing from
     while they could would be dropped (decided 2026-11-29 by the user,
     verification round 5). Call it in the operation's transaction, before
-    the change; ``save_live()`` saves one doc."""
+    the change; ``save_live()`` saves one doc. What's pending is people's
+    typing: inside the import (a folder or list it switches or moves) it's
+    saved as theirs, now, telling as usual (``not_importing()``, found
+    2026-11-29 in verification round 6: it was saved as the import's
+    change, at Basecamp's time, its mentions never told)."""
     docs = live.pending()
     if item is not None:
         docs = docs.filter(item__in=Item.objects.descendants(item, include_self=True))
@@ -515,8 +520,10 @@ def save_typing(*, item=None, project=None, user=None, people=None):
         people = [user]
     if people is not None:
         docs = docs.filter(live_updates__user__in=people)
-    for pk in docs.distinct().order_by("pk").values_list("pk", flat=True):
-        save_live(pk)
+    pks = list(docs.distinct().order_by("pk").values_list("pk", flat=True))
+    with not_importing():
+        for pk in pks:
+            save_live(pk)
 
 
 def save_pending():

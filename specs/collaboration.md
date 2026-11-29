@@ -129,7 +129,10 @@ for or removes somebody else.
   verification round 5. "Reset sign-in…" doesn't: it ends sessions, not
   what the person may see, so their typing is merged at the save.
   `save_live()` saves one doc for other callers (the import's doc
-  update).
+  update). Inside the import too the typing saved before a switch or a
+  move is its typist's, now, telling as usual (`save_typing()` leaves
+  `importing()`; found 2026-11-29 in verification round 6: it was saved
+  as the import's change).
 - **Storing writes Markdown** (`collab/ytext.py`): the document
   serialized like the browser's editor would, keeping `Doc.content`
   where the document is what it says and the source of unchanged blocks

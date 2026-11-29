@@ -2906,6 +2906,70 @@ class PendingTypingTest(ImportCase):
         )
 
 
+class PendingTypingInsideTest(ImportCase):
+    """Somebody's typing not saved yet in a doc inside a folder the import
+    switches or moves is saved first as theirs, now, too (found 2026-11-29
+    in verification round 6: saved as the import's change, at Basecamp's
+    time, its mentions never told)"""
+
+    LATER = "2026-03-01T08:00:00.000Z"
+
+    def type_in_public_doc(self):
+        self.run_import()
+        item = self.item("Public doc")
+        dora = person("Dora")
+        Membership.objects.create(project=self.project, user=dora)
+        live.prepare(item.pk)
+        live.append(
+            item.pk,
+            ytext.edit(
+                live.load(item.pk),
+                f"{item.doc.content}\n\nAsk [@Dora Example](person:{dora.pk})",
+            ),
+            self.ada,
+        )
+        set_user_name(IMPORT_USER_NAME)
+        self.addCleanup(set_user_name, "manage.py test")
+        return item, dora
+
+    def assertSavedAsHers(self, item, dora, before):
+        (typed,) = Event.objects.filter(item=item, action=Action.EDITED, actor=self.ada)
+        self.assertEqual(
+            (typed.created_at >= before, "imported" in typed.data), (True, False)
+        )
+        self.assertTrue(
+            Notification.objects.filter(user=dora, event__item=item).exists()
+        )
+
+    def test_folder_switched_in_basecamp(self):
+        item, dora = self.type_in_public_doc()
+        self.client_.data["/vaults/400/vaults.json"][0] |= {
+            "updated_at": self.LATER,
+            "visible_to_clients": False,
+        }
+        before = timezone.now()
+        with self.captureOnCommitCallbacks(execute=True):
+            self.run_import()
+        self.assertFalse(self.item("Public").is_client_visible)
+        self.assertSavedAsHers(item, dora, before)
+
+    def test_folder_moved_in_basecamp(self):
+        item, dora = self.type_in_public_doc()
+        data = self.client_.data
+        data["/vaults/420/vaults.json"].append(
+            data["/vaults/400/vaults.json"].pop(0)
+            | {
+                "updated_at": self.LATER,
+                "parent": {"id": 420, "type": "Vault", "title": "Private"},
+            }
+        )
+        before = timezone.now()
+        with self.captureOnCommitCallbacks(execute=True):
+            self.run_import()
+        self.assertEqual(self.item("Public").parent, self.item("Private"))
+        self.assertSavedAsHers(item, dora, before)
+
+
 class NewAttachmentsTest(ImportCase):
     """Files new in a text changed in Basecamp are linked to its item, so
     the cleanup of unlinked attachments leaves them (found 2026-11-28)"""

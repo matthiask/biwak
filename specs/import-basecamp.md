@@ -122,7 +122,11 @@ were written on what was imported before).
   dropped it as their lost typing; `collaboration.md`); somebody's
   typing not saved yet is saved first, as theirs, now (decided
   2026-11-29 by the user, verification round 5: it was saved as part of
-  the import);
+  the import), also in a doc inside a folder or list the import switches
+  or moves, or in a project it makes limited (found 2026-11-29 in
+  verification round 6: saved as the import's change, at Basecamp's
+  time, its mentions never told; `files.operations.save_typing()` leaves
+  `importing()`);
   an import's edit never merges into a person's edit event, or the other
   way round (`activity.operations._mergeable()`).
   **Basecamp's changes name nobody** (decided 2026-11-28 by the user,
