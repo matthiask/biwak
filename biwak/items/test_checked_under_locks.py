@@ -333,3 +333,96 @@ class TrashedMeanwhileTest(TestCase):
         ops.restore(fresh(old), actor=ada)
         self.assertEqual(fresh(doc).parent_id, old.pk)
         self.assertEqual(fresh(doc).status, "active")
+
+
+from django.test import TransactionTestCase  # noqa: E402
+
+from biwak.items.test_lock_order import Race  # noqa: E402
+
+
+class AssignWhileHiddenTest(TransactionTestCase):
+    def test_a_client_assigned_while_the_list_is_hidden(self):
+        """Assigning read the to-do's visibility without its list's lock,
+        hiding the list unassigned the clients it saw assigned: one
+        assigned at the same moment stayed assigned to an internal to-do"""
+        ada = person("Ada")
+        cleo = person("Cleo", client=True)
+        prj = project(members=[ada, cleo])
+        shared = ops.create_list(project=prj, title="Shared", creator=ada, visible=True)
+        todo = ops.create_todo(todolist=shared, title="Tent", creator=ada)
+        race = Race(
+            lambda: ops.assign(fresh(todo), [cleo], actor=ada),
+            lambda: ops.set_visibility(fresh(shared), visible=False, actor=ada),
+            pause="biwak.items.operations.subscribe",
+        )
+        self.assertEqual({k: repr(v) for k, v in race.errors.items()}, {})
+        self.assertFalse(fresh(todo).is_client_visible)
+        self.assertEqual(list(fresh(todo).todo.assignees.all()), [])
+
+
+class SwitchedMeanwhileAPITest(APIMixin, TestCase):
+    """The list made internal between the endpoint's checks and the
+    operation"""
+
+    def setUp(self):
+        self.ada = person("Ada")
+        self.cleo = person("Cleo", client=True)
+        self.project = project(members=[self.ada, self.cleo])
+        self.list = ops.create_list(
+            project=self.project, title="Shared", creator=self.ada, visible=True
+        )
+        self.todo = ops.create_todo(todolist=self.list, title="Tent", creator=self.ada)
+
+    def hide(self):
+        ops.set_visibility(fresh(self.list), visible=False, actor=self.ada)
+
+    def test_assigning_a_client(self):
+        """A 500"""
+        with meanwhile(ops, "update_todo", self.hide):
+            response = self.api(
+                "patch",
+                f"todos/{self.todo.pk}/",
+                {"assignees": [self.cleo.pk]},
+                self.ada,
+            )
+        self.assertContains(
+            response, "can't be assigned to this to-do", status_code=400
+        )
+        self.assertFalse(fresh(self.todo).todo.assignees.exists())
+
+    def test_creating_a_to_do_for_a_client(self):
+        """A 400 with an untranslated message"""
+        with meanwhile(ops, "create_todo", self.hide):
+            response = self.api(
+                "post",
+                f"lists/{self.list.pk}/todos/",
+                {"title": "Water", "assignees": [self.cleo.pk]},
+                self.ada,
+            )
+        self.assertContains(
+            response, "can't be assigned to this to-do", status_code=400
+        )
+
+    def test_subscribing_a_client(self):
+        from biwak.items import api
+
+        with meanwhile(api, "share", self.hide):
+            response = self.api(
+                "post",
+                f"items/{self.todo.pk}/subscribers/",
+                {"people": [self.cleo.pk]},
+                self.ada,
+            )
+        self.assertContains(response, "can't be subscribed", status_code=400)
+        self.assertFalse(self.todo.subscriptions.filter(user=self.cleo).exists())
+
+    def test_subscribing_a_client_on_the_page(self):
+        from biwak.activity import views
+
+        self.client.force_login(self.ada)
+        with meanwhile(views, "share", self.hide):
+            response = self.client.post(
+                f"/items/{self.todo.pk}/subscribers/", {"people": [self.cleo.pk]}
+            )
+        self.assertContains(response, "be subscribed to this")
+        self.assertFalse(self.todo.subscriptions.filter(user=self.cleo).exists())

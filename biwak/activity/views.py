@@ -421,14 +421,19 @@ def item_subscribers(request, pk):
     )
     if request.method == "POST" and form.is_valid():
         data = form.cleaned_data
-        share(
-            item,
-            list(data["people"]),
-            actor=request.user,
-            notify=data["notify"],
-            note=data["note"],
-        )
-        return redirect(next_url(request) or item)
+        try:
+            share(
+                item,
+                list(data["people"]),
+                actor=request.user,
+                notify=data["notify"],
+                note=data["note"],
+            )
+        except ValueError as exc:
+            # Made internal meanwhile (verification round 7, 2026-11-29)
+            form.add_error(None, str(exc))
+        else:
+            return redirect(next_url(request) or item)
     subscriptions = list(
         item.subscriptions.select_related("user", "added_by").order_by(
             Lower("user__full_name"), "user__email"

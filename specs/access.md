@@ -177,7 +177,17 @@ through every entry point (`AGENTS.md`).
   everywhere. Showing the list again doesn't bring the assignments back.
   Inactive clients are judged as if active. No data migration for
   clients assigned in internal lists before (decided 2026-11-29 by the
-  user).
+  user). Assigning takes the list's lock first (`assign()` through
+  `_locked_todo()`, `update_todo()` and "Assign…" before it), as hiding
+  takes it before it unassigns: a client assigned at the same moment
+  waits and is refused, or is seen and unassigned (verification round 7,
+  2026-11-29: they stayed assigned to the internal to-do). Refused, the
+  API says "Ada can't be assigned to this to-do." with a 400 (it was a
+  500, on creating an untranslated 400). Subscribing others ("Manage…",
+  `POST items/{id}/subscribers/`) decides on the item read again under
+  its root's lock (`share()`; verification round 7: a client was
+  subscribed to an item made internal meanwhile): "Cleo can't be
+  subscribed to this.", the form's error, a 400 in the API.
 - **Reactions follow the item like comments** (decided 2026-11-29 by
   the user, verification round 5): reactions made while it was internal
   show when it's shown, like the comments written meanwhile; the

@@ -803,12 +803,20 @@ def assign(item, users, *, actor, mentioned=None, assigned_by=None, batch=None):
     ``batch``: the to-dos of one "Assign…" share it on their events, which
     the lantern and the mails merge into one entry per person told
     (specs/handover.md)."""
+    # Its list's lock first, as hiding the list takes it before it
+    # unassigns those who can't see it (``unassign_hidden()``): one
+    # assigned at the same moment stayed assigned to an internal to-do
+    # (found 2026-11-29, verification round 7)
+    _locked_todo(item)
     todo = item.todo
     users = [u for u in users if not todo.assignees.filter(pk=u.pk).exists()]
     allowed = _assignable(item, actor) if users else {}
     for user in users:
         if user.pk not in allowed:
-            raise ValueError(f"{user} can't be assigned to {item}")
+            raise ValueError(
+                gettext("%(person)s can't be assigned to this to-do.")
+                % {"person": user}
+            )
     for user in users:
         # Nobody becomes a member of a template (specs/templates.md)
         if not allowed[user.pk] and not item.project.is_template:
@@ -907,6 +915,8 @@ def assign_todos(items, users, *, actor, replace=False):
     Returns ``{item: [newly assigned]}``."""
     items = list(items)
     users = list(users)
+    # Their lists first, in one order (``assign()`` locks each)
+    lock_lists(*(item.parent_id for item in items))
     allowed = {}
     refused = {}
     for item in items:
@@ -1107,7 +1117,8 @@ def update_todo(
     (specs/handover.md). ``shifted``: the dates and "repeats until" move
     by the same days, so the end isn't checked (decided 2026-11-29 by the
     user, verification round 5: one postponed past it was refused)."""
-    Todo.objects.select_for_update().get(item=item)
+    # Its list's lock first, as ``assign()`` takes it (verification round 7)
+    _locked_todo(item)
     editing.check_base(item, base, actor=actor)
     editing.stop(item, actor)
     todo = Todo.objects.get(item=item)
