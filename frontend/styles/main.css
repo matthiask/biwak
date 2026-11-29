@@ -2633,6 +2633,13 @@ button.wb-signal:hover {
 
 .wb-toolbar .btn {
   flex: none;
+  /* Square-ish buttons, their icons filling more of them (decided
+     2026-11-29 by the user: the small icons were hard to read) */
+  --bs-btn-padding-x: 0.375rem;
+}
+
+.wb-toolbar .btn .bi {
+  font-size: 1.25em;
 }
 
 .wb-toolbar .btn[aria-pressed="true"] {
