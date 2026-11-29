@@ -717,6 +717,18 @@ class CLICommandsTest(CLITest):
         self.biwak("logout")
         self.assertFalse(APIToken.objects.exists())
 
+    def test_an_old_cli_logs_out(self):
+        """Revoking the current token is exempt from ``MINIMUM`` (decided
+        2026-11-29 by the user, verification round 5: a 426, the token
+        stayed); everything else still refuses it"""
+        with patch.object(biwak_cli.core, "VERSION", "0.1.0"):
+            result = self.biwak("me")
+            self.assertIn("too old", result.output)
+            APIToken.objects.all().delete()
+            result = self.biwak("logout")
+        self.assertIn("Logged out from", result.output)
+        self.assertFalse(APIToken.objects.exists())
+
     def test_attach(self):
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)

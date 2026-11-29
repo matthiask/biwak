@@ -27,6 +27,10 @@ _PROJECT = tomllib.loads((settings.BASE_DIR / "cli" / "pyproject.toml").read_tex
 LATEST = _PROJECT["version"]
 UPGRADE = f"uv tool install --upgrade '{INSTALL}'"
 HEADER = "X-Biwak-CLI"
+# Revoking its own token (``biwak logout``) works for every CLI, so an old
+# one can still log out (decided 2026-11-29 by the user, verification
+# round 5: a 426 left the token valid)
+REVOKING = ("DELETE", "/api/v1/tokens/current/")
 
 
 def _parse(version):
@@ -43,7 +47,7 @@ def cli_version_middleware(get_response):
     def middleware(request):
         if not (version := request.headers.get(HEADER)):
             return get_response(request)
-        if _parse(version) < MINIMUM:
+        if _parse(version) < MINIMUM and (request.method, request.path) != REVOKING:
             return JsonResponse(
                 {
                     "detail": _("Your biwak is too old, please upgrade it: %(command)s")

@@ -101,8 +101,11 @@ A Python package in `cli/` (`biwak_cli`), the command is `biwak`:
   (decided 2026-11-28 by the user, verification round 2: it read one
   page and printed the page object; the from-mail skill reads it so).
 - The server checks the CLI's version (`biwak/cli_version.py`, header
-  `X-Biwak-CLI`) and refuses CLIs older than `MINIMUM`; bump
-  `cli/pyproject.toml` with new commands.
+  `X-Biwak-CLI`) and refuses CLIs older than `MINIMUM`, except
+  revoking the current token (`DELETE tokens/current/`, `biwak logout`;
+  decided 2026-11-29 by the user, verification round 5: an old CLI got
+  a 426 and the token stayed valid); bump `cli/pyproject.toml` with new
+  commands.
 - Times are shown in the installation's time zone (`TIME_ZONE`), which
   the server names in `X-Biwak-Time-Zone` on its answers to the CLI;
   `when()` in `cli/biwak_cli/core.py` converts the API's UTC timestamps
