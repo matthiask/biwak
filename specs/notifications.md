@@ -153,7 +153,19 @@ outside changed nothing but fields the batch changed (decided
   know the person, the label as written (`mentions.visible_people()`;
   clients read the label for people who aren't members, `access.md`).
   The `@` list and `syntax()` (also for the API's and mail replies'
-  `@Name`) write the short name as the label.
+  `@Name`) write the short name as the label. **Never an address**
+  (decided 2026-11-29, verification round 7: the typist's view of a
+  person without a name, the address's local part, was stored and read
+  by clients in the API's text and where the label is shown): the label
+  of a person without a name is the neutral one ("Someone at Example
+  Ltd", `organizations.names.mention_label()`, the `@` list's `label`,
+  in the typist's language); the API and mail replies replace an address
+  or its local part written as a label (the API's `short_name` for
+  staff), and labels stored before that are the address or its local
+  part (and not the person's name) read as the neutral name wherever the
+  label is shown (pages, mails, `*_html`, plain text, public pages).
+  The API's raw text of mentions stored before keeps them (left as is:
+  rewriting stored texts would also mean docs' live state).
 - **Mails and plain text** (excerpts) render mentions the same way,
   through `reader()`, so a mail uses its recipient's view; in mails and
   the API's `*_html` mentions aren't links.
@@ -165,7 +177,7 @@ outside changed nothing but fields the batch changed (decided
   `GET /items/<pk>/mentionable/?q=`, `/lists/<pk>/mentionable/` for new
   to-dos, `/projects/<pk>/mentionable/?visible=1&folder=<pk>` for new
   messages, docs and files (who will see them); JSON `[{id, name,
-  short_name, email, available, reason}]`, at most 10. Staff find
+  short_name, label, email, available, reason}]`, at most 10. Staff find
   teams last, which insert a mention per member (`teams.md`; the web
   endpoints only, not the API's).
 - **Who is offered** (`mentionable_people(item)`): active people who can

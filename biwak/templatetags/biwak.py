@@ -14,7 +14,7 @@ from markdown_it.token import Token
 from mdit_py_plugins.tasklists import tasklists_plugin
 
 from biwak import forms
-from biwak.organizations.names import display_name
+from biwak.organizations.names import display_name, mention_label
 
 
 register = template.Library()
@@ -33,6 +33,7 @@ def _mentions(state):
     can see the item (``env["people"]``), the full name as ``title``, as
     plain text otherwise"""
     people = state.env.get("people") or {}
+    others = state.env.get("others") or {}
     reader = state.env.get("reader")
     for block in state.tokens:
         if block.type != "inline" or not block.children:
@@ -76,7 +77,12 @@ def _mentions(state):
                         f"{escape(gettext('(inactive)'))}</span>"
                     )
             else:
-                mention.content = escape(f"@{label.removeprefix('@')}")
+                label = label.removeprefix("@")
+                if other := others.get(int(match[1])):
+                    # Never an address stored as the label (verification
+                    # round 7)
+                    label = mention_label(other, label)
+                mention.content = escape(f"@{label}")
             result.append(mention)
             index = end + 1
         block.children = result
@@ -217,16 +223,16 @@ def render_markdown(
     turns them into ☐ and ☑ (mails). ``without_title`` leaves out the
     first line when it's a heading: a doc's title (``doc_title()``), which
     its page's header shows; the checkboxes keep their numbers."""
-    from biwak.activity.mentions import mentioned_ids, reader, visible_people
+    from biwak.activity.mentions import mentioned_ids, reader, unknown, visible_people
 
     text = str(text or "")
+    ids = mentioned_ids(text)
     people = (
-        visible_people(item, mentioned_ids(text))
-        if item is not None and public_token is None
-        else {}
+        visible_people(item, ids) if item is not None and public_token is None else {}
     )
     env = {
         "people": people,
+        "others": unknown(ids, people),
         "reader": reader(),
         "links": not absolute and not glyphs and public_token is None,
         "tickable": tickable,

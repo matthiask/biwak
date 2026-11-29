@@ -131,7 +131,9 @@ people only).
   invitation mail (also "Resend" and "Activate with the mail") and the
   sign-in reset mail are rendered for their recipient like the others
   (`reading_as()`, found 2026-11-29, verification round 7: they showed a
-  nameless sender's address to clients).
+  nameless sender's address to clients). Mentions store the neutral name
+  as their label, never the address (`notifications.md`, "Mentions",
+  decided 2026-11-29, verification round 7).
 - **The same first name** (decided 2026-11-21, several staff share one):
   where someone else the viewer may know has the same short name, it
   becomes "Moritz F." (the last name's first letter); if that still
