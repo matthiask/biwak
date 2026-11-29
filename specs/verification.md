@@ -1051,7 +1051,7 @@ concurrency and notifications, docs, check-ins and audit), read-only in
 worktrees at `372816c0`; every bug below was shown by a throwaway test,
 run again in this session.
 
-**To fix** (verified bugs):
+**Fixed** (verified bugs; built on 2026-11-29 with the decisions below, each in its part's spec):
 
 - **Concurrency:** completing a repeating to-do while it's dragged to
   another column deadlocks (the `Todo` before the `TodoList` against the
@@ -1127,3 +1127,27 @@ changes; Basecamp times and staff periods; twins left behind; archived
 forwards; missing things trashed now. **No issue:** watching after
 losing sight; activating in templates; the ASGI audit names; history
 for externals (decided); images brought back (fixed in round 5).
+
+**Choices made while building** (agents', kept): one lock order for
+lists and to-dos (`ops.lock_lists()`: the lists' `Item` rows, then their
+`TodoList` rows, in pk order, then `Todo` rows; completing takes its
+list's lock), moves lock the root they leave too
+(`visibility.lock_roots()` for files); `User.mail_cleared_at`; a group
+moved between lists in Basecamp becomes a group of the same title in the
+new list (Biwak can't move groups between lists); passwords: existing
+sessions stay, `check_password()` and `has_usable_password()` are always
+false; restoring warns on the version page only (the API's restore
+doesn't warn); `Occurrence.imported`. Browser tests on a Mac: the search
+hint shows "⌘K" there; quick clicks on the theme toggle saved the wrong
+theme (an app bug, any platform); `wait_for_function()` didn't wait for
+promises (`wait_until()`); three people typing needed a longer wait; the
+tiles' script says when it's ready.
+
+**Still open** (found while building): images over 50 megapixels get no
+preview (the limit is to confirm with the user); avatars and the
+importer's images decode without that check; a moved group's unchanged
+internal to-dos in twins in other projects don't follow it; a to-do
+whose list wasn't imported, made internal in Basecamp after a move, stays
+visible (reported); a three-way race while completing a to-do moved
+meanwhile could still deadlock; `TilesTest.test_the_trash_for_the_selection`
+failed once and didn't again.
