@@ -97,6 +97,14 @@ class YClient:
         while not await self.communicator.receive_nothing(timeout=QUIET):
             await self.receive()
 
+    async def wait_for(self, text):
+        """Handles what the server sends until the document is ``text``:
+        however long the server takes (its turn to handle an update queued
+        behind others), quiet isn't proof it's done"""
+        async with asyncio.timeout(5):
+            while str(self) != text:
+                await self.receive()
+
     async def sync(self):
         await self.communicator.send_to(bytes_data=create_sync_message(self.doc))
         # The server's answer however long it takes (its access check, a save
@@ -709,10 +717,16 @@ class ConsumerTest(TransactionTestCase):
             actor=self.bob,
             content="Agenda\n- one\n",
         )
-        await ada.drain()
-        # The API changed the text as it saw it, what Ada typed stays
-        self.assertEqual(str(ada), "Live Agenda\n\n- one")
-        self.assertEqual(await self.content(self.shared), "Live Agenda\n\n- one\n")
+        # The API changed the text as it saw it, what Ada typed stays; her
+        # typing may reach the server after the API's edit (then the
+        # consumer saves it later), so this waits for the outcome, not for
+        # quiet (failed once in a long run, verification round 5)
+        await ada.wait_for("Live Agenda\n\n- one")
+
+        async def stored():
+            return await self.content(self.shared) == "Live Agenda\n\n- one\n"
+
+        await eventually(stored)
 
     async def test_a_tick_arrives_in_the_editors_and_keeps_what_was_typed(self):
         from biwak.richtext import checklists
@@ -729,9 +743,10 @@ class ConsumerTest(TransactionTestCase):
         # Typed, not stored yet: the tick goes against the live text
         with patch.multiple(consumers, SAVE_AFTER=30, SAVE_AT_LEAST_EVERY=60):
             await ada.type(len("Packing"), " Trip")
-            await bob.drain()
             live_text = "Packing Trip\n\n- [ ] tent\n- [ ] rope\n"
-            self.assertEqual(str(bob), live_text.strip())
+            # Passed on to Bob: the server has it (failed once when quiet
+            # came first)
+            await bob.wait_for(live_text.strip())
             self.assertEqual(
                 await self.content(doc), "Packing\n\n- [ ] tent\n- [ ] rope\n"
             )
@@ -744,13 +759,11 @@ class ConsumerTest(TransactionTestCase):
                 version=checklists.text_hash(live_text),
                 checked=True,
             )
-            await ada.drain()
-            await bob.drain()
-        # (the stored text keeps its line break at the end)
-        expected = "Packing Trip\n\n- [ ] tent\n- [x] rope\n"
+            # (the stored text keeps its line break at the end)
+            expected = "Packing Trip\n\n- [ ] tent\n- [x] rope\n"
+            await ada.wait_for(expected.strip())
+            await bob.wait_for(expected.strip())
         self.assertEqual(text, expected)
-        self.assertEqual(str(ada), expected.strip())
-        self.assertEqual(str(bob), expected.strip())
         self.assertEqual(await self.content(doc), expected)
 
     async def test_a_tick_of_the_stored_text_while_more_was_typed(self):
