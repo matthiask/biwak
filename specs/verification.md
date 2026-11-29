@@ -1547,7 +1547,8 @@ it through); "can't open" (decided 4) is "can't see that list or
 folder", checked only when the project changed meanwhile; project rows
 are locked `no_key` in pk order before items (`ops.lock_projects()`),
 except `create_public_link()`, which locks the item first (project
-first deadlocked with moves inside a project); `_trash()` ends links
+first deadlocked with moves inside a project; replaced in round 8 by
+one order, items first, projects last, `access.md`); `_trash()` ends links
 after locking what it trashes; a refused drag's reason is a message
 shown after the reload; a deleted group is "This group was deleted
 meanwhile."; mention labels: never an address, old ones read as the

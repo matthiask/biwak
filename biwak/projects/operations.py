@@ -765,11 +765,14 @@ def offers_joining(user, project):
 def archive_project(project, *, actor):
     """Out of the lists and the feed; everything stays readable. Its
     public links end for good (specs/public-links.md): its row locked
-    first, as ``create_public_link()`` locks it (found 2026-11-29, after
-    verification round 6)."""
+    before deciding, as ``create_public_link()`` locks it (found
+    2026-11-29, after verification round 6), its links before it, in the
+    one lock order (``lock_projects()``, verification round 8: the link of
+    an item being trashed was waited for while holding the project)."""
     from biwak.items.operations import lock_projects
-    from biwak.public_links.operations import end_links
+    from biwak.public_links.operations import end_links, lock_links
 
+    lock_links(project=project)
     # Without the key (verification round 7): the share's lock still waits
     # for it, events pointing at the project don't
     lock_projects(project.pk)

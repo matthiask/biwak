@@ -86,7 +86,7 @@ class SwitchTest(APIMixin, TestCase):
         self.assertFalse(Item.objects.visible_to(dora).filter(pk=todo.pk))
 
     def test_through_the_api(self):
-        with meanwhile(ops, "_save_typing", self.move_doc):
+        with meanwhile(ops, "_lock_docs", self.move_doc):
             response = self.api(
                 "put",
                 f"items/{self.doc.pk}/visibility/",
@@ -98,7 +98,7 @@ class SwitchTest(APIMixin, TestCase):
 
     def test_on_the_page(self):
         self.client.force_login(self.bea)
-        with meanwhile(ops, "_save_typing", self.move_doc):
+        with meanwhile(ops, "_lock_docs", self.move_doc):
             response = self.client.post(
                 f"/items/{self.doc.pk}/switch/", {"visible": "1"}, follow=True
             )
