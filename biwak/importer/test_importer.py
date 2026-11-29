@@ -4471,6 +4471,36 @@ class MadeVisibleTest(ImportCase):
                 self.assertEqual(item.parent.title, parent)
         self.assertEqual(visibility.check(), [])
 
+    def test_no_twin_when_staff_moved_everything_out(self):
+        """No empty "(internal)" twin when nothing goes into it (found
+        2026-11-29 in verification round 5)"""
+        ops.move_todo(
+            self.item("Negotiate the price"),
+            todolist=self.item("Kitchen plan"),
+            group=None,
+            actor=self.ada,
+        )
+        for title in ("salaries.png", "Deeper"):
+            ops.move_item(self.item(title), parent=self.item("Public"), actor=self.ada)
+        self.make_visible("/todosets/300/todolists.json", 0)
+        self.make_visible("/vaults/400/vaults.json", 1)
+        report = self.run_import()
+        self.assertEqual(report.internal, [])
+        for title in ("Budget (internal)", "Private (internal)"):
+            with self.subTest(title):
+                self.assertFalse(Item.objects.filter(title=title).exists())
+        self.assertEqual(visibility.check(), [])
+        # Something new and internal makes it
+        self.client_.data["/todolists/302/todos.json"].append(
+            dict(
+                self.client_.data["/todolists/302/todos.json"][0],
+                id=3029,
+                title="Count the coins",
+            )
+        )
+        self.run_import()
+        self.assertInternalIn("Count the coins", "Budget (internal)")
+
 
 class InternalRenamedTest(ImportCase):
     """The internal twins follow renames of their originals in Basecamp

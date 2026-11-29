@@ -468,7 +468,10 @@ same way.
   inside the container (in one of its groups, or a subfolder of it)
   goes there: what staff moved out stays where they put it (decided
   2026-11-29 by the user, found in verification round 5: it was pulled
-  into the twin; `Importer._still_inside()`). A run stopped among the
+  into the twin; `Importer._still_inside()`). A twin is made only when
+  something goes into it (decided 2026-11-29 by the user, found in
+  verification round 5: an empty one was made when staff had moved
+  everything internal out; `Importer._needs_twin()`). A run stopped among the
   children of a container it made visible goes on with them: the
   container's mapping remembers it (`done["made_visible"]`) until its
   children are done, and a folder is stored as read only after its

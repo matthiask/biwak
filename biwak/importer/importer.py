@@ -1785,8 +1785,9 @@ class Importer(Resolver):
         doesn't exist)"""
         found = {}
 
-        def get(where=None):
-            """``where``: the ID of the project"""
+        def get(where=None, *, make=True):
+            """``where``: the ID of the project; ``make``: whether something
+            goes into it, else only one made before (``_twin()``)"""
             if where is None or (project is not None and where == project.pk):
                 where = project
             else:
@@ -1806,9 +1807,12 @@ class Importer(Resolver):
                     self._stamp(item, container)
                     return item
 
-                found[key] = self._twin(
-                    "Vault::Internal", container, "Vault", where, create
+                twin = self._twin(
+                    "Vault::Internal", container, "Vault", where, create, make=make
                 )
+                if not make and twin is None:
+                    return None
+                found[key] = twin
             return found[key]
 
         get.container = container
@@ -1817,36 +1821,49 @@ class Importer(Resolver):
     def _place(self, rec, label, parent, parent_visible, nested, internal, bc_type):
         """Where a folder, doc or file goes: (parent, visible, whether
         that's the twin). Internal ones inside a visible folder go to its
-        internal folder, in the project where they are (``_where()``)."""
+        internal folder, in the project where they are (``_where()``);
+        one which stays where it is (``_needs_twin()``) is ``(None, False,
+        None)``: no twin is made for it."""
         if not nested:
             return parent, bool(rec.get("visible_to_clients")), False
         if self._inherits(rec, parent_visible, label):
             return parent, parent_visible, False
-        twin = internal(self._where(bc_type, rec, parent))
-        if self._goes_into_twin(
-            bc_type, rec, twin, ("Vault", internal.container["id"])
-        ):
+        container = ("Vault", internal.container["id"])
+        needed, found = self._needs_twin(bc_type, rec, container)
+        twin = internal(self._where(found, parent), make=needed)
+        if needed and self._not_in(found, twin):
             self._moved(label, rec, internal.container, "folder")
+        if twin is None and not needed and not self.dry:
+            return None, False, None
         return twin, False, True
 
-    def _goes_into_twin(self, bc_type, rec, twin, container):
-        """Whether the recording's item goes into the twin ``twin`` (None in
-        a dry run, when it doesn't exist yet) in this run, for the report:
-        new, or not in it yet and changed in Basecamp, or in a
-        ``container`` this run makes visible (``_made_visible``; decided
-        2026-11-29 by the user, verification round 4: the report said so
-        of every one, also of those which stayed) and still inside it
-        (``_still_inside()``)"""
+    def _needs_twin(self, bc_type, rec, container):
+        """(Whether the recording's internal item goes into the twin of
+        ``container`` in this run, its item): new, or changed in Basecamp,
+        or in a container this run makes visible (``_made_visible``) and
+        still inside it (``_still_inside()``). Only then is a missing twin
+        made (found 2026-11-29 in verification round 5: an empty one was
+        made when staff had moved everything internal out)."""
         mapped, found = self._mapping(bc_type, rec["id"])
         if mapped is None:
-            return True
-        if not isinstance(found, Item) or (
-            twin is not None
-            and (found.parent_id == twin.pk or found.project_id != twin.project_id)
-        ):
-            return False
-        return not self._unchanged(mapped, rec) or (
+            return True, None
+        if not isinstance(found, Item):
+            return False, found
+        needed = not self._unchanged(mapped, rec) or (
             container in self._made_visible and self._still_inside(found, container)
+        )
+        return needed, found
+
+    def _not_in(self, found, twin):
+        """Whether the item (None: new) isn't in the twin yet (None in a
+        dry run, when it doesn't exist yet), for the report: it names only
+        what goes there in this run (decided 2026-11-29 by the user,
+        verification round 4: it named every one, also those which
+        stayed). One in another project stays there."""
+        return (
+            found is None
+            or twin is None
+            or (found.parent_id != twin.pk and found.project_id == twin.project_id)
         )
 
     def _still_inside(self, item, container):
@@ -1936,12 +1953,12 @@ class Importer(Resolver):
         board = self._container_is_board
         return ("Kanban::Board" if board else "Todolist", self._container["id"])
 
-    def _where(self, bc_type, rec, parent):
-        """The project ID of what was imported from the recording (it may
-        have been moved to another project in Biwak), else of ``parent``
-        (None for neither): an internal one goes into the twin there
-        (decided 2026-11-28 by the user, never moving across projects)"""
-        found = self._find(bc_type, rec["id"])
+    def _where(self, found, parent):
+        """The project ID of what was imported from the recording (``found``;
+        it may have been moved to another project in Biwak), else of
+        ``parent`` (None for neither): an internal one goes into the twin
+        there (decided 2026-11-28 by the user, never moving across
+        projects)"""
         if isinstance(found, Item):
             return found.project_id
         return parent.project_id if parent is not None else None
@@ -1952,16 +1969,18 @@ class Importer(Resolver):
         it)"""
         return parent.project if parent is not None else project
 
-    def _parent_gone(self, parent, nested):
+    def _parent_gone(self, parent, nested, twinned):
         """Whether the folder something goes into was deleted in Biwak (a
-        dry run has none for what it would create)"""
-        return nested and parent is None and not self.dry
+        dry run has none for what it would create; ``twinned`` None: it
+        stays where it is, ``_place()``)"""
+        return nested and parent is None and twinned is not None and not self.dry
 
-    def _internal_list(self, todo_rec, group, creator, where=None):
+    def _internal_list(self, todo_rec, group, creator, where=None, *, make=True):
         """The internal list "<list> (internal)" of the list (or card
         table) being imported in a project (``where``, by default the
         list's), and the group of that title in it (created when needed;
-        in a dry run None for what doesn't exist)"""
+        in a dry run None for what doesn't exist). ``make``: whether
+        something goes into it, else only one made before (``_twin()``)."""
         container = self._container
         bc_type = "Kanban::Board" if self._container_is_board else "Todolist"
         where = where or self._container_project
@@ -1981,15 +2000,18 @@ class Importer(Resolver):
                 self._stamp(item, container)
                 return item
 
-            self._internal_lists[key] = self._twin(
-                "Todolist::Internal", container, bc_type, where, create
+            twin = self._twin(
+                "Todolist::Internal", container, bc_type, where, create, make=make
             )
+            if not make and twin is None:
+                return None, None
+            self._internal_lists[key] = twin
         item = self._internal_lists[key]
         if item is None or group is None:
             return item, None
         return item, self._internal_group(item, group)
 
-    def _twin(self, bc_type, container, original_type, where, create):
+    def _twin(self, bc_type, container, original_type, where, create, *, make=True):
         """The internal twin of a visible list, card table or folder
         (``original_type``, its type) in the project ``where``:
         ``_upsert()``. The one mapped as ``bc_type`` is made with the
@@ -2000,7 +2022,8 @@ class Importer(Resolver):
         trash is in the trash with it, with its ``trashed_at``, and comes
         back with it (found 2026-11-28 in the verification's risks: an
         internal to-do went into an active twin; the twins follow their
-        originals, ``importer.models.twins()``)."""
+        originals, ``importer.models.twins()``). Without ``make`` only
+        one made before, else None."""
         original = self._find(original_type, container["id"])
         key = bc_type
         if where is not None and original is not None:
@@ -2008,6 +2031,8 @@ class Importer(Resolver):
             there = found.project_id if found is not None else original.project_id
             if there != where.pk:
                 key = f"{bc_type}::{where.pk}"
+        if not make and self._mapping(key, container["id"])[0] is None:
+            return None
 
         def made():
             item = create(where)
@@ -2495,19 +2520,21 @@ class Importer(Resolver):
             return
         creator = self._user(rec.get("creator"))
         twinned = not self._inherits(rec, parent_visible, "to-do")
+        needed = True
         if twinned:
             # Into the twin where it is (moved to another project in Biwak:
             # there, decided 2026-11-28)
-            where = self._find(bc_type, rec["id"])
+            needed, found = self._needs_twin(bc_type, rec, self._twin_key())
             item, group = self._internal_list(
                 rec,
                 group,
                 creator,
-                where.project if isinstance(where, Item) else None,
+                found.project if isinstance(found, Item) else None,
+                make=needed,
             )
-            if self._goes_into_twin(bc_type, rec, item, self._twin_key()):
+            if needed and self._not_in(found, item):
                 self._moved("to-do", rec, self._container, "list")
-        if item is None and not self.dry:
+        if item is None and needed and not self.dry:
             # Its list was deleted in Biwak
             return
         if item is not None:
@@ -3023,7 +3050,7 @@ class Importer(Resolver):
         parent, visible, twinned = self._place(
             rec, "folder", parent, parent_visible, nested, internal, "Vault"
         )
-        if self._parent_gone(parent, nested):
+        if self._parent_gone(parent, nested, twinned):
             return
         project = self._project_of(parent, project)
         creator = self._user(rec.get("creator"))
@@ -3081,7 +3108,7 @@ class Importer(Resolver):
         parent, visible, twinned = self._place(
             rec, "doc", parent, parent_visible, nested, internal, "Document"
         )
-        if self._parent_gone(parent, nested):
+        if self._parent_gone(parent, nested, twinned):
             return
         project = self._project_of(parent, project)
         creator = self._user(rec.get("creator"))
@@ -3152,7 +3179,7 @@ class Importer(Resolver):
         parent, visible, twinned = self._place(
             rec, "file", parent, parent_visible, nested, internal, "Upload"
         )
-        if self._parent_gone(parent, nested):
+        if self._parent_gone(parent, nested, twinned):
             return
         project = self._project_of(parent, project)
         creator = self._user(rec.get("creator"))
