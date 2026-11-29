@@ -509,10 +509,12 @@ def save_live(pk):
         return _save(doc.item, doc, name_authors=True)
 
 
-def save_typing(*, item=None, project=None, user=None, people=None):
+def save_typing(*, item=None, project=None, user=None, people=None, assigned=None):
     """Saves what was typed and isn't saved yet in the doc ``item`` and the
     docs inside it, or in the docs of ``project`` (``user``, or ``people``,
-    users or IDs: those they typed in), before an operation that may take access
+    users or IDs: those they typed in; ``assigned``, users: who'll be taken
+    off their open to-dos there, their lists locked too), before an
+    operation that may take access
     away from who typed it: a move to another project or between folders,
     a visibility switch, removing members, a project made limited, moving
     people to another organization, merging organizations, marking
@@ -535,14 +537,18 @@ def save_typing(*, item=None, project=None, user=None, people=None):
     if people is not None:
         docs = docs.filter(live_updates__user__in=people)
     pks = list(docs.distinct().order_by("pk").values_list("pk", flat=True))
-    # People's access changing in every project (``people`` alone): what
-    # follows unassigns them and takes them out of projects
-    # (``organizations.operations.access_changed()``), recording in those
-    # projects, so the lists of their open to-dos and the projects of
-    # those and of their memberships are locked here too (verification
-    # round 9, 2026-11-29: the next project's row was locked after the
-    # docs' one, and a list moving between the two deadlocked with it)
-    across = people is not None and item is None and project is None
+    # People's access changing (``people`` without ``item``, or those
+    # ``assigned`` who lose it): what follows takes them out of the
+    # projects (``project``, or every one: ``organizations.operations
+    # .access_changed()``) and off their open to-dos there, recording in
+    # those projects, so the lists of those to-dos, their projects and
+    # those of their memberships are locked here too (verification round
+    # 9, 2026-11-29: an event after the project's row waited for a to-do a
+    # drag held, and the next project's row was locked after the docs'
+    # one, deadlocking with a list moving between the two)
+    if assigned is None and item is None:
+        assigned = people
+    across = assigned is not None
     if not pks and not across:
         return
     # In the one order before saving any (``ops.lock_projects()``): the
@@ -559,21 +565,22 @@ def save_typing(*, item=None, project=None, user=None, people=None):
     )
     projects = []
     if across:
-        todos = list(
-            Item.objects.filter(
-                kind=Kind.TODO,
-                todo__assignees__in=people,
-                todo__completed_at__isnull=True,
-            ).distinct()
+        todos = Item.objects.filter(
+            kind=Kind.TODO,
+            todo__assignees__in=assigned,
+            todo__completed_at__isnull=True,
         )
+        memberships = Membership.objects.filter(user__in=assigned)
+        if project is not None:
+            todos = todos.filter(project=project)
+            memberships = memberships.filter(project=project)
+        todos = list(todos.distinct())
         ops.lock_todo_lists(todos)
         projects = [
             *Item.objects.filter(pk__in=[todo.pk for todo in todos]).values_list(
                 "project_id", flat=True
             ),
-            *Membership.objects.filter(user__in=people).values_list(
-                "project_id", flat=True
-            ),
+            *memberships.values_list("project_id", flat=True),
         ]
     projects += (
         Item.objects

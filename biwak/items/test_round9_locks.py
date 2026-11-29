@@ -150,3 +150,55 @@ class OrganizationChangeLockOrderTest(TransactionTestCase):
         )
         self.assertEqual({k: repr(e)[:200] for k, e in race.errors.items()}, {})
         self.assertFalse(fresh(todo).todo.assignees.exists())
+
+
+class RemovingAMemberLockOrderTest(TransactionTestCase):
+    """Removing a member recorded it (the project's row), then unassigned
+    them from the project's open to-dos: each event's key share waited for
+    a to-do a drag held, waiting for the project's row"""
+
+    def test_removing_bob_while_his_to_do_is_dragged(self):
+        from biwak.items.test_lock_order import Race
+        from biwak.projects import operations as project_ops
+
+        ada = person("Ada")
+        bob = person("Bob")
+        p = project(members=[ada, bob])
+        chores = ops.create_list(project=p, title="Chores", creator=ada)
+        other = ops.create_list(project=p, title="Other", creator=ada)
+        water = ops.create_todo(
+            todolist=chores, title="Water", creator=ada, assignees=[bob]
+        )
+        race = Race(
+            lambda: ops.move_todos([fresh(water)], todolist=fresh(other), actor=ada),
+            lambda: project_ops.remove_member(p, bob, actor=ada),
+            pause="biwak.items.operations.record",
+        )
+        self.assertEqual({k: repr(e)[:200] for k, e in race.errors.items()}, {})
+        self.assertFalse(fresh(water).todo.assignees.exists())
+
+    def test_making_the_project_limited_while_a_to_do_is_dragged(self):
+        """The same for staff who aren't members, unassigned when the
+        project is made limited"""
+        from biwak.items.test_lock_order import Race
+        from biwak.projects import operations as project_ops
+        from biwak.projects.models import Project
+
+        ada = person("Ada", is_admin=True)
+        bob = person("Bob")
+        p = project(members=[ada])
+        chores = ops.create_list(project=p, title="Chores", creator=ada)
+        other = ops.create_list(project=p, title="Other", creator=ada)
+        water = ops.create_todo(todolist=chores, title="Water", creator=ada)
+        # Assigned without being a member (moved there before verification
+        # round 5)
+        water.todo.assignees.add(bob)
+        race = Race(
+            lambda: ops.move_todos([fresh(water)], todolist=fresh(other), actor=ada),
+            lambda: project_ops.update_project(
+                Project.objects.get(pk=p.pk), actor=ada, is_all_access=False
+            ),
+            pause="biwak.items.operations.record",
+        )
+        self.assertEqual({k: repr(e)[:200] for k, e in race.errors.items()}, {})
+        self.assertFalse(fresh(water).todo.assignees.exists())

@@ -696,8 +696,10 @@ def update_project(
         from biwak.files.operations import save_typing
 
         # What staff who aren't members typed while they could
-        # (specs/collaboration.md)
-        save_typing(project=project)
+        # (specs/collaboration.md); the lists of the to-dos they're taken
+        # off below locked with it, before the project's row (verification
+        # round 9, 2026-11-29)
+        save_typing(project=project, assigned=_dropped_assignees(project))
     for field in fields:
         setattr(project, field, given[field])
     project.full_clean()
@@ -718,18 +720,24 @@ def update_project(
         # (decided 2026-11-29 by the user, verification round 5)
         from biwak.items import operations as item_ops
 
-        for user in (
-            User.objects
-            .filter(
-                assigned_todos__item__project=project,
-                assigned_todos__completed_at__isnull=True,
-            )
-            .exclude(memberships__project=project)
-            .distinct()
-            .order_by("pk")
-        ):
+        for user in _dropped_assignees(project):
             item_ops.unassign_dropped(user, actor=actor, project=project)
     return project
+
+
+def _dropped_assignees(project):
+    """Who's assigned to the project's open to-dos without being a member:
+    taken off them when it's made limited"""
+    return (
+        User.objects
+        .filter(
+            assigned_todos__item__project=project,
+            assigned_todos__completed_at__isnull=True,
+        )
+        .exclude(memberships__project=project)
+        .distinct()
+        .order_by("pk")
+    )
 
 
 def joinable_projects(user):

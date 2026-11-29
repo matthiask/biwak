@@ -378,7 +378,10 @@ on the hot path.
   those and of their memberships with the docs' ones, in pk order:
   what follows unassigns them there (verification round 9, 2026-11-29:
   the next project's row was locked after the doc's, and a list moving
-  between the two deadlocked with it). Trashing locks the
+  between the two deadlocked with it). Removing a member and making a
+  project limited do the same for the project: the lists of the open
+  to-dos they take people off, before the project's row (an event after
+  it waited for a to-do a drag held). Trashing locks the
   parent's row, then the item, and reads it again: in the trash
   already, nothing happens (two trashings at once recorded two
   events). Marking a to-do obsolete and "Keep open" lock its list,
