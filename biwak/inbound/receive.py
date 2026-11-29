@@ -128,11 +128,10 @@ def _handle(message, mail, now):
     value = token_in(mail.recipients)
     if value is None and forwarding.is_inbox(mail.recipients):
         return forwarding.receive(message, mail, now)
-    if value:
-        # The item's project's lock first, as every change (specs/access.md)
-        lock_projects_of(
-            *ReplyToken.objects.filter(token=value).values_list("item", flat=True)
-        )
+    # The token's row locked (two deliveries of one reply wait for each
+    # other), not the project's: its attachments are stored first, outside
+    # that lock (``_post_content()``; the row is exempt from the order
+    # check, ``locks.OUTSIDE_PROJECTS``)
     token = (
         ReplyToken.objects
         .select_for_update(of=("self",))
@@ -222,23 +221,28 @@ def _post(message, mail, token):
 
 
 @attachments.cleans_up_files
-@transaction.atomic
 def _post_content(message, token, text, files, skipped):
     """Posts it, the attachments stored first (``attachments.stored()``),
-    their rows saved under the lock of the project the item is in now (a
-    question moved meanwhile: there); a refused answer takes them back"""
+    outside the project's lock (decided 2026-11-29 by the user), their rows
+    saved under the lock of the project the item is in now (a question
+    moved meanwhile: there); a refused answer takes them back"""
+    uploaded = [
+        attachments.stored(
+            project=token.item.project,
+            file=ContentFile(attachment.content, name=attachment.name),
+            uploaded_by=token.user,
+        )
+        for attachment in files
+    ]
+    return _post_stored(message, token, text, uploaded, skipped)
+
+
+@transaction.atomic
+def _post_stored(message, token, text, uploaded, skipped):
     from biwak.checkins.operations import answer
     from biwak.items.operations import add_comment
 
     user, item = token.user, token.item
-    uploaded = [
-        attachments.stored(
-            project=item.project,
-            file=ContentFile(attachment.content, name=attachment.name),
-            uploaded_by=user,
-        )
-        for attachment in files
-    ]
     lock_projects_of(item)
     item.refresh_from_db(fields=["project"])
     for upload in uploaded:

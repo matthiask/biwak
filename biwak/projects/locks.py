@@ -96,6 +96,13 @@ def held():
     return {pk for mark in _marks(WHOLE) for pk in mark.pks}
 
 
+def taken():
+    """The project ids whose locks the operation took: all the
+    transaction holds in production, in a ``TestCase`` those of the
+    outermost atomic block outside its own"""
+    return {pk for mark in _marks(_scope() or WHOLE) for pk in mark.pks}
+
+
 def _check(wanted, *, moved):
     """``LockOrderError`` for ``wanted`` after a row lock or a write, or
     (unless ``moved``) after a higher project's lock, in the operation"""
@@ -288,14 +295,20 @@ _ROW_LOCK = re.compile(
     r"^\s*(INSERT|UPDATE|DELETE)\b|\bFOR\s+(NO\s+KEY\s+UPDATE|UPDATE|KEY\s+SHARE|SHARE)\b",
     re.IGNORECASE,
 )
-# Written before anything else, outside any project: by every request of
-# an API token (``last_used_at``), every mail received (its record,
-# biwak/inbound/), an organization created with the invitations or the
-# move it's for (a new row, nobody else sees it yet). Nobody waits for
-# them holding a project lock.
+# Written or locked before anything else, outside any project: by every
+# request of an API token (``last_used_at``), every mail received (its
+# record, and the reply token's row, locked alone, ``of`` itself: two
+# deliveries of one reply wait for each other before its attachments are
+# stored, outside the project's lock; biwak/inbound/receive.py), an
+# organization created with the invitations or the move it's for (a new
+# row, nobody else sees it yet). Nobody waits for them holding a project
+# lock.
 OUTSIDE_PROJECTS = re.compile(
     r'^\s*(UPDATE "accounts_apitoken"|INSERT INTO "inbound_inboundmessage"'
     r'|INSERT INTO "organizations_organization")'
+    r'|^\s*SELECT .* FROM "inbound_replytoken" .*'
+    r'FOR UPDATE OF "inbound_replytoken"\s*$',
+    re.DOTALL,
 )
 
 

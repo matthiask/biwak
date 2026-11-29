@@ -407,8 +407,11 @@ on the hot path.
     concern one project: its lock.
   - **Files are stored outside the lock** (decided 2026-11-29 by the
     user): uploading a file, a new version, filing a forwarded mail's
-    files and the editor's attachments store the file first and take
-    the lock to create the rows (`files.md`, "Uploading files").
+    files, the editor's attachments and a reply by mail's attachments
+    (decided 2026-11-29 by the user) store the file first and take the
+    lock to create the rows (`files.md`, "Uploading files"). A reply
+    locks only its reply token's row before storing (two deliveries of
+    one reply wait for each other), the project's lock after.
   - **Jobs** take them where they write, per transaction (asking
     check-ins without waiting, `try_lock_projects()`: a question whose
     project another run or a change holds is skipped and asked by the
@@ -441,8 +444,9 @@ on the hot path.
     project's lock after a higher one's, or the global lock after a
     project's, raises `LockOrderError` naming where the row lock was; so
     a new operation can't bring deadlocks back. Outside projects, before
-    anything else: an API token's `last_used_at`, a mail received, an
-    organization created for invitations or a move.
+    anything else: an API token's `last_used_at`, a mail received and
+    its reply token's row (locked alone), an organization created for
+    invitations or a move.
 - Comments, files attached to texts and events follow their item.
 - **Events store whether their item was visible when they happened**
   (`Event.is_client_visible`, after the visibility review): events keep
