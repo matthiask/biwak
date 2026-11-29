@@ -224,10 +224,10 @@ through every entry point (`AGENTS.md`).
     verification round 3, `checkins.md`): the form, the API's
     `show_to_clients`, the CLI's `--show-to-clients`; a reply by mail
     is refused.
-  Visible to-dos into an internal list say what they hide
-  (`hidden_note()`, `biwak/items/views.py`) and ask again, in the
-  selection's "Move…" and "Move to…" of one to-do (consistent,
-  2026-11-28).
+  Visible to-dos into an internal list ask nothing and say nothing,
+  like the switch: hiding is one click (decided 2026-11-29 by the user,
+  verification round 4; they said what they hid and asked again from
+  2026-11-28 on, the selection's "Move…" and "Move to…" of one to-do).
 
 ## One check
 

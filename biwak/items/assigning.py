@@ -16,7 +16,6 @@ from biwak.items.models import Group, Item, Kind, Status
 from biwak.items.views import (
     MoveTodoForm,
     _index,
-    hidden_note,
     item_for,
     shown_note,
 )
@@ -312,10 +311,10 @@ def todos_move(request):
                 )
             visible = target.is_client_visible
         note = move_notes(todos, chosen, visible, request.user)
-        # Hiding them says so, showing them asks like the switch
-        clients_note = hidden_note(todos, visible) or shown_note(
-            todos, target, project=chosen, visible=visible
-        )
+        # Showing them asks like the switch; hiding them asks nothing,
+        # like the switch (decided 2026-11-29 by the user, verification
+        # round 4)
+        clients_note = shown_note(todos, target, project=chosen, visible=visible)
         if not (note or clients_note) or form.asked(f"{chosen.pk}:{value}"):
             try:
                 with transaction.atomic():

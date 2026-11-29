@@ -177,11 +177,10 @@ across projects, told once about dates, moving telling nobody.
   to clients asks first (decided 2026-11-28, `access.md`, "Moving
   internal to-dos into a visible list"): the dialog's `clients_note`
   says "Makes 2 to-dos and 1 comment visible to 3 clients." and asks
-  again. Hiding them is said
-  first (decided 2026-11-23): where to-dos clients see go into an
-  internal list (any list, a new one too), the dialog's `clients_note`
-  says "Clients won't see 2 to-dos any more: the list is internal."
-  (`hidden_note()`) and asks again, as for who's added and dropped. Then `ops.move_todos_to()`. Completed
+  again. Hiding them asks nothing, like the switch (decided 2026-11-29
+  by the user, verification round 4; from 2026-11-23 on the dialog said
+  "Clients won't see 2 to-dos any more: the list is internal." and
+  asked again). Then `ops.move_todos_to()`. Completed
   to-dos move too (decided 2026-11-22). **Clients** (decided
   2026-11-22) get no project field and no "New list": the lists of the
   to-dos' project they see; a selection from several projects is

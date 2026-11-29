@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Biwak\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-28 19:58+0100\n"
+"POT-Creation-Date: 2026-11-29 01:44+0100\n"
 "PO-Revision-Date: 2026-11-22 14:00+0100\n"
 "Last-Translator: Biwak\n"
 "Language-Team: German\n"
@@ -4112,13 +4112,6 @@ msgstr[1] "%(count)d Einträge darin"
 #, python-format
 msgid "Makes it, %(items)s and %(comments)s visible to %(clients)s."
 msgstr "Macht den Eintrag, %(items)s und %(comments)s für %(clients)s sichtbar."
-
-#: biwak/items/views.py
-#, python-format
-msgid "Clients won't see %(count)d to-do any more: the list is internal."
-msgid_plural "Clients won't see %(count)d to-dos any more: the list is internal."
-msgstr[0] "Kund:innen sehen %(count)d To-do nicht mehr: Die Liste ist intern."
-msgstr[1] "Kund:innen sehen %(count)d To-dos nicht mehr: Die Liste ist intern."
 
 #: biwak/items/views.py
 #, python-format
@@ -8959,6 +8952,12 @@ msgstr "Öffentlich geteilt bis %(date)s"
 #, python-format
 msgid "Color: %(color)s"
 msgstr "Farbe: %(color)s"
+
+#, python-format
+#~ msgid "Clients won't see %(count)d to-do any more: the list is internal."
+#~ msgid_plural "Clients won't see %(count)d to-dos any more: the list is internal."
+#~ msgstr[0] "Kund:innen sehen %(count)d To-do nicht mehr: Die Liste ist intern."
+#~ msgstr[1] "Kund:innen sehen %(count)d To-dos nicht mehr: Die Liste ist intern."
 
 #, python-format
 #~ msgid "Staff in %(organization)s would make this client organization an external one: choose your own organization or an external one too."
