@@ -182,11 +182,23 @@ def refuse_moved_away(container, locked, creator):
     was moved to another project meanwhile and the creator can't see it
     there: a project staff can't open (limited, not a member), one a
     client isn't a member of (decided 2026-11-29 by the user,
-    verification round 7: refused like moves). Not while importing."""
+    verification round 7: refused like moves). For a client also when it
+    was hidden from them meanwhile: created internal, their to-do was
+    hidden from them, refused like their move into a list hidden
+    meanwhile (found 2026-11-29, verification round 8). Not while
+    importing."""
+    if locked.project_id != container.project_id or (
+        creator.is_client and locked.is_client_visible != container.is_client_visible
+    ):
+        refuse_unseen(locked, creator)
+
+
+def refuse_unseen(item, user):
+    """``Gone`` unless ``user`` sees the (locked) item; not while
+    importing"""
     if (
-        locked.project_id != container.project_id
-        and not is_importing()
-        and not Item.objects.visible_to(creator).filter(pk=locked.pk).exists()
+        not is_importing()
+        and not Item.objects.visible_to(user).filter(pk=item.pk).exists()
     ):
         raise Gone
 
@@ -1950,6 +1962,7 @@ def move_item(item, *, parent, actor):
         # Trashed meanwhile, nothing goes in (verification round 6,
         # 2026-11-29: it was active inside the trashed folder)
         parent = locked_folder(parent)
+    project_was = item.project_id
     # Locked and read again, saving only what the move changes: an instance
     # read before somebody else's change doesn't take it back (found
     # 2026-11-28, verification: a trashing, a title); its status too
@@ -1966,6 +1979,11 @@ def move_item(item, *, parent, actor):
         from_queryset=Item.objects.select_for_update(),
     )
     _save_typing(item)
+    if item.project_id != project_was:
+        # Moved meanwhile (with what it's in) to a project the mover can't
+        # open: refused, into a folder or to the top (found 2026-11-29,
+        # verification round 8)
+        refuse_unseen(item, actor)
     if parent is not None and parent.project_id != item.project_id:
         # Moved to another project meanwhile
         raise Gone
@@ -2037,11 +2055,16 @@ def set_visibility(item, *, visible, actor):
     # updates the project, last: ``lock_projects()``, verification round 8)
     _lock_docs(item)
     visibility.lock_roots(item)
+    project_was = item.project_id
     item.refresh_from_db(
         fields=["parent", "project", "visible_to_clients", "is_client_visible"],
         from_queryset=Item.objects.select_for_update(),
     )
     _save_typing(item)
+    if item.project_id != project_was:
+        # Taken over in a project the actor can't open: refused (found
+        # 2026-11-29, verification round 8)
+        refuse_unseen(item, actor)
     if item.kind in SWITCHABLE and not item.has_switch:
         raise SwitchMoved
     if item.kind == Kind.QUESTION:
@@ -2122,12 +2145,16 @@ def restore(item, *, actor):
     if parent_id := Item.objects.filter(pk=item.pk).values_list("parent", flat=True)[0]:
         list(Item.objects.select_for_update(no_key=True).filter(pk=parent_id))
     seen = item.is_client_visible
+    # Whom the request's question was decided on: its project then
+    # (``visibility.shown_by_restoring()``)
+    asked = bool(visibility.shown_by_restoring(item))
     item.refresh_from_db(
         fields=[
             "status",
             "trashed_at",
             "archived_when_trashed",
             "parent",
+            "project",
             "is_client_visible",
         ],
         from_queryset=Item.objects.select_for_update(),
@@ -2137,6 +2164,11 @@ def restore(item, *, actor):
     # Shown meanwhile (what it's in switched): the request asked nothing
     # (verification round 7, 2026-11-29)
     refuse_shown(seen, item.is_client_visible, restoring=True)
+    # Its list or folder moved meanwhile to a project with other clients:
+    # it would show them what the request didn't ask about (found
+    # 2026-11-29, verification round 8)
+    if not asked and not is_importing() and visibility.shown_by_restoring(item):
+        raise ShownMeanwhile(restoring=True)
     if (
         item.parent_id
         and Item.objects.filter(pk=item.parent_id, status=Status.TRASHED).exists()
@@ -3029,6 +3061,13 @@ def add_from_text(todolist, text, *, actor):
     root = lock_lists(todolist.pk)[todolist.pk]
     if not takes_todos(root):
         raise FromTextRefused(gettext("No to-dos can be added to this list."))
+    # Moved to a project the adder can't open, or hidden from a client,
+    # meanwhile: refused like ``create_todo()`` (found 2026-11-29,
+    # verification round 8)
+    try:
+        refuse_moved_away(todolist, root, actor)
+    except Gone as exc:
+        raise FromTextRefused(str(exc)) from exc
     visible = root.visible_to_clients and root.has_switch
     # The locked list as it is now: moved to another project meanwhile, the
     # request's was in the old one (verification round 6, 2026-11-29)

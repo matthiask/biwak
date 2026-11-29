@@ -333,7 +333,17 @@ on the hot path.
   (`todos.md`), the folder and the moved item of folders, docs and
   files (`files.md`), the item moved to another project, the trashed
   item a restore brings back (its list or folder shown meanwhile:
-  "…nothing was restored.").
+  "…nothing was restored."; also when it moved meanwhile to a project
+  with other clients, who'd see it new: the request's
+  `visibility.shown_by_restoring()` compared with the locked row's,
+  verification round 8, 2026-11-29).
+  Creating and moving into something moved meanwhile to a project the
+  person can't open is refused (`ops.refuse_moved_away()`, "This isn't
+  here anymore…"), and so is a client's to-do created (or added from
+  text) in a list hidden from them meanwhile: created internal, it was
+  hidden from them; and a doc, file or folder moved (into a folder or
+  to the top) or switched after it moved meanwhile with what it's in to
+  such a project (decided 2026-11-29, verification round 8).
   **One lock order: items first, project rows last** (decided
   2026-11-29, verification round 8, replacing round 7's projects
   first; `ops.lock_projects()`). Items as their orders say: the `Doc`
