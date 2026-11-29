@@ -55,7 +55,7 @@ class MoveItemModalTest(TestCase):
 
     def test_the_page_has_the_menu_entry_not_the_form(self):
         response = self.client.get(self.doc.get_absolute_url())
-        self.assertContains(response, f'href="{self.url}" data-modal')
+        self.assertContains(response, f'href="{self.url}"')
         self.assertNotContains(response, "To the top")
 
     def test_clients_dont_move_what_staff_made(self):

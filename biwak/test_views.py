@@ -83,7 +83,8 @@ class ViewsTest(TestCase):
         response = self.client.get(self.shared.get_absolute_url())
         self.assertContains(response, "Hide from clients")
         self.assertContains(response, "data-group-handle", count=1)
-        for present in ['<span class="wb-label">Edit</span>', "New group"]:
+        # "Edit list…" is in the list's menu (GitHub issue #7)
+        for present in ["Edit list…", "New group"]:
             self.assertContains(response, present)
         self.assertContains(response, "wb-group-menu")
         self.client.force_login(self.cleo)
@@ -93,7 +94,7 @@ class ViewsTest(TestCase):
         for absent in [
             "Hide from clients",
             "Show to clients",
-            '<span class="wb-label">Edit</span>',
+            "Edit list…",
             "data-group-handle",
             "New group",
             "wb-group-menu",

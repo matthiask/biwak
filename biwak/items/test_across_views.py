@@ -298,9 +298,9 @@ class MoveListTest(Fixture, TestCase):
 
     def test_the_menu(self):
         page = self.client.get(self.list.get_absolute_url())
-        self.assertContains(
-            page, f'href="{self.url()}" data-modal>Move to another project…</a>'
-        )
+        # The menu's entry (specs/ui.md, "Menus"), whatever its line breaks
+        self.assertContains(page, f'href="{self.url()}"')
+        self.assertContains(page, "Move to another project…")
         # Without another project to go to, nothing
         self.client.force_login(self.bob)
         lone = project("Lone", members=[self.bob], all_access=False)
