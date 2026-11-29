@@ -90,9 +90,14 @@ The form is `biwak/projects/invitations.py` with `frontend/invite.js`;
   fills in an account without a full name, when the inviter may change
   it (`activation.can_change()`, the split of "Edit the name…"); else
   the account keeps its own and the page says "Kept Cleo Example's
-  name." The API's `invitations/` answers `name_given` (`set`, `kept`
+  name." An account without a name the inviter may not name stays
+  without and the page says why: "Only admins name staff:
+  sam@example.org stays without a name." (decided 2026-11-29 by the
+  user, verification round 8: "Kept …'s name." for no name; staff
+  name clients, admins everybody, so only staff named by staff). The
+  API's `invitations/` answers `name_given` (`set`, `kept`, `refused`
   or null), `biwak invitations create --name` says "Kept …'s name."
-  (CLI 0.91.0); `members/invite/` fills it in the same way.
+  (CLI 0.91.0) or the same why (CLI 0.93.0); `members/invite/` fills it in the same way.
 - The new-project modal invites from its rows the same way, filled in
   from the address too, without a role (`organizations.md`, decided
   2026-11-22).

@@ -557,10 +557,11 @@ class InvitedOut(Schema):
     created: bool
     # The projects they weren't in yet
     added_to: list[int]
-    name_given: Literal["set", "kept"] | None = Field(
+    name_given: Literal["set", "kept", "refused"] | None = Field(
         description="A name sent for a person with an account: set when they"
         " had none (and the reader may change it, as with PUT"
-        " people/{id}/name/), kept when they keep their own; null otherwise"
+        " people/{id}/name/), kept when they keep their own, refused when they"
+        " have none and stay without (only admins name staff); null otherwise"
     )
 
 

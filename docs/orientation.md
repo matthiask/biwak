@@ -272,7 +272,9 @@ people get one mail naming the projects; people who have an account are
 added to them and keep their organization (a new one typed in their row
 isn't created; the page says so) and their name: the name in their row
 is filled in only for somebody who has none and whose name you may
-edit, else the page says "Kept … 's name." People the import created who are waiting to be
+edit, else the page says "Kept … 's name." (or, for staff without a
+name invited by somebody who isn't an admin, "Only admins name staff: …
+stays without a name.") People the import created who are waiting to be
 activated are activated and get the invitation, naming all their
 projects. If a row can't be invited (somebody who left, who needs
 activating first, staff invited by somebody who isn't an admin), nobody

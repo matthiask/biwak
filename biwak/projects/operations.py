@@ -179,7 +179,8 @@ class Invited:
     created: bool  # A new person, mailed the invitation
     added_to: list  # The projects they weren't in yet
     # A name given for a person with an account: "set" (they had none),
-    # "kept" (their own stays), else "" (verification round 7)
+    # "kept" (their own stays), "refused" (they have none, and only admins
+    # name staff), else "" (verification rounds 7 and 8)
     name_given: str = ""
 
 
@@ -187,14 +188,18 @@ def _name_given(user, full_name, *, actor):
     """A name given for a person with an account: filled in when they have
     none and the actor may change it (``activation.can_change()``, the
     split of "Edit the name…"), else kept (decided 2026-11-29 by the user,
-    verification round 7). Returns ``Invited.name_given``."""
+    verification round 7); refused, saying why, for an account without one
+    (decided 2026-11-29 by the user, verification round 8: "Kept …'s name"
+    for no name). Returns ``Invited.name_given``."""
     from biwak.accounts import operations as account_ops
     from biwak.organizations import activation
 
     if not full_name.strip():
         return ""
-    if user.full_name or not activation.can_change(actor, user):
+    if user.full_name:
         return "kept"
+    if not activation.can_change(actor, user):
+        return "refused"
     account_ops.set_name(user, full_name=full_name, short_name=user.short_name)
     return "set"
 

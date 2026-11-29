@@ -86,6 +86,22 @@ class InvitationsCLITest(test_cli.CLITest):
         self.assertIn("Added: Bob Example", output)
         self.assertIn("Kept Bob Example's name.", output)
 
+    def test_no_name_for_staff_from_staff(self):
+        """Saying why (decided 2026-11-29 by the user, verification round 8)"""
+        sam = person("Sam")
+        sam.full_name = ""
+        sam.email = "sam.private@agency.example"
+        sam.save()
+        output = self.biwak(
+            "invitations", "create", sam.email, "--name", "Sam Example",
+            "--project", self.shop.pk,
+        ).output  # fmt: skip
+        self.assertIn(
+            "Only admins name staff: sam.private@agency.example stays without a name.",
+            output,
+        )
+        self.assertNotIn("Kept", output)
+
     def test_errors_invite_nobody(self):
         result = self.biwak(
             "invitations",
