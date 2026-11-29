@@ -197,6 +197,38 @@ class FormTest(TestCase):
         with self.captureOnCommitCallbacks(execute=True):
             return self.client.post(url, data)
 
+    def test_an_address_too_long(self):
+        # Longer than the column: the row's error (verification round 7)
+        address = f"{'a' * 60}.{'b' * 60}@{'c' * 60}.{'d' * 60}.example.org"
+        self.client.force_login(self.ada)
+        response = self.post(self.url, self.data({"email": address}))
+        self.assertContains(response, "at most 254 characters")
+        self.assertFalse(User.objects.filter(email=address).exists())
+
+    def test_a_name_for_somebody_with_an_account(self):
+        # Filled in when they have none, else kept and said (decided
+        # 2026-11-29 by the user, verification round 7)
+        nina = person("Nina", client=True)
+        nina.full_name = ""
+        nina.save()
+        carl = person("Carl", client=True)
+        self.client.force_login(self.ada)
+        response = self.post(
+            self.url,
+            self.data(
+                {"email": nina.email, "full_name": "Nina Example"},
+                {"email": carl.email, "full_name": "Charles Example"},
+            ),
+        )
+        self.assertEqual(response.status_code, 302)
+        nina.refresh_from_db()
+        carl.refresh_from_db()
+        self.assertEqual(nina.full_name, "Nina Example")
+        self.assertEqual(carl.full_name, "Carl Example")
+        response = self.client.get(response.url)
+        self.assertContains(response, "Kept Carl Example&#x27;s name.")
+        self.assertNotContains(response, "Kept Nina")
+
     def test_from_the_people_page(self):
         self.client.force_login(self.ada)
         response = self.client.get(reverse("people"))
@@ -905,6 +937,79 @@ class APITest(TestCase):
         self.assertEqual(len(mail.outbox), 1)
         dora = User.objects.get(email="dora@example.net")
         self.assertEqual(project_ops.notify_choice(dora, self.shop), "tagged")
+
+    def test_too_long(self):
+        # Longer than the columns: a 400, not a 500 (found 2026-11-29,
+        # verification round 7)
+        address = f"{'a' * 60}.{'b' * 60}@{'c' * 60}.{'d' * 60}.example.org"
+        self.assertEqual(len(address), 255)
+        for row, error in [
+            ({"email": "dora@example.net", "name": "x" * 201}, "at most 200"),
+            ({"email": address}, "at most 254"),
+        ]:
+            with self.subTest(error):
+                response = self.call(
+                    self.ada,
+                    "post",
+                    "invitations/",
+                    {"people": [row], "projects": [self.shop.pk]},
+                )
+                self.assertEqual(response.status_code, 400, response.content)
+                self.assertIn(error, response.json()["errors"][0]["detail"])
+                response = self.call(
+                    self.ada, "post", f"projects/{self.shop.pk}/members/invite/", row
+                )
+                self.assertEqual(response.status_code, 400, response.content)
+                self.assertIn(error, response.json()["detail"])
+        self.assertFalse(User.objects.filter(email__startswith="dora").exists())
+
+    def test_a_name_for_somebody_with_an_account(self):
+        # Decided 2026-11-29 by the user (verification round 7): an account
+        # without a name gets it, one with a name keeps it, the answer says
+        nina = person("Nina", client=True)
+        nina.full_name = ""
+        nina.save()
+        bob = person("Bob")
+        response = self.call(
+            self.ada,
+            "post",
+            "invitations/",
+            {
+                "people": [
+                    {"email": nina.email, "name": "Nina Example"},
+                    {"email": bob.email, "name": "Robert Example"},
+                    {"email": self.cleo.email},
+                    {"email": "dora@example.net", "name": "Dora Example"},
+                ],
+                "projects": [self.shop.pk],
+            },
+        )
+        self.assertEqual(response.status_code, 201, response.content)
+        self.assertEqual(
+            [d["name_given"] for d in response.json()], ["set", "kept", None, None]
+        )
+        nina.refresh_from_db()
+        bob.refresh_from_db()
+        self.assertEqual(nina.full_name, "Nina Example")
+        self.assertEqual(bob.full_name, "Bob Example")
+
+    def test_a_name_only_by_who_may_change_it(self):
+        # Staff name clients, admins everybody (``activation.can_change()``)
+        sam = person("Sam")
+        sam.full_name = ""
+        sam.save()
+        response = self.call(
+            self.ada,
+            "post",
+            "invitations/",
+            {
+                "people": [{"email": sam.email, "name": "Sam"}],
+                "projects": [self.shop.pk],
+            },
+        )
+        self.assertEqual(response.json()[0]["name_given"], "kept")
+        sam.refresh_from_db()
+        self.assertEqual(sam.full_name, "")
 
     def test_errors_per_row(self):
         response = self.call(

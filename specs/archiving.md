@@ -63,6 +63,13 @@ round 2: the CLI hadn't).
   aren't asked and aren't due there (`checkins.md`). (The palette still offers
   "New list", "New folder" and the like in archived projects: not
   decided.)
+- **A project archived meanwhile** takes nothing moved or copied into
+  it: moving to another project, the selection's "Move…" and "Copy…"
+  lock the projects' rows first (`ops.lock_projects()`, no key, as
+  archiving and posting lock them) and read them again (verification
+  round 7, 2026-11-29: they went through on the request's instance),
+  refusing with "Nothing moves into or out of an archived project." or
+  "Nothing can be added to an archived project.".
 - **A list trashed meanwhile** stays in the trash: archiving and
   unarchiving read its status under its lock and refuse ("This isn’t
   here anymore: …", a 400 in the API; verification round 6,

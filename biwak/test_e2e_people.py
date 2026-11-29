@@ -66,6 +66,29 @@ class AvatarTest(E2ETestCase):
             "() => document.querySelector('.wb-mentions img.wb-avatar').naturalWidth === 256"
         )
 
+    def test_the_mention_of_somebody_without_a_name(self):
+        """The label stored is safe for every reader, never the address
+        the one typing sees (verification round 7)"""
+        nina = person("Nina", client=True)
+        nina.full_name = ""
+        nina.email = "nina.private@example.org"
+        nina.save()
+        self.project.memberships.create(user=nina)
+        self.make_list(todos=["Plan"], visible=True)
+        page = self.page
+        self.goto(page, Item.objects.get(title="Plan"))
+        textarea = page.locator("form:has([name=form][value=comment]) textarea")
+        self.editor(textarea).click()
+        self.editor(textarea).press_sequentially("Hi @nina.priv")
+        listbox = page.locator(".wb-mentions:not([hidden])")
+        expect(listbox.locator("li", has_text="nina.private")).to_have_count(1)
+        self.editor(textarea).press("Enter")
+        self.assertEqual(
+            textarea.input_value(),
+            f"Hi [@Someone at Example Client Ltd](person:{nina.pk}) ",
+        )
+        self.assertEqual(self.errors, [])
+
     def test_an_image_which_does_not_load_falls_back_to_the_drawn_mark(self):
         """The script lists the image URL of everybody; where the view
         answers 404 (someone the viewer may not know, here a file gone) the

@@ -59,6 +59,19 @@ class ProjectsCLITest(test_cli.CLITest):
             "[]",
         )
 
+    def test_discover_with_what_it_doesnt_take(self):
+        """A usage error instead of ignoring one (found 2026-11-29,
+        verification round 7): templates aren't to discover, and the list
+        is by name"""
+        for args, message in [
+            (["--templates"], "--discover and --templates"),
+            (["--order", "activity"], "--discover lists by name"),
+        ]:
+            with self.subTest(args):
+                result = self.biwak("projects", "--discover", *args)
+                self.assertEqual(result.exit_code, 2)
+                self.assertIn(message, result.output)
+
     def test_archive_and_unarchive(self):
         """The API had ``archived`` (decided 2026-11-28 by the user,
         verification round 2)"""

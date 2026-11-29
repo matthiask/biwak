@@ -171,6 +171,11 @@ def _push(user, pks, kind, now, key):
         # too; stays marked pushed
         return 0
     deliverable = mails._deliverable(claimed, user)
+    if undelivered := {n.pk for n in claimed} - {n.pk for n in deliverable}:
+        # Not pushed, so it doesn't count as pushed (``notify._seen_pushes()``)
+        Notification.objects.filter(pk__in=undelivered, pushed_at=now).update(
+            push_skipped=True
+        )
     payload = None
     if deliverable:
         with (

@@ -1132,7 +1132,9 @@ def todo_update(request, todo_id: int, data: TodoPatch):
         if field in given:
             changes[field] = getattr(data, field)
     _count(changes.get("recurrence_count"), todo=item.todo)
-    with invalid_dates():
+    # A client assignee of a list made internal meanwhile is refused
+    # (``assign()``; verification round 7, 2026-11-29: a 500)
+    with invalid_dates(), refused():
         ops.update_todo(item, actor=request.user, **changes)
     return todo_out(item_for(request, todo_id, Kind.TODO), request.user)
 
@@ -1502,7 +1504,11 @@ def subscriber_add(request, item_id: int, data: SubscribersIn):
     )
     if len(users) != len(set(data.people)):
         bad_request(_("Some of them can't be subscribed to this."))
-    share(item, users, actor=request.user, notify=data.notify, note=data.note)
+    try:
+        share(item, users, actor=request.user, notify=data.notify, note=data.note)
+    except ValueError as exc:
+        # Made internal meanwhile (verification round 7, 2026-11-29)
+        bad_request(str(exc))
     return subscribers_out(item, request.user)
 
 
@@ -1536,7 +1542,10 @@ def visibility_switch(request, item_id: int, data: SwitchIn):
                 _("Send “show_to_clients”: true to show it anyway."),
             )
         )
-    ops.set_visibility(item, visible=data.visible_to_clients, actor=request.user)
+    try:
+        ops.set_visibility(item, visible=data.visible_to_clients, actor=request.user)
+    except ops.SwitchMoved as exc:
+        bad_request(str(exc))
     return item_out(item_for(request, item_id))
 
 

@@ -323,8 +323,19 @@ def _content(mail, *, project, actor):
 
 
 def _check(mail, actor):
+    """Only the forwarder; and the mail still there, read again under a
+    lock: filed twice at once (a double click, two CLI runs), the second
+    waits for the first and is refused (found 2026-11-29, verification
+    round 7: it made a second item). ``ValueError`` (the pages and the
+    API answer with it), or False for deleting what's gone."""
     if mail.user_id != actor.pk or not can_forward(actor):
         raise PermissionDenied("Only the forwarder files a forwarded mail.")
+    return ForwardedMail.objects.select_for_update().filter(pk=mail.pk).exists()
+
+
+def _check_filing(mail, actor):
+    if not _check(mail, actor):
+        raise ValueError(_("This mail has been filed or deleted already."))
 
 
 @attachments.cleans_up_files
@@ -333,7 +344,7 @@ def file_as_message(mail, *, project, title, actor, category=None):
     """An internal message by the forwarder with the text and files;
     posting it tells people as posting a message does. The forwarded mail
     is gone afterwards."""
-    _check(mail, actor)
+    _check_filing(mail, actor)
     item = ops.create_message(
         project=project,
         title=defused_title(title),
@@ -353,7 +364,7 @@ def file_as_todo(mail, *, todolist, title, actor, group=None):
     and the files attached, visible to clients when the list is (the
     line about the original with its recipients included); the forwarded
     mail is gone afterwards"""
-    _check(mail, actor)
+    _check_filing(mail, actor)
     item = ops.create_todo(
         todolist=todolist,
         title=defused_title(title),
@@ -367,8 +378,9 @@ def file_as_todo(mail, *, todolist, title, actor, group=None):
 
 @transaction.atomic
 def delete(mail, *, actor):
-    _check(mail, actor)
-    mail.delete()
+    """Gone already: nothing more to do"""
+    if _check(mail, actor):
+        mail.delete()
 
 
 @transaction.atomic

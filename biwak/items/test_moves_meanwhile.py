@@ -104,7 +104,9 @@ class MoveToProjectRaceTest(TransactionTestCase):
 
 class MoveTodosToRaceTest(TransactionTestCase):
     def test_into_a_list_moved_to_another_project_meanwhile(self):
-        """The target's project was taken before its lock"""
+        """The target's project was taken before its lock; refused since
+        verification round 7 (2026-11-29): who's added and dropped was
+        decided on the old project"""
         ada = person("Ada")
         first = project("First", members=[ada])
         second = project("Second", members=[ada])
@@ -117,9 +119,10 @@ class MoveTodosToRaceTest(TransactionTestCase):
             lambda: ops.move_to_project(fresh(there), project=third, actor=ada),
             lambda: ops.move_todos_to([fresh(todo)], todolist=stale, actor=ada),
         )
-        self.assertEqual({k: repr(v) for k, v in race.errors.items()}, {})
+        self.assertNotIn("first", race.errors)
+        self.assertIsInstance(race.errors["second"], ops.MovedMeanwhile)
         todo.refresh_from_db()
-        self.assertEqual((todo.parent_id, todo.project_id), (there.pk, third.pk))
+        self.assertEqual((todo.parent_id, todo.project_id), (here.pk, first.pk))
 
 
 class StaleTodosTest(TestCase):

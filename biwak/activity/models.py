@@ -342,6 +342,11 @@ class Notification(models.Model):
     # The first try to push it, which the push's 12 hours of trying count
     # from (decided 2026-11-29 by the user, verification round 4)
     push_tried_at = models.DateTimeField(_("push tried at"), null=True, blank=True)
+    # Claimed but nothing delivered (the item trashed or hidden before the
+    # push went): ``pushed_at`` doesn't count as pushed, a merged edit
+    # telling it again pushes it (decided 2026-11-29 by the user,
+    # verification round 7)
+    push_skipped = models.BooleanField(_("push skipped"), default=False)
 
     class Meta:
         ordering = ["created_at", "pk"]

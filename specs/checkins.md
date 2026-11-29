@@ -344,7 +344,7 @@ Traps the tests cover (`schedule.py`):
   (`due()`'s newer ones are Biwak's only) and shows who hasn't answered
   under its own date on the page, not under the first row's; the API's
   `missing` is on it; `biwak checkins show` shows the occurrences down
-  to it, `--limit` or more (CLI 0.90.1) (2026-11-29, verification
+  to it, `--limit` or more (CLI 0.91.1) (2026-11-29, verification
   round 7).
 - API: questions, occurrences with answers (cursor-paginated), answering,
   the mail mode, `GET /api/v1/me/checkins/due/`. CLI: `biwak checkins

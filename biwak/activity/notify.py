@@ -394,6 +394,7 @@ def _tell(people, event):
             held_at=None,
             pushed_at=None,
             push_tried_at=None,
+            push_skipped=False,
         )
     mentioned_since = {
         user
@@ -435,10 +436,12 @@ def _tell(people, event):
             # A mention new since: its own 12 hours of trying, as when
             # marked unread
             Notification.objects.filter(pk=pk).update(
-                pushed_at=None, push_tried_at=None
+                pushed_at=None, push_tried_at=None, push_skipped=False
             )
         else:
-            Notification.objects.filter(pk=pk).update(pushed_at=seen_at)
+            Notification.objects.filter(pk=pk).update(
+                pushed_at=seen_at, push_skipped=False
+            )
     new = [
         user
         for user in people
@@ -473,11 +476,15 @@ def _seen_pushes(event, notifications):
     or being marked sent without a mail, made the edit push the old
     mention again, also one from before subscribing, and pushed a revived
     one twice). Mentions of the item's own texts, the only ones an edit
-    merges."""
+    merges. A push claimed but never delivered (``push_skipped``) wasn't
+    one: pushed now (decided 2026-11-29 by the user, verification round
+    7)."""
     from biwak.accounts.models import PushSubscription
 
-    rows = list(notifications.values_list("pk", "user", "pushed_at", "read_at"))
-    users = {user for _pk, user, _pushed, _read in rows}
+    rows = list(
+        notifications.values_list("pk", "user", "pushed_at", "read_at", "push_skipped")
+    )
+    users = {row[1] for row in rows}
     mentioned = dict(
         Mention.objects.filter(
             item=event.item, comment=None, user__in=users
@@ -492,8 +499,9 @@ def _seen_pushes(event, notifications):
     )
     now = timezone.now()
     result = {}
-    for pk, user, pushed_at, read_at in rows:
-        seen_at = max((at for at in [pushed_at, read_at] if at), default=None)
+    for pk, user, pushed_at, read_at, push_skipped in rows:
+        pushed = None if push_skipped else pushed_at
+        seen_at = max((at for at in [pushed, read_at] if at), default=None)
         mention_at = mentioned.get(user)
         if mention_at is not None and (
             user not in devices or devices[user] > mention_at
@@ -504,6 +512,8 @@ def _seen_pushes(event, notifications):
             result[pk] = None
         elif seen_at:
             result[pk] = seen_at
+        elif push_skipped and mention_at is not None:
+            result[pk] = None
     return result
 
 

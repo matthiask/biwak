@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Biwak\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-29 12:38+0100\n"
+"POT-Creation-Date: 2026-11-29 13:00+0100\n"
 "PO-Revision-Date: 2026-11-22 14:00+0100\n"
 "Last-Translator: Biwak\n"
 "Language-Team: German\n"
@@ -617,13 +617,13 @@ msgstr "Person"
 msgid "people"
 msgstr "Personen"
 
-#: biwak/accounts/models.py
+#: biwak/accounts/models.py biwak/activity/mentions.py
 #, python-format
 msgid "Someone at %(organization)s"
 msgstr "Jemand von %(organization)s"
 
-#: biwak/accounts/models.py biwak/activity/feed.py biwak/api_conventions.py
-#: biwak/files/docs.py biwak/items/editing.py
+#: biwak/accounts/models.py biwak/activity/feed.py biwak/activity/mentions.py
+#: biwak/api_conventions.py biwak/files/docs.py biwak/items/editing.py
 msgid "Someone"
 msgstr "Jemand"
 
@@ -1792,6 +1792,10 @@ msgstr "gepusht am"
 msgid "push tried at"
 msgstr "Push zuerst versucht am"
 
+#: biwak/activity/models.py
+msgid "push skipped"
+msgstr "Push übersprungen"
+
 #: biwak/activity/models.py biwak/outbox/models.py
 msgid "notification"
 msgstr "Benachrichtigung"
@@ -1829,6 +1833,11 @@ msgstr "Wie üblich (%(level)s)"
 #: biwak/activity/operations.py
 msgid "You're assigned, so you hear about it. Unassign yourself first."
 msgstr "Du bist zugewiesen, darum erfährst du davon. Entferne zuerst deine Zuweisung."
+
+#: biwak/activity/operations.py
+#, python-format
+msgid "%(person)s can't be subscribed to this."
+msgstr "%(person)s kann dies nicht abonnieren."
 
 #: biwak/activity/operations.py
 msgid "Working days are 0 (Monday) to 6 (Sunday)."
@@ -3054,6 +3063,10 @@ msgstr "An: %(people)s"
 msgid "Cc: %(people)s"
 msgstr "Cc: %(people)s"
 
+#: biwak/forwarding/operations.py
+msgid "This mail has been filed or deleted already."
+msgstr "Diese Mail wurde schon abgelegt oder gelöscht."
+
 #: biwak/forwarding/views.py biwak/items/assigning.py biwak/items/views.py
 msgid "List and group"
 msgstr "Liste und Gruppe"
@@ -3410,7 +3423,7 @@ msgstr "Erledigte To-dos können nicht offen gelassen werden."
 msgid "Completed to-dos can't be moved."
 msgstr "Erledigte To-dos können nicht verschoben werden."
 
-#: biwak/items/api.py biwak/items/views.py
+#: biwak/items/api.py biwak/items/operations.py biwak/items/views.py
 msgid "To-dos can't move to another project."
 msgstr "To-dos können nicht in ein anderes Projekt verschoben werden."
 
@@ -3962,6 +3975,14 @@ msgstr "Dokumentversionen"
 msgid "comments"
 msgstr "Kommentare"
 
+#: biwak/items/operations.py
+msgid "This group was deleted meanwhile."
+msgstr "Diese Gruppe wurde inzwischen gelöscht."
+
+#: biwak/items/operations.py
+msgid "The group belongs to another list."
+msgstr "Die Gruppe gehört zu einer anderen Liste."
+
 #: biwak/items/operations.py biwak/templates/base.html
 msgid "This isn’t here anymore: it was trashed, or you can’t see it anymore."
 msgstr "Das ist nicht mehr hier: Es wurde in den Papierkorb gelegt, oder du kannst es nicht mehr sehen."
@@ -3980,6 +4001,11 @@ msgstr "Die Wiederholungen können nicht vor der Fälligkeit enden."
 
 #: biwak/items/operations.py
 #, python-format
+msgid "%(person)s can't be assigned to this to-do."
+msgstr "%(person)s kann diesem To-do nicht zugewiesen werden."
+
+#: biwak/items/operations.py
+#, python-format
 msgid "%(person)s can't be assigned to %(count)s of the to-dos."
 msgid_plural "%(person)s can't be assigned to %(count)s of the to-dos."
 msgstr[0] "%(person)s kann %(count)s der To-dos nicht zugewiesen werden."
@@ -3990,8 +4016,28 @@ msgid "A to-do was moved or changed meanwhile: nothing was moved."
 msgstr "Ein To-do wurde inzwischen verschoben oder geändert: Es wurde nichts verschoben."
 
 #: biwak/items/operations.py
+msgid "It was shown to clients or hidden from them meanwhile: nothing was restored."
+msgstr "Es wurde inzwischen für Kund:innen sichtbar gemacht oder vor ihnen verborgen: Es wurde nichts wiederhergestellt."
+
+#: biwak/items/operations.py
+msgid "It was shown to clients or hidden from them meanwhile: nothing was moved."
+msgstr "Es wurde inzwischen für Kund:innen sichtbar gemacht oder vor ihnen verborgen: Es wurde nichts verschoben."
+
+#: biwak/items/operations.py
+msgid "The list was moved to another project meanwhile: nothing was moved."
+msgstr "Die Liste wurde inzwischen in ein anderes Projekt verschoben: Es wurde nichts verschoben."
+
+#: biwak/items/operations.py
+msgid "A to-do can't be moved twice at once."
+msgstr "Ein To-do kann nicht zweimal auf einmal verschoben werden."
+
+#: biwak/items/operations.py
 msgid "A folder can't be moved into itself."
 msgstr "Ein Ordner kann nicht in sich selbst verschoben werden."
+
+#: biwak/items/operations.py
+msgid "It was moved into a folder meanwhile: the folder decides who sees it."
+msgstr "Es wurde inzwischen in einen Ordner verschoben: Der Ordner entscheidet, wer es sieht."
 
 #: biwak/items/operations.py
 msgid "The item isn't in the trash."
@@ -5414,6 +5460,11 @@ msgid "%(name)s has an account already and stays without an organization."
 msgstr "%(name)s hat schon ein Konto und bleibt ohne Organisation."
 
 #: biwak/projects/invitations.py
+#, python-format
+msgid "Kept %(name)s's name."
+msgstr "Name von %(name)s behalten."
+
+#: biwak/projects/invitations.py
 msgid "New people get a mail naming the projects and log in with a code sent to their address; people who have an account are added. Adding someone subscribes them to nothing that exists already."
 msgstr "Neue Personen erhalten eine Mail mit den Projekten und melden sich mit einem Code an, der an ihre Adresse geschickt wird; Personen mit einem Konto werden hinzugefügt. Wer hinzugefügt wird, abonniert nichts, was schon existiert."
 
@@ -5653,6 +5704,11 @@ msgstr "Projekt hinzufügen"
 #, python-format
 msgid "You joined %(name)s."
 msgstr "Du bist %(name)s beigetreten."
+
+#: biwak/projects/views.py
+#, python-format
+msgid "You're already a member of %(name)s."
+msgstr "Du bist schon Mitglied von %(name)s."
 
 #: biwak/projects/views.py
 msgid "Only when tagged"

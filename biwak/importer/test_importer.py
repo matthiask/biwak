@@ -595,8 +595,10 @@ class QueriesTest(ImportCase):
         # can't have: assignees, a completion, archiving to undo, its
         # switch, its state stored apart; 1,393 on 2026-11-29 after
         # locking lists without their project joined and folders before
-        # creating in them, verification round 6)
-        self.assertLessEqual(len(queries.captured_queries), 1393)
+        # creating in them, verification round 6; 1,417 after assigning
+        # took its list's lock and moves read the projects again under
+        # theirs, verification round 7)
+        self.assertLessEqual(len(queries.captured_queries), 1417)
 
     def test_an_interrupted_run_leaves_the_activity_as_far_as_it_got(self):
         def fail(path):
@@ -2448,7 +2450,12 @@ class GroupMovedOutOfInternalTest(ImportCase):
                 "updated_at": self.LATER,
             }
         )
+        # The dry run names it too, writing nothing (found 2026-11-29 in
+        # verification round 7: it named none)
+        dry = self.run_import(dry_run=True)
+        self.assertEqual(self.item("Haggle").parent, self.item("Budget"))
         report = self.run_import()
+        self.assertEqual(dry.internal, report.internal)
         haggle.refresh_from_db()
         twin = self.item("Kitchen plan (internal)")
         self.assertEqual(
@@ -2626,6 +2633,32 @@ class MovesTest(ImportCase):
         self.assertFalse(upload.is_client_visible)
         self.assertMoved(upload)
 
+    def test_folders_nested_the_other_way_in_biwak(self):
+        """Biwak moved "Mixed" into "Public", Basecamp "Public" into "Mixed":
+        Basecamp wins, Biwak's move undone first, now (decided 2026-11-29 by
+        the user, verification round 7: "A folder can't be moved into
+        itself." aborted every later run)"""
+        public, mixed = self.item("Public"), self.item("Mixed")
+        ops.move_item(mixed, parent=public, actor=self.ada)
+        self.move("/vaults/400/vaults.json", "/vaults/430/vaults.json")
+        before = timezone.now()
+        report = self.run_import()
+        public.refresh_from_db()
+        mixed.refresh_from_db()
+        self.assertEqual((mixed.parent, public.parent), (None, mixed))
+        self.assertEqual(report.unnested, ['Camp kitchen: "Mixed" out of "Public"'])
+        self.assertIn(
+            "Folders nested the other way in Basecamp, moved out again:\n"
+            '  Camp kitchen: "Mixed" out of "Public"',
+            report.as_text(),
+        )
+        undone = Event.objects.filter(item=mixed, action=Action.MOVED).latest("pk")
+        self.assertEqual((undone.actor, undone.data["imported"]), (None, "basecamp"))
+        self.assertGreaterEqual(undone.created_at, before)
+        self.assertMoved(public)
+        self.assertEqual(visibility.check(), [])
+        self.assertEqual(self.run_import().unnested, [])
+
     def test_not_for_unchanged_ones_nor_in_a_dry_run(self):
         food = self.item("Buy giraffe food")
         self.move("/todolists/301/todos.json", "/todolists/302/todos.json")
@@ -2771,6 +2804,19 @@ class MovedOrLockedInBiwakTest(ImportCase):
         self.camp = Project.objects.get(name="Camp kitchen")
         self.other = project_ops.create_project(name="Zoo", actor=self.ada)
 
+    def dry_then_run(self, item):
+        """The dry run names what goes into an "(internal)" twin as the run
+        does, writing nothing (found 2026-11-29 in verification round 7:
+        it named nothing moved there where it is)"""
+        parent = item.parent_id
+        dry = self.run_import(dry_run=True)
+        item.refresh_from_db()
+        self.assertEqual(item.parent_id, parent)
+        report = self.run_import()
+        self.assertNotEqual(report.internal, [])
+        self.assertEqual(dry.internal, report.internal)
+        return report
+
     def test_a_todo_moved_to_another_project_and_changed_in_basecamp(self):
         food = self.item("Buy giraffe food")
         target = ops.create_list(project=self.other, title="Zoo list", creator=self.ada)
@@ -2853,7 +2899,7 @@ class MovedOrLockedInBiwakTest(ImportCase):
                 "parent": {"id": 420, "type": "Vault", "title": "Private"},
             }
         )
-        report = self.run_import()
+        report = self.dry_then_run(doc)
         doc.refresh_from_db()
         self.assertEqual(
             (doc.parent.title, doc.project, doc.is_client_visible),
@@ -2880,7 +2926,7 @@ class MovedOrLockedInBiwakTest(ImportCase):
                 "parent": {"id": 400, "type": "Vault", "title": "Docs & Files"},
             }
         )
-        report = self.run_import()
+        report = self.dry_then_run(self.item("Public doc"))
         doc = self.item("Public doc")
         self.assertEqual(
             (doc.parent.title, doc.project, doc.is_client_visible),
@@ -2908,7 +2954,7 @@ class MovedOrLockedInBiwakTest(ImportCase):
                 "updated_at": self.LATER,
             }
         )
-        self.run_import()
+        self.dry_then_run(food)
         food.refresh_from_db()
         self.assertEqual(
             (food.parent.title, food.project, food.is_client_visible),
@@ -5272,6 +5318,79 @@ class StartDatesTest(ImportCase):
                 self.assertIsNone(todo.starts_on)
 
 
+class LongTitleTest(ImportCase):
+    """Titles longer than Biwak's columns (an item's 500, a group's 200
+    characters) are cut with "…"; a to-do's full title goes at the top of
+    its notes; the report lists each (decided 2026-11-29 by the user,
+    verification round 7: they aborted the run)"""
+
+    LONG = "Feed " * 119 + "the giraffes"
+
+    def test_a_todo(self):
+        food = self.client_.data["/todolists/301/todos.json"][0]
+        food["title"] = self.LONG
+        line = f"Camp kitchen: to-do 3011, {len(self.LONG)} characters (at most 500): 'Feed Feed Feed Feed Feed Feed Feed Feed Feed Feed Feed Feed…'"
+        self.assertEqual(self.run_import(dry_run=True).cut, [line])
+        report = self.run_import()
+        self.assertEqual(report.cut, [line])
+        self.assertIn(f"Titles too long for Biwak, cut:\n  {line}", report.as_text())
+        item = Item.objects.get(kind=Kind.TODO, title__startswith="Feed")
+        self.assertEqual(item.title, "Feed " * 99 + "Feed\N{HORIZONTAL ELLIPSIS}")
+        notes = item.todo.notes
+        self.assertTrue(notes.startswith(f"{self.LONG}\n\nAsk [@Bob]"), notes)
+        # Changed in Basecamp: the full title once, at the top
+        food |= {
+            "updated_at": "2026-03-01T08:00:00.000Z",
+            "description": "<div>More hay.</div>",
+        }
+        self.assertEqual(self.run_import().cut, [line])
+        item.todo.refresh_from_db()
+        self.assertEqual(item.todo.notes, f"{self.LONG}\n\nMore hay.")
+        # Unchanged: not reported again
+        self.assertEqual(self.run_import().cut, [])
+
+    def test_a_list_and_its_twin(self):
+        (plan,) = [
+            rec
+            for rec in self.client_.data["/todosets/300/todolists.json"]
+            if rec["id"] == 301
+        ]
+        plan["title"] = self.LONG
+        self.run_import()
+        twin = self.item("Raise the rate for Cleo").parent
+        self.assertLessEqual(len(twin.title), 500)
+        self.assertTrue(twin.title.endswith("\N{HORIZONTAL ELLIPSIS} (internal)"))
+        (listed,) = Item.objects.filter(
+            kind=Kind.LIST, title__startswith="Feed", is_client_visible=True
+        )
+        self.assertTrue(listed.todolist.description.startswith(f"{self.LONG}\n\n"))
+
+    def test_the_full_title_reads_as_plain_text(self):
+        title = "1. *Feed* the " + "giraffes " * 60
+        text = importer_module.with_full_title(title, "Notes")
+        self.assertEqual(
+            str(render_markdown(text)).split("</p>")[0],
+            "<p>" + " ".join(title.split()),
+        )
+        self.assertEqual(importer_module.with_full_title("Short", "Notes"), "Notes")
+
+    def test_a_group(self):
+        long = "Week " * 50
+        self.client_.data["/todolists/301/groups.json"][0]["title"] = long
+        report = self.run_import()
+        group = Group.objects.get(todos__item__title="Peel potatoes")
+        self.assertEqual(group.title, "Week " * 39 + "Week\N{HORIZONTAL ELLIPSIS}")
+        self.assertEqual(
+            report.cut,
+            [
+                (
+                    f"Camp kitchen: group 3014, {len(long)} characters (at most 200):"
+                    " 'Week Week Week Week Week Week Week Week Week Week Week Week…'"
+                )
+            ],
+        )
+
+
 class TooLargeTest(ImportCase):
     """Files over the upload limit aren't imported but listed, with where
     they would have gone and their link in Basecamp, so they can be put
@@ -5500,10 +5619,9 @@ class ScheduleMovedOnTest(ImportCase):
             [(None, ""), (None, "FREQ=WEEKLY;BYDAY=MO")],
         )
 
-    def test_completed_in_both(self):
-        """Completed in Biwak, which made its next to-do, and in Basecamp,
-        which made its own: Basecamp's is mapped to Biwak's, one series
-        (decided 2026-11-29 by the user, verification round 6: two)"""
+    def completed_in_both(self, when="2026-12-20T08:00:00.000Z", **changes):
+        """Completed in Biwak, which made its next to-do, and in Basecamp
+        (at ``when``), which made its own, 3099 (``changes``); Biwak's"""
         todos = self.client_.data["/todolists/301/todos.json"]
         todos[0]["repetition_schedule"] = repetition("every_week", [1])
         todos[0]["due_on"] = "2026-12-21"
@@ -5512,7 +5630,6 @@ class ScheduleMovedOnTest(ImportCase):
         ops.complete(item, actor=self.ada)
         (biwaks,) = Todo.objects.filter(previous=item)
         first = todos.pop(0)
-        when = "2026-12-20T08:00:00.000Z"
         todos.insert(
             0,
             first
@@ -5522,7 +5639,8 @@ class ScheduleMovedOnTest(ImportCase):
                 "updated_at": when,
                 "due_on": "2026-12-28",
                 "comments_count": 0,
-            },
+            }
+            | changes,
         )
         first = first | {
             "updated_at": when,
@@ -5531,6 +5649,13 @@ class ScheduleMovedOnTest(ImportCase):
         }
         del first["repetition_schedule"]
         self.client_.data["/todolists/301/todos.json?completed=true"].append(first)
+        return biwaks
+
+    def test_completed_in_both(self):
+        """Completed in Biwak, which made its next to-do, and in Basecamp,
+        which made its own: Basecamp's is mapped to Biwak's, one series
+        (decided 2026-11-29 by the user, verification round 6: two)"""
+        biwaks = self.completed_in_both()
         # The report names the match, the dry run too, counted as an update
         # (decided 2026-11-29 by the user: easier to check)
         for dry_run, heading in [
@@ -5557,6 +5682,77 @@ class ScheduleMovedOnTest(ImportCase):
                 basecamp_type="Todo", basecamp_id=3099
             ).object_id,
             biwaks.pk,
+        )
+
+    def test_completed_in_both_matched_once_in_a_dry_run(self):
+        """Two of Basecamp's for one of Biwak's: the dry run matches it
+        once, as the run does (verification round 7's risk: it matched
+        both)"""
+        self.completed_in_both()
+        todos = self.client_.data["/todolists/301/todos.json"]
+        todos.insert(1, todos[0] | {"id": 3098})
+        dry = self.run_import(dry_run=True)
+        real = self.run_import()
+        self.assertEqual(real.matched, ['list "Kitchen plan": Buy giraffe food'])
+        self.assertEqual(dry.matched, real.matched)
+        self.assertEqual(dry.counts["to-dos"], real.counts["to-dos"])
+
+    def test_completed_in_both_biwaks_subscribers_stay(self):
+        """The matched to-do is Biwak's: Basecamp's subscribers are only
+        added, who unsubscribed in Biwak isn't subscribed again (found
+        2026-11-29 in verification round 7: taken for new, its
+        subscriptions were replaced)"""
+        from biwak.activity import operations as activity_ops
+
+        biwaks = self.completed_in_both()
+        self.client_.data["/recordings/3099/subscription.json"] = {
+            "subscribed": True,
+            "count": 1,
+            "subscribers": [support.ADA],
+        }
+        dan = person("Dan")
+        project_ops.add_member(self.project, dan, actor=self.ada)
+        activity_ops.subscribe(dan, biwaks.item, added_by=dan)
+        activity_ops.unsubscribe(self.ada, biwaks.item)
+        self.assertEqual(
+            self.run_import().matched, ['list "Kitchen plan": Buy giraffe food']
+        )
+        subscribed = self.names(User.objects.filter(subscriptions__item=biwaks.item))
+        self.assertIn("Dan Example", subscribed)
+        self.assertNotIn("Ada Example", subscribed)
+
+    def test_completed_in_both_changed_now(self):
+        """Its values were set at its creation in Biwak, after Basecamp's
+        time: Basecamp's change happens now, noted as the import's, and it
+        keeps its creation time (found 2026-11-29 in verification round 7:
+        dated before it existed, its ``created_at`` moved back)"""
+        biwaks = self.completed_in_both(
+            "2026-11-20T08:00:00.000Z", due_on="2026-12-14", assignees=[support.ADA]
+        )
+        created_at = biwaks.item.created_at
+        before = timezone.now()
+        self.run_import()
+        item = Item.objects.get(pk=biwaks.pk)
+        self.assertEqual(
+            (item.todo.due_on, item.created_at), (dt.date(2026, 12, 14), created_at)
+        )
+        changes = Event.objects.filter(item=item, data__imported="basecamp")
+        self.assertEqual(
+            set(changes.values_list("action", flat=True)),
+            {Action.EDITED, Action.ASSIGNED, Action.UNASSIGNED},
+        )
+        for event in changes:
+            self.assertIsNone(event.actor)
+            self.assertGreaterEqual(event.created_at, before)
+        # Changed again in Basecamp: still its own creation time
+        self.client_.data["/todolists/301/todos.json"][0] |= {
+            "updated_at": "2026-12-01T08:00:00.000Z",
+            "title": "Buy more giraffe food",
+        }
+        self.run_import()
+        item.refresh_from_db()
+        self.assertEqual(
+            (item.title, item.created_at), ("Buy more giraffe food", created_at)
         )
 
 

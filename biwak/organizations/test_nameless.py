@@ -99,12 +99,43 @@ class NamelessTest(TestCase):
         self.assertNotIn("olga.private", response.content.decode())
         self.assertIn("Someone at Other Client Ltd", response.content.decode())
 
+    def test_clients_find_by_what_they_read(self):
+        # Decided 2026-11-29 by the user (verification round 7): "Someone at
+        # <organization>", and their own organization's addresses
+        def found(viewer, query):
+            self.client.force_login(viewer)
+            response = self.client.get(f"/items/{self.todo.pk}/mentionable/?q={query}")
+            return {p["id"] for p in response.json()}
+
+        for query in ["Someone", "someone at", "Other Client", "Someone at Other"]:
+            with self.subTest(query=query):
+                self.assertIn(self.olga.pk, found(self.cleo, query))
+        self.assertNotIn(self.olga.pk, found(self.cleo, "Someone at Example"))
+        self.assertNotIn(self.olga.pk, found(self.cleo, "olga.private"))
+        self.assertIn(self.olga.pk, found(self.otto, "olga.private"))
+        # Named people aren't "Someone"
+        self.assertNotIn(self.otto.pk, found(self.cleo, "Someone"))
+        self.assertNotIn(self.ada.pk, found(self.otto, "ada@"))
+
     def test_a_comment(self):
         item_ops.add_comment(self.todo, author=self.olga, content="Two poles")
         self.client.force_login(self.cleo)
         response = self.client.get(f"/todos/{self.todo.pk}/")
         self.assertContains(response, "Two poles")
         self.assertNotContains(response, "olga.private")
+
+    def test_the_organization_named_once(self):
+        # ``display_name`` adds the organization, which "Someone at …"
+        # already has (verification round 7)
+        item_ops.add_comment(self.todo, author=self.olga, content="Two poles")
+        with reading_as(self.cleo):
+            self.assertEqual(self.olga.display_name, "Someone at Other Client Ltd")
+        with reading_as(self.ada):
+            self.assertEqual(self.olga.display_name, f"{ADDRESS}, Other Client Ltd")
+        self.client.force_login(self.cleo)
+        response = self.client.get(f"/todos/{self.todo.pk}/")
+        self.assertContains(response, "Two poles")
+        self.assertNotContains(response, "Other Client Ltd, Other Client Ltd")
 
     @override_settings(DEFAULT_FROM_EMAIL="biwak@example.org")
     def test_a_mails_sender(self):
@@ -154,3 +185,159 @@ class MentionListAddressesTest(TestCase):
         }
         self.assertEqual(people[self.carl.pk], "carl@example.org")
         self.assertEqual(people[self.ada.pk], "")
+
+
+@override_settings(DEFAULT_FROM_EMAIL="biwak@example.org")
+class MailsFromNamelessStaffTest(TestCase):
+    """The invitation and the sign-in reset mail are rendered for their
+    recipient, like the other mails (verification round 7): a client
+    reads "Someone at …" for a nameless sender, never the address"""
+
+    def setUp(self):
+        self.sam = person("Sam", is_admin=True)
+        self.sam.full_name = ""
+        self.sam.email = "sam.private@agency.example"
+        self.sam.save()
+        self.cleo = person("Cleo", client=True)
+        self.project = project(members=[self.sam, self.cleo])
+
+    def assertWithoutAddress(self, message):
+        for text in [message.subject, message.from_email, message.body]:
+            self.assertNotIn("sam.private", text)
+        self.assertIn("Someone at", message.subject)
+
+    def test_the_invitation(self):
+        self.client.force_login(self.sam)
+        with self.captureOnCommitCallbacks(execute=True):
+            response = self.client.post(
+                f"/api/v1/projects/{self.project.pk}/members/invite/",
+                {"email": "nina@example.org", "name": "Nina Example"},
+                content_type="application/json",
+            )
+        self.assertEqual(response.status_code, 201, response.content)
+        (message,) = [m for m in mail.outbox if m.to == ["nina@example.org"]]
+        self.assertWithoutAddress(message)
+
+    def test_an_invitation_to_staff_names_the_address(self):
+        from biwak.projects import operations as project_ops
+
+        with self.captureOnCommitCallbacks(execute=True):
+            project_ops.send_invitation([self.project], person("Ada"), actor=self.sam)
+        (message,) = mail.outbox
+        self.assertIn("sam.private@agency.example", message.subject)
+
+    def test_the_sign_in_reset(self):
+        from biwak.accounts.models import APIToken
+
+        APIToken.create_for(user=self.cleo, title="T", access="read")
+        self.client.force_login(self.sam)
+        with self.captureOnCommitCallbacks(execute=True):
+            self.client.post(f"/people/{self.cleo.pk}/reset-sign-in/")
+        (message,) = [m for m in mail.outbox if m.to == [self.cleo.email]]
+        self.assertWithoutAddress(message)
+
+
+class MentionLabelsTest(TestCase):
+    """A mention's label is safe for every reader (verification round 7):
+    stored as the neutral name for people without one, never their
+    address or its local part (the typist's view), and such labels
+    already stored read as the neutral name where the label is shown"""
+
+    def setUp(self):
+        from biwak.accounts.models import APIToken
+
+        self.ada = person("Ada")
+        self.cleo = person("Cleo", client=True)
+        self.other = Organization.objects.create(name="Other Client Ltd", kind="client")
+        self.olga = person("Olga", client=True, organization=self.other)
+        self.olga.full_name = ""
+        self.olga.email = ADDRESS
+        self.olga.save()
+        # Own staff, not in the project
+        self.sam = person("Sam")
+        self.sam.full_name = ""
+        self.sam.email = "sam.private@agency.example"
+        self.sam.save()
+        self.project = project(members=[self.ada, self.cleo, self.olga])
+        self.todolist = item_ops.create_list(
+            project=self.project, title="Packing", creator=self.ada, visible=True
+        )
+        self.todo = item_ops.create_todo(
+            todolist=self.todolist, title="Order the tent", creator=self.ada
+        )
+        _token, self.secret = APIToken.create_for(
+            user=self.ada, title="T", access="write"
+        )
+
+    def comments_for_cleo(self):
+        self.client.force_login(self.cleo)
+        return self.client.get(f"/api/v1/items/{self.todo.pk}/comments/").json()
+
+    def test_the_list_labels(self):
+        self.client.force_login(self.ada)
+        (olga,) = [
+            p
+            for p in self.client.get(f"/items/{self.todo.pk}/mentionable/?q=").json()
+            if p["id"] == self.olga.pk
+        ]
+        self.assertEqual(olga["short_name"], "olga.private")
+        self.assertEqual(olga["label"], "Someone at Other Client Ltd")
+        (ada,) = [
+            p
+            for p in self.client.get(f"/items/{self.todo.pk}/mentionable/?q=").json()
+            if p["id"] == self.ada.pk
+        ]
+        self.assertEqual(ada["label"], "Ada")
+
+    def test_the_api_by_address(self):
+        response = self.client.post(
+            f"/api/v1/items/{self.todo.pk}/comments/",
+            {"content": f"Ask @{ADDRESS}"},
+            content_type="application/json",
+            headers={"authorization": f"Bearer {self.secret}"},
+        )
+        self.assertEqual(response.status_code, 201, response.content)
+        self.assertEqual(
+            response.json()["content"],
+            f"Ask [@Someone at Other Client Ltd](person:{self.olga.pk})",
+        )
+        self.assertNotIn("olga.private", str(self.comments_for_cleo()))
+
+    def test_the_api_with_the_syntax(self):
+        # Written with the API's ``short_name`` for staff, the local part
+        response = self.client.post(
+            f"/api/v1/items/{self.todo.pk}/comments/",
+            {"content": f"Ask [@olga.private](person:{self.olga.pk})"},
+            content_type="application/json",
+            headers={"authorization": f"Bearer {self.secret}"},
+        )
+        self.assertEqual(response.status_code, 201, response.content)
+        self.assertNotIn("olga.private", str(self.comments_for_cleo()))
+
+    def test_a_stored_label_of_somebody_unknown(self):
+        # Stored before: Sam can't see the item, so pages show the label
+        item_ops.add_comment(
+            self.todo,
+            author=self.ada,
+            content=f"Ask [@sam.private](person:{self.sam.pk})",
+        )
+        self.client.force_login(self.cleo)
+        response = self.client.get(f"/todos/{self.todo.pk}/")
+        self.assertContains(response, "Ask @Someone at Our organization")
+        self.assertNotContains(response, "sam.private")
+        (comment,) = self.comments_for_cleo()["results"]
+        self.assertNotIn("sam.private", comment["content_html"])
+
+    def test_a_title(self):
+        from biwak.activity import mentions
+
+        with reading_as(self.cleo):
+            self.assertEqual(
+                mentions.plain(f"Ask [@sam.private](person:{self.sam.pk})", self.todo),
+                "Ask @Someone at Our organization",
+            )
+            # A label typed by hand stays
+            self.assertEqual(
+                mentions.plain(f"Ask [@Sam](person:{self.sam.pk})", self.todo),
+                "Ask @Sam",
+            )

@@ -259,12 +259,22 @@ the counts of the top level's folders, docs and files.
   trashed, or you can’t see it anymore." (the form's error, a 400 in the
   API, a 404 for "New doc" as before; the import is exempt). The
   folder's project is taken from there too, and a move into a folder
-  moved to another project meanwhile is refused the same way. The check
+  moved to another project meanwhile is refused the same way, as is
+  creating in one moved to a project the creator can't open (decided
+  2026-11-29 by the user, verification round 7; where they can, it's
+  created there). The check
   that a folder doesn't go into itself or below runs under the same
   locks: two folders moved into each other at once, the second is
   refused with "A folder can't be moved into itself." (decided
   2026-11-29, after verification round 6: the tree refused it, with its
-  own message).
+  own message). The moved item is read again under the same locks with
+  its status: trashed meanwhile (with its folder), it's refused like a
+  trashed folder (verification round 7, 2026-11-29: moved out into an
+  active folder, it stayed trashed and didn't come back with its
+  folder). A move that would show clients something the request didn't
+  ask about (the folder shown, or the item hidden, meanwhile) is
+  refused: "It was shown to clients or hidden from them meanwhile:
+  nothing was moved." (`access.md`, "Decided under the locks").
 - **Selecting several** (decided 2026-11-21: no checkboxes, it looks
   nicer, at the price of being less discoverable): Ctrl-click (Cmd on a
   Mac) adds or removes a tile, Shift-click a range, a plain click opens.
@@ -519,7 +529,11 @@ versions.
   `FileVersion.preview_tries`), then none for good. At night, reading
   the file failing (the storage, the network) uses up a try like a
   timeout; a file pdfium or Pillow refuses has none for good at once, on
-  a request or at night, and isn't tried at night. On a request, a
+  a request or at night, and isn't tried at night. Only pdfium's own
+  refusal is a broken file (the child exits with `pdf_page.REFUSED`): a
+  child killed (for memory, by a signal), crashing or not starting is
+  tried again at night like a timeout (`ChildFailed`; found 2026-11-29,
+  verification round 7: counted as broken). On a request, a
   storage error stays an error (500), not remembered: the next request
   tries again. Only current versions are tried; a new version starts
   over, as any new file. The preview views aren't in a transaction

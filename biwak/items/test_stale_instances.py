@@ -19,12 +19,15 @@ class StaleMoveTest(TestCase):
         self.b = ops.create_folder(project=self.project, title="B", creator=self.ada)
 
     def test_moving_keeps_a_trashing(self):
+        """Refused since verification round 7 (2026-11-29): moved out of
+        a folder trashed with it, it didn't come back with the folder"""
         stale = Item.objects.get(pk=self.a.pk)
         ops.trash(Item.objects.get(pk=self.a.pk), actor=self.ada)
-        ops.move_item(stale, parent=self.b, actor=self.ada)
+        with self.assertRaises(ops.Gone):
+            ops.move_item(stale, parent=self.b, actor=self.ada)
         self.a.refresh_from_db()
         self.assertEqual(self.a.status, Status.TRASHED)
-        self.assertEqual(self.a.parent_id, self.b.pk)
+        self.assertIsNone(self.a.parent_id)
 
     def test_moving_keeps_a_title(self):
         stale = Item.objects.get(pk=self.a.pk)

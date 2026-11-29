@@ -38,8 +38,9 @@ class ClosedMeanwhileTest(FilingTestCase):
         real = operations._check
 
         def checking(mail, actor):
-            real(mail, actor)
+            there = real(mail, actor)
             close()
+            return there
 
         with patch.object(operations, "_check", checking):
             yield
@@ -114,3 +115,70 @@ class MessageInArchivedProjectTest(ClosedMeanwhileTest):
         self.assertEqual(response.status_code, 400, response.content)
         self.assertEqual(response.json()["detail"], self.REFUSED)
         self.assertNoMessage(forwarded)
+
+
+class FiledMeanwhileTest(FilingTestCase):
+    """Filed twice at once (a double click, two CLI runs): the second read
+    the mail before the first deleted it and made a second item (found
+    2026-11-29, verification round 7); now refused, nothing filed twice"""
+
+    REFUSED = "This mail has been filed or deleted already."
+
+    @contextmanager
+    def filed_meanwhile(self, name):
+        real = getattr(operations, name)
+
+        def filing(mail, **kwargs):
+            # The first filing, from another request, with its own instance
+            real(ForwardedMail.objects.get(pk=mail.pk), **kwargs)
+            return real(mail, **kwargs)
+
+        with patch.object(operations, name, filing):
+            yield
+
+    def test_the_operations(self):
+        for name, target in [
+            ("file_as_message", {"project": self.project}),
+            ("file_as_todo", {"todolist": self.internal}),
+        ]:
+            with self.subTest(name):
+                forwarded = self.forwarded()
+                stale = ForwardedMail.objects.get(pk=forwarded.pk)
+                getattr(operations, name)(
+                    forwarded, title="Quote", actor=self.ada, **target
+                )
+                with self.assertRaisesMessage(ValueError, self.REFUSED):
+                    getattr(operations, name)(
+                        stale, title="Quote", actor=self.ada, **target
+                    )
+        self.assertEqual(Item.objects.filter(kind__in=["message", "todo"]).count(), 2)
+        # Deleting what's gone deletes nothing more
+        forwarded = self.forwarded()
+        stale = ForwardedMail.objects.get(pk=forwarded.pk)
+        operations.delete(forwarded, actor=self.ada)
+        operations.delete(stale, actor=self.ada)
+
+    def test_the_page(self):
+        self.client.force_login(self.ada)
+        forwarded = self.forwarded()
+        with self.filed_meanwhile("file_as_message"):
+            response = self.client.post(
+                reverse("forwarded_file_message", args=[forwarded.pk]),
+                {"title": "Quote", "project": self.project.pk},
+            )
+        self.assertContains(response, self.REFUSED)
+        self.assertEqual(Item.objects.filter(kind="message").count(), 1)
+
+    def test_the_api(self):
+        self.client.force_login(self.ada)
+        forwarded = self.forwarded()
+        with self.filed_meanwhile("file_as_todo"):
+            response = self.client.post(
+                f"/api/v1/forwarded/{forwarded.pk}/file/",
+                json.dumps({"kind": "todo", "list_id": self.internal.pk}),
+                content_type="application/json",
+            )
+        self.assertEqual(response.status_code, 400, response.content)
+        self.assertEqual(response.json()["detail"], self.REFUSED)
+        # (The API's refusal rolls its request back, the first filing with
+        # it here: in one request only in this test)

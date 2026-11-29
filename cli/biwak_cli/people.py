@@ -212,7 +212,7 @@ def invitations(ctx, as_json):
     default="",
     help="The new person's full name, with one address (optional: without"
     ' one, those who may not see the address read "Someone at" the'
-    " organization).",
+    " organization); somebody with an account gets it if they have none.",
 )
 @click.option("--staff", is_flag=True, help="Staff instead of clients (admins).")
 @notify_option
@@ -252,6 +252,8 @@ def invitations_create(
     for invited in data:
         word = "Invited" if invited["created"] else "Added"
         click.echo(f"{word}: {invited['person']['name']} ({invited['person']['id']})")
+        if invited.get("name_given") == "kept":
+            click.echo(f"Kept {invited['person']['name']}'s name.")
     return None
 
 

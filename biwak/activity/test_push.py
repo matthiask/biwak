@@ -347,6 +347,35 @@ class WhatPushesTest(PushBase):
         self.edit_notes(f"Three poles, {mentions.syntax(self.bob)}?", 4)
         self.assertEqual(push.send_due(self.start + dt.timedelta(minutes=20)), 0)
 
+    def trash_and_restore(self, *, mailed):
+        """Mentioned in an edit session kept going, the to-do trashed
+        before the push went (after ``WAIT_AT_MOST``): claimed, nothing
+        delivered; restored, the session's next edit tells Bob again"""
+        for minute in [1, 9, 17, 25]:
+            self.edit_notes(f"{minute} poles, {mentions.syntax(self.bob)}?", minute)
+        with time_machine.travel(self.start + dt.timedelta(minutes=26), tick=False):
+            self.act(lambda: ops.trash(self.todo, actor=self.ada))
+        self.assertEqual(push.send_due(self.start + dt.timedelta(minutes=32)), 0)
+        self.assertEqual(self.pushed(), [])
+        if mailed:
+            self.send(self.start + dt.timedelta(minutes=32))
+        with time_machine.travel(self.start + dt.timedelta(minutes=33), tick=False):
+            self.act(lambda: ops.restore(self.todo, actor=self.ada))
+        self.edit_notes(f"Three poles, {mentions.syntax(self.bob)}?", 34)
+
+    def test_a_push_never_delivered_doesnt_count(self):
+        """Decided 2026-11-29 by the user (verification round 7): claimed
+        but never delivered isn't pushed: revived after a restore, it is"""
+        self.trash_and_restore(mailed=True)
+        self.assertEqual(push.send_due(self.start + dt.timedelta(minutes=60)), 1)
+
+    def test_a_push_never_delivered_restored_before_the_mail(self):
+        self.trash_and_restore(mailed=False)
+        self.assertEqual(push.send_due(self.start + dt.timedelta(minutes=60)), 1)
+        # Once
+        self.edit_notes(f"Four poles, {mentions.syntax(self.bob)}?", 61)
+        self.assertEqual(push.send_due(self.start + dt.timedelta(minutes=90)), 0)
+
     def test_a_mention_after_marking_unread_gets_its_own_hours(self):
         """Its 12 hours of trying start again, as for one marked sent
         without a mail and told again (found 2026-11-29, verification)"""
