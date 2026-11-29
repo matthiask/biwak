@@ -82,7 +82,11 @@ were written on what was imported before).
   made, so it stayed visible to clients), the same: into the twin of the
   list (or the top-level folder) it is in, in that project
   (`Importer._internal_where_it_is()`); a top-level doc, file or folder
-  there gets Basecamp's switch instead. One in a list or folder that
+  there gets Basecamp's switch instead. **Moved to the top level as
+  internal** in Basecamp while its folder was moved to another project
+  in Biwak, the same (found 2026-11-29 in verification round 6: the move
+  wasn't made and it has no switch inside the folder, so it stayed
+  visible to clients). One in a list or folder that
   wasn't imported from Basecamp has no twin: it stays, and the report
   names it as a problem. **A project's fields** (name, description,
   `is_all_access`; a template's name and description) are set only where

@@ -2898,9 +2898,16 @@ class Importer(Resolver):
         """A folder, doc or file moved in Basecamp to another folder (decided
         2026-11-28), with the new place's visibility; ``project``: where the
         new place is. One in another project in Biwak (moved there, or its
-        folder) stays there, as to-dos do (``_move_todo()``)."""
+        folder) stays there, as to-dos do (``_move_todo()``): moved into an
+        internal folder, or to the top level as internal (found 2026-11-29
+        in verification round 6: it stayed visible to clients), into the
+        twin where it is (``_internal_where_it_is()``)."""
         if item.project_id != project.pk:
-            if parent is not None and not parent.is_client_visible:
+            if (
+                not parent.is_client_visible
+                if parent is not None
+                else not rec.get("visible_to_clients")
+            ):
                 self._internal_where_it_is(item, rec)
             return
         if (bc_type, rec["id"]) not in self._created and item.parent_id != (

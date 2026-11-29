@@ -2804,6 +2804,33 @@ class MovedOrLockedInBiwakTest(ImportCase):
         )
         self.assertEqual(visibility.check(), [])
 
+    def test_a_doc_of_a_folder_moved_away_moved_to_the_top_internal(self):
+        """To the top level, internal: the same, in its folder's
+        "(internal)" twin where it is (found 2026-11-29 in verification
+        round 6: it stayed visible to clients)"""
+        public = self.item("Public")
+        ops.move_to_project(public, project=self.other, actor=self.ada)
+        data = self.client_.data
+        data["/vaults/400/documents.json"].append(
+            data["/vaults/410/documents.json"].pop(0)
+            | {
+                "updated_at": self.LATER,
+                "visible_to_clients": False,
+                "parent": {"id": 400, "type": "Vault", "title": "Docs & Files"},
+            }
+        )
+        report = self.run_import()
+        doc = self.item("Public doc")
+        self.assertEqual(
+            (doc.parent.title, doc.project, doc.is_client_visible),
+            ("Public (internal)", self.other, False),
+        )
+        self.assertIn(
+            "doc 4101 ('Public doc') into folder \"Public (internal)\"",
+            report.as_text(),
+        )
+        self.assertEqual(visibility.check(), [])
+
     def test_a_todo_of_a_list_moved_away_moved_into_an_internal_one(self):
         """The same for to-dos (found 2026-11-29 in the risks checked
         again)"""
