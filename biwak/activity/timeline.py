@@ -120,6 +120,15 @@ def _in_order(events, others, actions):
     )
 
 
+def who(event):
+    """Who made the change, for runs and merging: the actor, and whether
+    it's the import's own change (``data["imported"]``), so Biwak's jobs
+    and the import, both without an actor, are different "people", as in
+    ``merge()`` and ``operations._mergeable()`` (decided 2026-11-29 by the
+    user, verification)"""
+    return (event.actor_id, bool((event.data or {}).get("imported")))
+
+
 def cancelled(events, *, together=_always, others=()):
     """The IDs of the completing and reopening events (of ``events``, in
     any order) a later one undoes: each person's consecutive completing
@@ -138,14 +147,10 @@ def cancelled(events, *, together=_always, others=()):
         last = item_runs[-1][-1] if item_runs and item_runs[-1] else None
         if other:
             # Another person's event left out ends the run before it
-            if last is not None and last.actor_id != event.actor_id:
+            if last is not None and who(last) != who(event):
                 item_runs.append([])
             continue
-        if (
-            last is not None
-            and last.actor_id == event.actor_id
-            and together(last, event)
-        ):
+        if last is not None and who(last) == who(event) and together(last, event):
             item_runs[-1].append(event)
         else:
             item_runs.append([event])
@@ -235,12 +240,12 @@ def moved_back(events, *, together=_always, others=(), anybody=False):
         item_runs = runs.setdefault(event.item_id, [])
         last = item_runs[-1][-1][0] if item_runs and item_runs[-1] else None
         if other:
-            if last is not None and last.actor_id != event.actor_id and not anybody:
+            if last is not None and who(last) != who(event) and not anybody:
                 item_runs.append([])
             continue
         if (
             last is not None
-            and (anybody or last.actor_id == event.actor_id)
+            and (anybody or who(last) == who(event))
             and together(last, event)
         ):
             item_runs[-1].append((event, *move))

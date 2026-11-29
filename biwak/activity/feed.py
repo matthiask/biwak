@@ -598,12 +598,13 @@ def with_assignments(events):
 def merge(events):
     """Entries from events newest first: comments on the same item become
     conversations (``conversations()``); consecutive events of the same
-    person with the same action in the same list or project (reactions: on
+    person (``timeline.who()``: Biwak and the import are two) with the
+    same action in the same list or project (reactions: on
     the same item), each within an hour of the one before and on the same
     day, become one entry. A person's completing and reopening an item
     back and forth (each within an hour of the one before, on the same
     day) shows as the net change (``timeline.cancelled()``)."""
-    from biwak.activity.timeline import cancelled, moved_back
+    from biwak.activity.timeline import cancelled, moved_back, who
 
     others = _others(events)
     hidden = cancelled(events, together=_together, others=others) | moved_back(
@@ -619,7 +620,7 @@ def merge(events):
         if entries and not entries[-1].is_conversation:
             last = entries[-1].events[-1]
             if (
-                last.actor_id == event.actor_id
+                who(last) == who(event)
                 and last.action == event.action
                 and same_place(last, event)
                 and local_day(last) == local_day(event)

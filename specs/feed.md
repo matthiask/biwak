@@ -25,6 +25,10 @@ From the events (`biwak/activity/`, `notifications.md`);
   entries (decided 2026-11-22): after 50 events or later, looking ahead up to another 50 for
   a place where no entry, conversation or pair cancelling out is split
   (`feed._edge()`); only a merge reaching further is still split.
+  Biwak's jobs and the import, both without a person, are different
+  "people" here and in what cancels out (`timeline.who()`, as in the
+  history; decided 2026-11-29 by the user, verification: the import
+  reopening what the stale job marked obsolete showed neither).
 - **Created and assigned in one line** (decided 2026-11-27): a to-do
   its creator assigns when creating it (the first assignment by the
   same person within a minute) is one event in the feed, "Ada created
