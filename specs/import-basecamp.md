@@ -347,8 +347,10 @@ verification round 8: the dry run crashed).
   (`Importer._recompute()`, `recompute_activity()`'s query), also when
   the import stops halfway (as far as it got), the same times as before;
   only for the projects the import wrote in, the one imported into and
-  those its recordings were moved to in Biwak (their mappings), under
-  their locks (decided 2026-11-29 by the user, verification round 10:
+  those its recordings were moved to in Biwak (their mappings), each
+  with `recompute_activity(project)` in a transaction of its own under
+  its lock, skipped when somebody holds it (decided 2026-11-29 by the
+  user, verification round 10:
   every project's, under the global lock, after every project: queued
   behind the import's locks, it stopped every change).
   What a new item can't have isn't asked (2026-11-29, verification
@@ -368,7 +370,12 @@ verification round 8: the dry run crashed).
   in (`into`: the list, folder, item commented on, question, a twin's
   project), which staff may have moved to another project, with a lower
   id (it locked only the imported project, then the other one out of
-  order: a deadlock waiting to happen, refused in tests). A twin deleted
+  order: a deadlock waiting to happen, refused in tests). An item moved
+  in Biwak during the run is locked where it is now; moved again to a
+  lower project somebody holds (`locks.Busy`, `ops.MovedAway`), its locks
+  are taken again from a savepoint, up to `LOCK_TRIES` times, so the run
+  goes on (decided 2026-11-29 by the user, verification round 10;
+  `_lock_again()`). A twin deleted
   in Biwak is looked up before the transaction (its mapping is written:
   it wrote before the locks). **Files are downloaded and stored before
   the transaction**, as uploads and mail replies store theirs

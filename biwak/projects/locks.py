@@ -356,6 +356,9 @@ def lock_projects_of(*items):
     instances = set(read)
     if missing := pks - instances:
         read |= _read_projects(missing)
+        if not instances and set(read.values()) <= taken():
+            # Read under the locks already: where they are
+            return read
     lock_projects(*read.values())
     while True:
         found = _read_projects(pks)

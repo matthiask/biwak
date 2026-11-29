@@ -15,7 +15,7 @@ import datetime as dt
 import re
 import time
 from collections import Counter, defaultdict
-from contextlib import contextmanager, suppress
+from contextlib import ExitStack, contextmanager, suppress
 from functools import partial
 from zoneinfo import ZoneInfo
 
@@ -23,7 +23,7 @@ from bs4 import BeautifulSoup
 from django.conf import settings
 from django.contrib.contenttypes.models import ContentType
 from django.core.files.base import ContentFile
-from django.db import DatabaseError, connection, transaction
+from django.db import DatabaseError, transaction
 from django.db.models import Max, Q
 from django.utils import timezone, translation
 
@@ -75,6 +75,9 @@ PERSON, PROJECT, ATTACHMENT = "Person", "Project", "Attachment"
 # The internal twins of visible containers' lists and folders, and of
 # their groups: "<type>::Internal", "<type>::Internal::<project pk>" for
 # one in another project (``Importer._twin()``)
+# How often a recording's locks are taken again when what it writes in
+# moved meanwhile to a project somebody holds (``_lock_again()``)
+LOCK_TRIES = 5
 INTERNAL = "::Internal"
 COMPANY = "Company"
 GROUP, COLUMN = "Todolist::Group", "Kanban::Column"
@@ -915,15 +918,40 @@ class Importer(Resolver):
         if self._writing:
             yield
             return
-        with transaction.atomic():
+        with self._locking(*found):
             self._writing = True
             try:
-                self._lock(*found)
                 yield
             finally:
                 self._writing = False
 
-    def _lock(self, found=None, *twins):
+    def _locking(self, *found):
+        """The transaction of ``_locked()`` with ``_lock()``'s locks taken:
+        rolled back and begun again when what it locks was moved meanwhile
+        to a lower project somebody holds (``locks.Busy``), then with where
+        it is now read first, so an item moved in Biwak during the import
+        doesn't stop the run (decided 2026-11-29 by the user, verification
+        round 10); after ``LOCK_TRIES`` the run stops as before. No
+        savepoint for what goes through at once (``QueriesTest``)."""
+        for attempt in range(LOCK_TRIES):
+            stack = ExitStack()
+            stack.enter_context(transaction.atomic())
+            try:
+                self._lock(*found, again=attempt > 0)
+            except (locks.Busy, ops.MovedAway) as exc:
+                # Rolled back: its locks go
+                stack.__exit__(type(exc), exc, exc.__traceback__)
+                if attempt == LOCK_TRIES - 1:
+                    raise
+                time.sleep(0.1 * (attempt + 1))
+                continue
+            except BaseException as exc:
+                stack.__exit__(type(exc), exc, exc.__traceback__)
+                raise
+            return stack
+        raise AssertionError("unreachable")
+
+    def _lock(self, found=None, *twins, again=False):
         """The locks of the project imported into and of the one ``found``
         (what the recording was imported as) is in now, first in the
         transaction, in id order (specs/access.md, "One lock per
@@ -936,6 +964,15 @@ class Importer(Resolver):
         elif isinstance(found, Item):
             item = found
             pks.add(found.project_id)
+            if again:
+                # Where it is now (moved in Biwak meanwhile), in the same
+                # order
+                pks.add(
+                    Item.objects
+                    .filter(pk=found.pk)
+                    .values_list("project", flat=True)
+                    .first()
+                )
         elif found is not None:
             pks.add(getattr(found, "project_id", None))
             item = (
@@ -1803,14 +1840,10 @@ class Importer(Resolver):
         )
         if self._target is not None:
             pks.add(self._target.pk)
-        if not pks:
-            return
-        with transaction.atomic(), connection.cursor() as cursor:
-            locks.lock_projects(*pks)
-            cursor.execute(
-                project_ops.RECOMPUTE_ACTIVITY_SQL.rstrip() + " AND p.id = ANY(%s)",
-                [sorted(pks)],
-            )
+        for pk in sorted(pks):
+            # Each in a transaction of its own under its lock (skipped when
+            # somebody holds it: ``record()`` keeps it current meanwhile)
+            project_ops.recompute_activity(pk)
 
     def _merged(self, project):
         """Where the run imports to: the project, or the one it was merged

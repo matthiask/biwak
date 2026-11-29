@@ -615,8 +615,10 @@ class QueriesTest(ImportCase):
         # after what follows an operation (the original times, a
         # completion, subscribers, the trash) went into a transaction
         # under its project's lock, verification round 10: a savepoint,
-        # a lock and a read of where the item is now each)
-        self.assertLessEqual(len(queries.captured_queries), 1653)
+        # a lock and a read of where the item is now each; 1,655 with the
+        # activity times recomputed per project, each in a transaction of
+        # its own under its lock, ``recompute_activity(project)``)
+        self.assertLessEqual(len(queries.captured_queries), 1655)
 
     def test_an_interrupted_run_leaves_the_activity_as_far_as_it_got(self):
         def fail(path):
@@ -6467,7 +6469,7 @@ class ProjectLockTest(ImportCase):
         found = {"locked": [], "autocommit": [], "order": []}
 
         def locked(what):
-            if locks._scope() is not None and (held := locks.taken() - {locks.GLOBAL}):
+            if locks._scope() is not None and (held := locks.taken()):
                 found["locked"].append((what, sorted(held)))
 
         download, store, take = self.client_.download, attachments.store, locks._take
@@ -6480,12 +6482,14 @@ class ProjectLockTest(ImportCase):
             locked(name)
             return store(fieldfile, name, file)
 
-        def watched_take(pks, *, moved=False):
-            held = locks.taken() - {locks.GLOBAL}
-            wanted = set(pks) - {locks.GLOBAL} - held
-            if wanted and held and min(wanted) < max(held):
+        def watched_take(pks, **kwargs):
+            # Waiting and in order (trying without waiting can't deadlock)
+            held = locks.taken()
+            wanted = set(pks) - held
+            waits = kwargs.get("wait", True) and kwargs.get("ordered", True)
+            if waits and wanted and held and min(wanted) < max(held):
                 found["order"].append((sorted(held), sorted(wanted)))
-            return take(pks, moved=moved)
+            return take(pks, **kwargs)
 
         def writes(execute, sql, params, many, context):
             if (
@@ -6562,15 +6566,19 @@ class ProjectLockTest(ImportCase):
         )
 
     def test_only_its_projects_activity(self):
-        """Not every project's under the global lock (``lock_everything()``
-        queued behind a project's lock stopped everybody)"""
+        """Not every project's (under the global lock, which queued behind a
+        project's lock stopped everybody): ``recompute_activity(project)``
+        for those it wrote in"""
         zoo = project_ops.create_project(name="Zoo", actor=self.ada)
         stale = at("2020-01-01T00:00:00+00:00")
         Project.objects.filter(pk=zoo.pk).update(last_activity_at=stale)
+        real = project_ops.recompute_activity
         with mock.patch.object(
-            locks, "lock_everything", side_effect=AssertionError("everything")
-        ):
+            project_ops, "recompute_activity", side_effect=real
+        ) as recompute:
             self.run_import()
+        self.assertTrue(recompute.call_args_list)
+        self.assertNotIn(mock.call(), recompute.call_args_list)
         zoo.refresh_from_db()
         self.assertEqual(zoo.last_activity_at, stale)
         latest = Event.objects.filter(project=self.camp()).aggregate(Max("created_at"))[
@@ -6659,6 +6667,28 @@ class LowerProjectTest(ImportCase):
         self.run_watched()
         self.assertEqual(self.item("Wash the pots").project, self.zoo)
         self.assertActivity()
+
+    def test_moved_again_to_a_busy_project(self):
+        """What it writes in moved meanwhile to a project somebody holds
+        (``locks.Busy``): its locks taken again, the run goes on (decided
+        2026-11-29 by the user, verification round 10)"""
+        from biwak.importer import importer
+
+        ops.move_to_project(self.item("Kitchen plan"), project=self.zoo, actor=self.ada)
+        todos = self.client_.data["/todolists/301/todos.json"]
+        todos.append(todos[0] | {"id": 3099, "title": "Wash the pots"})
+        real, calls = importer.lock_projects_of, []
+
+        def busy_once(*items):
+            calls.append(items)
+            if len(calls) == 1:
+                raise locks.Busy
+            return real(*items)
+
+        with mock.patch.object(importer, "lock_projects_of", busy_once):
+            self.run_import()
+        self.assertGreater(len(calls), 1)
+        self.assertEqual(self.item("Wash the pots").project, self.zoo)
 
     def test_a_doc_in_a_folder_moved_there(self):
         ops.move_to_project(self.item("Public"), project=self.zoo, actor=self.ada)
