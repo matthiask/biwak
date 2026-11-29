@@ -2270,6 +2270,11 @@ def add_from_text(todolist, text, *, actor):
     the plan; ``FromTextRefused`` with its problem, nothing added."""
     if not may_add_to(actor, todolist):
         raise FromTextRefused(gettext("No to-dos can be added to this list."))
+    # The switch read under the root's lock, as ``create_item()`` does: a
+    # switch meanwhile waits or is seen (verification round 4, 2026-11-29)
+    root = visibility.locked_root(todolist)
+    visible = root.visible_to_clients and root.has_switch
+    todolist.is_client_visible = visible
     TodoList.objects.select_for_update().get(item=todolist)
     plan = text_plan(todolist, text, actor)
     if plan.problem:
@@ -2292,7 +2297,7 @@ def add_from_text(todolist, text, *, actor):
                 title=todo.title,
                 creator=actor,
                 position=position,
-                is_client_visible=todolist.is_client_visible,
+                is_client_visible=visible,
             )
             item.save()
             position += 1

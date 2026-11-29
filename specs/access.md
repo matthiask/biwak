@@ -246,7 +246,9 @@ on the hot path.
   is created, in the same transaction. Creating and moving lock the
   top-level item's row (`locked_root()`, decided 2026-11-28,
   verification): one racing a switch reads its result, or the switch
-  waits and recomputes what it added.
+  waits and recomputes what it added. Adding to-dos from a text too
+  (`add_from_text()`, verification round 4, 2026-11-29: it stored the
+  list's switch from the instance in memory).
 - Comments, files attached to texts and events follow their item.
 - **Events store whether their item was visible when they happened**
   (`Event.is_client_visible`, after the visibility review): events keep

@@ -11,7 +11,7 @@ from biwak.accounts.models import APIToken
 from biwak.activity import mails
 from biwak.activity.models import Action, Event, Notification, Subscription
 from biwak.activity.operations import subscribe
-from biwak.items import from_text, operations as ops
+from biwak.items import from_text, operations as ops, visibility
 from biwak.items.models import Item, Kind
 from biwak.palette.test_actions import palette_data
 from biwak.test_utils import (
@@ -233,6 +233,16 @@ class OperationTest(Fixture, TestCase):
         self.assertFalse(
             Item.objects.visible_to(self.cleo).filter(title="Hidden").exists()
         )
+
+    def test_visibility_of_a_switch_meanwhile(self):
+        """The list's switch read under its lock, not from the instance
+        in memory (verification round 4, 2026-11-29)"""
+        ops.set_visibility(
+            Item.objects.get(pk=self.list.pk), visible=False, actor=self.ada
+        )
+        ops.add_from_text(self.list, "- Raise the rate\n", actor=self.ada)
+        self.assertFalse(Item.objects.get(title="Raise the rate").is_client_visible)
+        self.assertEqual(visibility.check(), [])
 
     def test_clients_create_groups_only_in_lists_they_created(self):
         with self.assertRaises(ops.FromTextRefused) as cm:
