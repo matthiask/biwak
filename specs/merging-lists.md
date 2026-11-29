@@ -1,0 +1,173 @@
+# Merging lists
+
+Merging one to-do list into another list of the same project: its
+groups and to-dos move there, and the emptied list goes to the trash.
+For two lists which turned out to be one (an imported list next to the
+one people started in Biwak, "Launch" and "Launch tasks"). GitHub
+issue #9 ("to do list merge into other list in same project. If
+different project, move list there first"); decided by the user
+2026-11-29: "like project merges" (`merging-projects.md`).
+
+**Status:** built (2026-11-29).
+
+**Depends on:** `merging-projects.md` (the plan and its key,
+`Confirming`, `--confirm KEY`), `todos.md` (moving to-dos, groups,
+"Locks"), `archiving.md`, `access.md` ("One lock per project",
+"Decided under the locks"), `lists-across-projects.md` ("Move to…").
+
+Marked "(consistency)": decided on the way, 2026-11-29, by what the
+rest of Biwak already does, not asked.
+
+## What it does
+
+- **"Merge into another list…"** (German "Mit einer anderen Liste
+  zusammenführen…") in a list's "More" menu, right after "Move to…",
+  and in the palette ("Merge into another list…"). For staff, own and
+  externals, not clients (consistency: moving a list to another project
+  and copying one are staff only, `ops.can_move_to_project()`; clients
+  don't create lists, so `ops.can_change()` never lets them trash one).
+  Offered only where there is a target: **the other active lists of
+  the same project** the person sees (`ops.list_merge_targets()`); not
+  archived lists (consistency: no to-dos move into an archived list,
+  `archiving.md`), not lists in the trash. Not in archived projects or
+  templates (consistency: `project.is_quiet`, as project merges and
+  moves). The source may be archived (consistency: moving to-dos out of
+  an archived list of an active project stays allowed).
+- **Another project's list isn't offered.** The modal's field says
+  so: "Only lists of this project. For a list in another project, move
+  this list there first (“Move to…”)."
+- **The modal says first what it does** (the user, "like project
+  merges"), before anything happens: a modal like the other forms
+  (`form_response`) with the target list (the combobox; lists clients
+  see marked "clients can see this", as "Move to…" of a to-do marks
+  them). The first submit shows the plan with `confirmed` set to the
+  target and the plan's key (`Confirming`), the second merges; the
+  button is "Merge", destructive. The plan:
+  - what moves, counted: "Moves 5 open to-dos, 12 completed to-dos, 2
+    groups and 1 to-do in the trash to Launch." ("Launch tasks is
+    empty: nothing moves." for an empty list);
+  - **an internal list into one clients see:** the to-dos' visibility
+    is the list's (to-dos have no switch), so they become visible, as
+    when moving to-dos into a visible list today, which asks with
+    `shown_note()`: the same sentence in the client banner, "Makes 17
+    to-dos and 4 comments visible to 3 clients." (the to-dos not in
+    the trash, open and completed; restoring one from the trash later
+    asks as restores do, `visibility.shown_by_restoring()`);
+  - **a list clients see into an internal one** (consistency: moving
+    to-dos into an internal list hides them, `unassign_hidden()` takes
+    clients off the open ones; the switch asks nothing when hiding, but
+    the plan says what changes): a warning "Launch is internal:
+    clients won't see the to-dos of Launch tasks anymore." and, when
+    clients are assigned to open ones, "Cleo Example will be
+    unassigned." (names only where the reader may know them,
+    `_names()`);
+  - "Then Launch tasks goes to the trash, empty."
+- **Groups** (the user: appended, order kept): the source's groups
+  become the target's last groups, in their order, the same rows (their
+  color and "Keep untouched to-dos for a year" kept). **A same-named
+  group stays side by side** (consistency: same-named lists stay side
+  by side when merging projects; nothing is combined or renamed).
+- **To-dos:** ungrouped ones go after the target's ungrouped ones, in
+  their order; grouped ones stay in their group. Open, completed
+  (obsolete ones too) and **those in the trash** (consistency: project
+  merges move what's in the trash; they stay in the trash, restorable
+  in the target) all move. Each keeps its comments, reactions, events,
+  subscribers, assignees, dates, repeat rule and attachments: only its
+  list (and with it its visibility) changes.
+- **The to-dos' events:** each gets a `moved` event in the target list,
+  as moving to-dos into another list records it, sharing a `batch`
+  (the feed shows one line, "moved 17 to-dos", as for the selection's
+  "Move…"), its data marked `merged`, which tells nobody (consistency:
+  project merges notify nobody, the merge's event says it; moving
+  to-dos one by one tells the target list's watchers,
+  `notify.moved_in()`).
+- **The list's own subscribers** (consistency: a project merge's
+  members join the target with their notification choice): those of
+  the source who see the target are subscribed to it (automatically,
+  an earlier unsubscribing from the target stays), with their level
+  for the source (`LevelOverride`, "Everything new" makes them watch it)
+  where they have none for the target. Watchers of the target are
+  subscribed to the to-dos coming in, as for to-dos moved in
+  (`subscribe_watchers()`), without being told.
+- **What stays with the source** (consistency: what's on a merged
+  project rather than in it stays with it): its title, description,
+  view, bookmarks of it, its subscriptions and events. Lists have no
+  comments and no public links.
+- **The source goes to the trash** (the user), through `ops.trash()`,
+  restorable like any trashed list: restored, it comes back empty (and
+  archived, if it was). No mark on the list (consistency with the
+  trash; unlike projects, a list in the trash goes after 30 days, and
+  the event says where it went).
+- **A `merged` event in both lists** (the user: "in both lists'
+  history"; `Action.MERGED`, as for projects, item the list, data
+  `from_list`, `from_list_id`, `to_list`, `to_list_id`), notifying
+  nobody (`SILENT`): "merged Launch tasks into Launch", each list named
+  only to readers who see it now, the trashed source for staff
+  (`feed.add_merged_lists()`): "merged another list into Launch" for
+  a client of a visible target merged from an internal list. The API's
+  event data drops the names (and IDs) the reader may not see.
+
+## Under the locks
+
+One transaction (`ops.merge_list()`, `@transaction.atomic`): the
+project's lock first with both lists as the request read them
+(`lock_projects_of()`: moved to another project meanwhile, either,
+`MovedAway`), then both lists' rows (`lock_lists()`), read again.
+Refused under them, rolling back whole (the form's error, the API's
+400 or 410):
+
+- either list in the trash meanwhile: `Gone` ("This isn’t here
+  anymore: …", 410);
+- the target archived meanwhile, or the project: "No to-dos can be
+  added to this list." (`refuse_closed()`, 400);
+- **the plan changed** (`ListMergePlan.key()`: the target, the counts,
+  both lists' visibility, the to-dos clients would newly see, the
+  clients unassigned): "Launch tasks or Launch changed meanwhile:
+  nothing was merged." (`ops.ListMergeChanged`), sending it again shows
+  the new plan. A to-do created or moved into the source at the same
+  moment waits for the lists' lock: it's in the plan read under it, or
+  is refused afterwards (the source is in the trash).
+
+## API and CLI
+
+- `POST /api/v1/lists/{id}/merge/ {"into_id": TARGET, "confirm": KEY}`
+  (like `projects/{id}/merge/`): staff (403 for clients); 400 for a
+  target in another project ("Only lists of the same project are
+  merged. Move the list there first."), an archived target, the list
+  itself; 400 with the plan's sentences (`Refused`, `send` naming
+  `confirm` with the key as its `value`) unless `confirm` is the plan's
+  key; the same 400 starting "… changed meanwhile: nothing was merged."
+  with the new plan and key when it changed (also under the locks).
+  Returns the target list.
+- `biwak lists merge LIST --into TARGET [--confirm KEY]` (CLI 0.98.0;
+  `MINIMUM` stays: older CLIs just don't have the command): without
+  `--confirm` it prints what the merge would do and "Add --confirm KEY
+  to merge."; with it, refused when the plan changed since.
+
+## How it's built
+
+`biwak/items/operations.py`: `can_merge_lists()`, `list_merge_targets()`,
+`ListMergePlan`, `list_merge_plan()`, `merge_list()`,
+`ListMergeChanged`; `biwak/items/list_merging.py`: the modal
+(`list_merge`, `items/list_merge_form.html`), `merge_notes()`,
+`merge_text()`; `biwak/items/api.py`: `list_merge`;
+`cli/biwak_cli/todos.py`: `lists merge`; the menu entry
+(`items/_more_entries.html`, `{% list_merge_url %}`) and the palette
+(`_on_list()`).
+
+## Done when
+
+- `biwak/items/test_list_merging.py`: the operation (groups appended in
+  order, same-named groups side by side, ungrouped to-dos after the
+  target's, completed and trashed ones moved, comments, assignees and
+  subscribers kept, the source in the trash and restorable, events in
+  both lists, nobody told, subscribers of the source subscribed to the
+  target), the plan and its key, the refusals (another project, archived
+  target, the list itself, a client), changed meanwhile, and races under
+  `CHECK_LOCK_ORDER` (the source trashed, the target moved to another
+  project meanwhile; a to-do completed while merging); the page and
+  modal as staff and as a client (no entry, 403), the menu and the
+  palette offering it only where there's a target; the API.
+- `biwak/test_cli.py`: `lists merge` without and with `--confirm`.
+- The help (`docs/todos.md`, `docs/todos.de.md`) and `docs/cli.md`
+  say it.
