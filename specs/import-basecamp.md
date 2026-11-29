@@ -434,9 +434,23 @@ same way.
   same `trashed_at`, so one trashed on its own stays; an event each, by
   the same person). The importer registers `importer.models.twins()`
   (`ImporterConfig.ready()`): the twins in the original's project,
-  found by the mappings. Trashing the twin leaves the original alone. An internal answer to a visible
-  question can't move and is skipped and reported. A client's internal
-  message stays internal.
+  found by the mappings. Trashing the twin leaves the original alone.
+  **A list, card table or folder made visible in Basecamp** (decided
+  2026-11-29 by the user, verification round 4: its unchanged internal
+  children stayed in it, visible to clients, while the report said they
+  went into the twin): its internal children go into the twin also when
+  they're unchanged, now, as the import's change
+  (`Importer._twin_of_visible()`); one changed in Basecamp at its time,
+  as before. The report ("Internal inside containers visible to clients,
+  moved:") names only what goes there in that run: new ones, and those
+  not in the twin yet that are changed or in a container made visible
+  (it named every internal child at every run). An internal answer to a
+  visible question can't move and is skipped and reported. A question
+  made visible in Basecamp whose internal answers were imported stays
+  internal and the report names it as a problem (decided 2026-11-29 by
+  the user, verification round 4: its internal answers became visible to
+  clients); the answers go where the question is in Biwak. A client's
+  internal message stays internal.
 - **People** by address. Those without an account are created (never
   admins) as staff or client as in Basecamp. **Own staff active in
   Basecamp are active** (decided 2026-11-22: they work in Biwak from

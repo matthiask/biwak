@@ -468,6 +468,10 @@ class Importer(Resolver):
         # Basecamp IDs of the to-dos the project's listings had
         self._groups_gone = []
         self._todos_listed = set()
+        # (Basecamp type, ID) of the lists, card tables and folders this
+        # run makes visible to clients (a dry run: would): their internal
+        # children go into the twin also when unchanged
+        self._made_visible = set()
         # The Basecamp project (bucket) being imported: stored on the
         # mappings of its recordings (``ImportedObject.basecamp_bucket``)
         self._bucket = None
@@ -1766,15 +1770,52 @@ class Importer(Resolver):
         return get
 
     def _place(self, rec, label, parent, parent_visible, nested, internal, bc_type):
-        """Where a folder, doc or file goes: (parent, visible). Internal
-        ones inside a visible folder go to its internal folder, in the
-        project where they are (``_where()``)."""
+        """Where a folder, doc or file goes: (parent, visible, whether
+        that's the twin). Internal ones inside a visible folder go to its
+        internal folder, in the project where they are (``_where()``)."""
         if not nested:
-            return parent, bool(rec.get("visible_to_clients"))
+            return parent, bool(rec.get("visible_to_clients")), False
         if self._inherits(rec, parent_visible, label):
-            return parent, parent_visible
-        self._moved(label, rec, internal.container, "folder")
-        return internal(self._where(bc_type, rec, parent)), False
+            return parent, parent_visible, False
+        twin = internal(self._where(bc_type, rec, parent))
+        if self._goes_into_twin(
+            bc_type, rec, twin, ("Vault", internal.container["id"])
+        ):
+            self._moved(label, rec, internal.container, "folder")
+        return twin, False, True
+
+    def _goes_into_twin(self, bc_type, rec, twin, container):
+        """Whether the recording's item goes into the twin ``twin`` (None in
+        a dry run, when it doesn't exist yet) in this run, for the report:
+        new, or not in it yet and changed in Basecamp, or in a
+        ``container`` this run makes visible (``_made_visible``; decided
+        2026-11-29 by the user, verification round 4: the report said so
+        of every one, also of those which stayed)"""
+        mapped, found = self._mapping(bc_type, rec["id"])
+        if mapped is None:
+            return True
+        if not isinstance(found, Item) or (
+            twin is not None
+            and (found.parent_id == twin.pk or found.project_id != twin.project_id)
+        ):
+            return False
+        return not self._unchanged(mapped, rec) or container in self._made_visible
+
+    def _container_visible(self, bc_type, rec, item, visible):
+        """Notes a container which Basecamp's change makes visible to
+        clients (``_made_visible``): before ``_top_visibility()``, so a dry
+        run knows it too"""
+        key = (bc_type, rec["id"])
+        if item is None or not visible or key in self._skipped | self._created:
+            return
+        item.refresh_from_db()
+        if item.has_switch and not item.visible_to_clients:
+            self._made_visible.add(key)
+
+    def _twin_key(self):
+        """The Basecamp key of the list or card table being imported"""
+        board = self._container_is_board
+        return ("Kanban::Board" if board else "Todolist", self._container["id"])
 
     def _where(self, bc_type, rec, parent):
         """The project ID of what was imported from the recording (it may
@@ -1825,7 +1866,6 @@ class Importer(Resolver):
                 "Todolist::Internal", container, bc_type, where, create
             )
         item = self._internal_lists[key]
-        self._moved("to-do", todo_rec, container, "list")
         if item is None or group is None:
             return item, None
         return item, self._internal_group(item, group)
@@ -2157,6 +2197,7 @@ class Importer(Resolver):
             self._rename_twin("Todolist", rec)
 
         item = self._upsert("Todolist", rec, create=create, update=update, follow=True)
+        self._container_visible("Todolist", rec, item, visible)
         if item is not None and self._touch("Todolist", rec):
             self._top_visibility(item, visible, rec)
             self._status(item, rec)
@@ -2303,7 +2344,8 @@ class Importer(Resolver):
         if self._skip(rec, bc_type):
             return
         creator = self._user(rec.get("creator"))
-        if not self._inherits(rec, parent_visible, "to-do"):
+        twinned = not self._inherits(rec, parent_visible, "to-do")
+        if twinned:
             # Into the twin where it is (moved to another project in Biwak:
             # there, decided 2026-11-28)
             where = self._find(bc_type, rec["id"])
@@ -2313,6 +2355,8 @@ class Importer(Resolver):
                 creator,
                 where.project if isinstance(where, Item) else None,
             )
+            if self._goes_into_twin(bc_type, rec, item, self._twin_key()):
+                self._moved("to-do", rec, self._container, "list")
         if item is None and not self.dry:
             # Its list was deleted in Biwak
             return
@@ -2389,9 +2433,25 @@ class Importer(Resolver):
                     self._sync_assignees(todo, rec.get("assignees", []), None)
             self._completion(todo, rec, new=bool(created))
             self._stamp(todo, rec)
+        elif twinned and todo is not None and not self.dry:
+            self._twin_of_visible(
+                bc_type, todo, item, rec, self._twin_key(), group=group
+            )
         self._follow(bc_type, rec, todo)
 
-    def _move_todo(self, todo, todolist, group, rec):
+    def _twin_of_visible(self, bc_type, item, twin, rec, container, *, group=None):
+        """An unchanged internal child of a container this run made visible
+        goes into the twin all the same (decided 2026-11-29 by the user,
+        verification round 4: it stayed, visible to clients), now, as the
+        import's change"""
+        if container not in self._made_visible or twin is None:
+            return
+        if item.kind == Kind.TODO:
+            self._move_todo(item, twin, group, rec, now=True)
+        else:
+            self._move_item(bc_type, item, twin, rec, twin.project, now=True)
+
+    def _move_todo(self, todo, todolist, group, rec, *, now=False):
         """Moved in Basecamp to another list, group or card table column
         (decided 2026-11-28), with the new place's visibility. One moved to
         another project in Biwak stays there (decided 2026-11-28, round 2:
@@ -2400,16 +2460,19 @@ class Importer(Resolver):
         todo.refresh_from_db()
         if todo.project_id != todolist.project_id:
             return
+        if now and todo.parent_id == todolist.pk:
+            return
         group_id = Todo.objects.get(item=todo).group_id
         if (todo.parent_id, group_id) != (todolist.pk, group.pk if group else None):
             was_in = self._trashed_at(todo.parent_id)
-            with self._changing(rec, todo, [Action.MOVED]):
+            changing = self._now() if now else self._changing(rec, todo, [Action.MOVED])
+            with changing:
                 ops.move_todo(todo, todolist=todolist, group=group, actor=None)
             todo.refresh_from_db()
             self._out_of_trash(todo, was_in, rec)
             self._in_trash(todo)
 
-    def _move_item(self, bc_type, item, parent, rec, project):
+    def _move_item(self, bc_type, item, parent, rec, project, *, now=False):
         """A folder, doc or file moved in Basecamp to another folder (decided
         2026-11-28), with the new place's visibility; ``project``: where the
         new place is. One in another project in Biwak (moved there, or its
@@ -2420,7 +2483,8 @@ class Importer(Resolver):
             parent.pk if parent else None
         ):
             was_in = self._trashed_at(item.parent_id)
-            with self._changing(rec, item, [Action.MOVED]):
+            changing = self._now() if now else self._changing(rec, item, [Action.MOVED])
+            with changing:
                 ops.move_item(item, parent=parent, actor=None)
             item.refresh_from_db()
             self._out_of_trash(item, was_in, rec)
@@ -2586,6 +2650,7 @@ class Importer(Resolver):
         item = self._upsert(
             "Kanban::Board", rec, create=create, update=update, follow=True
         )
+        self._container_visible("Kanban::Board", rec, item, visible)
         if item is not None and self._touch("Kanban::Board", rec):
             self._top_visibility(item, visible, rec)
             self._stamp(item, rec)
@@ -2794,7 +2859,7 @@ class Importer(Resolver):
             self._upload(rec, project, parent, parent_visible, nested, internal)
 
     def _folder(self, rec, project, parent, parent_visible, nested, internal):
-        parent, visible = self._place(
+        parent, visible, twinned = self._place(
             rec, "folder", parent, parent_visible, nested, internal, "Vault"
         )
         if self._parent_gone(parent, nested):
@@ -2823,10 +2888,16 @@ class Importer(Resolver):
                 self._rename_twin("Vault", rec)
 
         item = self._upsert("Vault", rec, create=create, update=update, follow=True)
+        if not nested:
+            self._container_visible("Vault", rec, item, visible)
         if item is not None and self._touch("Vault", rec):
             self._move_item("Vault", item, parent, rec, project)
             self._top_visibility(item, visible, rec)
             self._stamp(item, rec)
+        elif twinned and item is not None and not self.dry:
+            self._twin_of_visible(
+                "Vault", item, parent, rec, ("Vault", internal.container["id"])
+            )
         self._follow("Vault", rec, item, comments=False)
         if ("Vault", rec["id"]) in self._gone:
             return
@@ -2842,7 +2913,7 @@ class Importer(Resolver):
     def _document(self, rec, project, parent, parent_visible, nested, internal):
         if self._skip(rec, "Document"):
             return
-        parent, visible = self._place(
+        parent, visible, twinned = self._place(
             rec, "doc", parent, parent_visible, nested, internal, "Document"
         )
         if self._parent_gone(parent, nested):
@@ -2892,6 +2963,10 @@ class Importer(Resolver):
             self._move_item("Document", item, parent, rec, project)
             self._top_visibility(item, visible, rec)
             self._stamp(item, rec)
+        elif twinned and item is not None and not self.dry:
+            self._twin_of_visible(
+                "Document", item, parent, rec, ("Vault", internal.container["id"])
+            )
         self._follow("Document", rec, item)
 
     def _upload(self, rec, project, parent, parent_visible, nested, internal):
@@ -2902,7 +2977,7 @@ class Importer(Resolver):
         where = " / ".join(filter(None, [self._project_name, folder]))
         if self._too_large(name, rec.get("byte_size") or 0, where, rec.get("app_url")):
             return
-        parent, visible = self._place(
+        parent, visible, twinned = self._place(
             rec, "file", parent, parent_visible, nested, internal, "Upload"
         )
         if self._parent_gone(parent, nested):
@@ -2955,6 +3030,10 @@ class Importer(Resolver):
             self._move_item("Upload", item, parent, rec, project)
             self._top_visibility(item, visible, rec)
             self._stamp(item, rec)
+        elif twinned and item is not None and not self.dry:
+            self._twin_of_visible(
+                "Upload", item, parent, rec, ("Vault", internal.container["id"])
+            )
         self._follow("Upload", rec, item)
 
     # Check-ins ------------------------------------------------------------------------------------
@@ -3006,6 +3085,10 @@ class Importer(Resolver):
         item = self._upsert("Question", rec, create=create, update=update, follow=True)
         if ("Question", rec["id"]) in self._gone:
             return
+        answers = list(self.client.paginate(f"/questions/{rec['id']}/answers.json"))
+        self._preload("Question::Answer", answers)
+        if item is not None and ("Question", rec["id"]) not in self._created:
+            visible = self._question_visibility(item, visible, rec, answers)
         if (
             item is not None
             and self._touch("Question", rec)
@@ -3014,8 +3097,6 @@ class Importer(Resolver):
             # Followed like messages' and lists' (found 2026-11-28: an
             # internal answer landed visible to clients); created with it
             self._top_visibility(item, visible, rec)
-        answers = list(self.client.paginate(f"/questions/{rec['id']}/answers.json"))
-        self._preload("Question::Answer", answers)
         if item is not None:
             self._restamp("Question", item, rec)
         # Those who answered since the last run are asked; who answered
@@ -3061,6 +3142,31 @@ class Importer(Resolver):
         for answer in read:
             self._settle("Question::Answer", answer)
         self._follow("Question", rec, item, comments=False)
+
+    def _question_visibility(self, item, visible, rec, answers):
+        """Whether the question imported before is visible to clients after
+        this run. Made visible in Basecamp with internal answers imported
+        before, it stays internal and the report says so: answers can't
+        move (decided 2026-11-29 by the user, verification round 4: they
+        became visible to clients)."""
+        item.refresh_from_db()
+        if ("Question", rec["id"]) in self._skipped:
+            # Not touched: its answers go where it is
+            return item.visible_to_clients
+        if not visible or item.visible_to_clients:
+            return visible
+        internal = [
+            answer for answer in answers if not answer.get("visible_to_clients")
+        ]
+        self._preload("Question::Answer", internal)
+        if any(self._find("Question::Answer", answer["id"]) for answer in internal):
+            self.problem(
+                f"Check-in question {rec['title']!r} ({rec['id']}) stays internal:"
+                " visible to clients in Basecamp, but its internal answers can't"
+                " move"
+            )
+            return False
+        return True
 
     def _answer(self, rec, question_rec, question, visible):
         """(The author, whether the answer was read completely: its state

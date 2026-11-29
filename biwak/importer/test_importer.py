@@ -4030,6 +4030,65 @@ class InternalInsideVisibleTest(ImportCase):
         self.assertEqual(internal.todolist.groups.count(), 1)
 
 
+class MadeVisibleTest(ImportCase):
+    """A container made visible in Basecamp: its internal children go into
+    the "(internal)" twin also when they're unchanged; an internal answer
+    keeps its question internal (decided 2026-11-29 by the user, found in
+    verification round 4: they stayed, visible to clients, while the report
+    said they went into the twin)"""
+
+    LATER = "2026-03-01T08:00:00.000Z"
+
+    def setUp(self):
+        super().setUp()
+        self.run_import()
+
+    def make_visible(self, listing, index, **changes):
+        self.client_.data[listing][index] |= {
+            "visible_to_clients": True,
+            "updated_at": self.LATER,
+            **changes,
+        }
+
+    def assertInternalIn(self, title, twin):
+        item = self.item(title)
+        self.assertEqual(item.parent, self.item(twin))
+        self.assertFalse(item.is_client_visible)
+
+    def test_a_folder(self):
+        self.make_visible("/vaults/400/vaults.json", 1, title="Secret")
+        report = self.run_import()
+        self.assertTrue(self.item("Secret").is_client_visible)
+        self.assertInternalIn("salaries.png", "Secret (internal)")
+        self.assertInternalIn("Deeper", "Secret (internal)")
+        self.assertFalse(self.item("Deep doc").is_client_visible)
+        self.assertIn(
+            "file 4201 ('salaries.png') into folder \"Secret (internal)\"",
+            report.as_text(),
+        )
+        self.assertEqual(visibility.check(), [])
+        # Said only of what was moved
+        report = self.run_import()
+        self.assertEqual(report.internal, [])
+
+    def test_a_list(self):
+        self.make_visible("/todosets/300/todolists.json", 0)
+        report = self.run_import()
+        self.assertTrue(self.item("Budget").is_client_visible)
+        self.assertInternalIn("Negotiate the price", "Budget (internal)")
+        self.assertEqual(len(report.internal), 1)
+        self.assertEqual(visibility.check(), [])
+
+    def test_a_question_with_an_internal_answer(self):
+        self.make_visible("/questionnaires/500/questions.json", 1)
+        report = self.run_import()
+        worries = self.item("Any worries?", Kind.QUESTION)
+        self.assertFalse(worries.is_client_visible)
+        stove = Answer.objects.get(content__contains="stove").item
+        self.assertFalse(stove.is_client_visible)
+        self.assertIn("Any worries?", "\n".join(report.problems))
+
+
 class InternalRenamedTest(ImportCase):
     """The internal twins follow renames of their originals in Basecamp
     (found 2026-11-28 in verification round 1: they kept the old names, and
