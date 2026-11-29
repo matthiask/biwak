@@ -218,8 +218,12 @@ class MentionableTest(SettingsBase):
         self.assertEqual(
             {p["name"] for p in result}, {"Ada Example", "Bob Example", "Cleo Example"}
         )
-        # Clients don't see addresses
-        self.assertEqual({p["email"] for p in result}, {""})
+        # Clients see their own organization's addresses only (decided
+        # 2026-11-29 by the user, verification round 6)
+        self.assertEqual(
+            {p["name"]: p["email"] for p in result},
+            {"Ada Example": "", "Bob Example": "", "Cleo Example": "cleo@example.org"},
+        )
         for url in [
             f"/items/{self.secret.pk}/mentionable/",
             f"/lists/{self.internal.pk}/mentionable/",

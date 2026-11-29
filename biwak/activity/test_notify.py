@@ -57,6 +57,9 @@ class NotifyTest(TestCase):
             todolist=self.internal, title="Secret", creator=self.ada
         )
 
+    def fresh(self):
+        return Item.objects.select_related("todo").get(pk=self.todo.pk)
+
     def told(self, run):
         """Runs ``run`` and the notifications after the commit; who was told"""
         before = set(Notification.objects.values_list("pk", flat=True))
@@ -143,9 +146,11 @@ class NotifyTest(TestCase):
         # the watchers of the list it comes into (decided 2026-11-28,
         # ``WatchingListsTest``): Bob subscribed to it, not watching it
         set_level_override(self.bob, NotificationLevel.CONCERNS_ME, item=self.shared)
+        # Each read as a request would (an instance from before the switch
+        # is refused as moved meanwhile, verification round 6)
         for action in [
-            lambda: ops.move_todo(self.todo, todolist=self.internal, actor=self.ada),
-            lambda: ops.move_todo(self.todo, todolist=self.shared, actor=self.ada),
+            lambda: ops.move_todo(self.fresh(), todolist=self.internal, actor=self.ada),
+            lambda: ops.move_todo(self.fresh(), todolist=self.shared, actor=self.ada),
         ]:
             with self.subTest(action=action):
                 self.assertEqual(self.told(action), set())

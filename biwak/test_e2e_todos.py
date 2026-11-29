@@ -551,7 +551,10 @@ class TodoPageTest(E2ETestCase):
             sorted(listbox.locator("li span:not(.wb-avatar)").all_inner_texts()),
             ["Ada Example", "Cleo Example"],
         )
-        self.assertNotIn("@example.org", listbox.inner_text())
+        # Only the client's own address (their organization's, decided
+        # 2026-11-29 by the user, verification round 6)
+        self.assertNotIn("ada@example.org", listbox.inner_text())
+        self.assertIn("cleo@example.org", listbox.inner_text())
         self.set_markdown(textarea, "")
         self.editor(textarea).press_sequentially("@Bob")
         # (the answer is empty: nothing opens; wait for the request)
@@ -592,7 +595,10 @@ class TodoPageTest(E2ETestCase):
             sorted(listbox.locator("li span:not(.wb-avatar)").all_inner_texts()),
             ["Ada Example", "Cleo Example"],
         )
-        self.assertNotIn("@example.org", listbox.inner_text())
+        # Only the client's own address (their organization's, decided
+        # 2026-11-29 by the user, verification round 6)
+        self.assertNotIn("ada@example.org", listbox.inner_text())
+        self.assertIn("cleo@example.org", listbox.inner_text())
         self.assertEqual(self.errors, [])
 
     def test_the_reaction_picker_fills_its_rows(self):
