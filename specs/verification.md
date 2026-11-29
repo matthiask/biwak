@@ -123,17 +123,15 @@ building; everything older is settled (see the rounds):
   move goes the other way) can still deadlock: PostgreSQL aborts one
   request, which is rolled back whole and answers with an error; that
   person does it again (no automatic retry; accepted for now, the user).
+  Since one lock per project it's the one exception to the order
+  (`lock_projects_of()`: the project an item moved to while the
+  operation waited for the old one's lock, `access.md`).
 - The import's first run is near its query budget (`QueriesTest`).
 - `TilesTest.test_the_trash_for_the_selection` failed once under heavy
   load: ignored unless it fails again (the user).
 - After the next deploy, `check_visibility` lists items in another
   project than their parent (what round 6's first bug may have left in
   production's data).
-- A comment saved at the moment the daily run marks its stale to-do
-  obsolete isn't seen (comments don't lock the to-do); a public link
-  made while its folder (not the item itself) is trashed, or its list
-  archived, may outlive that by the same moment (only the project's
-  archiving is locked against it; the public page refuses either way).
 - Filing a forwarded mail as a message into a project archived
   meanwhile isn't refused (`create_message()` doesn't check).
 
@@ -1794,3 +1792,14 @@ invitation); to build. Next (the user): one lock per project
 (`pg_advisory_xact_lock`, transaction-scoped, works behind PgBouncer in
 transaction mode) instead of the fine-grained row order; background
 tasks (`background-tasks.md`).
+
+**Built afterwards** (2026-11-29, `project-lock`): one lock per project
+(`access.md`, "One lock per project", decided by the user): every
+operation writing in a project takes its advisory lock first, those
+across projects all of theirs in id order, people's access changes the
+global one; the row order's machinery went, the refusals read under the
+lock stay, and the tests refuse a project lock after a row lock or a
+write, or out of order (`LockOrderError`). With it, two risks of "Open
+now" went: a comment saved while the daily run marks its stale to-do
+obsolete, and a public link made while its folder is trashed or its
+list archived (both take the project's lock now).
