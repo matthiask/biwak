@@ -464,14 +464,17 @@ def send_warnings(now):
 
 def _send(user, pks, now, local):
     """Marks the warnings sent and puts the mail into the outbox; another
-    run marking them first wins"""
-    claimed = list(
+    run marking them first wins. Only the rows it claimed: those another
+    run holds stay theirs, unsent if that run fails (found 2026-11-29,
+    verification)"""
+    rows = dict(
         StaleWarning.objects
         .select_for_update(skip_locked=True)
         .filter(pk__in=pks, sent_at__isnull=True)
-        .values_list("item", flat=True)
+        .values_list("pk", "item")
     )
-    StaleWarning.objects.filter(pk__in=pks, sent_at__isnull=True).update(sent_at=now)
+    StaleWarning.objects.filter(pk__in=list(rows)).update(sent_at=now)
+    claimed = list(rows.values())
     if not claimed or not _deliverable(user) or is_away(user, local.date()):
         return 0
     with translation.override(language_for(user)), mentions.reading_as(user):
