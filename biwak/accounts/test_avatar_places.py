@@ -10,6 +10,7 @@ from django.urls import reverse
 from biwak.accounts import operations
 from biwak.accounts.test_images import picture
 from biwak.activity import operations as activity_ops
+from biwak.activity.operations import importing
 from biwak.items import operations as item_ops
 from biwak.test_utils import check_in_answers, external, organization, person, project
 
@@ -127,7 +128,11 @@ class PlacesTest(TestCase):
 
     def test_a_viewer_who_may_not_know_the_person_gets_the_drawn_mark(self):
         stranger = person("Dora", client=True, organization="Other")
-        item_ops.add_comment(self.todo, author=stranger, content="Hm")
+        # Somebody who can't see the to-do (not a member): only an import
+        # writes that (add_comment() refuses it otherwise, verification
+        # round 9)
+        with importing():
+            item_ops.add_comment(self.todo, author=stranger, content="Hm")
         operations.set_image(stranger, picture(), actor=stranger)
         # Ada (own staff) may know everybody, Cleo doesn't know Dora
         self.assertContains(
