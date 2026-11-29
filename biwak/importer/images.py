@@ -1,8 +1,8 @@
 """Basecamp's profile images (specs/people.md, "Profile images")"""
 
-import io
-
 from PIL import Image
+
+from biwak.images import open_image
 
 
 SIZE = 64
@@ -28,9 +28,10 @@ def looks_generated(data):
 
     Checked on 2026-11-21 against 104 real people: all 68 generated images
     passed, the three closest real ones (a drawing, an illustration, a dark
-    photo) didn't. Raises on data which isn't an image.
+    photo) didn't. Raises on data which isn't an image, and
+    ``biwak.images.TooLarge`` before decoding one with too many pixels.
     """
-    image = Image.open(io.BytesIO(data))
+    image = open_image(data)
     image.load()
     image = image.convert("RGB").resize((SIZE, SIZE), Image.Resampling.LANCZOS)
     last = SIZE - 1

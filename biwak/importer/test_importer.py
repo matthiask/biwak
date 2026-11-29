@@ -44,7 +44,7 @@ from biwak.organizations.models import Organization
 from biwak.projects import operations as project_ops
 from biwak.projects.models import Membership, Project
 from biwak.templatetags.biwak import render_markdown
-from biwak.test_utils import organization, person
+from biwak.test_utils import organization, person, png_claiming
 
 
 def at(text):
@@ -330,6 +330,20 @@ class ImportEveryKindTest(ImportCase):
         del self.client_.files[support.avatar_url(2)]
         report = self.run_import()
         self.assertTrue(any("Bob Example" in p for p in report.problems))
+        self.assertEqual(User.objects.get(email="bob@example.org").image, "")
+
+    def test_a_profile_image_with_too_many_pixels_is_a_problem(self):
+        """Not decoded at all (found 2026-11-29, verification round 7)"""
+        self.client_.files[support.avatar_url(2)] = png_claiming(8000, 8000)
+        report = self.run_import()
+        self.assertTrue(
+            any(
+                "Profile image of Bob Example not imported" in p
+                and "50 megapixels" in p
+                for p in report.problems
+            ),
+            report.problems,
+        )
         self.assertEqual(User.objects.get(email="bob@example.org").image, "")
 
     def test_people(self):
