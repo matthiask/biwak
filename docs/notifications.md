@@ -94,7 +94,8 @@ shows what you've read already in the same entry, quieter. The page "All notific
   to the item, at the comment where it applies.
 - **Mark all as read**, or mark one item as read or unread. What you
   mark as unread stays in the lantern and isn't mailed any more, unless
-  a change to it mentions you for the first time.
+  a change to it mentions you for the first time. Once you read it
+  again, changes are mailed as usual.
 - A to-do completed and reopened by the same person shows only the
   change in the end, or nothing when it's back where it started; mails
   do the same.

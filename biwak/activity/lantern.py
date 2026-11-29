@@ -548,9 +548,9 @@ def anchor(notification):
 
 
 def read(user, *, item=None, items=None):
-    """Marks the person's notifications read: those of the item (and its
-    comments, which are the item's events) or the items, or all; returns
-    how many. Only those the person sees (``notifications_for()``): the
+    """Marks the person's notifications read (no longer marked unread):
+    those of the item (and its comments, which are the item's events) or
+    the items, or all; returns how many. Only those the person sees (``notifications_for()``): the
     others aren't counted, and stay unread and unseen. One query when
     there's nothing to read."""
     notifications = notifications_for(user, unread=True)
@@ -560,7 +560,13 @@ def read(user, *, item=None, items=None):
         notifications = notifications.filter(event__item__in=items)
     count = Notification.objects.filter(
         pk__in=notifications.order_by().values("pk")
-    ).update(read_at=timezone.now())
+    ).update(
+        read_at=timezone.now(),
+        # Reading clears "marked unread": a merged edit after it is mailed
+        # and pushed as usual (decided 2026-11-29 by the user,
+        # verification round 4)
+        marked_unread_at=None,
+    )
     if count:
         # Only notifications the person sees were read: no item to check
         live.lantern_changed([user.pk])

@@ -295,6 +295,34 @@ class ReadNotMailedTest(LanternTestCase):
         self.send(timezone.now() + dt.timedelta(minutes=11))
         self.assertEqual([m for m in mail.outbox if m.to == [self.bob.email]], [])
 
+    def test_reading_clears_marked_unread(self):
+        """Marked unread, then read: a merged edit is mailed and pushed
+        again (decided 2026-11-29 by the user, verification round 4)"""
+        from biwak.activity import push
+        from biwak.activity.test_push import subscribe_device
+
+        subscribe_device(self.bob)
+        self.act(
+            lambda: ops.update_todo(
+                self.todo, actor=self.ada, notes=f"{mentions.syntax(self.bob)}"
+            )
+        )
+        lantern.read(self.bob)
+        self.assertTrue(lantern.unread(self.bob, item=self.todo))
+        lantern.read(self.bob, item=self.todo)
+        self.act(
+            lambda: ops.update_todo(
+                self.todo, actor=self.ada, notes=f"{mentions.syntax(self.bob)} too"
+            )
+        )
+        (notification,) = Notification.objects.filter(user=self.bob)
+        self.assertEqual(list(push.pending().filter(user=self.bob)), [notification])
+        self.send(timezone.now() + dt.timedelta(minutes=11))
+        self.assertEqual(
+            [m.subject for m in mail.outbox if m.to == [self.bob.email]],
+            [f"[{self.project.name}] Order the tent"],
+        )
+
 
 @override_settings(BASE_URL="https://biwak.example.org")
 class ListingTest(LanternTestCase):
