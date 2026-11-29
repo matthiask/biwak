@@ -102,7 +102,15 @@ and answering, `mails.py`).
   form (decided 2026-11-29 by the user, verification round 6: a 404 and
   the text lost, since the form posted its answer). The API's
   `answer_id` and the CLI's `--answer` naming a trashed answer stay
-  refused: they name one on purpose. **Answered elsewhere meanwhile**: the
+  refused: they name one on purpose. **The question trashed meanwhile**
+  (after the request checked it): `answer()` reads its status again
+  under the question's lock, which it takes before the occurrence's, and
+  refuses with "This isn’t here anymore: it was trashed, or you can’t
+  see it anymore." (`ops.Gone`): the form's error with the text kept, a
+  400 in the API and the CLI, a reply by mail answered as for a question
+  trashed before (`no_access`, its attachments not kept) (decided
+  2026-11-29, after verification round 6: the answer was active inside
+  the trashed question). **Answered elsewhere meanwhile**: the
   plain form opened without an answer of the person's carries
   `base=none` (`ops.NO_ANSWER`), and `answer()` refuses it like a stale
   edit (`StaleEdit`, the text kept in the form) when the person has an
