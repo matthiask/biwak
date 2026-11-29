@@ -33,6 +33,9 @@ DEFAULT_FROM_EMAIL = SERVER_EMAIL = env(
 BASE_URL = env("BASE_URL", default="http://127.0.0.1:8000")
 
 DEBUG_TOOLBAR = DEBUG and not TESTING
+# A project lock after a row lock or a write, or out of order, is an error
+# (biwak/projects/locks.py)
+CHECK_LOCK_ORDER = env("CHECK_LOCK_ORDER", default=TESTING)
 
 INSTALLED_APPS = [
     a
