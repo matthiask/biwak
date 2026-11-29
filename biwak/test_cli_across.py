@@ -93,3 +93,19 @@ class AcrossCLITest(test_cli.CLITest):
         )
         self.list.refresh_from_db()
         self.assertEqual(self.list.project, self.shop)
+
+    def test_clients_dont_move(self):
+        """Staff only (decided 2026-11-29 by the user, verification round 4)"""
+        cleo = person("Cleo", client=True)
+        Membership.objects.create(project=self.project, user=cleo)
+        Membership.objects.create(project=self.shop, user=cleo)
+        message = ops.create_message(
+            project=self.project, title="Hi", creator=cleo, visible=True
+        )
+        result = self.biwak(
+            "items", "move", message.pk, "--to", self.shop.pk, "--confirm", user=cleo
+        )
+        self.assertNotEqual(result.exit_code, 0)
+        self.assertIn("Only staff move things to another project.", result.output)
+        message.refresh_from_db()
+        self.assertEqual(message.project, self.project)

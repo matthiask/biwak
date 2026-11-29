@@ -93,8 +93,8 @@ Mitarbeitende müssen nie raten:
   Dokumente oder Dateien.
 
 Kund:innen können keine Listen, Ordner, Dokumente oder Dateien
-erstellen, keine Mitteilungen anheften, den Sichtbarkeitsschalter nicht
-benutzen, nichts öffentlich teilen und keine internen Einträge, keinen
+erstellen, keine Mitteilungen anheften, nichts in ein anderes Projekt
+verschieben, den Sichtbarkeitsschalter nicht benutzen, nichts öffentlich teilen und keine internen Einträge, keinen
 Verlauf und keine älteren Versionen sehen. Sie melden sich mit einem
 Code per Mail oder einem Passkey an, oder über das Google- oder
 Microsoft-Konto ihrer Organisation, wo das eingerichtet ist, und können

@@ -569,6 +569,42 @@ class KeepingTest(StaleBase):
         self.assertEqual(response.status_code, 404)
         self.assertEqual(json.loads(response.content).get("stale_warned_at"), None)
 
+    def get(self, user, path):
+        _token, secret = APIToken.create_for(user=user, title="T", access="read")
+        return self.client.get(
+            f"/api/v1/{path}", headers={"authorization": f"Bearer {secret}"}
+        ).json()
+
+    def test_api_like_the_banner(self):
+        """``stale_warned_at`` and a group's ``stale_after`` are staff
+        only, the warning only while the banner shows (verification round
+        4, 2026-11-29)"""
+        ops.create_group(todolist=self.list.todolist, title="Later")
+        with time_machine.travel(NOW + dt.timedelta(days=1), tick=False):
+            self.assertIsNotNone(
+                self.get(self.ada, f"todos/{self.item.pk}/")["stale_warned_at"]
+            )
+            self.assertEqual(
+                self.get(self.ada, f"lists/{self.list.pk}/")["groups"][0][
+                    "stale_after"
+                ],
+                90,
+            )
+            # Not for clients
+            self.assertIsNone(
+                self.get(self.cleo, f"todos/{self.item.pk}/")["stale_warned_at"]
+            )
+            self.assertIsNone(
+                self.get(self.cleo, f"lists/{self.list.pk}/")["groups"][0][
+                    "stale_after"
+                ]
+            )
+            # Touched since: no warning any more, as on the page
+            ops.add_comment(self.item, author=self.ada, content="Still needed")
+            self.assertIsNone(
+                self.get(self.ada, f"todos/{self.item.pk}/")["stale_warned_at"]
+            )
+
     def test_completed_ones_arent_kept(self):
         """Like the mail's link (verification round 1, consistent): keeping
         a completed or obsolete to-do records nothing"""

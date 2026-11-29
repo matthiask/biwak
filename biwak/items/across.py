@@ -32,9 +32,11 @@ def target_projects(user, item):
     """The projects the person may move the top-level ``item`` to: those
     they open, not archived, no templates, where they may create such
     items, not its own. None for items in a folder (they move with it, or
-    to the top first), and for items of templates (specs/templates.md)."""
+    to the top first), for items of templates (specs/templates.md) and
+    for clients (``ops.can_move_to_project()``)."""
     if (
-        item.kind not in ops.MOVABLE
+        not ops.can_move_to_project(user)
+        or item.kind not in ops.MOVABLE
         or item.parent_id is not None
         or item.project.is_quiet
         or not ops.can_create(user, item.kind)
@@ -180,7 +182,9 @@ def item_move_project(request, pk):
     item = item_for(request, pk)
     if item.kind not in {Kind.LIST, Kind.MESSAGE}:
         raise Http404
-    if not ops.can_change(request.user, item):
+    if not ops.can_move_to_project(request.user) or not ops.can_change(
+        request.user, item
+    ):
         raise PermissionDenied
     form = MoveForm(request.POST or None, projects=target_projects(request.user, item))
     notes = NO_NOTES

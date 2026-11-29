@@ -63,7 +63,10 @@ through every entry point (`AGENTS.md`).
     history, like the feed and the timeline, names who made a change
     also to externals who may not otherwise know them (acting counts,
     like clients seeing who completed a to-do); only the people a change
-    is about (assignees, people asked) read "someone" when unknown. The
+    is about (assignees, people asked) read "someone" when unknown, and
+    who assigned somebody (the API's `assigned_by`: "Someone", decided
+    2026-11-29 by the user, verification round 4; the pages don't show
+    it). The
     old title of a list moved
     out of sight shows in the feed only to own staff. Errors naming
     people by ID say nothing about who exists.
@@ -224,10 +227,10 @@ through every entry point (`AGENTS.md`).
     verification round 3, `checkins.md`): the form, the API's
     `show_to_clients`, the CLI's `--show-to-clients`; a reply by mail
     is refused.
-  Visible to-dos into an internal list say what they hide
-  (`hidden_note()`, `biwak/items/views.py`) and ask again, in the
-  selection's "Move…" and "Move to…" of one to-do (consistent,
-  2026-11-28).
+  Visible to-dos into an internal list ask nothing and say nothing,
+  like the switch: hiding is one click (decided 2026-11-29 by the user,
+  verification round 4; they said what they hid and asked again from
+  2026-11-28 on, the selection's "Move…" and "Move to…" of one to-do).
 
 ## One check
 
@@ -246,7 +249,9 @@ on the hot path.
   is created, in the same transaction. Creating and moving lock the
   top-level item's row (`locked_root()`, decided 2026-11-28,
   verification): one racing a switch reads its result, or the switch
-  waits and recomputes what it added.
+  waits and recomputes what it added. Adding to-dos from a text too
+  (`add_from_text()`, verification round 4, 2026-11-29: it stored the
+  list's switch from the instance in memory).
 - Comments, files attached to texts and events follow their item.
 - **Events store whether their item was visible when they happened**
   (`Event.is_client_visible`, after the visibility review): events keep

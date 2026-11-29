@@ -603,8 +603,8 @@ class ItemMoveIn(Schema):
 def item_move(request, item_id: int, data: ItemMoveIn):
     """Moves a folder, doc or file into a folder or to the root; the
     visibility follows the new place. Clients only move what they created,
-    into folders they see. With ``project_id`` of another project, a
-    top-level list, message, folder, doc or file moves to its top level,
+    into folders they see. With ``project_id`` of another project (staff
+    only), a top-level list, message, folder, doc or file moves to its top level,
     with everything in it; assignees and subscribers who aren't members
     there are dropped and clients there may see it: without ``confirm``
     that's a 400 saying so. An internal item into a folder clients see is
@@ -722,6 +722,8 @@ def files_trash(request, project_id: int, data: SelectionIn):
 
 
 def _move_to_project(request, item, data):
+    if not ops.can_move_to_project(request.user):
+        raise HttpError(403, _("Only staff move things to another project."))
     if not ops.can_change(request.user, item):
         raise HttpError(403, _("You can only move what you created."))
     if data.parent_id is not None:

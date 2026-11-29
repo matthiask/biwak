@@ -120,12 +120,13 @@ Beispiel, wenn jemand geht und die To-dos an jemand anderen gehen:
   wählen zuerst das Projekt, auch ein anderes, dann die Liste oder „Neue
   Liste“ (benannt nach der Liste, aus der sie kommen, oder „Verschobene
   To-dos“; später umbenennen), für Kund:innen sichtbar, wenn die Listen,
-  aus denen sie kommen, es sind und das Projekt Kund:innen hat. Bevor To-dos, die Kund:innen sehen, in
-  eine interne Liste kommen, sagt das Formular, dass Kund:innen sie
-  nicht mehr sehen; bevor interne in eine Liste kommen, die Kund:innen
-  sehen, oder sichtbare in ein anderes Projekt, dessen Kund:innen sie
-  nicht sahen, fragt es vorher und sagt, was Kund:innen sehen werden. „Verschieben
-  nach…“ eines To-dos tut beides auch. In ein anderes Projekt sagt das Formular
+  aus denen sie kommen, es sind und das Projekt Kund:innen hat. Bevor interne
+  To-dos in eine Liste kommen, die Kund:innen sehen, oder sichtbare in
+  ein anderes Projekt, dessen Kund:innen sie nicht sahen, fragt das
+  Formular vorher und sagt, was Kund:innen sehen werden; in eine
+  interne Liste werden sie einfach verschoben, für Kund:innen
+  verborgen wie mit dem Schalter. „Verschieben nach…“ eines To-dos
+  tut dasselbe. In ein anderes Projekt sagt das Formular
   zuerst, wer dort hinzugefügt wird und wer die To-dos dort nicht sieht
   (Zuweisungen und Abonnements fallen weg); Kommentare und Verlauf
   kommen mit, und das Projekt, das sie verlassen, zeigt eine Zeile in

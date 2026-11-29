@@ -112,4 +112,5 @@ class BacklogGroupsTest(TestCase):
         self.assertEqual(response.status_code, 403)
         response = self.call(self.cleo, "patch", path, {"title": "Notes"})
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.json()["stale_after"], 90)
+        # Nor see it (verification round 4)
+        self.assertIsNone(response.json()["stale_after"])

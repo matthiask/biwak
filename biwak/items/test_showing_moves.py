@@ -80,22 +80,32 @@ class ShowingMovesTest(Fixture, TestCase):
         assert_modal_redirect(self, response)
         self.assertIn_([self.budget], self.shared)
 
-    def test_move_to_says_it_hides(self):
-        """Like the selection's "Move…" (``hidden_note()``)"""
-        url = f"/todos/{self.tent.pk}/move-to/"
-        data = {"target": str(self.internal.pk), "index": "end"}
-        response = self.client.post(url, data, headers={"HX-Modal": "true"})
-        self.assertContains(
-            response, "Clients won&#x27;t see 1 to-do any more: the list is internal."
-        )
-        self.assertIn_([self.tent], self.shared)
+    def test_hiding_asks_nothing(self):
+        """Like the switch, hiding is one click: "Move to…" and the
+        selection's "Move…" into an internal list don't ask (decided
+        2026-11-29 by the user, verification round 4)"""
         response = self.client.post(
-            url,
-            data | {"confirmed": str(self.internal.pk)},
+            f"/todos/{self.tent.pk}/move-to/",
+            {"target": str(self.internal.pk), "index": "end"},
             headers={"HX-Modal": "true"},
         )
         assert_modal_redirect(self, response)
         self.assertIn_([self.tent], self.internal)
+        self.tent.refresh_from_db()
+        self.assertFalse(self.tent.is_client_visible)
+        other = ops.create_todo(todolist=self.shared, title="Poles", creator=self.ada)
+        response = self.client.post(
+            f"/todos/move/?items={other.pk}&next=/todos/",
+            {
+                "project": self.project.pk,
+                "shown": self.project.pk,
+                "target": str(self.internal.pk),
+                "index": "end",
+            },
+            headers={"HX-Modal": "true"},
+        )
+        assert_modal_redirect(self, response, "/todos/")
+        self.assertIn_([other], self.internal)
 
     def test_nothing_shown_nothing_asked(self):
         # Visible into visible, internal into internal

@@ -31,6 +31,7 @@ from biwak.api_conventions import (
     ItemOut,
     PersonOut,
     Refused,
+    SomeoneOut,
     Title,
     ask,
     html,
@@ -39,6 +40,7 @@ from biwak.api_conventions import (
     paginated,
     person_out,
     refuse_client_switch,
+    someone_out,
 )
 from biwak.items import due, operations as ops, stale
 from biwak.items.filters import NO_GROUP, in_group
@@ -87,22 +89,23 @@ class GroupOut(Schema):
     # colors")
     color: Color | Literal[""] = ""
     color_name: str = ""
-    stale_after: int = Field(
+    stale_after: int | None = Field(
         STALE_AFTER,
         description="Days without activity before its to-dos are marked"
         " obsolete after a warning: 90, or 365 for a backlog"
-        " (specs/stale-todos.md)",
+        " (specs/stale-todos.md); null for clients",
     )
 
 
-def group_out(group):
+def group_out(group, user):
     return {
         "id": group.pk,
         "title": group.title,
         "position": group.position,
         "color": group.color,
         "color_name": group.get_color_display() if group.color else "",
-        "stale_after": group.stale_after,
+        # Staff only, like the form's field (verification round 4)
+        "stale_after": None if user.is_client else group.stale_after,
     }
 
 
@@ -127,13 +130,13 @@ class ListOut(ItemOut):
     groups: list[GroupOut]
 
 
-def list_out(item):
+def list_out(item, user):
     todolist = item.todolist
     return item_out(item) | {
         "description": todolist.description,
         "description_html": html(todolist.description),
         "view": todolist.view,
-        "groups": [group_out(g) for g in todolist.groups.all()],
+        "groups": [group_out(g, user) for g in todolist.groups.all()],
     }
 
 
@@ -148,7 +151,7 @@ def list_list(request, project_id: int, *, archived: bool = False):
         .select_related("creator", "todolist")
         .prefetch_related("todolist__groups")
     )
-    return [list_out(item) for item in lists]
+    return [list_out(item, request.user) for item in lists]
 
 
 class ListIn(Schema):
@@ -171,12 +174,12 @@ def list_create(request, project_id: int, data: ListIn):
         creator=request.user,
         visible=data.visible_to_clients,
     )
-    return Status(201, list_out(item))
+    return Status(201, list_out(item, request.user))
 
 
 @router.get("lists/{list_id}/", response=ListOut)
 def list_detail(request, list_id: int):
-    return list_out(item_for(request, list_id, Kind.LIST))
+    return list_out(item_for(request, list_id, Kind.LIST), request.user)
 
 
 class ListPatch(Schema):
@@ -205,7 +208,7 @@ def list_update(request, list_id: int, data: ListPatch):
         ops.archive(item, actor=request.user)
     elif "archived" in given:
         ops.unarchive(item, actor=request.user)
-    return list_out(item_for(request, list_id, Kind.LIST))
+    return list_out(item_for(request, list_id, Kind.LIST), request.user)
 
 
 class ListCopyIn(Schema):
@@ -244,7 +247,7 @@ def list_copy(request, list_id: int, data: ListCopyIn):
         )
     except ValueError as exc:
         bad_request(str(exc))
-    return Status(201, list_out(copy))
+    return Status(201, list_out(copy, request.user))
 
 
 class ListOrderIn(Schema):
@@ -292,7 +295,7 @@ def group_create(request, list_id: int, data: GroupIn):
         color=data.color,
         **_stale_after(request, data.stale_after),
     )
-    return Status(201, group_out(group))
+    return Status(201, group_out(group, request.user))
 
 
 class GroupPatch(Schema):
@@ -324,7 +327,7 @@ def group_update(request, group_id: int, data: GroupPatch):
     if data.index is not None:
         ops.move_group(group, index=max(0, data.index))
         group.refresh_from_db()
-    return group_out(group)
+    return group_out(group, request.user)
 
 
 @router.delete("groups/{group_id}/", response={204: None})
@@ -338,9 +341,11 @@ def group_delete(request, group_id: int):
 
 
 class AssigneeOut(PersonOut):
-    assigned_by: PersonOut | None = Field(
+    assigned_by: PersonOut | SomeoneOut | None = Field(
         description="Who assigned them; null for assignments from before it"
-        " was stored, imported ones and people who were deleted."
+        " was stored, imported ones and people who were deleted;"
+        ' {"id": null, "name": "Someone"} for somebody the reader may not'
+        " know (clients and externals: the project's members)."
     )
 
 
@@ -360,7 +365,8 @@ class TodoOut(ItemOut):
     stale_warned_at: dt.datetime | None = Field(
         None,
         description="Warned it'll be marked obsolete 14 days later unless"
-        " something happens or it's kept (POST keep/, specs/stale-todos.md)",
+        " something happens or it's kept (POST keep/, specs/stale-todos.md);"
+        " null for clients, and once something happened",
     )
     obsolete: bool = Field(
         description="Completed as obsolete, not done (specs/stale-todos.md):"
@@ -390,7 +396,7 @@ def todo_out(item, user):
     group = todo.group
     return item_out(item) | {
         "list_id": item.parent_id,
-        "group": group and group_out(group),
+        "group": group and group_out(group, user),
         "position": item.position,
         "notes": todo.notes,
         "notes_html": html(todo.notes, item),
@@ -401,7 +407,13 @@ def todo_out(item, user):
         "completed_at": todo.completed_at,
         "completed_by": person_out(todo.completed_by),
         "obsolete": todo.obsolete,
-        "stale_warned_at": todo.stale_warned_at,
+        # Staff only and while it holds, like the page's banner
+        # (verification round 4, 2026-11-29)
+        "stale_warned_at": (
+            todo.stale_warned_at
+            if not user.is_client and stale.is_warned(item)
+            else None
+        ),
         "assignees": _assignees_out(item, todo, user),
         "recurrence": todo.recurrence,
         "recurrence_description": todo.recurrence_description,
@@ -414,12 +426,22 @@ def todo_out(item, user):
 
 def _assignees_out(item, todo, user):
     """Those the reader may know (``people_known_to()``: clients and
-    externals don't learn about people removed from the project)"""
+    externals don't learn about people removed from the project), and who
+    assigned them, "Someone" if the reader may not know them (decided
+    2026-11-29 by the user, verification round 4)"""
     from biwak.projects.models import known_ids_for
 
     known = known_ids_for(user, item)
+
+    def assigner(assignment):
+        if assignment.assigned_by_id is None:
+            return None
+        if known is not None and assignment.assigned_by_id not in known:
+            return someone_out()
+        return person_out(assignment.assigned_by)
+
     return [
-        person_out(a.user) | {"assigned_by": person_out(a.assigned_by)}
+        person_out(a.user) | {"assigned_by": assigner(a)}
         for a in todo.assignment_set.all()
         if known is None or a.user_id in known
     ]

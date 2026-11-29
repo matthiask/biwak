@@ -135,7 +135,8 @@ def items():
 def items_move(item, project, confirm, as_json):
     """Move the list, message, folder, doc or file ITEM at the top of its
     project to the top of another project, with everything in it.
-    Assignees and subscribers who aren't members there are dropped."""
+    Assignees and subscribers who aren't members there are dropped
+    (staff)."""
     data = request(
         "POST",
         f"items/{item}/move/",

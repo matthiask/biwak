@@ -16,8 +16,10 @@ from django.utils.translation import gettext as _
 # questions have no ``time_zone`` anymore, specs/checkins.md; 0.60.0: the
 # commands renamed in the style of gov and wb, specs/cli-style.md, and
 # search without templates; 0.66.0: new domains of an organization ask
-# whether people without one at them move along, specs/organizations.md)
-MINIMUM = (0, 66, 0)
+# whether people without one at them move along, specs/organizations.md;
+# 0.83.0: ``people rename`` without ``--short-name`` keeps the short name,
+# 0.81 and 0.82 reset it, specs/people.md)
+MINIMUM = (0, 83, 0)
 INSTALL = "git+https://github.com/matthiask/biwak#subdirectory=cli"
 _PROJECT = tomllib.loads((settings.BASE_DIR / "cli" / "pyproject.toml").read_text())[
     "project"

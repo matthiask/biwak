@@ -472,3 +472,12 @@ class APITest(QuietBase):
             404,
         )
         self.assertFalse(User.objects.get(pk=self.ada.pk).is_away)
+
+    def test_not_for_somebody_who_left(self):
+        """Like the page (verification round 4, 2026-11-29)"""
+        User.objects.filter(pk=self.ada.pk).update(is_active=False)
+        path = f"people/{self.ada.pk}/away/"
+        response = self.call("put", self.admin, path, {"until": "2026-11-24"})
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(self.call("delete", self.admin, path).status_code, 403)
+        self.assertFalse(User.objects.get(pk=self.ada.pk).is_away)

@@ -329,7 +329,10 @@ see, `/projects/<pk>/todos/` per project; "To-dos" in the top bar.
   and the cursor; each to-do carries `due_group` (`overdue`, `today`,
   `this_week`, `next_week`, `later`, `none`; months are only headings),
   its project, list and group with positions, and each assignee's
-  `assigned_by`. **CLI:** `biwak todos --mine|--assignee
+  `assigned_by` (`{"id": null, "name": "Someone"}` for somebody the
+  reader may not know, `SomeoneOut`; decided 2026-11-29 by the user,
+  verification round 4: it named people clients and externals may not
+  know, also assigners while the to-do was internal). **CLI:** `biwak todos --mine|--assignee
   PERSON|--assigned-by-me|--project ID|--due GROUP|--by-due|--completed`
   (`--assignee` since 0.63.0, for handing over, `agent-skills.md`), by project unless `--by-due`,
   the first 200.

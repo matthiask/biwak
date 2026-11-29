@@ -187,11 +187,11 @@ class MoveTodoModalTest(ItemModalBase):
 
     def test_moving_to_a_group(self):
         target = f"{self.internal.pk}:{self.group.pk}"
-        # Clients won't see it any more: said first
+        # Into an internal list: no question
         # (biwak/items/test_showing_moves.py)
         response = self.client.post(
             self.url,
-            {"target": target, "index": "0", "confirmed": target},
+            {"target": target, "index": "0"},
             headers=MODAL,
         )
         assert_modal_redirect(self, response, self.todo.get_absolute_url())
