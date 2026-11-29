@@ -158,7 +158,9 @@ Drop or paste files into any text field, or use "Attach files": the
 file is uploaded and a link (an image shows in place) is inserted into
 the text. Files up to 100 MB. Attachments belong to the item whose text
 they're in and aren't listed in folders. Who can open an attachment is
-who can see the item.
+who can see the item. In a doc, an image shows at once in everybody's
+editor; an image copied from another item becomes the doc's own when
+it's saved, if you can see that item.
 
 ## Visibility
 
