@@ -512,7 +512,12 @@ on the hot path.
     error in Sentry after ten minutes of skipping the same project). The stale to-dos' warnings
     (daily) take each project's lock in turn, waiting, and choose its
     to-dos under it (round 10: chosen before `lock_everything()`, which
-    held every project while it computed the recipients).
+    held every project while it computed the recipients). An item moved
+    to another project meanwhile doesn't stop a daily job (decided
+    2026-11-29 by the user, verification round 11, as `ask_due` skips):
+    purging the trash and deleting drafts go by id, following the move
+    (one moved into a project somebody holds waits for the next run),
+    marking stale to-dos obsolete skips it quietly.
   - **What's read again stays:** the refusals above (`Gone`,
     `MovedMeanwhile`, `ShownMeanwhile`, `SwitchMoved`, …) decide on what's
     read under the project's lock, and so do these: trashing what's in

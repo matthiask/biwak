@@ -4,6 +4,7 @@ import datetime as dt
 import io
 import re
 import threading
+from unittest import mock
 
 import time_machine
 from django.core.management import call_command
@@ -18,6 +19,7 @@ from biwak.activity.models import Action, Event
 from biwak.audit.models import LoggedAction
 from biwak.items import operations as ops
 from biwak.items.models import Item, Status
+from biwak.projects import locks
 from biwak.projects.models import Project
 from biwak.test_utils import person, project
 
@@ -471,6 +473,28 @@ class ManageTest(TestCase):
             Item.objects.filter(pk__in=[self.internal.pk, self.secret.pk]).exists()
         )
         self.assertTrue(Item.objects.filter(pk=self.shared.pk).exists())
+
+    def test_purge_after_a_move_meanwhile(self):
+        """An item moved to another project after the run read it doesn't
+        stop the run: the rest is purged (found 2026-11-29, verification
+        round 11: ``MovedAway`` left everything after it for a day)"""
+        other = project("Other", members=[self.ada])
+        ops.trash(self.internal, actor=self.ada)
+        ops.trash(self.shared, actor=self.ada)
+        real = ops.lock_projects_of
+
+        def moving(*items):
+            if getattr(items[0], "pk", items[0]) == self.internal.pk:
+                with locks.meanwhile():
+                    Item.objects.filter(pk=self.internal.pk).update(project=other)
+            return real(*items)
+
+        with (
+            time_machine.travel(timezone.now() + dt.timedelta(days=31)),
+            mock.patch.object(ops, "lock_projects_of", moving),
+        ):
+            ops.purge_trash()
+        self.assertFalse(Item.objects.filter(pk=self.shared.pk).exists())
 
     def test_list_order(self):
         self.client.force_login(self.ada)
