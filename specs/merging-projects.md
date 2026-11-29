@@ -163,11 +163,19 @@ run for the target's own Basecamp project is unchanged.
 ## API and CLI
 
 - `POST /api/v1/projects/{id}/merge/ {"into_id": TARGET, "confirm":
-  true}` (`into_id` like `organizations/{id}/merge/`): own staff; 400
-  with the plan's sentences (`Refused`, `send` naming `confirm`) unless
-  `confirm`, since a merge always moves and adds; returns the target.
+  KEY}` (`into_id` like `organizations/{id}/merge/`): own staff; 400
+  with the plan's sentences (`Refused`, `send` naming `confirm` with
+  the plan's key as its `value`) unless `confirm` is the plan's key,
+  since a merge always moves and adds; returns the target. Refused like
+  the page when the plan changed since (decided 2026-11-29 by the user,
+  verification round 9: `confirm: true` merged whatever the plan was
+  by then, a client joining between the two requests seeing the source's
+  items unannounced): the same 400 with the new plan and its key,
+  starting "Pitch or Website changed meanwhile: nothing was merged.".
   The projects' `merged_into_id` (null, or the target's ID for readers
   who may open it).
-- `biwak projects merge PROJECT --into TARGET [--confirm]` (CLI
-  0.92.0; `MINIMUM` unchanged): without `--confirm` it prints what the
-  merge would do and that `--confirm` goes ahead.
+- `biwak projects merge PROJECT --into TARGET [--confirm KEY]` (CLI
+  0.92.0; the key 0.94.0, `MINIMUM` 0.94.0: older CLIs send no key and
+  can't merge): without `--confirm` it prints what the merge would do
+  and "Add --confirm KEY to merge."; with it, refused when the plan
+  changed since, saying the new one.

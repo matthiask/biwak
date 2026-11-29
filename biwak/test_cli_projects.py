@@ -6,6 +6,7 @@ from biwak import test_cli
 from biwak.bookmarks import operations as bookmarks
 from biwak.items import operations as ops
 from biwak.items.models import Group
+from biwak.projects import operations as project_ops
 from biwak.projects.models import Membership, Project
 from biwak.test_utils import person, project
 
@@ -245,7 +246,8 @@ class MergeCLITest(test_cli.CLITest):
         self.assertNotEqual(result.exit_code, 0)
         self.assertIn("Moves 1 list to Website.", result.output)
         self.assertIn("Bob Example will be added to Website.", result.output)
-        self.assertIn("Add --confirm to merge anyway.", result.output)
+        key = project_ops.merge_plan(self.pitch, self.project).key()
+        self.assertIn(f"Add --confirm {key} to merge.", result.output)
         self.assertTrue(self.pitch.items.exists())
         data = json.loads(
             self.biwak(
@@ -255,6 +257,7 @@ class MergeCLITest(test_cli.CLITest):
                 "--into",
                 self.project.pk,
                 "--confirm",
+                key,
                 "--json",
             ).stdout
         )
@@ -266,9 +269,18 @@ class MergeCLITest(test_cli.CLITest):
         merged = next(p for p in json.loads(output) if p["id"] == self.pitch.pk)
         self.assertEqual(merged["merged_into_id"], self.project.pk)
 
+    def key(self):
+        return project_ops.merge_plan(self.pitch, self.project).key()
+
     def test_the_output(self):
         result = self.biwak(
-            "projects", "merge", self.pitch.pk, "--into", self.project.pk, "--confirm"
+            "projects",
+            "merge",
+            self.pitch.pk,
+            "--into",
+            self.project.pk,
+            "--confirm",
+            self.key(),
         )
         self.assertEqual(
             result.output, f"Merged #{self.pitch.pk} into #{self.project.pk} Website.\n"
@@ -285,12 +297,40 @@ class MergeCLITest(test_cli.CLITest):
             "--into",
             self.project.pk,
             "--confirm",
+            self.key(),
             user=cleo,
         )
         self.assertEqual(result.exit_code, 1)
         self.assertIn("Only own staff merge projects.", result.output)
         result = self.biwak(
-            "projects", "merge", self.pitch.pk, "--into", self.pitch.pk, "--confirm"
+            "projects",
+            "merge",
+            self.pitch.pk,
+            "--into",
+            self.pitch.pk,
+            "--confirm",
+            "x",
         )
         self.assertEqual(result.exit_code, 1)
         self.assertIn("A project can't be merged into itself.", result.output)
+
+    def test_changed_since(self):
+        """The plan changed after the command said what it does: refused,
+        saying the new plan and its key (decided 2026-11-29 by the user,
+        verification round 9)"""
+        key = self.key()
+        ops.create_list(project=self.pitch, title="Water", creator=self.ada)
+        result = self.biwak(
+            "projects",
+            "merge",
+            self.pitch.pk,
+            "--into",
+            self.project.pk,
+            "--confirm",
+            key,
+        )
+        self.assertEqual(result.exit_code, 1)
+        self.assertIn("Pitch or Website changed meanwhile", result.output)
+        self.assertIn("Moves 2 lists to Website.", result.output)
+        self.assertIn(f"Add --confirm {self.key()} to merge.", result.output)
+        self.assertTrue(self.pitch.items.exists())

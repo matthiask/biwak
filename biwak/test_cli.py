@@ -729,10 +729,11 @@ class CLICommandsTest(CLITest):
         self.assertIn("Logged out from", result.output)
         self.assertFalse(APIToken.objects.exists())
 
-    def test_a_cli_without_discover_is_too_old(self):
-        """``MINIMUM`` 0.87.0 (decided 2026-11-29 by the user, verification
-        round 7): older CLIs and their skills miss ``projects --discover``"""
-        for version, refused in [("0.86.9", True), ("0.87.0", False)]:
+    def test_a_cli_without_the_merge_key_is_too_old(self):
+        """``MINIMUM`` 0.94.0 (verification round 9): older CLIs merge
+        projects without the plan's key and are refused over and over
+        (0.87.0 before: ``projects --discover``)"""
+        for version, refused in [("0.86.9", True), ("0.93.0", True), ("0.94.0", False)]:
             with (
                 self.subTest(version=version),
                 patch.object(biwak_cli.core, "VERSION", version),

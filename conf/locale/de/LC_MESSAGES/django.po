@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Biwak\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-29 15:36+0100\n"
+"POT-Creation-Date: 2026-11-29 15:49+0100\n"
 "PO-Revision-Date: 2026-11-22 14:00+0100\n"
 "Last-Translator: Biwak\n"
 "Language-Team: German\n"
@@ -4375,7 +4375,7 @@ msgstr "Nur Mitarbeitende verwalten Organisationen."
 msgid "%(people)s. Send the IDs of those who move along in move_ids ([] for nobody)."
 msgstr "%(people)s. Schick die IDs derer, die mitverschoben werden, in move_ids ([] für niemanden)."
 
-#: biwak/organizations/api.py biwak/projects/api.py
+#: biwak/organizations/api.py
 msgid "Send “confirm”: true to merge them anyway."
 msgstr "Sende „confirm“: true, um sie trotzdem zusammenzuführen."
 
@@ -5410,6 +5410,11 @@ msgstr "%(field)s darf nicht leer sein."
 #: biwak/projects/api.py
 msgid "Only own staff merge projects."
 msgstr "Nur Mitarbeitende der eigenen Organisation führen Projekte zusammen."
+
+#: biwak/projects/api.py
+#, python-format
+msgid "Send “confirm”: “%(key)s” to merge them."
+msgstr "Sende „confirm“: „%(key)s“, um sie zusammenzuführen."
 
 #: biwak/projects/api.py
 #, python-format
