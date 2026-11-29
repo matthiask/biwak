@@ -85,7 +85,8 @@ Mitteilungen, Dokumente und Dateien, Check-ins, Mitglieder.
   Organisation oder der Adresse, in beliebiger Reihenfolge, und wähle
   dann mit den Pfeiltasten und Enter oder mit einem Klick.
 - Archivierte Projekte sind aus dem Weg; die Projektseite hat ein
-  Archiv.
+  Archiv. Alles darin bleibt lesbar, aber nichts Neues kommt dazu:
+  keine neuen To-dos oder Mitteilungen.
 
 ## Vorlagen
 

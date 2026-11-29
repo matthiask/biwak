@@ -75,7 +75,8 @@ lists, messages, docs and files, check-ins, members.
   search field: type parts of the name, the organization or the address,
   in any order, then choose with the arrow keys and Enter or a click.
 - Archived projects are out of the way; the projects page has an
-  archive.
+  archive. Everything in them stays readable, but nothing new comes in:
+  no new to-dos or messages.
 
 ## Templates
 

@@ -182,8 +182,10 @@
           class="text-reset text-decoration-none"
           href="{% url 'project_messages' project.pk %}"
         >{% translate "Messages" %}</a>
-        <a class="btn btn-sm btn-quiet" href="{% url 'message_new' project.pk %}">{% icon "plus-lg" %}<span
-          >{% translate "New message" %}</span></a>
+        {% if not project.archived_at %}
+          <a class="btn btn-sm btn-quiet" href="{% url 'message_new' project.pk %}">{% icon "plus-lg" %}<span
+            >{% translate "New message" %}</span></a>
+        {% endif %}
       </h2>
       <div class="list-group mb-3">
         {% for item in front_messages %}

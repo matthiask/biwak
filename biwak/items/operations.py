@@ -59,7 +59,7 @@ from biwak.items.models import (
 )
 from biwak.live import announce as live
 from biwak.projects import operations as project_ops
-from biwak.projects.models import Membership, knows_people_of
+from biwak.projects.models import Membership, Project, knows_people_of
 from biwak.public_links.operations import end_links
 from biwak.richtext import checklists
 from biwak.richtext.text import line_breaks
@@ -367,7 +367,15 @@ def create_message(
     also=(),
 ):
     """Tells those told by default and ``also`` these people
-    (``notify_people()``, specs/notifications.md)"""
+    (``notify_people()``, specs/notifications.md). ``ValueError`` in an
+    archived project, read under its lock (``takes_messages()``, decided
+    2026-11-29 by the user: like to-dos); the import brings them anyway."""
+    if not is_importing():
+        project = Project.objects.select_for_update().get(pk=project.pk)
+        if not takes_messages(project):
+            raise ValueError(
+                gettext("No messages can be posted in an archived project.")
+            )
     item = create_item(
         project=project,
         kind=Kind.MESSAGE,
@@ -2597,6 +2605,12 @@ def takes_todos(todolist_item):
         todolist_item.status == Status.ACTIVE
         and todolist_item.project.archived_at is None
     )
+
+
+def takes_messages(project):
+    """Whether new messages go into the project: not archived
+    (specs/archiving.md, decided 2026-11-29 by the user, like to-dos)"""
+    return project.archived_at is None
 
 
 def refuse_closed(todolist_item):

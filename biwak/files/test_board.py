@@ -13,10 +13,12 @@ from django.utils.html import strip_tags
 
 from biwak.accounts.models import NotificationLevel
 from biwak.activity.models import Action, Event, Notification
+from biwak.activity.operations import importing
 from biwak.files import board, operations, queries
 from biwak.items import operations as ops
 from biwak.items.models import Comment, Item, MessageCategory
-from biwak.projects.models import Membership
+from biwak.projects import operations as project_ops
+from biwak.projects.models import Membership, Project
 from biwak.test_utils import person, project
 
 
@@ -803,3 +805,56 @@ class OrderTest(Fixture, TestCase):
             titles = [i.title for i in response.context["front_messages"]]
             self.assertEqual(titles[:2], ["Recent", "Shared news"])
             self.assertNotEqual(user.is_client, "Secret plans" in titles)
+
+
+class ArchivedProjectTest(Fixture, TestCase):
+    """No new messages in archived projects, like to-dos (decided 2026-11-29
+    by the user, after verification round 6: filing a forwarded mail as a
+    message there wasn't refused, nor posting one)"""
+
+    REFUSED = "No messages can be posted in an archived project."
+
+    def setUp(self):
+        super().setUp()
+        project_ops.archive_project(self.project, actor=self.ada)
+
+    def test_the_operation(self):
+        # Also with the project read before it was archived
+        stale = Project.objects.get(pk=self.project.pk)
+        stale.archived_at = None
+        with self.assertRaisesMessage(ValueError, self.REFUSED):
+            ops.create_message(project=stale, title="Late", creator=self.ada)
+        self.assertFalse(Item.objects.filter(title="Late").exists())
+
+    def test_the_import_brings_them(self):
+        with importing():
+            ops.create_message(project=self.project, title="Imported", creator=self.ada)
+        self.assertTrue(Item.objects.filter(title="Imported").exists())
+
+    def test_the_page(self):
+        self.client.force_login(self.ada)
+        url = reverse("message_new", args=[self.project.pk])
+        for page in [
+            reverse("project_messages", args=[self.project.pk]),
+            self.project.get_absolute_url(),
+        ]:
+            self.assertNotContains(self.client.get(page), url)
+        response = self.client.post(url, {"title": "Late", "content": "Hi"})
+        self.assertContains(response, self.REFUSED)
+        self.assertFalse(Item.objects.filter(title="Late").exists())
+
+    def test_the_api(self):
+        self.client.force_login(self.ada)
+        response = self.client.post(
+            f"/api/v1/projects/{self.project.pk}/messages/",
+            {"title": "Late", "content": "Hi"},
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 400, response.content)
+        self.assertEqual(response.json()["detail"], self.REFUSED)
+
+    def test_the_palette(self):
+        from biwak.palette.actions import in_project
+
+        labels = [action["label"] for action in in_project(self.ada, self.project)]
+        self.assertNotIn("New message", labels)

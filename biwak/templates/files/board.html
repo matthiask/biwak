@@ -8,8 +8,10 @@
     <h1 class="wb-title">{% translate "Messages" %}</h1>
     <div class="wb-page-actions">
       {% include "files/_messages_order.html" %}
-      <a class="btn btn-sm btn-primary" href="{% url 'message_new' project.pk %}">{% icon "plus-lg" %}<span
-        >{% translate "New message" %}</span></a>
+      {% if not project.archived_at %}
+        <a class="btn btn-sm btn-primary" href="{% url 'message_new' project.pk %}">{% icon "plus-lg" %}<span
+          >{% translate "New message" %}</span></a>
+      {% endif %}
     </div>
   </div>
   <div class="list-group mb-3" id="messages">

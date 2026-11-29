@@ -389,15 +389,24 @@ def message_create(request, project_id: int, data: MessageIn):
     if not request.user.is_client:
         refuse_client_switch(project, data.visible_to_clients)
     visible = ops.message_visibility(request.user, data.visible_to_clients)
-    item = ops.create_message(
-        project=project,
-        title=title,
-        content=resolve_for_new(project, visible, data.content, author=request.user),
-        category=_category(data.category_id),
-        creator=request.user,
-        visible=visible,
-        also=also_people(project, data.also, data.notify, visible=visible),
-    )
+    if not ops.takes_messages(project):
+        # Also refused by the operation, under the project's lock
+        raise HttpError(400, _("No messages can be posted in an archived project."))
+    try:
+        item = ops.create_message(
+            project=project,
+            title=title,
+            content=resolve_for_new(
+                project, visible, data.content, author=request.user
+            ),
+            category=_category(data.category_id),
+            creator=request.user,
+            visible=visible,
+            also=also_people(project, data.also, data.notify, visible=visible),
+        )
+    except ValueError as exc:
+        # Archived meanwhile
+        raise HttpError(400, str(exc)) from exc
     return Status(201, message_out(_message(request, item.pk), request.user))
 
 
