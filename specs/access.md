@@ -171,7 +171,9 @@ through every entry point (`AGENTS.md`).
   whoever hid or moved them, nobody told; `ops.unassign_hidden()` in
   `set_visibility()` and `move_todos()`). Completed to-dos keep them, as
   everywhere. Showing the list again doesn't bring the assignments back.
-  Inactive clients are judged as if active.
+  Inactive clients are judged as if active. No data migration for
+  clients assigned in internal lists before (decided 2026-11-29 by the
+  user).
 - **Reactions follow the item like comments** (decided 2026-11-29 by
   the user, verification round 5): reactions made while it was internal
   show when it's shown, like the comments written meanwhile; the

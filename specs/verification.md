@@ -1018,7 +1018,8 @@ no request (the browser test uploads with `fetch`);
 **Built afterwards** (2026-11-29, rounds 4 and 5's open points for
 notifications, to-dos and the admin): hiding a list or moving to-dos
 into an internal one unassigns clients from the open ones they can't
-open any more (showing it again doesn't bring them back, `access.md`);
+open any more (showing it again doesn't bring them back, `access.md`;
+no data migration for earlier ones, the user);
 somebody added to and removed from "People asked" in one session isn't
 told (`checkins.md`); "I'm back" and changing the quiet hours hold what
 waits as of then, so it doesn't depend on a `send_mails` run
@@ -1028,7 +1029,7 @@ repeat moved to the next to-do follows only what the editor sees
 (`todos.md`).
 Docs and files: images pasted from another item get their own row in
 every text, not only docs (`files.md`; staff pasting an internal item's
-image into a visible text share it); pending typing is saved before
+image into a visible text share it, confirmed by the user); pending typing is saved before
 organization changes, merging, marking the own organization,
 deactivating and the Django admin's changes (`collaboration.md`); "Attach
 files" showed before the live editor's first sync and dropped what was

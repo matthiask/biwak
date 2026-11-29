@@ -89,7 +89,8 @@ its item's.
   references the one saving can see, a row pointing at the same
   stored file with a new key, the stored text changed to it
   (`attachments.share_seen()`), so pages, mails and public links render
-  them. One mechanism: `attachments.link()` does it for every text it
+  them. Also from an internal item into a text clients see: whoever
+  pastes it shares it (confirmed by the user 2026-11-29). One mechanism: `attachments.link()` does it for every text it
   links (to-dos' notes, messages, comments, answers, lists' and files'
   descriptions, docs made or changed through the API and the CLI) and
   returns the text the operation stores; docs typed live do it for every
