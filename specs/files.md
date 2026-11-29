@@ -472,7 +472,13 @@ versions.
   Broken files have none (404, logged, remembered: not parsed again).
   A storage error while reading the file is an error (500), not
   remembered (found 2026-11-28, verification of the risks: it was "no
-  preview" for good). Only the current version's.
+  preview" for good). Only the current version's. Bounded (found
+  2026-11-29, verification round 6: a tiny PDF with a tall, thin page
+  rendered a bitmap of gigabytes): at most 4000 pixels high too (a PDF
+  page rendered at that scale, a tall image scaled to it); images with
+  more than 50 million pixels have none (checked before decoding; the
+  limit chosen 2026-11-29, to confirm with the user), JPEGs decoded at
+  the smallest scale still 400 pixels wide (Pillow's `draft()`).
 
 ## Who may change what
 

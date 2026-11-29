@@ -6,12 +6,13 @@ from unittest.mock import patch
 from urllib.parse import parse_qs, quote, urlsplit
 
 import boto3
+import pypdfium2
 from django.core.files.base import ContentFile
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.test import TestCase, override_settings
+from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 from moto import mock_aws
-from PIL import Image
+from PIL import Image, ImageFile
 
 from biwak.accounts.models import NotificationLevel
 from biwak.activity.models import Action, Event, Notification
@@ -1674,6 +1675,39 @@ class PreviewTest(Fixture, TestCase):
         },
     }
 )
+class PreviewSizeTest(SimpleTestCase):
+    """What a preview decodes is bounded (found 2026-11-29, verification
+    round 6: a tiny PDF with a tall, thin page rendered a bitmap of
+    gigabytes, and images were decoded whole whatever their size)"""
+
+    def test_a_tall_pdf_page_renders_a_bounded_bitmap(self):
+        # 20 x 14400 pt: 400 x 288,000 pixels at the width's scale
+        document = pypdfium2.PdfDocument.new()
+        document.new_page(20, 14400)
+        out = io.BytesIO()
+        document.save(out)
+        image = previews._pdf_page(out.getvalue())
+        self.assertLessEqual(image.height, 4000)
+        self.assertLessEqual(image.width, 400)
+        # Ordinary pages as before
+        self.assertEqual(previews._pdf_page(pdf()).size, (400, 800))
+
+    def test_jpegs_are_decoded_at_a_smaller_scale(self):
+        out = io.BytesIO()
+        Image.new("RGB", (3200, 1600), "red").save(out, "JPEG")
+        self.assertEqual(previews._image(out.getvalue()).size, (800, 400))
+
+    def test_too_many_pixels_are_refused_before_decoding(self):
+        with (
+            patch.object(previews, "MAX_PIXELS", 800 * 400 - 1),
+            patch.object(ImageFile.ImageFile, "load") as load,
+            self.assertRaises(previews.TooLarge),
+        ):
+            previews._image(png(800, 400))
+        load.assert_not_called()
+        self.assertEqual(previews._image(png(800, 400)).size, (800, 400))
+
+
 class BucketTest(Fixture, TestCase):
     def setUp(self):
         boto3.client("s3", region_name="us-east-1").create_bucket(Bucket="biwak-test")

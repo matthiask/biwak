@@ -1,7 +1,7 @@
 """Previews of images and PDFs (specs/files.md, stage 2)
 
-A WebP thumbnail 400 pixels wide (images smaller than that keep their
-size), made on the first request and stored next to the file
+A WebP thumbnail 400 pixels wide, at most 4000 high (images smaller than
+that keep their size), made on the first request and stored next to the file
 (``files/<project>/<key>/preview/preview.webp``). PDFs show their first page
 (pypdfium2, no system packages). Like downloads, previews are only served
 after the visibility check.
@@ -21,13 +21,34 @@ from biwak.files.models import failed_preview_name, preview_name
 logger = logging.getLogger(__name__)
 
 WIDTH = 400
+# At most ten times as high as wide: a tall, thin PDF page at 400 pixels
+# wide was a bitmap of gigabytes (found 2026-11-29, verification round 6)
+HEIGHT = 4000
+# Images with more pixels (after a JPEG's smaller scale) aren't decoded:
+# about 200 MB in memory (chosen 2026-11-29, verification round 6)
+MAX_PIXELS = 50_000_000
 
 # pdfium isn't thread safe
 _pdfium = threading.Lock()
 
 
+class TooLarge(Exception):
+    """An image with more than ``MAX_PIXELS``: no preview"""
+
+
+def _scale(width, height):
+    """The factor fitting ``width`` x ``height`` into ``WIDTH`` x ``HEIGHT``"""
+    return min(WIDTH / max(width, 1), HEIGHT / max(height, 1))
+
+
 def _image(data):
+    """The image, its size checked before decoding it; JPEGs decoded at the
+    smallest scale still at least ``WIDTH`` wide (``draft()``; both sides,
+    the orientation may turn it)"""
     image = Image.open(io.BytesIO(data))
+    image.draft("RGB", (WIDTH, WIDTH))
+    if image.width * image.height > MAX_PIXELS:
+        raise TooLarge(image.size)
     image.load()
     return ImageOps.exif_transpose(image)
 
@@ -39,15 +60,18 @@ def _pdf_page(data):
         pdf = pypdfium2.PdfDocument(data)
         try:
             page = pdf[0]
-            scale = WIDTH / max(page.get_width(), 1)
+            scale = _scale(page.get_width(), page.get_height())
             return page.render(scale=scale).to_pil()
         finally:
             pdf.close()
 
 
 def _webp(image):
-    if image.width > WIDTH:
-        image = image.resize((WIDTH, max(1, round(image.height * WIDTH / image.width))))
+    if (scale := _scale(image.width, image.height)) < 1:
+        image = image.resize((
+            max(1, round(image.width * scale)),
+            max(1, round(image.height * scale)),
+        ))
     if image.mode not in {"RGB", "RGBA"}:
         image = image.convert("RGBA" if "transparency" in image.info else "RGB")
     out = io.BytesIO()

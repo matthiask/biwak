@@ -134,7 +134,8 @@ all of them ("Ada uploaded 5 files to Minutes"), not one per file; more
 files uploaded into the same folder within ten minutes join it, and the
 mail waits until all files are up, or an hour at most.
 
-A file's page shows a preview for images and PDFs, its description,
+A file's page shows a preview for images (up to 50 megapixels) and
+PDFs, its description,
 comments and "Download". "Replace" (or "Upload a new version") puts a
 new version in place: the link, the comments and the earlier versions
 stay. Earlier versions are for staff. Clients can only replace or
