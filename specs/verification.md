@@ -1976,6 +1976,33 @@ decide `is_own` and the kind on instances read before the locks; a
 `mark_own()` retry doesn't lock the organization marked own meanwhile;
 a person added in the admin doesn't lock their organization's row.
 
+**Built** (2026-11-29, branch `fix17-across`), each with the throwaway
+test made a real one (two connections where it deadlocked, the order
+check otherwise): inviting locks the projects of the people it
+activates with the invitation's, at the start (`lock_access(projects=)`);
+moving people along into the own organization locks the all-access
+projects first (`lock_access(staff=org.is_own)`; the only caller of
+`set_organization()` under an earlier `lock_access()` with another
+set); the import reads its project again under the lock for what it
+creates at the top and the people it adds, and follows a merge
+meanwhile (`Importer._follow_merge()`, 12 queries more in the first
+run); merging organizations and changing a kind decide on the rows
+read again under their locks (`org_ops.read_again()`: gone, "…was
+merged into another one or deleted meanwhile."; the target made the own
+one, `Busy`), which settles the `is_own`/kind risk; adding somebody
+deactivated meanwhile is refused (`Gone`, the message for somebody
+read inactive, no mail); purging the trash and deleting drafts go by
+id, following a move (one moved into a held project waits for the
+next run), marking stale to-dos skips one moved meanwhile without an
+error; a second admin activating somebody gets their page; the skip
+counter catches the cache's errors (a warning) and a stretch ends after
+10 minutes without a skip (the entry expires then too). The other
+risks: marking the own organization reads which one is the own again
+after its rows' locks and takes them again with one marked meanwhile
+(`lock_access(organizations=)` takes a function); a person added in
+the admin locks their organization's row (`lock_joined()`), like a
+move.
+
 **Write paths and refusals**
 
 1. An error answer to an in-place edit (503, 410, 404) removes the form
