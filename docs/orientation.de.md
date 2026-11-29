@@ -315,7 +315,9 @@ Personen mit einem Konto werden ihnen hinzugefügt und behalten ihre
 Organisation (eine neue, in ihrer Zeile eingegebene wird nicht angelegt;
 die Seite sagt es) und ihren Namen: Der Name in ihrer Zeile wird nur
 für jemanden ohne Namen eingesetzt, dessen Namen du bearbeiten darfst,
-sonst sagt die Seite „Name von … behalten.“ Vom Import angelegte
+sonst sagt die Seite „Name von … behalten.“ (oder, für Mitarbeitende ohne
+Namen, eingeladen von jemandem, der kein Admin ist, „Nur Admins geben
+Mitarbeitenden einen Namen: … bleibt ohne Namen.“) Vom Import angelegte
 Personen, die auf die Aktivierung warten, werden aktiviert und bekommen
 die Einladung, die alle ihre Projekte nennt. Lässt sich eine Zeile nicht
 einladen (jemand, der nicht mehr dabei ist und zuerst aktiviert werden

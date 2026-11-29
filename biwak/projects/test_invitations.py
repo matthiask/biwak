@@ -229,6 +229,27 @@ class FormTest(TestCase):
         self.assertContains(response, "Kept Carl Example&#x27;s name.")
         self.assertNotContains(response, "Kept Nina")
 
+    def test_no_name_for_staff_from_staff(self):
+        # Without a name, saying why (decided 2026-11-29 by the user,
+        # verification round 8: "Kept …'s name." for no name)
+        sam = person("Sam")
+        sam.full_name = ""
+        sam.email = "sam.private@agency.example"
+        sam.save()
+        self.client.force_login(self.ada)
+        response = self.post(
+            self.url, self.data({"email": sam.email, "full_name": "Sam Example"})
+        )
+        self.assertEqual(response.status_code, 302)
+        sam.refresh_from_db()
+        self.assertEqual(sam.full_name, "")
+        response = self.client.get(response.url)
+        self.assertContains(
+            response,
+            "Only admins name staff: sam.private@agency.example stays without a name.",
+        )
+        self.assertNotContains(response, "Kept")
+
     def test_from_the_people_page(self):
         self.client.force_login(self.ada)
         response = self.client.get(reverse("people"))
@@ -1007,7 +1028,8 @@ class APITest(TestCase):
                 "projects": [self.shop.pk],
             },
         )
-        self.assertEqual(response.json()[0]["name_given"], "kept")
+        # Saying why (verification round 8)
+        self.assertEqual(response.json()[0]["name_given"], "refused")
         sam.refresh_from_db()
         self.assertEqual(sam.full_name, "")
 

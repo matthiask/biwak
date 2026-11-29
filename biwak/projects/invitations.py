@@ -126,6 +126,12 @@ class InvitePeopleForm(Form):
         return self.rows.is_valid() and valid
 
 
+def refused_name(user):
+    """Why a row's name wasn't given (``Invited.name_given`` "refused"):
+    only admins name staff (``activation.can_change()``)"""
+    return _("Only admins name staff: %(name)s stays without a name.") % {"name": user}
+
+
 def invite_people(request, project=None):
     """The form with the projects and a row per person: a modal, also a
     page; ``project`` is chosen already (a project's people page)"""
@@ -216,6 +222,10 @@ def invite_people(request, project=None):
                     messages.info(
                         request, _("Kept %(name)s's name.") % {"name": one.user}
                     )
+                elif one.name_given == "refused":
+                    # Without one, saying why (decided 2026-11-29 by the
+                    # user, verification round 8)
+                    messages.info(request, refused_name(one.user))
             if project is not None:
                 return redirect("project_people", pk=project.pk)
             return redirect(reverse("people") + "?invited=1")

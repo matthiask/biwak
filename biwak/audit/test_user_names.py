@@ -34,3 +34,16 @@ class UserNamesTest(TestCase):
             (name,) = cursor.fetchone()
         self.assertEqual(name, f"user-{ada.pk}-Ada PM")
         self.assertEqual(audit_user_ids(name), [ada.pk])
+
+    def test_a_short_name_with_a_fullwidth_comma(self):
+        """NFKD makes "，" a comma: dropped after normalizing (found
+        2026-11-29, verification round 8)"""
+        ada = person("Ada")
+        ada.short_name = "Ada\uff0c PM"
+        ada.save()
+        set_user_name(ada)
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT current_setting('application_name')")
+            (name,) = cursor.fetchone()
+        self.assertEqual(name, f"user-{ada.pk}-Ada PM")
+        self.assertEqual(audit_user_ids(name), [ada.pk])

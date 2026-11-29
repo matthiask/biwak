@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Biwak\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-29 13:50+0100\n"
+"POT-Creation-Date: 2026-11-29 14:40+0100\n"
 "PO-Revision-Date: 2026-11-22 14:00+0100\n"
 "Last-Translator: Biwak\n"
 "Language-Team: German\n"
@@ -617,13 +617,13 @@ msgstr "Person"
 msgid "people"
 msgstr "Personen"
 
-#: biwak/accounts/models.py biwak/activity/mentions.py
+#: biwak/accounts/models.py biwak/organizations/names.py
 #, python-format
 msgid "Someone at %(organization)s"
 msgstr "Jemand von %(organization)s"
 
-#: biwak/accounts/models.py biwak/activity/feed.py biwak/activity/mentions.py
-#: biwak/api_conventions.py biwak/files/docs.py biwak/items/editing.py
+#: biwak/accounts/models.py biwak/activity/feed.py biwak/api_conventions.py
+#: biwak/files/docs.py biwak/items/editing.py biwak/organizations/names.py
 msgid "Someone"
 msgstr "Jemand"
 
@@ -5457,6 +5457,11 @@ msgstr "Projekte"
 #: biwak/projects/invitations.py
 msgid "Everybody in the rows joins all of them."
 msgstr "Alle Personen in den Zeilen kommen in alle diese Projekte."
+
+#: biwak/projects/invitations.py
+#, python-format
+msgid "Only admins name staff: %(name)s stays without a name."
+msgstr "Nur Admins geben Mitarbeitenden einen Namen: %(name)s bleibt ohne Namen."
 
 #: biwak/projects/invitations.py
 msgid "Nobody has been invited: correct the rows marked below."

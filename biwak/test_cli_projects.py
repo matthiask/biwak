@@ -62,10 +62,13 @@ class ProjectsCLITest(test_cli.CLITest):
     def test_discover_with_what_it_doesnt_take(self):
         """A usage error instead of ignoring one (found 2026-11-29,
         verification round 7): templates aren't to discover, and the list
-        is by name"""
+        is by name; ``--joinable`` and ``--all`` are other lists"""
         for args, message in [
             (["--templates"], "--discover and --templates"),
             (["--order", "activity"], "--discover lists by name"),
+            # Found 2026-11-29, verification round 8
+            (["--joinable"], "Only one of --discover, --joinable and --all"),
+            (["--all"], "Only one of --discover, --joinable and --all"),
         ]:
             with self.subTest(args):
                 result = self.biwak("projects", "--discover", *args)
@@ -111,6 +114,11 @@ class ProjectGapsCLITest(test_cli.CLITest):
         team = project("Team")
         self.assertIn("Joined", self.biwak("projects", "join", team.pk).output)
         self.assertTrue(team.is_member(self.ada))
+        # Like the page (decided 2026-11-29 by the user, verification round 8)
+        self.assertEqual(
+            self.biwak("projects", "join", team.pk).output,
+            "Already a member of Team.\n",
+        )
         # Ada isn't an admin: she can't join anything she doesn't see
         result = self.biwak("projects", "join", project("Secret", all_access=False).pk)
         self.assertEqual(result.exit_code, 1)

@@ -221,3 +221,34 @@ class PeopleTest(PaletteBase):
 
     def test_emails_are_not_searched(self):
         self.assertEqual(self.titles(self.ada, "example.org"), [])
+
+    def test_people_without_a_name(self):
+        """Found like the ``@`` list finds them (decided 2026-11-29 by the
+        user, verification round 8): by the address for those who see it,
+        by "Someone at <organization>" for the others"""
+        from biwak.organizations.models import Organization
+
+        other = Organization.objects.create(name="Other Client Ltd", kind="client")
+        olga = person("Olga", client=True, organization=other)
+        olga.full_name = ""
+        olga.email = "olga.private@other.example"
+        olga.save()
+        otto = person("Otto", client=True, organization=other)
+        self.camp.memberships.create(user=olga)
+        self.camp.memberships.create(user=otto)
+        olga_for_staff = "olga.private@other.example, Other Client Ltd"
+        for user, query, titles in [
+            (self.ada, "olga", [olga_for_staff]),
+            (self.ada, "someone", []),
+            (self.cleo, "someone", ["Someone at Other Client Ltd"]),
+            (self.cleo, "some oth", ["Someone at Other Client Ltd"]),
+            (self.cleo, "other client", ["Someone at Other Client Ltd"]),
+            (self.cleo, "olga", []),
+            # Her colleague sees her address
+            (otto, "olga", ["olga.private@other.example, Other Client Ltd"]),
+            (otto, "someone", []),
+        ]:
+            with self.subTest(user=user, query=query):
+                self.assertEqual(self.titles(user, query), titles)
+        # Named people aren't found by their address
+        self.assertEqual(self.titles(self.ada, "cleo@example.org"), [])

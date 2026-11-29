@@ -254,6 +254,11 @@ def invitations_create(
         click.echo(f"{word}: {invited['person']['name']} ({invited['person']['id']})")
         if invited.get("name_given") == "kept":
             click.echo(f"Kept {invited['person']['name']}'s name.")
+        elif invited.get("name_given") == "refused":
+            click.echo(
+                f"Only admins name staff: {invited['person']['name']} stays"
+                " without a name."
+            )
     return None
 
 

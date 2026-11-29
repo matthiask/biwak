@@ -20,7 +20,7 @@ import { askLink } from "./link.js"
 import { FRAGMENT } from "./live-schema.js"
 import { serialize } from "./markdown.js"
 import { markdownSlice, mentions, pasting } from "./plugins.js"
-import { schema, setAttachmentUrl } from "./schema.js"
+import { schema, setAttachmentUrl, setMentionNames } from "./schema.js"
 import { tableBar } from "./tables.js"
 
 export { FRAGMENT }
@@ -63,7 +63,8 @@ function emptyTitle(text) {
 // ``place``: where the editor goes; ``mayType()`` says whether it's
 // editable now; ``upload(files)`` attaches files; ``mentionsUrl`` the `@`
 // list's endpoint; ``label`` for screen readers; ``titlePlaceholder`` is
-// shown in an empty first line (the doc's title, decided 2026-11-23)
+// shown in an empty first line (the doc's title, decided 2026-11-23);
+// ``mentionNames`` the JSON of the reader's names for stale labels
 export function liveEditor(
   place,
   {
@@ -75,9 +76,11 @@ export function liveEditor(
     label,
     attachmentUrl,
     titlePlaceholder,
+    mentionNames,
   },
 ) {
   setAttachmentUrl(attachmentUrl)
+  setMentionNames(mentionNames)
   const fragment = ydoc.getXmlFragment(FRAGMENT)
   const editor = { active: true }
   const view = createView(place, {

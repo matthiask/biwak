@@ -46,6 +46,7 @@
     data-collab-here="{% translate 'Also here:' %}"
     data-collab-title="{% translate 'Title' %}"
     {% if can_edit %}{% attachments_attrs project item %} data-mentions="{% url 'mentionable' item.pk %}"{% endif %}
+    data-mention-names="{% mention_names item.doc.content item %}"
   >
     <div class="d-flex flex-wrap align-items-center gap-3 small text-body-secondary mb-2">
       <span data-collab-status role="status">{% translate "Connecting…" %}</span>

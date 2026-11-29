@@ -127,7 +127,9 @@ people only).
   by everybody in a doc, reads like a client), so every page, mail
   sender, the API's `name` and the `@` list follow. `display_name`
   ("Ada, Example Ltd") doesn't add the organization to "Someone at
-  Example Ltd" again (found 2026-11-29, verification round 7). The
+  Example Ltd" again (found 2026-11-29, verification round 7), nor do
+  the `@` list and the feed's person filter (found 2026-11-29,
+  verification round 8; `User.name_has_organization(viewer)`). The
   invitation mail (also "Resend" and "Activate with the mail") and the
   sign-in reset mail are rendered for their recipient like the others
   (`reading_as()`, found 2026-11-29, verification round 7: they showed a
@@ -139,7 +141,9 @@ people only).
   becomes "Moritz F." (the last name's first letter); if that still
   collides, everybody involved gets the full name. `display_names(viewer)`
   in `biwak/organizations/names.py`, computed once per viewer (a request's
-  user, a mail's recipient) over `known_people()`, not stored; `{%
+  user, a mail's recipient) over `known_people()`, not stored, in one
+  query (people without a name took two more each until 2026-11-29,
+  verification round 8); `{%
   short_name person %}` in templates. The `@` list writes the form unique
   for the one typing. Not for the API's and CLI's `short_name` (data),
   the live editor's labels (one for all who see it) or the audit log.

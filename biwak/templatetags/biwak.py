@@ -14,7 +14,7 @@ from markdown_it.token import Token
 from mdit_py_plugins.tasklists import tasklists_plugin
 
 from biwak import forms
-from biwak.organizations.names import display_name, mention_label
+from biwak.organizations.names import display_name
 
 
 register = template.Library()
@@ -80,8 +80,9 @@ def _mentions(state):
                 label = label.removeprefix("@")
                 if other := others.get(int(match[1])):
                     # Never an address stored as the label (verification
-                    # round 7)
-                    label = mention_label(other, label)
+                    # round 7), a neutral one as the reader's current name
+                    # (round 8, ``names.shown_label()``)
+                    label = other(label)
                 mention.content = escape(f"@{label}")
             result.append(mention)
             index = end + 1
@@ -180,6 +181,17 @@ def checklist_markdown(context, text, item, comment=None, *, without_title=False
 
 
 @register.simple_tag
+def mention_names(text, item=None):
+    """The editors' names for mentions with stale labels, as JSON for
+    ``data-mention-names`` (``mentions.editor_names()``)"""
+    import json
+
+    from biwak.activity.mentions import editor_names
+
+    return json.dumps(editor_names(text, item))
+
+
+@register.simple_tag
 def public_markdown(text, link, *, without_title=False):
     """The text on the public page of ``link`` (specs/public-links.md):
     nobody looked up, checkboxes disabled, the item's attachments at their
@@ -223,7 +235,7 @@ def render_markdown(
     turns them into ☐ and ☑ (mails). ``without_title`` leaves out the
     first line when it's a heading: a doc's title (``doc_title()``), which
     its page's header shows; the checkboxes keep their numbers."""
-    from biwak.activity.mentions import mentioned_ids, reader, unknown, visible_people
+    from biwak.activity.mentions import mentioned_ids, others, reader, visible_people
 
     text = str(text or "")
     ids = mentioned_ids(text)
@@ -232,7 +244,7 @@ def render_markdown(
     )
     env = {
         "people": people,
-        "others": unknown(ids, people),
+        "others": others(ids, people, item, public=public_token is not None),
         "reader": reader(),
         "links": not absolute and not glyphs and public_token is None,
         "tickable": tickable,

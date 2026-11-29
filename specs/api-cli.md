@@ -68,7 +68,11 @@ API first: everything the web interface does is possible through the API
   `joinable_projects()` in `biwak/projects/operations.py`): staff create
   projects (the creator becomes a member, no event); admins list
   (`GET /api/v1/projects/joinable/`) and join limited projects they're
-  not in; own staff list the all-access projects to discover
+  not in (`joined` says whether it did: `biwak projects join` says
+  "Already a member of Website." like the page, decided 2026-11-29 by
+  the user, verification round 8; `projects --discover`, `--joinable`
+  and `--all` are other lists, one at a time, a usage error instead of
+  ignoring one, found then); own staff list the all-access projects to discover
   (`GET /api/v1/projects/?discover=true`, `projects-overview.md`); `DELETE /api/v1/projects/{id}/members/{person_id}/` removes a
   member, own staff only, themselves included (clients and externals get
   403, for themselves too: nobody leaves, decided 2026-11-22,

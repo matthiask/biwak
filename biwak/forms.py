@@ -53,6 +53,14 @@ class BootstrapMixin:
             widget.attrs.setdefault("data-mentions", "")
             # Every text is Markdown: the toolbar of toolbar.js
             widget.attrs.setdefault("data-toolbar", "")
+            bound = super().__getitem__(name)
+            value = bound.value()
+            if isinstance(value, str) and "](person:" in value:
+                from biwak.activity.mentions import editor_names
+
+                # The reader's names for stale labels (verification round 8)
+                widget.attrs["data-mention-names"] = json.dumps(editor_names(value))
+            return bound
         return super().__getitem__(name)
 
     def _clean_fields(self):
@@ -67,6 +75,12 @@ class BootstrapMixin:
                 value = line_breaks(value)
                 if isinstance(initial, str) and initial:
                     value = keep_source(value, line_breaks(initial))
+                if "](person:" in value:
+                    from biwak.activity.mentions import safe_labels
+
+                    # Never an address as a label, also typed by hand
+                    # (verification round 8)
+                    value = safe_labels(value)
                 self.cleaned_data[name] = value
 
 
@@ -265,7 +279,12 @@ class ComboboxSelect(forms.Select):
 
 def person_label(person):
     """Who someone is, in a long list of people: "Ada Example · Example
-    Client Ltd", the organization's name (staff without one: "staff")"""
+    Client Ltd", the organization's name (staff without one: "staff");
+    not again after "Someone at Example Client Ltd" (verification round 8)"""
+    from biwak.accounts.readers import reader
+
+    if person.name_has_organization(reader()):
+        return str(person)
     if person.organization_id:
         return f"{person} · {person.organization_name}"
     if not person.is_client:

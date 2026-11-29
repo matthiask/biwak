@@ -17,7 +17,7 @@ tokens) or of the mail (``reading_as()``); nobody set reads like a client.
 import re
 
 from django.db import models
-from django.utils.translation import gettext, gettext as _
+from django.utils.translation import gettext as _
 
 from biwak.accounts.models import User, shows_email
 from biwak.accounts.quiet import away_detail, away_notice
@@ -25,7 +25,15 @@ from biwak.accounts.readers import reader, reading_as  # noqa: F401
 from biwak.activity.models import Mention
 from biwak.activity.notify import people_who_see
 from biwak.activity.operations import is_importing, subscribe
-from biwak.organizations.names import display_name, display_names, mention_label
+from biwak.organizations.names import (
+    display_name,
+    display_names,
+    mention_label,
+    neutral_organization,
+    neutral_words,
+    safe_label,
+    shown_label,
+)
 from biwak.projects.models import knows_everybody, knows_people_of
 
 
@@ -52,7 +60,8 @@ def known_to(people, project, person):
 def syntax(user, viewer=None):
     """The mention with the name the viewer (the one typing) sees, safe for
     every reader (``mention_label()``: never an address)"""
-    return f"[@{mention_label(user, display_name(user, viewer))}](person:{user.pk})"
+    label = safe_label(mention_label(user, display_name(user, viewer)))
+    return f"[@{label}](person:{user.pk})"
 
 
 def unknown(ids, people):
@@ -66,6 +75,32 @@ def unknown(ids, people):
         user.pk: user
         for user in User.objects.filter(pk__in=ids).select_related("organization")
     }
+
+
+def others(ids, people, item=None, *, public=False):
+    """``{ID: function(label) -> shown label}`` of those mentioned (``ids``)
+    not in ``people``, whose labels are shown (``names.shown_label()``):
+    their current name for readers who may know them (``known_to()`` in
+    the item's project; everybody's for own staff), not on public pages"""
+    users = unknown(ids, people)
+    viewer = reader()
+    if public or not users:
+        knowing = set()
+    elif item is not None:
+        knowing = set(
+            known_to(
+                User.objects.filter(pk__in=users), item.project, viewer
+            ).values_list("pk", flat=True)
+        )
+    else:
+        knowing = set(users) if knows_everybody(viewer) else set()
+
+    def label(user):
+        return lambda written: shown_label(
+            user, written, knows=user.pk in knowing, viewer=viewer
+        )
+
+    return {pk: label(user) for pk, user in users.items()}
 
 
 def mentioned_ids(text):
@@ -102,16 +137,47 @@ def plain(text, item=None):
     text = str(text or "")
     ids = mentioned_ids(text)
     people = visible_people(item, ids) if item is not None else {}
-    others = unknown(ids, people)
+    labels = others(ids, people, item)
 
     def show(match):
         if user := people.get(int(match[2])):
             return f"@{display_name(user, reader())}"
-        if user := others.get(int(match[2])):
-            return f"@{mention_label(user, match[1])}"
+        if label := labels.get(int(match[2])):
+            return f"@{label(match[1])}"
         return f"@{match[1]}"
 
     return MENTION.sub(show, text)
+
+
+def editor_names(text, item=None):
+    """``{ID: name}`` for the editors (``frontend/editor/schema.js``),
+    which show the labels: the reader's name for people whose stored label
+    is a neutral one or an address (``names.shown_label()``, decided
+    2026-11-29 by the user, verification round 8), as pages show them; the
+    stored text keeps its labels"""
+    text = str(text or "")
+    if "](person:" not in text:
+        return {}
+    labels = {}
+    for match in MENTION.finditer(text):
+        labels.setdefault(int(match[2]), match[1])
+    stale_ids = {
+        pk
+        for pk, user in unknown(set(labels), {}).items()
+        if neutral_organization(labels[pk]) is not None
+        or mention_label(user, labels[pk]) != labels[pk]
+    }
+    if not stale_ids:
+        return {}
+    people = visible_people(item, stale_ids) if item is not None else {}
+    shown = others(stale_ids, people, item)
+    names = {}
+    for pk in stale_ids:
+        if user := people.get(pk):
+            names[str(pk)] = display_name(user, reader())
+        elif label := shown.get(pk):
+            names[str(pk)] = label(labels[pk])
+    return {pk: name for pk, name in names.items() if name != labels[int(pk)]}
 
 
 def title(text, item=None):
@@ -144,11 +210,7 @@ def _matching(word, for_user):
         seen |= models.Q(organization=for_user.organization_id)
     q |= seen & models.Q(email__icontains=word)
     nameless = models.Q(full_name="", short_name="") & ~seen
-    # The words of "Someone at %(organization)s" and "Someone", as read
-    words = (
-        gettext("Someone at %(organization)s") % {"organization": ""}
-    ).casefold().split() + gettext("Someone").casefold().split()
-    if word.casefold() in words:
+    if word.casefold() in neutral_words():
         return q | nameless
     return q | (nameless & models.Q(organization__name__icontains=word))
 
@@ -194,7 +256,11 @@ def candidates_for(project, visible, query, *, for_user):
         {
             "id": user.pk,
             "name": user.name_for(for_user),
-            "organization": user.organization_name,
+            # Not again after "Someone at Example Ltd" (verification
+            # round 8)
+            "organization": ""
+            if user.name_has_organization(for_user)
+            else user.organization_name,
             "short_name": names.get(user.pk) or user.short_name_for(for_user),
             # What the mention stores (``syntax()``), never an address
             "label": mention_label(
@@ -248,19 +314,34 @@ def resolve(item, text, *, author):
         return syntax(found[0], author) if len(found) == 1 else match[0]
 
     # Not inside the syntax: split it out first; its labels made safe for
-    # every reader (``mention_label()``), e.g. the API's ``short_name``
-    parts = MENTION.split(text)
-    written = unknown({int(pk) for pk in parts[2::3]}, {})
+    # every reader (``safe_labels()``), e.g. the API's ``short_name``
+    parts = MENTION.split(safe_labels(text))
     result = []
     for index in range(0, len(parts), 3):
         chunk = MENTION_EMAIL.sub(email, parts[index])
         result.append(MENTION_NAME.sub(name, chunk))
         if index + 2 < len(parts):
-            label = parts[index + 1]
-            if user := written.get(int(parts[index + 2])):
-                label = mention_label(user, label)
-            result.append(f"[@{label}](person:{parts[index + 2]})")
+            result.append(f"[@{parts[index + 1]}](person:{parts[index + 2]})")
     return "".join(result)
+
+
+def safe_labels(text):
+    """The syntax's labels safe for every reader (``mention_label()``): an
+    address or its local part written as the label is the neutral name
+    (the API, mail replies, and forms of pages, where it's typed by hand:
+    verification round 8)"""
+    if "](person:" not in (text or ""):
+        return text
+    written = unknown(mentioned_ids(text), {})
+
+    def label(match):
+        if user := written.get(int(match[2])):
+            safe = mention_label(user, match[1])
+            if safe != match[1]:
+                return f"[@{safe_label(safe)}](person:{match[2]})"
+        return match[0]
+
+    return MENTION.sub(label, text)
 
 
 def update(item, text, *, comment=None, actor, event=None, previous="", credit=None):

@@ -108,6 +108,24 @@ class DisplayNamesTest(TestCase):
                 for user in (self.fischer, self.meier, self.ada):
                     display_name(user, viewer)
 
+    def test_people_without_a_name_in_one_query(self):
+        """Their address and organization come along (verification round 8:
+        two more queries per person without a name)"""
+        client = person("Cleo", client=True)
+        self.project.memberships.create(user=client)
+        for name in "abc":
+            nameless = named(f"N {name}", is_client=True)
+            nameless.full_name = ""
+            nameless.save()
+            self.project.memberships.create(user=nameless)
+        viewer = User.objects.get(pk=client.pk)
+        with self.assertNumQueries(1):
+            names = display_names(viewer)
+        self.assertEqual(
+            sorted(set(names.values()) - {"Ada", "Cleo", "Moritz F.", "Moritz Z."}),
+            ["Someone at Our organization"],
+        )
+
     def test_mentions_show_the_name_the_reader_sees(self):
         text = (
             f"[@Moritz Fischer](person:{self.fischer.pk}) and"

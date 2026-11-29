@@ -76,6 +76,9 @@ def projects(
     clients: of what they see)"""
     if ctx.invoked_subcommand is not None:
         return None
+    if sum([discover, joinable, everything]) > 1:
+        # Not ignoring one (verification round 8)
+        raise click.UsageError("Only one of --discover, --joinable and --all.")
     if everything:
         return all_projects(
             as_json,
@@ -315,6 +318,10 @@ def project_join(project_id, as_json):
     data = request("POST", f"projects/{project_id}/join/")
     if as_json:
         return echo_json(data)
+    if not data.get("joined", True):
+        # Like the page (decided 2026-11-29 by the user, verification round 8)
+        click.echo(f"Already a member of {data['name']}.")
+        return None
     click.echo(f"Joined #{data['id']} {data['name']}.")
     return None
 

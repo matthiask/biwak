@@ -238,10 +238,15 @@ def _post_content(message, token, text, files, skipped):
             % {"name": name}
             for name in skipped
         ]
+    # Read as the person writing, like the API: their ``@localpart`` of a
+    # person without a name (found 2026-11-29, verification round 8), the
+    # labels in their language
+    with mentions.reading_as(user), translation.override(language_for(user)):
+        text = mentions.resolve(item, text, author=user)
     content = "\n\n".join(
         part
         for part in [
-            mentions.resolve(item, text, author=user),
+            text,
             "\n".join(upload.markdown for upload in uploaded),
             "\n".join(too_large),
         ]
