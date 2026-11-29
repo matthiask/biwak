@@ -696,10 +696,14 @@ def create_upload(
     of the batch follow, its mail waits for them. Raises
     ``attachments.UploadError`` for files over the limit. The file is
     stored first, the item created under the project's lock
-    (``stored_version()``)."""
-    version = stored_version(
-        file, project=parent.project_id if parent else project, uploaded_by=creator
-    )
+    (``stored_version()``); ``file`` may be a version stored already (the
+    importer stores Basecamp's files before its transaction)."""
+    if isinstance(file, FileVersion):
+        version = file
+    else:
+        version = stored_version(
+            file, project=parent.project_id if parent else project, uploaded_by=creator
+        )
     return _create_upload(
         version,
         project=project,

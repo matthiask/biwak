@@ -19,10 +19,11 @@ from contextlib import contextmanager, suppress
 from functools import partial
 from zoneinfo import ZoneInfo
 
+from bs4 import BeautifulSoup
 from django.conf import settings
 from django.contrib.contenttypes.models import ContentType
 from django.core.files.base import ContentFile
-from django.db import DatabaseError, transaction
+from django.db import DatabaseError, connection, transaction
 from django.db.models import Max, Q
 from django.utils import timezone, translation
 
@@ -44,7 +45,12 @@ from biwak.forwarding.models import ForwardedMail
 from biwak.forwarding.operations import forwarded_line
 from biwak.images import TooLarge
 from biwak.importer import client as api
-from biwak.importer.convert import Resolver, plain_to_markdown, to_markdown
+from biwak.importer.convert import (
+    MENTION,
+    Resolver,
+    plain_to_markdown,
+    to_markdown,
+)
 from biwak.importer.images import looks_generated
 from biwak.importer.models import ImportedObject
 from biwak.items import operations as ops
@@ -375,6 +381,22 @@ TITLED = {
 }
 
 
+def file_entry(element, entries):
+    """The entry of the recording's ``*_attachments`` of a ``bc-attachment``
+    element in its text: by its ``sgid``, else its file name; or None"""
+    sgid = element.get("sgid")
+    return next(
+        (e for e in entries if e.get("sgid") and e["sgid"] == sgid), None
+    ) or next(
+        (
+            e
+            for e in entries
+            if e.get("filename") and e["filename"] == element.get("filename")
+        ),
+        None,
+    )
+
+
 def title_of(rec):
     """A recording's title as Basecamp has it (a message's subject)"""
     return rec.get("subject") or rec.get("title") or ""
@@ -487,6 +509,8 @@ def tool_contents(name, rec):
 
 # Not looked up yet (``Importer._mappings``)
 UNKNOWN = object()
+# A text's file over the limit once downloaded (``Importer._store_files()``)
+TOO_LARGE = object()
 
 
 class Importer(Resolver):
@@ -609,6 +633,12 @@ class Importer(Resolver):
         # The project (or template) imported into: its lock first in every
         # transaction (``_lock()``)
         self._target = None
+        # Inside a transaction of ``_upsert()`` or ``_locked()``
+        self._writing = False
+        # The files of the texts of the recording being written, downloaded
+        # and stored before its transaction (``_store_files()``): Basecamp
+        # ID: the attachment not saved yet, or ``TOO_LARGE``
+        self._stored_files = {}
         # (Basecamp type, ID): Basecamp's visibility of what has a switch,
         # noted on the mapping with its state (``_settle()``)
         self._visible_seen = {}
@@ -742,7 +772,18 @@ class Importer(Resolver):
             mapped.save(update_fields=list(fields))
         self._mappings[key] = mapped
 
-    def _upsert(self, bc_type, rec, *, create, update=None, follow=False):
+    def _upsert(
+        self,
+        bc_type,
+        rec,
+        *,
+        create,
+        update=None,
+        follow=False,
+        into=None,
+        prepare=None,
+        texts=True,
+    ):
         """Creates the Biwak object of the recording or updates the one
         imported before; in a dry run only counts. Each in a transaction
         of its own with the mapping, so an interrupted run continues.
@@ -750,7 +791,13 @@ class Importer(Resolver):
         One unchanged since the last run (``updated_at`` and comment count
         as stored, not ``--full``) isn't updated. ``follow``: the caller
         fetches its comments and subscribers with ``_follow()``, which
-        stores its state once they're done; otherwise it is stored here."""
+        stores its state once they're done; otherwise it is stored here.
+        ``into``: what a new one is created in (a list, folder, item, a
+        project), whose project is locked with the transaction's others
+        at its start (``_lock()``); ``prepare``: what a new one needs
+        before the transaction, called before it (an upload's file,
+        downloaded and stored, ``_write()``); ``texts``: whether it
+        converts the recording's texts (not a twin's)."""
         mapped, found = self._mapping(bc_type, rec["id"])
         if self.dry and (bc_type, rec["id"]) in self._dry_matches:
             # Matched to Biwak's next to-do: an update (``_match_next()``),
@@ -782,30 +829,99 @@ class Importer(Resolver):
         self._too_long(bc_type, rec)
         if self.dry:
             return found
-        with transaction.atomic():
-            self._lock(
-                found,
-                *(
-                    self._twins(TWINNED[bc_type], rec)
-                    if found and bc_type in TWINNED
-                    else ()
-                ),
-            )
-            if found is None:
-                found = create()
-                if isinstance(found, Item):
-                    self._created_items.add(found.pk)
-                self._in_trash(found)
-                # Read completely with it unless the caller follows it
-                state = {} if follow else self._state(rec)
-                self._remember(bc_type, rec["id"], found, **state)
-                self._created.add((bc_type, rec["id"]))
-            else:
-                if update is not None:
-                    update(found)
-                if not follow:
-                    self._settle(bc_type, rec)
+        # Before the transaction: a twin deleted in Biwak writes its mapping
+        # (``_mapping()``; found 2026-11-29 in verification round 10: before
+        # the projects' locks)
+        twins = (
+            self._twins(TWINNED[bc_type], rec) if found and bc_type in TWINNED else ()
+        )
+        return self._write(
+            bc_type,
+            rec,
+            found,
+            twins,
+            create=create,
+            update=update,
+            follow=follow,
+            into=into,
+            prepare=prepare,
+            texts=texts,
+        )
+
+    @attachments.cleans_up_files
+    def _write(
+        self,
+        bc_type,
+        rec,
+        found,
+        twins,
+        *,
+        create,
+        update,
+        follow,
+        into,
+        prepare,
+        texts,
+    ):
+        """``_upsert()``'s transaction. Basecamp's files are downloaded and
+        stored before it, outside the projects' locks (decided 2026-11-29
+        by the user, verification round 10: minutes per file under the
+        lock), as uploads and mail replies store theirs; the transaction
+        only saves their rows. One refused or skipped then (``_Skip``, an
+        error) is deleted again (``cleans_up_files``), and so is one the
+        text didn't use."""
+        if found is None and prepare is not None:
+            prepare()
+        # Inside another one's lock (a twin made while moving): nothing
+        # downloaded there
+        nested = self._writing
+        if texts and not nested:
+            self._store_files(rec)
+        try:
+            with self._locked(found if found is not None else into, *twins):
+                return self._written(
+                    bc_type, rec, found, create=create, update=update, follow=follow
+                )
+        finally:
+            if not nested:
+                self._unused_files()
+
+    def _written(self, bc_type, rec, found, *, create, update, follow):
+        """``_write()`` under the locks"""
+        if found is None:
+            found = create()
+            if isinstance(found, Item):
+                self._created_items.add(found.pk)
+            self._in_trash(found)
+            # Read completely with it unless the caller follows it
+            state = {} if follow else self._state(rec)
+            self._remember(bc_type, rec["id"], found, **state)
+            self._created.add((bc_type, rec["id"]))
+        else:
+            if update is not None:
+                update(found)
+            if not follow:
+                self._settle(bc_type, rec)
         return found
+
+    @contextmanager
+    def _locked(self, *found):
+        """A transaction holding the locks ``_lock()`` takes for ``found``,
+        or the one already open (``_upsert()``'s, another ``_locked()``):
+        what follows an operation (times, completion, subscribers, the
+        trash) is written under the lock of the project it is in, with the
+        operation where it follows one (found 2026-11-29 in verification
+        round 10: outside any transaction)"""
+        if self._writing:
+            yield
+            return
+        with transaction.atomic():
+            self._writing = True
+            try:
+                self._lock(*found)
+                yield
+            finally:
+                self._writing = False
 
     def _lock(self, found=None, *twins):
         """The locks of the project imported into and of the one ``found``
@@ -845,7 +961,9 @@ class Importer(Resolver):
                 )
         locks.lock_projects(*pks)
         if item is not None:
-            lock_projects_of(item)
+            # By its id: the instance may be stale (moved meanwhile), its
+            # project is read under the locks
+            lock_projects_of(getattr(item, "pk", item))
 
     def _too_long(self, bc_type, rec):
         """Reports a title the run cuts (``fit()``), new or changed"""
@@ -878,17 +996,18 @@ class Importer(Resolver):
         with ``trash()``; one trashed on its own stays as it was."""
         if not isinstance(obj, Item) or obj.parent_id is None:
             return
-        parent = Item.objects.get(pk=obj.parent_id)
-        if parent.status != Status.TRASHED or obj.status == Status.TRASHED:
-            return
-        obj.status, obj.trashed_at = Status.TRASHED, parent.trashed_at
-        Item.objects.filter(pk=obj.pk).update(
-            status=obj.status, trashed_at=obj.trashed_at
-        )
-        Item.objects.filter(
-            pk__in=list(Item.objects.descendants(obj).values_list("pk", flat=True)),
-            status=Status.ACTIVE,
-        ).update(status=Status.TRASHED, trashed_at=obj.trashed_at)
+        with self._locked(obj):
+            parent = Item.objects.get(pk=obj.parent_id)
+            if parent.status != Status.TRASHED or obj.status == Status.TRASHED:
+                return
+            obj.status, obj.trashed_at = Status.TRASHED, parent.trashed_at
+            Item.objects.filter(pk=obj.pk).update(
+                status=obj.status, trashed_at=obj.trashed_at
+            )
+            Item.objects.filter(
+                pk__in=list(Item.objects.descendants(obj).values_list("pk", flat=True)),
+                status=Status.ACTIVE,
+            ).update(status=Status.TRASHED, trashed_at=obj.trashed_at)
 
     def _unchanged(self, mapped, rec):
         """Whether the recording is as when it was last read completely"""
@@ -1451,18 +1570,7 @@ class Importer(Resolver):
 
     def attachment(self, element):
         text = self._text
-        entries = text["attachments"] if text else []
-        sgid = element.get("sgid")
-        entry = next(
-            (e for e in entries if e.get("sgid") and e["sgid"] == sgid), None
-        ) or next(
-            (
-                e
-                for e in entries
-                if e.get("filename") and e["filename"] == element.get("filename")
-            ),
-            None,
-        )
+        entry = file_entry(element, text["attachments"] if text else [])
         if entry is None:
             return None
         name = entry.get("filename") or "file"
@@ -1474,26 +1582,68 @@ class Importer(Resolver):
             return None
         known = self._find(ATTACHMENT, entry["id"])
         if known is None:
-            try:
-                data = self.client.download(entry["download_url"])
-            except (api.NotFound, api.ApiError, KeyError) as exc:
-                self.problem(f"File {entry.get('filename')} not downloaded: {exc}")
-                return None
-            try:
-                known = attachments.upload(
-                    project=self._text_project(text),
-                    file=ContentFile(data, name=name),
-                    uploaded_by=text["author"],
-                )
-            except attachments.UploadError:
+            # Downloaded and stored before the transaction
+            # (``_store_files()``), its row saved now, under the lock
+            if self._stored_files.get(entry["id"]) is TOO_LARGE:
                 self._too_large(name, None, where, url)
                 return f"{name} (not imported: too large)"
+            known = self._stored_files.pop(entry["id"], None)
+            if known is None:
+                # Not downloaded (reported)
+                return None
+            known.project = self._text_project(text)
+            known.uploaded_by = text["author"]
+            known.save()
             self._remember(ATTACHMENT, entry["id"], known)
             self._count(ATTACHMENT, "created")
         else:
             known = self._own_attachment(known, text)
         bang = "!" if known.is_image else ""
         return f"{bang}[{known.name}](attachment:{known.key})"
+
+    def _store_files(self, rec):
+        """Downloads and stores the files in the recording's texts not
+        imported yet, before its transaction (``_write()``): ``attachment()``
+        saves their rows under the lock. The files ``attachment()`` would
+        take: those of its ``bc-attachment`` elements, not too large."""
+        for field in ("content", "description"):
+            html, entries = rec.get(field), rec.get(f"{field}_attachments")
+            if not html or not entries or self._target is None:
+                continue
+            for element in BeautifulSoup(html, "html.parser").find_all("bc-attachment"):
+                if element.get("content-type") == MENTION:
+                    continue
+                entry = file_entry(element, entries)
+                if (
+                    entry is None
+                    or entry["id"] in self._stored_files
+                    or (entry.get("byte_size") or 0) > file_models.MAX_SIZE
+                    or self._find(ATTACHMENT, entry["id"]) is not None
+                ):
+                    continue
+                name = entry.get("filename") or "file"
+                try:
+                    data = self.client.download(entry["download_url"])
+                except (api.NotFound, api.ApiError, KeyError) as exc:
+                    self.problem(f"File {entry.get('filename')} not downloaded: {exc}")
+                    continue
+                try:
+                    self._stored_files[entry["id"]] = attachments.stored(
+                        project=self._target,
+                        file=ContentFile(data, name=name),
+                        uploaded_by=None,
+                    )
+                except attachments.UploadError:
+                    self._stored_files[entry["id"]] = TOO_LARGE
+
+    def _unused_files(self):
+        """Deletes the files ``_store_files()`` stored which the text didn't
+        take"""
+        for stored in self._stored_files.values():
+            if stored is not TOO_LARGE:
+                with suppress(OSError):
+                    stored.file.storage.delete(stored.file.name)
+        self._stored_files = {}
 
     def _own_attachment(self, known, text):
         """The row of a file imported before for the text's item: texts
@@ -1631,8 +1781,36 @@ class Importer(Resolver):
             if not self.dry:
                 # Not hiding why it stopped (a connection gone, say)
                 with suppress(DatabaseError):
-                    project_ops.recompute_activity()
+                    self._recompute()
             raise
+
+    def _recompute(self):
+        """The activity times of the projects the import wrote in: the one
+        imported into and those its recordings were moved to in Biwak
+        (their mappings), under their locks, not every project's under the
+        global lock (decided 2026-11-29 by the user, verification round
+        10: behind the import's locks it stopped every change)"""
+        pks = set(
+            Item.objects
+            .filter(
+                pk__in=ImportedObject.objects.filter(
+                    basecamp_bucket=self._bucket,
+                    content_type=ContentType.objects.get_for_model(Item),
+                ).values("object_id")
+            )
+            .values_list("project_id", flat=True)
+            .distinct()
+        )
+        if self._target is not None:
+            pks.add(self._target.pk)
+        if not pks:
+            return
+        with transaction.atomic(), connection.cursor() as cursor:
+            locks.lock_projects(*pks)
+            cursor.execute(
+                project_ops.RECOMPUTE_ACTIVITY_SQL.rstrip() + " AND p.id = ANY(%s)",
+                [sorted(pks)],
+            )
 
     def _merged(self, project):
         """Where the run imports to: the project, or the one it was merged
@@ -1658,7 +1836,7 @@ class Importer(Resolver):
         self._archived_recordings(bucket_id)
         if not self.dry:
             self._bookmarks(mapped)
-            project_ops.recompute_activity()
+            self._recompute()
         self._people_who_left()
 
     def run_templates(self):
@@ -2393,7 +2571,7 @@ class Importer(Resolver):
                 )
             return item
 
-        twin = self._upsert(key, container, create=made)
+        twin = self._upsert(key, container, create=made, into=where, texts=False)
         if made_again and twin is not None:
             self._note(key, container, made_again=timezone.now().isoformat())
         when = self._noted(key, container).get("made_again")
@@ -2484,10 +2662,11 @@ class Importer(Resolver):
         2026-11-29 in verification round 7: its creation was moved back)"""
         if item.pk in self._matched_items:
             return
-        Item.objects.filter(pk=item.pk).update(
-            created_at=parse_time(rec["created_at"]),
-            updated_at=parse_time(rec.get("updated_at") or rec["created_at"]),
-        )
+        with self._locked(item):
+            Item.objects.filter(pk=item.pk).update(
+                created_at=parse_time(rec["created_at"]),
+                updated_at=parse_time(rec.get("updated_at") or rec["created_at"]),
+            )
 
     def _from_basecamp(self, rec):
         """A change brought over from Basecamp: at its time, without a
@@ -2632,7 +2811,7 @@ class Importer(Resolver):
                 )
                 return created
 
-            self._upsert(bc_type, comment, create=create)
+            self._upsert(bc_type, comment, create=create, into=item)
         return complete
 
     def _comments_gone(self, item, bc_type, comments):
@@ -2673,11 +2852,12 @@ class Importer(Resolver):
         except api.NotFound:
             return
         users = [self._user(p) for p in data.get("subscribers", [])]
-        users = list(self._who_sees(item).filter(pk__in=[u.pk for u in users if u]))
-        if new:
-            Subscription.objects.filter(item=item).exclude(user__in=users).delete()
-        for user in users:
-            subscribe(user, item, added_by=self.actor, explicit=new)
+        with self._locked(item):
+            users = list(self._who_sees(item).filter(pk__in=[u.pk for u in users if u]))
+            if new:
+                Subscription.objects.filter(item=item).exclude(user__in=users).delete()
+            for user in users:
+                subscribe(user, item, added_by=self.actor, explicit=new)
 
     def _who_sees(self, item):
         """Who sees the item, inactive people too (most imported people
@@ -2911,7 +3091,7 @@ class Importer(Resolver):
             ops.update_group(group, title=fit(rec["title"], GROUP_TITLE), color=color)
             self._rename_twin(rec_type, rec, color=color)
 
-        group = self._upsert(rec_type, rec, create=create, update=update)
+        group = self._upsert(rec_type, rec, create=create, update=update, into=item)
         self._group_key = (rec_type, rec["id"])
         self._groups_listed.add((rec_type, rec["id"]))
         if (
@@ -3130,26 +3310,15 @@ class Importer(Resolver):
             self._link(todo, text, creator)
 
         self._match_next(bc_type, rec, item, repeat)
-        todo = self._upsert(bc_type, rec, create=create, update=update, follow=True)
+        todo = self._upsert(
+            bc_type, rec, create=create, update=update, follow=True, into=item
+        )
         if (bc_type, rec["id"]) in self._skipped:
             self._fill_schedule(todo, repeat, rec)
         if todo is not None and self._touch(bc_type, rec):
-            # Basecamp doesn't say when somebody was assigned: a new to-do's
-            # assignees at its creation, before its comments; those added
-            # since the last run when Basecamp last changed it
-            # (in the creator's name, at Basecamp's time, without a person
-            # later: Basecamp doesn't say who assigned)
-            if created:
-                with importing(at=parse_time(rec["created_at"])):
-                    self._sync_assignees(
-                        todo, rec.get("assignees", []), todo.creator, new=True
-                    )
-            else:
+            if not created:
                 self._move_todo(todo, item, group, rec)
-                with self._changing(rec, todo, [Action.ASSIGNED, Action.UNASSIGNED]):
-                    self._sync_assignees(todo, rec.get("assignees", []), None)
-            self._completion(todo, rec, new=bool(created))
-            self._stamp(todo, rec)
+            self._todo_state(todo, rec, new=bool(created))
         elif todo is not None:
             self._untouched(
                 bc_type,
@@ -3162,6 +3331,25 @@ class Importer(Resolver):
                 group=group,
             )
         self._follow(bc_type, rec, todo)
+
+    def _todo_state(self, todo, rec, *, new):
+        """A to-do's assignees, completion and times, in one transaction
+        under its lock (``_locked()``). Basecamp doesn't say when somebody
+        was assigned: a ``new`` to-do's assignees at its creation, before
+        its comments; those added since the last run when Basecamp last
+        changed it (in the creator's name, at Basecamp's time, without a
+        person later: Basecamp doesn't say who assigned)."""
+        with self._locked(todo):
+            if new:
+                with importing(at=parse_time(rec["created_at"])):
+                    self._sync_assignees(
+                        todo, rec.get("assignees", []), todo.creator, new=True
+                    )
+            else:
+                with self._changing(rec, todo, [Action.ASSIGNED, Action.UNASSIGNED]):
+                    self._sync_assignees(todo, rec.get("assignees", []), None)
+            self._completion(todo, rec, new=new)
+            self._stamp(todo, rec)
 
     def _match_next(self, bc_type, rec, todolist, repeat):
         """A new repeating to-do of Basecamp's may be the next one of a
@@ -3294,13 +3482,15 @@ class Importer(Resolver):
             return
         group_id = Todo.objects.get(item=todo).group_id
         if (todo.parent_id, group_id) != (todolist.pk, group.pk if group else None):
-            was_in = self._trashed_at(todo.parent_id)
             changing = self._now() if now else self._changing(rec, todo, [Action.MOVED])
-            with changing:
-                ops.move_todo(todo, todolist=todolist, group=group, actor=None)
-            todo.refresh_from_db()
-            self._out_of_trash(todo, was_in, rec)
-            self._in_trash(todo)
+            # Out of the trash or into it with the move, under its lock
+            with self._locked(todo):
+                was_in = self._trashed_at(todo.parent_id)
+                with changing:
+                    ops.move_todo(todo, todolist=todolist, group=group, actor=None)
+                todo.refresh_from_db()
+                self._out_of_trash(todo, was_in, rec)
+                self._in_trash(todo)
 
     def _move_item(self, bc_type, item, parent, rec, project, *, now=False):
         """A folder, doc or file moved in Basecamp to another folder (decided
@@ -3323,18 +3513,22 @@ class Importer(Resolver):
         if (bc_type, rec["id"]) not in self._created and item.parent_id != (
             parent.pk if parent else None
         ):
-            if parent is not None and item.kind == Kind.FOLDER:
-                # Basecamp's own move after undoing Biwak's is now too: at
-                # Basecamp's older time it sorted before the undoing
-                # (decided 2026-11-29 by the user, verification round 8)
-                now = self._unnest(item, parent) or now
-            was_in = self._trashed_at(item.parent_id)
-            changing = self._now() if now else self._changing(rec, item, [Action.MOVED])
-            with changing:
-                ops.move_item(item, parent=parent, actor=None)
-            item.refresh_from_db()
-            self._out_of_trash(item, was_in, rec)
-            self._in_trash(item)
+            # Out of the trash or into it with the move, under its lock
+            with self._locked(item):
+                if parent is not None and item.kind == Kind.FOLDER:
+                    # Basecamp's own move after undoing Biwak's is now too:
+                    # at Basecamp's older time it sorted before the undoing
+                    # (decided 2026-11-29 by the user, verification round 8)
+                    now = self._unnest(item, parent) or now
+                was_in = self._trashed_at(item.parent_id)
+                changing = (
+                    self._now() if now else self._changing(rec, item, [Action.MOVED])
+                )
+                with changing:
+                    ops.move_item(item, parent=parent, actor=None)
+                item.refresh_from_db()
+                self._out_of_trash(item, was_in, rec)
+                self._in_trash(item)
 
     def _unnest(self, folder, parent):
         """Basecamp moved ``folder`` into ``parent``, which Biwak moved into
@@ -3461,13 +3655,14 @@ class Importer(Resolver):
                 original, container.project, container.creator
             )
             twin, group = internal(item.project_id), None
-        with self._changing(rec, item, [Action.MOVED]):
-            if item.kind == Kind.TODO:
-                ops.move_todo(item, todolist=twin, group=group, actor=None)
-            else:
-                ops.move_item(item, parent=twin, actor=None)
-        item.refresh_from_db()
-        self._in_trash(item)
+        with self._locked(item):
+            with self._changing(rec, item, [Action.MOVED]):
+                if item.kind == Kind.TODO:
+                    ops.move_todo(item, todolist=twin, group=group, actor=None)
+                else:
+                    ops.move_item(item, parent=twin, actor=None)
+            item.refresh_from_db()
+            self._in_trash(item)
 
     def _twin_list_of(self, todo, original, board, todolist):
         """The twin of the list or card table ``original`` (a Basecamp
@@ -3518,22 +3713,23 @@ class Importer(Resolver):
             return
         if item.trashed_at != was_in:
             return
-        parent = item.parent
-        if parent is not None and parent.status == Status.TRASHED:
-            Item.objects.filter(
-                Q(pk=item.pk)
-                | Q(
-                    pk__in=list(
-                        Item.objects.descendants(item).values_list("pk", flat=True)
-                    )
-                ),
-                trashed_at=was_in,
-            ).update(trashed_at=parent.trashed_at)
-            item.trashed_at = parent.trashed_at
-            return
-        with self._changing(rec, item, [Action.TRASHED]):
-            ops.restore(item, actor=None)
-        item.refresh_from_db()
+        with self._locked(item):
+            parent = item.parent
+            if parent is not None and parent.status == Status.TRASHED:
+                Item.objects.filter(
+                    Q(pk=item.pk)
+                    | Q(
+                        pk__in=list(
+                            Item.objects.descendants(item).values_list("pk", flat=True)
+                        )
+                    ),
+                    trashed_at=was_in,
+                ).update(trashed_at=parent.trashed_at)
+                item.trashed_at = parent.trashed_at
+                return
+            with self._changing(rec, item, [Action.TRASHED]):
+                ops.restore(item, actor=None)
+            item.refresh_from_db()
 
     def _repeat(self, rec, title):
         """Basecamp's schedule (``repetition_schedule``), which only the
@@ -3588,33 +3784,36 @@ class Importer(Resolver):
         time Basecamp last changed them (the archiving), by nobody as
         Basecamp's change: the API doesn't say who archived (decided
         2026-11-28). A ``new`` to-do has nothing done in Biwak to undo."""
-        done = not new and Todo.objects.get(item=todo).is_completed
-        archived = rec.get("status") == "archived"
-        if (rec.get("completed") or archived) and not done:
-            completion = rec.get("completion") or {}
-            when = parse_time(completion.get("created_at")) or parse_time(
-                rec["updated_at"]
-            )
-            if not new and self._undoes_biwak(todo, [Action.REOPENED], when):
-                with self._now():
-                    ops.complete(todo, actor=None)
-                return
-            if archived and not rec.get("completed"):
-                # Archiving is Basecamp's change, which names nobody
-                # (decided 2026-11-28)
-                completing = self._from_basecamp(rec)
-                by = None
-            else:
-                # Nobody when Basecamp doesn't say (decided 2026-11-28)
-                completing = importing(at=when)
-                by = self._user(completion.get("creator"))
-            with completing:
-                ops.complete(todo, actor=by)
-            Todo.objects.filter(pk=todo.pk).update(completed_at=when)
-        elif not (rec.get("completed") or archived) and done:
-            # Basecamp doesn't say when it was reopened
-            with self._changing(rec, todo, [Action.COMPLETED, Action.MARKED_OBSOLETE]):
-                ops.reopen(todo, actor=None)
+        with self._locked(todo):
+            done = not new and Todo.objects.get(item=todo).is_completed
+            archived = rec.get("status") == "archived"
+            if (rec.get("completed") or archived) and not done:
+                completion = rec.get("completion") or {}
+                when = parse_time(completion.get("created_at")) or parse_time(
+                    rec["updated_at"]
+                )
+                if not new and self._undoes_biwak(todo, [Action.REOPENED], when):
+                    with self._now():
+                        ops.complete(todo, actor=None)
+                    return
+                if archived and not rec.get("completed"):
+                    # Archiving is Basecamp's change, which names nobody
+                    # (decided 2026-11-28)
+                    completing = self._from_basecamp(rec)
+                    by = None
+                else:
+                    # Nobody when Basecamp doesn't say (decided 2026-11-28)
+                    completing = importing(at=when)
+                    by = self._user(completion.get("creator"))
+                with completing:
+                    ops.complete(todo, actor=by)
+                Todo.objects.filter(pk=todo.pk).update(completed_at=when)
+            elif not (rec.get("completed") or archived) and done:
+                # Basecamp doesn't say when it was reopened
+                with self._changing(
+                    rec, todo, [Action.COMPLETED, Action.MARKED_OBSOLETE]
+                ):
+                    ops.reopen(todo, actor=None)
 
     def _undoes_biwak(self, target, actions, when):
         """Whether the last ``actions`` event (None: any) of the item (or
@@ -3922,7 +4121,14 @@ class Importer(Resolver):
             if not nested:
                 self._rename_twin("Vault", rec)
 
-        item = self._upsert("Vault", rec, create=create, update=update, follow=True)
+        item = self._upsert(
+            "Vault",
+            rec,
+            create=create,
+            update=update,
+            follow=True,
+            into=parent or project,
+        )
         if item is not None and twinned is not None:
             # Not one staying where it is (``_place()``): that's not where
             # Basecamp has it (verification round 8's risk)
@@ -4023,7 +4229,14 @@ class Importer(Resolver):
                     content=with_heading(rec["title"], content(item)),
                 )
 
-        item = self._upsert("Document", rec, create=create, update=update, follow=True)
+        item = self._upsert(
+            "Document",
+            rec,
+            create=create,
+            update=update,
+            follow=True,
+            into=parent or project,
+        )
         if item is not None and self._touch("Document", rec):
             self._move_item("Document", item, parent, rec, project)
             # Basecamp's switch, always (decided 2026-11-29 by the user)
@@ -4069,25 +4282,37 @@ class Importer(Resolver):
                 item=item,
             )
 
-        def create():
+        version = []
+
+        def prepare():
+            """Downloaded and stored before the transaction (``_write()``)"""
             try:
                 data = self.client.download(rec["download_url"])
             except (api.NotFound, api.ApiError, KeyError) as exc:
                 self.problem(f"File {rec.get('filename')} not downloaded: {exc}")
                 raise _Skip from exc
             try:
-                with importing(at=parse_time(rec["created_at"])):
-                    return ops.create_upload(
+                version.append(
+                    ops.stored_version(
+                        ContentFile(data, name=name),
                         project=project,
-                        file=ContentFile(data, name=name),
-                        creator=creator,
-                        parent=parent,
-                        description=description(),
-                        visible=visible,
+                        uploaded_by=creator,
                     )
+                )
             except attachments.UploadError as exc:
                 self._too_large(name, None, where, rec.get("app_url"))
                 raise _Skip from exc
+
+        def create():
+            with importing(at=parse_time(rec["created_at"])):
+                return ops.create_upload(
+                    project=project,
+                    file=version[0],
+                    creator=creator,
+                    parent=parent,
+                    description=description(),
+                    visible=visible,
+                )
 
         def update(item):
             text = description(item)
@@ -4097,7 +4322,13 @@ class Importer(Resolver):
 
         try:
             item = self._upsert(
-                "Upload", rec, create=create, update=update, follow=True
+                "Upload",
+                rec,
+                create=create,
+                update=update,
+                follow=True,
+                into=parent or project,
+                prepare=prepare,
             )
         except _Skip:
             return
@@ -4325,7 +4556,12 @@ class Importer(Resolver):
 
         try:
             item = self._upsert(
-                "Question::Answer", rec, create=create, update=update, follow=True
+                "Question::Answer",
+                rec,
+                create=create,
+                update=update,
+                follow=True,
+                into=question,
             )
         except _Skip:
             return user, False
