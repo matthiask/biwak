@@ -223,10 +223,11 @@ def copy_question(item, project, *, actor, now=None):
     question.people.set(people)
     subscribe(actor, copy)
     # Deactivated people stay in the list, as on the template, but aren't
-    # asked (``_recipients()``) and can't be subscribed
+    # asked (``_recipients()``); subscribed as if they were active (decided
+    # 2026-11-29 by the user, verification round 5), as when they get
+    # sight back (``subscribe_asked()``)
     for user in people:
-        if user.is_active:
-            subscribe(user, copy, added_by=actor)
+        subscribe(user, copy, added_by=actor, even_inactive=True)
     return copy
 
 
