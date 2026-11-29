@@ -43,22 +43,23 @@ def page_text(response):
 
 
 class FeedBase(TestCase):
-    def setUp(self):
-        self.ada = person("Ada")
-        self.bob = person("Bob")
-        self.cleo = person("Cleo", client=True)
-        self.project = project(members=[self.ada, self.bob, self.cleo])
-        self.internal = ops.create_list(
-            project=self.project, title="Internal", creator=self.ada
+    @classmethod
+    def setUpTestData(cls):
+        cls.ada = person("Ada")
+        cls.bob = person("Bob")
+        cls.cleo = person("Cleo", client=True)
+        cls.project = project(members=[cls.ada, cls.bob, cls.cleo])
+        cls.internal = ops.create_list(
+            project=cls.project, title="Internal", creator=cls.ada
         )
-        self.shared = ops.create_list(
-            project=self.project, title="Shared", creator=self.ada, visible=True
+        cls.shared = ops.create_list(
+            project=cls.project, title="Shared", creator=cls.ada, visible=True
         )
-        self.secret = ops.create_todo(
-            todolist=self.internal, title="Secret", creator=self.ada
+        cls.secret = ops.create_todo(
+            todolist=cls.internal, title="Secret", creator=cls.ada
         )
-        self.todo = ops.create_todo(
-            todolist=self.shared, title="Open point", creator=self.ada
+        cls.todo = ops.create_todo(
+            todolist=cls.shared, title="Open point", creator=cls.ada
         )
         Event.objects.all().delete()
 

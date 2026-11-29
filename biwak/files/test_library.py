@@ -69,7 +69,17 @@ TOP_REFUSED = (
 
 
 class Fixture:
-    def setUp(self):
+    """Made once per class (setUpTestData): the files stay on disk, nothing
+    deletes them"""
+
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        cls.make_fixture(cls)
+
+    def make_fixture(self):
+        """The people, folders and files (``self`` the class in
+        setUpTestData)"""
         self.ada = person("Ada")
         self.bob = person("Bob")
         self.cleo = person("Cleo", client=True)
@@ -80,10 +90,10 @@ class Fixture:
         self.private = ops.create_folder(
             project=self.project, title="Private", creator=self.ada
         )
-        self.shared_file = self.upload("shared.txt", parent=self.public)
-        self.secret_file = self.upload("secret.txt", parent=self.private)
-        self.root_shared = self.upload("root-shared.txt", visible=True)
-        self.root_secret = self.upload("root-secret.txt")
+        self.shared_file = Fixture.upload(self, "shared.txt", parent=self.public)
+        self.secret_file = Fixture.upload(self, "secret.txt", parent=self.private)
+        self.root_shared = Fixture.upload(self, "root-shared.txt", visible=True)
+        self.root_secret = Fixture.upload(self, "root-secret.txt")
 
     def upload(self, name, *, content=b"Plan", **kwargs):
         return ops.create_upload(
@@ -1903,9 +1913,16 @@ class PreviewSizeTest(SimpleTestCase):
     }
 )
 class BucketTest(Fixture, TestCase):
+    """The fixture per test: its files go into the bucket, mocked per test"""
+
+    @classmethod
+    def setUpTestData(cls):
+        pass
+
     def setUp(self):
         boto3.client("s3", region_name="us-east-1").create_bucket(Bucket="biwak-test")
         super().setUp()
+        self.make_fixture()
 
     def test_downloads_and_previews_redirect_to_presigned_urls(self):
         item = self.upload("pic.png", content=png(), visible=True)

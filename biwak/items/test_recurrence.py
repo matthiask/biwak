@@ -31,16 +31,17 @@ def at(text, tz=ZURICH):
 
 
 class RecurrenceTestCase(TestCase):
-    def setUp(self):
-        self.ada = person("Ada")
-        self.bob = person("Bob")
-        self.cleo = person("Cleo", client=True)
-        self.project = project(members=[self.ada, self.bob, self.cleo])
-        self.list = ops.create_list(
-            project=self.project, title="Chores", creator=self.ada, visible=True
+    @classmethod
+    def setUpTestData(cls):
+        cls.ada = person("Ada")
+        cls.bob = person("Bob")
+        cls.cleo = person("Cleo", client=True)
+        cls.project = project(members=[cls.ada, cls.bob, cls.cleo])
+        cls.list = ops.create_list(
+            project=cls.project, title="Chores", creator=cls.ada, visible=True
         )
-        self.internal = ops.create_list(
-            project=self.project, title="Internal", creator=self.ada
+        cls.internal = ops.create_list(
+            project=cls.project, title="Internal", creator=cls.ada
         )
 
     def todo(self, rule, due=None, **kwargs):

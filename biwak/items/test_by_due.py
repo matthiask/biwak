@@ -89,24 +89,25 @@ class GroupingTest(TestCase):
 
 
 class ByDueTestCase(TestCase):
-    def setUp(self):
-        self.ada = person("Ada")
-        self.bob = person("Bob")
-        self.cleo = person("Cleo", client=True)
-        self.project = project(members=[self.ada, self.bob, self.cleo])
-        self.shared = ops.create_list(
-            project=self.project, title="Shared", creator=self.ada, visible=True
+    @classmethod
+    def setUpTestData(cls):
+        cls.ada = person("Ada")
+        cls.bob = person("Bob")
+        cls.cleo = person("Cleo", client=True)
+        cls.project = project(members=[cls.ada, cls.bob, cls.cleo])
+        cls.shared = ops.create_list(
+            project=cls.project, title="Shared", creator=cls.ada, visible=True
         )
-        self.internal = ops.create_list(
-            project=self.project, title="Internal", creator=self.ada
+        cls.internal = ops.create_list(
+            project=cls.project, title="Internal", creator=cls.ada
         )
-        self.other = project("Other", members=[self.ada])
-        self.other_list = ops.create_list(
-            project=self.other, title="Elsewhere", creator=self.ada
+        cls.other = project("Other", members=[cls.ada])
+        cls.other_list = ops.create_list(
+            project=cls.other, title="Elsewhere", creator=cls.ada
         )
-        self.limited = project("Secret", members=[self.bob], all_access=False)
-        self.limited_list = ops.create_list(
-            project=self.limited, title="Hidden", creator=self.bob
+        cls.limited = project("Secret", members=[cls.bob], all_access=False)
+        cls.limited_list = ops.create_list(
+            project=cls.limited, title="Hidden", creator=cls.bob
         )
 
     def todo(self, title, due=None, *, todolist=None, assignees=(), group=None):
