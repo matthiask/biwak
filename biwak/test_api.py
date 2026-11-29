@@ -5,7 +5,7 @@ from django.test import TestCase
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
-from biwak.accounts.models import APIToken
+from biwak.accounts.models import APIToken, User
 from biwak.activity.models import Action, Event, Subscription
 from biwak.items import operations as ops
 from biwak.items.models import Item
@@ -122,9 +122,18 @@ class APITest(TestCase):
             {"visible_to_clients": False},
         )
         self.assertEqual(response.status_code, 403)
-        # Members: no addresses for clients
+        # Members: clients see only their own organization's addresses
+        # (decided 2026-11-29 by the user, verification)
         members = self.get(f"projects/{self.project.pk}/members/", headers).json()
-        self.assertEqual({m["email"] for m in members}, {None})
+        self.assertEqual(
+            {m["email"] for m in members if m["email"]},
+            {
+                u.email
+                for u in User.objects.filter(memberships__project=self.project)
+                if u.organization_id == self.cleo.organization_id
+            },
+        )
+        self.assertIn(None, {m["email"] for m in members})
         # What clients create is visible
         response = self.send(
             "post", f"lists/{self.shared.pk}/todos/", headers, {"title": "Wish"}

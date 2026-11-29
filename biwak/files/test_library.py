@@ -1654,27 +1654,6 @@ class PreviewTest(Fixture, TestCase):
         self.assertEqual(Image.open(io.BytesIO(body)).size, (400, 400))
 
 
-@mock_aws
-@override_settings(
-    STORAGES={
-        "default": {
-            "BACKEND": "storages.backends.s3.S3Storage",
-            "OPTIONS": {
-                "bucket_name": "biwak-test",
-                "access_key": "testing",
-                "secret_key": "testing",
-                "region_name": "us-east-1",
-                "default_acl": None,
-                "querystring_auth": True,
-                "file_overwrite": False,
-                "signature_version": "s3v4",
-            },
-        },
-        "staticfiles": {
-            "BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"
-        },
-    }
-)
 class PreviewSizeTest(SimpleTestCase):
     """What a preview decodes is bounded (found 2026-11-29, verification
     round 6: a tiny PDF with a tall, thin page rendered a bitmap of
@@ -1708,6 +1687,27 @@ class PreviewSizeTest(SimpleTestCase):
         self.assertEqual(previews._image(png(800, 400)).size, (800, 400))
 
 
+@mock_aws
+@override_settings(
+    STORAGES={
+        "default": {
+            "BACKEND": "storages.backends.s3.S3Storage",
+            "OPTIONS": {
+                "bucket_name": "biwak-test",
+                "access_key": "testing",
+                "secret_key": "testing",
+                "region_name": "us-east-1",
+                "default_acl": None,
+                "querystring_auth": True,
+                "file_overwrite": False,
+                "signature_version": "s3v4",
+            },
+        },
+        "staticfiles": {
+            "BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"
+        },
+    }
+)
 class BucketTest(Fixture, TestCase):
     def setUp(self):
         boto3.client("s3", region_name="us-east-1").create_bucket(Bucket="biwak-test")
