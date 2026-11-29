@@ -126,6 +126,11 @@ building; everything older is settled (see the rounds):
 - The import's first run is near its query budget (`QueriesTest`).
 - `TilesTest.test_the_trash_for_the_selection` failed once under heavy
   load: ignored unless it fails again (the user).
+- `biwak.test_e2e_push.SubscribingTest.test_signing_out_ends_it_on_this_device`
+  fails now and then in CI (2 of the last 10 runs, also before
+  2026-11-29): the sign-out form went without the browser's push
+  endpoint (and the test clears the device cookie), so the server had
+  nothing to remove. Not yet understood.
 
 **Accepted** (kept as they are, see the rounds): search paging may miss
 what's edited while reading; things missing from Basecamp's listings
@@ -1182,7 +1187,8 @@ tiles' script says when it's ready.
 
 **Still open** (found while building): images over 50 megapixels get no
 preview (confirmed by the user); avatars and the
-importer's images decode without that check; a moved group's unchanged
+importer's images decode without that check (built 2026-11-29: the same
+check, `biwak/images.py`); a moved group's unchanged
 internal to-dos in twins in other projects don't follow it; a to-do
 whose list wasn't imported, made internal in Basecamp after a move, stays
 visible (reported); a three-way race while completing a to-do moved
