@@ -424,8 +424,10 @@ def _tell(people, event):
             ).values_list("user", "created_at")
             if created_at > marked[user]
         }
+        # Its own 12 hours of trying, as when revived (found 2026-11-29,
+        # verification)
         existing.filter(user__in=mentioned_after_marking, sent_at=None).update(
-            marked_unread_at=None, pushed_at=None, waiting_since=now
+            marked_unread_at=None, pushed_at=None, push_tried_at=None, waiting_since=now
         )
     new = [
         user

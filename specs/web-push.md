@@ -170,7 +170,10 @@ In this order, each step with its tests:
   push.
 - **Only what came after subscribing** (confirmed 2026-11-22): a
   notification pushes only for people with a device subscribed before
-  it, so turning pushes on doesn't bring old mentions.
+  it, so turning pushes on doesn't bring old mentions: before it
+  started waiting (`waiting_since`; verification, 2026-11-29: compared
+  with `created_at`, which a merged edit moves, a mention from before
+  turning pushes on was pushed with the edit merged into it).
 - **Failures:** a 404 or 410 deletes that device; when every device
   failed otherwise (logged), the notifications stay unpushed for the
   next run, until it was tried for the `TTL` (12 hours) (confirmed
@@ -184,7 +187,9 @@ In this order, each step with its tests:
   counts (`push._tried_for()`, decided 2026-11-29 building the fix: one
   failure just before the working time's end was dropped at the next
   start). A new mention joining a push that failed before gets its own
-  12 hours. Past the `TTL` it isn't tried again, only marked pushed
+  12 hours, so does one marked unread and told again by a mention
+  (verification, 2026-11-29: it kept the old first try and was dropped
+  untried), as one marked sent without a mail and told again. Past the `TTL` it isn't tried again, only marked pushed
   (decided 2026-11-28 building the fix: it was tried once more first).
 - **No locks while sending** (decided 2026-11-23, from a review): a
   group's notifications are claimed in a short transaction (`_claim()`:
