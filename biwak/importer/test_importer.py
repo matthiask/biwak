@@ -602,8 +602,9 @@ class QueriesTest(ImportCase):
         # after the roots are read again under their locks and bulk
         # actions lock first, verification round 9; 1,469 after round 9's
         # fixes read visibility, groups and the trash again under the
-        # locks)
-        self.assertLessEqual(len(queries.captured_queries), 1469)
+        # locks; 1,522 after one lock per project, 2026-11-29: a lock
+        # and a read of where the object is now per transaction)
+        self.assertLessEqual(len(queries.captured_queries), 1522)
 
     def test_an_interrupted_run_leaves_the_activity_as_far_as_it_got(self):
         def fail(path):
