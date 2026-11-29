@@ -2551,23 +2551,34 @@ def staying(project, visible):
     return Q(pk__in=User.objects.filter(can_see).values("pk"))
 
 
-def people_plan(assignees, subscribers, project, visible):
+def people_plan(assignees, subscribers, project, visible, *, inactive=False):
     """Who copying or moving into ``project`` adds there and who it drops
     (decided 2026-11-22): assignees who aren't members there are added as
     members, staff and externals alike, if they're active, also own staff
     seeing an all-access project already, as assigning makes them members
     (decided 2026-11-29 by the user, verification round 5: automatic
     membership only for staff); clients aren't, those who don't see it are
-    dropped with their assignments and subscriptions. Subscribers who
+    dropped with their assignments and subscriptions. With ``inactive``
+    (moving, not copying) inactive staff and externals who wouldn't see
+    it there are added too, as inactive members, and stay assigned for
+    the handover (decided 2026-11-29 by the user, verification round 9:
+    they were unassigned while active ones were added). Subscribers who
     don't see it there (and aren't added) are dropped. ``(added,
     dropped)``, querysets of people ordered by name."""
     seeing = User.objects.filter(staying(project, visible))
-    added = (
-        assignees
-        .exclude(memberships__project=project)
-        .filter(is_client=False, is_active=True)
-        .distinct()
-    )
+    candidates = assignees.exclude(memberships__project=project).filter(is_client=False)
+    added = candidates.filter(is_active=True)
+    if inactive:
+        added = User.objects.filter(
+            Q(pk__in=added.values("pk"))
+            | Q(
+                pk__in=candidates
+                .filter(is_active=False)
+                .exclude(pk__in=seeing.values("pk"))
+                .values("pk")
+            )
+        )
+    added = added.distinct()
     if project.is_template:
         # Nobody is added to a template (specs/templates.md)
         added = added.none()
@@ -2830,7 +2841,7 @@ def moving_people(items, project, *, visible):
     asked on their check-ins, like assignees (decided 2026-11-29,
     specs/merging-projects.md), added there, those and their subscribers
     dropped (people asked stay in "People asked", not asked while they
-    don't see it)"""
+    don't see it); inactive ones added as inactive members"""
     return people_plan(
         User.objects.filter(
             Q(
@@ -2843,6 +2854,7 @@ def moving_people(items, project, *, visible):
         User.objects.filter(subscriptions__item__in=items),
         project,
         visible,
+        inactive=True,
     )
 
 
@@ -2921,7 +2933,7 @@ def move_to_project(item, *, project, actor, trace=True):
         # change giving them sight of it again (specs/checkins.md)
         seen = checkin_ops.asked_sight(project=source, question=item)
     for user in added:
-        project_ops.add_member(project, user, actor=actor)
+        project_ops.add_member(project, user, actor=actor, inactive=True)
     if dropped:
         todos = Item.objects.filter(
             pk__in=pks,
@@ -2985,7 +2997,8 @@ def hide_past(pks):
 def todos_move_people(items, project, *, visible):
     """``people_plan()`` of moving the to-dos into a list of ``project``
     (``visible`` to clients or not): the assignees of the open ones and the
-    subscribers of those coming from other projects"""
+    subscribers of those coming from other projects; inactive ones added
+    as inactive members"""
     foreign = [item.pk for item in items if item.project_id != project.pk]
     return people_plan(
         User.objects.filter(
@@ -2995,6 +3008,7 @@ def todos_move_people(items, project, *, visible):
         User.objects.filter(subscriptions__item__in=foreign),
         project,
         visible,
+        inactive=True,
     )
 
 
@@ -3055,7 +3069,7 @@ def move_todos_to(items, *, todolist, group=None, index=None, actor):
         )
     )
     for user in added:
-        project_ops.add_member(project, user, actor=actor)
+        project_ops.add_member(project, user, actor=actor, inactive=True)
     pks = [item.pk for item in foreign]
     # Their public links end, as with move_to_project()
     for item in foreign:

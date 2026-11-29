@@ -69,7 +69,12 @@ Templates copy lists the same way (`templates.md`).
   user, verification round 5) (the
   default notification choice), clients who don't are dropped with
   their assignments and subscriptions. Subscribers who won't see it
-  there are dropped, not added. The modal lists both first ("Dan
+  there are dropped, not added. Deactivated staff and externals
+  assigned who wouldn't see it there are added as inactive members and
+  stay assigned, for the handover, when moving or merging, not when
+  copying (decided 2026-11-29 by the user, verification round 9: they
+  were unassigned while active ones were added; `people_plan(inactive=True)`).
+  The modal lists both first ("Dan
   Example will be added to Website.", "Cleo Example won't see it in
   Website: they'll be unassigned and unsubscribed."); one rule,
   `ops.staying()` and `people_plan()`.

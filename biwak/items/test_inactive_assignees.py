@@ -11,7 +11,7 @@ from biwak.items import operations as ops
 from biwak.items.models import Item, Kind
 from biwak.organizations import activation
 from biwak.projects import operations as project_ops
-from biwak.projects.models import Project
+from biwak.projects.models import Membership, Project
 from biwak.test_utils import person, project
 
 
@@ -176,6 +176,64 @@ class InactiveAssigneesTest(TestCase):
         )
         self.assertEqual(list(copy.todo.assignees.all()), [self.gil])
         self.assertFalse(Subscription.objects.filter(item=copy, user=self.gil).exists())
+
+
+class MovedIntoALimitedProjectTest(TestCase):
+    """Gil, deactivated, assigned in the all-access Website without being a
+    member: moved or merged into the limited Shop he's added as an
+    inactive member and stays assigned, for the handover (decided
+    2026-11-29 by the user, verification round 9: unassigned, while
+    active ones were added)"""
+
+    def setUp(self):
+        self.root = person("Root", is_admin=True)
+        self.ada = person("Ada")
+        self.gil = person("Gil")
+        self.website = project("Website", members=[self.ada])
+        self.shop = project("Shop", members=[self.ada], all_access=False)
+        self.todolist = ops.create_list(
+            project=self.website, title="Launch", creator=self.ada
+        )
+        self.todo = ops.create_todo(
+            todolist=self.todolist,
+            title="Write the copy",
+            creator=self.ada,
+            assignees=[self.gil],
+        )
+        # Assigning made him a member; he isn't one anymore
+        Membership.objects.filter(project=self.website, user=self.gil).delete()
+        activation.deactivate([self.gil], actor=self.root)
+        self.gil.refresh_from_db()
+
+    def check(self):
+        self.assertTrue(self.shop.is_member(self.gil))
+        self.assertEqual(list(self.todo.todo.assignees.all()), [self.gil])
+
+    def test_moved(self):
+        added, dropped = ops.move_people(self.todolist, self.shop)
+        self.assertEqual((list(added), list(dropped)), ([self.gil], []))
+        ops.move_to_project(self.todolist, project=self.shop, actor=self.ada)
+        self.check()
+
+    def test_merged(self):
+        plan = project_ops.merge_plan(self.website, self.shop)
+        self.assertEqual((plan.added, plan.dropped), ([self.gil], []))
+        project_ops.merge_project(
+            self.website, into=self.shop, actor=self.ada, key=plan.key()
+        )
+        self.check()
+
+    def test_todos_moved(self):
+        orders = ops.create_list(project=self.shop, title="Orders", creator=self.ada)
+        ops.move_todos_to([self.todo], todolist=orders, actor=self.ada)
+        self.check()
+
+    def test_not_into_an_all_access_project(self):
+        """There he stays assigned without being added"""
+        pitch = project("Pitch", members=[self.ada])
+        ops.move_to_project(self.todolist, project=pitch, actor=self.ada)
+        self.assertFalse(pitch.is_member(self.gil))
+        self.assertEqual(list(self.todo.todo.assignees.all()), [self.gil])
 
 
 @on_the_checkins_day

@@ -71,7 +71,8 @@ auf der Seite des Projekts.
   Beschreibung, die Gruppen und die offenen To-dos mit ihren Notizen,
   Checklisten, Anhängen und Wiederholungsregeln. Keine erledigten
   To-dos, Kommentare oder Abonnent:innen. Zugewiesene bleiben:
-  Mitarbeitende, die nicht in diesem Projekt sind, werden hinzugefügt;
+  Mitarbeitende, die nicht in diesem Projekt sind, werden hinzugefügt
+  (deaktivierte als inaktive Mitglieder, für die Übergabe);
   Kund:innen, die die Kopie nicht sehen werden, fallen weg.
   Deaktivierte bleiben zugewiesen, wo sie die Kopie sehen. Der Dialog
   nennt sie vorher (`biwak lists copy` braucht für sie `--confirm`). Die Fälligkeiten bleiben, verschieben sich um eine

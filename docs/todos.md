@@ -67,7 +67,7 @@ project. Staff create lists with "New list" on the project's page.
 - **Move to another project:** "Move to…" in the list's "More" menu
   moves it with everything in it: to-dos, comments, reactions, history
   and public links. Assignees stay: staff who aren't in that project are
-  added to it; clients and subscribers who won't see it there are
+  added to it (deactivated ones as inactive members, for the handover); clients and subscribers who won't see it there are
   dropped. The dialog names them first, and asks first if clients there
   would see it, or all staff, moving it out of a limited project. Its activity moves along to the new project; the old
   project's activity keeps one line, "moved Launch to Website". Single to-dos move
