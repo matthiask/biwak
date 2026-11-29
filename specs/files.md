@@ -330,7 +330,10 @@ the counts of the top level's folders, docs and files.
   file doesn't hold up everybody else's changes in the project. A file
   stored for an upload that's refused then (a folder trashed meanwhile,
   a file moved out of sight) is deleted again
-  (`attachments.cleans_up_files`).
+  (`attachments.cleans_up_files`). Several files on the upload page
+  (without JavaScript) are all stored before the first one's item takes
+  the lock, which the request holds until its end (verification round
+  11, 2026-11-29: the second and later were stored holding it).
 - **One notification for the batch** (decided 2026-11-21): "Ada uploaded
   5 files to Minutes", one lantern entry and one mail listing the files,
   not one per file. The batch is a random ID made with the form, stored

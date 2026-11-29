@@ -17,7 +17,7 @@ from biwak.forwarding import operations as forwarding
 from biwak.forwarding.models import ForwardedFile
 from biwak.forwarding.support import sample
 from biwak.items import operations as ops
-from biwak.items.models import Item
+from biwak.items.models import Item, Kind, Status
 from biwak.projects import locks
 from biwak.test_utils import person, project
 
@@ -147,3 +147,68 @@ class LiveDocUploadMovedMeanwhileTest(TestCase):
             (attachment.item_id, attachment.project_id, self.other.pk in seen["taken"]),
             (self.doc.pk, self.other.pk, True),
         )
+
+
+class SeveralFilesOnTheUploadPageTest(TestCase):
+    """The upload page (without JavaScript) takes several files: all are
+    stored before the first takes the lock, which the request holds until
+    its end (found 2026-11-29, verification round 11: the second and
+    later were stored holding it)"""
+
+    def setUp(self):
+        self.ada = person("Ada")
+        self.project = project(members=[self.ada])
+        self.client.force_login(self.ada)
+        self.stored = []
+
+    def post(self, folder=None):
+        real = attachments.store
+
+        def store(fieldfile, name, file):
+            held = self.project.pk in locks.held()
+            real(fieldfile, name, file)
+            self.stored.append((held, fieldfile.storage, fieldfile.name))
+
+        with mock.patch.object(attachments, "store", store):
+            return self.client.post(
+                f"/projects/{self.project.pk}/files/new/"
+                + (f"?folder={folder.pk}" if folder else ""),
+                {
+                    "files": [
+                        SimpleUploadedFile("one.txt", b"1"),
+                        SimpleUploadedFile("two.txt", b"2"),
+                        SimpleUploadedFile("three.txt", b"3"),
+                    ]
+                },
+            )
+
+    def test_stored_outside_the_lock(self):
+        response = self.post()
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual([held for held, _s, _n in self.stored], [False] * 3)
+        self.assertEqual(
+            sorted(Item.objects.filter(kind=Kind.FILE).values_list("title", flat=True)),
+            ["one.txt", "three.txt", "two.txt"],
+        )
+        self.assertTrue(all(storage.exists(name) for _h, storage, name in self.stored))
+
+    def test_refused_the_files_are_deleted(self):
+        """Into a folder trashed after the request read it: each refused,
+        the files stored for them go again"""
+        folder = ops.create_folder(
+            project=self.project, title="Plans", creator=self.ada
+        )
+        real = ops.create_upload
+
+        def trashed_meanwhile(**kwargs):
+            if not Item.objects.filter(pk=folder.pk, status=Status.TRASHED).exists():
+                with locks.meanwhile():
+                    ops.trash(Item.objects.get(pk=folder.pk), actor=self.ada)
+            return real(**kwargs)
+
+        with mock.patch.object(ops, "create_upload", trashed_meanwhile):
+            response = self.post(folder)
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(Item.objects.filter(kind=Kind.FILE).exists())
+        self.assertEqual(len(self.stored), 3)
+        self.assertFalse(any(storage.exists(name) for _h, storage, name in self.stored))
