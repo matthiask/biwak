@@ -282,7 +282,12 @@ groupings and "assigned by" 2026-11-21; filters on a list 2026-11-24).
   carrying the series (the next ones followed, `ops.series_carrier()`),
   and the page says so ("This to-do was completed meanwhile: …"); one
   series. Without such a one (the series ended) it goes on the to-do
-  itself, as a repeat given by hand.
+  itself, as a repeat given by hand. The next ones are followed only as
+  far as the editor sees them (accepted 2026-11-29, round 5's open
+  point): a client, or staff outside a limited project, doesn't change a
+  to-do they can't open (moved into an internal list, another project,
+  the trash); their repeat goes on the to-do itself as when the series
+  ended, and the series goes on unchanged.
 - Comments and attachments stay with the completed to-do; the new one
   links to it ("Previous: completed on 3 March by Ada"). The new one's
   notes show the same files: attachments of its own (new keys, the notes
