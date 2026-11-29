@@ -635,6 +635,45 @@ class MailsTest(MailsBase):
         url = f"/unsubscribe/{unsubscribe_token(self.cleo, secret)}/"
         self.assertNotContains(self.client.get(url), "Secret plan")
 
+    def test_what_waits_isnt_mailed_after_unsubscribing(self):
+        """Unsubscribed while a mail waits: not mailed or pushed, still in
+        the lantern (decided 2026-11-29 by the user, verification round
+        4); a mention of them still is"""
+        from biwak.activity import push
+        from biwak.activity.operations import unsubscribe
+        from biwak.activity.test_push import subscribe_device
+
+        subscribe_device(self.bob)
+        other = ops.create_todo(todolist=self.shared, title="Pack", creator=self.ada)
+        subscribe(self.bob, other)
+        self.act(lambda: ops.add_comment(self.todo, author=self.ada, content="One"))
+        self.act(
+            lambda: ops.add_comment(
+                self.todo,
+                author=self.ada,
+                content=f"Two, {mentions.syntax(self.bob)}",
+            )
+        )
+        self.act(lambda: ops.add_comment(other, author=self.ada, content="Three"))
+        self.act(
+            lambda: ops.add_comment(
+                other, author=self.ada, content=f"Four, {mentions.syntax(self.bob)}"
+            )
+        )
+        unsubscribe(self.bob, other)
+        self.assertEqual(lantern.unread_count(self.bob), 2)
+        self.assertEqual(
+            {n.event.item for n in push.pending().filter(user=self.bob)},
+            {self.todo, other},
+        )
+        self.send(timezone.now() + dt.timedelta(minutes=11))
+        bodies = [m.body for m in mail.outbox if m.to == [self.bob.email]]
+        self.assertEqual(len(bodies), 2)
+        self.assertIn("One", bodies[0] + bodies[1])
+        self.assertNotIn("Three", bodies[0] + bodies[1])
+        self.assertIn("Four", bodies[0] + bodies[1])
+        self.assertEqual(lantern.unread_count(self.bob), 2)
+
     def test_unsubscribe_link_of_new_items(self):
         """Watching the list (subscribed on "everything"): subscribed to the
         new to-do too, the link unsubscribes from the to-do, like from a

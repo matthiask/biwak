@@ -27,7 +27,9 @@ You are subscribed to an item when you:
 Subscribing to a list or a folder also tells you about what is created
 in it later. Joining a project subscribes you to nothing that exists
 already. "Unsubscribe" works on anything, except a to-do you are
-assigned to: "Unassign me" instead. A mail about one item has a link to
+assigned to: "Unassign me" instead. What was still waiting to be mailed
+about it isn't mailed then (unless it mentions you); the lantern keeps
+it. A mail about one item has a link to
 unsubscribe from it; a mail about several uploaded files, about several
 to-dos assigned to you at once ("Ada assigned you 23 to-dos"), dated
 at once ("Ada changed the dates of 23 to-dos") or moved into a list you

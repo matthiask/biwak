@@ -4,7 +4,7 @@ from contextvars import ContextVar
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
-from django.db.models.functions import Greatest
+from django.db.models.functions import Coalesce, Greatest
 from django.utils import timezone
 from django.utils.translation import gettext
 
@@ -354,6 +354,33 @@ def unsubscribe(user, item):
         raise StillAssigned
     Subscription.objects.filter(user=user, item=item).delete()
     Unsubscription.objects.get_or_create(user=user, item=item)
+    _skip_waiting(user, item)
+
+
+def _skip_waiting(user, item):
+    """What waits to be mailed or pushed about the item isn't sent any
+    more, marked sent and pushed without a mail (still in the lantern),
+    like what comes after unsubscribing (decided 2026-11-29 by the user,
+    verification round 4); what tells them anyway still goes: mentions of
+    them, assigning them, reactions to theirs, sharing with them
+    (``notify.wanting()``)"""
+    from biwak.activity.models import Notification
+
+    waiting = Notification.objects.filter(user=user, event__item=item, sent_at=None)
+    skipped = [
+        pk
+        for pk, action, data in waiting.values_list(
+            "pk", "event__action", "event__data"
+        )
+        if action not in {Action.REACTED, Action.SHARED}
+        and user.pk not in data.get("mentioned", ())
+        and not (action == Action.ASSIGNED and user.pk in data.get("assignees", ()))
+    ]
+    if skipped:
+        now = timezone.now()
+        Notification.objects.filter(pk__in=skipped).update(
+            sent_at=now, pushed_at=Coalesce("pushed_at", now)
+        )
 
 
 def is_subscribed(user, item):
