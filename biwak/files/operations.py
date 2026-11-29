@@ -588,7 +588,6 @@ def update_folder(item, *, actor, title=_UNCHANGED, color=_UNCHANGED):
     return item
 
 
-@transaction.atomic
 def _outermost(items):
     """``items`` without what's inside a folder among them: it goes with
     its folder (decided 2026-11-28 by the user, verification round 3:
@@ -603,6 +602,7 @@ def _outermost(items):
     return [item for item in items if item.pk not in inside]
 
 
+@transaction.atomic
 def move_items(items, *, parent, actor):
     """Moves several folders, docs and files (dragged, or the selection's
     "Move to…") with ``move_item()``; those already there stay, what's

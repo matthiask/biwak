@@ -245,6 +245,10 @@ the counts of the top level's folders, docs and files.
   from the selection: it goes with its folder, moved or trashed
   (decided 2026-11-28 by the user, verification round 3: trashed on its
   own first, it stayed in the trash when the folder was restored).
+  All or none: a refused move of a selection (a folder into itself,
+  e.g. into a folder somebody else moved into a selected one meanwhile)
+  moves nothing (`move_items()` in one transaction; verification round
+  4, 2026-11-29).
 - Without JavaScript: "Move to…" per item.
 - **The API and the CLI** (decided 2026-11-28 by the user, verification
   round 2): `POST projects/{id}/files/move/` with `ids`, `parent_id`

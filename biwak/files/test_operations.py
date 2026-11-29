@@ -599,6 +599,18 @@ class MoveTest(Fixture, TestCase):
             with self.assertRaises(ValueError):
                 ops.move_item(self.private, parent=parent, actor=self.ada)
 
+    def test_moving_several_is_all_or_none(self):
+        """A refused move of a selection moves nothing, also what came
+        before the folder moving into itself (verification round 4)"""
+        inner = ops.create_folder(
+            project=self.project, title="Sub", creator=self.ada, parent=self.private
+        )
+        top = bare_doc(project=self.project, title="Top", creator=self.ada)
+        with self.assertRaises(ValueError):
+            operations.move_items([top, self.private], parent=inner, actor=self.ada)
+        top.refresh_from_db()
+        self.assertIsNone(top.parent)
+
     def test_files_and_docs_only_go_into_folders(self):
         message = ops.create_message(project=self.project, title="Hi", creator=self.ada)
         with self.assertRaises(ValidationError):
