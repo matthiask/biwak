@@ -838,3 +838,137 @@ listing); people added to and removed from "People asked" in one editing
 session keep an unsent notification; an old audit row of several
 typists whose first short name looks like `user-<id>-` is still read as
 that person; `OutgoingMail.item` isn't in the outbox admin.
+
+### Round 5 (2026-11-29)
+
+All nine areas, an agent each, four at once, in the same worktrees and
+databases on new branches (`verify5-<area>` at `d51c77fd`); the briefs
+named no hypotheses and pointed at round 4's fixes (`b326f89b..d51c77fd`)
+as new code. Every bug below was shown by a throwaway test, run again in
+this session before it was listed (the image in other editors without a
+browser). Visibility found no leak: a sweep of internal pasts through 13
+pages, 8 API endpoints and the mails showed clients nothing.
+
+**To fix** (verified bugs):
+
+- **Import:** a run stopped while reading the children of a container
+  just made visible leaves its unchanged internal children visible for
+  good (the restarted run doesn't see it as "made visible"; a folder is
+  stored as read before its children). A run stopped after a group was
+  trashed in Basecamp never trashes its to-dos (round 4 moved that to
+  the project's end). Something staff moved out of an internal container
+  is pulled into the twin when Basecamp makes the container visible. A
+  recording trashed in Basecamp within the cache's hour is restored and
+  trashed again on every run in that hour (the restoring listings come
+  from the cache). An answer given again for the same day after the old
+  one was trashed in Basecamp is skipped (the importer checks the old
+  one-answer rule). A to-do whose "repeats until" is before its due
+  date aborts the whole run (round 4's refusal). A later run's doc
+  update saves somebody's unsaved typing as part of the import (audit
+  name, Basecamp's time, mentions never told).
+- **To-dos:** "Due date…" with "Move by" refuses a selection with a
+  to-do postponed past its "repeats until" (allowed when postponing).
+  An edit form left open undoes "Assign…" and "Due date…" made
+  meanwhile (it posts what it showed; round 4 fixed the rule only).
+- **Notifications:** unsubscribing from a check-in question or a watched
+  list doesn't stop mails waiting through it (answers, column moves;
+  the answer mail's "Unsubscribe" points at the question). Somebody
+  unsubscribing splits another person's edits into two events (marked
+  sent without a mail counts as mailed for merging).
+- **Visibility:** the next to-do of a repeating one subscribes people
+  who can't see it.
+- **People:** own staff assigned to a to-do moved into an all-access
+  project aren't made members, and stay assigned once they lose sight
+  (moved to an external organization, the project made limited); back,
+  they're assigned but not subscribed.
+- **Check-ins:** "Edit" on the older of a person's two active answers
+  edits the newer one; a person's answers page skips the second answer
+  of a date at a page boundary; marking an organization as the own one
+  again doesn't subscribe its people asked again.
+- **Who did what:** externals see the names of people removed from a
+  project in its "added" and "removed" events (page, API).
+- **Docs:** an image attached in the live editor is broken in the other
+  open editors until they reload (only the uploader may load it until
+  the save links it); ticking a doc's boxes one after the other is
+  refused as "Changed by Ada" when the first tick re-serialized a list
+  not written the editor's way.
+- **API and CLI:** `biwak todos obsolete` and `complete` on an obsolete
+  to-do say "Marked …" and "Completed …" though nothing changed.
+
+**Risks** (not shown by a test): a folder made visible by staff before
+Basecamp can't be told from an interrupted run; the stored
+`basecamp_bucket` can be wrong after moves until a listing fixes it
+(`--since` skips that); a question kept internal for its answers is
+never checked again; a dry run doesn't name the to-dos of a missing
+group; `move_todos_to()` doesn't refuse clients itself; `stale._send()`
+marks rows sent it didn't claim; `add_from_text()` checks archiving
+before the lock; activating subscribes to assigned to-dos in templates
+and archived places; "marked sent without a mail" cancels out
+completing and reopening; switching the mail level back after "I'm
+back" sends the held digest; a merged mention keeps an old
+`push_tried_at`; `who_can_see()` ignores drafts (held notifications);
+reactions made while internal show when shown; the history shows
+externals old titles from a limited project; restoring a to-do doesn't
+subscribe assignees activated meanwhile; `was_staff_at()` against
+imported items' Basecamp times; the staff periods' backfill if the
+audit log missed a change; watching lists outlives losing sight; the
+older answer's in-place edit in the browser; a stale edit naming the
+wrong person with two answers; replies by mail checked outside the
+lock; a question mail's retry to somebody taken off "People asked"; the
+import's own earlier events count as "Biwak changes"; an undoing doc
+edit noted as the import's for other typists; the ASGI process could
+lose a request's name; an old CLI can't revoke its token (426); the
+API's list copy adds members without asking; clients' addresses differ
+between the People page and the API; the public link's refusal message
+in archived places; an image dropped and brought back by somebody else
+isn't linked; ticks re-serialize whole blocks.
+
+**Decided** (the user, 2026-11-29; to build, each into its part's
+spec):
+
+- **Import:** Basecamp's visibility of a container is followed only when
+  it changed in Basecamp since the last run (staff's switch stays
+  otherwise). A to-do whose "repeats until" is before its due date is
+  imported with both dates (the series ends). Pending typing is saved as
+  its typist's before the import's doc update (like "save first" below).
+  Interrupted runs remember a container made visible until its children
+  are done; only what's still inside it goes into the twin.
+- **To-dos:** a form opened before completing, saved with a changed
+  rule, saves its other edits on the completed to-do and gives the rule
+  to the next one, which carries the series (the page says so); the
+  form sends only what changed from what it showed. "Move by" doesn't
+  check "repeats until" when both shift. A group kept for a year
+  deleted, or a list moved to another project, isn't activity for its
+  to-dos (written down). Completing an obsolete to-do makes it done,
+  everywhere.
+- **Notifications:** what waited for a digest person with quiet hours
+  goes at the next start of the working time after "I'm back".
+  Unsubscribing from a question or list also stops waiting mails they'd
+  get only through it. Notifications marked sent without a mail don't
+  stop edits from merging.
+- **Visibility and people:** the next repeating to-do subscribes only
+  people who see it. Reactions made while internal aren't counted when
+  showing (they follow the item like comments). Nobody but its creator
+  is notified about a draft until "Done". Staff assignees of to-dos
+  moved or copied become members of the target project ("automatic
+  membership only for staff": clients are never added to another
+  client's project); people losing sight are unassigned from open to-dos
+  they can't open any more. Invitation rows giving one new organization
+  both kinds say the rows disagree. "Activate…" says it subscribes to
+  the open to-dos assigned to them.
+- **Check-ins:** deactivated people asked on a template are subscribed
+  when it's copied. Staff answering again (restore and edit) isn't
+  mailed as an answer (written down). Each of a person's active answers
+  has its own "Edit" (page, API, CLI); their answers page pages by date.
+- **History:** a project's "added"/"removed" events show the current
+  name, "Someone" to readers who may not know them. A doc's history
+  starts at its first save with text.
+- **API and CLI:** the triage skill says marking read needs a write
+  token. The API's list copy asks (`confirm`) before adding members or
+  unassigning, like the moves. `biwak items trash|restore`. Revoking the
+  current token is exempt from `MINIMUM`. `docs update --new-version`
+  without edits keeps the newest version. `"content": null` is a 400.
+- **Docs:** pending typing is saved before an operation takes access
+  away (moves, switches, removing members). Images pasted from another
+  item get their own attachment row on save. An image attached live is
+  linked at once, so the other editors load it.
