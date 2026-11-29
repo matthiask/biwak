@@ -71,6 +71,11 @@
 {% if move and can_change or move and item.kind == "todo" %}
   <a class="dropdown-item" href="{{ move }}{{ next_query }}" data-modal>{% translate "Move to…" %}</a>
 {% endif %}
+{% list_merge_url item as merge %}
+{% if merge %}
+  {# Staff, into another active list of its project (specs/merging-lists.md) #}
+  <a class="dropdown-item" href="{{ merge }}{{ next_query }}" data-modal>{% translate "Merge into another list…" %}</a>
+{% endif %}
 {% if item.kind == "list" and not request.user.is_client %}
   {# Copying makes a list: staff only (specs/lists-across-projects.md) #}
   <a class="dropdown-item" href="{% url 'list_copy' item.pk %}" data-modal>{% translate "Copy…" %}</a>

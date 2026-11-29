@@ -109,6 +109,10 @@ def event_out(event, user):
         ("from_project", event.source_project),
         ("to_project", event.target_project),
         ("template", event.template_name),
+        # The lists of a list merge: only those the viewer sees now
+        # (``feed.add_merged_lists()``, by ``add_target_lists()``)
+        ("from_list", event.source_list),
+        ("to_list", event.target_list_name),
     ]:
         if key in data and not name:
             del data[key]

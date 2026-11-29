@@ -226,6 +226,42 @@ def list_copy(list_id, project, title, shift, no_dates, visible, confirm, as_jso
     return None
 
 
+@lists.command("merge")
+@click.argument("list_id", metavar="LIST", type=int)
+@click.option(
+    "--into",
+    "into",
+    metavar="TARGET",
+    type=int,
+    required=True,
+    help="The list of the same project to merge it into.",
+)
+@click.option(
+    "--confirm",
+    "confirm",
+    metavar="KEY",
+    default="",
+    help="Merge as the command said without it (the KEY it names); refused"
+    " when the plan changed since.",
+)
+@json_option
+def list_merge(list_id, into, confirm, as_json):
+    """Merge LIST into TARGET, another list of its project (staff): its
+    groups and to-dos move there, completed ones and the trash too, and
+    LIST goes to the trash, empty. A list of another project: move LIST
+    there first (`biwak items move`)."""
+    data = request(
+        "POST",
+        f"lists/{list_id}/merge/",
+        json={"into_id": into, "confirm": confirm},
+        options={"confirm": add_value("--confirm", "merge")},
+    )
+    if as_json:
+        return echo_json(data)
+    click.echo(f"Merged #{list_id} into #{data['id']} {data['title']}.")
+    return None
+
+
 @lists.command("archive")
 @click.argument("list_id", metavar="LIST", type=int)
 @json_option

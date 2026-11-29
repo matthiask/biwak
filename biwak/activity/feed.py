@@ -288,6 +288,30 @@ def add_target_lists(events, user):
             event.target_list = ""
     add_target_groups(events, user)
     add_projects(events, user)
+    add_merged_lists(events, user)
+
+
+def add_merged_lists(events, user):
+    """``event.source_list`` and ``event.target_list_name`` of a list
+    merged into another (specs/merging-lists.md): their current titles,
+    each only if the viewer sees the list now (the source in the trash
+    too), else "". One query for all events."""
+    merges = [e for e in events if e.action == Action.MERGED and "to_list_id" in e.data]
+    ids = {e.data.get(key) for e in merges for key in ("from_list_id", "to_list_id")}
+    ids -= {None}
+    titles = (
+        dict(
+            Item.objects
+            .visible_to(user, with_trashed=True)
+            .filter(pk__in=ids, kind=Kind.LIST)
+            .values_list("pk", "title")
+        )
+        if ids
+        else {}
+    )
+    for event in events:
+        event.source_list = titles.get(event.data.get("from_list_id"), "")
+        event.target_list_name = titles.get(event.data.get("to_list_id"), "")
 
 
 def add_target_groups(events, user):

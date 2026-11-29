@@ -74,6 +74,21 @@ project. Staff create lists with "New list" on the project's page.
   moves and it asks again. Its activity moves along to the new project; the old
   project's activity keeps one line, "moved Launch to Website". Single to-dos move
   between the lists of their project only.
+- **Merge into another list:** "Merge into another list…" in the list's
+  "More" menu (staff) moves its groups and to-dos, completed ones and
+  those in the trash too, into another active list of the same project
+  and puts the emptied list in the trash, from where it can be restored.
+  The groups come after the other list's, in their order (a group of
+  the same name stays next to it); to-dos outside groups come after the
+  other list's. Each to-do keeps its comments, history, assignees,
+  subscribers, dates and repeat rule. Who followed the list follows the
+  other one. The dialog says first what moves and what changes for
+  clients: an internal list merged into one clients see shows them its
+  to-dos; the other way round they no longer see them and are
+  unassigned. If that changes before you confirm, nothing happens and it
+  says what it does now. Both lists' activity says "merged Launch tasks
+  into Launch"; nobody is notified. A list of another project isn't
+  offered: move the list there first ("Move to…").
 
 ## Changing several at once
 

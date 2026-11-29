@@ -752,6 +752,20 @@ def move_url(context, item):
     return ""
 
 
+@register.simple_tag(takes_context=True)
+def list_merge_url(context, item):
+    """The form for merging a list into another (an entry of its "More"
+    menu), empty where there's no list to merge it into
+    (specs/merging-lists.md)"""
+    if item.kind != "list":
+        return ""
+    from biwak.items.operations import list_merge_targets
+
+    if list_merge_targets(context["request"].user, item).exists():
+        return reverse("list_merge", args=[item.pk])
+    return ""
+
+
 @register.simple_tag
 def rule_widget(bound_field, uid, *, posted=False):
     """The rule widget of a form field with ids of its own (``uid``): the

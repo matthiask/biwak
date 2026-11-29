@@ -1,6 +1,13 @@
 from django.urls import path
 
-from biwak.items import across, assigning, by_due, from_text_views, views
+from biwak.items import (
+    across,
+    assigning,
+    by_due,
+    from_text_views,
+    list_merging,
+    views,
+)
 
 
 urlpatterns = [
@@ -20,6 +27,7 @@ urlpatterns = [
     path("lists/<int:pk>/todos/move/", views.todos_move, name="todos_move"),
     path("lists/<int:pk>/archive/", views.item_archive, name="list_archive"),
     path("lists/<int:pk>/copy/", across.list_copy, name="list_copy"),
+    path("lists/<int:pk>/merge/", list_merging.list_merge, name="list_merge"),
     path(
         "lists/<int:pk>/from-text/",
         from_text_views.list_from_text,

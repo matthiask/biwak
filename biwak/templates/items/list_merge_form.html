@@ -1,0 +1,24 @@
+{% extends "modal_form.html" %}
+{% load biwak i18n %}
+{% comment %}
+  "Merge into another list…" (biwak/items/list_merging.py): once a list is
+  chosen, what the merge does (`notes`): what moves, which clients see
+  what, who loses what, the trash; submitting again merges.
+{% endcomment %}
+{% block before_form %}
+  {% if notes %}
+    <div data-merge-plan>
+      <p>{{ notes.moves }}</p>
+      {% for sentence in notes.clients %}
+        <div class="wb-client-banner" role="note" data-new-clients>
+          {% icon "eye" %}
+          {{ sentence }}
+        </div>
+      {% endfor %}
+      {% for sentence in notes.warnings %}
+        <div class="alert alert-warning" role="note" data-dropped>{{ sentence }}</div>
+      {% endfor %}
+      <p class="text-body-secondary">{{ notes.trashed }}</p>
+    </div>
+  {% endif %}
+{% endblock before_form %}
