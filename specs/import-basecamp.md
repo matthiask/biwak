@@ -188,7 +188,12 @@ were written on what was imported before).
   `--full`; undoing a switch made in Biwak after Basecamp's `updated_at`
   happens now, noted as the import's, like reopening above. A check-in question asks those who answered since the last
   run; who answered before was asked then, and may have been taken off
-  in Biwak. An answer's state is stored once its author is asked, so a
+  in Biwak. Inactive people too, as if they were active (decided
+  2026-11-29 by the user, verification round 4: clients and externals,
+  imported inactive, were left out): they're asked once activated
+  (`checkins.md`; `set_people()` accepts them inside `importing()`), and
+  those asked before stay unless they couldn't see the question even if
+  active (removed from the project). An answer's state is stored once its author is asked, so a
   run stopped among the answers asks them the next time (round 2: they
   were never asked). `--since` skips older leaves before any of this.
 - **Several tools of a kind** (two to-do sets, several message boards

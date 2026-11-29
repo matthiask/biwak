@@ -92,9 +92,16 @@ def _check_people(item, people, *, actor, kept=()):
     knows only members edits the list, and when they were deactivated or
     left (decided 2026-11-28: kept, not added; they aren't asked while
     they can't answer). The error names nobody: the IDs come from the
-    API."""
+    API. While importing, inactive people too, as if they were active:
+    clients and externals are imported inactive, and asked once activated
+    (decided 2026-11-29 by the user, specs/import-basecamp.md)."""
     knows = knows_people_of(actor, item.project) or is_importing()
-    candidates = who_can_see(item).filter(pk__in=[u.pk for u in people])
+    sees = (
+        people_who_see(item.project, item.is_client_visible, active=False)
+        if is_importing() and item.status != Status.TRASHED
+        else who_can_see(item)
+    )
+    candidates = sees.filter(pk__in=[u.pk for u in people])
     if not knows:
         candidates = candidates.filter(memberships__project=item.project)
     allowed = set(candidates) | set(kept)

@@ -1391,6 +1391,27 @@ class BiwakChangesStayTest(ImportCase):
         self.run_import()
         self.assertEqual(set(item.question.people.all()), {self.ada, bob})
 
+    def test_inactive_people_who_answered_are_asked(self):
+        """Clients and externals are imported inactive: added all the same,
+        asked once activated (decided 2026-11-29 by the user, found in
+        verification round 4: they were left out)"""
+        answers = self.client_.data["/questions/5001/answers.json"]
+        answers.append(
+            answers[1]
+            | {
+                "id": 5104,
+                "creator": support.CLEO,
+                "group_on": "2026-02-16",
+                "created_at": "2026-02-16T17:00:00.000Z",
+                "updated_at": "2026-02-16T17:00:00.000Z",
+            }
+        )
+        self.run_import()
+        item = self.item("What did you cook today?", Kind.QUESTION)
+        cleo = User.objects.get(email="cleo@example.org")
+        self.assertFalse(cleo.is_active)
+        self.assertIn(cleo, item.question.people.all())
+
     def test_an_interrupted_run_asks_who_answered_all_the_same(self):
         """Stopped among a question's answers: the next run asks the
         authors of those imported already too (found 2026-11-28, round 2)"""

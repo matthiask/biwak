@@ -31,7 +31,7 @@ from biwak.accounts.languages import language_for
 from biwak.accounts.models import User
 from biwak.activity import mentions
 from biwak.activity.models import Action, Event, Subscription
-from biwak.activity.notify import people_who_see, who_can_see
+from biwak.activity.notify import people_who_see
 from biwak.activity.operations import importing, subscribe
 from biwak.bookmarks import operations as bookmark_ops
 from biwak.checkins import operations as checkin_ops
@@ -3127,20 +3127,27 @@ class Importer(Resolver):
             if user is not None and new and not gone and user not in asked:
                 asked.append(user)
         if item is not None and asked and not self.dry:
-            who = [u for u in asked if u.is_active]
-            allowed = who_can_see(item).filter(pk__in=[u.pk for u in who])
+            # Inactive people too, as if they were active: clients and
+            # externals are imported inactive, and are asked once activated
+            # (decided 2026-11-29 by the user, verification round 4: they
+            # were left out)
+            item.refresh_from_db(fields=["status"])
+            sees = (
+                self._who_sees(item)
+                if item.status != Status.TRASHED
+                else User.objects.none()
+            )
+            allowed = sees.filter(pk__in=[u.pk for u in asked])
             if allowed:
                 with importing(noted="basecamp"):
                     checkin_ops.set_people(
                         item,
                         # Those asked before who can't see it anymore
-                        # (deactivated in Biwak meanwhile) aren't kept
+                        # (removed from the project meanwhile) aren't kept
                         sorted(
                             set(allowed)
                             | set(
-                                who_can_see(item).filter(
-                                    pk__in=item.question.people.values("pk")
-                                )
+                                sees.filter(pk__in=item.question.people.values("pk"))
                             ),
                             key=lambda u: u.pk,
                         ),
