@@ -146,7 +146,11 @@ obsolete:
   clock again; any other activity does too.
 - `Todo.stale_warned_at`: set with the warning; activity after it
   clears it (the daily run). A to-do without staff subscribers is
-  marked obsolete all the same, 14 days later.
+  marked obsolete all the same, 14 days later. The API's
+  `stale_warned_at` follows the banner: staff only, and only while
+  `stale.is_warned()` (null for clients and once something happened);
+  a group's `stale_after` is null for clients (verification round 4,
+  2026-11-29: both went to clients).
 - **At most 20 warnings per project and day**, the oldest first
   (decided 2026-11-26): the first run would warn about every old to-do
   at once. The steady state stays below it, so it's one rule rather
