@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Biwak\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-29 14:40+0100\n"
+"POT-Creation-Date: 2026-11-29 15:59+0100\n"
 "PO-Revision-Date: 2026-11-22 14:00+0100\n"
 "Last-Translator: Biwak\n"
 "Language-Team: German\n"
@@ -5692,6 +5692,11 @@ msgstr "Nur Admins können Mitarbeitende einladen."
 #: biwak/projects/operations.py
 msgid "Only admins add people to your own organization."
 msgstr "Nur Admins fügen Personen der eigenen Organisation hinzu."
+
+#: biwak/projects/operations.py
+#, python-format
+msgid "%(project)s was archived meanwhile."
+msgstr "%(project)s wurde inzwischen archiviert."
 
 #: biwak/projects/operations.py
 msgid "This address is in another row too."

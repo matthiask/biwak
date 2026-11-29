@@ -268,9 +268,19 @@ def invite_people(projects, people, *, actor, notify=NOTIFY_TAGGED):
         raise PermissionError("Only staff invite people.")
     if notify not in NOTIFY_CHOICES:
         raise ValueError(f"Unknown choice {notify!r}")
+    from biwak.items.operations import lock_projects
     from biwak.organizations import activation
 
-    projects = list(projects)
+    # Read again under their locks, as archiving takes them: archived
+    # meanwhile, nobody is invited (found 2026-11-29, verification round 9)
+    people = list(people)
+    locked = lock_projects(*(project.pk for project in projects))
+    projects = [locked[project.pk] for project in projects]
+    if archived := [project for project in projects if project.archived_at]:
+        message = _("%(project)s was archived meanwhile.") % {
+            "project": archived[0].name
+        }
+        raise InvitationErrors(dict.fromkeys(range(len(people)), message))
     errors, done, seen, waiting = {}, [], set(), []
     for index, row in enumerate(people):
         email = User.objects.normalize_email(row["email"].strip())
