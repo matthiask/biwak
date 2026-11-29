@@ -108,7 +108,10 @@ were written on what was imported before).
   rename) happens now, noted as the import's. One helper decides,
   `Importer._changing()`: the item's (or project's) last event of the
   kind the change undoes, newer than Basecamp's time. A doc's edit stays
-  in its creator's name (its versions need an author), now and noted;
+  in its creator's name (its versions need an author), now and noted,
+  also when the creator is inactive or can't see the doc any more
+  (decided 2026-11-29 by the user, verification round 4: `live.merge()`
+  dropped it as their lost typing; `collaboration.md`);
   an import's edit never merges into a person's edit event, or the other
   way round (`activity.operations._mergeable()`).
   **Basecamp's changes name nobody** (decided 2026-11-28 by the user,

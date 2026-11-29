@@ -2406,6 +2406,24 @@ class MovedOrLockedInBiwakTest(ImportCase):
         self.assertTrue(doc.doc.read_only)
 
 
+class DocCreatorTest(ImportCase):
+    LATER = "2026-03-01T08:00:00.000Z"
+
+    def test_a_doc_whose_creator_cant_write(self):
+        """Found 2026-11-29 in verification round 4: ``live.merge()`` dropped
+        the import's change as typing of somebody who lost access. The
+        import's doc changes apply whoever the author is (decided
+        2026-11-29 by the user)."""
+        documents = self.client_.data["/vaults/400/documents.json"]
+        documents[1]["creator"] = support.CLEO
+        self.run_import()
+        documents[1] |= {"updated_at": self.LATER, "content": "<div>New rules</div>"}
+        self.run_import()
+        doc = self.item("Camp rules")
+        self.assertFalse(doc.creator.is_active)
+        self.assertIn("New rules", doc.doc.content)
+
+
 class NewAttachmentsTest(ImportCase):
     """Files new in a text changed in Basecamp are linked to its item, so
     the cleanup of unlinked attachments leaves them (found 2026-11-28)"""

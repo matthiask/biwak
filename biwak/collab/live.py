@@ -17,6 +17,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from biwak.activity.mentions import mentioned_ids
+from biwak.activity.operations import is_importing
 from biwak.collab import ytext
 from biwak.collab.models import LiveState, LiveUpdate
 from biwak.items import operations as ops
@@ -109,9 +110,12 @@ def load(pk):
     return ytext.ydoc(state, updates)
 
 
-def append(pk, update, user):
-    """Stores an update somebody typed"""
-    return LiveUpdate.objects.create(doc_id=pk, data=update, user=user)
+def append(pk, update, user, *, imported=False):
+    """Stores an update somebody typed (``imported``: the Basecamp
+    import's change, kept whoever ``user`` is, ``merge()``)"""
+    return LiveUpdate.objects.create(
+        doc_id=pk, data=update, user=user, imported=imported
+    )
 
 
 def apply_text(doc, content, *, user):
@@ -123,7 +127,7 @@ def apply_text(doc, content, *, user):
     update = ytext.edit(ytext.ydoc(state.state), content)
     if not update:
         return False
-    append(doc.pk, update, user)
+    append(doc.pk, update, user, imported=is_importing())
     transaction.on_commit(lambda: send_update(doc.pk, update), robust=True)
     return True
 
@@ -167,7 +171,10 @@ def merge(doc):
     """Merges the pending updates into the state; call with the doc's row
     locked. The updates of people who can't change the doc anymore are
     dropped, unless others' updates build on them (their text would be
-    lost); either way they aren't authors. Dropped means in the state,
+    lost); either way they aren't authors. Not the Basecamp import's
+    (``LiveUpdate.imported``): its changes apply whoever the doc's creator,
+    in whose name it edits, is (decided 2026-11-29 by the user,
+    verification round 4). Dropped means in the state,
     deleted, and the deletion sent to the open editors: left out, the
     state wouldn't know them, and an editor which got them passed on
     would send them again when it reconnects, as its person's typing
@@ -181,19 +188,22 @@ def merge(doc):
     if not updates:
         return doc.content, [], {}, []
     LiveUpdate.objects.filter(pk__in=[u.pk for u in updates]).delete()
-    authors = {u.user_id: u.user for u in updates}
-    authors = {pk: user for pk, user in authors.items() if may_write(user, doc.item)}
-    kept = [u for u in updates if u.user_id in authors]
+    people = {u.user_id: u.user for u in updates}
+    writers = {pk for pk, user in people.items() if may_write(user, doc.item)}
+    authored = [u for u in updates if u.imported or u.user_id in writers]
+    authors = {u.user_id: u.user for u in authored}
+    kept = authored
     if len(kept) < len(updates) and _strands(state.state, updates, kept):
         kept = updates
     y = ytext.ydoc(state.state)
     known = mentioned_ids(ytext.text(y))
     typed = {}
-    for user_id, run in groupby(updates, key=lambda u: u.user_id):
+    for user_id, group in groupby(updates, key=lambda u: u.user_id):
+        run = list(group)
         for update in run:
             y.apply_update(bytes(update.data))
         now = mentioned_ids(ytext.text(y))
-        if user_id in authors:
+        if any(update in authored for update in run):
             for pk in now - known:
                 typed.setdefault(pk, authors[user_id])
         known = now
