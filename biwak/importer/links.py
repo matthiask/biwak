@@ -77,8 +77,11 @@ def destination(user, href):
     group_type = {"Todolist": GROUP, COLUMN: COLUMN}.get(bc_type)
     if group_type == GROUP:
         keys.append((GROUP, bc_id))
+    # A forward's replies are comments mapped as "Inbox::Reply" (found
+    # 2026-11-29 in the risks checked again: they led to the message)
+    comment_type = "Inbox::Reply" if bc_type == "Inbox::Forward" else "Comment"
     if comment is not None:
-        keys.append(("Comment", comment))
+        keys.append((comment_type, comment))
     query = Q()
     for key_type, key_id in keys:
         query |= Q(basecamp_type=key_type, basecamp_id=key_id)
@@ -110,7 +113,7 @@ def destination(user, href):
     url = item.get_absolute_url() + anchor
     if (
         comment is not None
-        and (comment_pk := mapped.get(("Comment", comment)))
+        and (comment_pk := mapped.get((comment_type, comment)))
         and Comment.objects.filter(pk=comment_pk, item=item).exists()
     ):
         url += f"#comment-{comment_pk}"

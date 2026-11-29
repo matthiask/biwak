@@ -301,8 +301,10 @@ class BasecampClient:
             self.answers.put(self.identity, url, response.body, link)
         return response.body, link, False
 
-    def get(self, path, **params):
-        return json.loads(self._answer(self._url(path, params))[0])
+    def get(self, path, *, fresh=False, **params):
+        """``fresh``: asked in any case, as ``paginate()``'s (a card table's
+        record lists its columns)"""
+        return json.loads(self._answer(self._url(path, params), fresh=fresh)[0])
 
     def paginate(self, path, *, newer_than=None, fresh=False, **params):
         """All items of a collection, following the ``Link: rel="next"``.

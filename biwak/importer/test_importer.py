@@ -1254,6 +1254,28 @@ class MembersLaterTest(ImportCase):
         self.run_import()
         self.assertEqual(Bookmark.objects.count(), 0)
 
+    def test_a_bookmark_moved_to_another_project_before(self):
+        """The Basecamp project decides, not the Biwak one it is in (found
+        2026-11-29 in the risks checked again: an item moved before a
+        stopped run's bookmarks was never bookmarked)"""
+
+        def fail(path):
+            if path == "/my/bookmarks.json":
+                raise ConnectionError("down")
+
+        self.client_.on_request = fail
+        with self.assertRaises(ConnectionError):
+            self.run_import()
+        self.client_.on_request = None
+        announcement = self.item("We have a camp")
+        zoo = project_ops.create_project(name="Zoo", actor=self.ada)
+        ops.move_to_project(announcement, project=zoo, actor=self.ada)
+        self.run_import()
+        self.assertEqual(
+            list(Bookmark.objects.values_list("user", "item")),
+            [(self.ada.pk, announcement.pk)],
+        )
+
 
 class SinceLaterTest(ImportCase):
     def test_skipped_comments_come_with_the_next_run(self):
@@ -1956,8 +1978,8 @@ class TrashedTest(ImportCase):
 
 
 class MissingFromListingsTest(ImportCase):
-    """Check-in questions, email forwards and groups missing from Basecamp's
-    listings were trashed there (the recordings' listing refuses their
+    """Check-in questions, email forwards, groups and columns missing from
+    Basecamp's listings were trashed there (the recordings' listing refuses their
     types): trashed here, by nobody, and restored when they come back;
     comments missing are only listed (decided 2026-11-28 by the user)"""
 
@@ -2119,7 +2141,13 @@ class MissingFromListingsTest(ImportCase):
         for title in ("Peel potatoes", "Wash the pots"):
             with self.subTest(title):
                 self.assertEqual(self.item(title).status, Status.TRASHED)
-        self.assertIn("  group: Week 1", report.as_text())
+        # Naming what it trashed (decided 2026-11-29 by the user)
+        self.assertIn(
+            "  group: Week 1\n"
+            '  to-do in group "Week 1": Peel potatoes\n'
+            '  to-do in group "Week 1": Wash the pots',
+            report.as_text(),
+        )
         # Back in Basecamp, also with --since
         data["/todolists/301/groups.json"].append(group_rec)
         self.run_import(since=at("2026-11-01T00:00:00+00:00"))
@@ -2128,6 +2156,26 @@ class MissingFromListingsTest(ImportCase):
                 item = self.item(title)
                 self.assertEqual(item.status, Status.ACTIVE)
                 self.assertEqual(item.todo.group.title, "Week 1")
+
+    def test_a_column_takes_its_cards_along(self):
+        """Missing card table columns are followed like groups (decided
+        2026-11-29 by the user): the card table's record lists them, never
+        from the answer cache"""
+        data = self.client_.data
+        table = data["/card_tables/600.json"]
+        column = table["lists"].pop(0)
+        self.client_.fresh.clear()
+        report = self.run_import()
+        self.assertIn("/card_tables/600.json", self.client_.fresh)
+        self.assertEqual(self.item("New menu").status, Status.TRASHED)
+        self.assertNotEqual(self.item("Order pots").status, Status.TRASHED)
+        self.assertIn(
+            '  column: Triage\n  card in column "Triage": New menu', report.as_text()
+        )
+        # Back in Basecamp
+        table["lists"].insert(0, column)
+        self.run_import()
+        self.assertEqual(self.item("New menu").status, Status.ACTIVE)
 
     def test_not_the_todos_listed_elsewhere(self):
         """Found 2026-11-29 in verification round 4: a to-do moved in Biwak
@@ -2188,6 +2236,89 @@ class MissingFromListingsTest(ImportCase):
             self.item("What did you cook today?", Kind.QUESTION).status,
             Status.TRASHED,
         )
+
+
+class GroupMovedTest(ImportCase):
+    """A group moved in Basecamp to another list is followed, with its
+    to-dos (decided 2026-11-29 by the user, found in the risks checked
+    again: every later run stopped, "The group belongs to another list")"""
+
+    LATER = "2026-03-01T08:00:00.000Z"
+
+    def setUp(self):
+        super().setUp()
+        data = self.client_.data
+        grouped = data["/todolists/3014/todos.json"]
+        # Internal in a visible list: in the group's twin
+        grouped.append(
+            grouped[0]
+            | {"id": 3016, "title": "Wash the pots", "visible_to_clients": False}
+        )
+        self.run_import()
+        # "Week 1" from "Kitchen plan" (301) to "Budget" (302, internal)
+        group_rec = data["/todolists/301/groups.json"].pop(0)
+        group_rec |= {
+            "parent": {"id": 302, "type": "Todolist", "title": "Budget"},
+            "updated_at": self.LATER,
+        }
+        data["/todolists/302/groups.json"] = [group_rec]
+
+    def assertInBudget(self, *titles):
+        budget = self.item("Budget")
+        week = Group.objects.get(todolist=budget.todolist)
+        self.assertEqual(week.title, "Week 1")
+        for title in titles:
+            with self.subTest(title):
+                item = self.item(title)
+                self.assertEqual(
+                    (item.parent, item.todo.group, item.status),
+                    (budget, week, Status.ACTIVE),
+                )
+                self.assertFalse(item.is_client_visible)
+
+    def test_with_its_todos(self):
+        report = self.run_import()
+        self.assertInBudget("Peel potatoes", "Wash the pots")
+        # Gone from the old list and its twin, not trashed
+        self.assertFalse(
+            Group.objects.filter(
+                todolist__item__title__startswith="Kitchen plan"
+            ).exists()
+        )
+        self.assertNotIn("group: Week 1", report.as_text())
+        self.assertEqual(visibility.check(), [])
+        # The next run finds it there
+        report = self.run_import()
+        self.assertEqual(report.trashed, [])
+        self.assertInBudget("Peel potatoes", "Wash the pots")
+
+    def test_a_changed_and_a_new_todo_of_it(self):
+        grouped = self.client_.data["/todolists/3014/todos.json"]
+        grouped[0] |= {"title": "Peel more potatoes", "updated_at": self.LATER}
+        grouped.append(grouped[1] | {"id": 3017, "title": "Dry the pots"})
+        self.run_import()
+        self.assertInBudget("Peel more potatoes", "Wash the pots", "Dry the pots")
+
+    def test_into_a_list_read_before(self):
+        """Budget before Kitchen plan: the old list doesn't miss it"""
+        self.client_.data["/todosets/300/todolists.json"][0]["position"] = 0
+        report = self.run_import()
+        self.assertInBudget("Peel potatoes", "Wash the pots")
+        self.assertEqual(report.trashed, [])
+
+    def test_not_across_projects(self):
+        """Its list was moved to another project in Biwak: the group stays
+        there, a new to-do comes into Basecamp's list, ungrouped"""
+        plan = self.item("Kitchen plan")
+        zoo = project_ops.create_project(name="Zoo", actor=self.ada)
+        ops.move_to_project(plan, project=zoo, actor=self.ada)
+        grouped = self.client_.data["/todolists/3014/todos.json"]
+        grouped.append(grouped[0] | {"id": 3017, "title": "Dry the pots"})
+        report = self.run_import()
+        self.assertEqual(report.trashed, [])
+        self.assertEqual(self.item("Peel potatoes").todo.group.todolist.item, plan)
+        pots = self.item("Dry the pots")
+        self.assertEqual((pots.parent, pots.todo.group), (self.item("Budget"), None))
 
 
 class NewInTrashedTest(ImportCase):
@@ -2542,17 +2673,68 @@ class MovedOrLockedInBiwakTest(ImportCase):
         self.assertEqual(visibility.check(), [])
 
     def test_a_doc_of_a_folder_moved_away_moved_in_basecamp(self):
-        """Into a folder of the run's project: it stays in its project"""
+        """Into a folder of the run's project: it stays in its project; into
+        an internal one, in its folder's "(internal)" twin there (found
+        2026-11-29 in the risks checked again: it stayed visible to
+        clients)"""
         public = self.item("Public")
         ops.move_to_project(public, project=self.other, actor=self.ada)
         data = self.client_.data
-        data["/vaults/420/documents.json"].append(
+        data["/vaults/430/documents.json"].append(
             data["/vaults/410/documents.json"].pop(0)
-            | {"updated_at": self.LATER, "visible_to_clients": False}
+            | {
+                "updated_at": self.LATER,
+                "parent": {"id": 430, "type": "Vault", "title": "Mixed"},
+            }
         )
         self.run_import()
         doc = self.item("Public doc")
         self.assertEqual((doc.project, doc.parent), (self.other, public))
+        self.assertTrue(doc.is_client_visible)
+        rec = data["/vaults/430/documents.json"].pop()
+        data["/vaults/420/documents.json"].append(
+            rec
+            | {
+                "updated_at": "2026-03-02T08:00:00.000Z",
+                "visible_to_clients": False,
+                "parent": {"id": 420, "type": "Vault", "title": "Private"},
+            }
+        )
+        report = self.run_import()
+        doc.refresh_from_db()
+        self.assertEqual(
+            (doc.parent.title, doc.project, doc.is_client_visible),
+            ("Public (internal)", self.other, False),
+        )
+        self.assertIn(
+            "doc 4101 ('Public doc') into folder \"Public (internal)\"",
+            report.as_text(),
+        )
+        self.assertEqual(visibility.check(), [])
+
+    def test_a_todo_of_a_list_moved_away_moved_into_an_internal_one(self):
+        """The same for to-dos (found 2026-11-29 in the risks checked
+        again)"""
+        plan = self.item("Kitchen plan")
+        ops.move_to_project(plan, project=self.other, actor=self.ada)
+        food = self.item("Buy giraffe food")
+        self.assertTrue(food.is_client_visible)
+        data = self.client_.data
+        data["/todolists/302/todos.json"].append(
+            data["/todolists/301/todos.json"].pop(0)
+            | {
+                "parent": {"id": 302, "type": "Todolist", "title": "Budget"},
+                "visible_to_clients": False,
+                "updated_at": self.LATER,
+            }
+        )
+        self.run_import()
+        food.refresh_from_db()
+        self.assertEqual(
+            (food.parent.title, food.project, food.is_client_visible),
+            ("Kitchen plan (internal)", self.other, False),
+        )
+        self.assertEqual(visibility.check(), [])
 
     def test_a_todo_moved_away_made_internal_in_basecamp(self):
         """Into the "(internal)" twin in its project, made there (decided
@@ -3355,6 +3537,38 @@ class DryRunTest(ImportCase):
                 self.run_import(dry_run=True, full=full)
                 self.assertEqual(state(), before)
 
+    def test_deletes_no_mapping_of_what_was_deleted_in_biwak(self):
+        """People and companies are made again: the run deletes their
+        mappings, a dry run doesn't (found 2026-11-29 in the risks checked
+        again)"""
+        self.run_import()
+        bob = ImportedObject.objects.get(
+            basecamp_type="Person",
+            object_id=User.objects.get(email="bob@example.org").pk,
+        )
+        company = ImportedObject.objects.get(basecamp_type="Company")
+        # As if Bob and Cleo's organization were deleted in Biwak
+        bob.object_id = User.objects.aggregate(m=Max("pk"))["m"] + 1000
+        bob.save()
+        company.object_id = Organization.objects.aggregate(m=Max("pk"))["m"] + 1000
+        company.save()
+        # Somebody new of Cleo's company makes the run look for it
+        dan = support.person(
+            5,
+            "Dan Example",
+            "dan@client.example",
+            client=True,
+            company={"id": 10, "name": "Example Client Ltd"},
+        )
+        data = self.client_.data
+        data[f"/projects/{support.PROJECT}/people.json"].append(dan)
+        data["/people.json"].append(dan)
+        data["/people/5.json"] = dan
+        self.run_import(dry_run=True, full=True)
+        self.assertEqual(
+            ImportedObject.objects.filter(pk__in=[bob.pk, company.pk]).count(), 2
+        )
+
     def test_counts_people_and_problems(self):
         report = self.run_import(dry_run=True)
         counts = {label: c["created"] for label, c in report.counts.items()}
@@ -3474,6 +3688,38 @@ class PeopleTest(ImportCase):
         )
         cleo = User.objects.get(email="cleo@example.org")
         self.assertEqual(cleo.organization.kind, "client")
+
+    def test_a_company_of_clients_and_collaborators(self):
+        """A client organization ("clients win", decided 2026-11-29 by the
+        user), also when a collaborator comes first; they get none,
+        reported, and the dry run says so too (found 2026-11-29 in the
+        risks checked again: it didn't)"""
+        dan = support.person(
+            5,
+            "Dan Example",
+            "dan@client.example",
+            company={"id": 10, "name": "Example Client Ltd"},
+        ) | {"employee": False}
+        data = self.client_.data
+        data[f"/projects/{support.PROJECT}/people.json"].insert(0, dan)
+        data["/people.json"].append(dan)
+        data["/people/5.json"] = dan
+        problem = (
+            "Dan Example <dan@client.example> is external and Example Client Ltd"
+            " a client organization: imported without an organization"
+        )
+        dry = self.run_import(dry_run=True)
+        self.assertIn(problem, dry.problems)
+        self.assertIn("Dan Example <dan@client.example> (external)", dry.people)
+        report = self.run_import()
+        self.assertEqual(report.problems, dry.problems)
+        self.assertEqual(report.people, dry.people)
+        cleo = User.objects.get(email="cleo@example.org")
+        self.assertEqual(
+            (cleo.organization.name, cleo.organization.kind),
+            ("Example Client Ltd", "client"),
+        )
+        self.assertIsNone(User.objects.get(email="dan@client.example").organization)
 
     def test_employees_in_the_own_organization_which_always_exists(self):
         self.run_import()
@@ -4955,6 +5201,30 @@ class ScheduleMovedOnTest(ImportCase):
         ops.reopen(item, actor=self.ada)
         self.assertEqual(self.run_import().schedules, [])
         self.assertEqual(Todo.objects.get(item=item).recurrence, "")
+
+    def test_changed_in_basecamp_after_completing_in_biwak(self):
+        """Still open there, so Basecamp wins and reopens it, without the
+        rule its next to-do has (found 2026-11-29 in the risks checked
+        again: two series)"""
+        todos = self.client_.data["/todolists/301/todos.json"]
+        todos[0]["repetition_schedule"] = repetition("every_week", [1])
+        self.run_import()
+        item = self.item("Buy giraffe food")
+        ops.complete(item, actor=self.ada)
+        todos[0] |= {
+            "updated_at": "2026-12-20T08:00:00.000Z",
+            "description": "<div>More hay.</div>",
+        }
+        self.run_import()
+        self.assertEqual(
+            list(
+                Todo.objects
+                .filter(item__title="Buy giraffe food")
+                .order_by("pk")
+                .values_list("completed_at", "recurrence")
+            ),
+            [(None, ""), (None, "FREQ=WEEKLY;BYDAY=MO")],
+        )
 
 
 class FillScheduleTest(ImportCase):

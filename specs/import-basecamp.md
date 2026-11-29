@@ -3,7 +3,7 @@
 For moving an existing team over: reads the Basecamp API and creates
 projects, people and items.
 
-**Status:** built (2026-11-21), the download cache 2026-11-22, fewer queries 2026-11-23, email forwards 2026-11-23, the answer cache 2026-11-23, organizations by domain 2026-11-23, renewing the token 2026-11-27, verification round 2's decisions (moved, read-only, restored, subscribers, undoing now, new in the trash) 2026-11-28, round 3's (moved into and out of the trash, subscribers who see the item, `--since` and restores, the project's fields) 2026-11-28, the verification's risks (questions' visibility, twins in the trash and in other projects, trashing dated now, shared files' projects, links to answers and columns, the answer cache's pages, people mapped meanwhile, occurrences' people asked, questions, forwards and groups missing from the listings) 2026-11-28, verification round 4's decisions (the Basecamp project on the mapping, groups' to-dos listed elsewhere, containers made visible, fresh listings for trashing, docs of creators who can't write, trashing dated now, inactive people asked) 2026-11-29, round 5's (interrupted runs, what staff moved out, containers' visibility only where Basecamp changed it, the trashed listing for restoring, answers given again, repeating past the end, pending typing) 2026-11-29. Not built: other people's bookmarks (the API
+**Status:** built (2026-11-21), the download cache 2026-11-22, fewer queries 2026-11-23, email forwards 2026-11-23, the answer cache 2026-11-23, organizations by domain 2026-11-23, renewing the token 2026-11-27, verification round 2's decisions (moved, read-only, restored, subscribers, undoing now, new in the trash) 2026-11-28, round 3's (moved into and out of the trash, subscribers who see the item, `--since` and restores, the project's fields) 2026-11-28, the verification's risks (questions' visibility, twins in the trash and in other projects, trashing dated now, shared files' projects, links to answers and columns, the answer cache's pages, people mapped meanwhile, occurrences' people asked, questions, forwards and groups missing from the listings) 2026-11-28, verification round 4's decisions (the Basecamp project on the mapping, groups' to-dos listed elsewhere, containers made visible, fresh listings for trashing, docs of creators who can't write, trashing dated now, inactive people asked) 2026-11-29, round 5's (interrupted runs, what staff moved out, containers' visibility only where Basecamp changed it, the trashed listing for restoring, answers given again, repeating past the end, pending typing) 2026-11-29, the risks checked again (moved into internal places across projects, two series, groups moved, missing columns, forwards' replies' links, dry runs and mappings, bookmarks of moved items, companies of both kinds) 2026-11-29. Not built: other people's bookmarks (the API
 only gives the token owner's). Dropped (decided 2026-11-23):
 `--lazy-files` (fetching old attachments when first opened: nothing to
 fetch once the Basecamp account is cancelled) and the import as a job in
@@ -76,7 +76,15 @@ were written on what was imported before).
   its current project, made there when missing
   (`Importer._twin()`: mapped as "<type>::Internal::<project pk>", its
   groups the same), never across projects; the twin in the run's
-  project stays as it is. **A project's fields** (name, description,
+  project stays as it is. **Moved in Basecamp into an internal list or
+  folder** while its visible list or folder was moved to another project
+  in Biwak (found 2026-11-29 in the risks checked again: the move wasn't
+  made, so it stayed visible to clients), the same: into the twin of the
+  list (or the top-level folder) it is in, in that project
+  (`Importer._internal_where_it_is()`); a top-level doc, file or folder
+  there gets Basecamp's switch instead. One in a list or folder that
+  wasn't imported from Basecamp has no twin: it stays, and the report
+  names it as a problem. **A project's fields** (name, description,
   `is_all_access`; a template's name and description) are set only where
   Basecamp changed that field since the last run (decided 2026-11-28 by
   the user, verification round 3: a change of the project in Basecamp
@@ -285,7 +293,9 @@ were written on what was imported before).
   what a run with `--no-cache` meanwhile restored, and the other way
   round): the recordings' `status=trashed` listings, and the questions',
   forwards' and groups' listings with their `status=archived` ones
-  (`paginate(fresh=True)`; the answers are still stored). Not the to-dos'
+  (`paginate(fresh=True)`; the answers are still stored), and card
+  tables' records, which list the columns (`get(fresh=True)`, 2026-11-29).
+  Not the to-dos'
   listings, which a missing group's to-dos are compared with: they are
   most of the requests. Downloads still ask the API for the
   redirect (the signed location is short-lived). The report counts
@@ -365,7 +375,11 @@ project. Waiting for Basecamp's account export to confirm the plan.
   person removed in Biwak who is back in Basecamp with a new ID (removed
   and added again there) becomes a member again, as somebody new in the
   Basecamp project (decided 2026-11-28 by the user, verification round 3:
-  no change).
+  no change). The bookmarks are those of the Basecamp project's
+  recordings (`ImportedObject.basecamp_bucket`), wherever they are in
+  Biwak now (found 2026-11-29 in the risks checked again: one moved to
+  another project before a stopped run's bookmarks was never
+  bookmarked).
 - **Archived projects** depend on the export: if it makes a browsable
   archive easily, archived projects may not be imported at all;
   otherwise a cutoff by `updated_at` (open).
@@ -545,7 +559,16 @@ same way.
   collaborator (the kind is stored, decided 2026-11-28,
   `organizations.md`). Somebody whose company is an organization of the
   other kind (a client of an external one, a collaborator of a client
-  one) gets none, and the report names them as a problem. **The account's own company** (its employees') never becomes
+  one) gets none, and the report names them as a problem. **A company
+  with clients and collaborators is a client organization** (decided
+  2026-11-29 by the user: "clients win"): a new one is a client
+  organization when any of the account's people of the company is a
+  client (`/people.json`, read once per run), also when a collaborator
+  comes first; its collaborators get none, reported. The run remembers
+  the kind of each organization it creates (`Importer._new_organizations`,
+  `_company_organization()`), so a dry run, which creates none, reports
+  the same people and problems (found 2026-11-29 in the risks checked
+  again: it didn't report the collaborator). **The account's own company** (its employees') never becomes
   an organization, whatever it or the own organization is called
   (decided 2026-11-22: renaming the own organization made every run
   create the company again); its collaborators are externals without
@@ -617,7 +640,9 @@ item moved alone to another project got its row in the old one). **Links to
   `#group-PK`, found 2026-11-28 in verification round 1: they led to
   Basecamp; a card table column's, `card_tables/columns/ID`, the same,
   and a check-in answer's, `question_answers/ID`, to the answer, found
-  2026-11-28 in the verification's risks), else to Basecamp. Nothing is looked up to show a text; whatever was imported
+  2026-11-28 in the verification's risks; a forward's reply's anchor to
+  the comment, mapped as `Inbox::Reply`, found 2026-11-29 in the risks
+  checked again: it led to the message), else to Basecamp. Nothing is looked up to show a text; whatever was imported
   first, links pasted later work too, and a link doesn't tell whether
   its target is in Biwak ("not imported" and "not visible" both lead to
   Basecamp). Only Basecamp's addresses of recordings (else 404: no open
@@ -695,7 +720,10 @@ item moved alone to another project got its row in the old one). **Links to
   without a rule which never had one in Biwak (no edit event of its
   repeat, by anybody or an import: a rule removed on purpose stays
   removed). Not one completed in Biwak, whose rule went on to the
-  next to-do, and reopened (round 2 of the verification, 2026-11-28). The report lists them ("Schedules added to to-dos imported
+  next to-do, and reopened (round 2 of the verification, 2026-11-28);
+  nor one completed in Biwak and changed in Basecamp, open there: Basecamp
+  wins and reopens it, without the rule, which stays with its next to-do
+  (found 2026-11-29 in the risks checked again: two series). The report lists them ("Schedules added to to-dos imported
   before", a dry run "to add").
 - **Archived** (decided 2026-11-21, `archiving.md`): archived to-dos
   come in completed at the recording's `updated_at`, by who completed
@@ -738,7 +766,7 @@ item moved alone to another project got its row in the old one). **Links to
   by the user; the recordings' listing refuses their types, and Basecamp
   lists groups as `Todolist`): check-in questions
   (`questionnaires/ID/questions.json`), email forwards (`forwards.json`)
-  and groups (`todolists/ID/groups.json`) imported before and missing
+  and groups (`todolists/ID/groups.json`; columns, below) imported before and missing
   from their listing were trashed there (`importer.MISSING`,
   `Importer._missing()`, `_missing_groups()`): trashed here, now (Basecamp
   doesn't say when), by nobody, once (the mapping's `trashed_at`), and
@@ -772,8 +800,27 @@ item moved alone to another project got its row in the old one). **Links to
   listing was read (`Importer._missing_groups_todos()`), and only then
   is the group's mapping noted as trashed, so a run stopped before finds
   it missing again (found 2026-11-29 in verification round 5: its
-  to-dos were never trashed). Not columns
-  (the card table's record lists them). **Comments** missing from a
+  to-dos were never trashed). **A group moved to another list** in
+  Basecamp (whether or not Basecamp allows it) is followed (decided
+  2026-11-29 by the user, found in the risks checked again: the next run
+  stopped at its to-dos, "The group belongs to another list", and every
+  run after it): a group listed by another list of the run isn't
+  missing; a group of its title and color is made in the new list, its
+  to-dos are moved into it as Basecamp's change (those in its twin into
+  the new list's twin, or into the group when the new list is internal),
+  the mapping moves to it and the old one is deleted
+  (`Importer._group_moved()`; Biwak can't move a group between lists).
+  One whose list was moved to another project in Biwak stays there, as
+  the import never moves across projects: the run's new to-dos of it come
+  into the list Basecamp has, ungrouped. **Columns** missing from their
+  card table's record (its `lists`) are followed like groups (decided
+  2026-11-29 by the user; they weren't, so their cards stayed active):
+  trashed with the cards no listing had elsewhere, restored when listed
+  again (`MISSING`, `GROUPED`). Columns aren't archived, so no archived
+  listing is asked. **The report names what a missing group or column
+  trashed** (decided 2026-11-29 by the user): under "group: Week 1",
+  `to-do in group "Week 1": Peel potatoes` (`card in column …` for
+  cards), each that wasn't in the trash already. **Comments** missing from a
   recording's comments (read completely, or a count of none) were
   trashed in Basecamp: only listed in the report ("Comments trashed in
   Basecamp, kept here:"), they stay (Biwak can't trash a comment).
@@ -828,4 +875,6 @@ item moved alone to another project got its row in the old one). **Links to
   project or template is skipped, reported as a problem. People,
   companies and files in texts are made again (`importer.REMADE`): the
   people and organizations are needed, and so is a file a text changed
-  in Basecamp refers to.
+  in Basecamp refers to. Their mappings are deleted by a run, never by a
+dry run (found 2026-11-29 in the risks checked again: a dry run deleted
+those of people and companies deleted in Biwak).

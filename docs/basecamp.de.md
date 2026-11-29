@@ -68,7 +68,8 @@ sie kennst.
   ziehst: Überschriften werden Gruppen, nicht neue Listen.
 - **Links auf Basecamp** in Texten führen zum importierten To-do, zur
   Liste (der Link einer Gruppe oder Spalte zur Gruppe auf ihrer Liste),
-  zur Mitteilung, Datei, Check-in-Antwort oder zum Kommentar, sobald es in Biwak ist und du
+  zur Mitteilung, Datei, Check-in-Antwort, zum Kommentar oder zur Antwort
+  auf eine weitergeleitete Mail, sobald es in Biwak ist und du
   es sehen kannst, auch später eingefügte Links; sonst führen sie zu
   Basecamp.
 
@@ -94,9 +95,11 @@ sie kennst.
   Deutsch und Englisch, gewählt pro Person.
 - **Basecamp-Projekte lassen sich importieren**, durch Admins, mit
   ihren Personen, Kommentaren und Dateien. Personen bekommen die
-  Organisation ihrer Firma in Basecamp, ohne Firma die Organisation der
-  Domain ihrer Adresse. Erneut importiert übernimmt ein Projekt, was sich
-  in Basecamp seither geändert hat, auch Verschobenes; was du in Biwak an etwas geändert
+  Organisation ihrer Firma in Basecamp (eine Firma mit Kund:innen wird
+  eine Organisation von Kund:innen, ihre Externen bekommen keine),
+  ohne Firma die Organisation der Domain ihrer Adresse. Erneut importiert übernimmt ein Projekt, was sich
+  in Basecamp seither geändert hat, auch Verschobenes (eine Gruppe mit
+  ihren To-dos in eine andere Liste); was du in Biwak an etwas geändert
   hast, das in Basecamp gleich geblieben ist, bleibt, ebenso Name,
   Beschreibung und Zugang eines Projekts, wo Basecamp genau das nicht
   geändert hat, und ob Kund:innen eine Liste, einen Ordner oder ein
@@ -104,9 +107,10 @@ sie kennst.
   Mitteilung, ein Dokument oder eine Datei, die sich in Basecamp
   geändert hat, bekommt den Schalter aus Basecamp). Was in Basecamp in
   den Papierkorb kam, kommt auch hier in den Papierkorb (bei einer
-  Gruppe ihre To-dos, nicht die, die du hineinverschoben hast: Gruppen
-  haben keinen Papierkorb; ein Kommentar
-  bleibt und steht im Bericht des Imports); was Basecamp
+  Gruppe oder einer Spalte eines Kartenboards ihre To-dos, nicht die, die
+  du hineinverschoben hast: Gruppen haben keinen Papierkorb, der Bericht
+  des Imports nennt sie; ein Kommentar
+  bleibt und steht im Bericht); was Basecamp
   aus einer Liste oder einem Ordner in Biwaks Papierkorb verschoben hat,
   kommt aus dem Papierkorb zurück, ausser du hast es einzeln in den
   Papierkorb gelegt; was hier
@@ -114,7 +118,9 @@ sie kennst.
   oder einem Ordner, die Kund:innen sehen, intern war, kommt in eine
   interne Liste oder einen internen Ordner daneben, „… (internal)“, auch
   wenn Basecamp die Liste oder den Ordner später Kund:innen zeigt (nicht,
-  was du hinausverschoben hast); sie
+  was du hinausverschoben hast), oder wenn Basecamp es in eine interne
+  Liste oder einen internen Ordner verschiebt, während du seine Liste
+  oder seinen Ordner in ein anderes Projekt verschoben hast (dort); sie
   kommen mit ihrer Liste oder ihrem Ordner in den Papierkorb und zurück.
   Ein Check-in mit internen Antworten bleibt intern. Kund:innen, die ein
   Check-in beantwortet haben, werden gefragt, sobald sie aktiviert sind. Der Verlauf eines

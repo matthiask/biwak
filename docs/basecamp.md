@@ -64,7 +64,7 @@ and public links all work much as you know them.
   on: headings become groups, not new lists.
 - **Links to Basecamp** in texts lead to the imported to-do, list
   (a group's or column's link to the group on its list), message, file,
-  check-in answer or comment once it's in Biwak and you can see it, also links
+  check-in answer, comment or reply to an email forward once it's in Biwak and you can see it, also links
   pasted later; otherwise they lead to Basecamp.
 
 ## Getting around
@@ -88,21 +88,25 @@ and public links all work much as you know them.
   German, chosen per person.
 - **Basecamp projects can be imported** by an admin, with their
   people, comments and files. People get the organization of their
-  Basecamp company; without one, the organization of their address's
-  domain. Imported again, a project takes over what changed in
-  Basecamp since, also what was moved; what you changed in Biwak on something unchanged
+  Basecamp company (a company with clients becomes a client
+  organization, its collaborators get none); without one, the
+  organization of their address's domain. Imported again, a project takes over what changed in
+  Basecamp since, also what was moved (a group to another list with its
+  to-dos); what you changed in Biwak on something unchanged
   in Basecamp stays, and so do a project's name, description and access
   where Basecamp didn't change that one, and whether clients see a
   list, folder or check-in, unless Basecamp switched that one (a
   message, doc or file changed in Basecamp gets Basecamp's switch). What was put in Basecamp's trash goes into the
-  trash here (of a group, its to-dos, not those you moved into it:
-  groups have no trash; a comment stays and is listed in the import's
-  report); what Basecamp moved out of a list or folder in Biwak's
+  trash here (of a group or a card table's column, its to-dos, not those
+  you moved into it: groups have no trash, the import's report names
+  them; a comment stays and is listed in the report); what Basecamp moved out of a list or folder in Biwak's
   trash comes back out of the trash, unless you trashed it on its own;
   what was deleted here isn't imported again. What was internal in a
   list or folder shown to clients goes into an internal one next to it,
   "… (internal)", also when Basecamp shows the list or folder to clients
-  later (not what you moved out of it); it goes into the trash and comes back with its list or folder.
+  later (not what you moved out of it), or when Basecamp moves it into
+  an internal list or folder while you moved its list or folder to
+  another project (there); it goes into the trash and comes back with its list or folder.
   A check-in with internal answers stays internal. Clients who answered
   a check-in are asked once they're activated. An imported
   item's History starts with its import ("Created" by the Basecamp

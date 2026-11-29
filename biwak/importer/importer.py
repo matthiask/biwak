@@ -132,7 +132,10 @@ MISSING = {
     "Question": "check-in question",
     "Inbox::Forward": "email forward",
     GROUP: "group",
+    COLUMN: "column",
 }
+# What a missing group or column holds
+GROUPED = {GROUP: "Todo", COLUMN: "Kanban::Card"}
 # The tools whose listings these are
 MISSING_TOOLS = {"questionnaire": "Question", "inbox": "Inbox::Forward"}
 
@@ -442,6 +445,12 @@ class Importer(Resolver):
         # The IDs of the account's people (``/people.json``), read once
         self._account_people = None
         self._own_company_ids = set()
+        # The Basecamp IDs of companies with clients among the account's
+        # people: client organizations ("clients win")
+        self._client_company_ids = set()
+        # The kind of each organization the run creates (a dry run: would)
+        # for a company, by its Basecamp ID or else its name
+        self._new_organizations = {}
         # Basecamp person IDs already compared with the account's people
         self._looked_at = set()
         self._today = timezone.localdate()
@@ -455,6 +464,9 @@ class Importer(Resolver):
         self._container_is_board = False
         self._container_project = None
         self._internal_lists = {}
+        # The records of the lists, card tables and top-level folders read
+        # in this run, by (Basecamp type, ID): for their twins
+        self._container_recs = {}
         # (Basecamp type, ID) of the group or column being imported, for its
         # twin in the internal list
         self._group_key = None
@@ -463,11 +475,15 @@ class Importer(Resolver):
         # their archived ones are listed
         self._listed = {}
         self._archived_listings = defaultdict(list)
-        # The groups missing from their listings whose to-dos are trashed
-        # at the end of the project (their pks, with their twins'), and the
-        # Basecamp IDs of the to-dos the project's listings had
+        # The groups and columns missing from their listings whose to-dos
+        # and cards are trashed at the end of the project (their pks, with
+        # their twins'), and the (Basecamp type, ID) of the to-dos and
+        # cards the project's listings had
         self._groups_gone = []
         self._todos_listed = set()
+        # (Basecamp type, ID) of the groups and columns the project's
+        # listings had: one missing from its list's was moved, not trashed
+        self._groups_listed = set()
         # (Basecamp type, ID) of the lists, card tables and folders this
         # run makes visible to clients (a dry run: would): their internal
         # children go into the twin also when unchanged
@@ -568,7 +584,10 @@ class Importer(Resolver):
         model = ContentType.objects.get_for_id(mapped.content_type_id).model_class()
         target = model._base_manager.filter(pk=mapped.object_id).first()
         if target is None and bc_type in REMADE:
-            mapped.delete()
+            # A dry run deletes nothing (found 2026-11-29 in the risks
+            # checked again)
+            if not self.dry:
+                mapped.delete()
             self._mappings[key] = None
             return None, None
         if target is None:
@@ -842,16 +861,27 @@ class Importer(Resolver):
         )
         if by_domain is not None and by_domain.is_own and external:
             kind = "staff"
-        # The company's organization, if it exists: only of the kind they
-        # fit into (decided 2026-11-28), else none
+        # The company's organization, existing or new: only of the kind
+        # they fit into (decided 2026-11-28), else none; the dry run knows
+        # what the run would create (found 2026-11-29 in the risks checked
+        # again: it didn't report this)
         fits = True
+        new_kind = None
         if company and (client or external):
-            existing = self._existing_organization(person.get("company") or {})
-            if existing is not None and not existing.fits(is_client=client):
+            existing, new_kind = self._company_organization(
+                person.get("company") or {}, client=client
+            )
+            org_kind = existing.kind if existing is not None else new_kind
+            if org_kind in (OrgKind.CLIENT, OrgKind.EXTERNAL) and org_kind != (
+                OrgKind.CLIENT if client else OrgKind.EXTERNAL
+            ):
                 fits = False
+                org_name = (
+                    existing.name if existing is not None else normalize_name(company)
+                )
                 self.problem(
                     f"{name} <{email}> is {'a client' if client else 'external'}"
-                    f" and {existing.name} {'an external' if client else 'a client'}"
+                    f" and {org_name} {'an external' if client else 'a client'}"
                     " organization: imported without an organization"
                 )
         label = f"{name} <{email}> ({kind}{', active' if active else ''}"
@@ -865,7 +895,7 @@ class Importer(Resolver):
         elif (client or external) and fits:
             organization = self._organization(
                 person.get("company") or {},
-                kind=OrgKind.CLIENT if client else OrgKind.EXTERNAL,
+                kind=new_kind or (OrgKind.CLIENT if client else OrgKind.EXTERNAL),
             )
         elif client or external:
             organization = None
@@ -906,8 +936,10 @@ class Importer(Resolver):
             return None
         user = by_pk.get(mapped.object_id)
         if user is None:
-            # Deleted since
-            mapped.delete()
+            # Deleted since; a dry run deletes nothing (found 2026-11-29 in
+            # the risks checked again)
+            if not self.dry:
+                mapped.delete()
             self._mappings[PERSON, pid] = None
         return user
 
@@ -943,6 +975,11 @@ class Importer(Resolver):
             person["company"]["id"]
             for person in people
             if person.get("employee") and (person.get("company") or {}).get("id")
+        }
+        self._client_company_ids = {
+            person["company"]["id"]
+            for person in people
+            if person.get("client") and (person.get("company") or {}).get("id")
         }
 
     def _people_who_left(self):
@@ -1084,6 +1121,34 @@ class Importer(Resolver):
         if found is None and name:
             found = Organization.objects.named(name)
         return None if found is None or found.is_own else found
+
+    def _company_organization(self, company, *, client):
+        """(The organization Basecamp's company is, or None, the kind of the
+        one the run creates for it, or None): a client organization when
+        any of the account's people of the company is a client (decided
+        2026-11-29 by the user: "clients win"; its collaborators get none),
+        or the first person met of it in the run is, else an external one.
+        Remembered, so a dry run, which creates nothing, says what the run
+        will. None for the own organization, which isn't given."""
+        cid = company.get("id")
+        if cid is not None and cid in self._own_companies():
+            return None, None
+        existing = self._existing_organization(company)
+        if existing is not None:
+            return existing, None
+        name = normalize_name(company.get("name") or "")
+        if (cid is not None and self._find(COMPANY, cid) is not None) or (
+            name and Organization.objects.named(name) is not None
+        ):
+            # The own organization (``_existing_organization()``)
+            return None, None
+        key = cid if cid is not None else name
+        if key not in self._new_organizations:
+            clients = client or cid in self._client_company_ids
+            self._new_organizations[key] = (
+                OrgKind.CLIENT if clients else OrgKind.EXTERNAL
+            )
+        return None, self._new_organizations[key]
 
     def _organization(self, company, *, kind):
         """Basecamp's company as an organization: the one it was imported as
@@ -2413,6 +2478,7 @@ class Importer(Resolver):
     def _list_content(self, rec, item, visible, project):
         """Its to-dos and the groups with theirs"""
         self._container, self._container_is_board = rec, False
+        self._container_recs["Todolist", rec["id"]] = rec
         self._container_project = item.project if item is not None else project
         self._todos(rec["id"], item, None, visible, project)
         try:
@@ -2422,13 +2488,15 @@ class Importer(Resolver):
         except api.NotFound:
             groups = []
         else:
-            self._missing_groups(rec["id"], item, groups)
+            self._missing_groups(rec["id"], item, groups, GROUP)
         self._preload(GROUP, groups)
         for group_rec in sorted(groups, key=lambda r: r.get("position", 0)):
             self._group(group_rec, item, visible, project, rec_type=GROUP)
 
-    def _missing_groups(self, list_id, item, groups):
-        """Groups of the list missing from Basecamp's listing, read
+    def _missing_groups(self, list_id, item, groups, rec_type):
+        """Groups of the list (``rec_type`` ``GROUP``; or columns of the card
+        table, ``COLUMN``, decided 2026-11-29 by the user: followed like
+        groups, with their cards) missing from Basecamp's listing, read
         completely, were trashed there with their to-dos (decided
         2026-11-28 by the user): Biwak has no trash for groups, so their
         imported to-dos are trashed (also those in the group's twin in the
@@ -2446,7 +2514,7 @@ class Importer(Resolver):
         gone = list(
             ImportedObject.objects
             .filter(
-                basecamp_type=GROUP,
+                basecamp_type=rec_type,
                 content_type=ContentType.objects.get_for_model(Group),
                 object_id__in=Group.objects.filter(todolist=item.todolist).values("pk"),
                 deleted_at=None,
@@ -2458,61 +2526,79 @@ class Importer(Resolver):
         if not gone:
             return
         try:
-            listed |= {
-                rec["id"]
-                for rec in self.client.paginate(
-                    f"/todolists/{list_id}/groups.json", status="archived", fresh=True
-                )
-            }
+            # Columns aren't archived
+            if rec_type == GROUP:
+                listed |= {
+                    rec["id"]
+                    for rec in self.client.paginate(
+                        f"/todolists/{list_id}/groups.json",
+                        status="archived",
+                        fresh=True,
+                    )
+                }
         except api.NotFound:
             pass
         for mapped in gone:
             if mapped.basecamp_id in listed:
                 continue
             twins = ImportedObject.objects.filter(
-                Q(basecamp_type=GROUP + INTERNAL)
-                | Q(basecamp_type__startswith=f"{GROUP}{INTERNAL}::"),
+                Q(basecamp_type=rec_type + INTERNAL)
+                | Q(basecamp_type__startswith=f"{rec_type}{INTERNAL}::"),
                 basecamp_id=mapped.basecamp_id,
             ).values("object_id")
             groups = Group.objects.filter(Q(pk=mapped.object_id) | Q(pk__in=twins))
             group = groups.filter(pk=mapped.object_id).first()
             if group is None:
                 continue
-            self.report.trashed.append(f"{MISSING[GROUP]}: {group.title}")
             self._groups_gone.append((
                 mapped,
+                group.title,
                 list(groups.values_list("pk", flat=True)),
             ))
 
     def _missing_groups_todos(self):
-        """The imported to-dos of the groups ``_missing_groups()`` found,
-        once every listing of the project was read: only those no listing
-        had elsewhere (decided 2026-11-29 by the user, verification round
-        4: one moved in Biwak into the group was trashed with it), and
-        only this Basecamp project's (``_missing()``)"""
+        """The imported to-dos (cards) of the groups (columns)
+        ``_missing_groups()`` found, once every listing of the project was
+        read: only those no listing had elsewhere (decided 2026-11-29 by the
+        user, verification round 4: one moved in Biwak into the group was
+        trashed with it), and only this Basecamp project's (``_missing()``).
+        The report names them under the group (decided 2026-11-29 by the
+        user)."""
         groups, self._groups_gone = self._groups_gone, []
         listed, self._todos_listed = self._todos_listed, set()
-        for mapped, pks in groups:
+        moved, self._groups_listed = self._groups_listed, set()
+        for mapped, title, pks in groups:
+            rec_type = mapped.basecamp_type
+            if (rec_type, mapped.basecamp_id) in moved:
+                # Listed in another list: moved there (``_group_moved()``)
+                continue
+            self.report.trashed.append(f"{MISSING[rec_type]}: {title}")
+            todo_type = GROUPED[rec_type]
+            label = f'{TRASHED[todo_type]} in {MISSING[rec_type]} "{title}"'
             todos = Item.objects.filter(todo__group__in=pks).values("pk")
             for todo_mapped in (
                 ImportedObject.objects
                 .filter(
                     Q(basecamp_bucket=self._bucket) | Q(basecamp_bucket=None),
-                    basecamp_type="Todo",
+                    basecamp_type=todo_type,
                     content_type=ContentType.objects.get_for_model(Item),
                     object_id__in=todos,
                     deleted_at=None,
                     trashed_at=None,
                 )
-                .exclude(basecamp_id__in=listed)
+                .exclude(
+                    basecamp_id__in=[
+                        bc_id for bc_type, bc_id in listed if bc_type == todo_type
+                    ]
+                )
                 .order_by("pk")
             ):
                 todo = Item.objects.get(pk=todo_mapped.object_id)
-                self._trash(todo_mapped, todo, None, self._now)
+                self._trash(todo_mapped, todo, label, self._now)
             if not self.dry:
                 mapped.trashed_at = timezone.now()
                 mapped.save(update_fields=["trashed_at"])
-                self._mappings[GROUP, mapped.basecamp_id] = mapped
+                self._mappings[rec_type, mapped.basecamp_id] = mapped
 
     def _group(self, rec, item, visible, project, *, rec_type, cards=False):
         todolist = item.todolist if item is not None else None
@@ -2528,10 +2614,70 @@ class Importer(Resolver):
 
         group = self._upsert(rec_type, rec, create=create, update=update)
         self._group_key = (rec_type, rec["id"])
+        self._groups_listed.add((rec_type, rec["id"]))
+        if (
+            group is not None
+            and todolist is not None
+            and group.todolist_id != todolist.pk
+        ):
+            group = self._group_moved(rec, group, item)
         if cards:
             self._cards(rec["id"], item, group, visible, project)
         else:
             self._todos(rec["id"], item, group, visible, project)
+
+    def _group_moved(self, rec, group, item):
+        """A group moved in Basecamp to another list (``item``) is followed
+        (decided 2026-11-29 by the user: it stopped every later run): a
+        group of its title and color there, its to-dos moved into it (those
+        in its twin into the new list's twin, or into the group when the
+        list is internal), the mapping on it, the old one deleted (a group
+        isn't an item, the operations don't move it). One whose list was
+        moved to another project in Biwak stays there, as the import never
+        moves across projects: the run's new to-dos of it come into the
+        list Basecamp has, ungrouped. A dry run only goes on without it."""
+        if self.dry or group.todolist.item.project_id != item.project_id:
+            return None
+        rec_type, bc_id = self._group_key
+        twin_type = rec_type + INTERNAL
+        twins = list(
+            ImportedObject.objects.filter(
+                Q(basecamp_type=twin_type)
+                | Q(basecamp_type__startswith=f"{twin_type}::"),
+                basecamp_id=bc_id,
+                content_type=ContentType.objects.get_for_model(Group),
+                object_id__in=Group.objects.filter(
+                    todolist__item__project=item.project
+                ).values("pk"),
+            )
+        )
+        with transaction.atomic():
+            moved = ops.create_group(
+                todolist=item.todolist, title=group.title, color=group.color
+            )
+            self._remember(rec_type, bc_id, moved)
+            for todo in Item.objects.filter(todo__group=group).order_by(
+                "position", "pk"
+            ):
+                self._move_todo(todo, item, moved, rec)
+            ops.delete_group(group)
+            for mapped in twins:
+                old = Group.objects.get(pk=mapped.object_id)
+                mapped.delete()
+                self._mappings[mapped.basecamp_type, bc_id] = None
+                todos = list(
+                    Item.objects.filter(todo__group=old).order_by("position", "pk")
+                )
+                if item.is_client_visible and todos:
+                    twin, twin_group = self._internal_list(
+                        rec, moved, item.creator, item.project
+                    )
+                else:
+                    twin, twin_group = item, moved
+                for todo in todos:
+                    self._move_todo(todo, twin, twin_group, rec)
+                ops.delete_group(old)
+        return moved
 
     def _todos(self, list_id, item, group, parent_visible, project):
         found = []
@@ -2543,7 +2689,7 @@ class Importer(Resolver):
             except api.NotFound:
                 pass
         self._preload("Todo", found)
-        self._todos_listed |= {rec["id"] for rec in found}
+        self._todos_listed |= {("Todo", rec["id"]) for rec in found}
         seen = set()
         for rec in found:
             if rec["id"] in seen:
@@ -2624,9 +2770,13 @@ class Importer(Resolver):
 
         def update(todo):
             text = notes(todo)
+            # Completed in Biwak, its rule went on to the next to-do: two
+            # series if it got Basecamp's back (found 2026-11-29 in the
+            # risks checked again), as ``_fill_schedule()``
+            rule = {} if todo.following.exists() else repeat
             with self._changing(rec, todo, [Action.EDITED]):
                 ops.update_todo(
-                    todo, actor=None, title=title, notes=text, **dates(), **repeat
+                    todo, actor=None, title=title, notes=text, **dates(), **rule
                 )
             self._link(todo, text, creator)
 
@@ -2678,6 +2828,8 @@ class Importer(Resolver):
         and drops people, which a person decides)."""
         todo.refresh_from_db()
         if todo.project_id != todolist.project_id:
+            if not todolist.is_client_visible:
+                self._internal_where_it_is(todo, rec)
             return
         if now and todo.parent_id == todolist.pk:
             return
@@ -2697,6 +2849,8 @@ class Importer(Resolver):
         new place is. One in another project in Biwak (moved there, or its
         folder) stays there, as to-dos do (``_move_todo()``)."""
         if item.project_id != project.pk:
+            if parent is not None and not parent.is_client_visible:
+                self._internal_where_it_is(item, rec)
             return
         if (bc_type, rec["id"]) not in self._created and item.parent_id != (
             parent.pk if parent else None
@@ -2708,6 +2862,108 @@ class Importer(Resolver):
             item.refresh_from_db()
             self._out_of_trash(item, was_in, rec)
             self._in_trash(item)
+
+    def _internal_where_it_is(self, item, rec):
+        """Moved in Basecamp into an internal list or folder while its
+        visible list or folder was moved to another project in Biwak, where
+        the import leaves it: into the "(internal)" twin of that list or
+        top-level folder in its project, as one made internal there
+        (decided 2026-11-28; found 2026-11-29 in the risks checked again:
+        it stayed visible to clients). One without a switch only: a
+        top-level doc, file or folder gets Basecamp's switch. A list or
+        folder not imported from Basecamp has no twin: reported."""
+        item.refresh_from_db()
+        if not item.is_client_visible or item.parent_id is None:
+            return
+        label = {
+            "Todo": "to-do",
+            "Kanban::Card": "card",
+            "Vault": "folder",
+            "Document": "doc",
+            "Upload": "file",
+        }.get(rec.get("type"), "item")
+        if item.kind == Kind.TODO:
+            container = Item.objects.get(pk=item.parent_id)
+            types = ["Todolist", "Kanban::Board"]
+        else:
+            container = item.parent
+            while container.parent_id is not None:
+                container = container.parent
+            types = ["Vault"]
+        mapped = (
+            ImportedObject.objects
+            .filter(
+                basecamp_type__in=types,
+                content_type=ContentType.objects.get_for_model(Item),
+                object_id=container.pk,
+                deleted_at=None,
+            )
+            .order_by("pk")
+            .first()
+        )
+        if mapped is None:
+            self.problem(
+                f"{label.capitalize()} {rec.get('title', '')!r} ({rec['id']}) is"
+                f" internal in Basecamp and stays visible to clients in"
+                f" {item.project.name}: {container.title!r} wasn't imported"
+            )
+            return
+        original = self._container_recs.get((mapped.basecamp_type, mapped.basecamp_id))
+        if original is None:
+            # Not read in this run (another Basecamp project's)
+            original = {
+                "id": mapped.basecamp_id,
+                "title": container.title,
+                "created_at": container.created_at.isoformat(),
+                "updated_at": container.created_at.isoformat(),
+            }
+        if item.kind == Kind.TODO:
+            twin, group = self._twin_list_of(
+                item, original, mapped.basecamp_type == "Kanban::Board", container
+            )
+            kind = "list"
+        else:
+            internal = self._internal_folder(
+                original, container.project, container.creator
+            )
+            twin, group, kind = internal(item.project_id), None, "folder"
+        self._moved(label, rec, original, kind)
+        with self._changing(rec, item, [Action.MOVED]):
+            if item.kind == Kind.TODO:
+                ops.move_todo(item, todolist=twin, group=group, actor=None)
+            else:
+                ops.move_item(item, parent=twin, actor=None)
+        item.refresh_from_db()
+        self._in_trash(item)
+
+    def _twin_list_of(self, todo, original, board, todolist):
+        """The twin of the list or card table ``original`` (a Basecamp
+        record) in the to-do's project, and of its group there"""
+        saved = self._container, self._container_is_board, self._group_key
+        group = Todo.objects.get(item=todo).group
+        group_key = None
+        if group is not None:
+            group_key = (
+                ImportedObject.objects
+                .filter(
+                    basecamp_type__in=[GROUP, COLUMN],
+                    content_type=ContentType.objects.get_for_model(Group),
+                    object_id=group.pk,
+                )
+                .values_list("basecamp_type", "basecamp_id")
+                .first()
+            )
+        self._container, self._container_is_board = original, board
+        self._group_key = group_key
+        try:
+            return self._internal_list(
+                original,
+                group if group_key is not None else None,
+                todolist.creator,
+                todo.project,
+            )
+        finally:
+            self._container, self._container_is_board, self._group_key = saved
 
     def _trashed_at(self, pk):
         """The ``trashed_at`` of a container (``None`` for none)"""
@@ -2846,7 +3102,8 @@ class Importer(Resolver):
 
     def _card_table(self, table_id, project):
         try:
-            rec = self.client.get(f"/card_tables/{table_id}.json")
+            # It lists the columns: one missing was trashed in Basecamp
+            rec = self.client.get(f"/card_tables/{table_id}.json", fresh=True)
         except api.NotFound:
             return
         creator = self._user(rec.get("creator"))
@@ -2882,6 +3139,8 @@ class Importer(Resolver):
         if ("Kanban::Board", rec["id"]) in self._gone:
             return
         self._container, self._container_is_board = rec, True
+        self._container_recs["Kanban::Board", rec["id"]] = rec
+        self._missing_groups(rec["id"], item, rec.get("lists", []), COLUMN)
         self._container_project = item.project if item is not None else project
         self._preload(COLUMN, rec.get("lists", []))
         for column in rec.get("lists", []):
@@ -2897,6 +3156,7 @@ class Importer(Resolver):
         except api.NotFound:
             return
         self._preload("Kanban::Card", cards)
+        self._todos_listed |= {("Kanban::Card", rec["id"]) for rec in cards}
         for rec in cards:
             self._todo(rec, item, group, parent_visible, project, "Kanban::Card")
 
@@ -3096,6 +3356,8 @@ class Importer(Resolver):
         creator = self._user(rec.get("creator"))
         if not nested and visible:
             internal = self._internal_folder(rec, project, creator)
+        if not nested:
+            self._container_recs["Vault", rec["id"]] = rec
 
         def create():
             with importing(at=parse_time(rec["created_at"])):
@@ -3520,7 +3782,10 @@ class Importer(Resolver):
     def _bookmarks(self, project):
         """The bookmarks of the person whose token it is, once each (noted
         on the project's mapping like its members): one removed in Biwak
-        doesn't come back"""
+        doesn't come back. Those of the Basecamp project's recordings,
+        wherever they are in Biwak now (found 2026-11-29 in the risks
+        checked again: one moved to another project before was never
+        bookmarked); rows without the Basecamp project by the Biwak one."""
         bc_id = (
             ImportedObject.objects
             .filter(
@@ -3546,10 +3811,13 @@ class Importer(Resolver):
             recording = bookmark["recording"]
             item = self._find(recording["type"], recording["id"])
             key = f"{self.actor.pk}:{recording['id']}"
+            if not isinstance(item, Item) or key in marked:
+                continue
+            bucket = self._mappings[recording["type"], recording["id"]].basecamp_bucket
             if (
-                isinstance(item, Item)
-                and item.project_id == project.pk
-                and key not in marked
+                bucket == self._bucket
+                if bucket is not None
+                else item.project_id == project.pk
             ):
                 bookmark_ops.add_bookmark(self.actor, item=item)
                 marked.add(key)

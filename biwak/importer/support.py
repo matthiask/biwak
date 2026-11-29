@@ -939,7 +939,9 @@ class FakeClient:
         except KeyError:
             raise NotFound(key) from None
 
-    def get(self, path, **params):
+    def get(self, path, *, fresh=False, **params):
+        if fresh:
+            self.fresh.append(path)
         return self._lookup(path, params)
 
     def paginate(self, path, *, newer_than=None, fresh=False, **params):
