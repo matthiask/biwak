@@ -2820,6 +2820,12 @@ button.wb-signal:hover {
   box-shadow: var(--bs-box-shadow-lg);
 }
 
+/* Forms with long texts (a project's or list's description) get more
+   room (form_response(wide=True), decided 2026-11-29 by the user) */
+.wb-modal:has(.wb-form-wide) {
+  width: min(52rem, calc(100vw - 2rem));
+}
+
 .wb-modal::backdrop {
   background: var(--wb-backdrop, rgb(0 0 0 / 0.45));
 }

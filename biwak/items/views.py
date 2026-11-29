@@ -1546,6 +1546,7 @@ def list_edit(request, pk):
         request,
         form,
         title=_("Edit the list"),
+        wide=True,
         item=item,
         parent=item,
         cancel_url=item.get_absolute_url(),

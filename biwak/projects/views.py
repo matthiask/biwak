@@ -663,6 +663,7 @@ def project_edit(request, pk):
         request,
         form,
         title=_("Edit the template") if project.is_template else _("Edit the project"),
+        wide=True,
         project=project,
         cancel_url=project.get_absolute_url(),
         # Its name and description are what the project's clients see too
@@ -760,6 +761,7 @@ def list_new(request, pk):
         request,
         form,
         title=_("New list"),
+        wide=True,
         project=project,
         cancel_url=project.get_absolute_url(),
         submit_label=_("Add list"),

@@ -16,6 +16,9 @@ feedback rounds (`ui-feedback.md`).
   (2026-11-21, copied from Governance; `AGENTS.md`, "Modals"). Without
   JavaScript, or with a modifier key, the link goes to the page.
   `form_response(help_page=…)` adds a quiet "More in the help" link.
+  Modals are 36rem wide; forms with long texts are wider, 52rem
+  (`form_response(wide=True)`: editing a project, a new or edited list;
+  decided 2026-11-29 by the user).
 - **Trashing asks:** "Move to the trash? It can be restored for 30
   days."
 - **Items' "More" menu** (`items/_more.html`, on every item's page,

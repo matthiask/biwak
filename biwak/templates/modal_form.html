@@ -12,7 +12,7 @@
 
 {% block content %}
   {% if not modal and project %}{% include "_breadcrumbs.html" %}{% endif %}
-  <div>
+  <div {% if wide %}class="wb-form-wide"{% endif %}>
     <h1 class="wb-form-title" {% if modal %}id="modal-title"{% endif %}>{{ title }}</h1>
     {% if item and modal %}{% include "items/_client_banner.html" %}{% elif item %}{% include "items/_client_tab.html" %}{% endif %}
     {% if clients_see %}

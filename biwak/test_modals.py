@@ -60,3 +60,27 @@ class ModalMiddlewareTest(TestCase):
             response = self.client.get(url)
             self.assertNotContains(response, "wb-client-banner")
             self.assertEqual("wb-client-tab" in response.content.decode(), shown)
+
+
+class WideFormsTest(TestCase):
+    """Forms with long texts get a wider modal (``form_response(wide=True)``,
+    decided 2026-11-29 by the user), the others the usual width"""
+
+    def test_the_project_and_list_forms_are_wide(self):
+        ada = person("Ada")
+        camp = project(members=[ada])
+        tasks = ops.create_list(project=camp, title="Tasks", creator=ada)
+        self.client.force_login(ada)
+        for url in (
+            reverse("project_edit", args=[camp.pk]),
+            reverse("list_new", args=[camp.pk]),
+            reverse("list_edit", args=[tasks.pk]),
+        ):
+            with self.subTest(url=url):
+                self.assertContains(
+                    self.client.get(url, headers=MODAL), 'class="wb-form-wide"'
+                )
+        self.assertNotContains(
+            self.client.get(reverse("member_add", args=[camp.pk]), headers=MODAL),
+            "wb-form-wide",
+        )

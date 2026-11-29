@@ -55,6 +55,7 @@ def form_response(
     submit_label=None,
     destructive=False,
     multipart=False,
+    wide=False,
     template="modal_form.html",
     extra=None,
 ):
@@ -62,7 +63,8 @@ def form_response(
     the heading, ``item`` the item it's about (the client banner shows
     where clients see it), ``intro`` says what it does, ``cancel_url`` is
     where Cancel goes on the page, ``help_page`` the help page (``docs/``,
-    ``biwak/help.py``) with more about it, as a quiet link. ``form`` can be ``None`` for a question
+    ``biwak/help.py``) with more about it, as a quiet link. ``wide``: a
+    wider modal for forms with long texts (a project's or list's description). ``form`` can be ``None`` for a question
     (the trash): the buttons only. ``template`` extends ``modal_form.html``
     for more than the form's fields (block ``fields``), with ``extra`` in its
     context."""
@@ -81,6 +83,7 @@ def form_response(
             "submit_label": submit_label,
             "destructive": destructive,
             "multipart": multipart,
+            "wide": wide,
             **(extra or {}),
         },
     )
