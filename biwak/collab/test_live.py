@@ -13,12 +13,14 @@ from django.test import TestCase
 from django.utils import timezone
 
 from biwak.accounts.middleware import set_user_name
+from biwak.accounts.models import User
 from biwak.activity.models import Event, Subscription
 from biwak.audit.models import LoggedAction
 from biwak.collab import live, ytext
 from biwak.collab.models import LiveState, LiveUpdate
 from biwak.files import attachments, operations
 from biwak.items.models import Item
+from biwak.organizations.models import Organization
 from biwak.projects.models import Project
 from biwak.search.queries import search
 from biwak.test_utils import bare_doc, person, project
@@ -687,3 +689,91 @@ class TypingBeforeLosingAccessTest(TestCase):
         self.type(dora, "Plan by Dora", item=item)
         project_ops.update_project(shared, actor=self.ada, is_all_access=False)
         self.assertIn("by Dora", self.content(item))
+
+
+class TypingBeforeOrganizationChangesTest(TestCase):
+    """Changes of people and organizations that take access away save the
+    docs they typed in first, like the moves and switches (decided
+    2026-11-29 by the user, verification round 5)"""
+
+    def setUp(self):
+        from biwak.test_utils import organization
+
+        self.own = Organization.objects.own()
+        self.agency = organization("Example External Agency", kind="external")
+        self.root = person("Root", is_admin=True)
+        # Own staff, no member: they see the all-access project
+        self.dora = person("Dora")
+        self.everybody = project("Intranet", members=[self.root])
+        self.item = bare_doc(
+            project=self.everybody, title="Plan", content="Plan", creator=self.root
+        )
+        live.prepare(self.item.pk)
+        live.append(
+            self.item.pk,
+            ytext.edit(live.load(self.item.pk), "Plan by Dora"),
+            self.dora,
+        )
+
+    def content(self):
+        return Item.objects.get(pk=self.item.pk).doc.content
+
+    def test_moved_to_another_organization(self):
+        from biwak.organizations import operations as org_ops
+
+        org_ops.set_organization(self.dora, self.agency, actor=self.root)
+        self.assertIn("by Dora", self.content())
+
+    def test_another_organization_marked_own(self):
+        from biwak.organizations import operations as org_ops
+
+        User.objects.filter(pk=self.root.pk).update(organization=self.agency)
+        self.root.refresh_from_db()
+        org_ops.mark_own(self.agency, actor=self.root)
+        self.assertIn("by Dora", self.content())
+
+    def test_organizations_merged(self):
+        """Saved first there too, like every change of whom people belong
+        to"""
+        from biwak.organizations import operations as org_ops
+        from biwak.test_utils import organization
+
+        pia = person("Pia", organization=self.agency)
+        self.everybody.memberships.create(user=pia)
+        live.append(
+            self.item.pk,
+            ytext.edit(live.load(self.item.pk), "Plan by Dora and Pia"),
+            pia,
+        )
+        other = organization("Other Agency", kind="external")
+        org_ops.merge(self.agency, other, actor=self.root)
+        self.assertIn("and Pia", self.content())
+
+    def test_deactivated(self):
+        from biwak.organizations import activation
+
+        activation.deactivate([self.dora], actor=self.root)
+        self.assertIn("by Dora", self.content())
+
+    def test_the_django_admin(self):
+        """Made a client, moved, deactivated"""
+        clients = Organization.objects.create(name="Example Ltd", kind="client")
+        self.client.force_login(self.root)
+        response = self.client.post(
+            f"/admin/accounts/user/{self.dora.pk}/change/",
+            {
+                "email": self.dora.email,
+                "full_name": self.dora.full_name,
+                "short_name": "",
+                "language": "",
+                "organization": clients.pk,
+                "is_client": "on",
+                "is_active": "on",
+                "is_admin": "",
+                "mail_undeliverable_at_0": "",
+                "mail_undeliverable_at_1": "",
+            },
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(User.objects.get(pk=self.dora.pk).is_client)
+        self.assertIn("by Dora", self.content())

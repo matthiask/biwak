@@ -472,12 +472,15 @@ def save_live(pk):
         return _save(doc.item, doc, name_authors=True)
 
 
-def save_typing(*, item=None, project=None, user=None):
+def save_typing(*, item=None, project=None, user=None, people=None):
     """Saves what was typed and isn't saved yet in the doc ``item`` and the
-    docs inside it, or in the docs of ``project`` (``user``: those they
-    typed in), before an operation that may take access away from who
-    typed it: a move to another project or between folders, a visibility
-    switch, removing members, a project made limited. ``merge()`` judges who may write at the save, so typing from
+    docs inside it, or in the docs of ``project`` (``user``, or ``people``,
+    users or IDs: those they typed in), before an operation that may take access
+    away from who typed it: a move to another project or between folders,
+    a visibility switch, removing members, a project made limited, moving
+    people to another organization, merging organizations, marking
+    another one as the own, making staff a client, deactivating.
+    ``merge()`` judges who may write at the save, so typing from
     while they could would be dropped (decided 2026-11-29 by the user,
     verification round 5). Call it in the operation's transaction, before
     the change; ``save_live()`` saves one doc."""
@@ -487,7 +490,9 @@ def save_typing(*, item=None, project=None, user=None):
     if project is not None:
         docs = docs.filter(item__project=project)
     if user is not None:
-        docs = docs.filter(live_updates__user=user)
+        people = [user]
+    if people is not None:
+        docs = docs.filter(live_updates__user__in=people)
     for pk in docs.distinct().order_by("pk").values_list("pk", flat=True):
         save_live(pk)
 

@@ -121,6 +121,13 @@ for or removes somebody else.
   save a few seconds later): `files.operations.save_typing()` in moves
   to another project and between folders, visibility switches, removing
   a member (their docs) and a project made limited, before the change;
+  also, for the docs the people concerned typed in, moving people to
+  another organization (`set_organization()`, the Django admin), merging
+  organizations, marking another one as the own (`mark_own()`), making
+  staff a client (the Django admin, before it saves) and deactivating
+  (`activation.deactivate()`), decided 2026-11-29 by the user,
+  verification round 5. "Reset sign-in…" doesn't: it ends sessions, not
+  what the person may see, so their typing is merged at the save.
   `save_live()` saves one doc for other callers (the import's doc
   update).
 - **Storing writes Markdown** (`collab/ytext.py`): the document
