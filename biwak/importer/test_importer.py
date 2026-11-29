@@ -2674,7 +2674,12 @@ class MovesTest(ImportCase):
         undone = Event.objects.filter(item=mixed, action=Action.MOVED).latest("pk")
         self.assertEqual((undone.actor, undone.data["imported"]), (None, "basecamp"))
         self.assertGreaterEqual(undone.created_at, before)
-        self.assertMoved(public)
+        # Basecamp's own move follows it, now too: at Basecamp's older time
+        # it sorted before the undoing (decided 2026-11-29 by the user,
+        # verification round 8)
+        moved = Event.objects.filter(item=public, action=Action.MOVED).get()
+        self.assertEqual((moved.actor, moved.data["imported"]), (None, "basecamp"))
+        self.assertGreaterEqual(moved.created_at, undone.created_at)
         self.assertEqual(visibility.check(), [])
         self.assertEqual(self.run_import().unnested, [])
 
