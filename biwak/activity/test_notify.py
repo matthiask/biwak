@@ -18,7 +18,6 @@ from biwak.activity.models import (
     Subscription,
 )
 from biwak.activity.notify import (
-    can_see,
     effective_level,
     everybody,
     notify,
@@ -886,12 +885,25 @@ class WhoCanSeeTest(TestCase):
                 todo = ops.create_todo(todolist=todolist, title="To-do", creator=ada)
                 trashed = ops.create_todo(todolist=todolist, title="Gone", creator=ada)
                 ops.trash(trashed, actor=ada)
-                items += [todolist, todo, trashed]
+                folder = ops.create_folder(
+                    project=p, title="Folder", creator=ada, visible=visible
+                )
+                # Drafts: only their creator's (decided 2026-11-29 by the
+                # user, verification round 5)
+                draft = ops.create_draft(project=p, parent=folder, creator=pia)
+                items += [todolist, todo, trashed, folder, draft]
         for item in Item.objects.filter(pk__in=[i.pk for i in items]):
             with self.subTest(item=item, project=item.project):
                 self.assertEqual(
                     set(who_can_see(item)),
-                    {user for user in people if can_see(user, item)},
+                    {
+                        user
+                        for user in people
+                        if Item.objects
+                        .visible_to(user, drafts=True)
+                        .filter(pk=item.pk)
+                        .exists()
+                    },
                 )
 
 

@@ -370,7 +370,10 @@ the content in a card (`card`, `card-body`, like the to-do's page, its
   version, its creator subscribed). A draft (`Item.is_draft`) is
   nobody's business until written: `visible_to()` leaves it out, and
   `drafts=True` lets its creator's own in for the editor's pages and its
-  websocket only. The first text beyond `#`s and blanks (`is_blank()`)
+  websocket only. Nobody but its creator is notified about a draft or
+  pinged (`notify.who_can_see()` knows drafts like `visible_to()`,
+  `test_notify.WhoCanSeeTest` compares them; decided 2026-11-29 by the
+  user, verification round 5). The first text beyond `#`s and blanks (`is_blank()`)
   makes it a doc in `_save()`: `created_at` then, a quiet `created`
   event (the folder's subscribers aren't told, people mentioned in it
   are), and the browser replaces the address (`data-collab-draft`).

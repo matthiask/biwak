@@ -770,6 +770,17 @@ class PingTest(LanternTestCase):
             set(),
         )
 
+    def test_a_draft_pings_only_its_creator(self):
+        """Nobody but its creator hears of a draft (decided 2026-11-29 by
+        the user, verification round 5)"""
+        draft = ops.create_draft(project=self.project, creator=self.ada)
+        self.assertEqual(
+            self.pinged(
+                lambda: announce.lantern_changed([self.ada.pk, self.bob.pk], item=draft)
+            ),
+            {self.ada.pk},
+        )
+
 
 class FaviconTest(LanternTestCase):
     def test_the_setting(self):

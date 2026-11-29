@@ -99,10 +99,15 @@ def people_who_see(project, visible, *, active=True):
 
 
 def who_can_see(item):
-    """The people who can see the item now: ``can_see()`` for everybody"""
+    """The people who can see the item now: ``can_see()`` for everybody; a
+    draft only its creator, as ``visible_to(drafts=True)``: nobody else is
+    told of it (decided 2026-11-29 by the user, verification round 5)"""
     if item.status == Status.TRASHED:
         return User.objects.none()
-    return people_who_see(item.project, item.is_client_visible)
+    people = people_who_see(item.project, item.is_client_visible)
+    if item.is_draft:
+        people = people.filter(pk=item.creator_id)
+    return people
 
 
 def _paths(items):
