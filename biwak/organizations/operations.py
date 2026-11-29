@@ -534,9 +534,11 @@ def update_organization(org, *, actor, name=None, domains=None, kind=None, move=
     2026-11-28 by the user)"""
     _check_manage(actor)
     if move:
-        # Their access changes: the locks of the projects they see
-        # (``locks.lock_access()``)
-        locks.lock_access(move)
+        # Their access changes: the locks of the projects they see, and
+        # every all-access one when they become own staff
+        # (``locks.lock_access()``; found 2026-11-29, verification round
+        # 11: ``set_organization()`` took those after their rows)
+        locks.lock_access(move, staff=org.is_own)
     fields = []
     if name is not None and normalize_name(name) != org.name:
         org.name = clean_name(name, instance=org)

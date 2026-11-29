@@ -6,18 +6,21 @@ import datetime as dt
 import json
 
 from django.core.exceptions import ValidationError
-from django.test import TestCase
+from django.test import TestCase, TransactionTestCase, override_settings
 
 from biwak import test_cli
 from biwak.accounts.models import APIToken
+from biwak.items.test_lock_order import Race
 from biwak.organizations import operations as org_ops
 from biwak.organizations.models import Organization
+from biwak.projects import operations as project_ops
 from biwak.test_utils import (
     MODAL,
     assert_modal_redirect,
     external,
     organization,
     person,
+    project,
 )
 
 
@@ -514,3 +517,44 @@ class CLITest(test_cli.CLITest):
         self.assertEqual(data["people"], [])
         self.gus.refresh_from_db()
         self.assertIsNone(self.gus.organization)
+
+
+class IntoTheOwnTest(TestCase):
+    """Staff without an organization moving along into the own one become
+    own staff: every all-access project is locked at the start, with
+    their projects (found 2026-11-29, verification round 11: after their
+    rows, a deadlock with adding them to one)"""
+
+    def test_all_access_projects_first(self):
+        own = Organization.objects.own()
+        own.domains = ["team.example"]
+        own.save(update_fields=["domains"])
+        root = person("Root", is_admin=True)
+        project("Website")  # all-access
+        finn = person_at("Finn", "finn@team.example", organization=None)
+        org_ops.update_organization(own, actor=root, move=[finn])
+        finn.refresh_from_db()
+        self.assertEqual(finn.organization, own)
+
+
+@override_settings(CHECK_LOCK_ORDER=False)
+class IntoTheOwnDeadlockTest(TransactionTestCase):
+    def test_with_adding_them(self):
+        own = Organization.objects.own()
+        own.domains = ["team.example"]
+        own.save(update_fields=["domains"])
+        root = person("Root", is_admin=True)
+        ada = person("Ada")
+        website = project("Website")  # all-access
+        finn = person_at("Finn", "finn@team.example", organization=None)
+        race = Race(
+            lambda: org_ops.update_organization(
+                Organization.objects.get(pk=own.pk), actor=root, move=[finn]
+            ),
+            lambda: project_ops.add_member(website, finn, actor=ada),
+            pause="biwak.organizations.operations.set_organization",
+        )
+        self.assertEqual(race.errors, {})
+        finn.refresh_from_db()
+        self.assertEqual(finn.organization, own)
+        self.assertTrue(website.is_member(finn))
