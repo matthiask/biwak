@@ -1757,6 +1757,33 @@ class TrashedTest(ImportCase):
             report.as_text(),
         )
 
+    def test_a_cached_listing_doesnt_restore(self):
+        """Trashed in Basecamp within the answer cache's hour: the cached
+        listing still has it, the trashed listing (always asked) too. Found
+        2026-11-29 in verification round 5: every run within the hour
+        restored it and trashed it again."""
+        self.run_import()
+        listing = "/message_boards/200/messages.json"
+        rec = self.client_.data[listing][0]
+        self.client_.data.setdefault(
+            f"/projects/recordings.json?bucket={support.PROJECT}"
+            "&status=trashed&type=Message",
+            [],
+        ).append(rec | {"status": "trashed", "updated_at": self.LATER})
+        self.run_import()
+        report = self.run_import()
+        item = self.item(rec["subject"])
+        self.assertEqual(item.status, Status.TRASHED)
+        self.assertEqual(report.restored, [])
+        self.assertEqual(
+            list(
+                Event.objects.filter(
+                    item=item, action__in=[Action.TRASHED, Action.RESTORED]
+                ).values_list("action", flat=True)
+            ),
+            [Action.TRASHED],
+        )
+
     def answer_anew(self):
         old = self.trash_in_basecamp(
             "/questions/5001/answers.json", 1, "Question%3A%3AAnswer"

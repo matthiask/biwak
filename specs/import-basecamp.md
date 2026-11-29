@@ -736,7 +736,11 @@ item moved alone to another project got its row in the old one). **Links to
   `trashed_at` isn't skipped (found 2026-11-28 in verification round 3:
   `--since` skipped it, so it stayed in the trash and was purged after
   30 days); the report lists them ("Restored in Basecamp, restored
-  here:", a dry run "to restore here").
+  here:", a dry run "to restore here"). Not what Basecamp's trashed
+  listing has, which is always asked (`Importer._still_trashed()`): a
+  listing from the answer cache may be older than the trashing (found
+  2026-11-29 in verification round 5: every run within the cache's hour
+  restored it and trashed it again); it's skipped as unchanged.
   **New in a list or folder in Biwak's trash** (decided 2026-11-28 by the
   user, verification round 2: new Basecamp to-dos, docs, files and
   folders were created active inside it, `refuse_closed()` is off while

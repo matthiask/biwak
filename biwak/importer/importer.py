@@ -616,6 +616,11 @@ class Importer(Resolver):
         if found is not None and not self.dry:
             self._in_bucket(mapped)
         if found is not None and mapped.trashed_at is not None:
+            if self._still_trashed(bc_type, rec):
+                # A cached listing from before Basecamp trashed it
+                self._count(bc_type, "unchanged")
+                self._skipped.add((bc_type, rec["id"]))
+                return found
             # Before the check for changes: restoring may keep Basecamp's
             # ``updated_at``
             self._restored(bc_type, mapped, found, rec)
@@ -1464,6 +1469,16 @@ class Importer(Resolver):
                 found = []
             self._trashed_listings[bc_type] = found
         return self._trashed_listings[bc_type]
+
+    def _still_trashed(self, bc_type, rec):
+        """Whether Basecamp's trashed listing (always asked) has the
+        recording a listing from the answer cache still has: it isn't
+        restored (found 2026-11-29 in verification round 5: restored and
+        trashed again by every run within the cache's hour)"""
+        if bc_type not in TRASHED:
+            # Missing from listings which are always asked
+            return False
+        return any(found["id"] == rec["id"] for found in self._trashed(bc_type))
 
     def _trash(self, mapped, item, label, changing):
         """Trashes what Basecamp trashed, as its change (``changing()``,
