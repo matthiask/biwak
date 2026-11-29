@@ -42,7 +42,8 @@ class PublicLinksTest(E2ETestCase):
         # Still on the item's page, the dialog open
         self.assertTrue(page.url.endswith(self.todo.get_absolute_url()))
         dialog.locator("[data-copy='#public-link']").click()
-        page.wait_for_function(
+        self.wait_until(
+            page,
             "url => navigator.clipboard.readText().then(text => text === url)",
             arg=field.input_value(),
         )

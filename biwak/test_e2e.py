@@ -233,6 +233,24 @@ class E2ETestCase(LiveServerTestCase):
             })()"""
         )
 
+    def wait_until(self, page, predicate, arg=None, timeout=10000):
+        """``page.wait_for_function()`` for a ``predicate`` returning a
+        promise (a fetch, the clipboard): Playwright takes the promise
+        itself as true and doesn't wait. Polled in the page."""
+        done = page.evaluate(
+            f"""async (arg) => {{
+                const predicate = {predicate}
+                const end = Date.now() + {timeout}
+                while (!(await predicate(arg))) {{
+                    if (Date.now() > end) return false
+                    await new Promise((resolve) => setTimeout(resolve, 50))
+                }}
+                return true
+            }}""",
+            arg,
+        )
+        self.assertTrue(done, f"Not true within {timeout} ms: {predicate}")
+
     def seen_class(self, page, name):
         return page.wait_for_function(
             "(name) => window.seenClasses.has(name)", arg=name

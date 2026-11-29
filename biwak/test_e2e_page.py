@@ -73,7 +73,8 @@ class PageTest(E2ETestCase):
         self.wait_for_theme("auto")
 
     def wait_for_theme(self, theme):
-        self.page.wait_for_function(
+        self.wait_until(
+            self.page,
             "theme => fetch('/api/v1/me/').then(r => r.json()).then(m => m.theme === theme)",
             arg=theme,
         )
@@ -86,7 +87,8 @@ class PageTest(E2ETestCase):
         self.goto(self.page, reverse("calendar_link"))
         field = self.page.locator("#calendar-url")
         self.page.locator("[data-copy]").first.click()
-        self.page.wait_for_function(
+        self.wait_until(
+            self.page,
             "url => navigator.clipboard.readText().then(text => text === url)",
             arg=field.input_value(),
         )
@@ -580,8 +582,9 @@ class KeyboardTest(E2ETestCase):
             "() => document.documentElement.dataset.themeMode === 'light'"
         )
         # Saved for the person, so that it follows them
-        page.wait_for_function(
-            "() => fetch('/api/v1/me/').then(r => r.json()).then(m => m.theme === 'light')"
+        self.wait_until(
+            page,
+            "() => fetch('/api/v1/me/').then(r => r.json()).then(m => m.theme === 'light')",
         )
         self.ada.refresh_from_db()
         self.assertEqual(self.ada.theme, "light")
