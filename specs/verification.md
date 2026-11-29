@@ -1725,6 +1725,18 @@ about it?" telling nobody when the creator was deactivated or removed;
 `peek()` not renewing tokens; the import's project names over 200
 characters aborting a run.
 
+**Fixed after the round** (2026-11-29, `fix14-locks`): a client's
+drag, edit or comment on a to-do hidden or trashed meanwhile (refused
+under the locks, the API answering from the item read again); comments
+on what was trashed meanwhile; moving to another project something
+trashed meanwhile (the merge moves the trash on purpose); inviting into
+a project archived meanwhile; ticking a doc's box (or a comment's)
+after losing access, and a doc's PATCH (410); the API's "Tell people"
+saying who was left out, 409 when answered meanwhile; "gone meanwhile"
+410 for to-dos, lists, "Add from text" and a client's check-in answer;
+trashing or restoring an item deleted meanwhile (an `IndexError`); the
+help of `biwak items move` and the API's move naming check-ins.
+
 **Decided** (the user, 2026-11-29): names are required when inviting
 (page, API, CLI; replaces round 6's "optional"; existing and imported
 nameless people keep the neutral name); moving or merging a limited

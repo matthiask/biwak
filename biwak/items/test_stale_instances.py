@@ -76,7 +76,8 @@ class StaleListTest(TestCase):
         self.assertFalse(Item.objects.filter(parent=self.list).exists())
 
     def test_adding_from_text(self):
-        with self.assertRaises(ops.FromTextRefused):
+        # Gone, a 410 in the API (decided 2026-11-29, verification round 9)
+        with self.assertRaises(ops.Gone):
             ops.add_from_text(self.stale, "- [ ] Pegs\n- [ ] Poles", actor=self.ada)
         self.assertFalse(Item.objects.filter(parent=self.list).exists())
 

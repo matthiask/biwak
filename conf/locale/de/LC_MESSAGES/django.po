@@ -5698,6 +5698,11 @@ msgid "Only admins add people to your own organization."
 msgstr "Nur Admins fügen Personen der eigenen Organisation hinzu."
 
 #: biwak/projects/operations.py
+#, python-format
+msgid "%(project)s was archived meanwhile."
+msgstr "%(project)s wurde inzwischen archiviert."
+
+#: biwak/projects/operations.py
 msgid "This address is in another row too."
 msgstr "Diese Adresse steht auch in einer anderen Zeile."
 
