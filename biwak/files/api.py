@@ -435,7 +435,10 @@ def message_update(request, message_id: int, data: MessagePatch):
         changes["title"] = clean_title(data.title)
     if "content" in given:
         changes["content"] = resolve_mentions(
-            item, given_text(data, "content"), author=request.user
+            item,
+            given_text(data, "content"),
+            author=request.user,
+            previous=item.message.content,
         )
     if "category_id" in given:
         changes["category"] = _category(data.category_id)
@@ -904,7 +907,10 @@ def doc_update(request, doc_id: int, data: DocPatch):
         raise HttpError(400, _("The title is the text's first line."))
     if "content" in given:
         changes["content"] = resolve_mentions(
-            item, given_text(data, "content"), author=request.user
+            item,
+            given_text(data, "content"),
+            author=request.user,
+            previous=item.doc.content,
         )
     if read_only is False:
         operations.set_read_only(item, read_only=False, actor=request.user)
@@ -1195,7 +1201,10 @@ def file_update(request, file_id: int, data: FilePatch):
         changes["title"] = clean_title(data.title)
     if "description" in given:
         changes["description"] = resolve_mentions(
-            item, given_text(data, "description"), author=request.user
+            item,
+            given_text(data, "description"),
+            author=request.user,
+            previous=item.upload.description,
         )
     operations.update_upload(item, actor=request.user, **changes)
     return file_out(item_for(request, file_id, Kind.FILE), request.user)

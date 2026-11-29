@@ -36,14 +36,25 @@ export function imageSource(src) {
 
 // The reader's names of people whose stored label is stale ("Someone at
 // Old Ltd", an address; `data-mention-names`, mentions.editor_names() on
-// the server, verification round 8); the label stays what is stored
-const mentionNames = {}
-export function setMentionNames(json) {
-  if (!json) return
+// the server, verification round 8); the label stays what is stored. One
+// set per editor (a modal's form didn't replace the live doc's names,
+// verification round 9): the editor's `nodeViews`.
+export function mentionViews(json) {
+  let names = {}
   try {
-    Object.assign(mentionNames, JSON.parse(json))
+    names = json ? JSON.parse(json) : {}
   } catch {
     // Labels as stored
+  }
+  return {
+    mention: (node) => {
+      const dom = document.createElement("span")
+      dom.className = "wb-mention"
+      dom.dataset.mention = node.attrs.id
+      dom.dataset.label = node.attrs.label
+      dom.textContent = `@${names[node.attrs.id] ?? node.attrs.label}`
+      return { dom }
+    },
   }
 }
 
@@ -219,7 +230,7 @@ export const schema = new Schema({
           "data-mention": node.attrs.id,
           "data-label": node.attrs.label,
         },
-        `@${mentionNames[node.attrs.id] ?? node.attrs.label}`,
+        `@${node.attrs.label}`,
       ],
     },
     hard_break: {

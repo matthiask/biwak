@@ -61,6 +61,19 @@ coming in are `notifications.md`.
   can't see it any more.", decided 2026-11-29 by the user, verification
   round 4). Mails not about one item (digests, batches, stale to-dos,
   the mail after quiet hours of several items) stay as they are.
+  A notification mail's or digest's retry (decided 2026-11-29 by the
+  user, verification round 9: retries went out after unsubscribing and
+  during quiet hours) is also given up when its recipient read
+  everything it tells about meanwhile ("Not sent: the recipient read it
+  in Biwak.") or unsubscribed from its item after the last change it
+  tells about ("Not sent: the recipient unsubscribed."); while the
+  recipient's mails wait (quiet hours, away, `quiet.mails_held()`) it
+  isn't sent: what it tells about waits again, held, and goes with the
+  mail at the start of the working time or after the return (result
+  `held`, "Not sent: the recipient's mails wait, it goes with the mail
+  after."). The row's notifications are those claimed when it was made:
+  the row is dated by the `send_mails` run (`send(…, now=)`), their
+  `sent_at`.
   Addresses that aren't a person's never stop a mail. The first attempt
   after the commit doesn't check: its sender just did. A retry after a
   429 checks too, although the 429 didn't count as an attempt (fixed

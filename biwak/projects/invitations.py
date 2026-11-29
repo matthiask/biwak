@@ -40,10 +40,10 @@ class InviteRow(OrganizationFieldMixin, Form):
         max_length=254,
         widget=forms.EmailInput(attrs={"placeholder": gettext_lazy("Email")}),
     )
+    # Required (decided 2026-11-29 by the user, verification round 9)
     full_name = forms.CharField(
         label=gettext_lazy("Name"),
         max_length=200,
-        required=False,
         widget=forms.TextInput(attrs={"placeholder": gettext_lazy("Name")}),
     )
     organization = organization_field()

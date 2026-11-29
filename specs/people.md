@@ -114,8 +114,11 @@ people only).
   every `title`.
 - **Without a name** (decided 2026-11-29 by the user, verification round
   6: invited without one, people were shown to clients by their
-  address): names stay optional (invitations, `biwak invitations create
-  --name`, one address; CLI 0.88.0). A person without a full name is their address
+  address). **Names are required when inviting** (decided 2026-11-29
+  by the user, verification round 9, replacing round 6's "names stay
+  optional": two nameless people of one organization read the same;
+  the page's rows, the API, `--name` in the CLI, `activation.md`);
+  people without one, existing or imported, keep what follows. A person without a full name is their address
   only to those who see it (`shows_email()`: staff and externals,
   clients of the same organization, the person); the others read
   "Someone at Example Ltd" (German "Jemand von Example AG"), "Someone"

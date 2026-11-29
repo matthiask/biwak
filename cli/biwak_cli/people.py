@@ -10,6 +10,7 @@ from biwak_cli.core import (
     echo_linked,
     json_option,
     link,
+    name_given,
     notify_option,
     request,
     table,
@@ -209,10 +210,11 @@ def invitations(ctx, as_json):
 @click.option("--organization-id", type=int, help="The same by ID.")
 @click.option(
     "--name",
-    default="",
-    help="The new person's full name, with one address (optional: without"
-    ' one, those who may not see the address read "Someone at" the'
-    " organization); somebody with an account gets it if they have none.",
+    "names",
+    multiple=True,
+    required=True,
+    help="The person's full name, one per address in the same order;"
+    " somebody with an account gets it if they have none.",
 )
 @click.option("--staff", is_flag=True, help="Staff instead of clients (admins).")
 @notify_option
@@ -222,7 +224,7 @@ def invitations_create(
     projects,
     organization,
     organization_id,
-    name,
+    names,
     staff,
     notify_about_everything,
     as_json,
@@ -231,18 +233,21 @@ def invitations_create(
     new people (clients unless --staff) get one mail naming the projects,
     people with an account are added. All or nothing: an address that
     can't be invited invites nobody."""
-    if name and len(emails) > 1:
-        raise click.UsageError("--name names one person: give one address.")
+    if len(names) != len(emails):
+        # Names are required (decided 2026-11-29 by the user, verification
+        # round 9)
+        raise click.UsageError("Give a --name for every address, in the same order.")
     person = {"organization": organization, "is_client": not staff}
-    if name:
-        person["name"] = name
     if organization_id is not None:
         person["organization_id"] = organization_id
     data = request(
         "POST",
         "invitations/",
         json={
-            "people": [{"email": email, **person} for email in emails],
+            "people": [
+                {"email": email, "name": name, **person}
+                for email, name in zip(emails, names, strict=True)
+            ],
             "projects": list(projects),
             "notify": "default" if notify_about_everything else "tagged",
         },
@@ -252,13 +257,7 @@ def invitations_create(
     for invited in data:
         word = "Invited" if invited["created"] else "Added"
         click.echo(f"{word}: {invited['person']['name']} ({invited['person']['id']})")
-        if invited.get("name_given") == "kept":
-            click.echo(f"Kept {invited['person']['name']}'s name.")
-        elif invited.get("name_given") == "refused":
-            click.echo(
-                f"Only admins name staff: {invited['person']['name']} stays"
-                " without a name."
-            )
+        name_given(invited["person"], invited.get("name_given"))
     return None
 
 

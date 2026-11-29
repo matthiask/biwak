@@ -114,7 +114,10 @@ class InviteTest(TestCase):
 
         def invite(**data):
             return self.client.post(
-                url, data, content_type="application/json", headers=headers
+                url,
+                {"name": "Somebody Example", **data},
+                content_type="application/json",
+                headers=headers,
             )
 
         response = invite(email="dora@example.org", organization_id=self.example.pk)

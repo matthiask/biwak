@@ -163,6 +163,7 @@ class NotifyForm(Form):
 
     def mention_fields(self, project, *names, folder=None):
         """The ``@`` list of the fields: whoever will see the new item"""
+        self.mention_project = project
         url = reverse("mentionable_new", args=[project.pk])
         if folder:
             url += f"?folder={folder.pk}"
@@ -181,9 +182,7 @@ def comments_context(request, item):
     """Handles the comment form of a page; returns the form, a redirect if
     a comment was added, and the comments"""
     form = CommentForm(request.POST if request.POST.get("form") == "comment" else None)
-    form.fields["content"].widget.attrs["data-mentions"] = reverse(
-        "mentionable", args=[item.pk]
-    )
+    form.mentions(item, "content")
     if form.is_valid():
         try:
             ops.add_comment(

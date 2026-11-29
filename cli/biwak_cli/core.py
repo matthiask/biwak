@@ -231,12 +231,28 @@ def _invalid(error, names):
     return f"{field}: {error['msg']}".lstrip(": ")
 
 
+def _renewing(method, path, **kwargs):
+    """The answer, sent again with a token renewed through the browser
+    (the same access, in a terminal) when the token expired"""
+    url, token = current()
+    response = _send(method, url, path, token, **kwargs)
+    access = read_config().get("access")
+    if response.status_code == 401 and access and sys.stdin.isatty():
+        click.secho("Your access has expired.", fg="yellow", err=True)
+        token = browser_login(url, access)
+        # The files were read to their end by the first try
+        for _name, file in (kwargs.get("files") or {}).values():
+            file.seek(0)
+        response = _send(method, url, path, token, **kwargs)
+    return response
+
+
 def peek(path):
     """The API's JSON for a ``GET`` of ``path``, or ``None`` when it refuses
     (nothing said): what's there before a change that names the refusal
-    itself"""
-    url, token = current()
-    response = _send("GET", url, path, token)
+    itself. An expired token is renewed as ``request()`` does (found
+    2026-11-29, verification round 9: the 401 read as a refusal)."""
+    response = _renewing("GET", path)
     return response.json() if response.ok else None
 
 
@@ -250,16 +266,7 @@ def request(method, path, *, options=None, fields=None, **kwargs):
     command's options and arguments (``_names()``, ``fields`` where it
     calls them something else; decided 2026-11-28 by the user,
     verification round 3)."""
-    url, token = current()
-    response = _send(method, url, path, token, **kwargs)
-    access = read_config().get("access")
-    if response.status_code == 401 and access and sys.stdin.isatty():
-        click.secho("Your access has expired.", fg="yellow", err=True)
-        token = browser_login(url, access)
-        # The files were read to their end by the first try
-        for _name, file in (kwargs.get("files") or {}).values():
-            file.seek(0)
-        response = _send(method, url, path, token, **kwargs)
+    response = _renewing(method, path, **kwargs)
     _check_version(
         response.headers.get("x-biwak-cli-latest"),
         response.headers.get("x-biwak-cli-upgrade"),
@@ -493,3 +500,12 @@ def people_ids(value):
         return [int(part) for part in value.split(",") if part.strip()]
     except ValueError:
         terminate("--also is people's IDs separated by commas.")
+
+
+def name_given(person, given):
+    """What happened to the name sent for somebody with an account
+    (``name_given`` of ``invitations/`` and ``members/invite/``)"""
+    if given == "kept":
+        click.echo(f"Kept {person['name']}'s name.")
+    elif given == "refused":
+        click.echo(f"Only admins name staff: {person['name']} stays without a name.")

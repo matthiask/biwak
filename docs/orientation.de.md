@@ -303,8 +303,7 @@ die sie kennen dürfen. Dich selbst abwesend melden:
 Projekt gewählt) öffnet ein Formular für mehrere Personen auf einmal.
 Wähle die Projekte, ob sie „Nur wenn markiert“ (der Standard) oder über
 „Alles Neue“ benachrichtigt werden, und fülle eine Zeile pro Person aus: Adresse, Name
-(freiwillig: Ohne ihn lesen alle, die die Adresse nicht sehen dürfen,
-„Jemand von“ der Organisation), Organisation (leer: die der Domain der
+(nötig), Organisation (leer: die der Domain der
 Adresse) und, für Admins,
 Mitarbeitende oder Kund:in. Verlässt du die Adresse, werden die
 Organisation ihrer Domain und, für Admins, die Rolle, die zu ihr passt,

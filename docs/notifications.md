@@ -26,7 +26,8 @@ You are subscribed to an item when you:
 
 Subscribing to a list or a folder also tells you about what is created
 in it later. Joining a project subscribes you to nothing that exists
-already. "Unsubscribe" works on anything, except a to-do you are
+already; when somebody else adds you to one, a mail says so (not on
+"No mails", and after your quiet hours or time away). "Unsubscribe" works on anything, except a to-do you are
 assigned to: "Unassign me" instead. What was still waiting to be mailed
 about it isn't mailed then (unless it mentions you); the lantern keeps
 it. The same for what you'd hear only through a question, list or

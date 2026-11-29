@@ -356,6 +356,7 @@ def member_add(request, project_id: int, data: MemberIn):
 
 class InviteIn(Schema):
     email: str
+    # Required, also for people with an account (``name_given``)
     name: str = ""
     # Only admins create staff
     is_client: bool = True
@@ -369,11 +370,15 @@ class InviteIn(Schema):
 def invitee_organization(data):
     """The organization an invitation names (``organization_id`` or an
     existing ``organization`` by name), else None; ``ValueError`` for an
-    invalid address or an unknown organization"""
+    invalid address, a missing name or an unknown organization"""
     try:
         validate_email(data.email)
     except ValidationError as exc:
         raise ValueError(_("Enter a valid email address.")) from exc
+    if not data.name.strip():
+        # Names are required when inviting (decided 2026-11-29 by the user,
+        # verification round 9)
+        raise ValueError(_("Enter a name."))
     # As long as the columns allow: a 400, not a 500 (found 2026-11-29,
     # verification round 7); Django's message
     for value, field in [(data.email, "email"), (data.name, "full_name")]:
@@ -393,10 +398,17 @@ def invitee_organization(data):
     return organization
 
 
-@router.post("projects/{project_id}/members/invite/", response={201: MemberOut})
+class MemberInvitedOut(MemberOut):
+    name_given: Literal["set", "kept", "refused"] | None = Field(
+        description="As for invitations/: the name sent for a person with an"
+        " account set, kept or refused; null for a new person"
+    )
+
+
+@router.post("projects/{project_id}/members/invite/", response={201: MemberInvitedOut})
 def member_invite(request, project_id: int, data: InviteIn):
     """Adds a person by address, creating and mailing them if they're new
-    (staff)"""
+    (staff); ``name`` is required"""
     project = project_for(request, project_id)
     staff_only(request)
     no_template(project)
@@ -408,18 +420,26 @@ def member_invite(request, project_id: int, data: InviteIn):
     except ValueError as exc:
         raise refusal(exc) from exc
     try:
-        user, _changed = project_ops.invite(
-            project,
-            email=data.email,
-            full_name=data.name,
-            is_client=data.is_client,
-            organization=organization,
+        [invited] = project_ops.invite_people(
+            [project],
+            [
+                {
+                    "email": data.email,
+                    "full_name": data.name,
+                    "is_client": data.is_client,
+                    "organization": organization,
+                }
+            ],
             notify=data.notify,
             actor=request.user,
         )
-    except project_ops.InvitationError as exc:
-        raise HttpError(400, str(exc)) from exc
-    return Status(201, member_out(project, user, request.user))
+    except project_ops.InvitationErrors as exc:
+        raise HttpError(400, exc.errors[0]) from exc
+    return Status(
+        201,
+        member_out(project, invited.user, request.user)
+        | {"name_given": invited.name_given or None},
+    )
 
 
 @router.delete("projects/{project_id}/members/{person_id}/", response=MemberOut)
@@ -545,6 +565,8 @@ def project_merge(request, project_id: int, data: ProjectMergeIn):
 
 class InvitationPersonIn(Schema):
     email: str
+    # Required (decided 2026-11-29 by the user, verification round 9): 400
+    # for the row without one
     name: str = ""
     # Only admins create staff
     is_client: bool = True

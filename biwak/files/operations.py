@@ -670,7 +670,7 @@ def default_told(item, user):
 
 
 @transaction.atomic
-def tell(item, *, actor, also=(), note=""):
+def tell(item, *, actor, also=(), note="", unattended=False):
     """ "Tell people about it?" answered, once (specs/files.md, "Docs"): a
     ``shared`` event to those told by default (``default_told()``) and
     ``also``, with the note; nothing when there's nobody. Never asked
@@ -684,7 +684,10 @@ def tell(item, *, actor, also=(), note=""):
     told, like a new post (``notify_people()``; decided 2026-11-29 by the
     user, verification round 8: ``share()`` refused them, which aborted
     ``tell_unanswered()`` and was a 500 on the doc's page). An actor who
-    can't see it anymore tells nobody."""
+    can't see it anymore tells nobody, unless it's ``unattended``
+    (``tell_unanswered()``: the creator stays the actor also when they were
+    deactivated or removed meanwhile, specs/files.md; found 2026-11-29,
+    verification round 9: nobody was told and the question was gone)."""
     from biwak.items import visibility
 
     doc = (
@@ -704,11 +707,11 @@ def tell(item, *, actor, also=(), note=""):
             .filter(pk__in=[u.pk for u in people])
             .values_list("pk", flat=True)
         )
-        if Item.objects.visible_to(actor).filter(pk=item.pk).exists()
+        if unattended or Item.objects.visible_to(actor).filter(pk=item.pk).exists()
         else set()
     )
     if told := [u for u in people if u.pk in seeing]:
-        share(item, told, actor=actor, notify=True, note=note)
+        share(item, told, actor=actor, notify=True, note=note, unattended=unattended)
     doc.tell_pending = False
     doc.save(update_fields=["tell_pending"])
     return [u for u in people if u.pk not in seeing]
@@ -745,7 +748,7 @@ def tell_unanswered(*, now=None):
             )
             if doc is None or LiveUpdate.objects.filter(doc_id=pk).exists():
                 continue
-            count += tell(doc.item, actor=doc.item.creator) is not None
+            count += tell(doc.item, actor=doc.item.creator, unattended=True) is not None
     return count
 
 

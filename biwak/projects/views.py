@@ -274,6 +274,10 @@ class InviteRow(Form):
             # people (the own or an external organization, for staff), as on
             # the invite page and in the API
             data["organization"] = self.chosen[0]
+        if data.get("email") and not data.get("full_name", "").strip():
+            # Names are required when inviting (decided 2026-11-29 by the
+            # user, verification round 9)
+            self.add_error("full_name", _("Enter a name."))
         return data
 
 

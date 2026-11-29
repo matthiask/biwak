@@ -166,6 +166,14 @@ outside changed nothing but fields the batch changed (decided
   staff), and labels stored before that are the address or its local
   part (and not the person's name) read as the neutral name wherever the
   label is shown (pages, mails, `*_html`, plain text, public pages).
+  An address is the whole address, or the local part of a person who
+  has no name: a label that was the person's name when written ("Hans"
+  of hans@example.org, renamed "Johannes" since) stays, and mentions a
+  text already had stay as stored when it's saved again, so saving a
+  text unchanged stores and records nothing (found 2026-11-29,
+  verification round 9: a form saved unchanged rewrote them to "Someone
+  at …" and recorded an edit; `safe_labels(text, previous)`, the API's
+  `resolve(…, previous=)`).
   Brackets are left out of a label (an organization "Example [Zurich]"
   ended the syntax early, found 2026-11-29, verification round 8;
   `names.safe_label()`, like `frontend/mentions.js`). **Stored neutral
@@ -182,9 +190,14 @@ outside changed nothing but fields the batch changed (decided
   person. The stored text keeps what was written. The editors (the
   fields' and the live doc's) show such labels the same way: the page
   gives the reader's names in `data-mention-names`
-  (`mentions.editor_names()`, `setMentionNames()` in
+  (`mentions.editor_names()`, `mentionViews()` in
   `frontend/editor/schema.js`), the node keeps its label (`data-label`,
   also when copied); other labels stay one for all in the live editor.
+  The fields' names come from the form's item (`form.mentions(item,
+  …)`, a new item's project), and each editor keeps its own (found
+  2026-11-29, verification round 9: the fields asked without the item,
+  so clients read the neutral name for a person the page names, and a
+  modal's field replaced the live doc's names).
   The API's raw text of mentions stored before keeps them (left as is:
   rewriting stored texts would also mean docs' live state).
 - **Mails and plain text** (excerpts) render mentions the same way,
@@ -400,7 +413,26 @@ unseen, and counts again on coming back).
    person, at most one unsent per person and event (a database
    constraint: two `notify()` at once can't tell anybody twice).
 
-Project events and pinning notify nobody. Notification records are kept
+Project events and pinning notify nobody, but for one mail: **added to
+a project** (found 2026-11-29, verification round 9: `activation.md`
+promised "the 'added to' notification", and nobody was told). Somebody
+added by somebody else (invited with an account, "Add someone", the
+API's and CLI's adding, staff added by assigning or a move, joining
+through a merge, a new project's people) gets "[Website] Ada added you"
+saying they're subscribed to nothing that exists already, with the
+project's link (one round of inviting: one mail, "[Biwak] Ada added
+you", naming the projects) (`projects.operations.tell_added()` from
+`add_member()`). Decided building it, as the smallest consistent way:
+a notification mail through the outbox (kind `notification`), in their
+language, waiting for their working time or return
+(`quiet.next_release()`, the row's first attempt then); not for those
+on "No mails", an address marked undeliverable, inactive people, while
+importing, or for people a mail invites (new ones, those activated by
+inviting): the invitation tells them. It's not in the lantern (no item
+to open: notifications are about items), and the digest doesn't hold
+it (one mail, like an invitation).
+
+Notification records are kept
 (decided 2026-11-21: small rows, pruned only if the table actually grows
 large).
 

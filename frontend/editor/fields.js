@@ -18,14 +18,13 @@ import { createView, EditorState, plugins } from "./editor.js"
 import { askLink } from "./link.js"
 import { parse, serialize } from "./markdown.js"
 import { markdownSlice, mentions, pasting } from "./plugins.js"
-import { setAttachmentUrl, setMentionNames } from "./schema.js"
+import { mentionViews, setAttachmentUrl } from "./schema.js"
 import { tableBar } from "./tables.js"
 
 const template = () => document.querySelector("template[data-toolbar-template]")
 
 function upgrade(textarea) {
   setAttachmentUrl(template()?.dataset.attachmentUrl)
-  setMentionNames(textarea.dataset.mentionNames)
   let original = textarea.value
   let originalDoc = parse(original)
   const place = document.createElement("div")
@@ -84,6 +83,7 @@ function upgrade(textarea) {
   const view = createView(place, {
     doc: originalDoc,
     plugins: all,
+    nodeViews: mentionViews(textarea.dataset.mentionNames),
     editable: () => !textarea.disabled && !textarea.readOnly,
     attributes: (state) => ({
       role: "textbox",

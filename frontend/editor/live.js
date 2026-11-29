@@ -20,7 +20,7 @@ import { askLink } from "./link.js"
 import { FRAGMENT } from "./live-schema.js"
 import { serialize } from "./markdown.js"
 import { markdownSlice, mentions, pasting } from "./plugins.js"
-import { schema, setAttachmentUrl, setMentionNames } from "./schema.js"
+import { mentionViews, schema, setAttachmentUrl } from "./schema.js"
 import { tableBar } from "./tables.js"
 
 export { FRAGMENT }
@@ -80,11 +80,11 @@ export function liveEditor(
   },
 ) {
   setAttachmentUrl(attachmentUrl)
-  setMentionNames(mentionNames)
   const fragment = ydoc.getXmlFragment(FRAGMENT)
   const editor = { active: true }
   const view = createView(place, {
     doc: schema.topNodeType.createAndFill(),
+    nodeViews: mentionViews(mentionNames),
     plugins: plugins({
       extra: [
         ySyncPlugin(fragment),

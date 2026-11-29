@@ -34,6 +34,21 @@ class Renderer(TemplatesSetting):
 class BootstrapMixin:
     """Bootstrap's classes on the widgets, also of fields added later"""
 
+    # The item whose texts these are (or the project of a new one): the
+    # editors show the names its readers read (``editor_names()``, found
+    # 2026-11-29, verification round 9); ``mentions()`` sets it
+    mention_item = None
+    mention_project = None
+
+    def mentions(self, item, *names):
+        """The ``@`` list of the fields ``names``: the item's people"""
+        from django.urls import reverse
+
+        self.mention_item = item
+        url = reverse("mentionable", args=[item.pk])
+        for name in names:
+            self.fields[name].widget.attrs["data-mentions"] = url
+
     def __getitem__(self, name):
         widget = self.fields[name].widget
         if isinstance(
@@ -59,7 +74,9 @@ class BootstrapMixin:
                 from biwak.activity.mentions import editor_names
 
                 # The reader's names for stale labels (verification round 8)
-                widget.attrs["data-mention-names"] = json.dumps(editor_names(value))
+                widget.attrs["data-mention-names"] = json.dumps(
+                    editor_names(value, self.mention_item, project=self.mention_project)
+                )
             return bound
         return super().__getitem__(name)
 
@@ -72,15 +89,17 @@ class BootstrapMixin:
             value = self.cleaned_data.get(name)
             if isinstance(field.widget, forms.Textarea) and isinstance(value, str):
                 initial = self.get_initial_for_field(field, name)
+                initial = line_breaks(initial) if isinstance(initial, str) else ""
                 value = line_breaks(value)
-                if isinstance(initial, str) and initial:
-                    value = keep_source(value, line_breaks(initial))
+                if initial:
+                    value = keep_source(value, initial)
                 if "](person:" in value:
                     from biwak.activity.mentions import safe_labels
 
                     # Never an address as a label, also typed by hand
-                    # (verification round 8)
-                    value = safe_labels(value)
+                    # (verification round 8); the mentions the text had
+                    # stay as they were (verification round 9)
+                    value = safe_labels(value, initial)
                 self.cleaned_data[name] = value
 
 

@@ -58,7 +58,9 @@ own time zone per question goes (`checkins.md`, decided 2026-11-22).
   hours are on. "None" stays none.
 - Where it's decided: in the sending loop (`send_mails`): a
   notification whose recipient is in quiet time is left unsent and
-  looked at again on later runs; nothing is dropped.
+  looked at again on later runs; nothing is dropped. A mail that failed
+  and is retried in quiet time waits the same way (`mail-sending.md`,
+  decided 2026-11-29 by the user, verification round 9).
 
 ## Out of office
 

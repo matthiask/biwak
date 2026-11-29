@@ -348,7 +348,8 @@ class MailsTest(MailsBase):
         self.assertFalse(Notification.objects.filter(sent_at__isnull=True).exists())
         self.assertEqual(self.send(later), 0)
         with self.captureOnCommitCallbacks(execute=True):
-            outbox.retry(now=timezone.now() + dt.timedelta(minutes=2))
+            # Dated by the run that made it
+            outbox.retry(now=later + dt.timedelta(minutes=2))
         self.assertEqual([m.to for m in mail.outbox], [[self.bob.email]])
 
     def test_failed_building_retries(self):

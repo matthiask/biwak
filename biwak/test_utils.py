@@ -139,7 +139,11 @@ def invite_data(projects, *rows, notify="default"):
         "person-MAX_NUM_FORMS": "50",
     }
     for index, values in enumerate(rows):
-        for key, value in values.items():
+        named = values
+        if values.get("email") and "full_name" not in values:
+            # Names are required (verification round 9)
+            named = {**values, "full_name": "Somebody Example"}
+        for key, value in named.items():
             data[f"person-{index}-{key}"] = value
     return data
 

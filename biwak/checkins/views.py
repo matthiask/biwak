@@ -9,7 +9,6 @@ from django.db.models import Q
 from django.db.models.functions import Lower
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
-from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
 from django.views.decorators.http import require_POST
 
@@ -284,9 +283,7 @@ def _comment_form(answer):
     """The comment form under an answer: own field IDs, and the people to
     mention come from the answer"""
     form = CommentForm(auto_id=f"id_answer_{answer.pk}_%s")
-    form.fields["content"].widget.attrs["data-mentions"] = reverse(
-        "mentionable", args=[answer.pk]
-    )
+    form.mentions(answer, "content")
     return form
 
 
@@ -500,9 +497,7 @@ def question_answer(request, pk):
         request.POST or None,
         initial={"content": existing.content if existing else ""},
     )
-    form.fields["content"].widget.attrs["data-mentions"] = reverse(
-        "mentionable", args=[item.pk]
-    )
+    form.mentions(item, "content")
     base = request.POST.get("base") or (
         editing.version(existing.item) if existing else ops.NO_ANSWER
     )

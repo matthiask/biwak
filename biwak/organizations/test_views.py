@@ -223,7 +223,13 @@ class NewProjectTest(TestCase):
             "invite-MAX_NUM_FORMS": "1000",
         }
         for index, row in enumerate(rows):
-            data.update({f"invite-{index}-{key}": value for key, value in row.items()})
+            named = row
+            if row.get("email") and "full_name" not in row:
+                # Names are required (verification round 9)
+                named = {**row, "full_name": "Somebody Example"}
+            data.update({
+                f"invite-{index}-{key}": value for key, value in named.items()
+            })
         return data
 
     def test_without_organizations_at_once(self):
@@ -343,6 +349,20 @@ class NewProjectTest(TestCase):
         self.assertEqual(
             User.objects.get(email="hal@nowhere.org").organization, self.example
         )
+
+    def test_a_name_is_required(self):
+        """Decided 2026-11-29 by the user (verification round 9)"""
+        response = self.client.post(
+            "/projects/new/",
+            {
+                **self.project_data,
+                "step": "people",
+                "organizations": [self.example.pk],
+                **self.rows({"email": "hal@example.org", "full_name": " "}),
+            },
+        )
+        self.assertContains(response, "Enter a name.")
+        self.assertFalse(Project.objects.exists())
 
     def test_errors_keep_everything(self):
         deactivated = person(

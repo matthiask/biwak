@@ -1125,7 +1125,12 @@ def todo_update(request, todo_id: int, data: TodoPatch):
     if "notes" in changes and changes["notes"] is None:
         changes["notes"] = ""
     for field in {"title", "notes"} & changes.keys():
-        changes[field] = resolve_mentions(item, changes[field], author=request.user)
+        changes[field] = resolve_mentions(
+            item,
+            changes[field],
+            author=request.user,
+            previous=item.title if field == "title" else item.todo.notes,
+        )
     if "assignees" in given:
         changes["assignees"] = _assignees(
             request, item, data.assignees or [], keep=True

@@ -33,7 +33,11 @@ The form is `biwak/projects/invitations.py` with `frontend/invite.js`;
   on `/people/` (staff choose the projects; also in the palette there)
   and "Invite by email" on a project's people page (that project chosen),
   the same form.
-- **A row per person:** address, name, organization (suggested from the
+- **A row per person:** address, name (required, decided 2026-11-29 by
+  the user, verification round 9: two nameless people of one
+  organization read the same "Someone at …"; also in the new project's
+  rows, `POST invitations/`, `members/invite/` and the CLI; "Enter
+  their name." in the API and the new project's rows), organization (suggested from the
   domain by `for_new_person()`, empty means the domain's; a name that
   doesn't exist asks "Create …?", created only when the round is saved,
   `organizations.md`; rows naming the same new one go into it together,
@@ -83,7 +87,8 @@ The form is `biwak/projects/invitations.py` with `frontend/invite.js`;
 - **The mail:** one per person after the commit, naming the one project
   ("Ada invited you to Website") or, with several, "Ada invited you to
   Biwak" with a line per project. People who already have an account are
-  added and get the "added to" notification, no invitation; their
+  added and get the "added to" mail (`notifications.md`, "Who gets
+  told", built 2026-11-29, verification round 9), no invitation; their
   organization doesn't change. **Their row creates no organization**
   (decided 2026-11-29 by the user, verification: a new one typed in it
   was created, empty): only rows creating a person create theirs, and
@@ -101,7 +106,10 @@ The form is `biwak/projects/invitations.py` with `frontend/invite.js`;
   name clients, admins everybody, so only staff named by staff). The
   API's `invitations/` answers `name_given` (`set`, `kept`, `refused`
   or null), `biwak invitations create --name` says "Kept …'s name."
-  (CLI 0.91.0) or the same why (CLI 0.93.0); `members/invite/` fills it in the same way.
+  (CLI 0.91.0) or the same why (CLI 0.93.0); `members/invite/` fills it
+  in the same way and answers `name_given` too, `biwak projects members
+  invite` saying the same (verification round 9). `biwak invitations
+  create` takes a `--name` per address, in the same order (CLI 0.95.0).
 - The new-project modal invites from its rows the same way, filled in
   from the address too, without a role (`organizations.md`, decided
   2026-11-22).

@@ -1,0 +1,29 @@
+{% load i18n %}
+<!DOCTYPE html>
+<html lang="{{ LANGUAGE_CODE|default:'en' }}">
+  <head>
+    <meta charset="utf-8">
+    <title>{{ projects.0.name }}</title>
+  </head>
+  <body style="font-family: system-ui, sans-serif; font-size: 15px; line-height: 1.5; color: #222">
+    {% if projects|length == 1 %}
+      <p>
+        {% blocktranslate with actor=actor.display_name|default:"Biwak" project=projects.0.name %}{{ actor }} added you to the project “{{ project }}”.{% endblocktranslate %}
+      </p>
+      <p><a href="{{ projects.0.url }}">{{ projects.0.name }}</a></p>
+    {% else %}
+      <p>
+        {% blocktranslate with actor=actor.display_name|default:"Biwak" %}{{ actor }} added you to these projects:{% endblocktranslate %}
+      </p>
+      <ul>
+        {% for project in projects %}<li><a href="{{ project.url }}">{{ project.name }}</a></li>{% endfor %}
+      </ul>
+    {% endif %}
+    <p>
+      {% translate "You're subscribed to nothing that exists already; new things tell you as you chose for the project." %}
+    </p>
+    <p style="color: #666; font-size: 13px; margin-top: 24px">
+      <a href="{{ settings_url }}">{% translate "Your notification settings" %}</a>
+    </p>
+  </body>
+</html>

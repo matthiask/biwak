@@ -77,20 +77,23 @@ def unknown(ids, people):
     }
 
 
-def others(ids, people, item=None, *, public=False):
+def others(ids, people, item=None, *, public=False, project=None):
     """``{ID: function(label) -> shown label}`` of those mentioned (``ids``)
     not in ``people``, whose labels are shown (``names.shown_label()``):
     their current name for readers who may know them (``known_to()`` in
-    the item's project; everybody's for own staff), not on public pages"""
+    the item's project, or ``project`` for a new item; everybody's for own
+    staff), not on public pages"""
     users = unknown(ids, people)
     viewer = reader()
+    if users and item is not None:
+        project = item.project
     if public or not users:
         knowing = set()
-    elif item is not None:
+    elif project is not None:
         knowing = set(
-            known_to(
-                User.objects.filter(pk__in=users), item.project, viewer
-            ).values_list("pk", flat=True)
+            known_to(User.objects.filter(pk__in=users), project, viewer).values_list(
+                "pk", flat=True
+            )
         )
     else:
         knowing = set(users) if knows_everybody(viewer) else set()
@@ -149,12 +152,14 @@ def plain(text, item=None):
     return MENTION.sub(show, text)
 
 
-def editor_names(text, item=None):
+def editor_names(text, item=None, *, project=None):
     """``{ID: name}`` for the editors (``frontend/editor/schema.js``),
     which show the labels: the reader's name for people whose stored label
     is a neutral one or an address (``names.shown_label()``, decided
     2026-11-29 by the user, verification round 8), as pages show them; the
-    stored text keeps its labels"""
+    stored text keeps its labels. ``item`` is the item whose page it is (or
+    ``project`` a new item's): without it only own staff read names
+    (verification round 9)."""
     text = str(text or "")
     if "](person:" not in text:
         return {}
@@ -170,7 +175,7 @@ def editor_names(text, item=None):
     if not stale_ids:
         return {}
     people = visible_people(item, stale_ids) if item is not None else {}
-    shown = others(stale_ids, people, item)
+    shown = others(stale_ids, people, item, project=project)
     names = {}
     for pk in stale_ids:
         if user := people.get(pk):
@@ -281,11 +286,12 @@ def candidates_for(project, visible, query, *, for_user):
     ]
 
 
-def resolve(item, text, *, author):
+def resolve(item, text, *, author, previous=""):
     """Turns ``@ada@example.org`` (an address the author sees) and an
     unambiguous ``@Ada`` into the syntax, for people who can see the item
     and whom the author may know;
-    anything else stays as it is (the API, mail replies)"""
+    anything else stays as it is (the API, mail replies). ``previous``:
+    the text before, whose mentions stay (``safe_labels()``)."""
     if "@" not in (text or ""):
         return text
     people = list(known_to(mentionable_people(item), item.project, author))
@@ -315,7 +321,7 @@ def resolve(item, text, *, author):
 
     # Not inside the syntax: split it out first; its labels made safe for
     # every reader (``safe_labels()``), e.g. the API's ``short_name``
-    parts = MENTION.split(safe_labels(text))
+    parts = MENTION.split(safe_labels(text, previous))
     result = []
     for index in range(0, len(parts), 3):
         chunk = MENTION_EMAIL.sub(email, parts[index])
@@ -325,16 +331,21 @@ def resolve(item, text, *, author):
     return "".join(result)
 
 
-def safe_labels(text):
+def safe_labels(text, previous=""):
     """The syntax's labels safe for every reader (``mention_label()``): an
     address or its local part written as the label is the neutral name
     (the API, mail replies, and forms of pages, where it's typed by hand:
-    verification round 8)"""
+    verification round 8). Mentions already in ``previous`` (the text
+    before) stay as they are: saving a text unchanged changes nothing
+    (found 2026-11-29, verification round 9)."""
     if "](person:" not in (text or ""):
         return text
+    kept = {match[0] for match in MENTION.finditer(previous or "")}
     written = unknown(mentioned_ids(text), {})
 
     def label(match):
+        if match[0] in kept:
+            return match[0]
         if user := written.get(int(match[2])):
             safe = mention_label(user, match[1])
             if safe != match[1]:

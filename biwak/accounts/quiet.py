@@ -43,6 +43,25 @@ def last_working_start(user, now):
     return None
 
 
+def next_release(user, now):
+    """When the person's mails stop waiting (``mails_held()``): ``now`` if
+    they don't wait, else the next start of their working time or the
+    first day after their return, within a year; None without one"""
+    if not mails_held(user, now):
+        return now
+    local = timezone.localtime(now)
+    for days in range(370):
+        day = local.date() + dt.timedelta(days=days)
+        starts = [dt.time(0)]
+        if user.quiet_hours and day.weekday() in (user.working_days or ()):
+            starts.append(user.working_from)
+        for start in starts:
+            at = timezone.make_aware(dt.datetime.combine(day, start))
+            if at > now and not mails_held(user, at):
+                return at
+    return None
+
+
 def mails_held(user, now=None):
     """Whether the person's notification mails and digests wait now: while
     away, and with quiet hours outside their working time"""

@@ -28,7 +28,9 @@ Du abonnierst einen Eintrag, wenn du:
 
 Eine Liste oder einen Ordner zu abonnieren sagt dir auch, was später
 darin erstellt wird. Einem Projekt beizutreten abonniert dich für
-nichts, was es schon gibt. „Nicht mehr abonnieren“ geht bei allem, ausser
+nichts, was es schon gibt; fügt dich jemand anderes einem Projekt
+hinzu, sagt es dir eine Mail (nicht bei „Keine Mails“, und nach deinen
+Ruhezeiten oder deiner Abwesenheit). „Nicht mehr abonnieren“ geht bei allem, ausser
 bei einem To-do, dem du zugewiesen bist: dort „Zuweisung an mich
 aufheben“. Was dazu noch auf die Mail gewartet hat, wird dann nicht mehr
 gemailt (ausser es erwähnt dich); die Laterne behält es. Dasselbe für
