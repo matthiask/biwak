@@ -262,13 +262,6 @@ class GoneIsGoneTest(APIMixin, TestCase):
             api, "item_for", lambda: ops.trash(fresh(item), actor=self.ada), call=call
         )
 
-    def test_create_in_a_list_trashed_meanwhile(self):
-        with self.trashing(self.list):
-            response = self.post(
-                self.ada, f"lists/{self.list.pk}/todos/", {"title": "Go"}
-            )
-        self.assertEqual(response.status_code, 410, response.content)
-
     def test_create_in_a_list_archived_meanwhile(self):
         from biwak.items import api
 

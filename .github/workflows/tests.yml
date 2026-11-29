@@ -16,9 +16,15 @@ env:
   UV_LOCKED: 1
 
 jobs:
-  # The Django tests without the browser tests: fast, they fail early
+  # The Django tests without the browser tests, in three parts on three
+  # machines (whole test classes, biwak/test_runner.py's --shard)
   tests:
+    name: Django tests (${{ matrix.shard }}/3)
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
 
     services:
       postgres:
@@ -31,6 +37,15 @@ jobs:
         options: --health-cmd pg_isready --health-interval 10s --health-timeout 5s --health-retries 5
 
     steps:
+      # A test database needn't survive a crash: no waiting for the disk
+      # (the service container can't be given a command with -c options)
+      - name: Make PostgreSQL faster
+        run: |
+          docker exec ${{ job.services.postgres.id }} psql -U postgres \
+            -c "ALTER SYSTEM SET fsync = off" \
+            -c "ALTER SYSTEM SET synchronous_commit = off" \
+            -c "ALTER SYSTEM SET full_page_writes = off" \
+            -c "SELECT pg_reload_conf()"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Set up Python 3.15
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -40,9 +55,13 @@ jobs:
         uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
       - name: Install dependencies
         run: uv sync
-      # The catalog's tests run msgfmt and makemessages (specs/languages.md)
+      # The catalog's tests run msgfmt and makemessages (specs/languages.md);
+      # the runner's package lists are usually recent enough, updating them
+      # takes the most time
       - name: Install gettext
-        run: command -v msgfmt || (sudo apt-get update && sudo apt-get install -y gettext)
+        run: |
+          command -v msgfmt || sudo apt-get install -y --no-install-recommends gettext \
+            || (sudo apt-get update && sudo apt-get install -y --no-install-recommends gettext)
       - name: Install Node and yarn (mise.toml)
         uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b # v5.2.7
       # The stylesheet test reads the built CSS
@@ -60,9 +79,9 @@ jobs:
           TESTING: "True"
         # A process per CPU, no coverage: nothing reads it (decided
         # 2026-11-21, COVERAGE=1 ./runtests.sh measures it locally)
-        run: |
-          uv run ./manage.py makemigrations --check --dry-run
-          PYTHONWARNINGS=all uv run ./manage.py test -v2 --parallel auto --exclude-tag e2e
+        run: >-
+          PYTHONWARNINGS=all uv run ./manage.py test -v2 --parallel auto
+          --exclude-tag e2e --shard ${{ matrix.shard }}/3 --durations 50
 
   # The browser tests (Playwright), next to the Django tests
   e2e:
@@ -79,6 +98,15 @@ jobs:
         options: --health-cmd pg_isready --health-interval 10s --health-timeout 5s --health-retries 5
 
     steps:
+      # A test database needn't survive a crash: no waiting for the disk
+      # (the service container can't be given a command with -c options)
+      - name: Make PostgreSQL faster
+        run: |
+          docker exec ${{ job.services.postgres.id }} psql -U postgres \
+            -c "ALTER SYSTEM SET fsync = off" \
+            -c "ALTER SYSTEM SET synchronous_commit = off" \
+            -c "ALTER SYSTEM SET full_page_writes = off" \
+            -c "SELECT pg_reload_conf()"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Set up Python 3.15
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -88,6 +116,16 @@ jobs:
         uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
       - name: Install dependencies
         run: uv sync
+      # The browser is downloaded once per version of Playwright; the system
+      # packages it needs are installed every time
+      - name: Find the version of Playwright
+        id: playwright
+        run: echo "version=$(uv run python -c 'import importlib.metadata as m; print(m.version("playwright"))')" >> "$GITHUB_OUTPUT"
+      - name: Cache the browser
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
       - name: Install the browser for the end-to-end tests
         run: uv run playwright install --with-deps chromium
       - name: Install Node and yarn (mise.toml)
@@ -106,7 +144,7 @@ jobs:
           TESTING: "True"
         # Two processes, each with its server and Chromium, on the runner's
         # four CPUs
-        run: PYTHONWARNINGS=all uv run ./manage.py test -v2 --parallel 2 --tag e2e
+        run: PYTHONWARNINGS=all uv run ./manage.py test -v2 --parallel 2 --tag e2e --durations 50
 
   checks:
     runs-on: ubuntu-latest
@@ -128,3 +166,11 @@ jobs:
           # development and tests; nothing connects to it while checking
           CACHE_URL: "hiredis://localhost:6379/0"
         run: uvx prek run --all-files --show-diff-on-failure
+      # Without a database: makemigrations only warns that it can't check
+      # the migrations already applied
+      - name: Check that no migration is missing
+        env:
+          DATABASE_URL: "postgres://localhost/unused"
+          SECRET_KEY: "unsafe"
+          CACHE_URL: "hiredis://localhost:6379/0"
+        run: uv run python -W ignore::RuntimeWarning ./manage.py makemigrations --check --dry-run

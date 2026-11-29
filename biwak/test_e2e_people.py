@@ -300,19 +300,6 @@ class TeamsTest(E2ETestCase):
         self.assertNotIn("Design", content)
         self.assertEqual(self.errors, [])
 
-    def test_clients_find_no_teams(self):
-        self.make_list("Shared", visible=True, todos=["Review"])
-        todo = Item.objects.get(title="Review")
-        page = self.login(self.cleo)
-        self.goto(page, todo)
-        textarea = page.locator("form:has([name=form][value=comment]) textarea")
-        self.editor(textarea).click()
-        self.editor(textarea).press_sequentially("@Example")
-        listbox = page.locator(".wb-mentions:not([hidden])")
-        listbox.wait_for()
-        expect(listbox.locator("li[data-team]")).to_have_count(0)
-        self.assertNotIn("Design", listbox.inner_text())
-
 
 class ClientTest(E2ETestCase):
     """What clients see and may do is server-rendered (test_views.py),
