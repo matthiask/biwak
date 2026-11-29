@@ -133,7 +133,10 @@ were written on what was imported before).
   (`activity` 0025: their times are Basecamp's, in milliseconds).
   Unchanged recordings aren't touched. `--since` skips leaves
   (to-dos, cards, messages, docs, files, answers, comments) last updated
-  before the date; containers are always read. A recording whose older
+  before the date; containers are always read, and so are the internal
+  children of a container the run makes visible, which go into its
+  twin (decided 2026-11-29 by the user, found in verification round 4:
+  they stayed in it, visible to clients; `Importer._in_made_visible()`). A recording whose older
   comments `--since` skipped isn't stored as read completely, so the next
   run reads it again (found 2026-11-28 in verification round 1: the
   comments came only with `--full`). Skipped comments which are in Biwak

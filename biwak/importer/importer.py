@@ -1866,6 +1866,17 @@ class Importer(Resolver):
             or (found.parent_id != twin.pk and found.project_id == twin.project_id)
         )
 
+    def _in_made_visible(self, rec, parent_visible, container):
+        """Whether the recording is internal inside a ``container`` this
+        run makes visible: ``--since`` doesn't skip it, it may have to go
+        into the twin (found 2026-11-29, verification round 4: it stayed,
+        visible to clients)"""
+        return (
+            bool(container)
+            and container in self._made_visible
+            and not self._inherits(rec, parent_visible, "")
+        )
+
     def _still_inside(self, item, container):
         """Whether the item is still in the container (``(type, ID)`` of a
         list, card table or top-level folder), in one of its groups or
@@ -2516,7 +2527,9 @@ class Importer(Resolver):
             self._todo(rec, item, group, parent_visible, project, "Todo")
 
     def _todo(self, rec, item, group, parent_visible, project, bc_type):
-        if self._skip(rec, bc_type):
+        if self._skip(rec, bc_type) and not self._in_made_visible(
+            rec, parent_visible, self._twin_key()
+        ):
             return
         creator = self._user(rec.get("creator"))
         twinned = not self._inherits(rec, parent_visible, "to-do")
@@ -3103,7 +3116,9 @@ class Importer(Resolver):
         self._follow("Vault", rec, item, comments=False)
 
     def _document(self, rec, project, parent, parent_visible, nested, internal):
-        if self._skip(rec, "Document"):
+        if self._skip(rec, "Document") and not self._in_made_visible(
+            rec, parent_visible, internal and ("Vault", internal.container["id"])
+        ):
             return
         parent, visible, twinned = self._place(
             rec, "doc", parent, parent_visible, nested, internal, "Document"
@@ -3169,7 +3184,9 @@ class Importer(Resolver):
         self._follow("Document", rec, item)
 
     def _upload(self, rec, project, parent, parent_visible, nested, internal):
-        if self._skip(rec, "Upload"):
+        if self._skip(rec, "Upload") and not self._in_made_visible(
+            rec, parent_visible, internal and ("Vault", internal.container["id"])
+        ):
             return
         name = rec.get("filename") or rec["title"]
         folder = (rec.get("parent") or {}).get("title")
