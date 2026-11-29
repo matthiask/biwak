@@ -261,7 +261,7 @@ across projects, told once about dates, moving telling nobody.
   to-dos too, answering the to-dos; into another project a 400 with
   who's added and dropped ("… Send “confirm”: “KEY” to move them
   anyway.", since 2026-11-29 the plan's key, refused when it changed,
-  as `items/{id}/move/`) unless `confirm`; internal to-dos into a list clients see a
+  also under the locks, with the new key, as `items/{id}/move/`) unless `confirm`; internal to-dos into a list clients see a
   400 saying what it shows ("… Send “show_to_clients”: true to move
   them anyway.") unless `show_to_clients` (both in one 400); a
   403 for clients ("Only staff move to-dos into other projects."); 400

@@ -42,8 +42,14 @@ def can_manage_links(user):
 
 @transaction.atomic
 def add_link(*, project, url, created_by, title="", visible=False):
-    """On a project. Raises ``ValidationError`` for anything but http(s) URLs."""
+    """On a project. Raises ``ValidationError`` for anything but http(s)
+    URLs, ``ArchivedProject`` in an archived project, read again under its
+    lock (decided 2026-11-29 by the user, verification round 11: like
+    everything new, ``refuse_archived()``)"""
+    from biwak.items.operations import refuse_archived
+
     lock_projects(project)
+    refuse_archived(project)
     url = url.strip()
     position = (
         Link.objects.filter(project=project).aggregate(m=Max("position"))["m"] or 0
@@ -62,7 +68,14 @@ def add_link(*, project, url, created_by, title="", visible=False):
 
 @transaction.atomic
 def update_link(link, *, url=None, title=None, visible=None):
+    """``Gone`` for a link deleted after the request read it, read again
+    under its project's lock (found 2026-11-29, verification round 11:
+    saving inserted it again), like ``update_list()``"""
+    from biwak.items.operations import Gone
+
     lock_projects(link.project_id)
+    if not Link.objects.filter(pk=link.pk).exists():
+        raise Gone
     if url is not None:
         link.url = url.strip()
     if title is not None:

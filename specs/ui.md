@@ -175,6 +175,21 @@ feedback rounds (`ui-feedback.md`).
 - **Destructive or revealing actions ask first:** trashing, and showing
   something to clients (`access.md`, "Making it obvious"); hiding is one
   click.
+- **Refusals** (decided 2026-11-29, verification round 11: an in-place
+  edit answered "busy" (503), gone (410) or not found (404) lost the form
+  and what was typed without a word, htmx 4 swaps error responses): an
+  error answer to an htmx request is never swapped in
+  (`frontend/refusals.js`). What was there stays and the refusal's text
+  (the error page's `[data-refusal]`: `refused.html`, `404.html`, …;
+  else `base.html`'s `data-refused`) shows as an `alert-danger`: at the
+  top of the form when it has a text (the edit forms of to-dos,
+  messages and files, check-in answers), else at the bottom of the
+  screen until clicked or the next request (`.wb-refusal`: reactions,
+  the bookmark button, "Stop" on public links). An open modal answered
+  503 or 410 keeps its fields and shows it at the top of the form
+  (`modal.js`; other errors still open the form's page); a checklist
+  tick answered so goes back and says it next to the box
+  (`checklist.js`).
 
 ## Links
 

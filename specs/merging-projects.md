@@ -177,7 +177,9 @@ run for the target's own Basecamp project is unchanged.
   verification round 9: `confirm: true` merged whatever the plan was
   by then, a client joining between the two requests seeing the source's
   items unannounced): the same 400 with the new plan and its key,
-  starting "Pitch or Website changed meanwhile: nothing was merged.".
+  starting "Pitch or Website changed meanwhile: nothing was merged.",
+  also when it changed under the locks (verification round 11,
+  2026-11-29: a plain 400 without the new plan and key before).
   The projects' `merged_into_id` (null, or the target's ID for readers
   who may open it).
 - `biwak projects merge PROJECT --into TARGET [--confirm KEY]` (CLI

@@ -1162,6 +1162,10 @@ def subscription(request, pk):
     elif request.POST.get("subscribe"):
         try:
             subscribe_oneself(request.user, item)
+        except ops.MovedAway:
+            # Moved to another project meanwhile: the refusal, a 410
+            # (``locks.RefusedMiddleware``; verification round 11, 2026-11-29)
+            raise
         except ops.Gone:
             # Out of their sight meanwhile (verification round 10)
             raise Http404 from None

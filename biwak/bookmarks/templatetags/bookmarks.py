@@ -3,6 +3,7 @@ from django import template
 from biwak.bookmarks import operations as ops
 from biwak.bookmarks.models import Link
 from biwak.items.models import Item
+from biwak.items.operations import takes_new
 
 
 register = template.Library()
@@ -33,5 +34,7 @@ def show_links(context, project):
         "project": project,
         "links": list(Link.objects.visible_to(request.user).filter(project=project)),
         "can_manage": ops.can_manage_links(request.user),
+        # No new links in archived projects (verification round 11)
+        "can_add": ops.can_manage_links(request.user) and takes_new(project),
         "csrf_token": context.get("csrf_token"),
     }

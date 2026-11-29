@@ -74,8 +74,13 @@ round 2: the CLI hadn't). Merging a project into another archives it, empty, mar
   allowed. The project's page, the files and folder pages, the
   check-ins page and the palette don't offer "New list", "New folder",
   "New doc", "Upload files" or "New check-in" there (`ops.takes_new()`).
-  The import is exempt. The project's links (not items) aren't
-  affected.
+  The import is exempt. **No new project links** either (decided
+  2026-11-29 by the user, verification round 11, "like everything
+  else"; they weren't affected before): `add_link()` refuses with the
+  same `ArchivedProject`, read under the project's lock (the form's
+  error, a 400 in the API, which the CLI prints); "Add a link" isn't
+  offered there (the project's page, the palette). Changing, ordering
+  and deleting the links there stays, as for items.
 - **A project archived meanwhile** takes nothing moved or copied into
   it: moving to another project, the selection's "Move…" and "Copy…"
   take the projects' locks (`ops.lock_projects()`, as archiving and

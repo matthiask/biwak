@@ -666,7 +666,10 @@ the webhook `/inbound/resend/`, `./manage.py receive_mail`.
   items too, don't count: `was_internal()`) (tokens from before the migration
   `inbound/0003_reply_token_internal` are False, behaving as they did);
   once clients see the item, a reply is `InboundStatus.SHOWN`, answered
-  like the others: "Clients see this now: reply in the app." Only
+  like the others: "Clients see this now: reply in the app.", decided
+  again under the project's lock (verification round 11, 2026-11-29: a
+  switch to clients between the first check and the lock let it
+  through; the attachments stored are deleted again). Only
   replies to comments' mails: an answer to a check-in question's mail
   (the token's `occurrence`) goes through (decided 2026-11-28 by the
   user, verification round 3). Replying to a question already answered

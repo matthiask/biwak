@@ -1023,7 +1023,7 @@ def todos_move_selected(request, data: MoveSelectedIn):
     dropped: without ``confirm`` that's a 400 saying who, with the plan's
     key to send as ``confirm``; with another key than the plan's now, the
     same 400 saying it changed meanwhile."""
-    from biwak.items.assigning import missing_message, move_notes, todos_for
+    from biwak.items.assigning import missing_message, todos_for
 
     if not data.ids:
         bad_request(_("Send at least one to-do."))
@@ -1039,21 +1039,8 @@ def todos_move_selected(request, data: MoveSelectedIn):
     if any(todo.project_id != target.project_id for todo in todos):
         if request.user.is_client:
             raise HttpError(403, _("Only staff move to-dos into other projects."))
-        note = move_notes(todos, target.project, target.is_client_visible, request.user)
-        key = ops.todos_move_key(
-            todos, target.project, visible=target.is_client_visible
-        )
-        if note and data.confirm != key:
-            if isinstance(data.confirm, str) and data.confirm:
-                note = f"{ops.PlanChanged()} {note}"
-            refused.append(
-                ask(
-                    "confirm",
-                    note,
-                    _("Send “confirm”: “%(key)s” to move them anyway.") % {"key": key},
-                    value=key,
-                )
-            )
+        key, asked = _todos_move_key(request, todos, target, data.confirm)
+        refused += asked
     if shown := showing(todos, target, data.show_to_clients):
         refused.append(shown)
     if refused:
@@ -1068,9 +1055,40 @@ def todos_move_selected(request, data: MoveSelectedIn):
                 actor=request.user,
                 key=key,
             )
+    except ops.PlanChanged:
+        # Changed after the question above, under the locks: asked again
+        # with the new key, like the first time (found 2026-11-29,
+        # verification round 11: a plain 400 without it)
+        raise Refused(
+            *_todos_move_key(request, todos, target, data.confirm, changed=True)[1]
+        ) from None
     except ValueError as exc:
         raise refusal(exc) from exc
     return _todos_out(request, todos)
+
+
+def _todos_move_key(request, todos, target, confirm, *, changed=False):
+    """The key of the plan moving ``todos`` into ``target``, another
+    project's list (``ops.todos_move_key()``), and the ask to send it as
+    ``confirm`` (a list of none or one) when it adds or drops somebody
+    and ``confirm`` isn't it, saying the plan changed when another key
+    was sent (or ``changed``)"""
+    from biwak.items.assigning import move_notes
+
+    note = move_notes(todos, target.project, target.is_client_visible, request.user)
+    key = ops.todos_move_key(todos, target.project, visible=target.is_client_visible)
+    if not changed and (not note or confirm == key):
+        return key, []
+    if changed or (isinstance(confirm, str) and confirm):
+        note = f"{ops.PlanChanged()} {note}".strip()
+    return key, [
+        ask(
+            "confirm",
+            note,
+            _("Send “confirm”: “%(key)s” to move them anyway.") % {"key": key},
+            value=key,
+        )
+    ]
 
 
 class CompletionOut(Schema):

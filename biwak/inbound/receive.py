@@ -163,12 +163,7 @@ def _handle(message, mail, now):
         status = InboundStatus.EXPIRED
     elif not can_reply(user, token):
         status = InboundStatus.NO_ACCESS
-    elif (
-        token.internal and token.item.is_client_visible and token.occurrence_id is None
-    ):
-        # The mail quoted what was internal then (decided 2026-11-28); an
-        # answer to a check-in question's mail goes through (decided
-        # 2026-11-28 by the user, verification round 3)
+    elif _shown_since(token, token.item):
         status = InboundStatus.SHOWN
     else:
         status = _post(message, mail, token)
@@ -176,6 +171,19 @@ def _handle(message, mail, now):
             return status
     _reject(token, mail, status, authenticated=authenticated, now=now)
     return status
+
+
+def _shown_since(token, item):
+    """The mail quoted what was internal then and clients see it now
+    (decided 2026-11-28); an answer to a check-in question's mail goes
+    through (decided 2026-11-28 by the user, verification round 3).
+    Decided again under the lock (``ShownSince``)."""
+    return token.internal and item.is_client_visible and token.occurrence_id is None
+
+
+class ShownSince(Exception):
+    """Shown to clients after the first check, before the lock (found
+    2026-11-29, verification round 11: the reply was posted)"""
 
 
 def _post(message, mail, token):
@@ -214,6 +222,8 @@ def _post(message, mail, token):
         # after verification round 6), or access to it lost (verification
         # round 7): as if it had been before
         return InboundStatus.NO_ACCESS
+    except ShownSince:
+        return InboundStatus.SHOWN
     except RestoringShows:
         # The answer trashed after the check above (verification round 8,
         # 2026-11-29): refused as the check refuses
@@ -253,6 +263,8 @@ def _post_stored(message, token, text, uploaded, skipped):
     if not lock_projects_of(token.item_id):
         raise Gone
     item = Item.objects.select_related("project").get(pk=token.item_id)
+    if _shown_since(token, item):
+        raise ShownSince
     for upload in uploaded:
         upload.project = item.project
         upload.save()

@@ -228,7 +228,8 @@ have Markdown texts where a link is clickable in context, so a link block
 there only duplicated it.
 
 - **Adding** from the project page's section and from the palette on
-  project pages ("Add a link", a modal; confirmed 2026-11-21).
+  project pages ("Add a link", a modal; confirmed 2026-11-21); not in
+  archived projects (decided 2026-11-29, `archiving.md`).
 - `Link(project, url, title, kind, position, visible_to_clients,
   created_by, created_at)`. Only `http` and `https`; the title defaults
   to the host.
@@ -251,6 +252,8 @@ there only duplicated it.
 - Links and bookmarks record no events and don't appear in the feed.
 - API: `GET`/`POST projects/{id}/links/` (in order), `PATCH`/`DELETE
   links/{id}/`, `PUT projects/{id}/links/order/` (all IDs);
-  `visible_to_clients` is the link's own switch. CLI: `biwak links
+  `visible_to_clients` is the link's own switch. Editing a link deleted
+  after the request read it is refused (`Gone`, a 410; verification
+  round 11, 2026-11-29: it was inserted again). CLI: `biwak links
   --project PROJECT`, `biwak links create PROJECT URL [--title]
   [--clients]`, `biwak links delete LINK`.

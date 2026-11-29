@@ -4,6 +4,6 @@
 
 {% block content %}
   <h1>{% translate "Not allowed" %}</h1>
-  <p>{% translate "You can’t do this here." %}</p>
+  <p data-refusal>{% translate "You can’t do this here." %}</p>
   <p><a href="{% url 'dashboard' %}">{% translate "Back to Home" %}</a></p>
 {% endblock content %}

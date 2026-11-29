@@ -3,8 +3,10 @@
 // the page showed. The server changes the text through the item's
 // operation. A refusal (409) says why in a small status next to the box:
 // somebody has the edit form open, or the text changed meanwhile, and then
-// the text is loaded again.
+// the text is loaded again. Other error answers (503 "busy, try again", 410)
+// say theirs there too, the box as it was.
 import { send } from "./http.js"
+import { refusalText } from "./refusals.js"
 
 function show(box, message) {
   const item = box.closest("li") || box.parentElement
@@ -60,7 +62,14 @@ document.addEventListener("change", async (event) => {
       }
       return await reload(wrapper, Number(box.dataset.index), message)
     }
-    if (!response.ok) throw new Error(response.status)
+    if (!response.ok) {
+      // "Busy, try again" (503), gone meanwhile (410) and the like: the
+      // box as it was, saying why (verification round 11, 2026-11-29: it
+      // flipped back without a word)
+      box.checked = !box.checked
+      box.disabled = false
+      return show(box, refusalText(await response.text()))
+    }
     wrapper.dataset.version = (await response.json()).version
     for (const old of document.querySelectorAll(".wb-tick-note")) old.remove()
   } catch {

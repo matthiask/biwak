@@ -4,6 +4,6 @@
 
 {% block content %}
   <h1>{% translate "Not done" %}</h1>
-  <p>{{ message }}</p>
+  <p data-refusal>{{ message }}</p>
   <p><a href="{% url 'dashboard' %}">{% translate "Back to Home" %}</a></p>
 {% endblock content %}

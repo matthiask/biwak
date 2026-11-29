@@ -207,7 +207,7 @@ def in_project(user, project, folder=None):
         actions.append(
             link(_("New check-in"), reverse("question_new", args=[project.pk]))
         )
-    if can_manage_links(user):
+    if new and can_manage_links(user):
         actions.append(
             modal(_("Add a link"), reverse("project_link_new", args=[project.pk]))
         )

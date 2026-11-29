@@ -1,5 +1,6 @@
 """Folders, docs and files (specs/files.md, stage 2)"""
 
+import contextlib
 import uuid
 
 from django import forms
@@ -611,18 +612,38 @@ def keep_extension(title, name):
     return title
 
 
+@attachments.cleans_up_files
 def _uploads(request, project, folder, form, files, *, batch):
     """Creates the files (one ``batch``), each with the operation of the
-    single upload; returns the items and the errors ``[(name, error)]``"""
+    single upload; returns the items and the errors ``[(name, error)]``.
+    All are stored before the first takes the project's lock, which the
+    request holds until its end (found 2026-11-29, verification round 11:
+    the second and later were stored holding it); a refused one's file is
+    deleted again, all of them when the request fails."""
     data = form.cleaned_data
-    created, errors = [], []
+    stored = []
     for file, title in files:
+        try:
+            version = ops.stored_version(
+                file,
+                project=folder.project_id if folder else project,
+                uploaded_by=request.user,
+            )
+        except attachments.UploadError as exc:
+            stored.append((file.name, title, exc))
+        else:
+            stored.append((file.name, title, version))
+    created, errors = [], []
+    for name, title, version in stored:
+        if isinstance(version, Exception):
+            errors.append((name, version))
+            continue
         try:
             created.append(
                 ops.create_upload(
                     project=project,
-                    file=file,
-                    title=keep_extension(title, attachments.clean_name(file.name)),
+                    file=version,
+                    title=keep_extension(title, version.name),
                     creator=request.user,
                     parent=folder,
                     visible=data.get("visible", False),
@@ -632,9 +653,11 @@ def _uploads(request, project, folder, form, files, *, batch):
                 )
             )
         except ValueError as exc:
-            # UploadError, Gone (the folder trashed meanwhile,
-            # ``ops.locked_folder()``), ArchivedProject
-            errors.append((file.name, exc))
+            # Gone (the folder trashed meanwhile, ``ops.locked_folder()``),
+            # ArchivedProject
+            with contextlib.suppress(OSError):
+                version.file.delete(save=False)
+            errors.append((name, exc))
     return created, errors
 
 

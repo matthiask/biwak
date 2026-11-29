@@ -9,6 +9,7 @@
 // page. Escape closes a form nobody changed, a changed one needs it twice.
 // The focus goes back to the link (or its menu's button) when it closes.
 import htmx from "htmx.org"
+import { refusalText, showRefusal } from "./refusals.js"
 
 const HEADERS = { "HX-Modal": "true" }
 
@@ -120,11 +121,27 @@ document.addEventListener("htmx:after:swap", (event) => {
   }
 })
 
-// Errors (no permission, a server error) show the form's page
+// Refusals of an open form ("busy, try again", 503; gone or moved
+// meanwhile, 410; verification round 11, 2026-11-29: the form's page
+// opened, empty and without a word) keep the dialog with what was typed and
+// say why at the top of the form. Other errors (no permission, a server
+// error) show the form's page.
+const REFUSED = [410, 503]
+
 document.addEventListener("htmx:after:request", (event) => {
-  if (!isModal(event) || event.detail.ctx.response.status < 400) return
+  const ctx = event.detail.ctx
+  if (!isModal(event) || ctx.response.status < 400) return
   event.preventDefault()
-  window.location.href = event.detail.ctx.request.action
+  if (dialog.open && REFUSED.includes(ctx.response.status)) {
+    const form = ctx.sourceElement?.closest?.("form")
+    showRefusal(
+      form && dialog.contains(form) ? form : dialog.querySelector("form"),
+      refusalText(ctx.text),
+      { inline: true },
+    )
+    return
+  }
+  window.location.href = ctx.request.action
 })
 document.addEventListener("htmx:error", (event) => {
   if (!isModal(event)) return

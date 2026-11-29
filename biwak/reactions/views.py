@@ -8,7 +8,7 @@ from django.views.decorators.http import require_POST
 from biwak.activity.models import Action, Event
 from biwak.forms import next_url
 from biwak.items.models import Item, Kind
-from biwak.items.operations import Gone
+from biwak.items.operations import Gone, MovedAway
 from biwak.items.views import comment_for, item_for
 from biwak.reactions import operations as ops
 from biwak.reactions.emoji import MAX_LENGTH, QUICK
@@ -90,6 +90,10 @@ def _toggle(request, item, comment=None, event=None):
         )
     except ValidationError as exc:
         error = " ".join(exc.messages)
+    except MovedAway:
+        # Moved to another project meanwhile: the refusal, a 410
+        # (``locks.RefusedMiddleware``; verification round 11, 2026-11-29)
+        raise
     except Gone as exc:
         # Out of sight meanwhile (``ops.add_reaction()``), as when it was
         # before (``item_for()``)
