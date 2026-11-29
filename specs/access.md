@@ -347,6 +347,20 @@ on the hot path.
   hidden from them; and a doc, file or folder moved (into a folder or
   to the top) or switched after it moved meanwhile with what it's in to
   such a project (decided 2026-11-29, verification round 8).
+  A client's edit, completion, reopening or drag of a to-do (also
+  within its list) is refused when they don't see it under its list's
+  lock (`_locked_todo()`, `move_todos()`: `refuse_unseen()`, `ops.Gone`;
+  found 2026-11-29, verification round 9: a list hidden at the same
+  moment, the change went through on the old instance). A comment locks
+  its item's root and reads the item again: trashed meanwhile, or out
+  of the author's sight, it's refused (`ops.Gone`, nobody subscribed;
+  pages keep the text, mail replies are answered "no access", the API
+  410), and the API answers from the item read again (it said "visible
+  to clients" for a to-do hidden meanwhile). A move to another project
+  refuses something trashed meanwhile (`ops.Gone`; the merge moves
+  what's in the trash on purpose, `trashed=True`); trashing or
+  restoring an item deleted for good meanwhile is `ops.Gone` too (an
+  `IndexError` before).
   **One lock order: items first, project rows last** (decided
   2026-11-29, verification round 8, replacing round 7's projects
   first; `ops.lock_projects()`). Items as their orders say: the `Doc`

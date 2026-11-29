@@ -982,7 +982,9 @@ def merge_project(source, *, into, actor, key=None):
     ):
         add_member(target, user, actor=actor, inactive=True)
     for item in _merged_roots(source, roots):
-        item_ops.move_to_project(item, project=target, actor=actor, trace=False)
+        item_ops.move_to_project(
+            item, project=target, actor=actor, trace=False, trashed=True
+        )
     source.merged_into = target
     source.save(update_fields=["merged_into"])
     archive_project(source, actor=actor)

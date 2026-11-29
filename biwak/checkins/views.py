@@ -3,6 +3,7 @@
 import datetime as dt
 
 from django import forms
+from django.contrib import messages
 from django.core.exceptions import PermissionDenied
 from django.db.models import Q
 from django.db.models.functions import Lower
@@ -568,7 +569,12 @@ def answer_comment(request, pk):
     answer_item = item_for(request, pk, Kind.ANSWER)
     form = CommentForm(request.POST)
     if form.is_valid():
-        item_ops.add_comment(
-            answer_item, author=request.user, content=form.cleaned_data["content"]
-        )
+        try:
+            item_ops.add_comment(
+                answer_item, author=request.user, content=form.cleaned_data["content"]
+            )
+        except item_ops.Gone as exc:
+            # Trashed or out of sight meanwhile (verification round 9,
+            # 2026-11-29)
+            messages.error(request, str(exc))
     return redirect(answer_item)

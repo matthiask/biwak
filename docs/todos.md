@@ -191,7 +191,9 @@ repeats now, and the page says so.
 Below the notes are the comments, with reactions (a quick emoji or a
 short text) and attachments ([Messages, docs and files](files.md)).
 Type `@` to mention a person; they are told and subscribed
-([Notifications](notifications.md)).
+([Notifications](notifications.md)). If the to-do was trashed or you
+can't see it anymore by the time you send a comment (or a change),
+nothing is saved and the form keeps your text.
 
 Between the comments, quiet lines say what happened to the to-do, oldest
 first, with who did it and when (hover for the exact time): completed
