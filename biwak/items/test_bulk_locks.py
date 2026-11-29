@@ -271,6 +271,9 @@ class CopyListTest(TestCase):
             self.copy()
 
     def test_moved_meanwhile_to_a_project_the_copier_sees(self):
+        """Refused too (decided 2026-11-29 by the user, verification round
+        10: copied from where it is before)"""
         seen = project("Seen", members=[self.ada, self.bob])
         ops.move_to_project(fresh(self.list), project=seen, actor=self.bob)
-        self.assertEqual(self.copy().project_id, self.target.pk)
+        with self.assertRaises(ops.MovedAway):
+            self.copy()

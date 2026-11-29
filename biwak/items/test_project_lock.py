@@ -43,9 +43,9 @@ class Base(TransactionTestCase):
 
 class MovedMeanwhileTest(Base):
     def test_completing_while_its_list_moves_to_a_lower_project(self):
-        """Read in the old project, its lock waited for the move; then the
-        new one's lock, out of order (the one exception), and completed
-        there, its next one created there too"""
+        """Read in the old project, its lock waited for the move: refused,
+        instead of the new one's lock out of order (decided 2026-11-29 by
+        the user, verification round 10)"""
         ops.update_todo(
             fresh(self.water),
             actor=self.ada,
@@ -60,8 +60,9 @@ class MovedMeanwhileTest(Base):
             lambda: ops.complete(stale, actor=self.ada),
             pause=RECORDING,
         )
-        self.assertNoErrors(race)
-        self.assertTrue(fresh(self.water).todo.is_completed)
+        self.assertEqual(set(race.errors), {"second"})
+        self.assertIsInstance(race.errors["second"], ops.MovedAway)
+        self.assertFalse(fresh(self.water).todo.is_completed)
         self.assertEqual(
             set(
                 Item.objects.filter(parent=self.chores).values_list(
@@ -88,9 +89,10 @@ class MovedMeanwhileTest(Base):
         self.assertEqual(fresh(other).project_id, self.high.pk)
 
 
-class GlobalLockTest(Base):
-    """People's access changes take the global lock: they wait for the
-    projects' operations, and those wait for them"""
+class AccessChangeTest(Base):
+    """People's access changes lock the projects they see
+    (``locks.lock_access()``): they wait for the projects' operations, and
+    those wait for them"""
 
     def setUp(self):
         super().setUp()

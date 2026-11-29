@@ -516,13 +516,19 @@ def tick_doc(item, *, actor, index, version, checked=None):
 
 
 @transaction.atomic
-def save_live(pk):
+def save_live(pk, *, wait=True):
     """Saves what was typed live (``collab.consumers``, after a pause and
     when the editor leaves, the doc's pages, ``save_pending()``). The audit
     log names who typed it, not who caused the save (decided 2026-11-28),
     and the name set before comes back afterwards. Its project's lock
-    first, as every change (``lock_projects_of()``)."""
-    lock_projects_of(pk)
+    first, as every change (``lock_projects_of()``); without ``wait`` only
+    if nobody holds it, else it returns None and saves nothing (the
+    editors, which try again at the next pause: decided 2026-11-29 by the
+    user, verification round 10)."""
+    if wait:
+        lock_projects_of(pk)
+    elif locks.try_lock_projects_of(pk) is None:
+        return None
     doc = (
         Doc.objects
         .select_for_update(of=("self",))
@@ -554,15 +560,16 @@ def save_typing(*, item=None, project=None, user=None, people=None):
     2026-11-29 in verification round 6: it was saved as the import's
     change, at Basecamp's time, its mentions never told)."""
     # The locks of what changes: the item's project, the project, or for
-    # people's access changes every project (``locks.lock_everything()``:
-    # what follows takes them out of projects and off their open to-dos
-    # there), before reading what's pending
+    # people's access changes the projects they see and typed in
+    # (``locks.lock_access()``, held already by the operation: what follows
+    # takes them out of projects and off their open to-dos there), before
+    # reading what's pending
     if item is not None:
         lock_projects_of(item)
     elif project is not None:
         locks.lock_projects(project)
     else:
-        locks.lock_everything()
+        locks.lock_access([user] if user is not None else people)
     docs = live.pending()
     if item is not None:
         docs = docs.filter(item__in=Item.objects.descendants(item, include_self=True))

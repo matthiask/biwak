@@ -36,6 +36,10 @@ DEBUG_TOOLBAR = DEBUG and not TESTING
 # A project lock after a row lock or a write, or out of order, is an error
 # (biwak/projects/locks.py)
 CHECK_LOCK_ORDER = env("CHECK_LOCK_ORDER", default=TESTING)
+# How long a web request waits for a project's lock (or a row's) before
+# it's answered "busy, try again" (seconds; decided 2026-11-29 by the
+# user, verification round 10)
+LOCK_TIMEOUT = 10
 
 INSTALLED_APPS = [
     a
@@ -190,6 +194,9 @@ MIDDLEWARE = [
         "biwak.accounts.two_factor.setup_middleware",
         "biwak.accounts.middleware.user_middleware",
         "biwak.accounts.passkeys.passkey_offer_middleware",
+        # Waiting for a project's lock at most LOCK_TIMEOUT, "busy" else
+        # (specs/access.md, "One lock per project")
+        "biwak.projects.locks.RefusedMiddleware",
     ]
     if m
 ]

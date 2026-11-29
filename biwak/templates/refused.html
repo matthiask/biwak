@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% block title %}{% translate "Not done" %} – Biwak{% endblock %}
+
+{% block content %}
+  <h1>{% translate "Not done" %}</h1>
+  <p>{{ message }}</p>
+  <p><a href="{% url 'dashboard' %}">{% translate "Back to Home" %}</a></p>
+{% endblock content %}

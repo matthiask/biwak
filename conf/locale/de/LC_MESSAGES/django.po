@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Biwak\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-29 18:43+0100\n"
+"POT-Creation-Date: 2026-11-29 19:39+0100\n"
 "PO-Revision-Date: 2026-11-22 14:00+0100\n"
 "Last-Translator: Biwak\n"
 "Language-Team: German\n"
@@ -4048,6 +4048,10 @@ msgid "A to-do was moved or changed meanwhile: nothing was moved."
 msgstr "Ein To-do wurde inzwischen verschoben oder geändert: Es wurde nichts verschoben."
 
 #: biwak/items/operations.py
+msgid "It was moved to another project meanwhile: nothing was changed."
+msgstr "Es wurde inzwischen in ein anderes Projekt verschoben: Nichts wurde geändert."
+
+#: biwak/items/operations.py
 msgid "It was shown to clients or hidden from them meanwhile: nothing was restored."
 msgstr "Es wurde inzwischen für Kund:innen sichtbar gemacht oder vor ihnen verborgen: Es wurde nichts wiederhergestellt."
 
@@ -5567,6 +5571,10 @@ msgstr "Einladung zurückziehen?"
 msgid "Withdraw"
 msgstr "Zurückziehen"
 
+#: biwak/projects/locks.py
+msgid "Somebody else is changing this right now. Please try again in a moment."
+msgstr "Gerade ändert jemand anderes daran. Bitte versuche es gleich noch einmal."
+
 #: biwak/projects/merging.py biwak/projects/template_views.py
 #, python-format
 msgid "%(count)d file"
@@ -6516,6 +6524,7 @@ msgid "You can’t do this here."
 msgstr "Das kannst du hier nicht tun."
 
 #: biwak/templates/403.html biwak/templates/404.html biwak/templates/500.html
+#: biwak/templates/refused.html
 msgid "Back to Home"
 msgstr "Zurück zum Start"
 
@@ -9299,6 +9308,10 @@ msgstr "Reaktion entfernen"
 #, python-format
 msgid "Remove your %(content)s?"
 msgstr "Deine Reaktion %(content)s entfernen?"
+
+#: biwak/templates/refused.html
+msgid "Not done"
+msgstr "Nicht ausgeführt"
 
 #: biwak/templates/search/search.html
 msgid "Clear filters"

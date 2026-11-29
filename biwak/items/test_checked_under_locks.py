@@ -84,9 +84,12 @@ class SwitchTest(APIMixin, TestCase):
         todo = ops.create_todo(todolist=shared, title="Tent", creator=self.ada)
         stale = fresh(shared)
         ops.move_to_project(fresh(shared), project=other, actor=self.ada)
-        ops.set_visibility(stale, visible=False, actor=self.ada)
+        # Refused: decided on the old project (decided 2026-11-29 by the
+        # user, verification round 10; it was switched there before)
+        with self.assertRaises(ops.MovedAway):
+            ops.set_visibility(stale, visible=False, actor=self.ada)
         self.assertEqual(visibility.check(), [])
-        self.assertFalse(Item.objects.visible_to(dora).filter(pk=todo.pk))
+        self.assertTrue(Item.objects.visible_to(dora).filter(pk=todo.pk))
 
     def test_through_the_api(self):
         with meanwhile(ops, "_lock_docs", self.move_doc):

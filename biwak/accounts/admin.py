@@ -122,7 +122,7 @@ class UserAdmin(admin.ReadWriteModelAdmin):
         (sessions, API tokens and calendar links end, also after the
         commit), ticking it activates (``left_at`` goes); taking
         ``is_admin`` away locks the active admins first, so the last one
-        stays (``activation.lock_with_admins()``). Another organization or
+        stays (``locks.lock_access(admins=True)``). Another organization or
         becoming a client drops subscriptions in projects they can't open
         anymore and unassigns them from the open to-dos there, like moving
         them on the pages (``organizations.operations.access_changed()``); becoming a client
@@ -144,10 +144,10 @@ class UserAdmin(admin.ReadWriteModelAdmin):
         if not change:
             super().save_model(request, obj, form, change)
             return
-        # Their access may change in every project
-        # (``locks.lock_everything()``), before their rows
-        locks.lock_everything()
-        before = activation.lock_with_admins([obj.pk])[0]
+        # Their access may change in every project they see (all-access
+        # ones too as own staff now or after): those projects' locks, then
+        # their row and the active admins' (``locks.lock_access()``)
+        before = locks.lock_access([obj.pk], staff=obj.sees_all_access, admins=True)[0]
         # What they typed while they could (specs/collaboration.md)
         save_typing(people=[obj.pk])
         seen = sight([obj.pk])

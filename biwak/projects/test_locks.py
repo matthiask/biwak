@@ -2,6 +2,7 @@
 transaction-scoped advisory locks, and the order check of the tests"""
 
 import threading
+from unittest import mock
 
 from django.db import close_old_connections, connection, transaction
 from django.test import TestCase, TransactionTestCase, override_settings
@@ -43,7 +44,7 @@ class TransactionScopedTest(TransactionTestCase):
             locks.lock_projects(41)
             self.assertFalse(free_elsewhere(41))
             self.assertTrue(free_elsewhere(42))
-            self.assertEqual(locks.held(), {locks.GLOBAL, 41})
+            self.assertEqual(locks.held(), {41})
         self.assertTrue(free_elsewhere(41))
         with transaction.atomic():
             self.assertEqual(locks.held(), set())
@@ -63,7 +64,7 @@ class TransactionScopedTest(TransactionTestCase):
                 1 / 0  # noqa: B018
             self.assertTrue(free_elsewhere(41))
             self.assertFalse(free_elsewhere(40))
-            self.assertEqual(locks.held(), {locks.GLOBAL, 40})
+            self.assertEqual(locks.held(), {40})
             locks.lock_projects(41)
             self.assertFalse(free_elsewhere(41))
 
@@ -90,17 +91,6 @@ class TransactionScopedTest(TransactionTestCase):
             order.append("first")
         thread.join(10)
         self.assertEqual(order, ["first", "second"])
-
-    def test_the_global_lock_waits_for_project_locks(self):
-        """Taken exclusively by access changes, shared by every project
-        lock"""
-        with transaction.atomic():
-            locks.lock_projects(41)
-            self.assertFalse(free_elsewhere(locks.GLOBAL))
-        with transaction.atomic():
-            locks.lock_everything()
-            self.assertFalse(free_elsewhere(locks.GLOBAL))
-        self.assertTrue(free_elsewhere(locks.GLOBAL))
 
     def test_trying_doesnt_wait(self):
         """Jobs skip what another transaction holds"""
@@ -146,12 +136,6 @@ class TakenOnceTest(TestCase):
             with self.assertNumQueries(0):
                 locks.lock_projects(2)
                 locks.lock_projects(1, 3)
-
-    def test_under_the_global_lock_no_project_lock(self):
-        with transaction.atomic():
-            locks.lock_everything()
-            with self.assertNumQueries(0):
-                locks.lock_projects(7)
 
 
 @override_settings(CHECK_LOCK_ORDER=True)
@@ -207,14 +191,6 @@ class OrderCheckTest(TestCase):
                 actor=self.ada, action="edited", project=self.first, item=todolist
             )
 
-    def test_the_global_lock_after_a_project_lock(self):
-        with (
-            self.assertRaisesRegex(locks.LockOrderError, "before any project"),
-            transaction.atomic(),
-        ):
-            locks.lock_projects(self.first)
-            locks.lock_everything()
-
     def test_each_operation_on_its_own(self):
         """In a test the operations are savepoints of one transaction: the
         check looks at each one"""
@@ -224,17 +200,49 @@ class OrderCheckTest(TestCase):
             locks.lock_projects(self.first)
 
     def test_moved_meanwhile(self):
-        """The project an item moved to while the operation waited for its
-        old one's lock: taken after it (``lock_projects_of()``)"""
+        """An item the request read in another project than it's in under
+        the lock is refused, instead of a second project locked out of
+        order (decided 2026-11-29 by the user, verification round 10)"""
         todolist = ops.create_list(
             project=self.second, title="Chores", creator=self.ada
         )
         stale = Item.objects.get(pk=todolist.pk)
         Item.objects.filter(pk=todolist.pk).update(project=self.first)
-        with transaction.atomic():
-            found = locks.lock_projects_of(stale)
-            self.assertEqual(found, {todolist.pk: self.first.pk})
-            self.assertTrue({self.first.pk, self.second.pk} <= locks.held())
+        with self.assertRaises(ops.MovedAway), transaction.atomic():
+            locks.lock_projects_of(stale)
+
+    def test_an_id_moved_meanwhile_to_a_higher_project(self):
+        """By id: the project read, locked and read again; the new one
+        locked too, in order"""
+        todolist = ops.create_list(project=self.first, title="Chores", creator=self.ada)
+        real = locks._read_projects
+        calls = []
+
+        def moving(pks):
+            if not calls:
+                calls.append(1)
+                found = real(pks)
+                # Another request moves it before the lock
+                with locks.meanwhile():
+                    Item.objects.filter(pk=todolist.pk).update(project=self.second)
+                return found
+            return real(pks)
+
+        with mock.patch.object(locks, "_read_projects", moving), transaction.atomic():
+            found = locks.lock_projects_of(todolist.pk)
+            self.assertEqual(found, {todolist.pk: self.second.pk})
+            self.assertEqual(locks.taken(), {self.first.pk, self.second.pk})
+
+    def test_an_id_after_a_higher_lock_is_checked(self):
+        """Ids are checked like any other lock (round 10: an id's project
+        locked after a higher one wasn't)"""
+        todolist = ops.create_list(project=self.first, title="Chores", creator=self.ada)
+        with (
+            self.assertRaisesRegex(locks.LockOrderError, "in id order"),
+            transaction.atomic(),
+        ):
+            locks.lock_projects(self.second)
+            locks.lock_projects_of(todolist.pk)
 
     def test_a_new_project(self):
         """Its lock after writing it: nobody knows it yet"""

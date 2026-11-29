@@ -8,9 +8,7 @@ they need one global order, and every new operation was a new chance to
 get it wrong (every verification round found another deadlock). So every
 operation that writes in a project takes its project's lock first,
 before any row lock or write; operations spanning projects take all
-their projects' locks at the start, in id order; access changes of people
-(which touch every project they're in) take the global lock, exclusively,
-which every project lock takes shared first.
+their projects' locks at the start, in id order.
 
 The locks are PostgreSQL's transaction-level advisory locks
 (``pg_advisory_xact_lock(NAMESPACE, project_id)``): held until the
@@ -18,10 +16,44 @@ commit or rollback (a rollback to a savepoint releases what was taken
 after it), released by PostgreSQL itself, and they work behind PgBouncer
 in transaction mode (nothing session-scoped).
 
+Why it can't deadlock: a transaction waits for a project's lock only
+while it holds lower ones (id order), and for row locks only after all
+the project locks it takes. Taking a lock without waiting
+(``try_lock_projects()``) never closes a cycle, in any order.
+
+No global lock (decided 2026-11-29 by the user, verification round 10:
+one queued behind a long-held project lock stopped every project).
+People's access changes (another organization, merging organizations,
+marking the own one, (de)activating, the admin's saves, withdrawing an
+invitation) lock the projects it changes, ``lock_access()``: their
+memberships' projects, the docs they typed in, and every all-access
+project when own staff are involved. The set is read before the locks,
+so it may grow until they're held; the scheme:
+
+1. Lock the set, in id order (waiting).
+2. Lock the people's rows (``FOR UPDATE``): adding a member locks its
+   person's row too (``add_member()``, after its project's lock), so
+   from now on none can come or be pending unseen.
+3. Read the set again. Covered: done. Grown: roll back to the savepoint
+   taken before 1. (releasing the project locks and the rows) and start
+   again with both sets. Taking the missing ones on top, even only higher
+   ones, would wait for a project lock while holding the people's rows,
+   which a membership being added in that project waits for: a cycle.
+
+Each retry happens only when a membership or an all-access project
+appeared in between, and the set only grows; it ends.
+
 Which locks the transaction holds is kept with its ``on_commit`` hooks
 (a mark per call, never run): Django drops them on the commit, the
 rollback and the rollback to a savepoint, exactly when PostgreSQL
 releases the locks. A lock held already takes no query.
+
+Web requests wait at most ``settings.LOCK_TIMEOUT`` seconds for a lock
+(``waiting_at_most()``, set by ``busy_middleware()``: ``lock_timeout``
+set for the transaction only, in the same statement, so behind
+PgBouncer too); then they answer "busy, try again" (``Busy``, a 503).
+Jobs and the import wait as long as it takes, or skip with
+``try_lock_projects()``; websockets never wait.
 
 Under ``settings.CHECK_LOCK_ORDER`` (tests) taking a project's lock after
 a row lock or a write in the same transaction, or a project's lock after
@@ -30,19 +62,19 @@ came back. In a ``TestCase`` "the same transaction" is the outermost
 atomic block outside the test case's own, as it would be in production.
 """
 
+import contextvars
 import re
 import traceback
 from contextlib import contextmanager
 
 from django.conf import settings
-from django.db import connection, connections
+from django.db import OperationalError, connection, connections, transaction
 from django.db.backends.signals import connection_created
+from django.utils.translation import gettext
 
 
 # "bwkp": the two-int form's first key, for "project"
 NAMESPACE = int.from_bytes(b"bwkp")
-# The second key of the global lock: no project has the id 0
-GLOBAL = 0
 
 
 class LockOrderError(AssertionError):
@@ -51,15 +83,56 @@ class LockOrderError(AssertionError):
     happen. Checked in tests only (``settings.CHECK_LOCK_ORDER``)."""
 
 
+class Busy(Exception):
+    """Another change holds what this one needs, longer than a request
+    waits (``settings.LOCK_TIMEOUT``), or a live editor's doc is being
+    changed: try again (a 503 on pages and in the API)"""
+
+    def __init__(self, message=None):
+        super().__init__(
+            message
+            or gettext(
+                "Somebody else is changing this right now. Please try again in a"
+                " moment."
+            )
+        )
+
+
+def is_busy(exc):
+    """Whether ``exc`` is a lock waited for too long (``lock_timeout``,
+    PostgreSQL's ``lock_not_available``) or ``Busy``"""
+    if isinstance(exc, Busy):
+        return True
+    return (
+        isinstance(exc, OperationalError)
+        and getattr(exc.__cause__, "sqlstate", None) == "55P03"
+    )
+
+
+# How long the current request waits for a lock (seconds), None for as long
+# as it takes (jobs, the import)
+_waiting = contextvars.ContextVar("biwak_lock_timeout", default=None)
+
+
+@contextmanager
+def waiting_at_most(seconds):
+    """Locks taken inside wait at most ``seconds`` (``lock_timeout``, for
+    the rest of the transaction, row locks too)"""
+    token = _waiting.set(seconds)
+    try:
+        yield
+    finally:
+        _waiting.reset(token)
+
+
 class _Mark:
     """An ``on_commit`` hook doing nothing: kept while the transaction
     (or the savepoint it was added in) is, like the locks. The project
-    ids of locks taken (``everything``: the global lock exclusively), or
-    the first row lock or write (``sql``, for the order check)."""
+    ids of locks taken, or the first row lock or write (``sql``, for the
+    order check)."""
 
-    def __init__(self, pks=(), *, everything=False, sql=None):
+    def __init__(self, pks=(), *, sql=None):
         self.pks = frozenset(pks)
-        self.everything = everything
         self.sql = sql
 
     def __call__(self):
@@ -91,8 +164,7 @@ def _marks(scope):
 
 
 def held():
-    """The project ids whose locks the transaction holds (``GLOBAL`` for
-    the global lock, shared or not)"""
+    """The project ids whose locks the transaction holds"""
     return {pk for mark in _marks(WHOLE) for pk in mark.pks}
 
 
@@ -103,9 +175,9 @@ def taken():
     return {pk for mark in _marks(_scope() or WHOLE) for pk in mark.pks}
 
 
-def _check(wanted, *, moved):
+def _check(wanted, *, ordered=True):
     """``LockOrderError`` for ``wanted`` after a row lock or a write, or
-    (unless ``moved``) after a higher project's lock, in the operation"""
+    (``ordered``) after a higher project's lock, in the operation"""
     scope = _scope()
     if not settings.CHECK_LOCK_ORDER or scope is None:
         return
@@ -116,123 +188,223 @@ def _check(wanted, *, moved):
             f" the same transaction: {wrote}"
         )
     taken = {pk for mark in marks for pk in mark.pks}
-    if not moved and taken and min(wanted) < max(taken):
+    if ordered and taken and min(wanted) < max(taken):
         raise LockOrderError(
             f"Project lock {sorted(wanted)} taken after {sorted(taken)}: in id"
             " order, all at the start"
         )
 
 
-def _execute(calls, params):
-    with connection.cursor() as cursor:
-        # One statement: PostgreSQL takes them left to right
-        cursor.execute(f"SELECT {', '.join(calls)}", params)
+def _ids(projects):
+    pks = {getattr(project, "pk", project) for project in projects}
+    pks.discard(None)
+    return pks
 
 
-def _take(pks, *, moved=False):
+def _take(pks, *, wait=True, ordered=True):
+    """Takes the locks of ``pks`` the operation doesn't hold yet, in id
+    order; without ``wait`` only if nobody holds them (all or none:
+    returns whether it got them)"""
     if not connection.in_atomic_block:
         # Autocommit: released at once, nothing to hold (every operation
         # is atomic)
-        return
-    marks = list(_marks(_scope() or WHOLE))
-    if any(mark.everything for mark in marks):
-        # Nobody else holds a project's lock
-        return
-    taken = {pk for mark in marks for pk in mark.pks}
-    wanted = sorted(set(pks) - taken)
-    if not wanted:
-        return
-    if GLOBAL not in taken:
-        wanted = sorted({GLOBAL, *wanted})
-    _check(wanted, moved=moved)
-    have = held()
-    calls, params = [], []
-    for pk in wanted:
-        if pk not in have:
-            shared = "_shared" if pk == GLOBAL else ""
-            calls.append(f"pg_advisory_xact_lock{shared}(%s, %s)")
-            params += [NAMESPACE, pk]
-    if calls:
-        _execute(calls, params)
-    connection.on_commit(_Mark(wanted))
-
-
-def lock_projects(*projects, moved=False):
-    """Takes the locks of ``projects`` (instances or ids, ``None``
-    ignored) in id order, after the global lock shared (without projects
-    only that, before creating one: ``lock_created()``); held until the
-    transaction ends. ``moved``: what the operation changes was moved to
-    another project while it waited for the first one's lock (read again
-    under it), the one exception to the order: it can wait for an
-    operation holding that project and wanting this one, which needs two
-    moves between the same two projects at that moment (PostgreSQL then
-    aborts one)."""
-    pks = {getattr(project, "pk", project) for project in projects}
-    pks.discard(None)
-    _take(pks or {GLOBAL}, moved=moved)
-
-
-def try_lock_projects(*projects):
-    """``lock_projects()`` without waiting (``pg_try_advisory_xact_lock``):
-    False when another transaction holds one of them, and the caller ends
-    its transaction at once (what it got is held until then); for jobs
-    which skip what somebody else is changing and get it at their next
-    run"""
-    pks = {getattr(project, "pk", project) for project in projects}
-    pks.discard(None)
-    if not connection.in_atomic_block:
         return True
-    marks = list(_marks(_scope() or WHOLE))
-    if any(mark.everything for mark in marks):
-        return True
-    taken = {pk for mark in marks for pk in mark.pks}
-    wanted = sorted(pks - taken)
+    wanted = sorted(set(pks) - taken())
     if not wanted:
         return True
-    if GLOBAL not in taken:
-        wanted = sorted({GLOBAL, *wanted})
-    _check(wanted, moved=False)
+    _check(wanted, ordered=ordered)
     have = held()
-    calls, params = [], []
-    for pk in wanted:
-        if pk not in have:
-            shared = "_shared" if pk == GLOBAL else ""
-            calls.append(f"pg_try_advisory_xact_lock{shared}(%s, %s)")
-            params += [NAMESPACE, pk]
-    if calls:
-        with connection.cursor() as cursor:
-            cursor.execute(f"SELECT {', '.join(calls)}", params)
-            got = cursor.fetchone()
-        if not all(got):
-            # Those it got stay until the transaction ends (they can't be
-            # released before): the caller ends it at once
-            return False
+    missing = [pk for pk in wanted if pk not in have]
+    if missing:
+        function = "pg_advisory_xact_lock" if wait else "pg_try_advisory_xact_lock"
+        calls = [f"{function}(%s, %s)"] * len(missing)
+        params = [value for pk in missing for value in (NAMESPACE, pk)]
+        if wait and (seconds := _waiting.get()) is not None:
+            # For the rest of the transaction (rolled back with a savepoint
+            # like the locks): set again with every lock, same statement
+            calls.insert(0, "set_config('lock_timeout', %s, true)")
+            params.insert(0, f"{int(seconds * 1000)}ms")
+        if wait:
+            with connection.cursor() as cursor:
+                # One statement: PostgreSQL takes them left to right
+                cursor.execute(f"SELECT {', '.join(calls)}", params)
+        elif len(missing) == 1:
+            if not _try(calls, params):
+                return False
+        else:
+            # Several: those it got are released again when one is held
+            # (a savepoint), not kept until the transaction ends
+            try:
+                with transaction.atomic():
+                    if not _try(calls, params):
+                        raise _NotAll
+            except _NotAll:
+                return False
     connection.on_commit(_Mark(wanted))
     return True
 
 
-def lock_projects_of(*items):
-    """The locks of the projects ``items`` (instances or ids) are in now:
-    the instances' projects locked, then read again under the locks, and
-    the project one was moved to meanwhile locked too (``moved``), until
-    none moved. Returns their project ids by item id (what's gone left
-    out)."""
+class _NotAll(Exception):
+    pass
+
+
+def _try(calls, params):
+    with connection.cursor() as cursor:
+        cursor.execute(f"SELECT {', '.join(calls)}", params)
+        return all(cursor.fetchone())
+
+
+def lock_projects(*projects):
+    """Takes the locks of ``projects`` (instances or ids, ``None``
+    ignored) in id order; held until the transaction ends"""
+    _take(_ids(projects))
+
+
+def try_lock_projects(*projects):
+    """``lock_projects()`` without waiting (``pg_try_advisory_xact_lock``):
+    False when another transaction holds one of them (holding none of
+    them then); for jobs which skip what somebody else is changing and get
+    it at their next run, and the live editors, which save at the next
+    pause. In any order: it never waits, so it can't deadlock."""
+    return _take(_ids(projects), wait=False, ordered=False)
+
+
+def _read_projects(pks):
     from biwak.items.models import Item
+
+    return dict(Item.objects.filter(pk__in=pks).values_list("pk", "project_id"))
+
+
+def lock_projects_of(*items):
+    """The locks of the projects ``items`` are in now; returns their
+    project ids by item id (what's gone left out).
+
+    An instance's project is the one the request read and decided on:
+    found in another one under the lock (moved meanwhile), it's refused
+    (``items.operations.MovedAway``, a ``Gone``) instead of a second
+    project locked out of id order (decided 2026-11-29 by the user,
+    verification round 10: it deadlocked with copies). For an id the
+    project is read first, locked, and read again: moved meanwhile, the
+    new one is locked too, waiting if it's higher than all the operation
+    holds (in order), else only if nobody holds it (``Busy`` if somebody
+    does: without waiting it can't deadlock)."""
+    from biwak.items.operations import MovedAway
 
     pks = {getattr(item, "pk", item) for item in items}
     pks.discard(None)
     if not pks:
         return {}
-    lock_projects(*(getattr(item, "project_id", None) for item in items))
+    read = {
+        item.pk: item.project_id
+        for item in items
+        if getattr(item, "pk", None) is not None and item.project_id is not None
+    }
+    instances = set(read)
+    if missing := pks - instances:
+        read |= _read_projects(missing)
+    lock_projects(*read.values())
     while True:
-        found = dict(Item.objects.filter(pk__in=pks).values_list("pk", "project_id"))
-        marks = list(_marks(_scope() or WHOLE))
-        if not connection.in_atomic_block or any(mark.everything for mark in marks):
+        found = _read_projects(pks)
+        if not connection.in_atomic_block:
             return found
-        taken = {pk for mark in marks for pk in mark.pks}
-        if not (missing := set(found.values()) - taken):
+        holding = taken()
+        moved = {pk: project for pk, project in found.items() if project not in holding}
+        if not moved:
             return found
-        lock_projects(*missing, moved=bool(taken - {GLOBAL}))
+        if moved.keys() & instances:
+            raise MovedAway
+        new = set(moved.values())
+        if min(new) > max(holding, default=0):
+            lock_projects(*new)
+        elif not _take(new, wait=False, ordered=False):
+            raise Busy
+
+
+def try_lock_projects_of(*items):
+    """``lock_projects_of()`` for ids, without waiting: their project ids
+    by item id, or None when another transaction holds one of them"""
+    pks = {getattr(item, "pk", item) for item in items}
+    pks.discard(None)
+    found = _read_projects(pks)
+    while True:
+        if not _take(set(found.values()), wait=False, ordered=False):
+            return None
+        again = _read_projects(pks)
+        if again == found or not connection.in_atomic_block:
+            return again
+        found = again
+
+
+class _Grown(Exception):
+    def __init__(self, projects):
+        self.projects = projects
+
+
+def lock_access(people, *, staff=False, admins=False):
+    """The locks of the projects where the access of ``people`` (users or
+    ids, or a function returning them, called again under the locks)
+    changes, then their rows (``FOR UPDATE``, with ``admins`` every
+    active admin's too, one statement in id order); returns the people
+    read under the locks. The projects: their memberships', the docs'
+    they typed in and didn't save, and with own staff among them or
+    ``staff`` (becoming own staff) every all-access project. Read before
+    the locks and again under them, until nothing was added meanwhile
+    (the scheme in the module's docstring). Call it first in the
+    operation, once."""
+    from django.db.models import Q
+
+    from biwak.accounts.models import User, own_staff
+    from biwak.items.models import Item, Kind
+    from biwak.projects.models import Membership, Project
+
+    def ids():
+        found = people() if callable(people) else people
+        return {getattr(user, "pk", user) for user in found}
+
+    def affected(pks):
+        projects = set(
+            Membership.objects.filter(user__in=pks).values_list("project", flat=True)
+        )
+        projects |= set(
+            Item.objects.filter(
+                kind=Kind.DOC, doc__live_updates__user__in=pks
+            ).values_list("project", flat=True)
+        )
+        if staff or User.objects.filter(own_staff(), pk__in=pks).exists():
+            projects |= set(
+                Project.objects.filter(is_all_access=True).values_list("pk", flat=True)
+            )
+        return projects
+
+    def rows(pks):
+        also = Q(is_active=True, is_admin=True) if admins else Q(pk__in=())
+        return [
+            user
+            for user in User.objects
+            .select_for_update()
+            .filter(Q(pk__in=pks) | also)
+            .order_by("pk")
+            if user.pk in pks
+        ]
+
+    @transaction.atomic
+    def attempt(wanted):
+        # A savepoint: rolled back (``_Grown``), the locks go with it
+        lock_projects(*wanted)
+        pks = ids()
+        users = rows(pks)
+        if not (now := affected(pks)) <= taken():
+            raise _Grown(now)
+        return users
+
+    if not connection.in_atomic_block:
+        return rows(ids())
+    wanted = affected(ids())
+    while True:
+        try:
+            return attempt(wanted)
+        except _Grown as grown:
+            wanted |= grown.projects
 
 
 def without_marks(callbacks):
@@ -257,37 +429,18 @@ def meanwhile():
         ]
 
 
-def lock_everything():
-    """The global lock, exclusively, before anything else: nobody else
-    holds a project's lock until the transaction ends (every project lock
-    takes the global one shared first), and the operation takes none.
-    For people's access changes touching every project they're in
-    (another organization, merging organizations, marking the own one,
-    deactivating, made a client)."""
-    if not connection.in_atomic_block:
-        return
-    marks = list(_marks(_scope() or WHOLE))
-    if any(mark.everything for mark in marks):
-        return
-    if settings.CHECK_LOCK_ORDER and _scope() is not None:
-        if any(mark.pks for mark in marks):
-            raise LockOrderError("The global lock is taken before any project's.")
-        _check([GLOBAL], moved=False)
-    _execute(["pg_advisory_xact_lock(%s, %s)"], [NAMESPACE, GLOBAL])
-    connection.on_commit(_Mark([GLOBAL], everything=True))
-
-
 def lock_created(project):
     """The lock of a project created in this transaction, taken after
-    writing it: nobody else knows it yet, so the order doesn't matter (the
-    global lock shared was taken before writing it,
-    ``lock_projects()`` without projects)"""
+    writing it: nobody else knows it yet, so the order doesn't matter"""
     if not connection.in_atomic_block:
-        return
-    if any(mark.everything for mark in _marks(_scope() or WHOLE)):
         return
     _execute(["pg_advisory_xact_lock(%s, %s)"], [NAMESPACE, project.pk])
     connection.on_commit(_Mark([project.pk]))
+
+
+def _execute(calls, params):
+    with connection.cursor() as cursor:
+        cursor.execute(f"SELECT {', '.join(calls)}", params)
 
 
 # The order check: row locks and writes noted in the transaction
@@ -345,3 +498,33 @@ def install_order_check():
     connection_created.connect(_install, dispatch_uid="biwak-lock-order")
     for each in connections.all(initialized_only=True):
         _install(None, each)
+
+
+class RefusedMiddleware:
+    """Web requests wait at most ``settings.LOCK_TIMEOUT`` seconds for a
+    lock (``waiting_at_most()``); a request that waited longer, or found
+    something busy, is answered "busy, try again" (``Busy``, 503), one
+    refused because what it changes is gone or moved meanwhile with the
+    refusal (``items.operations.Gone``, 410): on pages a page saying so,
+    in the API ``{"detail": …}`` (its own handlers, ``biwak/api.py``)"""
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        with waiting_at_most(settings.LOCK_TIMEOUT):
+            return self.get_response(request)
+
+    def process_exception(self, request, exception):
+        from django.shortcuts import render
+
+        from biwak.items.operations import Gone
+
+        if is_busy(exception):
+            status = 503
+            message = str(exception if isinstance(exception, Busy) else Busy())
+        elif isinstance(exception, Gone):
+            status, message = 410, str(exception)
+        else:
+            return None
+        return render(request, "refused.html", {"message": message}, status=status)

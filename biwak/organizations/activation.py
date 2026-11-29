@@ -9,7 +9,6 @@ from typing import NamedTuple
 from allauth.mfa.models import Authenticator
 from allauth.usersessions.models import UserSession
 from django.db import transaction
-from django.db.models import Q
 from django.db.models.functions import Lower
 from django.utils import timezone
 from django.utils.translation import gettext as _, ngettext
@@ -64,7 +63,10 @@ def activate(users, *, actor, mail=False):
     no project that isn't archived (who would be mailed). People who are active already stay as they
     are. All or nothing (``PermissionError``). Returns ``[(user, mailed)]``
     of the people activated."""
-    users = list(User.objects.select_for_update().filter(pk__in=[u.pk for u in users]))
+    # Their access comes back in every project they see: those projects'
+    # locks, then their rows (``locks.lock_access()``), so that what
+    # they're subscribed to is decided on who sees what then
+    users = locks.lock_access([u.pk for u in users])
     _check(actor, users)
     if mail:
         # The mail would name nothing (decided 2026-11-28); bounced
@@ -161,24 +163,11 @@ def mail_invitation(user, *, actor):
     return True
 
 
-def lock_with_admins(user_ids):
-    """Locks the rows of these people and of every active admin, in the
-    order of their IDs (no deadlocks between requests locking several), so
-    two requests can't each take away an admin the other counted on;
-    returns these people"""
-    user_ids = set(user_ids)
-    rows = (
-        User.objects
-        .select_for_update()
-        .filter(Q(pk__in=user_ids) | Q(is_active=True, is_admin=True))
-        .order_by("pk")
-    )
-    return [user for user in rows if user.pk in user_ids]
-
-
 def check_admins_left(leaving):
     """``ActivationError`` when no active admin would be left without the
-    people ``leaving`` (IDs); after ``lock_with_admins()``"""
+    people ``leaving`` (IDs); after ``locks.lock_access(admins=True)``,
+    which locks every active admin's row: two requests can't each take
+    away an admin the other counted on"""
     if (
         not User.objects
         .filter(is_active=True, is_admin=True)
@@ -199,10 +188,9 @@ def deactivate(users, *, actor):
     deactivated."""
     from biwak.files.operations import save_typing
 
-    # Their access ends in every project (``locks.lock_everything()``),
-    # before their rows
-    locks.lock_everything()
-    users = lock_with_admins([u.pk for u in users])
+    # Their access ends in every project they see: those projects' locks,
+    # then their rows and the active admins' (``locks.lock_access()``)
+    users = locks.lock_access([u.pk for u in users], admins=True)
     _check(actor, users)
     if any(user.pk == actor.pk for user in users):
         raise ActivationError(_("You can't deactivate yourself."))

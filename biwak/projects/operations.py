@@ -100,6 +100,15 @@ def add_member(
     if notify not in NOTIFY_CHOICES:
         raise ValueError(f"Unknown choice {notify!r}")
     locks.lock_projects(project)
+    # The person's row: an access change of theirs (``locks.lock_access()``)
+    # waits for this membership, or this for it, and sees it either way
+    # (Django's foreign keys lock the row only at the commit)
+    list(
+        User.objects
+        .select_for_update(no_key=True)
+        .filter(pk=user.pk)
+        .values_list("pk", flat=True)
+    )
     from biwak.checkins.operations import questions_seen, subscribe_asked
 
     seen = questions_seen([user], project=project)
@@ -625,8 +634,9 @@ def withdraw_invitation(user, *, actor):
             )
             % {"name": user.display_name}
         )
-    # Out of every project they're in (``locks.lock_everything()``)
-    locks.lock_everything()
+    # Out of every project they're in: those projects' locks
+    # (``locks.lock_access()``)
+    locks.lock_access([user])
     projects = withdrawal(user, actor=actor).projects
     for project in projects:
         # Unassigns them from the open to-dos before deciding (decided
@@ -746,7 +756,6 @@ def create_template(*, name, description="", color="", actor):
     project"""
     if not can_use_templates(actor):
         raise PermissionError("Only own staff create templates.")
-    locks.lock_projects()
     project = Project(
         name=name.strip(),
         description=description,
@@ -1239,11 +1248,22 @@ WHERE a.id = p.id AND (
 """
 
 
-def recompute_activity():
-    """Returns the number of projects whose times changed; under the
-    global lock (``locks.lock_everything()``), since it writes every
-    project's row"""
-    with transaction.atomic(), connection.cursor() as cursor:
-        locks.lock_everything()
-        cursor.execute(RECOMPUTE_ACTIVITY_SQL)
-        return cursor.rowcount
+def recompute_activity(project=None):
+    """Returns the number of projects whose times changed: of ``project``,
+    or of every project. Each project in a transaction of its own under its
+    lock, skipped when somebody holds it (it's being changed, and
+    ``record()`` keeps the times current meanwhile; the next run gets it):
+    no lock over all projects (decided 2026-11-29 by the user,
+    verification round 10)."""
+    if project is not None:
+        pks = [getattr(project, "pk", project)]
+    else:
+        pks = Project.objects.order_by("pk").values_list("pk", flat=True)
+    changed = 0
+    for pk in pks:
+        with transaction.atomic(), connection.cursor() as cursor:
+            if not locks.try_lock_projects(pk):
+                continue
+            cursor.execute(f"{RECOMPUTE_ACTIVITY_SQL} AND p.id = %s", [pk])
+            changed += cursor.rowcount
+    return changed

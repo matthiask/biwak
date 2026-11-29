@@ -4,7 +4,7 @@ does. Conventions in biwak/api_conventions.py."""
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import BadRequest, PermissionDenied, ValidationError
 from django.core.validators import ProhibitNullCharactersValidator
-from django.db import DataError, connection, transaction
+from django.db import DataError, OperationalError, connection, transaction
 from django.utils.translation import gettext_lazy
 from ninja import NinjaAPI
 
@@ -23,6 +23,7 @@ from biwak.items.api import router as items_router
 from biwak.items.operations import Gone
 from biwak.organizations.api import router as organizations_router
 from biwak.projects.api import router as projects_router
+from biwak.projects.locks import Busy, is_busy
 from biwak.public_links.api import router as public_links_router
 from biwak.reactions.api import router as reactions_router
 from biwak.search.api import router as search_router
@@ -89,6 +90,20 @@ def gone(request, exc):
     """Something gone meanwhile (``refusal()``) where no endpoint answers
     it: 410 with its message (decided 2026-11-29, verification round 8)"""
     return api.create_response(request, {"detail": str(exc)}, status=410)
+
+
+def busy(request, exc):
+    """A lock waited for longer than a request waits, or something busy
+    (``locks.Busy``): 503, try again (decided 2026-11-29 by the user,
+    verification round 10)"""
+    if not is_busy(exc):
+        raise exc
+    message = exc if isinstance(exc, Busy) else Busy()
+    return api.create_response(request, {"detail": str(message)}, status=503)
+
+
+api.add_exception_handler(Busy, busy)
+api.add_exception_handler(OperationalError, busy)
 
 
 @api.exception_handler(Refused)

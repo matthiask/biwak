@@ -1722,6 +1722,20 @@ class MovedMeanwhile(ValueError):
         )
 
 
+class MovedAway(Gone, MovedMeanwhile):
+    """What the request read was moved to another project before the
+    operation got its project's lock: what it decided on was the old
+    project, and locking the new one too could deadlock
+    (``locks.lock_projects_of()``; decided 2026-11-29 by the user,
+    verification round 10). A ``MovedMeanwhile`` too, for the forms which
+    answer that one."""
+
+    def __init__(self):
+        super().__init__(
+            gettext("It was moved to another project meanwhile: nothing was changed.")
+        )
+
+
 class ShownMeanwhile(MovedMeanwhile):
     """What the request moves or restores, or where it goes, was shown to
     clients after it read it (or, for a client's move, hidden from them):
@@ -2768,8 +2782,11 @@ def copy_list(
     ``quiet`` (a new project from a template, specs/templates.md): the
     title as it is and no event, the copier subscribed. Nobody is added
     to a template: assignees who don't see the copy there are left out."""
-    # Both projects' locks first (specs/access.md, "One lock per project")
+    # Both projects' locks first (specs/access.md, "One lock per project");
+    # moved meanwhile to another project, refused (``MovedAway``, decided
+    # 2026-11-29 by the user, verification round 10)
     lock_projects(item.project_id, project.pk)
+    lock_projects_of(item)
     if item.kind != Kind.LIST:
         raise ValueError("Only lists are copied")
     # Read again under the locks, as archiving takes them (verification
@@ -2957,8 +2974,11 @@ def move_to_project(item, *, project, actor, trace=True, trashed=False):
     ``trashed`` (the merge moves what's in the trash too): trashed after
     the request read it, ``Gone`` (found 2026-11-29, verification round
     9: the page moved it, the API answered 404)."""
-    # Both projects' locks first (specs/access.md, "One lock per project")
+    # Both projects' locks first (specs/access.md, "One lock per project");
+    # moved meanwhile to another project, refused (``MovedAway``, decided
+    # 2026-11-29 by the user, verification round 10)
     lock_projects(item.project_id, project.pk)
+    lock_projects_of(item)
     if not can_move_to_project(actor):
         raise PermissionDenied
     # Its row locked and read again under the projects' locks before
@@ -3102,6 +3122,9 @@ def move_todos_to(items, *, todolist, group=None, index=None, actor):
     only (``can_move_to_project()``)."""
     # All their projects' locks first (specs/access.md, "One lock per project")
     lock_projects(todolist.project_id, *(item.project_id for item in items))
+    # Moved meanwhile to another project: refused (``MovedAway``, decided
+    # 2026-11-29 by the user, verification round 10)
+    lock_projects_of(todolist, *items)
     # Locked before anybody is added or dropped; the target's status and
     # project read again (``lock_lists()``; verification round 6,
     # 2026-11-29: its project was taken before), the to-dos too, and the
