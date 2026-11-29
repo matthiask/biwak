@@ -109,6 +109,12 @@ def checkin_show(question_id, limit, as_json):
     "--occurrence", type=int, help="An older occurrence's ID (default: the latest)."
 )
 @click.option(
+    "--answer",
+    "answer_id",
+    type=int,
+    help="Change this one of your answers (default: your newest to the occurrence).",
+)
+@click.option(
     "--show-to-clients",
     is_flag=True,
     help="Staff: your answer in the trash: restore it although clients"
@@ -116,11 +122,14 @@ def checkin_show(question_id, limit, as_json):
 )
 @attach_option
 @json_option
-def checkin_answer(question_id, text, occurrence, show_to_clients, attach, as_json):
-    """Answer QUESTION (or change your answer); TEXT (Markdown) or standard
-    input. Staff's answer in the trash comes back: when that shows clients
-    what they didn't see, the error says what, --show-to-clients answers
-    anyway. Clients whose answer is in the trash answer anew."""
+def checkin_answer(
+    question_id, text, occurrence, answer_id, show_to_clients, attach, as_json
+):
+    """Answer QUESTION (or change your answer, --answer one of two); TEXT
+    (Markdown) or standard input. Staff's answer in the trash comes back:
+    when that shows clients what they didn't see, the error says what,
+    --show-to-clients answers anyway. Clients whose answer is in the trash
+    answer anew."""
     if text is None:
         text = click.get_text_stream("stdin").read()
     question = request("GET", f"checkins/{question_id}/")
@@ -133,6 +142,7 @@ def checkin_answer(question_id, text, occurrence, show_to_clients, attach, as_js
         json={
             "content": text,
             "occurrence_id": occurrence,
+            "answer_id": answer_id,
             "show_to_clients": show_to_clients,
         },
         options={"show_to_clients": add("--show-to-clients", "answer")},

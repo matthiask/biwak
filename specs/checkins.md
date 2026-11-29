@@ -82,7 +82,13 @@ and answering, `mails.py`).
   database (the trash lives on the item): `answer()` checks under the
   occurrence's lock. Restoring the old one next to a newer one is a
   staff decision, from the trash as any item; both show then, and
-  answering again changes the newer. Restoring it by answering
+  answering again changes the newer. **Each of a person's active
+  answers has its own "Edit"** (decided 2026-11-29 by the user,
+  verification round 5: "Edit" on the older edited the newer): the form's
+  `?answer=`, the API's `answer_id`, the CLI's `biwak checkins answer
+  --answer ID` (`answer(answer=…)`, `chosen_answer()`: only the person's
+  active answers to the question). A person's answers page pages by
+  date, so a date's two answers show together. Restoring it by answering
   asks like the trash page when it shows clients something new
   (`visibility.shown_by_restoring()`; decided 2026-11-28 by the user,
   verification round 3: an internal comment came back to clients

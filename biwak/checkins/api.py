@@ -411,6 +411,13 @@ def _occurrence(item, occurrence_id):
 class AnswerIn(Schema):
     content: str
     occurrence_id: int | None = None
+    answer_id: int | None = Field(
+        default=None,
+        description="One of your active answers to change (you may have two"
+        " for an occurrence when staff restored an older one next to the"
+        " newer); else your newest answer to the occurrence is changed, or"
+        " you answer anew.",
+    )
     show_to_clients: bool = Field(
         default=False,
         description="Staff: your answer in the trash shows clients what they"
@@ -423,9 +430,10 @@ class AnswerIn(Schema):
 @router.post("checkins/{question_id}/answer/", response=AnswerOut)
 def answer_create(request, question_id: int, data: AnswerIn):
     """Your answer to the occurrence (default: the latest), or the change
-    of the one you gave; you answer once per occurrence (staff's answer in
-    the trash comes back, a client's in the trash stays there and they
-    answer anew). Anybody who sees the question, asked or not."""
+    of the one you gave (``answer_id``: of that one); you answer once per
+    occurrence (staff's answer in the trash comes back, a client's in the
+    trash stays there and they answer anew). Anybody who sees the
+    question, asked or not."""
     item = question_for(request, question_id)
     if not data.content.strip():
         bad_request(_("The answer is empty."))
@@ -439,6 +447,7 @@ def answer_create(request, question_id: int, data: AnswerIn):
             content=resolve_mentions(item, data.content, author=request.user),
             occurrence=occurrence,
             show_to_clients=data.show_to_clients,
+            answer=data.answer_id,
         )
     except ops.RestoringShows as exc:
         raise Refused(

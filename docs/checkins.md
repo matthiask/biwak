@@ -42,7 +42,8 @@ from the trash by answering again; when that shows clients what they
 didn't see (comments made while the question was internal), the form
 says so first and a reply by mail isn't posted. Clients whose answer is
 in the trash answer anew; staff can still restore the old one from the
-trash. A check-in waiting for
+trash. Both show then, each with its own "Edit"; answering again changes
+the newer one. A check-in waiting for
 you shows on Home and on the project's page.
 
 There are no reminders: the mail is the only time you are asked. Who
