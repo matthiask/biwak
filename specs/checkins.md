@@ -283,7 +283,9 @@ Traps the tests cover (`schedule.py`):
 - `/questions/<pk>/answer/` (`?occurrence=` for an older one);
   `/questions/<pk>/people/<user pk>/`: a person's answers.
 - Staff create, edit, pause and resume questions; the person's open
-  questions ("due") on the project page and Home.
+  questions ("due") on the project page and Home. Imported occurrences
+  are never due (decided 2026-11-29 by the user, verification round 6;
+  `import-basecamp.md`).
 - API: questions, occurrences with answers (cursor-paginated), answering,
   the mail mode, `GET /api/v1/me/checkins/due/`. CLI: `biwak checkins
   --project PROJECT`, `biwak checkins show|answer|due|create|update|pause|resume|mail`

@@ -441,7 +441,10 @@ same way.
   anything before people use Biwak): no notifications, questions paused,
   and imported check-in occurrences count as summarized
   (`checkins.operations.add_occurrence()`), so `send_mails` sends no
-  summaries of past check-ins (it did, found 2026-11-22). Tests run
+  summaries of past check-ins (it did, found 2026-11-22), and are never
+  "due" (`Occurrence.imported`; decided 2026-11-29 by the user,
+  verification round 6: Basecamp's last one, months old, was due after
+  "Resume" with its answer trashed). Tests run
   `send_mails` with the after-commit callbacks, where mails are sent.
 - **Visibility** as in Basecamp, so a client never sees what was internal
   there: top-level containers and items get Basecamp's

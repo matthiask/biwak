@@ -5,6 +5,7 @@ from django.core import mail
 from biwak.checkins import operations as ops
 from biwak.checkins.models import Occurrence
 from biwak.checkins.support import CheckinTestCase, at
+from biwak.items import operations as items_ops
 
 
 class AddOccurrenceTest(CheckinTestCase):
@@ -32,3 +33,22 @@ class AddOccurrenceTest(CheckinTestCase):
         )
         answer = ops.create_answer(self.item, self.cleo, "Hello", occurrence)
         self.assertEqual(answer.answer.author, self.cleo)
+
+    def test_never_due(self):
+        """Not even after "Resume" with its imported answer trashed (decided
+        2026-11-29 by the user, verification round 6: Basecamp's last
+        occurrence, from months ago, was due then)"""
+        item = self.question("Weekly", visible=True, people=[self.ada, self.cleo])
+        ops.pause(item, actor=self.ada)  # as the importer leaves it
+        occurrence = ops.add_occurrence(
+            item, date=dt.date(2027, 1, 4), asked_at=at("2027-01-04 09:00")
+        )
+        occurrence.asked.add(self.cleo)
+        self.assertTrue(occurrence.imported)
+        answer = ops.create_answer(item, self.cleo, "Fine", occurrence)
+        items_ops.trash(answer, actor=self.ada)
+        ops.resume(item, actor=self.ada, now=at("2027-03-19 12:00"))
+        self.assertEqual(ops.due(self.cleo), [])
+        # Asked by Biwak, the next one is
+        self.run_at("2027-03-22 09:00")
+        self.assertEqual([o.question.item for o in ops.due(self.cleo)], [item])

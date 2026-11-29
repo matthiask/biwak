@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Biwak\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-29 08:08+0100\n"
+"POT-Creation-Date: 2026-11-29 08:12+0100\n"
 "PO-Revision-Date: 2026-11-22 14:00+0100\n"
 "Last-Translator: Biwak\n"
 "Language-Team: German\n"
@@ -2300,6 +2300,10 @@ msgstr "zusammengefasst am"
 msgid "asked"
 msgstr "gefragt"
 
+#: biwak/checkins/models.py biwak/collab/models.py
+msgid "imported"
+msgstr "importiert"
+
 #: biwak/checkins/models.py
 msgid "occurrence"
 msgstr "Durchführung"
@@ -2434,10 +2438,6 @@ msgstr "Live-Zustände"
 #: biwak/collab/models.py
 msgid "user"
 msgstr "Person"
-
-#: biwak/collab/models.py
-msgid "imported"
-msgstr "importiert"
 
 #: biwak/collab/models.py
 msgid "live update"
