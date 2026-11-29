@@ -8,8 +8,7 @@ decided 2026-11-28 by the user).
 **Status:** spec written (2026-11-28); rounds 1, 2 and 3 run on
 2026-11-28; round 2's questions were answered and built the same day,
 round 3's too; rounds 4 and 5 and a second check of the risks run,
-decided and built on 2026-11-29; round 6 run, decided and built on 2026-11-29; round 7 run, decided and built on 2026-11-29; round 8 run and decided on
-2026-11-29, being built. What's open now is under "Open now";
+decided and built on 2026-11-29; round 6 run, decided and built on 2026-11-29; round 7 run, decided and built on 2026-11-29; round 8 run, decided and built on 2026-11-29. What's open now is under "Open now";
 the rounds below are the history (each open list says where it was
 settled).
 
@@ -1664,3 +1663,25 @@ import; old mention labels (addresses) still show in the live editor;
 the API's `show_to_clients: true` is still refused with
 `ShownMeanwhile`; a merge misses a top-level item created in the source
 at the same moment.
+
+**Built afterwards** (2026-11-29): all of round 8's bugs and decisions
+(the branches `fix12-locks`, `fix12-checkins`, `fix12-people`,
+`fix12-import`, CLI 0.93.0). Decided on the way by the user: an
+internal Basecamp item moved or created in an internal folder staff
+moved into a visible one goes into the "(internal)" twin, and a twin
+staff deleted is made again when something goes into it ("merging or
+moving files around is possible after all"). Agents' choices kept: a
+client creating in a list hidden meanwhile gets `Gone`; a second
+trashing does nothing; `ops.shown_anyway()` lets the API's
+`show_to_clients: true` go ahead; a stored neutral label shows the
+current name to readers who may know the person, the neutral name in
+the reader's language (with the organization as written) to the others;
+a comment on a matched next to-do older than it is dated now in its
+author's name. Still open: a doc created in a folder moved meanwhile
+has its stored mention labels and `also` people checked against the old
+project; `save_typing(people=)` before the organizations' locks;
+`mark_obsolete()` locks the `Todo` without its list (no cycle); a chosen
+check-in answer trashed meanwhile says "That isn't one of your answers
+to this question."; a merge misses a top-level item created in the
+source at the same moment; the import report's `_label()` names a
+nameless person with the address (admins only).
