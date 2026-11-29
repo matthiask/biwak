@@ -271,7 +271,10 @@ audit log), delete only without people. Externals manage none
   the domain's organization if it's one of those involved and the
   inviter may put people there (as in `activation.md`, "Filled in from
   the address", decided 2026-11-22), else "By the address's domain"; only
-  while the inviter hasn't changed the row's organization. The
+  while the inviter hasn't changed the row's organization. An address of
+  somebody with an account fills in their name and, if it's one of
+  those, their organization (`activation.md`, "Filled in from a person",
+  decided 2026-11-29 by the user). The
   organizations involved can't change in that step (hidden there), so
   nothing is filled in again for them. Everybody picked becomes a
   member, the invitations go out with the project, and an invitation

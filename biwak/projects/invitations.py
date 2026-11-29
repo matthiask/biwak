@@ -16,7 +16,7 @@ from django.urls import reverse
 from django.utils.translation import gettext as _, gettext_lazy, ngettext
 from django.views.decorators.http import require_POST
 
-from biwak.accounts.models import User
+from biwak.accounts.models import User, shows_email
 from biwak.forms import Form, next_url
 from biwak.modals import form_response
 from biwak.organizations import operations as org_ops
@@ -25,6 +25,7 @@ from biwak.organizations.forms import (
     OrganizationFieldMixin,
     organization_field,
 )
+from biwak.organizations.people import known_people
 from biwak.projects import operations as project_ops
 from biwak.projects.models import Project
 from biwak.projects.views import notify_field, project_for
@@ -247,19 +248,49 @@ def invite_people(request, project=None):
     )
 
 
+def known_person(viewer, email):
+    """The person with the address ``email`` (exact, ignoring case) if the
+    viewer may know them and sees their address, else None: what a row may
+    fill in from a person (decided 2026-11-29 by the user, specs/activation.md,
+    "Filled in from a person"). For the inviters, the own staff, that's
+    everybody with an account, as on the People page; nobody else is
+    answered differently from an unknown address."""
+    person = (
+        known_people(viewer)
+        .annotate(lower=Lower("email"))
+        .filter(lower=email.lower())
+        .order_by("pk")
+        .first()
+    )
+    if person is None or not shows_email(viewer, person):
+        return None
+    return person
+
+
 def invite_address(request):
     """What a row fills in from its address (specs/activation.md, "Filled
     in from the address", invite.js): the domain's organization if the
     inviter may put people into it, and for admins the role, which follows
     the organization's kind: staff for the own and external organizations.
-    For those who may open the form."""
+    An address of somebody the inviter may know (``known_person()``) fills
+    in their name, organization and, for admins, role instead (their
+    account keeps them). For those who may open the form."""
     if not project_ops.can_manage_members(request.user):
         raise PermissionDenied
     email = request.GET.get("email", "").strip()
     try:
         validate_email(email)
     except ValidationError:
-        return JsonResponse({"organization": None, "role": None})
+        return JsonResponse({"organization": None, "role": None, "name": None})
+    if (known := known_person(request.user, email)) is not None:
+        org = known.organization
+        return JsonResponse({
+            "organization": {"id": org.pk, "name": org.name} if org else None,
+            "role": ("client" if known.is_client else "staff")
+            if request.user.is_admin
+            else None,
+            "name": known.full_name or None,
+        })
     org = org_ops.for_new_person(email)
     role = None
     if request.user.is_admin:
@@ -270,6 +301,7 @@ def invite_address(request):
     return JsonResponse({
         "organization": {"id": org.pk, "name": org.name} if org else None,
         "role": role,
+        "name": None,
     })
 
 

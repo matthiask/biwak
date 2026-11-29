@@ -6,6 +6,10 @@
 // role from its domain ("Filled in from the address", invite_address), as
 // long as the inviter hasn't changed those fields in that row; the same in
 // the new-project modal's rows (projects/project_new.html), without a role.
+// The address of somebody the inviter may know fills in their name too
+// ("Filled in from a person"): only into an empty name field or one this
+// script filled, so a name typed (or sent back with the form's errors)
+// stays; another address takes the name it filled away again.
 
 function show(root) {
   for (const button of root.querySelectorAll?.("[data-invite-add]") ?? [])
@@ -36,6 +40,8 @@ document.addEventListener("click", (event) => {
 const touched = new WeakSet()
 // The latest lookup per row: an older answer arriving later is ignored
 const latest = new WeakMap()
+// The names this script filled in, per field
+const filled = new WeakMap()
 
 // The organization field's value: the name in the invite form's text field;
 // in the new-project rows' select the organization if it's one of those
@@ -65,8 +71,17 @@ document.addEventListener("change", async (event) => {
   latest.set(row, lookup)
   const response = await fetch(url, { headers: { Accept: "application/json" } })
   if (!response.ok || latest.get(row) !== lookup) return
-  const { organization, role } = await response.json()
+  const { organization, role, name } = await response.json()
   if (latest.get(row) !== lookup) return
+  const fullName = row.querySelector("[name$=-full_name]")
+  if (
+    fullName &&
+    !touched.has(fullName) &&
+    (!fullName.value || fullName.value === filled.get(fullName))
+  ) {
+    fullName.value = name ?? ""
+    filled.set(fullName, fullName.value)
+  }
   const org = row.querySelector("[name$=-organization]")
   if (org && !touched.has(org)) org.value = organizationValue(org, organization)
   const isClient = row.querySelector("[name$=-is_client]")

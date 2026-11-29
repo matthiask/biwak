@@ -308,7 +308,11 @@ Adresse) und, für Admins,
 Mitarbeitende oder Kund:in. Verlässt du die Adresse, werden die
 Organisation ihrer Domain und, für Admins, die Rolle, die zu ihr passt,
 eingesetzt: Mitarbeitende für die eigene und externe Organisationen,
-sonst Kund:in, ausser du hast diese Felder in der Zeile geändert. Eine
+sonst Kund:in, ausser du hast diese Felder in der Zeile geändert. Die
+Adresse von jemandem mit einem Konto setzt stattdessen den Namen und die
+Organisation dieser Person ein (ein Name, den du eingegeben hast,
+bleibt; was eingesetzt wurde, kannst du ändern). Die Kommandozeile und
+die API setzen nichts ein: Gib dort den Namen an. Eine
 neue Organisation, die du in einer Zeile eingibst, ist für Kund:innen
 eine Organisation von Kund:innen, für Mitarbeitende eine externe. „Weitere hinzufügen“ fügt eine
 Zeile hinzu. Neue Personen bekommen eine Mail, die die Projekte nennt;

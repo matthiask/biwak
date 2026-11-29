@@ -63,6 +63,31 @@ The form is `biwak/projects/invitations.py` with `frontend/invite.js`;
   hand per row. Three rows
   without JavaScript, the first required, at most 50; an address twice is
   an error of the second row.
+- **Filled in from a person** (decided 2026-11-29 by the user: names
+  stay required, but the inviter shouldn't have to type one the system
+  knows): an address that is somebody's account (exact, ignoring case)
+  fills in their name and organization instead of the domain's, for
+  admins their role, when the inviter may know them: in
+  `known_people()` (`organizations.md`, `access.md`) and seeing their
+  address (`shows_email()`), `invitations.known_person()`. Only own staff
+  invite, who know everybody and see every address on the People page,
+  so for them that's every account: members of all-access projects,
+  invitations waiting, people waiting to be activated, people who left
+  (whose row then says "activate them first"); clients and externals,
+  who could know fewer, can't invite. Somebody the inviter may not know
+  is answered exactly like an unknown address (the domain's
+  organization), so the lookup can't probe addresses; it answers one
+  address, never a list, and isn't rate-limited: it tells the inviter
+  nothing the People page doesn't. `invite_address()` answers `name`
+  too (null for an unknown address or a person without a name, whose
+  name the row has to give). The name is filled in only into an empty
+  field or one the script filled, so a typed name stays and another
+  address takes the filled one away again; filled fields are ordinary
+  fields, changed like typed ones. The account keeps its name and
+  organization either way ("Their name" below). On the invitation page's
+  rows, "Invite by email" and the new project's rows (`invite.js`). The
+  API (`POST invitations/`, `members/invite/`) and the CLI fill in
+  nothing: they keep requiring the name.
 - **The projects:** one set for all rows, those the inviter can open and
   not archived, with one "Only when tagged / Everything new" choice
   for the round, stored per project. The API's
