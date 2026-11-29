@@ -240,7 +240,14 @@ In this order, each step with its tests:
   had a submit listener posting the form; when the first one's post won,
   `push_endpoint` wasn't sent and the logout was posted twice, which is
   why `test_signing_out_ends_it_on_this_device` failed now and then;
-  shown by delaying `getRegistration()`).
+  shown by delaying `getRegistration()`). Each step for at most 2
+  seconds, and a page back from the back/forward cache signs out again
+  (found 2026-11-29, verification round 7: ending the push had no time
+  limit, and the script's "once" flag stayed set, so "Sign out" did
+  nothing after going back; `pageshow` clears it and the endpoint
+  added). The browser test runs in the full Chromium with the cache
+  (`E2ETestCase.with_bfcache()`: Playwright turns it off, its headless
+  shell has none).
   Without JavaScript the cookie alone does it; the browser's own
   subscription then stays, unused. Only Django's `logout()` sends the
   signal, so expired sessions keep the device; single sign-on's 24-hour

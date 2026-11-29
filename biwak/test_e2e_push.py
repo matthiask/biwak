@@ -171,6 +171,38 @@ class SubscribingTest(E2ETestCase):
         )
         self.assertFalse(PushSubscription.objects.filter(endpoint=ENDPOINT).exists())
 
+    def test_signing_out_again_after_going_back(self):
+        """Back from the back/forward cache, "Sign out" signs out again
+        (found 2026-11-29, verification round 7: the script's flag stayed
+        set, the click did nothing)"""
+        page = self.login(self.cleo, browser=self.with_bfcache())
+        page.context.add_init_script(
+            "addEventListener('pageshow', (e) => { window.restored = e.persisted })"
+        )
+        posts = []
+        page.on(
+            "request",
+            lambda request: (
+                posts.append(request.url)
+                if request.method == "POST" and request.url.endswith("/logout/")
+                else None
+            ),
+        )
+        page.goto(f"{self.live_server_url}{self.project.get_absolute_url()}")
+        menu = page.locator("details", has=page.locator('form[action$="/logout/"]'))
+        menu.locator("summary").click()
+        with page.expect_navigation():
+            menu.get_by_role("button", name="Sign out").click()
+        page.go_back(wait_until="commit")
+        page.wait_for_function("window.restored !== undefined")
+        if not page.evaluate("window.restored"):  # pragma: no cover
+            self.skipTest("The page didn't come from the back/forward cache")
+        # The menu as it was left: open
+        expect(menu).to_have_attribute("open", "")
+        with page.expect_navigation(timeout=5000):
+            menu.get_by_role("button", name="Sign out").click()
+        self.assertEqual(len(posts), 2)
+
     def test_another_device_in_the_list(self):
         PushSubscription.objects.create(
             user=self.ada,

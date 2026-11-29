@@ -17,6 +17,11 @@ function isSignOut(form) {
   )
 }
 
+// Each step for at most two seconds: signing out never hangs on the browser
+// (found 2026-11-29, verification round 7: ending the push had no limit)
+const atMost = (promise) =>
+  Promise.race([promise, new Promise((resolve) => setTimeout(resolve, 2000))])
+
 document.addEventListener("submit", (event) => {
   const form = event.target
   if (event.defaultPrevented || !isSignOut(form)) return
@@ -26,10 +31,19 @@ document.addEventListener("submit", (event) => {
   form.dataset.signingOut = "1"
   leaving.now = true
   Promise.allSettled([
-    Promise.race([
-      clearStoredDocs(),
-      new Promise((resolve) => setTimeout(resolve, 2000)),
-    ]),
-    unsubscribeOnSignOut(form),
+    atMost(clearStoredDocs()),
+    atMost(unsubscribeOnSignOut(form)),
   ]).then(() => form.submit())
+})
+
+// Back from the back/forward cache, the page signs out again (found
+// 2026-11-29, verification round 7: the flag stayed set, "Sign out" did
+// nothing); the device named before is looked up again
+addEventListener("pageshow", (event) => {
+  if (!event.persisted) return
+  for (const form of document.querySelectorAll("form[data-signing-out]")) {
+    delete form.dataset.signingOut
+    for (const field of form.querySelectorAll('input[name="push_endpoint"]'))
+      field.remove()
+  }
 })
