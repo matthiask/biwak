@@ -148,7 +148,10 @@ for or removes somebody else.
 - **The page:** "Edit" opens the editor (`/docs/<id>/edit/`), "Watch
   live" for who can't edit. A status line (connecting, saved as you
   type, offline, watching, gone), who else is here, "Save as a
-  version", attaching files. Read-only until the first sync. The title
+  version", attaching files. Read-only until the first sync: the
+  toolbar and "Attach files" show only while one may type (found
+  2026-11-29: a file chosen before the first sync was dropped without a
+  word; Playwright's `set_input_files` hit that window). The title
   is the text's first line (`files.md`, "Docs"). Without JavaScript the
   page shows the text. Typing `@` lists people as in every field.
 - **Read-only** (`Doc.read_only`, staff on the page, `read_only` in

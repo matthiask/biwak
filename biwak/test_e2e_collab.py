@@ -44,7 +44,10 @@ class CollabTest(E2ETestCase):
         page = page or self.login(user)
         self.goto(page, reverse("doc_edit", args=[(doc or self.doc).pk]))
         live = page.locator("[data-collab]")
-        expect(live).not_to_have_attribute("data-collab-state", "connecting")
+        # The state is set once the script runs: not having it isn't synced
+        expect(live).to_have_attribute(
+            "data-collab-state", re.compile(r"^(connected|watching|offline|gone)$")
+        )
         return page
 
     def content(self, page):
@@ -203,8 +206,7 @@ class CollabTest(E2ETestCase):
         self.assertFalse(self.errors)
 
     def test_an_image_attached_shows_in_the_other_editors(self):
-        """Ada attaches a photo in the live editor (what collab.js does: the
-        upload to its container's address, then insertMarkdown()); Bob's
+        """Ada attaches a photo with "Attach files" in the live editor; Bob's
         editor loads it at once, before the save, and after it (decided
         2026-11-29 by the user, verification round 5: a 404 for him until
         the save linked it)"""
@@ -216,20 +218,12 @@ class CollabTest(E2ETestCase):
         Image.new("RGB", (40, 30), (200, 30, 30)).save(out, "PNG")
         ada = self.editor(self.ada)
         bob = self.editor(self.bob)
-        ada.evaluate(
-            """async (bytes) => {
-                const container = document.querySelector('[data-collab]')
-                const body = new FormData()
-                body.append('file', new File(
-                    [new Uint8Array(bytes)], 'photo.png', {type: 'image/png'}))
-                const token = document.querySelector(
-                    '[name=csrfmiddlewaretoken]').value
-                const response = await fetch(container.dataset.attachments, {
-                    method: 'POST', body, headers: {'X-CSRFToken': token}})
-                const data = await response.json()
-                container.collab.editor.insertMarkdown(data.markdown)
-            }""",
-            list(out.getvalue()),
+        with ada.expect_file_chooser() as chooser:
+            ada.locator(".wb-attach button").click()
+        chooser.value.set_files(
+            files=[
+                {"name": "photo.png", "mimeType": "image/png", "buffer": out.getvalue()}
+            ]
         )
         width = "document.querySelector('img.wb-attachment-image')?.naturalWidth"
         bob.wait_for_function(f"() => {width} > 0")

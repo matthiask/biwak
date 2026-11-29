@@ -48,6 +48,7 @@ function setUp(container) {
   const editable = () => mayType && synced && !gone
   const editorElement = container.querySelector("[data-collab-editor]")
   let upload = null
+  let attach = null
   const editor = liveEditor(editorElement, {
     ydoc,
     awareness: provider.awareness,
@@ -76,6 +77,9 @@ function setUp(container) {
   const update = () => {
     editor.refresh()
     if (bar) bar.hidden = !editable()
+    // "Attach files" too: a file chosen before the editor takes typing
+    // would be dropped
+    if (attach) attach.hidden = !editable()
     let text = texts.collabConnecting
     if (gone) text = texts.collabGone
     else if (synced && !mayType) text = texts.collabWatching
@@ -154,8 +158,11 @@ function setUp(container) {
     )
   })
 
-  if (container.dataset.attachments)
+  if (container.dataset.attachments) {
     upload = attachments(container, editor, editable)
+    attach = container.querySelector(".wb-attach")
+    attach.hidden = !editable()
+  }
 }
 
 // Attaching files (specs/files.md): dropping, pasting or the button
