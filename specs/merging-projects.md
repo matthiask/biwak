@@ -6,7 +6,7 @@ out to be one (an imported Basecamp project next to the one people
 started in Biwak, a pitch that became the website). Decided by the user
 2026-11-29.
 
-**Status:** being built (2026-11-29).
+**Status:** built (2026-11-29).
 
 **Depends on:** `lists-across-projects.md` ("Moving to another
 project": `move_to_project()`, `ops.staying()`, `people_plan()`),
@@ -94,10 +94,13 @@ project": `move_to_project()`, `ops.staying()`, `people_plan()`),
 
 ## Under the locks
 
-One transaction (`project_ops.merge_project()`, `@transaction.atomic`):
-both projects' rows locked once at the start (`ops.lock_projects()`, in
-pk order, without the key, as archiving and moves lock them), then read
-again. Refused under them, rolling back whole with the form's error (a
+One transaction (`project_ops.merge_project()`, `@transaction.atomic`),
+in the one lock order (`ops.lock_projects()`, `access.md` "Decided under
+the locks", verification round 8: items first, project rows last):
+everything in the source first (`ops.lock_project_items()`: the docs'
+rows, the top-level items, all items and their `Todo` rows, the public
+links), then both projects' rows (pk order, without the key), read
+again; each move then finds its locks held. Refused under them, rolling back whole with the form's error (a
 400 in the API): the source or the target archived meanwhile ("Nothing
 moves into or out of an archived project."), and **the plan changed**:
 what the person confirmed (counts, people joining, clients seeing,
@@ -110,10 +113,9 @@ projects'); an item shown to clients meanwhile refuses the whole merge
 
 Known, not solved here: a list, folder, doc, file or check-in created
 at the top of the source in the same moment (they don't lock the
-project) can end up in the archived source; it can be moved by hand.
-`move_to_project()` locking projects before items can deadlock with
-ordinary changes (verification round 8, fixed separately); the merge
-doesn't depend on it.
+project) and committed after the merge read the source can end up in
+the archived source; it can be moved by hand. One committed before the
+merge locked the projects changes the plan, so the merge is refused.
 
 ## Basecamp
 
@@ -143,12 +145,3 @@ own Basecamp project is unchanged.
 - `biwak projects merge PROJECT --into TARGET [--confirm]` (CLI
   0.92.0; `MINIMUM` unchanged): without `--confirm` it prints what the
   merge would do and that `--confirm` goes ahead.
-
-## Done when
-
-- Tests: the operation (each kind moving, trashed items staying
-  trashed, archived lists, people joining, people dropped, visibility,
-  events in both projects, the source archived and marked, refused
-  meanwhile), the page as staff, client and external (404/403), the
-  API, the CLI, the palette, the importer following the merge.
-- Help in `docs/orientation.md` and `.de.md`; texts translated.

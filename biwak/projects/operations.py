@@ -934,14 +934,17 @@ def merge_project(source, *, into, actor, key=None):
     members join, everything in it moves there through
     ``move_to_project()`` (what's in the trash too, staying there), it's
     archived, empty, and marked ``merged_into``; a ``merged`` event in
-    both. Both projects locked once at the start, in one order
-    (``lock_projects()``) and read again: archived meanwhile, or ``key``
+    both. In the one lock order (``lock_projects()``, verification round
+    8): everything in the source first (``lock_project_items()``), then
+    both projects' rows, read again: archived meanwhile, or ``key``
     (``MergePlan.key()``, what the person confirmed) differing from the
-    plan now, nothing is merged. Returns the target."""
+    plan now, nothing is merged. Each move then finds its locks held.
+    Returns the target."""
     from biwak.items import operations as item_ops
 
     if not can_merge(actor):
         raise PermissionError("Only own staff merge projects.")
+    roots = item_ops.lock_project_items(source)
     projects = item_ops.lock_projects(source.pk, into.pk)
     source, target = projects[source.pk], projects[into.pk]
     if refused := merge_refused(source, target):
@@ -955,7 +958,7 @@ def merge_project(source, *, into, actor, key=None):
         .order_by("pk")
     ):
         add_member(target, user, actor=actor, inactive=True)
-    for item in _merged_roots(source):
+    for item in _merged_roots(source, roots):
         item_ops.move_to_project(item, project=target, actor=actor, trace=False)
     source.merged_into = target
     source.save(update_fields=["merged_into"])
@@ -971,13 +974,13 @@ def merge_project(source, *, into, actor, key=None):
     return target
 
 
-def _merged_roots(source):
-    """What's at the top of ``source``, trashed and archived too, in its
-    kinds' order"""
+def _merged_roots(source, pks):
+    """What's at the top of ``source`` of the locked ``pks``, trashed and
+    archived too, in its kinds' order"""
     from biwak.items.models import Item
 
     return list(
-        Item.objects.filter(project=source, parent=None).order_by(
+        Item.objects.filter(project=source, parent=None, pk__in=pks).order_by(
             "kind", "position", "pk"
         )
     )

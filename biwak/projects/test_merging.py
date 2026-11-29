@@ -2,7 +2,7 @@
 operation and its plan"""
 
 from django.core.files.base import ContentFile
-from django.test import TestCase
+from django.test import TestCase, TransactionTestCase
 
 from biwak.activity import feed
 from biwak.activity.models import Action, Event, Subscription
@@ -11,6 +11,7 @@ from biwak.checkins.models import Occurrence
 from biwak.checkins.support import at, on_the_checkins_day
 from biwak.items import operations as ops, visibility
 from biwak.items.models import Item, Kind, Status
+from biwak.items.test_lock_order import Race
 from biwak.projects import operations as project_ops
 from biwak.projects.models import Membership, Project
 from biwak.public_links import operations as link_ops
@@ -316,3 +317,48 @@ class PlanTest(Fixture, TestCase):
         self.assertEqual(project_ops.merge_plan(self.pitch, self.website).key(), key)
         Membership.objects.create(project=self.pitch, user=self.eve)
         self.assertNotEqual(project_ops.merge_plan(self.pitch, self.website).key(), key)
+
+
+class LockOrderTest(TransactionTestCase):
+    """Merging locks everything in the source, then the projects' rows
+    (the one lock order, verification round 8): a change in the source at
+    the same moment waits or is waited for, never deadlocks"""
+
+    def setUp(self):
+        self.ada = person("Ada")
+        self.pitch = project("Pitch", members=[self.ada])
+        self.website = project("Website", members=[self.ada])
+        self.list = ops.create_list(project=self.pitch, title="Tent", creator=self.ada)
+        self.water = ops.create_todo(
+            todolist=self.list, title="Water", creator=self.ada
+        )
+
+    def complete(self):
+        ops.complete(Item.objects.get(pk=self.water.pk), actor=self.ada)
+
+    def merge(self):
+        project_ops.merge_project(
+            Project.objects.get(pk=self.pitch.pk),
+            into=Project.objects.get(pk=self.website.pk),
+            actor=self.ada,
+        )
+
+    def check(self, race):
+        self.assertEqual({k: repr(v)[:200] for k, v in race.errors.items()}, {})
+        water = Item.objects.select_related("todo").get(pk=self.water.pk)
+        self.assertEqual(water.project_id, self.website.pk)
+        self.assertTrue(water.todo.is_completed)
+
+    def test_completing_while_merging(self):
+        self.check(
+            Race(self.complete, self.merge, pause="biwak.items.operations.record")
+        )
+
+    def test_merging_while_completing(self):
+        self.check(
+            Race(
+                self.merge,
+                self.complete,
+                pause="biwak.items.operations.lock_projects",
+            )
+        )

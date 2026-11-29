@@ -333,6 +333,29 @@ def _lock_docs(item):
     )
 
 
+def lock_project_items(project):
+    """Everything in ``project`` locked in the one order, before its row
+    (``lock_projects()``; merging it, specs/merging-projects.md): the
+    docs' rows, its top-level items (roots and lists, ``lock_lists()``),
+    all its items and their ``Todo`` rows, its public links. Returns the
+    pks of the top-level items locked."""
+    pks = list(Item.objects.filter(project=project).values_list("pk", flat=True))
+    list(
+        Doc.objects
+        .select_for_update(of=("self",))
+        .filter(item__in=pks)
+        .order_by("pk")
+        .values_list("pk", flat=True)
+    )
+    roots = list(
+        Item.objects.filter(project=project, parent=None).values_list("pk", flat=True)
+    )
+    lock_lists(*roots)
+    _lock_items(*pks)
+    lock_links(project=project)
+    return roots
+
+
 def lock_todo_lists(items):
     """The lists the to-dos are in now locked (``lock_lists()``), in one
     order: those of the instances, read again under the locks, and the
