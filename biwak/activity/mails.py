@@ -478,6 +478,14 @@ MAILABLE = {
     "marked_unread_at__isnull": True,
 }
 
+# Marked sent without a mail (``Notification.skipped``), still unread in
+# the lantern
+SKIPPED_UNREAD = {
+    "skipped": True,
+    "read_at__isnull": True,
+    "marked_unread_at__isnull": True,
+}
+
 
 def _claim(pks, now):
     """Locks and marks the notifications as sent (skipping those another
@@ -735,15 +743,20 @@ def _prepare(user, pks, now, build, kind):
     if not claimed:
         return False
     # Completing and reopening not mailed yet, after the digest's midnight
-    # too: what cancels out is never mailed, today or tomorrow
+    # too: what cancels out is never mailed, today or tomorrow. Those
+    # marked sent without a mail and unread too, as in the lantern (found
+    # 2026-11-29, verification: the reopening of a completion skipped
+    # while the address bounced was mailed alone)
     others = done_neighbours(
-        Notification.objects.filter(user=user, **MAILABLE), claimed
+        Notification.objects.filter(Q(**MAILABLE) | Q(**SKIPPED_UNREAD), user=user),
+        claimed,
     )
     deliverable = _deliverable(claimed, user, others=others)
     if others:
         hidden = _cancelled(claimed, others)
         Notification.objects.filter(
-            pk__in=[n.pk for n in others if n.event_id in hidden], **MAILABLE
+            Q(**MAILABLE) | Q(**SKIPPED_UNREAD),
+            pk__in=[n.pk for n in others if n.event_id in hidden],
         ).delete()
     message = None
     if deliverable:

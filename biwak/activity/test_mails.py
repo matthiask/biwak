@@ -756,6 +756,24 @@ class BackAndForthTest(MailsBase):
         self.assertEqual(mail.outbox, [])
         self.assertFalse(Notification.objects.filter(user=self.bob).exists())
 
+    def test_a_completion_skipped_without_a_mail_cancels_out_too(self):
+        """Marked sent without a mail (``skipped``), unread in the lantern:
+        its reopening cancels out in mails as in the lantern (found
+        2026-11-29, verification: the reopening was mailed alone)"""
+        self.bob.mail_undeliverable_at = timezone.now()
+        self.bob.save()
+        self.act(lambda: ops.complete(self.todo, actor=self.ada))
+        # Mail to them works again (the admin): what waited is skipped
+        self.bob.mail_undeliverable_at = None
+        self.bob.save()
+        self.assertTrue(Notification.objects.get(user=self.bob).skipped)
+        self.act(lambda: ops.reopen(self.todo, actor=self.ada))
+        self.assertEqual(lantern.menu(self.bob)[1], [])
+        mail.outbox.clear()
+        self.assertEqual(self.send(timezone.now() + dt.timedelta(minutes=11)), 0)
+        self.assertEqual(mail.outbox, [])
+        self.assertEqual(lantern.menu(self.bob)[1], [])
+
     def test_the_net_change_is_mailed_once(self):
         for run in [ops.complete, ops.reopen, ops.complete]:
             self.act(lambda run=run: run(self.todo, actor=self.ada))
