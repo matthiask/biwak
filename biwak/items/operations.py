@@ -1992,12 +1992,17 @@ def copy_list(
             recurrence_count=todo.recurrence_count,
             recurrence_anchor=anchor,
         )
-        assignees = [
-            a.user_id for a in todo.assignment_set.all() if a.user_id in staying_ids
-        ]
+        # Who assigned them stays (decided 2026-11-29 by the user,
+        # verification round 4)
+        assigners = {
+            a.user_id: a.assigned_by_id
+            for a in todo.assignment_set.all()
+            if a.user_id in staying_ids
+        }
+        assignees = list(assigners)
         Assignment.objects.bulk_create([
-            Assignment(todo_id=new.pk, user_id=pk, assigned_by=actor, assigned_at=now)
-            for pk in assignees
+            Assignment(todo_id=new.pk, user_id=pk, assigned_by_id=by, assigned_at=now)
+            for pk, by in assigners.items()
         ])
         # Assigned means subscribed (specs/subscribers.md), told by nobody:
         # one event for the copy. Deactivated people stay assigned

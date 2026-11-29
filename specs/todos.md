@@ -41,7 +41,9 @@ groupings and "assigned by" 2026-11-21; filters on a list 2026-11-24).
   `Assignment` (todo, user, `assigned_by` nullable, `assigned_at`; the
   old table name `items_todo_assignees`, audited). `assign()` records its
   actor, or `assigned_by={user pk: assigner}`; the next recurring to-do
-  keeps each assignment's assigner, the importer leaves it empty
+  keeps each assignment's assigner, so does a copied list (and a
+  project or list made from a template; decided 2026-11-29 by the user,
+  verification round 4), the importer leaves it empty
   (Basecamp doesn't say).
 - **The picker** (`frontend/people-picker.js`, `PeopleField`, also for
   subscribers and whom to notify): pills with

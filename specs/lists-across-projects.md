@@ -28,7 +28,9 @@ Templates copy lists the same way (`templates.md`).
   won't see the copy: left unassigned." Deactivated people stay
   assigned where they see the copy, not subscribed (they can't be) and
   never added as members (decided 2026-11-28, verification round 1: the
-  copy failed on them).
+  copy failed on them). Who assigned them stays too (`assigned_by`, also
+  empty; decided 2026-11-29 by the user, verification round 4: the
+  copier became the assigner).
 - **Dates:** "Keep", "Move by N days" (due and start dates together),
   or "Remove"; recurrence rules stay.
 - **Visibility** is the target's: the copy is internal unless "Visible
