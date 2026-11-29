@@ -219,3 +219,70 @@ class TodoMoveCLITest(test_cli.CLITest):
         self.assertEqual(result.exit_code, 0)
         self.a.refresh_from_db()
         self.assertEqual(self.a.parent_id, elsewhere.pk)
+
+
+class MergeCLITest(test_cli.CLITest):
+    """``biwak projects merge`` (specs/merging-projects.md)"""
+
+    def setUp(self):
+        super().setUp()
+        self.bob = person("Bob")
+        self.pitch = project("Pitch", members=[self.ada, self.bob])
+        ops.create_list(project=self.pitch, title="Tent", creator=self.ada)
+
+    def test_says_first_then_merges(self):
+        result = self.biwak(
+            "projects", "merge", self.pitch.pk, "--into", self.project.pk
+        )
+        self.assertNotEqual(result.exit_code, 0)
+        self.assertIn("Moves 1 list to Website.", result.output)
+        self.assertIn("Bob Example will be added to Website.", result.output)
+        self.assertIn("Add --confirm to merge anyway.", result.output)
+        self.assertTrue(self.pitch.items.exists())
+        data = json.loads(
+            self.biwak(
+                "projects",
+                "merge",
+                self.pitch.pk,
+                "--into",
+                self.project.pk,
+                "--confirm",
+                "--json",
+            ).stdout
+        )
+        self.assertEqual(data["id"], self.project.pk)
+        self.assertFalse(self.pitch.items.exists())
+        self.pitch.refresh_from_db()
+        self.assertIsNotNone(self.pitch.archived_at)
+        output = self.biwak("projects", "--archived", "--json").stdout
+        merged = next(p for p in json.loads(output) if p["id"] == self.pitch.pk)
+        self.assertEqual(merged["merged_into_id"], self.project.pk)
+
+    def test_the_output(self):
+        result = self.biwak(
+            "projects", "merge", self.pitch.pk, "--into", self.project.pk, "--confirm"
+        )
+        self.assertEqual(
+            result.output, f"Merged #{self.pitch.pk} into #{self.project.pk} Website.\n"
+        )
+
+    def test_refused(self):
+        cleo = person("Cleo", client=True)
+        Membership.objects.create(project=self.pitch, user=cleo)
+        Membership.objects.create(project=self.project, user=cleo)
+        result = self.biwak(
+            "projects",
+            "merge",
+            self.pitch.pk,
+            "--into",
+            self.project.pk,
+            "--confirm",
+            user=cleo,
+        )
+        self.assertEqual(result.exit_code, 1)
+        self.assertIn("Only own staff merge projects.", result.output)
+        result = self.biwak(
+            "projects", "merge", self.pitch.pk, "--into", self.pitch.pk, "--confirm"
+        )
+        self.assertEqual(result.exit_code, 1)
+        self.assertIn("A project can't be merged into itself.", result.output)

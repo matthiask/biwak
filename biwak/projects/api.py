@@ -13,7 +13,14 @@ from ninja import Field, Router, Schema, Status
 from ninja.errors import HttpError
 
 from biwak.accounts.models import Color, User
-from biwak.api_conventions import PersonOut, absolute, html, person_out
+from biwak.api_conventions import (
+    PersonOut,
+    Refused,
+    absolute,
+    ask,
+    html,
+    person_out,
+)
 from biwak.bookmarks.models import Bookmark
 from biwak.organizations.models import Organization
 from biwak.organizations.people import shows_email
@@ -48,6 +55,11 @@ class ProjectOut(Schema):
     archived_at: dt.datetime | None
     # A template (specs/templates.md): new projects start as a copy of it
     is_template: bool
+    merged_into_id: int | None = Field(
+        description="Merged into this project, archived since"
+        " (specs/merging-projects.md); null when it wasn't, or when you can't"
+        " open that one."
+    )
     url: str
 
 
@@ -75,6 +87,13 @@ def project_out(project, user):
         ),
         "archived_at": project.archived_at,
         "is_template": project.is_template,
+        "merged_into_id": project.merged_into_id
+        if project.merged_into_id
+        and Project.objects
+        .accessible_to(user)
+        .filter(pk=project.merged_into_id)
+        .exists()
+        else None,
         "url": absolute(project.get_absolute_url()),
     }
 
@@ -460,6 +479,46 @@ def project_update(request, project_id: int, data: ProjectPatch):
         else:
             project_ops.unarchive_project(project, actor=request.user)
     return project_out(project, request.user)
+
+
+class MergeIn(Schema):
+    into_id: int
+    # Merging moves everything and adds people: say what first
+    confirm: bool = False
+
+
+@router.post("projects/{project_id}/merge/", response=ProjectOut)
+def project_merge(request, project_id: int, data: MergeIn):
+    """Merges the project into ``into_id`` (specs/merging-projects.md): its
+    members join that one, everything in it moves there (what's in the
+    trash too) and it's archived, empty. Own staff. Without ``confirm`` a
+    400 saying what it does (what moves, who joins, which clients see
+    what, who loses something). Returns the project merged into."""
+    from biwak.projects.merging import merge_text
+
+    project = project_for(request, project_id)
+    if not project_ops.can_merge(request.user):
+        raise HttpError(403, _("Only own staff merge projects."))
+    target = project_for(request, data.into_id)
+    if refused := project_ops.merge_refused(project, target):
+        raise HttpError(400, refused)
+    plan = project_ops.merge_plan(project, target)
+    if not data.confirm:
+        raise Refused(
+            ask(
+                "confirm",
+                merge_text(plan, request.user),
+                _("Send “confirm”: true to merge them anyway."),
+            )
+        )
+    try:
+        project_ops.merge_project(
+            project, into=target, actor=request.user, key=plan.key()
+        )
+    except ValueError as exc:
+        raise HttpError(400, str(exc)) from exc
+    target.refresh_from_db()
+    return project_out(target, request.user)
 
 
 # Inviting several people at once, and the invitations (specs/activation.md, "Inviting")

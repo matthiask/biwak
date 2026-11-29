@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Biwak\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-29 13:00+0100\n"
+"POT-Creation-Date: 2026-11-29 13:50+0100\n"
 "PO-Revision-Date: 2026-11-22 14:00+0100\n"
 "Last-Translator: Biwak\n"
 "Language-Team: German\n"
@@ -1075,7 +1075,7 @@ msgstr "Beginnt heute"
 
 #: biwak/activity/digest.py biwak/activity/notify.py biwak/activity/timeline.py
 #: biwak/items/across.py biwak/organizations/operations.py
-#: biwak/projects/template_views.py
+#: biwak/projects/merging.py biwak/projects/template_views.py
 msgid "and"
 msgstr "und"
 
@@ -1106,35 +1106,40 @@ msgid_plural "%(count)d to-dos"
 msgstr[0] "%(count)d To-do"
 msgstr[1] "%(count)d To-dos"
 
-#: biwak/activity/feed.py biwak/projects/template_views.py
+#: biwak/activity/feed.py biwak/projects/merging.py
+#: biwak/projects/template_views.py
 #, python-format
 msgid "%(count)d list"
 msgid_plural "%(count)d lists"
 msgstr[0] "%(count)d Liste"
 msgstr[1] "%(count)d Listen"
 
-#: biwak/activity/feed.py biwak/projects/template_views.py
+#: biwak/activity/feed.py biwak/projects/merging.py
+#: biwak/projects/template_views.py
 #, python-format
 msgid "%(count)d message"
 msgid_plural "%(count)d messages"
 msgstr[0] "%(count)d Mitteilung"
 msgstr[1] "%(count)d Mitteilungen"
 
-#: biwak/activity/feed.py biwak/projects/template_views.py
+#: biwak/activity/feed.py biwak/projects/merging.py
+#: biwak/projects/template_views.py
 #, python-format
 msgid "%(count)d folder"
 msgid_plural "%(count)d folders"
 msgstr[0] "%(count)d Ordner"
 msgstr[1] "%(count)d Ordner"
 
-#: biwak/activity/feed.py biwak/projects/template_views.py
+#: biwak/activity/feed.py biwak/projects/merging.py
+#: biwak/projects/template_views.py
 #, python-format
 msgid "%(count)d doc"
 msgid_plural "%(count)d docs"
 msgstr[0] "%(count)d Dokument"
 msgstr[1] "%(count)d Dokumente"
 
-#: biwak/activity/feed.py biwak/projects/template_views.py
+#: biwak/activity/feed.py biwak/projects/merging.py
+#: biwak/projects/template_views.py
 #, python-format
 msgid "%(count)d check-in"
 msgid_plural "%(count)d check-ins"
@@ -1148,7 +1153,7 @@ msgid_plural "%(count)d answers"
 msgstr[0] "%(count)d Antwort"
 msgstr[1] "%(count)d Antworten"
 
-#: biwak/activity/feed.py biwak/items/views.py
+#: biwak/activity/feed.py biwak/items/views.py biwak/projects/merging.py
 #, python-format
 msgid "%(count)d item"
 msgid_plural "%(count)d items"
@@ -1686,9 +1691,15 @@ msgctxt "action"
 msgid "added to-dos"
 msgstr "To-dos hinzugefügt"
 
+#: biwak/activity/models.py
+msgctxt "action"
+msgid "merged"
+msgstr "zusammengeführt"
+
 #: biwak/activity/models.py biwak/bookmarks/models.py biwak/files/models.py
 #: biwak/forwarding/views.py biwak/items/across.py biwak/items/assigning.py
-#: biwak/items/by_due.py biwak/items/models.py biwak/projects/models.py
+#: biwak/items/by_due.py biwak/items/models.py biwak/projects/merging.py
+#: biwak/projects/models.py
 msgid "project"
 msgstr "Projekt"
 
@@ -3267,7 +3278,7 @@ msgid_plural "%(count)d other people"
 msgstr[0] "%(count)d weitere Person"
 msgstr[1] "%(count)d weitere Personen"
 
-#: biwak/items/across.py biwak/items/assigning.py
+#: biwak/items/across.py biwak/items/assigning.py biwak/projects/merging.py
 #, python-format
 msgid "%(names)s will be added to %(project)s."
 msgid_plural "%(names)s will be added to %(project)s."
@@ -4076,7 +4087,7 @@ msgstr "In einem archivierten Projekt kommt nichts dazu."
 msgid "It's in this project already."
 msgstr "Es ist schon in diesem Projekt."
 
-#: biwak/items/operations.py
+#: biwak/items/operations.py biwak/projects/operations.py
 msgid "Nothing moves into or out of an archived project."
 msgstr "In ein archiviertes Projekt und aus einem heraus wird nichts verschoben."
 
@@ -4359,7 +4370,7 @@ msgstr "Nur Mitarbeitende verwalten Organisationen."
 msgid "%(people)s. Send the IDs of those who move along in move_ids ([] for nobody)."
 msgstr "%(people)s. Schick die IDs derer, die mitverschoben werden, in move_ids ([] für niemanden)."
 
-#: biwak/organizations/api.py
+#: biwak/organizations/api.py biwak/projects/api.py
 msgid "Send “confirm”: true to merge them anyway."
 msgstr "Sende „confirm“: true, um sie trotzdem zusammenzuführen."
 
@@ -4851,7 +4862,7 @@ msgstr "%(organization)s zusammenführen"
 msgid "Its people and domains move to the organization you pick, and %(organization)s is deleted."
 msgstr "Die Personen und Domains wechseln zur gewählten Organisation, und %(organization)s wird gelöscht."
 
-#: biwak/organizations/views.py
+#: biwak/organizations/views.py biwak/projects/merging.py
 msgid "Merge"
 msgstr "Zusammenführen"
 
@@ -5255,6 +5266,11 @@ msgstr "Deaktivieren…"
 msgid "Reset sign-in…"
 msgstr "Anmeldung zurücksetzen…"
 
+#: biwak/palette/actions.py biwak/projects/merging.py
+#: biwak/templates/projects/project_detail.html
+msgid "Merge into…"
+msgstr "Zusammenführen mit…"
+
 #: biwak/palette/actions.py
 msgid "Latest update first"
 msgstr "Letzte Aktivität zuerst"
@@ -5387,6 +5403,10 @@ msgid "%(field)s can't be empty."
 msgstr "%(field)s darf nicht leer sein."
 
 #: biwak/projects/api.py
+msgid "Only own staff merge projects."
+msgstr "Nur Mitarbeitende der eigenen Organisation führen Projekte zusammen."
+
+#: biwak/projects/api.py
 #, python-format
 msgid "Nobody has been invited. %(errors)s"
 msgstr "Niemand wurde eingeladen. %(errors)s"
@@ -5510,6 +5530,79 @@ msgstr "Einladung zurückziehen?"
 msgid "Withdraw"
 msgstr "Zurückziehen"
 
+#: biwak/projects/merging.py biwak/projects/template_views.py
+#, python-format
+msgid "%(count)d file"
+msgid_plural "%(count)d files"
+msgstr[0] "%(count)d Datei"
+msgstr[1] "%(count)d Dateien"
+
+#: biwak/projects/merging.py
+#, python-format
+msgid "Moves %(what)s to %(target)s, and %(trashed)s in the trash."
+msgstr "Verschiebt %(what)s nach %(target)s, dazu %(trashed)s im Papierkorb."
+
+#: biwak/projects/merging.py
+#, python-format
+msgid "Moves %(what)s to %(target)s."
+msgstr "Verschiebt %(what)s nach %(target)s."
+
+#: biwak/projects/merging.py
+#, python-format
+msgid "Moves %(trashed)s in the trash to %(target)s."
+msgstr "Verschiebt %(trashed)s im Papierkorb nach %(target)s."
+
+#: biwak/projects/merging.py
+#, python-format
+msgid "%(source)s is empty: nothing moves."
+msgstr "%(source)s ist leer: Es wird nichts verschoben."
+
+#: biwak/projects/merging.py
+#, python-format
+msgid "%(name)s (client)"
+msgstr "%(name)s (Kund:in)"
+
+#: biwak/projects/merging.py
+#, python-format
+msgid "%(count)d other client"
+msgid_plural "%(count)d other clients"
+msgstr[0] "%(count)d weitere:r Kund:in"
+msgstr[1] "%(count)d weitere Kund:innen"
+
+#: biwak/projects/merging.py
+#, python-format
+msgid "%(names)s will see %(project)s's visible items."
+msgid_plural "%(names)s will see %(project)s's visible items."
+msgstr[0] "%(names)s sieht, was in %(project)s für Kund:innen sichtbar ist."
+msgstr[1] "%(names)s sehen, was in %(project)s für Kund:innen sichtbar ist."
+
+#: biwak/projects/merging.py
+#, python-format
+msgid "%(names)s won't see %(source)s's items in %(target)s: they'll be unassigned and unsubscribed."
+msgid_plural "%(names)s won't see %(source)s's items in %(target)s: they'll be unassigned and unsubscribed."
+msgstr[0] "%(names)s sieht die Inhalte von %(source)s in %(target)s nicht: Zuweisungen und Abonnements fallen weg."
+msgstr[1] "%(names)s sehen die Inhalte von %(source)s in %(target)s nicht: Zuweisungen und Abonnements fallen weg."
+
+#: biwak/projects/merging.py
+#, python-format
+msgid "%(target)s is limited: staff who aren't members won't see %(source)s's items anymore."
+msgstr "%(target)s ist eingeschränkt: Mitarbeitende, die nicht Mitglied sind, sehen die Inhalte von %(source)s nicht mehr."
+
+#: biwak/projects/merging.py
+#, python-format
+msgid "%(source)s will be archived, marked as merged into %(target)s."
+msgstr "%(source)s wird archiviert und als mit %(target)s zusammengeführt markiert."
+
+#: biwak/projects/merging.py
+#, python-format
+msgid "Merged %(source)s into %(target)s."
+msgstr "%(source)s wurde mit %(target)s zusammengeführt."
+
+#: biwak/projects/merging.py
+#, python-format
+msgid "Everything in %(project)s moves to the project you choose, its people join it, and %(project)s is archived."
+msgstr "Alles in %(project)s wird in das gewählte Projekt verschoben, seine Personen kommen dazu, und %(project)s wird archiviert."
+
 #: biwak/projects/models.py
 msgid "Latest update"
 msgstr "Letzte Aktivität"
@@ -5563,6 +5656,10 @@ msgid "archived at"
 msgstr "archiviert am"
 
 #: biwak/projects/models.py
+msgid "merged into"
+msgstr "zusammengeführt mit"
+
+#: biwak/projects/models.py
 msgid "last client activity at"
 msgstr "letzte Aktivität von Kund:innen am"
 
@@ -5614,16 +5711,22 @@ msgstr "%(actor)s hat dich zu Biwak eingeladen"
 msgid "Templates are for all staff."
 msgstr "Vorlagen sind für das ganze Team."
 
+#: biwak/projects/operations.py
+msgid "A project can't be merged into itself."
+msgstr "Ein Projekt kann nicht mit sich selbst zusammengeführt werden."
+
+#: biwak/projects/operations.py
+msgid "Templates aren't merged."
+msgstr "Vorlagen werden nicht zusammengeführt."
+
+#: biwak/projects/operations.py
+#, python-format
+msgid "%(source)s or %(target)s changed meanwhile: nothing was merged."
+msgstr "%(source)s oder %(target)s wurde inzwischen geändert: Es wurde nichts zusammengeführt."
+
 #: biwak/projects/overview.py
 msgid "A–Z"
 msgstr "A–Z"
-
-#: biwak/projects/template_views.py
-#, python-format
-msgid "%(count)d file"
-msgid_plural "%(count)d files"
-msgstr[0] "%(count)d Datei"
-msgstr[1] "%(count)d Dateien"
 
 #: biwak/projects/template_views.py
 msgid "Projects made from it get its description, to change."
@@ -7154,6 +7257,25 @@ msgid "edited the project"
 msgstr "hat das Projekt bearbeitet"
 
 #: biwak/templates/activity/_event.html
+#, python-format
+msgid "merged %(source)s into %(target)s"
+msgstr "hat %(source)s mit %(target)s zusammengeführt"
+
+#: biwak/templates/activity/_event.html
+#, python-format
+msgid "merged another project into %(target)s"
+msgstr "hat ein anderes Projekt mit %(target)s zusammengeführt"
+
+#: biwak/templates/activity/_event.html
+#, python-format
+msgid "merged %(source)s into another project"
+msgstr "hat %(source)s mit einem anderen Projekt zusammengeführt"
+
+#: biwak/templates/activity/_event.html
+msgid "merged a project into another one"
+msgstr "hat ein Projekt mit einem anderen zusammengeführt"
+
+#: biwak/templates/activity/_event.html
 msgid "joined the project"
 msgstr "ist dem Projekt beigetreten"
 
@@ -8664,6 +8786,15 @@ msgid "Undo"
 msgstr "Rückgängig"
 
 #: biwak/templates/projects/_page.html
+#, python-format
+msgid "merged into %(target)s"
+msgstr "mit %(target)s zusammengeführt"
+
+#: biwak/templates/projects/_page.html
+msgid "merged into another project"
+msgstr "mit einem anderen Projekt zusammengeführt"
+
+#: biwak/templates/projects/_page.html
 msgid "No archived projects."
 msgstr "Keine archivierten Projekte."
 
@@ -8853,6 +8984,16 @@ msgstr "Eine Vorlage: Neue Projekte beginnen als Kopie davon, samt Sichtbarkeit 
 #: biwak/templates/projects/project_detail.html
 msgid "All templates"
 msgstr "Alle Vorlagen"
+
+#: biwak/templates/projects/project_detail.html
+#, python-format
+msgid "Merged into %(target)s %(when)s."
+msgstr "Mit %(target)s zusammengeführt %(when)s."
+
+#: biwak/templates/projects/project_detail.html
+#, python-format
+msgid "Merged into another project %(when)s."
+msgstr "Mit einem anderen Projekt zusammengeführt %(when)s."
 
 #: biwak/templates/projects/project_detail.html
 #, python-format

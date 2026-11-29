@@ -1,0 +1,147 @@
+# Merging projects
+
+Merging one project into another: everything in it moves there, its
+people join, and it's archived, empty. For two projects which turned
+out to be one (an imported Basecamp project next to the one people
+started in Biwak, a pitch that became the website). Decided by the user
+2026-11-29.
+
+**Status:** built (2026-11-29).
+
+**Depends on:** `lists-across-projects.md` ("Moving to another
+project": `move_to_project()`, `ops.staying()`, `people_plan()`),
+`archiving.md`, `access.md` ("Decided under the locks"),
+`import-basecamp.md`.
+
+## What it does
+
+- **"Merge into…"** (German "Zusammenführen mit…") in a project's "More"
+  menu and the palette, for the own staff (decided 2026-11-29 by the
+  user: the people who move things to another project, not clients and
+  not externals; `project_ops.can_merge()`, `sees_all_access` like
+  managing members, since a merge adds all the source's people to the
+  target). Not on templates, not on archived projects. A modal like
+  the other forms (`form_response`) with the target project: the
+  combobox of the projects the person can open, active, no templates,
+  not the project itself (`merge_targets()`). Offered only where there
+  is one.
+- **The modal says first what it does** (decided 2026-11-29 by the
+  user), before anything happens, as "Move to…" asks: what moves,
+  counted ("Moves 2 lists, 5 messages, 1 folder, 3 docs, 4 files and 1
+  check-in to Website, and 2 items in the trash."), who joins the
+  target ("Ada Example and Bob Example will be added to Website."),
+  clients named on their own ("Cleo Example (client) will see
+  Website's visible items."), the target's clients who will see the
+  source's visible items ("Dora Example (client) will see Pitch's
+  visible items."), who loses what (`people_plan()`'s dropped, as for
+  moves: "Eve Example won't see Pitch's items in Website: they'll be
+  unassigned and unsubscribed."; and, from an all-access project into a
+  limited one, "Website is limited: staff who aren't members won't see
+  Pitch's items anymore."), and "Pitch will be archived, marked as
+  merged into Website." The first submit shows them with `confirmed`
+  set (`Confirming`), the second merges; the button is "Merge",
+  destructive (`btn-destructive`, `ui.md`: it can't be undone in one
+  step). People are named only where the reader may know them
+  (`people_known_to()`); the merge being for the own staff, that's
+  everybody.
+- **Everything moves** (decided 2026-11-29 by the user): every
+  top-level item of the source, lists, messages, folders with their
+  contents, docs, files and check-ins (with their occurrences and
+  answers: check-ins are movable since, `lists-across-projects.md`),
+  archived lists and **what's in the trash** too (it stays in the trash,
+  restorable in the target; restoring asks about the clients who saw it
+  before, as for moves, `visibility.clients_then()`). Through
+  `move_to_project()`, one item after the other in their kind's order,
+  so its rules apply: visibility (the switch kept, internal items' past
+  events out of clients' sight), people, events, public links ending,
+  bookmarks, attachments. Nothing is left in the source.
+- **Same-named lists stay side by side** (decided 2026-11-29 by the
+  user): nothing is combined, renamed or deduplicated.
+- **All members of the source join the target** (decided 2026-11-29 by
+  the user): staff, externals and clients, with the default
+  notification choice (only when tagged), recorded as "added", before
+  the items move, so the moves keep them. Also inactive ones (decided on
+  the way, 2026-11-29: people waiting to be activated or deactivated
+  are members of the source, and would otherwise lose the project once
+  activated; `add_member(inactive=True)`, as the importer adds them).
+  People who were members of both stay as they are, their notification
+  choice for the target too.
+- **The source is archived afterwards**, empty (`archive_project()`:
+  its own "archived" event), and remembers where it went:
+  `Project.merged_into` (decided on the way, 2026-11-29: a link, not a
+  line in the description, which is stored in one language and goes
+  stale when the target is renamed). Its page says "Merged into
+  Website on 29 November 2026." instead of "Archived …", the target
+  linked and named only for readers who may open it ("Merged into
+  another project …" else); the archive on the projects page says
+  "merged into Website" in the row. Its own history (joined, added,
+  archived, the merge) stays readable there. Bringing it back from the
+  archive is possible, as for any archived project; it stays marked as
+  merged.
+- **A `merged` event in both projects** (project events, no item: own
+  staff and externals with access see them, clients don't, like
+  "joined"): "merged Pitch into Website", each project named only to
+  readers who may open it now ("merged another project into Website",
+  `feed.add_projects()`), notifying nobody (`SILENT`). The items' own
+  `moved` events are recorded in the target as for every move (the
+  restore question needs them); the trace of each in the source isn't
+  (`move_to_project(trace=False)`): the merge's event says it.
+- **What stays with the source** (decided on the way, 2026-11-29, for
+  the user to confirm: `decisions-to-confirm.md`): what's on the
+  project rather than in it: its links (`bookmarks.Link`), people's
+  bookmarks of the project, notification choices for it, its color
+  and description. The archived source shows them as before.
+
+## Under the locks
+
+One transaction (`project_ops.merge_project()`, `@transaction.atomic`),
+in the one lock order (`ops.lock_projects()`, `access.md` "Decided under
+the locks", verification round 8: items first, project rows last):
+everything in the source first (`ops.lock_project_items()`: the docs'
+rows, the top-level items, all items and their `Todo` rows, the public
+links), then both projects' rows (pk order, without the key), read
+again; each move then finds its locks held. Refused under them, rolling back whole with the form's error (a
+400 in the API): the source or the target archived meanwhile ("Nothing
+moves into or out of an archived project."), and **the plan changed**:
+what the person confirmed (counts, people joining, clients seeing,
+people dropped) is compared with the plan computed under the locks
+(`merge_plan()`'s `key()`), "Pitch or Website changed meanwhile:
+nothing was merged." Sending it again shows the new plan. Each item's
+move takes its own locks as before (`lock_lists()` after the
+projects'); an item shown to clients meanwhile refuses the whole merge
+(`ShownMeanwhile`).
+
+Known, not solved here: a list, folder, doc, file or check-in created
+at the top of the source in the same moment (they don't lock the
+project) and committed after the merge read the source can end up in
+the archived source; it can be moved by hand. One committed before the
+merge locked the projects changes the plan, so the merge is refused.
+
+## Basecamp
+
+Decided 2026-11-29 (the user: "later import runs of either Basecamp
+project follow the merge"). The importer's mappings
+(`ImportedObject`) point at items wherever they are, so the recordings
+of the source's Basecamp project are updated in the target, like items
+moved in Biwak. **A run for the source's Basecamp project runs against
+the target** (`Importer._merged()`, following `merged_into` to the end):
+its mapping stays on the source (archived, nothing un-archives it:
+archiving follows Basecamp only at the first import), but new people
+of the Basecamp project join the target and new recordings are created
+there, as new to-dos of a list moved in Biwak are created in its new
+project. The report says "merged into Website in Biwak: imported
+there". The project's own fields (name, description, all-access)
+still go to the source, never to the target. A run for the target's
+own Basecamp project is unchanged.
+
+## API and CLI
+
+- `POST /api/v1/projects/{id}/merge/ {"into_id": TARGET, "confirm":
+  true}` (`into_id` like `organizations/{id}/merge/`): own staff; 400
+  with the plan's sentences (`Refused`, `send` naming `confirm`) unless
+  `confirm`, since a merge always moves and adds; returns the target.
+  The projects' `merged_into_id` (null, or the target's ID for readers
+  who may open it).
+- `biwak projects merge PROJECT --into TARGET [--confirm]` (CLI
+  0.92.0; `MINIMUM` unchanged): without `--confirm` it prints what the
+  merge would do and that `--confirm` goes ahead.

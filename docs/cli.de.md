@@ -74,6 +74,7 @@ biwak trash --project PROJECT
 biwak docs versions DOC
 biwak docs restore-version DOC VERSION
 biwak projects archive PROJECT
+biwak projects merge PROJECT --into TARGET --confirm
 biwak files move 31 32 --project PROJECT --folder 30
 biwak files trash 33 34 --project PROJECT
 biwak search Zelt
@@ -103,7 +104,7 @@ auf Englisch.
 
 Wo die Seiten zuerst fragen würden (etwas Kund:innen zeigen, ein
 Verschieben zeigt Kund:innen etwas, ein Verschieben in ein anderes
-Projekt fügt Leute hinzu oder entfernt sie), hält ein Befehl an und sagt, weshalb, und mit welcher
+Projekt fügt Leute hinzu oder entfernt sie, Projekte zusammenführen), hält ein Befehl an und sagt, weshalb, und mit welcher
 seiner Optionen es trotzdem weitergeht (`--show-to-clients`,
 `--confirm`). Was er nicht annehmen kann, benennt er mit der Option oder
 dem Argument, aus dem es kam (`--due: Input should be a valid date…`).

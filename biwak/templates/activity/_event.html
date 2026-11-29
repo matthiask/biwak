@@ -180,6 +180,17 @@
   {% blocktranslate %}unpinned {{ subject }}{% endblocktranslate %}
 {% elif event.action == "edited_project" %}
   {% translate "edited the project" %}
+{% elif event.action == "merged" %}
+  {# In both projects, each named only if the viewer may open it now (feed.add_projects(), specs/merging-projects.md) #}
+  {% if event.source_project and event.target_project %}
+    {% blocktranslate with source=event.source_project target=event.target_project %}merged {{ source }} into {{ target }}{% endblocktranslate %}
+  {% elif event.target_project %}
+    {% blocktranslate with target=event.target_project %}merged another project into {{ target }}{% endblocktranslate %}
+  {% elif event.source_project %}
+    {% blocktranslate with source=event.source_project %}merged {{ source }} into another project{% endblocktranslate %}
+  {% else %}
+    {% translate "merged a project into another one" %}
+  {% endif %}
 {% elif event.action == "joined" %}
   {% translate "joined the project" %}
 {% elif event.action == "left" %}

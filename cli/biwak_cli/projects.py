@@ -4,6 +4,7 @@ import click
 
 from biwak_cli.core import (
     PALETTE,
+    add,
     cli,
     console,
     echo_json,
@@ -271,6 +272,37 @@ def project_unarchive(project_id, as_json):
     if as_json:
         return echo_json(data)
     click.echo(f"Brought #{data['id']} {data['name']} back from the archive.")
+    return None
+
+
+@projects.command("merge")
+@click.argument("project_id", metavar="PROJECT", type=int)
+@click.option(
+    "--into",
+    "into",
+    metavar="TARGET",
+    type=int,
+    required=True,
+    help="The project to merge it into.",
+)
+@click.option(
+    "--confirm",
+    is_flag=True,
+    help="Merge: without it, the command says what merging does.",
+)
+@json_option
+def project_merge(project_id, into, confirm, as_json):
+    """Merge PROJECT into TARGET (own staff): everything in it moves there,
+    the trash too, its people join TARGET, and PROJECT is archived, empty"""
+    data = request(
+        "POST",
+        f"projects/{project_id}/merge/",
+        json={"into_id": into, "confirm": confirm},
+        options={"confirm": add("--confirm", "merge")},
+    )
+    if as_json:
+        return echo_json(data)
+    click.echo(f"Merged #{project_id} into #{data['id']} {data['name']}.")
     return None
 
 

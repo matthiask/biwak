@@ -176,11 +176,11 @@ def confirmed_move(request, item, project, form):
 
 
 def item_move_project(request, pk):
-    """ "Move to…" of lists and messages: another project (a modal, also a
-    page); folders, docs and files have theirs (``files.library.item_move``)
-    with the folders too"""
+    """ "Move to…" of lists, messages and check-ins: another project (a
+    modal, also a page); folders, docs and files have theirs
+    (``files.library.item_move``) with the folders too"""
     item = item_for(request, pk)
-    if item.kind not in {Kind.LIST, Kind.MESSAGE}:
+    if item.kind not in {Kind.LIST, Kind.MESSAGE, Kind.QUESTION}:
         raise Http404
     if not ops.can_move_to_project(request.user) or not ops.can_change(
         request.user, item

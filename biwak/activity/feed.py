@@ -321,11 +321,16 @@ def add_target_groups(events, user):
 def add_projects(events, user):
     """``event.source_project`` and ``event.target_project``: the names of
     the projects an item moved from and to (specs/lists-across-projects.md),
+    or a project was merged from and into (specs/merging-projects.md),
     each only if the viewer may open it now, else "". Checked now, in one
     query for all events, with the project's current name. The same for
     ``event.template_name``, the template a project was created from
     (specs/templates.md)."""
-    moves = [e for e in events if e.action == Action.MOVED and "to_project" in e.data]
+    moves = [
+        e
+        for e in events
+        if e.action in {Action.MOVED, Action.MERGED} and "to_project" in e.data
+    ]
     ids = {
         e.data.get(key) for e in moves for key in ("from_project_id", "to_project_id")
     }

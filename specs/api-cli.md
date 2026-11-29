@@ -150,7 +150,7 @@ decided 2026-11-22 (`cli-style.md`):
   `lists copy|archive|unarchive|add-from-text`, `messages pin`, `files
   upload|replace|download|move|trash`, `folders move|order`, `docs read-only|tell|versions|restore-version` (a doc's versions, staff, CLI 0.90.0 (0.89.0's `biwak versions`); nested in `docs`, decided 2026-11-29 by the user),
   `checkins answer|due|pause|resume|mail`, `members add|invite|remove`,
-  `projects join|archive|unarchive`, `orgs merge|move`, `people
+  `projects join|archive|unarchive|merge`, `orgs merge|move`, `people
   activate|deactivate|reset-sign-in|rename`, `invitations resend|withdraw`,
   `forwarded file`, `devices test|delete`).
 - **Actions on any item** go to the group of what they make:

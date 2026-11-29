@@ -43,6 +43,8 @@ SILENT = {
     Action.UNARCHIVED,
     Action.SHARED_PUBLICLY,
     Action.STOPPED_SHARING,
+    # Merging projects (specs/merging-projects.md): the feeds say it
+    Action.MERGED,
 }
 
 

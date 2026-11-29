@@ -3,6 +3,8 @@ specs/access.md). Adding someone subscribes them to nothing that exists
 already (specs/notifications.md)."""
 
 import copy
+import hashlib
+import json
 from collections import Counter
 from dataclasses import dataclass
 from typing import NamedTuple
@@ -77,11 +79,13 @@ def set_notify_choice(project, user, notify, *, actor):
 
 
 @transaction.atomic
-def add_member(project, user, *, actor, notify=NOTIFY_TAGGED):
+def add_member(project, user, *, actor, notify=NOTIFY_TAGGED, inactive=False):
     """Returns whether the person was added (False if already a member).
     ``notify`` is stored as the person's override for the project, unless
-    they have one already: adding again never changes it."""
-    if not user.is_active and not is_importing():
+    they have one already: adding again never changes it. Inactive people
+    only while importing, or with ``inactive`` (merging projects: they're
+    members of the merged one, specs/merging-projects.md)."""
+    if not user.is_active and not inactive and not is_importing():
         raise ValueError("Inactive people can't be added.")
     if project.is_template:
         # The people come with the project, not the template
@@ -776,6 +780,221 @@ def archive_project(project, *, actor):
     project.archived_at = timezone.now()
     project.save(update_fields=["archived_at"])
     record(actor=actor, action=Action.ARCHIVED, project=project)
+
+
+# Merging projects (specs/merging-projects.md) -------------------------------
+
+
+def can_merge(user):
+    """The own staff merge projects: the people who move things to another
+    project, not externals, since merging adds all the project's people to
+    the other one, like managing members (decided 2026-11-29 by the user)"""
+    return user.is_authenticated and user.sees_all_access
+
+
+def merge_targets(user, project):
+    """The projects ``project`` can be merged into by the person: those
+    they open, active, no templates, not itself; none for an archived
+    project or a template"""
+    if not can_merge(user) or project.is_quiet:
+        return Project.objects.none()
+    return (
+        Project.objects
+        .accessible_to(user)
+        .active()
+        .exclude(pk=project.pk)
+        .order_by(Lower("name"), "pk")
+    )
+
+
+# What a merge counts, in this order: (kind, what's counted)
+MERGED_KINDS = ("list", "message", "folder", "doc", "file", "question")
+
+
+@dataclass
+class MergePlan:
+    """What merging ``source`` into ``target`` does (``merge_plan()``):
+    ``counts`` by kind (``MERGED_KINDS``, not in the trash, no drafts),
+    ``trashed`` (what's in the trash, counted as it shows there),
+    ``joining`` (the source's members who aren't the target's),
+    ``added`` (staff assigned or asked there who are neither, added as
+    for moves), ``seeing`` (the target's clients who'll see the source's
+    visible items), ``dropped`` (who won't see what they're assigned to
+    or subscribed to there, as for moves) and ``limited`` (staff who
+    aren't members won't see the items anymore). People as lists, by
+    name."""
+
+    source: Project
+    target: Project
+    counts: dict
+    trashed: int
+    joining: list
+    added: list
+    seeing: list
+    dropped: list
+    limited: bool
+
+    def key(self):
+        """What the person confirmed, for comparing it under the locks"""
+        data = [
+            self.target.pk,
+            sorted(self.counts.items()),
+            self.trashed,
+            *(
+                sorted(user.pk for user in people)
+                for people in (self.joining, self.added, self.seeing, self.dropped)
+            ),
+            self.limited,
+        ]
+        return hashlib.sha256(json.dumps(data).encode()).hexdigest()[:16]
+
+
+def merge_plan(source, target):
+    """``MergePlan`` of merging ``source`` into ``target``: the moves'
+    ``people_plan()`` after the source's members joined"""
+    from biwak.items import operations as item_ops
+    from biwak.items.models import Item, Status
+
+    order = (Lower("full_name"), "email")
+    items = Item.objects.filter(project=source)
+    counted = items.exclude(status=Status.TRASHED).filter(is_draft=False)
+    counts = dict(
+        counted
+        .filter(kind__in=MERGED_KINDS)
+        .order_by()
+        .values_list("kind")
+        .annotate(models.Count("pk"))
+    )
+    trashed = item_ops.trashed_roots(items).count()
+    joining = list(
+        User.objects
+        .filter(memberships__project=source)
+        .exclude(memberships__project=target)
+        .order_by(*order)
+    )
+    joined_staff = {user.pk for user in joining if not user.is_client}
+    joined_clients = {user.pk for user in joining if user.is_client}
+    added, dropped = {}, {}
+    for visible in (False, True):
+        their_added, their_dropped = item_ops.moving_people(
+            items.filter(is_client_visible=visible), target, visible=visible
+        )
+        added |= {user.pk: user for user in their_added}
+        kept = joined_staff | (joined_clients if visible else set())
+        dropped |= {user.pk: user for user in their_dropped if user.pk not in kept}
+    added = {pk: user for pk, user in added.items() if pk not in joined_staff}
+    dropped = {pk: user for pk, user in dropped.items() if pk not in added}
+    seeing = []
+    if counted.filter(is_client_visible=True).exists():
+        seeing = list(
+            target
+            .client_members()
+            .exclude(memberships__project=source)
+            .order_by(*order)
+        )
+
+    def by_name(people):
+        return sorted(people.values(), key=lambda u: (u.full_name.lower(), u.email))
+
+    return MergePlan(
+        source=source,
+        target=target,
+        counts={kind: counts[kind] for kind in MERGED_KINDS if counts.get(kind)},
+        trashed=trashed,
+        joining=joining,
+        added=by_name(added),
+        seeing=seeing,
+        dropped=by_name(dropped),
+        limited=source.is_all_access and not target.is_all_access,
+    )
+
+
+def merge_refused(source, target):
+    """Why ``source`` can't be merged into ``target``, or None"""
+    if source.pk == target.pk:
+        return _("A project can't be merged into itself.")
+    if source.is_template or target.is_template:
+        return _("Templates aren't merged.")
+    if source.archived_at is not None or target.archived_at is not None:
+        return _("Nothing moves into or out of an archived project.")
+    return None
+
+
+class MergeChanged(ValueError):
+    def __init__(self, source, target):
+        super().__init__(
+            _("%(source)s or %(target)s changed meanwhile: nothing was merged.")
+            % {"source": source, "target": target}
+        )
+
+
+@transaction.atomic
+def merge_project(source, *, into, actor, key=None):
+    """Merges ``source`` into ``into`` (specs/merging-projects.md): its
+    members join, everything in it moves there through
+    ``move_to_project()`` (what's in the trash too, staying there), it's
+    archived, empty, and marked ``merged_into``; a ``merged`` event in
+    both. In the one lock order (``lock_projects()``, verification round
+    8): everything in the source first (``lock_project_items()``), then
+    both projects' rows, read again: archived meanwhile, or ``key``
+    (``MergePlan.key()``, what the person confirmed) differing from the
+    plan now, nothing is merged. Each move then finds its locks held.
+    Returns the target."""
+    from biwak.items import operations as item_ops
+
+    if not can_merge(actor):
+        raise PermissionError("Only own staff merge projects.")
+    roots = item_ops.lock_project_items(source)
+    projects = item_ops.lock_projects(source.pk, into.pk)
+    source, target = projects[source.pk], projects[into.pk]
+    if refused := merge_refused(source, target):
+        raise ValueError(refused)
+    if key is not None and merge_plan(source, target).key() != key:
+        raise MergeChanged(source, target)
+    for user in (
+        User.objects
+        .filter(memberships__project=source)
+        .exclude(memberships__project=target)
+        .order_by("pk")
+    ):
+        add_member(target, user, actor=actor, inactive=True)
+    for item in _merged_roots(source, roots):
+        item_ops.move_to_project(item, project=target, actor=actor, trace=False)
+    source.merged_into = target
+    source.save(update_fields=["merged_into"])
+    archive_project(source, actor=actor)
+    names = {
+        "from_project": source.name,
+        "from_project_id": source.pk,
+        "to_project": target.name,
+        "to_project_id": target.pk,
+    }
+    record(actor=actor, action=Action.MERGED, project=source, **names)
+    record(actor=actor, action=Action.MERGED, project=target, **names)
+    return target
+
+
+def _merged_roots(source, pks):
+    """What's at the top of ``source`` of the locked ``pks``, trashed and
+    archived too, in its kinds' order"""
+    from biwak.items.models import Item
+
+    return list(
+        Item.objects.filter(project=source, parent=None, pk__in=pks).order_by(
+            "kind", "position", "pk"
+        )
+    )
+
+
+def merged_end(project):
+    """The project ``project`` was merged into, following later merges to
+    the last one (the importer, specs/merging-projects.md); the project
+    itself when it wasn't"""
+    seen = {project.pk}
+    while project.merged_into_id is not None and project.merged_into_id not in seen:
+        seen.add(project.merged_into_id)
+        project = Project.objects.get(pk=project.merged_into_id)
+    return project
 
 
 @transaction.atomic
