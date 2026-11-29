@@ -1233,6 +1233,20 @@ def _create_next(item, todo, *, actor):
     return following
 
 
+def series_carrier(item, user):
+    """The open to-do now carrying the series ``item`` was part of,
+    following the next ones (``Todo.previous``) as far as ``user`` sees
+    them; None when there's none (the series ended, or ``item`` carries
+    it still)"""
+    current = item
+    visible = Item.objects.visible_to(user).filter(kind=Kind.TODO)
+    while following := visible.filter(todo__previous=current).order_by("-pk").first():
+        current = following
+    if current == item or Todo.objects.get(item=current).is_completed:
+        return None
+    return current
+
+
 @transaction.atomic
 def reopen(item, *, actor):
     """Back at the end of its group"""

@@ -154,7 +154,10 @@ field: the list shows who matches, <kbd>↑</kbd>/<kbd>↓</kbd> and
 <kbd>←</kbd> at the start of the field reaches the names:
 <kbd>←</kbd>/<kbd>→</kbd>, <kbd>Home</kbd> and <kbd>End</kbd> move
 between them, <kbd>Delete</kbd> or <kbd>Backspace</kbd> removes the one
-you're on, and typing goes back to the field.
+you're on, and typing goes back to the field. Saving changes only
+what you changed: somebody assigning people or moving the date
+meanwhile keeps theirs. Was the to-do completed meanwhile, a changed
+repeat goes to the next one, which repeats now, and the page says so.
 
 - **Title and notes.** Notes are Markdown. A task list in them (lines
   starting with `- [ ]`) can be ticked in place, and the list's rows show

@@ -184,7 +184,11 @@ wählen, das × bei einem Namen entfernt ihn. Mit der Tastatur erreicht
 <kbd>←</kbd> am Anfang des Felds die Namen: <kbd>←</kbd>/<kbd>→</kbd>,
 <kbd>Home</kbd> und <kbd>End</kbd> bewegen zwischen ihnen,
 <kbd>Delete</kbd> oder <kbd>Backspace</kbd> entfernt den, auf dem du
-bist, und Tippen geht zurück ins Feld.
+bist, und Tippen geht zurück ins Feld. Speichern ändert nur, was
+du geändert hast: Hat jemand inzwischen Personen zugewiesen oder das
+Datum verschoben, bleibt das. Wurde das To-do inzwischen erledigt, geht
+eine geänderte Wiederholung an das nächste, das jetzt wiederholt, und
+die Seite sagt es.
 
 - **Titel und Notizen.** Notizen sind Markdown. Eine Checkliste darin
   (Zeilen, die mit `- [ ]` beginnen) lässt sich an Ort und Stelle
