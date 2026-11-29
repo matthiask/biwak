@@ -36,6 +36,16 @@ class AnsweringByMailTest(ReceiveMixin, CheckinTestCase):
         )
         self.assertEqual(message.answer, answer.item)
 
+    def test_in_an_archived_project(self):
+        """Answering stays allowed there, like comments (decided 2026-11-29
+        by the user, verification round 7)"""
+        from biwak.projects import operations as project_ops
+
+        project_ops.archive_project(self.item.project, actor=self.ada)
+        message = self.receive(sample("gmail_de.eml", self.token()))
+        self.assertEqual(message.status, InboundStatus.POSTED)
+        self.assertEqual(Answer.objects.get().occurrence, self.first)
+
     def test_answers_the_occurrence_asked_not_the_latest(self):
         token = self.token()
         self.run_at("2027-03-29 09:00")

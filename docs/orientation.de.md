@@ -86,7 +86,9 @@ Mitteilungen, Dokumente und Dateien, Check-ins, Mitglieder.
   dann mit den Pfeiltasten und Enter oder mit einem Klick.
 - Archivierte Projekte sind aus dem Weg; die Projektseite hat ein
   Archiv. Alles darin bleibt lesbar, aber nichts Neues kommt dazu:
-  keine neuen To-dos oder Mitteilungen.
+  keine neuen To-dos oder Mitteilungen. Kommentare und Antworten auf
+  früher gestellte Check-ins gehen weiterhin; die Fragen werden nicht
+  mehr gestellt.
 
 ## Vorlagen
 

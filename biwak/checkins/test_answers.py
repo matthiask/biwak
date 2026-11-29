@@ -135,6 +135,39 @@ class AnsweringTest(AnswerTestCase):
             ops.answer(self.item, user=self.cleo, content="Hi")
         self.assertEqual([a.author for a in Answer.objects.all()], [dora])
 
+    def test_answering_in_an_archived_project(self):
+        """Allowed, like comments: the occurrence was asked (decided
+        2026-11-29 by the user, verification round 7); the page, the API
+        (and the CLI through it) alike. Not due there."""
+        from biwak.accounts.models import APIToken
+
+        project_ops.archive_project(self.project, actor=self.ada)
+        self.assertTrue(ops.can_answer(self.ada, self.item))
+        ops.answer(self.item, user=self.ada, content="Fine")
+        self.client.force_login(self.bob)
+        url = f"/questions/{self.item.pk}/"
+        self.assertContains(self.client.get(url), f"{url}answer/?occurrence=")
+        response = self.client.post(f"{url}answer/", {"content": "Good"})
+        self.assertEqual(response.status_code, 302)
+        _token, secret = APIToken.create_for(user=self.ada, title="T", access="write")
+        response = self.client.post(
+            f"/api/v1/checkins/{self.item.pk}/answer/",
+            {"content": "Fine, really", "occurrence_id": self.first.pk},
+            content_type="application/json",
+            headers={"authorization": f"Bearer {secret}"},
+        )
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(
+            sorted(
+                Answer.objects.values_list("author__email", "occurrence", "content")
+            ),
+            [
+                (self.ada.email, self.first.pk, "Fine, really"),
+                (self.ada.email, self.second.pk, "Fine"),
+                (self.bob.email, self.second.pk, "Good"),
+            ],
+        )
+
     def test_people_removed_still_answer_and_their_answers_stay(self):
         ops.answer(self.item, user=self.bob, content="Before")
         ops.set_people(self.item, [self.ada], actor=self.ada)

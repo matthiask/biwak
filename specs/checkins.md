@@ -73,7 +73,9 @@ and answering, `mails.py`).
   restored.
 - **Anybody who can see the question answers** (decided 2026-11-21),
   asked or not: `can_answer()` is active and `can_see()`; pages, API,
-  CLI and mail replies alike. Answering subscribes the author to their
+  CLI and mail replies alike. Also in archived projects, like comments:
+  the occurrence was asked (decided 2026-11-29 by the user,
+  verification round 7, `archiving.md`); nobody is asked there. Answering subscribes the author to their
   own answer, not to the question. **One active answer per person and
   occurrence** (decided 2026-11-29 by the user, verification round 4: a
   client whose answer was in the trash was told about internal comments

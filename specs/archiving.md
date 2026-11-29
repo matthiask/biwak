@@ -56,7 +56,11 @@ round 2: the CLI hadn't).
   ("No messages can be posted in an archived project.", the form's
   error, a 400 in the API, also filing a forwarded mail as a message);
   "New message" isn't offered there (the project's page, the messages
-  page, the palette). The import is exempt. (The palette still offers
+  page, the palette). The import is exempt. **Answering check-ins
+  stays allowed** in archived projects, like comments: the occurrence
+  was asked (decided 2026-11-29 by the user, verification round 7); the
+  page, the API, the CLI and replies by mail alike. Their questions
+  aren't asked and aren't due there (`checkins.md`). (The palette still offers
   "New list", "New folder" and the like in archived projects: not
   decided.)
 - **A list trashed meanwhile** stays in the trash: archiving and
