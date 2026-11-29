@@ -516,7 +516,7 @@ def tick_doc(item, *, actor, index, version, checked=None):
 
 
 @transaction.atomic
-def save_live(pk, *, wait=True):
+def save_live(pk, *, wait=True, job="save_live"):
     """Saves what was typed live (``collab.consumers``, after a pause and
     when the editor leaves, the doc's pages, ``save_pending()``). The audit
     log names who typed it, not who caused the save (decided 2026-11-28),
@@ -524,10 +524,10 @@ def save_live(pk, *, wait=True):
     first, as every change (``lock_projects_of()``); without ``wait`` only
     if nobody holds it, else it returns None and saves nothing (the
     editors, which try again at the next pause: decided 2026-11-29 by the
-    user, verification round 10)."""
+    user, verification round 10; ``job`` names it in the log)."""
     if wait:
         lock_projects_of(pk)
-    elif locks.try_lock_projects_of(pk, job="save_live") is None:
+    elif locks.try_lock_projects_of(pk, job=job) is None:
         return None
     doc = (
         Doc.objects
@@ -583,6 +583,37 @@ def save_typing(*, item=None, project=None, user=None, people=None):
     with not_importing():
         for pk in pks:
             save_live(pk)
+
+
+def save_left(*, now=None):
+    """Saves what was typed in docs nobody edits anymore: no live editor
+    (no editing marker, ``editing.TTL``), the newest typing older than an
+    editor's own saves after leaving
+    (``collab.consumers.save_after_leaving()``). Each doc in a transaction
+    of its own, skipping a doc whose project somebody holds (the next run
+    gets it). ``send_mails`` runs it every minute (decided 2026-11-29 by
+    the user, verification round 11: busy all the time an editor tried
+    after leaving, or a restart in between, the typing waited for
+    ``fairy_tasks``). Returns how many docs it saved."""
+    from biwak.collab.consumers import SAVE_AT_LEAST_EVERY
+    from biwak.items.models import Editing
+
+    now = now or timezone.now()
+    left = (
+        Doc.objects
+        .filter(live_updates__isnull=False)
+        .annotate(newest=Max("live_updates__created_at"))
+        .filter(newest__lt=now - dt.timedelta(seconds=SAVE_AT_LEAST_EVERY))
+        .exclude(
+            item__in=Editing.objects.filter(seen_at__gt=now - editing.TTL).values(
+                "item"
+            )
+        )
+    )
+    return sum(
+        save_live(pk, wait=False, job="save_left") is not None
+        for pk in left.order_by("pk").values_list("pk", flat=True)
+    )
 
 
 def save_pending():

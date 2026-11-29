@@ -29,9 +29,10 @@ them when a decision changes (dated: "decided 2026-11-20").
   request (up to three nights, `specs/files.md`), `check_visibility`
   mailing admins).
   `./manage.py send_mails` sends the notification mails and digests that
-  are due, retries the outbox (`biwak/outbox/`) and tells about docs
-  whose creator never clicked "Done" (`specs/files.md`); cron runs it
-  every minute. Deployed, the cron jobs live in the argocd repository.
+  are due, retries the outbox (`biwak/outbox/`), tells about docs
+  whose creator never clicked "Done" (`specs/files.md`) and saves the
+  typing of docs nobody edits anymore (`specs/collaboration.md`); cron
+  runs it every minute. Deployed, the cron jobs live in the argocd repository.
 - Push notifications (`specs/web-push.md`) need a VAPID key pair, made
   once: `uvx --from py-vapid vapid --gen` writes `private_key.pem`,
   `uvx --from py-vapid vapid --applicationServerKey` (in the same

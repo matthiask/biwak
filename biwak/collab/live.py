@@ -22,7 +22,7 @@ from biwak.collab import ytext
 from biwak.collab.models import LiveState, LiveUpdate
 from biwak.items import operations as ops
 from biwak.items.models import Doc, Item, Kind
-from biwak.projects.locks import Busy, try_lock_projects_of
+from biwak.projects.locks import Busy, briefly, try_lock_projects_of
 
 
 # Who may do what in a doc's live session
@@ -146,6 +146,20 @@ def append(pk, update, user, *, imported=False):
     )
 
 
+def store_typing(pk, updates, user):
+    """Stores what an editor typed (``consumers.DocConsumer``), in order,
+    without waiting: their foreign keys lock the doc's and the person's
+    rows (``FOR KEY SHARE``), which a move, a visibility switch or an
+    access change may hold for a while. ``Busy`` after
+    ``locks.BRIEFLY``: the editor keeps the typing and tries again (found
+    2026-11-29, verification round 11: typing waited without a limit, and
+    deadlocked with an access change to the typist)."""
+    briefly(
+        LiveUpdate.objects.bulk_create,
+        [LiveUpdate(doc_id=pk, data=update, user=user) for update in updates],
+    )
+
+
 def apply_text(doc, content, *, user):
     """Changes the doc's text to ``content`` as an update on the state
     (whose text is the content people and the API saw last), stored like
@@ -179,6 +193,15 @@ def live_text(doc):
     """The doc's text as the open editors have it: ``Doc.content`` follows
     a few seconds after the typing. Call with the doc's row locked."""
     ensure_state(doc)
+    return ytext.text(load(doc.pk), doc.content)
+
+
+def current_text(doc):
+    """The doc's text as the open editors have it, without locking: for
+    reading it while its project is busy (the save waits, specs/
+    collaboration.md)"""
+    if not doc.live_updates.exists():
+        return doc.content
     return ytext.text(load(doc.pk), doc.content)
 
 

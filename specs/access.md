@@ -476,7 +476,16 @@ on the hot path.
     websockets' database calls run in the thread pool
     (`thread_sensitive=False`), not in one thread for all of them: a
     call waiting stopped every editor of the process
-    (`specs/collaboration.md`).
+    (`specs/collaboration.md`). Nor do they wait for a row lock
+    (verification round 11, 2026-11-29: typing's foreign keys waited for
+    the doc's row a move held, and the typist's row an access change
+    held, a deadlock with its `save_typing()`): their transactions wait
+    at most 0.2 seconds (`locks.briefly()`: `lock_timeout`, below
+    PostgreSQL's deadlock check), then it's `Busy`, kept and tried again
+    (`collaboration.md`, "The websocket"). The reading view and "Tell
+    people about it?" save the typing without waiting too, showing the
+    live text when busy; `send_mails` saves what nobody's editor saved
+    (`save_left()`, skipping busy projects).
   - **Files are stored outside the lock** (decided 2026-11-29 by the
     user): uploading a file, a new version, filing a forwarded mail's
     files, the editor's attachments and a reply by mail's attachments
