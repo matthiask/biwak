@@ -59,7 +59,9 @@ or not, with nothing showing who is a member.
   isn't a member of says "Not a member" on its card (the projects page
   and Home, `projects/_card.html`); Home's "You're not in a project
   yet." links to discover for those who can; joining says "You joined
-  Website." (a message, besides the marker going away); and the archive
+  Website." (a message, besides the marker going away; "You're already
+  a member of Website." when one is, a second tab, decided 2026-11-29 by
+  the user, verification round 7); and the archive
   is split the same way: it lists the archived projects one is a member
   of or bookmarked (`archived()`, bookmarked ones first), the archived
   all-access projects one isn't in are to discover, below the active

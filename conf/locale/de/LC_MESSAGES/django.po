@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Biwak\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-29 11:43+0100\n"
+"POT-Creation-Date: 2026-11-29 12:39+0100\n"
 "PO-Revision-Date: 2026-11-22 14:00+0100\n"
 "Last-Translator: Biwak\n"
 "Language-Team: German\n"
@@ -617,13 +617,13 @@ msgstr "Person"
 msgid "people"
 msgstr "Personen"
 
-#: biwak/accounts/models.py
+#: biwak/accounts/models.py biwak/activity/mentions.py
 #, python-format
 msgid "Someone at %(organization)s"
 msgstr "Jemand von %(organization)s"
 
-#: biwak/accounts/models.py biwak/activity/feed.py biwak/api_conventions.py
-#: biwak/files/docs.py biwak/items/editing.py
+#: biwak/accounts/models.py biwak/activity/feed.py biwak/activity/mentions.py
+#: biwak/api_conventions.py biwak/files/docs.py biwak/items/editing.py
 msgid "Someone"
 msgstr "Jemand"
 
@@ -5649,6 +5649,11 @@ msgstr "Projekt hinzufügen"
 #, python-format
 msgid "You joined %(name)s."
 msgstr "Du bist %(name)s beigetreten."
+
+#: biwak/projects/views.py
+#, python-format
+msgid "You're already a member of %(name)s."
+msgstr "Du bist schon Mitglied von %(name)s."
 
 #: biwak/projects/views.py
 msgid "Only when tagged"

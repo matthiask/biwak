@@ -362,9 +362,15 @@ def project_join(request, pk):
     if request.user.is_client:
         raise PermissionDenied
     project = get_object_or_404(project_ops.projects_to_join(request.user), pk=pk)
-    project_ops.add_member(project, request.user, actor=request.user)
-    # Said, not only the marker gone (decided 2026-11-29 by the user)
-    messages.success(request, _("You joined %(name)s.") % {"name": project.name})
+    # Said, not only the marker gone (decided 2026-11-29 by the user); a
+    # second tab joins nothing (verification round 7)
+    if project_ops.add_member(project, request.user, actor=request.user):
+        messages.success(request, _("You joined %(name)s.") % {"name": project.name})
+    else:
+        messages.info(
+            request,
+            _("You're already a member of %(name)s.") % {"name": project.name},
+        )
     return redirect(next_url(request) or project)
 
 
