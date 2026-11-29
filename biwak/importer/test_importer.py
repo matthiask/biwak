@@ -3029,6 +3029,36 @@ class SharedAttachmentTest(ImportCase):
         self.assertEqual(row.project, zoo)
 
 
+class EmptyCommentTest(ImportCase):
+    """A comment without text in Basecamp is imported with a placeholder
+    (Biwak's comments can't be blank; found 2026-11-29 in an import, it
+    aborted the run)"""
+
+    def test_a_placeholder(self):
+        for pk, content in [(8003, ""), (8004, "<div><br></div>"), (8005, None)]:
+            self.client_.data["/recordings/3011/comments.json"].append(
+                support.recording(
+                    pk,
+                    "Comment",
+                    "Re: x",
+                    support.ADA,
+                    "2026-01-12T08:00:00.000Z",
+                    content=content,
+                    content_attachments=[],
+                )
+            )
+        self.client_.data["/todolists/301/todos.json"][0]["comments_count"] = 5
+        self.run_import()
+        self.assertEqual(
+            list(
+                Comment.objects.filter(item__title="Buy giraffe food").values_list(
+                    "content", flat=True
+                )[2:]
+            ),
+            ["(empty comment)"] * 3,
+        )
+
+
 class CachedCommentsTest(ImportCase):
     """A recording's listing may be fresher than its comments' cached answer
     (``--answers-max-age``): a comment added in between was missed while the
