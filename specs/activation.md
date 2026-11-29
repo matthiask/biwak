@@ -83,7 +83,14 @@ The form is `biwak/projects/invitations.py` with `frontend/invite.js`;
   was created, empty): only rows creating a person create theirs, and
   the page says "Cleo Example has an account already and stays with
   Example Client Ltd." (or "stays without an organization") for a row
-  naming another one.
+  naming another one. **Their name** (decided 2026-11-29 by the user,
+  verification round 7: the name was dropped silently): a row's name
+  fills in an account without a full name, when the inviter may change
+  it (`activation.can_change()`, the split of "Edit the name…"); else
+  the account keeps its own and the page says "Kept Cleo Example's
+  name." The API's `invitations/` answers `name_given` (`set`, `kept`
+  or null), `biwak invitations create --name` says "Kept …'s name."
+  (CLI 0.91.0); `members/invite/` fills it in the same way.
 - The new-project modal invites from its rows the same way, filled in
   from the address too, without a role (`organizations.md`, decided
   2026-11-22).

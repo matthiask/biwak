@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Biwak\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-29 12:39+0100\n"
+"POT-Creation-Date: 2026-11-29 12:42+0100\n"
 "PO-Revision-Date: 2026-11-22 14:00+0100\n"
 "Last-Translator: Biwak\n"
 "Language-Team: German\n"
@@ -5408,6 +5408,11 @@ msgstr "%(name)s hat schon ein Konto und bleibt bei %(organization)s."
 #, python-format
 msgid "%(name)s has an account already and stays without an organization."
 msgstr "%(name)s hat schon ein Konto und bleibt ohne Organisation."
+
+#: biwak/projects/invitations.py
+#, python-format
+msgid "Kept %(name)s's name."
+msgstr "Name von %(name)s behalten."
 
 #: biwak/projects/invitations.py
 msgid "New people get a mail naming the projects and log in with a code sent to their address; people who have an account are added. Adding someone subscribes them to nothing that exists already."

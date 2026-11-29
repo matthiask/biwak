@@ -174,6 +174,25 @@ class Invited:
     user: User
     created: bool  # A new person, mailed the invitation
     added_to: list  # The projects they weren't in yet
+    # A name given for a person with an account: "set" (they had none),
+    # "kept" (their own stays), else "" (verification round 7)
+    name_given: str = ""
+
+
+def _name_given(user, full_name, *, actor):
+    """A name given for a person with an account: filled in when they have
+    none and the actor may change it (``activation.can_change()``, the
+    split of "Edit the name…"), else kept (decided 2026-11-29 by the user,
+    verification round 7). Returns ``Invited.name_given``."""
+    from biwak.accounts import operations as account_ops
+    from biwak.organizations import activation
+
+    if not full_name.strip():
+        return ""
+    if user.full_name or not activation.can_change(actor, user):
+        return "kept"
+    account_ops.set_name(user, full_name=full_name, short_name=user.short_name)
+    return "set"
 
 
 def _invitee(email, *, actor, full_name, is_client, organization):
@@ -232,7 +251,8 @@ def invite_people(projects, people, *, actor, notify=NOTIFY_TAGGED):
     Only admins create staff (specs/access.md: staff or client is set by
     admins). New people belong to their ``organization``, else to the one
     their address's domain belongs to (specs/organizations.md); only admins
-    put people into the own. People who exist keep theirs. People waiting
+    put people into the own. People who exist keep theirs, and their name
+    unless they have none (``_name_given()``). People waiting
     to be activated are activated and mailed the invitation like
     activating with the mail; people who left are refused."""
     if not can_manage_members(actor):
@@ -260,6 +280,9 @@ def invite_people(projects, people, *, actor, notify=NOTIFY_TAGGED):
         except InvitationError as exc:
             errors[index] = str(exc)
             continue
+        name_given = (
+            "" if created else _name_given(user, row.get("full_name", ""), actor=actor)
+        )
         if not user.is_active:
             # Waiting to be activated (an import's): activated, and sent the
             # invitation below (decided 2026-11-28)
@@ -271,7 +294,7 @@ def invite_people(projects, people, *, actor, notify=NOTIFY_TAGGED):
             for project in projects
             if add_member(project, user, actor=actor, notify=notify)
         ]
-        done.append(Invited(user, created, added))
+        done.append(Invited(user, created, added, name_given))
     if errors:
         # Rolls the round back; no mail is queued before this
         raise InvitationErrors(errors)

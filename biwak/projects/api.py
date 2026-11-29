@@ -9,7 +9,7 @@ from django.db import transaction
 from django.db.models.functions import Lower
 from django.shortcuts import get_object_or_404
 from django.utils.translation import gettext as _
-from ninja import Router, Schema, Status
+from ninja import Field, Router, Schema, Status
 from ninja.errors import HttpError
 
 from biwak.accounts.models import Color, User
@@ -483,6 +483,11 @@ class InvitedOut(Schema):
     created: bool
     # The projects they weren't in yet
     added_to: list[int]
+    name_given: Literal["set", "kept"] | None = Field(
+        description="A name sent for a person with an account: set when they"
+        " had none (and the reader may change it, as with PUT"
+        " people/{id}/name/), kept when they keep their own; null otherwise"
+    )
 
 
 class RowError(Schema):
@@ -561,6 +566,7 @@ def invitations_create(request, data: InvitationsIn):
                 "email": person.user.email,
                 "created": person.created,
                 "added_to": [project.pk for project in person.added_to],
+                "name_given": person.name_given or None,
             }
             for person in invited
         ],

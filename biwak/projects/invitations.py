@@ -207,6 +207,13 @@ def invite_people(request, project=None):
                     )
                     % {"name": user},
                 )
+            for one in invited:
+                if one.name_given == "kept":
+                    # Their own name stays (decided 2026-11-29 by the user,
+                    # verification round 7)
+                    messages.info(
+                        request, _("Kept %(name)s's name.") % {"name": one.user}
+                    )
             if project is not None:
                 return redirect("project_people", pk=project.pk)
             return redirect(reverse("people") + "?invited=1")
