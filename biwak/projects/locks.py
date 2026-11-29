@@ -747,25 +747,47 @@ def _now():
 
 
 def _skipped(job, pks, *, got):
-    """Counts a job's skips per project in the cache: the first skip's
-    time, cleared when it gets the lock; an error once it skipped the
-    same project for ``SKIPPING_TOO_LONG`` (once per stretch)"""
-    from django.core.cache import cache
-
+    """Counts a job's skips per project in the cache: the first and the
+    last skip's time, cleared when it gets the lock; an error once it
+    skipped the same project for ``SKIPPING_TOO_LONG`` (once per
+    stretch). A stretch also ends when the job didn't skip the project
+    for ``SKIPPING_TOO_LONG`` (it stopped trying, say), and the entry
+    expires then (found 2026-11-29, verification round 11: a skip a day
+    later counted from the old start). Only a log: with the cache down
+    the job goes on, a warning logged (round 11: every job and live save
+    failed)."""
     now = _now()
     for pk in pks:
-        key = f"biwak:lock-skipped:{job}:{pk}"
-        if got:
-            cache.delete(key)
-            continue
-        first, told = cache.get(key) or (now, False)
-        if not told and now - first >= SKIPPING_TOO_LONG:
-            logger.error(
-                "%s skipped project %s for %d minutes: held by %s",
-                job,
-                pk,
-                (now - first) // 60,
-                _describe_holders(holders([pk])),
-            )
-            told = True
-        cache.set(key, (first, told), timeout=86400)
+        try:
+            _count_skip(job, pk, now, got=got)
+        except Exception:
+            # Never fails the job
+            logger.warning("Counting the skips of %s failed", job, exc_info=True)
+            return
+
+
+def _count_skip(job, pk, now, *, got):
+    from django.core.cache import cache
+
+    key = f"biwak:lock-skipped:{job}:{pk}"
+    if got:
+        cache.delete(key)
+        return
+    found = cache.get(key)
+    first, told = now, False
+    if (
+        isinstance(found, tuple)
+        and len(found) == 3
+        and now - found[1] <= SKIPPING_TOO_LONG
+    ):
+        first, told = found[0], found[2]
+    if not told and now - first >= SKIPPING_TOO_LONG:
+        logger.error(
+            "%s skipped project %s for %d minutes: held by %s",
+            job,
+            pk,
+            (now - first) // 60,
+            _describe_holders(holders([pk])),
+        )
+        told = True
+    cache.set(key, (first, now, told), timeout=SKIPPING_TOO_LONG)

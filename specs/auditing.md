@@ -171,7 +171,9 @@ log.
   check-ins, the activity times, the live editors' saves) is an error
   once it skipped the same project for 10 minutes in a row; the first
   skip's time is kept in the cache (the shared Redis), cleared when it
-  gets the lock.
+  gets the lock; a stretch also ends when it didn't skip the project for
+  10 minutes (it stopped trying). With the cache down the job goes on,
+  a warning logged (decided 2026-11-29, verification round 11).
 - **Daily:** `check_visibility` in `fairy_tasks` mails the admins when
   stored visibility and the item tree disagree.
 
