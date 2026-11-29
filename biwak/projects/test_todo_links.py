@@ -30,6 +30,19 @@ class ProjectTodoLinksTest(TestCase):
             html,
         )
 
+    def test_the_more_menu_has_check_ins_but_not_all_todos(self):
+        """The page links to all to-dos twice below the header, so "More"
+        doesn't on phones (decided 2026-11-29, GitHub issue #10); Check-ins,
+        whose header button phones don't show, stays there"""
+        for user in [self.ada, self.cleo]:
+            self.client.force_login(user)
+            html = self.client.get(self.project.get_absolute_url()).content.decode()
+            menu = html.split('<div class="dropdown-menu dropdown-menu-end">', 1)[1]
+            menu = menu.split("</details>", 1)[0]
+            self.assertNotIn(self.todos, menu)
+            self.assertIn(f'href="/projects/{self.project.pk}/checkins/"', menu)
+            self.assertEqual(menu.count("wb-phone-only"), 1)
+
     def test_the_top_bar_links_restore_the_filters(self):
         self.client.force_login(self.ada)
         html = self.client.get("/todos/").content.decode()

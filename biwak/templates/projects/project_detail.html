@@ -45,12 +45,10 @@
           {% icon "chevron-down" %}
         </summary>
         <div class="dropdown-menu dropdown-menu-end">
-          {# What the header doesn't show on phones #}
-          <a
-            class="dropdown-item wb-phone-only"
-            href="{% url 'project_todos' project.pk %}"
-            data-restore-filters
-          >{% translate "All to-dos" %}</a>
+          {% comment %}
+            What the header doesn't show on phones; not "All to-dos", which the
+            page links to twice (decided 2026-11-29, GitHub issue #10)
+          {% endcomment %}
           <a
             class="dropdown-item wb-phone-only"
             href="{% url 'project_checkins' project.pk %}"
