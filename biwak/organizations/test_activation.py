@@ -47,6 +47,38 @@ class ActivateTest(Base):
         self.assertIsNone(self.cleo.invited_at)
         self.assertTrue(self.site.is_member(self.cleo))
 
+    def test_subscribes_to_the_todos_assigned_to_them(self):
+        """ "If they are assigned they have to receive updates" (decided
+        2026-11-29 by the user, verification round 4): the import brings
+        Basecamp's subscribers, often not the assignees"""
+        from biwak.activity.models import Subscription
+        from biwak.activity.operations import importing
+        from biwak.items import operations as item_ops
+
+        todolist = item_ops.create_list(
+            project=self.site, title="Launch", creator=self.ada, visible=True
+        )
+        with importing():
+            open_todo = item_ops.create_todo(
+                todolist=todolist, title="Copy", creator=self.ada
+            )
+            item_ops.assign(open_todo, [self.cleo], actor=self.ada)
+            done = item_ops.create_todo(
+                todolist=todolist, title="Logo", creator=self.ada
+            )
+            item_ops.assign(done, [self.cleo], actor=self.ada)
+            item_ops.complete(done, actor=self.ada)
+        Subscription.objects.filter(user=self.cleo).delete()
+        activation.activate([self.cleo], actor=self.ada)
+        self.assertEqual(
+            list(
+                Subscription.objects.filter(user=self.cleo).values_list(
+                    "item", flat=True
+                )
+            ),
+            [open_todo.pk],
+        )
+
     def test_with_the_mail_through_the_outbox_after_the_commit(self):
         with self.captureOnCommitCallbacks(execute=False) as callbacks:
             activation.activate([self.cleo], actor=self.ada, mail=True)

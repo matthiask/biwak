@@ -55,7 +55,8 @@ and answering, `mails.py`).
   or when their organization was merged): `questions_seen()` before the
   change, `subscribe_asked(seen=…)` after it. Sight is judged as if the
   person were active, as `forget_lost_access()` does, so activating
-  subscribes nobody (deactivating kept their subscriptions; what they
+  subscribes nobody to questions (to-dos assigned to them it does,
+  `activation.md`, decided 2026-11-29; deactivating kept their subscriptions; what they
   lost meanwhile comes back with what gives them sight again). An
   inactive person who gains sight (moved into another organization) is
   subscribed like an active one: subscriptions of inactive people are
