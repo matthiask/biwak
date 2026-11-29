@@ -52,6 +52,8 @@ Mail wird nicht gepostet. Kund:innen, deren Antwort im Papierkorb ist,
 antworten neu; Mitarbeitende können die alte weiterhin aus dem
 Papierkorb wiederherstellen. Dann stehen beide da, jede mit ihrem eigenen
 „Bearbeiten“; antwortest du nochmals, änderst du die neuere. Ein
+Formular, das offen blieb, während deine Antwort in den Papierkorb kam,
+speichert deinen Text genauso. Ein
 Check-in, der auf dich wartet, steht auf dem Start und auf der Seite des
 Projekts.
 
