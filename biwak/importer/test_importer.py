@@ -2781,17 +2781,24 @@ class MovesTest(ImportCase):
         self.assertEqual((box.parent, public.parent), (private, box))
         self.assertEqual(visibility.check(), [])
 
-    def test_into_an_internal_folder_staying_where_it_is(self):
-        """An internal folder in a visible one that stays where it is
-        (staff moved it out of its twin, which was deleted) isn't taken for
-        deleted: what Basecamp moves into it, or creates there, goes there
-        (verification round 8's risk; its children inherit its visibility
-        in ``_place()``, ``_parent_gone()`` is only asked about the folder
-        itself)"""
+    def box_moved_out(self):
+        """Staff moved "Box" out of its twin into the visible "Mixed": it
+        stays there, visible to clients"""
         self.add_box()
-        box, twin = self.item("Box"), self.item("Mixed (internal)")
-        ops.move_item(box, parent=self.item("Mixed"), actor=self.ada)
-        twin.delete()
+        box, mixed = self.item("Box"), self.item("Mixed")
+        ops.move_item(box, parent=mixed, actor=self.ada)
+        box.refresh_from_db()
+        self.assertTrue(box.is_client_visible)
+        return box
+
+    def test_into_an_internal_folder_staying_where_it_is(self):
+        """An internal folder staff moved into a visible one stays there
+        (``_needs_twin()``), visible to clients: what is internal in
+        Basecamp and moved into it, or created there, goes into the twin,
+        as other internal items inside visible containers, in a dry run
+        too (decided 2026-11-29 by the user, verification round 8: it went
+        into the folder, visible to clients)"""
+        box = self.box_moved_out()
         self.move(
             "/vaults/410/documents.json",
             "/vaults/431/documents.json",
@@ -2813,12 +2820,37 @@ class MovesTest(ImportCase):
         self.assertEqual(
             (dry.counts["docs"]["created"], dry.counts["docs"]["updated"]), (1, 1)
         )
-        self.run_import()
+        report = self.run_import()
+        twin = self.item("Mixed (internal)")
         self.assertEqual(
             (self.item("Public doc").parent, self.item("Boxed doc").parent),
-            (box, box),
+            (twin, twin),
         )
+        self.assertFalse(self.item("Public doc").is_client_visible)
+        self.assertFalse(self.item("Boxed doc").is_client_visible)
+        self.assertEqual(self.item("Box").parent, box.parent)
         self.assertMoved(self.item("Public doc"))
+        self.assertEqual(
+            report.internal,
+            [
+                "doc 4101 ('Public doc') into folder \"Mixed (internal)\"",
+                "doc 4311 ('Boxed doc') into folder \"Mixed (internal)\"",
+            ],
+        )
+        self.assertEqual(dry.internal, report.internal)
+        self.assertEqual(visibility.check(), [])
+
+    def test_visible_into_an_internal_folder_staying_where_it_is(self):
+        """What is visible in Basecamp goes into the folder all the same"""
+        box = self.box_moved_out()
+        self.move("/vaults/410/documents.json", "/vaults/431/documents.json")
+        dry = self.run_import(dry_run=True)
+        report = self.run_import()
+        doc = self.item("Public doc")
+        self.assertEqual(doc.parent, box)
+        self.assertTrue(doc.is_client_visible)
+        self.assertMoved(doc)
+        self.assertEqual((dry.internal, report.internal), ([], []))
         self.assertEqual(visibility.check(), [])
 
     def test_not_for_unchanged_ones_nor_in_a_dry_run(self):
