@@ -146,8 +146,12 @@ of the Basecamp project join the target and new recordings are created
 there, as new to-dos of a list moved in Biwak are created in its new
 project. The report says "merged into Website in Biwak: imported
 there". The project's own fields (name, description, all-access)
-still go to the source, never to the target. A run for the target's
-own Basecamp project is unchanged.
+still go to the source, never to the target. People join the target
+as people new in Basecamp do, by nobody, now, also those a first
+import stopped before it got through them (decided on the way
+2026-11-29, verification round 9's risk: the target's history said who
+imports added them at Basecamp's creation; `Importer._members()`). A
+run for the target's own Basecamp project is unchanged.
 
 ## API and CLI
 

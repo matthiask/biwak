@@ -1347,10 +1347,16 @@ class Importer(Resolver):
         on. The first import's are added at the project's creation by who
         imports, as before; people new in Basecamp later by nobody, now,
         as the import's (Basecamp doesn't say who added them, or when).
-        Projects imported before this was noted: everybody once more."""
+        Projects imported before this was noted: everybody once more.
+        Into the project it was merged into (``_merged()``) as later ones,
+        also those a first import stopped before (verification round 9's
+        risk: the target's history had them added at Basecamp's
+        creation)."""
         mapped, done = self._done(PROJECT, rec["id"])
         members = set(done.get("members", ()))
-        first = not done.get("members_complete")
+        first = not done.get("members_complete") and (
+            mapped is None or project is None or mapped.object_id == project.pk
+        )
         for person in people:
             user = self._user(person)
             self._image(person, user)

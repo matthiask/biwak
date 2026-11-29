@@ -6316,6 +6316,26 @@ class MergedInBiwakTest(ImportCase):
         self.assertEqual(self.item("Wash the pots").project, self.camp)
         self.assertTrue(self.camp.is_member(User.objects.get(email="eve@example.org")))
 
+    def test_a_first_import_stopped_among_the_people(self):
+        """Merged before the first import got through its people: those
+        left join the target as people new in Basecamp do, by nobody, now,
+        not at Basecamp's creation date by who imports (verification round
+        9's risk: the target's history said Ada added them back then)"""
+        mapped = ImportedObject.objects.get(
+            basecamp_type="Project", basecamp_id=support.PROJECT
+        )
+        mapped.done = {"members": [support.ADA["id"]]}
+        mapped.save()
+        self.client_.data[f"/projects/{support.PROJECT}/people.json"].append(
+            support.EVE
+        )
+        self.run_import()
+        eve = User.objects.get(email="eve@example.org")
+        event = Event.objects.get(
+            action=Action.ADDED, project=self.website, data__user=eve.pk
+        )
+        self.assertEqual((event.actor, event.data["imported"]), (None, "basecamp"))
+
     def test_the_merged_projects_fields(self):
         """A rename in Basecamp renames the merged project, not the target"""
         self.client_.data[f"/projects/{support.PROJECT}.json"] |= {
