@@ -8,7 +8,8 @@ decided 2026-11-28 by the user).
 **Status:** spec written (2026-11-28); rounds 1, 2 and 3 run on
 2026-11-28; round 2's questions were answered and built the same day,
 round 3's too; rounds 4 and 5 and a second check of the risks run,
-decided and built on 2026-11-29; round 6 run, decided and built on 2026-11-29. What's open now is under "Open now";
+decided and built on 2026-11-29; round 6 run, decided and built on 2026-11-29; round 7 run on 2026-11-29, its
+questions open. What's open now is under "Open now";
 the rounds below are the history (each open list says where it was
 settled).
 
@@ -1384,3 +1385,136 @@ too); the CLI's `biwak docs versions`, `docs restore-version` (nested in
 `docs` by the user), `biwak trash
 --project`. Discover projects (asked by the user meanwhile,
 `projects-overview.md`) was built the same day.
+
+### Round 7 (2026-11-29)
+
+All nine areas, an agent each, four at once, in the same worktrees and
+databases on new branches (`verify7-<area>` at `18d523fb`); the briefs
+named no hypotheses and pointed at round 6's and the risks' fixes
+(`928cc584..18d523fb`) as new code. Every bug below was shown by a
+throwaway test, run again in this session before it was listed (those
+read from the code are marked). The new "moved meanwhile" refusals
+never refused what should go ahead; the bugs are the other way round:
+what a request decided on that still isn't checked under the locks
+(the target's visibility, a group, the moved item's own status or
+switch, the target project's archiving).
+
+**To fix** (verified bugs):
+
+- **Visibility under the locks:** the switch on an old instance: a doc
+  shown while it's moved into an internal folder is stored visible
+  inside it (`set_visibility()`, `set_switch()`, `expected()`; page and
+  API). `move_to_project()` recomputes from the request's switch: a
+  list hidden while it moves stays visible in the new project. The
+  "shows clients" question is decided before the locks and the
+  target's switch isn't checked again: a to-do, a doc or a restore into
+  a list or folder shown meanwhile becomes visible without the
+  question. A client assigned while the list is hidden stays assigned
+  (`assign()` and `unassign_hidden()` share no lock); `PATCH todos/{id}/`
+  with a client assignee then answers 500 (`assign()`'s `ValueError`
+  uncaught). `POST items/{id}/subscribers/` subscribes a client to an
+  item made internal meanwhile (`share()` on the old instance). A
+  client's to-do created in a list moved to another project meanwhile
+  keeps them subscribed there.
+- **Moves and creates:** a group deleted meanwhile is an
+  `IntegrityError` 500 on creating or moving into it (and the inline
+  form of a deleted column says "Not saved, please try again." for
+  ever, read from the code). A to-do whose list moved to another project
+  meanwhile: an untranslated refusal ("Moving to-dos between projects
+  isn't possible"; two more raises without `gettext`), the selection's
+  "Move…" goes across projects without the people confirmation, a
+  client gets a 403. `move_item()` doesn't read the item's own status: a
+  doc whose folder was trashed meanwhile is moved into an active folder,
+  trashed, and doesn't come back with its folder. Moving to another
+  project and copying a list into a project archived meanwhile go
+  through (the instance's `archived_at`, no lock). Completing a repeating
+  to-do trashed meanwhile completes it and starts an active next one.
+- **Public links:** making one deadlocks with a move of the same item
+  (`create_public_link()` locks the project `FOR UPDATE`, which blocks
+  `record()`'s foreign key check; new with the risks' fix, `495f0f7e`;
+  `no_key=True` would do). One made while its item is trashed outlives
+  the trash and is live again after a restore. Refused because the
+  project was archived meanwhile, it's a bare 403 "You may not do this."
+  instead of the reason.
+- **Import:** two folders nested the opposite way in Basecamp and in
+  Biwak abort every later run ("A folder can't be moved into itself.",
+  uncaught). Basecamp's next to-do matched to Biwak's is taken for new:
+  Biwak's subscribers and unsubscriptions on it are replaced, and its
+  change is dated at Basecamp's time, before the to-do existed, with
+  its `created_at` moved back (the "Who did what" agent found the same).
+  A dry run doesn't list what goes into "(internal)" containers for a
+  group moved into a visible list or a doc moved to the top level as
+  internal. Titles over Biwak's columns abort the run (a to-do's over
+  500, a group's over 200 characters; whether Basecamp allows them is
+  unknown).
+- **Check-ins:** an imported occurrence newer than Biwak's latest hides
+  Biwak's from "due" and its "Hasn't answered yet" (`_newer()` counts
+  imported ones; the page's latest is the first row); taking over an
+  imported occurrence of the day asks people who answered it in Biwak.
+- **People without a name:** the invitation mail and the sign-in
+  reset mail show a nameless sender's address to clients (not rendered
+  for the recipient); a mention's stored label is the typist's view (the
+  address's local part), read by clients in the API's text and on pages
+  where the person isn't known; "Someone at Example Ltd, Example Ltd"
+  (`display_name` adds the organization again).
+- **Others:** the sign-out script never clears its flag: after the
+  back/forward cache, "Sign out" does nothing, and ending the push has
+  no time limit (read from the code). A forwarded mail filed twice at
+  once makes two items. Invitation names over 200 characters (and
+  addresses over 254) are a 500.
+
+**Questions** (for the user):
+
+1. Import: two folders nested the opposite way in Basecamp and Biwak:
+   Basecamp's nesting (Biwak's move undone first), or skipped and
+   reported?
+2. Import: titles longer than Biwak allows: cut with "…" and reported?
+3. Completing a repeating to-do trashed meanwhile: refused ("This isn't
+   here anymore")?
+4. Creating into a folder or list moved meanwhile to a project the
+   creator can't open (or isn't a member of, for clients): refused like
+   moves, instead of created there?
+5. A mention never pushed because its item was trashed, revived by an
+   edit after the restore: pushed then?
+6. Clients searching the `@` list for nameless people: match what they
+   read ("Someone at …") and their own organization's addresses?
+7. A client's `@address` in the API and mail replies resolves to any
+   member with that address (`notifications.md` allows it), which lets
+   them test addresses: only addresses they may see?
+8. "You joined X." when already a member (a second tab): "You're
+   already a member of X."?
+9. `invitations create --name` for an existing account: fill in the
+   name when it has none, else say it was ignored?
+10. Answering check-ins in archived projects: allowed like comments
+    (the occurrence was asked), or refused like messages?
+11. The API's `occurrence_id` and `answer_id` naming different
+    occurrences: a 400?
+12. `MINIMUM` to 0.87.0: older CLIs and their skills no longer find
+    all-access projects one isn't in (no `--discover`)?
+
+**Small, to fix without asking:** a failed PDF child that pdfium didn't
+refuse (killed for memory, an `OSError`) counted as broken: retried like
+a timeout; `biwak projects --templates --discover` and `--discover
+--order` silently ignoring one: a usage error; `audit/test_secrets.py`
+also checking `socialaccount_socialaccount.extra_data` and the tables
+left out (`socialaccount_socialtoken`, `inbound_replytoken`,
+`public_links_publiclink`); `auditing.md` naming the PDF previews' log
+lines; a refused drag (400) reloads without a message (`http.js`), as
+files show it.
+
+**Risks** (not tested): `_create_next()` copies the title and creator
+from the request's instance; a client's drag, edit or comment on a
+to-do hidden at the same moment within its list skips the visibility
+check; a client's move into a list hidden meanwhile hides it from them;
+`create_message()` locks the project before the items (lock order not
+checked); restoring an answer while its question is trashed (`restore()`
+doesn't lock the parent); `answer()`'s `NotAllowed` isn't a `ValueError`
+(a 500 if access is lost between the check and the operation); inviting
+into a project archived meanwhile; a folder moved under another root
+meanwhile (three-way); a dry run may report one to-do matched twice;
+a moved group's position counted among groups only; `display_names()`
+two queries per nameless person; two nameless people of one
+organization look the same to clients; `_seen_pushes()` can push one
+mention twice with overlapping edit sessions; typing arriving between
+`save_typing()` and a commit; a folder of slow PDFs holds a worker 10
+seconds each.
