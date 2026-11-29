@@ -1989,9 +1989,6 @@ def trash(item, *, actor):
 
 
 def _trash(item, *, actor, at):
-    # Its public links (and those of what's in it) end for good
-    # (specs/public-links.md)
-    end_links(item=item)
     item.archived_when_trashed = item.status == Status.ARCHIVED
     item.status = Status.TRASHED
     item.trashed_at = at
@@ -2000,6 +1997,11 @@ def _trash(item, *, actor, at):
         pk__in=list(Item.objects.descendants(item).values_list("pk", flat=True)),
         status=Status.ACTIVE,
     ).update(status=Status.TRASHED, trashed_at=item.trashed_at)
+    # Its public links (and those of what's in it) end for good
+    # (specs/public-links.md), after the rows are locked by the updates: a
+    # link being made at the same moment is waited for and ended, or sees
+    # the trash (found 2026-11-29, verification round 7)
+    end_links(item=item)
     record(actor=actor, action=Action.TRASHED, project=item.project, item=item)
 
 
@@ -2009,7 +2011,12 @@ def restore(item, *, actor):
     followers (``FOLLOWERS``) of the same ``trashed_at``; those trashed on
     their own stay. Decides on the row locked and read again: two restores
     at once recorded two events (found 2026-11-29, after verification
-    round 6), the second is refused like a later one."""
+    round 6), the second is refused like a later one. Its parent's row
+    first, as trashing locks it before what's in it: an answer restored
+    while its question was being trashed came back active inside it
+    (found 2026-11-29, verification round 7)."""
+    if parent_id := Item.objects.filter(pk=item.pk).values_list("parent", flat=True)[0]:
+        list(Item.objects.select_for_update(no_key=True).filter(pk=parent_id))
     seen = item.is_client_visible
     item.refresh_from_db(
         fields=[

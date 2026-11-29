@@ -446,6 +446,32 @@ class QuestionsAPITest(APITestCase):
 
 
 class AnswersAPITest(APITestCase):
+    def test_access_lost_meanwhile(self):
+        """Between the endpoint's check and the operation: 404 for what
+        the person can't see anymore, 403 when they see it but can't answer,
+        as the check answers (found 2026-11-29, verification round 7: a
+        500)"""
+        original = ops.answer
+
+        def made_internal(item, **kwargs):
+            item_ops.set_visibility(
+                Item.objects.get(pk=item.pk), visible=False, actor=self.ada
+            )
+            return original(item, **kwargs)
+
+        path = f"checkins/{self.shared.pk}/answer/"
+        with mock.patch.object(ops, "answer", made_internal):
+            response = self.post(self.cleo, path, {"content": "Fine"})
+        self.assertEqual(response.status_code, 404, response.content)
+        item_ops.set_visibility(self.shared, visible=True, actor=self.ada)
+        with mock.patch.object(ops, "can_answer", side_effect=[True, False, False]):
+            response = self.post(self.cleo, path, {"content": "Fine"})
+        self.assertEqual(
+            (response.status_code, response.json()["detail"]),
+            (403, "You can't answer this question."),
+        )
+        self.assertFalse(Item.objects.filter(kind="answer").exists())
+
     def test_answer_and_change_it(self):
         response = self.post(
             self.ada, f"checkins/{self.item.pk}/answer/", {"content": "Fine **really**"}

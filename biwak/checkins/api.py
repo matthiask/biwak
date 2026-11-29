@@ -460,6 +460,12 @@ def answer_create(request, question_id: int, data: AnswerIn):
                 _("Send “show_to_clients”: true to answer anyway."),
             )
         ) from exc
+    except ops.NotAllowed as exc:
+        # Access lost since the check above (found 2026-11-29, verification
+        # round 7: a 500): answered as the check does, 404 for what the
+        # person can't see anymore
+        question_for(request, question_id)
+        raise HttpError(403, _("You can't answer this question.")) from exc
     except ValueError as exc:
         bad_request(str(exc))
     return answer_out(

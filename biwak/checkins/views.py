@@ -344,7 +344,9 @@ def question(request, pk):
     occurrences, more = _occurrence_page(item, request)
     answers = _answers(request, occurrences)
     latest = ops.latest_occurrence(item)
-    is_latest_page = bool(occurrences) and occurrences[0] == latest
+    # Not always the first row: an imported occurrence may be newer (found
+    # 2026-11-29, verification round 7)
+    is_latest_page = latest is not None and latest in occurrences
     rows = [(o, answers[o.pk]) for o in occurrences]
     people = sorted(
         item.project.people_known_to(user, question.people.all()),
@@ -526,6 +528,12 @@ def question_answer(request, pk):
             )
         except ops.RestoringShows:
             pass
+        except ops.NotAllowed as exc:
+            # Access lost since the check above (found 2026-11-29,
+            # verification round 7): as the check answers, 404 for what the
+            # person can't see anymore
+            question_for(request, pk)
+            raise PermissionDenied from exc
         except item_ops.Gone as exc:
             # The question trashed meanwhile (``ops.answer()``): the text
             # stays in the form

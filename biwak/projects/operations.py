@@ -763,9 +763,12 @@ def archive_project(project, *, actor):
     public links end for good (specs/public-links.md): its row locked
     first, as ``create_public_link()`` locks it (found 2026-11-29, after
     verification round 6)."""
+    from biwak.items.operations import lock_projects
     from biwak.public_links.operations import end_links
 
-    list(Project.objects.select_for_update().filter(pk=project.pk))
+    # Without the key (verification round 7): the share's lock still waits
+    # for it, events pointing at the project don't
+    lock_projects(project.pk)
     end_links(project=project)
     project.archived_at = timezone.now()
     project.save(update_fields=["archived_at"])

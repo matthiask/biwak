@@ -73,7 +73,9 @@ and answering, `mails.py`).
   restored.
 - **Anybody who can see the question answers** (decided 2026-11-21),
   asked or not: `can_answer()` is active and `can_see()`; pages, API,
-  CLI and mail replies alike. Answering subscribes the author to their
+  CLI and mail replies alike. Also in archived projects, like comments:
+  the occurrence was asked (decided 2026-11-29 by the user,
+  verification round 7, `archiving.md`); nobody is asked there. Answering subscribes the author to their
   own answer, not to the question. **One active answer per person and
   occurrence** (decided 2026-11-29 by the user, verification round 4: a
   client whose answer was in the trash was told about internal comments
@@ -91,7 +93,10 @@ and answering, `mails.py`).
   verification round 5: "Edit" on the older edited the newer): the form's
   `?answer=`, the API's `answer_id`, the CLI's `biwak checkins answer
   --answer ID` (`answer(answer=…)`, `chosen_answer()`: only the person's
-  active answers to the question). The form posts the answer it shows,
+  active answers to the question). Naming another occurrence too
+  (`occurrence_id`, `--occurrence`) is a 400, "The answer belongs to
+  another occurrence." (decided 2026-11-29 by the user, verification
+  round 7: the occurrence was ignored). The form posts the answer it shows,
   also without `?answer=` (found 2026-11-29, verification round 6: with
   another one active meanwhile it edited the newest, and the stale edit
   check blamed the person). **The answer trashed meanwhile** (another
@@ -110,7 +115,11 @@ and answering, `mails.py`).
   400 in the API and the CLI, a reply by mail answered as for a question
   trashed before (`no_access`, its attachments not kept) (decided
   2026-11-29, after verification round 6: the answer was active inside
-  the trashed question). **Answered elsewhere meanwhile**: the
+  the trashed question). **Access lost meanwhile** (made internal, the
+  person removed): `answer()`'s `NotAllowed` is answered as the check
+  before it, 404 for what they can't see anymore, else 403 (the page,
+  the API: "You can't answer this question."), a reply by mail as
+  `no_access` (2026-11-29, verification round 7: a 500). **Answered elsewhere meanwhile**: the
   plain form opened without an answer of the person's carries
   `base=none` (`ops.NO_ANSWER`), and `answer()` refuses it like a stale
   edit (`StaleEdit`, the text kept in the form) when the person has an
@@ -205,7 +214,9 @@ Traps the tests cover (`schedule.py`):
   /api/v1/projects/{id}/checkins/resume/`, `biwak checkins resume
   --project ID`). **An imported occurrence of the date asked** (the
   question resumed on the day of an answer imported from Basecamp)
-  becomes Biwak's: those Basecamp didn't ask are asked (and mailed), it
+  becomes Biwak's: those Basecamp didn't ask are asked (and mailed),
+  except who answered it in Biwak already (2026-11-29, verification
+  round 7: they were asked again), it
   is due and summarized the next morning like the others, Basecamp's
   answers included (`_ask()`; found 2026-11-29 in verification round 6:
   it found the occurrence, took it as asked already, and asked nobody
@@ -328,6 +339,13 @@ Traps the tests cover (`schedule.py`):
   `?occurrence=` a 404, the API (400) and the CLI "The question hasn't
   been asked yet."; an imported occurrence is answered by choosing it
   (its own "Answer", `?occurrence=`, `occurrence_id`, `--occurrence`).
+  **An imported occurrence newer than Biwak's latest** (the import ran
+  again after Biwak asked) hides nothing: Biwak's latest stays due
+  (`due()`'s newer ones are Biwak's only) and shows who hasn't answered
+  under its own date on the page, not under the first row's; the API's
+  `missing` is on it; `biwak checkins show` shows the occurrences down
+  to it, `--limit` or more (CLI 0.91.1) (2026-11-29, verification
+  round 7).
 - API: questions, occurrences with answers (cursor-paginated), answering,
   the mail mode, `GET /api/v1/me/checkins/due/`. CLI: `biwak checkins
   --project PROJECT`, `biwak checkins show|answer|due|create|update|pause|resume|mail`

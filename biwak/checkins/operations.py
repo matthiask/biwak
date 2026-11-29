@@ -54,7 +54,10 @@ _UNCHANGED = object()
 
 
 class NotAllowed(Exception):
-    """The person isn't asked this question (views and the API answer 403)"""
+    """The person can't answer this question; views and the API check
+    first, and answer access lost since as their check does (403, 404 for
+    what they can't see anymore), a reply by mail as ``no_access`` (found
+    2026-11-29, verification round 7: a 500)"""
 
 
 class RestoringShows(ValueError):
@@ -113,9 +116,11 @@ def _check_people(item, people, *, actor, kept=()):
 
 
 def _newer():
-    """Occurrences of the same question with a later date"""
+    """Occurrences of the same question with a later date, asked in Biwak:
+    an imported one isn't due, and a newer one didn't hide Biwak's latest
+    (found 2026-11-29, verification round 7)"""
     return Occurrence.objects.filter(
-        question=OuterRef("question"), date__gt=OuterRef("date")
+        question=OuterRef("question"), date__gt=OuterRef("date"), imported=False
     )
 
 
@@ -522,8 +527,8 @@ def ask_due(*, now=None):
 def _ask(question, date, now):
     """The occurrence of the rule's ``date``, unless it was asked already
     (the schedule was edited on the day). One imported from Basecamp for
-    the date becomes Biwak's: those Basecamp didn't ask are asked, and
-    it's summarized like the others (found 2026-11-29 in verification
+    the date becomes Biwak's: those Basecamp didn't ask and who haven't
+    answered it are asked, and it's summarized like the others (found 2026-11-29 in verification
     round 6: resumed on the day, nobody was asked)."""
     occurrence, was_created = Occurrence.objects.get_or_create(
         question=question, date=date, defaults={"asked_at": now}
@@ -535,7 +540,10 @@ def _ask(question, date, now):
         occurrence.imported = False
         occurrence.summarized_at = None
         occurrence.save(update_fields=["imported", "summarized_at"])
+        # Nor who answered it in Biwak meanwhile (found 2026-11-29,
+        # verification round 7: they were asked again)
         asked = set(occurrence.asked.values_list("pk", flat=True))
+        asked |= _answered_ids(occurrence)
     # People away aren't asked: no mail, not missing (specs/quiet-hours.md);
     # away on the occurrence's date, which after downtime or a gap before
     # midnight is a day before the run's
@@ -737,7 +745,7 @@ def answer(
     it, or changes the active one they gave (the newest, when staff
     restored an older one next to it). ``answer`` (an answer's item or
     ID): changes that one of their active answers, its occurrence's
-    (``ValueError`` for any other; decided 2026-11-29 by the user,
+    (``ValueError`` for any other, and for another ``occurrence``; decided 2026-11-29 by the user,
     verification round 5: each of a person's active answers has its own
     "Edit"). One active answer per person and
     occurrence (decided 2026-11-29 by the user, verification round 4):
@@ -762,6 +770,10 @@ def answer(
             raise ValueError(
                 gettext("That isn't one of your answers to this question.")
             )
+        if occurrence is not None and occurrence.pk != existing.occurrence_id:
+            # Both named, they disagree (decided 2026-11-29 by the user,
+            # verification round 7: the occurrence was ignored)
+            raise ValueError(gettext("The answer belongs to another occurrence."))
         occurrence = existing.occurrence
     occurrence = _occurrence(item, occurrence)
     _lock_question(item)

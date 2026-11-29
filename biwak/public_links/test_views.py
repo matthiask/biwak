@@ -57,6 +57,25 @@ class ShareModalTest(Fixture, TestCase):
         self.assertContains(response, "Stop sharing")
         self.assertContains(response, "A new public link replaces this one.")
 
+    def test_archived_meanwhile_says_why(self):
+        """In the form, not a 403 (found 2026-11-29, verification round 7)"""
+        from biwak.public_links import views
+
+        original = views._shareable
+
+        def meanwhile(request, pk):
+            item = original(request, pk)
+            project_ops.archive_project(self.project, actor=self.ada)
+            return item
+
+        with patch.object(views, "_shareable", meanwhile):
+            response = self.client.post(self.url(), {"days": "7"}, headers=MODAL)
+        assert_modal(self, response, title="Share “Pitch the tent”")
+        self.assertContains(
+            response, "Nothing in an archived project or list can be shared."
+        )
+        self.assertFalse(PublicLink.objects.exists())
+
     def test_create_on_the_page_redirects_to_it(self):
         response = self.client.post(self.url(), {"days": "30"})
         self.assertRedirects(response, self.url(), fetch_redirect_response=False)

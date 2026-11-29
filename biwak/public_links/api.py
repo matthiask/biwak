@@ -58,7 +58,7 @@ def _shareable(request, item_id):
     if not item.is_shareable:
         # The reason (decided 2026-11-29 by the user, verification); drafts
         # are 404 already, nobody's business
-        raise HttpError(400, _("Nothing in an archived project or list can be shared."))
+        raise HttpError(400, str(ops.Archived()))
     return item
 
 
@@ -100,7 +100,11 @@ class PublicLinkIn(Schema):
 def public_link_create(request, item_id: int, data: PublicLinkIn):
     """A new public link for 1, 3, 7 or 30 days; it replaces the live one"""
     item = _shareable(request, item_id)
-    link = ops.create_public_link(item, days=data.days, actor=request.user)
+    try:
+        link = ops.create_public_link(item, days=data.days, actor=request.user)
+    except ops.Archived as error:
+        # Since the check above (found 2026-11-29, verification round 7)
+        raise HttpError(400, str(error)) from error
     return Status(201, link_out(link))
 
 

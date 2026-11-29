@@ -7,6 +7,7 @@ from contextlib import contextmanager
 from unittest.mock import patch
 
 from django.core import mail
+from django.test import TransactionTestCase
 
 from biwak import test_cli
 from biwak.accounts.models import APIToken
@@ -140,3 +141,25 @@ class TrashedMeanwhileCLITest(test_cli.CLITest):
         self.assertNotEqual(result.exit_code, 0)
         self.assertIn("This isn’t here anymore", result.output)
         self.assertFalse(Answer.objects.exists())
+
+
+class RestoredWhileTheQuestionIsTrashedTest(TransactionTestCase):
+    def test_restoring_an_answer_at_the_same_moment(self):
+        """``restore()`` read the question's status without waiting for its
+        trashing: the answer came back active inside the trashed question
+        (found 2026-11-29, verification round 7)"""
+        from biwak.items.test_lock_order import Race
+        from biwak.test_utils import check_in_answers, project
+
+        ada = person("Ada")
+        answer = check_in_answers(project(members=[ada]), [ada])[0]
+        item_ops.trash(answer, actor=ada)
+        question = Item.objects.get(pk=answer.parent_id)
+        race = Race(
+            lambda: item_ops.trash(Item.objects.get(pk=question.pk), actor=ada),
+            lambda: item_ops.restore(Item.objects.get(pk=answer.pk), actor=ada),
+            pause="biwak.items.operations.record",
+        )
+        self.assertNotIn("first", race.errors)
+        self.assertEqual(str(race.errors.get("second")), "Restore what it's in first.")
+        self.assertEqual(Item.objects.get(pk=answer.pk).status, Status.TRASHED)

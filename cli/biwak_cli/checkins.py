@@ -81,9 +81,18 @@ def people_asked(people):
 )
 @json_option
 def checkin_show(question_id, limit, as_json):
-    """Show QUESTION with the answers of its latest occurrences"""
+    """Show QUESTION with the answers of its latest occurrences, down to
+    the latest asked in Biwak (an imported one may be newer)"""
     data = request("GET", f"checkins/{question_id}/")
-    occurrences = paginate(f"checkins/{question_id}/occurrences/", limit=limit)
+    path = f"checkins/{question_id}/occurrences/"
+    occurrences = paginate(path, limit=limit)
+    latest, more = data.get("latest_occurrence_id"), limit
+    while latest and len(occurrences) == more:
+        if latest in (ids := [o["id"] for o in occurrences]):
+            occurrences = occurrences[: max(limit, ids.index(latest) + 1)]
+            break
+        more *= 4
+        occurrences = paginate(path, limit=more)
     if as_json:
         return echo_json(data | {"occurrences": occurrences})
     marker = " [clients]" if data["visible_to_clients"] else ""
