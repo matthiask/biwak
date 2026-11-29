@@ -1869,7 +1869,10 @@ are order-checked; 10 seconds' lock timeout for requests (503);
 subscriptions, level overrides, a question's mail and activating under
 the lock; a live doc's upload saved where the doc is; lock timeouts,
 deadlocks, slow waits and jobs skipping for 10 minutes logged to Sentry.
-The import's fixes are another branch.
+Merged with the product and import branches: one helper for jobs
+skipping a held project (`ops.try_lock_project_of(job=)`), the import
+recomputing its projects' activity with `recompute_activity(project)`
+and taking a recording's locks again when it moved meanwhile.
 
 **Built** (2026-11-29, the product decisions): nothing new in archived
 projects (`archiving.md`); moves confirm their people plan by a key
