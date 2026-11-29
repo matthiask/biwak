@@ -1571,10 +1571,12 @@ def move_item(item, *, parent, actor):
         or Item.objects.descendants(item).filter(pk=parent.pk).exists()
     ):
         raise ValueError("A folder can't be moved into itself")
-    # The roots it leaves and goes into, before the item, as a switch locks
-    # them
-    visibility.lock_roots(item, parent)
+    # The typing in it saved first: a doc's save locks its ``Doc`` row,
+    # then its item (found 2026-11-29, verification round 6: locking the
+    # roots first deadlocked with it). Then the roots it leaves and goes
+    # into, before the item, as a switch locks them.
     _save_typing(item)
+    visibility.lock_roots(item, parent)
     # Locked and read again, saving only what the move changes: an instance
     # read before somebody else's change doesn't take it back (found
     # 2026-11-28, verification: a trashing, a title)
@@ -1891,13 +1893,17 @@ def delete_drafts(*, now=None):
     count = 0
     for draft in old.order_by("pk"):
         with transaction.atomic():
+            # The doc's row before the item's, as a doc's save locks them
+            # (verification round 6, 2026-11-29: the other way round
+            # deadlocked with it). Typing arriving now (``live.append()``)
+            # waits for this lock (its foreign key), so none slips in
+            # between the check and the delete.
+            Doc.objects.select_for_update(of=("self",)).filter(
+                item_id=draft.pk
+            ).exists()
             item = old.select_for_update().filter(pk=draft.pk).first()
             if item is None:
                 continue
-            # Typing arriving now (``live.append()``) waits for this lock
-            # (its foreign key), so none slips in between the check and the
-            # delete
-            Doc.objects.select_for_update().filter(item=item).exists()
             if LiveUpdate.objects.filter(doc_id=item.pk).exists():
                 continue
             item.delete()

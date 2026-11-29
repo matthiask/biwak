@@ -411,7 +411,8 @@ the content in a card (`card`, `card-body`, like the to-do's page, its
   its first text left out (`history._published()`).
   Empty drafts are deleted after a day (`delete_drafts` in
   `fairy_tasks`), each checked again with its rows locked (decided
-  2026-11-21): one published meanwhile stays, so does one with typing
+  2026-11-21; the `Doc` row before the item's, as a save locks them,
+  verification round 6, 2026-11-29): one published meanwhile stays, so does one with typing
   not merged yet (`LiveUpdate` rows; the next run tries again), and an
   open editor of a deleted draft is told (`live.check_access()`). Nothing reuses drafts (two tabs could share one);
   "Done" on an empty draft goes back to its folder. A draft in a folder
