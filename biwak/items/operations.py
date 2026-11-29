@@ -1455,7 +1455,16 @@ def move_item(item, *, parent, actor):
 
 @transaction.atomic
 def set_visibility(item, *, visible, actor):
-    visibility.set_switch(item, visible=visible)
+    if item.kind == Kind.QUESTION:
+        from biwak.checkins import operations as checkin_ops
+
+        # Clients asked see it again: subscribed again (decided 2026-11-29
+        # by the user, verification round 4)
+        seen = checkin_ops.asked_sight(project=item.project, question=item)
+        visibility.set_switch(item, visible=visible)
+        checkin_ops.subscribe_regaining(seen, project=item.project)
+    else:
+        visibility.set_switch(item, visible=visible)
     record(
         actor=actor,
         action=Action.VISIBILITY_CHANGED,

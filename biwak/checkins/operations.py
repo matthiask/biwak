@@ -420,15 +420,37 @@ def subscribe_asked(user, *, seen, project=None):
     brings it back (decided 2026-11-28 by the user, verification round 2),
     and only that: people added to "People asked" later aren't subscribed
     by a change that leaves their sight as it was (decided 2026-11-28 by
-    the user, verification round 3)."""
-    if not user.is_active or is_importing():
+    the user, verification round 3). Inactive people too: their
+    subscriptions are judged as if they were active, also when they get
+    sight back (decided 2026-11-29 by the user, verification round 4)."""
+    if is_importing():
         # The importer brings the source's subscriptions
         return
     before = seen.get(user.pk, set())
     now = questions_seen([user], project=project).get(user.pk, set())
     items = Item.objects.filter(pk__in=now - before).exclude(subscriptions__user=user)
     for item in items.order_by("pk"):
-        subscribe(user, item, explicit=False)
+        subscribe(user, item, explicit=False, even_inactive=True)
+
+
+def asked_sight(*, project, question=None):
+    """``questions_seen()`` of the people asked on the project's questions
+    (or on ``question``), before a change that may give them sight of them
+    again, for ``subscribe_regaining()`` after it (decided 2026-11-29 by
+    the user, verification round 4: any change giving them sight again,
+    e.g. the project made all-access again or the question visible
+    again)"""
+    asked = Question.objects.filter(item__project=project)
+    if question is not None:
+        asked = asked.filter(item=question)
+    people = User.objects.filter(questions_asked__in=asked).distinct()
+    return questions_seen(list(people), project=project)
+
+
+def subscribe_regaining(seen, *, project):
+    """``subscribe_asked()`` for the people of ``asked_sight()``"""
+    for user in User.objects.filter(pk__in=seen).order_by("pk"):
+        subscribe_asked(user, seen=seen, project=project)
 
 
 def _answered_ids(occurrence):

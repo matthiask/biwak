@@ -260,12 +260,15 @@ def _touch_project(event):
     Project.objects.filter(pk=event.project_id).update(**changes)
 
 
-def subscribe(user, item, *, added_by=None, explicit=True):
+def subscribe(user, item, *, added_by=None, explicit=True, even_inactive=False):
     """Subscribes a person. Automatic subscriptions (``explicit=False``,
     e.g. commenting) respect an earlier unsubscribing; explicit ones
     (subscribing, being assigned or mentioned) override it. Inactive people
-    only inside ``importing()``."""
-    if not user.is_active and not is_importing():
+    only inside ``importing()``, or ``even_inactive`` where their
+    subscriptions are judged as if they were active (the people asked
+    getting sight back, specs/checkins.md; the to-dos assigned to them when
+    activated, specs/activation.md)."""
+    if not user.is_active and not is_importing() and not even_inactive:
         raise ValueError("Inactive people can't be subscribed.")
     if explicit:
         Unsubscription.objects.filter(user=user, item=item).delete()

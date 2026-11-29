@@ -76,8 +76,9 @@ das, und „Verwalten…“ fügt weitere hinzu. Deine
 Benachrichtigungsstufe spielt hier keine Rolle: Abonniert heisst, du
 hörst von den Antworten. Antworten abonniert dich für deine eigene
 Antwort (Kommentare dazu erreichen dich), nicht für die aller.
-Gefragte, die das Projekt verlassen und zurückkommen, abonnieren die
-Frage wieder; wer später zu „Gefragte Personen“ hinzukommt, abonniert
+Gefragte, die die Frage eine Weile nicht sehen, abonnieren sie wieder,
+sobald sie sie sehen (zurück im Projekt, das Projekt wieder für alle
+Mitarbeitenden offen, die Frage wieder für Kund:innen sichtbar); wer später zu „Gefragte Personen“ hinzukommt, abonniert
 sie nicht.
 
 Alle Abonnent:innen wählen auf der Seite der Frage, wie sie von

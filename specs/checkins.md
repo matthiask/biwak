@@ -43,7 +43,12 @@ and answering, `mails.py`).
   round 2): added to the project again, moved into another
   organization (`subscribe_asked()`, from `add_member()` and
   `organizations.access_changed()`), automatically, so an earlier
-  unsubscribing stays; not while importing. **Only a change that gives
+  unsubscribing stays; not while importing. **Any change giving them
+  sight of the question again subscribes them** (decided 2026-11-29 by
+  the user, verification round 4: the project made all-access again, the
+  question made visible again didn't): `asked_sight()` before and
+  `subscribe_regaining()` after `update_project()`'s save and
+  `set_visibility()`'s switch of a question. **Only a change that gives
   them sight of the question they didn't have subscribes them** (decided
   2026-11-28 by the user, verification round 3: people added to "People
   asked" later, never subscribed, were subscribed when activated again
@@ -52,8 +57,11 @@ and answering, `mails.py`).
   person were active, as `forget_lost_access()` does, so activating
   subscribes nobody (deactivating kept their subscriptions; what they
   lost meanwhile comes back with what gives them sight again). An
-  inactive person who gains sight (moved into another organization)
-  isn't subscribed: inactive people can't be. The question in the trash
+  inactive person who gains sight (moved into another organization) is
+  subscribed like an active one: subscriptions of inactive people are
+  judged as if they were active also when they get sight back (decided
+  2026-11-29 by the user, verification round 4: deactivated, moved out
+  and back, they weren't; `subscribe(even_inactive=True)`). The question in the trash
   counts as seen (decided 2026-11-28, verification round 3: who got
   access back while it was there wasn't subscribed when it was
   restored); they're subscribed then, and hear about it once it's
