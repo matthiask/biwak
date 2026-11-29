@@ -1757,6 +1757,59 @@ class TrashedTest(ImportCase):
             report.as_text(),
         )
 
+    def answer_anew(self):
+        old = self.trash_in_basecamp(
+            "/questions/5001/answers.json", 1, "Question%3A%3AAnswer"
+        )
+        self.client_.data["/questions/5001/answers.json"].append(
+            old
+            | {
+                "id": 5104,
+                "status": "active",
+                "content": "<div>Rolls</div>",
+                "created_at": "2026-02-12T18:00:00.000Z",
+                "updated_at": "2026-02-12T18:00:00.000Z",
+            }
+        )
+
+    def test_answered_anew_for_the_same_day(self):
+        """One active answer per person and occurrence (round 4): the one
+        trashed in Basecamp doesn't count (found 2026-11-29 in verification
+        round 5: the new one was skipped for good)"""
+        self.run_import()
+        self.answer_anew()
+        report = self.run_import()
+        self.assertEqual(report.problems, [])
+        bread = Answer.objects.get(content__contains="Bread")
+        rolls = Answer.objects.get(content__contains="Rolls")
+        self.assertEqual(bread.item.status, Status.TRASHED)
+        self.assertEqual(rolls.occurrence, bread.occurrence)
+        self.assertEqual(rolls.item.status, Status.ACTIVE)
+
+    def test_answered_anew_after_trashing_in_biwak(self):
+        self.run_import()
+        ops.trash(Answer.objects.get(content__contains="Bread").item, actor=self.ada)
+        self.answer_anew()
+        self.client_.data.pop(
+            f"/projects/recordings.json?bucket={support.PROJECT}"
+            "&status=trashed&type=Question%3A%3AAnswer"
+        )
+        report = self.run_import()
+        self.assertEqual(report.problems, [])
+        self.assertTrue(Answer.objects.filter(content__contains="Rolls").exists())
+
+    def test_an_active_answer_still_counts(self):
+        self.run_import()
+        rec = self.client_.data["/questions/5001/answers.json"][1]
+        self.client_.data["/questions/5001/answers.json"].append(
+            rec | {"id": 5104, "content": "<div>Rolls</div>"}
+        )
+        report = self.run_import()
+        self.assertIn(
+            "Skipped answer 5104: Bob Example answered on 2026-02-12 already",
+            report.problems,
+        )
+
     def test_deleted_in_biwak_isnt_imported_again(self):
         self.run_import()
         self.item("Peel potatoes").delete()

@@ -589,7 +589,12 @@ item moved alone to another project got its row in the old one). **Links to
   was updated). The question's visibility is followed like a message's
   (found 2026-11-28 in the verification's risks: it wasn't, so an
   internal answer to a question made internal landed visible to
-  clients).
+  clients). A person's second answer for the same day is skipped and
+  reported, unless the first is in the trash, here or in Basecamp's
+  (its trashed listing, `Importer._answered()`): one active answer per
+  person (round 4, `checkins.md`; found 2026-11-29 in verification round
+  5: an answer given again after the old one was trashed in Basecamp was
+  skipped for good).
 - **Email forwards** (decided 2026-11-23 by the user): each forward
   becomes an internal message (also when a client forwarded it) in the
   category "Email forwards" with 📨, created when missing like the

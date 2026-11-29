@@ -475,6 +475,9 @@ class Importer(Resolver):
         # The Basecamp project (bucket) being imported: stored on the
         # mappings of its recordings (``ImportedObject.basecamp_bucket``)
         self._bucket = None
+        # The project's recordings in Basecamp's trash, asked once per
+        # project and type (``_trashed()``): Basecamp type: their records
+        self._trashed_listings = {}
 
     # Reporting -----------------------------------------------------------
 
@@ -542,6 +545,7 @@ class Importer(Resolver):
         self._mappings = {
             key: mapped for key, mapped in self._mappings.items() if key[0] == PERSON
         }
+        self._trashed_listings = {}
 
     def _mapping(self, bc_type, bc_id):
         """(``ImportedObject``, its Biwak object), or (None, None). The
@@ -1421,18 +1425,7 @@ class Importer(Resolver):
         in Biwak sticks. Basecamp's listings leave trashed recordings out;
         the recordings' listing has them with ``status=trashed``."""
         for bc_type, label in TRASHED.items():
-            try:
-                found = list(
-                    self.client.paginate(
-                        "/projects/recordings.json",
-                        type=bc_type,
-                        bucket=bucket_id,
-                        status="trashed",
-                        fresh=True,
-                    )
-                )
-            except api.NotFound:
-                continue
+            found = self._trashed(bc_type, bucket_id)
             self._preload(bc_type, found)
             for rec in found:
                 mapped, item = self._mapping(bc_type, rec["id"])
@@ -1448,6 +1441,29 @@ class Importer(Resolver):
                     label,
                     lambda rec=rec, item=item: self._changing(rec, item, None),
                 )
+
+    def _trashed(self, bc_type, bucket_id=None):
+        """The records of the project's recordings of ``bc_type`` in
+        Basecamp's trash, always asked (decided 2026-11-29 by the user,
+        verification round 4), once per project: what restores and what
+        trashes agree (found 2026-11-29 in verification round 5: the cached
+        listings restored what this one trashed again, every run within
+        the hour)"""
+        if bc_type not in self._trashed_listings:
+            try:
+                found = list(
+                    self.client.paginate(
+                        "/projects/recordings.json",
+                        type=bc_type,
+                        bucket=bucket_id or self._bucket,
+                        status="trashed",
+                        fresh=True,
+                    )
+                )
+            except api.NotFound:
+                found = []
+            self._trashed_listings[bc_type] = found
+        return self._trashed_listings[bc_type]
 
     def _trash(self, mapped, item, label, changing):
         """Trashes what Basecamp trashed, as its change (``changing()``,
@@ -3204,7 +3220,7 @@ class Importer(Resolver):
                 occurrence = checkin_ops.add_occurrence(
                     question, date=day, asked_at=asked_at
                 )
-                if occurrence.answers.filter(author=user).exists():
+                if self._answered(occurrence, user):
                     self.problem(
                         f"Skipped answer {rec['id']}: {user} answered on {day} already"
                     )
@@ -3250,6 +3266,24 @@ class Importer(Resolver):
             "Question::Answer", rec, item, subscriptions=False, settle=False
         )
         return user, done
+
+    def _answered(self, occurrence, user):
+        """Whether the person has an active answer of the occurrence: one
+        per person (decided 2026-11-29 by the user, verification round 4).
+        Not one in Basecamp's trash, which this run trashes here (found
+        2026-11-29 in verification round 5: an answer given anew for the
+        same day was skipped for good)."""
+        answers = occurrence.answers.filter(author=user).not_trashed()
+        if not answers.exists():
+            return False
+        trashed = {rec["id"] for rec in self._trashed("Question::Answer")}
+        return answers.exclude(
+            item__in=ImportedObject.objects.filter(
+                basecamp_type="Question::Answer",
+                basecamp_id__in=trashed,
+                content_type=ContentType.objects.get_for_model(Item),
+            ).values("object_id")
+        ).exists()
 
     # After the project --------------------------------------------------------------------
 
