@@ -223,7 +223,10 @@ through every entry point (`AGENTS.md`).
     restores it and asks the same way (decided 2026-11-28 by the user,
     verification round 3, `checkins.md`): the form, the API's
     `show_to_clients`, the CLI's `--show-to-clients`; a reply by mail
-    is refused.
+    is refused. That's staff's answering: a client's answer stays in the
+    trash and they answer anew, told nothing about the old one (decided
+    2026-11-29 by the user, verification round 4: restoring is staff
+    only everywhere).
   Visible to-dos into an internal list say what they hide
   (`hidden_note()`, `biwak/items/views.py`) and ask again, in the
   selection's "Move…" and "Move to…" of one to-do (consistent,

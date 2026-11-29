@@ -174,7 +174,7 @@ def _handle(message, mail, now):
 
 
 def _post(message, mail, token):
-    from biwak.checkins.operations import answer, trashed_answer
+    from biwak.checkins.operations import answer, restorable_answer
     from biwak.items import visibility
     from biwak.items.operations import add_comment
 
@@ -182,7 +182,7 @@ def _post(message, mail, token):
     # The pages ask first, a reply can't (decided 2026-11-28)
     if (
         token.occurrence_id
-        and (trashed := trashed_answer(item, user, token.occurrence))
+        and (trashed := restorable_answer(token.occurrence, user))
         and visibility.shown_by_restoring(trashed)
     ):
         return InboundStatus.RESTORING_SHOWS

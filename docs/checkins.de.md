@@ -43,10 +43,13 @@ antworten, gefragt oder nicht („Antworten“ auf der Seite der Frage).
 Öffne den Link, schreibe deine Antwort (Markdown, mit Erwähnungen und
 Anhängen) und „Antwort speichern“. Steht in der Mail „Antworte auf diese
 Mail, um zu antworten.“, antwortest du auch, indem du auf die Mail
-antwortest. Antwortest du nochmals, änderst du deine Antwort und holst sie aus dem
-Papierkorb zurück; zeigt das Kund:innen, was sie nicht sahen (Kommentare
-von der Zeit, als die Frage intern war), sagt es das Formular vorher,
-und eine Antwort per Mail wird nicht gepostet. Ein
+antwortest. Antwortest du nochmals, änderst du deine Antwort. Mitarbeitende
+holen ihre Antwort aus dem Papierkorb zurück, indem sie nochmals antworten;
+zeigt das Kund:innen, was sie nicht sahen (Kommentare von der Zeit, als
+die Frage intern war), sagt es das Formular vorher, und eine Antwort per
+Mail wird nicht gepostet. Kund:innen, deren Antwort im Papierkorb ist,
+antworten neu; Mitarbeitende können die alte weiterhin aus dem
+Papierkorb wiederherstellen. Ein
 Check-in, der auf dich wartet, steht auf dem Start und auf der Seite des
 Projekts.
 

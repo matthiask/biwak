@@ -61,9 +61,20 @@ and answering, `mails.py`).
 - **Anybody who can see the question answers** (decided 2026-11-21),
   asked or not: `can_answer()` is active and `can_see()`; pages, API,
   CLI and mail replies alike. Answering subscribes the author to their
-  own answer, not to the question. One answer per person and occurrence;
-  answering again changes it (also from the trash). Restoring it that
-  way asks like the trash page when it shows clients something new
+  own answer, not to the question. **One active answer per person and
+  occurrence** (decided 2026-11-29 by the user, verification round 4: a
+  client whose answer was in the trash was told about internal comments
+  and, answering, restored it with them; restoring is staff only):
+  answering again changes it (`active_answer()`, the newest); staff's
+  answer in the trash comes back by answering (`restorable_answer()`),
+  a client's stays in the trash, restorable, and they answer anew, told
+  nothing about the old one (the page, the API ignoring
+  `show_to_clients`, the CLI, a reply by mail). No constraint in the
+  database (the trash lives on the item): `answer()` checks under the
+  occurrence's lock. Restoring the old one next to a newer one is a
+  staff decision, from the trash as any item; both show then, and
+  answering again changes the newer. Restoring it by answering
+  asks like the trash page when it shows clients something new
   (`visibility.shown_by_restoring()`; decided 2026-11-28 by the user,
   verification round 3: an internal comment came back to clients
   without a word): `answer()` raises `RestoringShows` unless
@@ -120,8 +131,9 @@ and answering, `mails.py`).
   schedule on the day never asks a date twice); `asked` is whom it was
   asked, so who is missing is judged against them.
 - **Kind `answer`** (parent: its question), commentable:
-  `Answer(Detail)` with `content`, `occurrence` and `author` (unique per
-  occurrence). Its title follows the question's.
+  `Answer(Detail)` with `content`, `occurrence` and `author` (one active
+  answer per author and occurrence, checked by `answer()`; no constraint
+  since 2026-11-29). Its title follows the question's.
 - Audited: the tables people change (not `Occurrence`, not `next_at`).
 
 ## Asking

@@ -111,16 +111,16 @@ def checkin_show(question_id, limit, as_json):
 @click.option(
     "--show-to-clients",
     is_flag=True,
-    help="Your answer in the trash: restore it although clients will see"
-    " what they didn't when it was trashed.",
+    help="Staff: your answer in the trash: restore it although clients"
+    " will see what they didn't when it was trashed.",
 )
 @attach_option
 @json_option
 def checkin_answer(question_id, text, occurrence, show_to_clients, attach, as_json):
     """Answer QUESTION (or change your answer); TEXT (Markdown) or standard
-    input. Your answer in the trash comes back: when that shows clients
+    input. Staff's answer in the trash comes back: when that shows clients
     what they didn't see, the error says what, --show-to-clients answers
-    anyway."""
+    anyway. Clients whose answer is in the trash answer anew."""
     if text is None:
         text = click.get_text_stream("stdin").read()
     question = request("GET", f"checkins/{question_id}/")
