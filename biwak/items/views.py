@@ -777,12 +777,40 @@ def todo_obsolete(request, pk):
 class TodoDetailForm(TodoFieldsForm):
     field_order = ["title", "notes", "starts_on", "due_on", "assignees"]
 
+    # The rule, end and count the form showed when it opened: saved
+    # unchanged, they're left alone (decided 2026-11-29 by the user,
+    # verification round 4: a form opened before completing gave the
+    # completed to-do its rule back, which had moved on to the next one)
+    recurrence_shown = forms.CharField(required=False, widget=forms.HiddenInput)
+
     def __init__(self, *args, item, user, **kwargs):
         super().__init__(*args, item=item, user=user, **kwargs)
         # Who can't be assigned anymore but still is (a client on a to-do
         # made internal) is offered too, so saving never drops anybody
         # silently: they stay unless taken out
         self.fields["assignees"].queryset = ops.assignable_or_assigned(item, user)
+        self.initial["recurrence_shown"] = self._recurrence_signature(self.initial)
+
+    @staticmethod
+    def _recurrence_signature(values):
+        def text(value):
+            if hasattr(value, "isoformat"):
+                return value.isoformat()
+            return "" if value is None else str(value)
+
+        return "|".join(
+            text(values.get(name))
+            for name in ["recurrence", "recurrence_ends_on", "recurrence_count"]
+        )
+
+    def recurrence_kwargs(self):
+        """Nothing when the repeat is as the form showed it: the stored one
+        stays, whatever happened meanwhile (a form without
+        ``recurrence_shown`` gives it, as before)"""
+        shown = self.data.get("recurrence_shown")
+        if shown is not None and shown == self._recurrence_signature(self.cleaned_data):
+            return {}
+        return super().recurrence_kwargs()
 
 
 class CommentForm(Form):

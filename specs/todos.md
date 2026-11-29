@@ -249,7 +249,12 @@ groupings and "assigned by" 2026-11-21; filters on a list 2026-11-24).
   hand to a completed to-do whose next one exists (in the trash too)
   starts a new series: completing it creates a next one (decided
   2026-11-28 by the user, verification round 3; it used to create none,
-  silently).
+  silently). A form opened before the to-do was completed and saved
+  afterwards doesn't give it the rule back (decided 2026-11-29 by the
+  user, verification round 4: it did, two series once reopened and
+  completed): the to-do's form carries the rule, end and count it showed
+  (`recurrence_shown`), and leaves the repeat alone when they're posted
+  unchanged; the API and the CLI only change it when given.
 - Comments and attachments stay with the completed to-do; the new one
   links to it ("Previous: completed on 3 March by Ada"). The new one's
   notes show the same files: attachments of its own (new keys, the notes

@@ -547,6 +547,35 @@ class PagesTest(RecurrenceTestCase):
         item.todo.refresh_from_db()
         self.assertEqual((item.todo.recurrence, item.todo.recurrence_count), ("", None))
 
+    def test_a_form_opened_before_completing_keeps_the_rule_moved_on(self):
+        """The form re-sent the rule it showed: the completed to-do got its
+        rule back, two series once reopened and completed (decided
+        2026-11-29 by the user, verification round 4); a rule given by hand
+        still starts one (round 3)"""
+        item = self.todo("FREQ=WEEKLY;BYDAY=FR", "2026-11-20")
+        url = item.get_absolute_url()
+        self.client.force_login(self.ada)
+        form = self.client.get(url + "edit/").context["form"]
+        shown = {f.name: f.value() for f in form.hidden_fields()}
+        with at("2026-11-20 10:00"):
+            ops.complete(item, actor=self.bob)
+        data = rule_post("FREQ=WEEKLY;BYDAY=FR") | shown
+        data |= {"form": "todo", "title": "Water the cactus", "due_on": "2026-11-20"}
+        self.assertRedirects(self.client.post(url, data), url)
+        item.refresh_from_db()
+        item.todo.refresh_from_db()
+        self.assertEqual(item.title, "Water the cactus")
+        self.assertEqual(item.todo.recurrence, "")
+        self.assertEqual(self.following(item).todo.recurrence, "FREQ=WEEKLY;BYDAY=FR")
+        # Given in a form opened after completing: a new series
+        form = self.client.get(url + "edit/").context["form"]
+        shown = {f.name: f.value() for f in form.hidden_fields()}
+        data = rule_post("FREQ=WEEKLY;BYDAY=FR") | shown
+        data |= {"form": "todo", "title": "Water the cactus", "due_on": "2026-11-20"}
+        self.assertRedirects(self.client.post(url, data), url)
+        item.todo.refresh_from_db()
+        self.assertEqual(item.todo.recurrence, "FREQ=WEEKLY;BYDAY=FR")
+
     def test_saving_keeps_a_stored_rule_which_isnt_valid(self):
         item = self.todo("FREQ=DAILY", "2026-11-20")
         Todo.objects.filter(item=item).update(recurrence="FREQ=DAILY;INTERVAL=0")
