@@ -87,10 +87,14 @@ class ProjectGapsAPITest(TestCase):
         response = self.api("post", f"projects/{self.limited.pk}/join/", self.root)
         self.assertEqual(response.status_code, 200, response.content)
         self.assertTrue(response.json()["is_member"])
+        self.assertTrue(response.json()["joined"])
         self.assertTrue(self.limited.is_member(self.root))
         self.assertEqual(Event.objects.filter(action=Action.JOINED).count(), 1)
-        # Again: nothing changes
-        self.api("post", f"projects/{self.limited.pk}/join/", self.root)
+        # Again: nothing changes, and the answer says so (decided 2026-11-29
+        # by the user, verification round 8)
+        response = self.api("post", f"projects/{self.limited.pk}/join/", self.root)
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(response.json()["joined"])
         self.assertEqual(Event.objects.filter(action=Action.JOINED).count(), 1)
 
     def test_admins_dont_join_archived_limited(self):

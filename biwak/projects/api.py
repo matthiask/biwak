@@ -264,17 +264,25 @@ def project_create(request, data: ProjectIn):
     return Status(201, project_out(project, request.user))
 
 
-@router.post("projects/{project_id}/join/", response=ProjectOut)
+class JoinOut(ProjectOut):
+    joined: bool = Field(
+        description="Whether this joined it: false when you were a member"
+        " already (the CLI says so, like the page)."
+    )
+
+
+@router.post("projects/{project_id}/join/", response=JoinOut)
 def project_join(request, project_id: int):
     """Staff join the projects they can open, admins also limited ones
-    (recorded as ``joined``); joining twice changes nothing"""
+    (recorded as ``joined``); joining twice changes nothing, ``joined``
+    says which (decided 2026-11-29 by the user, verification round 8)"""
     if request.user.is_client:
         raise HttpError(403, _("Only staff can join projects."))
     project = get_object_or_404(
         project_ops.projects_to_join(request.user), pk=project_id
     )
-    project_ops.add_member(project, request.user, actor=request.user)
-    return project_out(project, request.user)
+    joined = project_ops.add_member(project, request.user, actor=request.user)
+    return {**project_out(project, request.user), "joined": joined}
 
 
 @router.get("projects/{project_id}/", response=ProjectOut)
