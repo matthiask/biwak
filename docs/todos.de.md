@@ -74,7 +74,7 @@ auf der Seite des Projekts.
   Mitarbeitende, die nicht in diesem Projekt sind, werden hinzugefügt;
   Kund:innen, die die Kopie nicht sehen werden, fallen weg.
   Deaktivierte bleiben zugewiesen, wo sie die Kopie sehen. Der Dialog
-  nennt sie vorher. Die Fälligkeiten bleiben, verschieben sich um eine
+  nennt sie vorher (`biwak lists copy` braucht für sie `--confirm`). Die Fälligkeiten bleiben, verschieben sich um eine
   Anzahl Tage oder fallen weg. Die Kopie behält den Titel der Liste, mit
   „(Kopie)“, wenn das Projekt eine Liste mit diesem Namen hat, und ist
   intern, ausser du hakst „Für Kund:innen sichtbar“ an (was vorher

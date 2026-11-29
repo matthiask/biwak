@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Biwak\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-29 04:10+0100\n"
+"POT-Creation-Date: 2026-11-29 04:16+0100\n"
 "PO-Revision-Date: 2026-11-22 14:00+0100\n"
 "Last-Translator: Biwak\n"
 "Language-Team: German\n"
@@ -3285,6 +3285,10 @@ msgstr "Nur Mitarbeitende erstellen Listen."
 #: biwak/items/api.py
 msgid "Send the days to move the due dates by."
 msgstr "Sende die Tage, um die die Fälligkeiten verschoben werden."
+
+#: biwak/items/api.py
+msgid "Send “confirm”: true to copy it anyway."
+msgstr "Sende „confirm“: true, um sie trotzdem zu kopieren."
 
 #: biwak/items/api.py
 msgid "Only staff can reorder lists."
