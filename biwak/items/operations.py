@@ -1492,6 +1492,7 @@ def move_item(item, *, parent, actor):
     if parent is not None:
         # Before the item, as a switch locks them
         visibility.locked_root(parent)
+    _save_typing(item)
     # Locked and read again, saving only what the move changes: an instance
     # read before somebody else's change doesn't take it back (found
     # 2026-11-28, verification: a trashing, a title)
@@ -1520,8 +1521,18 @@ def move_item(item, *, parent, actor):
     )
 
 
+def _save_typing(item):
+    """What was typed in the docs of ``item`` while their typists could
+    is saved before a change that may take their access away
+    (``files.operations.save_typing()``)"""
+    from biwak.files.operations import save_typing
+
+    save_typing(item=item)
+
+
 @transaction.atomic
 def set_visibility(item, *, visible, actor):
+    _save_typing(item)
     if item.kind == Kind.QUESTION:
         from biwak.checkins import operations as checkin_ops
 
@@ -2152,6 +2163,7 @@ def move_to_project(item, *, project, actor):
     if source.is_template or project.is_template:
         # Templates change slowly and take nobody (specs/templates.md)
         raise ValueError(gettext("Nothing moves into or out of a template."))
+    _save_typing(item)
     pks = list(
         Item.objects.descendants(item, include_self=True).values_list("pk", flat=True)
     )

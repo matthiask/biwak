@@ -65,7 +65,14 @@ its item's.
   yet, in the item's project, uploaded by the person saving. Also those
   in a project the item (or what it's in) moved from, which come along:
   a form left open across a move uploads into the old project (decided
-  2026-11-28, the moved items' events say where from). Once linked
+  2026-11-28, the moved items' events say where from). **The live
+  editor's uploads are linked at once** (decided 2026-11-29 by the user,
+  verification round 5: the other open editors couldn't load an image
+  until the save linked it): its `data-attachments` carries `?item=`
+  (`attachments_attrs project item`), the upload view links them to the
+  doc if the person may write in it (`live.access()`, 404 else);
+  `Attachment.objects.visible_to()` lets a draft's creator see its
+  attachments. Once linked
   an attachment stays with its item. Unlinked ones are visible only to
   their uploader; `fairy_tasks` deletes them after a day, also while
   the form or offline editor they were uploaded from is still open
@@ -77,7 +84,12 @@ its item's.
   rendered item's own attachments; a reference to another item's (or a
   missing) attachment renders as a plain "attachment", without link or
   name, on pages, in mails and in `*_html`: the name may be internal
-  (decided 2026-11-20 after the visibility review). Images inline,
+  (decided 2026-11-20 after the visibility review). **Pasted into a doc, they get the doc's own row on
+  save** (decided 2026-11-29 by the user, verification round 5): for
+  references one of the typists can see, a row pointing at the same
+  stored file with a new key, the text and the open editors changed to
+  it (`attachments.share_seen()`, `live.rewrite()` in `_store()`), so
+  pages, mails and public links render them. Other texts don't yet. Images inline,
   scaled to the text's width.
 - **Trash:** attachments of trashed items can't be downloaded until the
   item is restored (they follow `visible_to()`).
@@ -381,6 +393,10 @@ the content in a card (`card`, `card-body`, like the to-do's page, its
   makes it a doc in `_save()`: `created_at` then, a quiet `created`
   event (the folder's subscribers aren't told, people mentioned in it
   are), and the browser replaces the address (`data-collab-draft`).
+  Its history starts there (decided 2026-11-29 by the user,
+  verification round 5: the draft's empty title and `# ` showed):
+  "Created" with the title it got, the draft's audit rows before and
+  its first text left out (`history._published()`).
   Empty drafts are deleted after a day (`delete_drafts` in
   `fairy_tasks`), each checked again with its rows locked (decided
   2026-11-21): one published meanwhile stays, so does one with typing

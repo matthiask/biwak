@@ -154,7 +154,9 @@ rebuilds them by hand.
   assignees who wouldn't see the copy added as members, recording
   "added"), check-in questions (`checkins.operations.copy_question()`:
   the schedule, paused or not, and the people asked, added as members
-  the same way; the creator and the people asked subscribed, no event),
+  the same way; the creator and the people asked subscribed, no event;
+  deactivated people asked too, judged as if active, decided 2026-11-29
+  by the user, verification round 5),
   messages, folders with docs and files (the newest
   version, as a new file), attachments in texts as new files; the
   project's orders of files and messages too.

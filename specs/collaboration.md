@@ -115,6 +115,14 @@ for or removes somebody else.
   verification round 5: it was saved with the import's change, the
   audit log naming the import, at Basecamp's time, its mentions never
   told).
+  **What was typed while they could is saved before an operation
+  takes their access away** (decided 2026-11-29 by the user,
+  verification round 5: typed just before a move, it was dropped at the
+  save a few seconds later): `files.operations.save_typing()` in moves
+  to another project and between folders, visibility switches, removing
+  a member (their docs) and a project made limited, before the change;
+  `save_live()` saves one doc for other callers (the import's doc
+  update).
 - **Storing writes Markdown** (`collab/ytext.py`): the document
   serialized like the browser's editor would, keeping `Doc.content`
   where the document is what it says and the source of unchanged blocks

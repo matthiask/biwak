@@ -69,7 +69,11 @@ through every entry point (`AGENTS.md`).
     is about (assignees, people asked) read "someone" when unknown, and
     who assigned somebody (the API's `assigned_by`: "Someone", decided
     2026-11-29 by the user, verification round 4; the pages don't show
-    it). The
+    it), and who was added to or removed from a project (its "added" and
+    "removed" events: the current name by `data["user"]`, "Someone"
+    otherwise, the API without the ID; `feed.add_member_names()`,
+    decided 2026-11-29 by the user, verification round 5: externals saw
+    the names of people removed). The
     old title of a list moved
     out of sight shows in the feed only to own staff. Errors naming
     people by ID say nothing about who exists.

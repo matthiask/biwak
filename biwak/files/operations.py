@@ -24,7 +24,7 @@ from biwak.activity.operations import (
     share,
     subscribable_people,
 )
-from biwak.collab import live
+from biwak.collab import live, ytext
 from biwak.files import attachments
 from biwak.files.titles import doc_title
 from biwak.items import editing, operations as ops
@@ -240,29 +240,47 @@ def _save(item, doc, *, actor=None, new_version=False, name_authors=False):
         return _store(item, doc, merged, actor=actor, new_version=new_version)
 
 
+def _publishing(item, doc, content):
+    """Whether the save makes a draft a doc, None while it stays a draft
+    (its text saved: no event, no version). The doc exists from its first
+    save with text (specs/files.md, "Docs"): created now, telling nobody
+    but who it mentions; saved with its title by ``_store()``, where its
+    history starts (``activity.history._published()``)."""
+    if not item.is_draft:
+        return False
+    if ops.is_blank(content):
+        # Still nobody's business
+        if content != doc.content:
+            doc.content = content
+            doc.save(update_fields=["content"])
+        return None
+    item.is_draft = False
+    item.created_at = _now()
+    return True
+
+
+def _own_attachments(item, doc, content, people):
+    """``content`` with rows of the doc's own for what was pasted from
+    other items (``attachments.share_seen()``), in the open editors too"""
+    shared = attachments.share_seen(item, content, people=people)
+    if shared != content:
+        live.rewrite(doc, shared)
+    return shared
+
+
 def _store(item, doc, merged, *, actor, new_version):
     """``_save()`` once the audit log's name is set"""
     content, authors, typed, typists = merged
+    content = _own_attachments(item, doc, content, [*authors, *typists])
     # Events go to who changed something; who only saved (others' typing
     # as a version, found 2026-11-28, verification round 2) gets none, and
     # is the version's author only when nobody typed
     editors = list(authors)
     if actor is not None and not authors:
         authors = [actor]
-    published = False
-    if item.is_draft:
-        if ops.is_blank(content):
-            # Still nobody's business: the text only, no event, no version
-            if content != doc.content:
-                doc.content = content
-                doc.save(update_fields=["content"])
-            return False
-        # The doc exists from its first save with text (specs/files.md,
-        # "Docs"): created now, telling nobody but who it mentions
-        published = True
-        item.is_draft = False
-        item.created_at = _now()
-        item.save(update_fields=["is_draft", "created_at"])
+    published = _publishing(item, doc, content)
+    if published is None:
+        return False
     title = doc_title(content) if content != doc.content else item.title
     renamed = title != item.title
     latest = doc.versions.first() if new_version else None
@@ -276,6 +294,8 @@ def _store(item, doc, merged, *, actor, new_version):
             latest.save(update_fields=["kept"])
         return False
     if not authors or not (renamed or content != doc.content or new_version):
+        if published:
+            item.save(update_fields=["is_draft", "created_at"])
         return False
     changed = renamed or content != doc.content
     # The text before: mentions in it were looked at when they were written
@@ -285,7 +305,13 @@ def _store(item, doc, merged, *, actor, new_version):
     # A new text is a change of the doc too ("latest docs and files" on the
     # project page)
     item.updated_at = _now()
-    item.save(update_fields=["title", "updated_at"])
+    item.save(
+        update_fields=[
+            "title",
+            "updated_at",
+            *(["is_draft", "created_at"] if published else []),
+        ]
+    )
     if content != doc.content:
         doc.content = content
         doc.save(update_fields=["content"])
@@ -406,7 +432,8 @@ def tick_doc(item, *, actor, index, version, checked=None):
     if it's neither. Returns the text the page showed with the tick, not
     the merged one: when the merge brought in more (others' typing), the
     page's next tick is refused and the page reloads, instead of ticking
-    a box that moved (found 2026-11-28, verification round 2)."""
+    a box that moved (found 2026-11-28, verification round 2). When only
+    the tick was merged, the stored text (written the editor's way)."""
     doc = _locked(item)
     if doc.read_only:
         raise DocReadOnly
@@ -419,6 +446,11 @@ def tick_doc(item, *, actor, index, version, checked=None):
     else:
         raise ops.ChecklistConflict(*editing.last_change(item))
     _save(item, doc, actor=actor if changed else None)
+    # Only the tick merged (the text written the editor's way perhaps, a
+    # list re-serialized): the stored text, so the next tick isn't refused
+    # (decided 2026-11-29 by the user, verification round 5)
+    if ytext.means(live.load(doc.pk), ticked):
+        return doc.content
     return ticked
 
 
@@ -439,6 +471,26 @@ def save_live(pk):
         return False
     with user_name_kept():
         return _save(doc.item, doc, name_authors=True)
+
+
+def save_typing(*, item=None, project=None, user=None):
+    """Saves what was typed and isn't saved yet in the doc ``item`` and the
+    docs inside it, or in the docs of ``project`` (``user``: those they
+    typed in), before an operation that may take access away from who
+    typed it: a move to another project or between folders, a visibility
+    switch, removing members, a project made limited. ``merge()`` judges who may write at the save, so typing from
+    while they could would be dropped (decided 2026-11-29 by the user,
+    verification round 5). Call it in the operation's transaction, before
+    the change; ``save_live()`` saves one doc."""
+    docs = live.pending()
+    if item is not None:
+        docs = docs.filter(item__in=Item.objects.descendants(item, include_self=True))
+    if project is not None:
+        docs = docs.filter(item__project=project)
+    if user is not None:
+        docs = docs.filter(live_updates__user=user)
+    for pk in docs.distinct().order_by("pk").values_list("pk", flat=True):
+        save_live(pk)
 
 
 def save_pending():

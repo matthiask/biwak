@@ -115,8 +115,11 @@ def add_member(project, user, *, actor, notify=NOTIFY_TAGGED):
 def remove_member(project, user, *, actor):
     """Takes the person out of the project, off its open to-dos too
     (decided 2026-11-21); records "removed", or "left" for oneself"""
+    from biwak.files.operations import save_typing
     from biwak.items import operations as item_ops
 
+    # What they typed while they could (specs/collaboration.md)
+    save_typing(project=project, user=user)
     deleted, _rows = Membership.objects.filter(project=project, user=user).delete()
     if not deleted:
         return False
@@ -653,6 +656,12 @@ def update_project(
     limited = "is_all_access" in fields and not is_all_access
     if limited and project.is_template:
         raise ValueError(_("Templates are for all staff."))
+    if limited:
+        from biwak.files.operations import save_typing
+
+        # What staff who aren't members typed while they could
+        # (specs/collaboration.md)
+        save_typing(project=project)
     for field in fields:
         setattr(project, field, given[field])
     project.full_clean()

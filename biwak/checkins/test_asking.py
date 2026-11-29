@@ -860,3 +860,26 @@ class AccessBackTest(CheckinTestCase):
         self.assertTrue(self.subscribed(dora, item))
         activation.activate([dora], actor=root)
         self.assertTrue(self.subscribed(dora, item))
+
+    def test_marked_own_again(self):
+        """Dora, own staff but no member, is asked in the all-access
+        project; another organization is marked as the own one (she's
+        external, the question out of her sight), then hers again (decided
+        2026-11-29 by the user, verification round 5)"""
+        from biwak.accounts.models import User
+        from biwak.organizations import operations as org_ops
+        from biwak.organizations.models import Organization
+        from biwak.test_utils import organization
+
+        own = Organization.objects.own()
+        agency = organization("Example External Agency", kind="external")
+        root = person("Root", is_admin=True, organization=agency)
+        dora = person("Dora")
+        item = self.question("Team", people=[self.ada, dora])
+        org_ops.mark_own(agency, actor=root)
+        self.assertFalse(self.subscribed(dora, item))
+        # The root admin moves (raw), so the agency can be unmarked again
+        User.objects.filter(pk=root.pk).update(organization=own)
+        root.refresh_from_db()
+        org_ops.mark_own(Organization.objects.get(pk=own.pk), actor=root)
+        self.assertTrue(self.subscribed(dora, item))

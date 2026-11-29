@@ -218,6 +218,19 @@ def merge(doc):
     return ytext.text(y, doc.content), list(authors.values()), typed, typists
 
 
+def rewrite(doc, content):
+    """Changes the stored state's text to ``content``, the save's own
+    change after ``merge()`` (new attachment keys), sent to the open
+    editors after the commit; call with the doc's row locked"""
+    state = ensure_state(doc)
+    y = ytext.ydoc(state.state)
+    if not (update := ytext.edit(y, content)):
+        return
+    state.state = y.get_update()
+    state.save(update_fields=["state"])
+    transaction.on_commit(lambda: send_update(doc.pk, update), robust=True)
+
+
 def _strands(state, updates, kept):
     """Whether some of ``kept`` build on the other updates: Yjs keeps them
     pending without them, and their text out of the document"""

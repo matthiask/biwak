@@ -381,6 +381,17 @@ class QuestionsFromTemplateTest(Fixture, TestCase):
         # The template's own question stays, still not asked
         self.assertFalse(self.weekly.question.is_askable)
 
+    def test_deactivated_people_asked_subscribed(self):
+        """Deactivated, they stay asked and are subscribed, judged as if
+        active (decided 2026-11-29 by the user, verification round 5)"""
+        from biwak.organizations import activation
+
+        activation.deactivate([self.bob], actor=person("Root", is_admin=True))
+        website = self.create()
+        copy = Item.objects.get(project=website, kind=Kind.QUESTION)
+        self.assertEqual(list(copy.question.people.all()), [self.bob])
+        self.assertTrue(Subscription.objects.filter(item=copy, user=self.bob).exists())
+
     def test_paused_and_trashed(self):
         checkin_ops.pause(self.weekly, actor=self.ada)
         gone = checkin_ops.create_question(

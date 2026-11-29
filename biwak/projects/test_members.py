@@ -423,3 +423,50 @@ class MembersBoxTest(TestCase):
         box = self.box(cleo, p)
         self.assertIn(f'href="/people/{ada.pk}/"', box)
         self.assertIn('title="Ada Example"', box)
+
+
+class MemberEventNamesTest(TestCase):
+    """A project's "added" and "removed" events show the person's current
+    name, "Someone" to readers who may not know them (decided 2026-11-29 by
+    the user, verification round 5)"""
+
+    def setUp(self):
+        from biwak.projects import operations as project_ops
+
+        self.ada = person("Ada")
+        self.quentin = person("Quentin")
+        self.pia = external("Pia")
+        self.project = project(members=[self.ada, self.pia], all_access=False)
+        project_ops.add_member(self.project, self.quentin, actor=self.ada)
+        project_ops.remove_member(self.project, self.quentin, actor=self.ada)
+        User.objects.filter(pk=self.quentin.pk).update(full_name="Quinn Example")
+
+    def feed(self, user):
+        self.client.force_login(user)
+        page = self.client.get(f"/projects/{self.project.pk}/feed/")
+        _token, secret = APIToken.create_for(user=user, title="T", access="read")
+        api = self.client.get(
+            f"/api/v1/projects/{self.project.pk}/feed/",
+            headers={"authorization": f"Bearer {secret}"},
+        )
+        data = [
+            event["data"]
+            for event in api.json()["results"]
+            if event["action"] in {"added", "removed"}
+        ]
+        return page.content.decode(), data
+
+    def test_externals_dont_learn_who(self):
+        page, data = self.feed(self.pia)
+        self.assertNotIn("Quentin", page)
+        self.assertNotIn("Quinn", page)
+        self.assertIn("removed Someone", page)
+        self.assertIn("added Someone", page)
+        self.assertEqual(data, [{"name": "Someone"}, {"name": "Someone"}])
+
+    def test_staff_see_the_current_name(self):
+        page, data = self.feed(self.ada)
+        self.assertNotIn("Quentin", page)
+        self.assertIn("Quinn", page)
+        self.assertEqual([d["name"] for d in data], ["Quinn", "Quinn"])
+        self.assertEqual({d["user"] for d in data}, {self.quentin.pk})

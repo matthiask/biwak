@@ -279,6 +279,38 @@ class FolderHistoryTest(TestCase):
         self.assertEqual((change.label, change.new), ("Folder", "Contracts"))
 
 
+class DraftHistoryTest(TestCase):
+    def test_starts_at_the_first_save_with_text(self):
+        """A doc begun as a draft: its history starts at its first save with
+        text, "Created" with the title it got then; the draft's rows before
+        are left out (decided 2026-11-29 by the user, verification round 5)"""
+        from biwak.collab import live
+        from biwak.files import operations as file_ops
+
+        ada = person("Ada")
+        p = project(members=[ada])
+        LoggedAction.objects.all().delete()
+        set_user_name(ada)
+        draft = ops.create_draft(project=p, creator=ada)
+        live.apply_text(draft.doc, "#  ", user=ada)
+        file_ops.save_live(draft.pk)
+        live.apply_text(draft.doc, "# Minutes\n\nAgenda", user=ada)
+        file_ops.save_live(draft.pk)
+        live.apply_text(draft.doc, "# Minutes\n\nAgenda and more", user=ada)
+        file_ops.save_live(draft.pk)
+        changes = [
+            (c.user, c.label, c.old, c.new)
+            for c in reversed(history.history(Item.objects.get(pk=draft.pk), ada))
+        ]
+        self.assertEqual(
+            changes,
+            [
+                (ada, "Created", None, "Minutes"),
+                (ada, "Content", "# Minutes\n\nAgenda", "# Minutes\n\nAgenda and more"),
+            ],
+        )
+
+
 class CheckinHistoryTest(CheckinTestCase):
     """The audited tables of check-ins: answers' texts, the questions'
     schedules and people"""

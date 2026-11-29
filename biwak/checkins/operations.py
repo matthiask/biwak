@@ -223,10 +223,11 @@ def copy_question(item, project, *, actor, now=None):
     question.people.set(people)
     subscribe(actor, copy)
     # Deactivated people stay in the list, as on the template, but aren't
-    # asked (``_recipients()``) and can't be subscribed
+    # asked (``_recipients()``); subscribed as if they were active (decided
+    # 2026-11-29 by the user, verification round 5), as when they get
+    # sight back (``subscribe_asked()``)
     for user in people:
-        if user.is_active:
-            subscribe(user, copy, added_by=actor)
+        subscribe(user, copy, added_by=actor, even_inactive=True)
     return copy
 
 
@@ -696,10 +697,23 @@ def _occurrence(item, occurrence):
 
 
 @transaction.atomic
-def answer(item, *, user, content, occurrence=None, base=None, show_to_clients=False):
+def answer(
+    item,
+    *,
+    user,
+    content,
+    occurrence=None,
+    base=None,
+    show_to_clients=False,
+    answer=None,
+):
     """The person's answer to the occurrence (default: the latest): creates
     it, or changes the active one they gave (the newest, when staff
-    restored an older one next to it). One active answer per person and
+    restored an older one next to it). ``answer`` (an answer's item or
+    ID): changes that one of their active answers, its occurrence's
+    (``ValueError`` for any other; decided 2026-11-29 by the user,
+    verification round 5: each of a person's active answers has its own
+    "Edit"). One active answer per person and
     occurrence (decided 2026-11-29 by the user, verification round 4):
     staff's answer in the trash comes back by answering
     (``restorable_answer()``), ``RestoringShows`` unless ``show_to_clients``
@@ -711,11 +725,25 @@ def answer(item, *, user, content, occurrence=None, base=None, show_to_clients=F
     2026-11-21, specs/checkins.md)."""
     if not can_answer(user, item):
         raise NotAllowed(f"{user} can't answer {item}")
+    if answer is not None:
+        existing = chosen_answer(item, user, answer)
+        if existing is None:
+            raise ValueError(
+                gettext("That isn't one of your answers to this question.")
+            )
+        occurrence = existing.occurrence
     occurrence = _occurrence(item, occurrence)
     # Serializes answers to one occurrence: one active answer per person
     # (the trash lives on the item, no constraint can say it)
     Occurrence.objects.select_for_update().get(pk=occurrence.pk)
-    existing = active_answer(occurrence, user)
+    if answer is not None:
+        existing = chosen_answer(item, user, answer)
+        if existing is None:
+            raise ValueError(
+                gettext("That isn't one of your answers to this question.")
+            )
+    else:
+        existing = active_answer(occurrence, user)
     if existing is None and (trashed := restorable_answer(occurrence, user)):
         if not show_to_clients and visibility.shown_by_restoring(trashed):
             raise RestoringShows(trashed)
@@ -740,6 +768,19 @@ def active_answer(occurrence, user):
         .filter(occurrence=occurrence, author=user)
         .not_trashed()
         .order_by("-item__created_at", "-pk")
+        .first()
+    )
+
+
+def chosen_answer(item, user, answer):
+    """The person's active ``Answer`` to the question ``item`` whose item
+    is ``answer`` (an item or ID), or None"""
+    pk = getattr(answer, "pk", answer)
+    return (
+        Answer.objects
+        .select_related("item", "occurrence")
+        .filter(item=pk, occurrence__question__item=item, author=user)
+        .not_trashed()
         .first()
     )
 

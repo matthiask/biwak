@@ -183,6 +183,68 @@ class TickTest(Fixture):
                 self.todo, actor=self.ada, index=0, version=version, comment=comment
             )
 
+    def test_ticking_a_docs_boxes_one_after_the_other(self):
+        """With the version the first tick answered (what the page and
+        ``biwak checklists tick`` do), nobody else typing: the second tick
+        isn't refused when the first re-serialized a list not written the
+        editor's way (decided 2026-11-29 by the user, verification round 5)"""
+        from biwak.items.models import Item
+        from biwak.test_utils import bare_doc
+
+        for text in [
+            "Shopping\n- [ ] milk\n- [ ] eggs",
+            "- [X] milk\n- [ ] eggs",
+            "- [ ]  milk\n- [ ] eggs",
+        ]:
+            with self.subTest(text=text):
+                item = bare_doc(
+                    project=self.project, title="T", content=text, creator=self.ada
+                )
+                first = ops.tick(
+                    item,
+                    actor=self.ada,
+                    index=1,
+                    version=checklists.text_hash(text),
+                    checked=True,
+                )
+                self.assertEqual(first, Doc.objects.get(pk=item.pk).content)
+                ops.tick(
+                    Item.objects.get(pk=item.pk),
+                    actor=self.ada,
+                    index=0,
+                    version=checklists.text_hash(first),
+                    checked=True,
+                )
+                self.assertEqual(
+                    checklists.count(Doc.objects.get(pk=item.pk).content), (2, 2)
+                )
+
+    def test_a_docs_next_tick_after_others_typing_is_refused(self):
+        """The merge brought in somebody else's typing: the page's next tick
+        is refused and the page reloads (round 2)"""
+        from biwak.collab import live, ytext
+        from biwak.items.models import Item
+        from biwak.test_utils import bare_doc
+
+        text = "- [ ] milk\n- [ ] eggs"
+        item = bare_doc(project=self.project, title="T", content=text, creator=self.ada)
+        live.prepare(item.pk)
+        live.append(
+            item.pk,
+            ytext.edit(live.load(item.pk), "- [ ] milk\n- [ ] eggs\n- [ ] bread"),
+            person("Bob"),
+        )
+        first = ops.tick(
+            item, actor=self.ada, index=0, version=checklists.text_hash(text)
+        )
+        with self.assertRaises(ops.ChecklistConflict):
+            ops.tick(
+                Item.objects.get(pk=item.pk),
+                actor=self.ada,
+                index=1,
+                version=checklists.text_hash(first),
+            )
+
     def test_client_ticks_their_own_comment(self):
         comment = ops.add_comment(self.todo, author=self.cleo, content="- [ ] one")
         ops.tick(

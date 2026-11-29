@@ -50,7 +50,8 @@ zeigt das Kund:innen, was sie nicht sahen (Kommentare von der Zeit, als
 die Frage intern war), sagt es das Formular vorher, und eine Antwort per
 Mail wird nicht gepostet. Kund:innen, deren Antwort im Papierkorb ist,
 antworten neu; Mitarbeitende können die alte weiterhin aus dem
-Papierkorb wiederherstellen. Ein
+Papierkorb wiederherstellen. Dann stehen beide da, jede mit ihrem eigenen
+„Bearbeiten“; antwortest du nochmals, änderst du die neuere. Ein
 Check-in, der auf dich wartet, steht auf dem Start und auf der Seite des
 Projekts.
 

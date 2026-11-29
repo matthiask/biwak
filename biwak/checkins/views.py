@@ -411,11 +411,20 @@ def question_person(request, pk, user_pk):
             answers = answers.filter(occurrence__date__lt=dt.date.fromisoformat(before))
         except ValueError as error:
             raise Http404("Bad date") from error
-    found = list(
-        answers.order_by("-occurrence__date", "-pk")[: OCCURRENCES_PER_PAGE + 1]
+    # Paged by date, so a date's two answers (staff restored the older one
+    # next to the newer) show together (decided 2026-11-29 by the user,
+    # verification round 5)
+    dates = list(
+        answers
+        .order_by("-occurrence__date")
+        .values_list("occurrence__date", flat=True)
+        .distinct()[: OCCURRENCES_PER_PAGE + 1]
     )
-    more = len(found) > OCCURRENCES_PER_PAGE
-    found = found[:OCCURRENCES_PER_PAGE]
+    more = len(dates) > OCCURRENCES_PER_PAGE
+    dates = dates[:OCCURRENCES_PER_PAGE]
+    found = answers.filter(occurrence__date__in=dates).order_by(
+        "-occurrence__date", "-item__created_at", "-pk"
+    )
     return render(
         request,
         "checkins/person.html",
@@ -423,7 +432,7 @@ def question_person(request, pk, user_pk):
             "item": item,
             "person": person,
             "answers": found,
-            "more": found[-1].occurrence.date.isoformat() if more else None,
+            "more": dates[-1].isoformat() if more else None,
         },
     )
 
@@ -452,8 +461,19 @@ def question_answer(request, pk):
     item = question_for(request, pk)
     if not ops.can_answer(request.user, item):
         raise PermissionDenied
-    occurrence = _chosen_occurrence(request, item)
-    existing = ops.active_answer(occurrence, request.user)
+    # ``?answer=``: one of the person's active answers, each with its own
+    # "Edit" (decided 2026-11-29 by the user, verification round 5)
+    if chosen := request.GET.get("answer") or request.POST.get("answer"):
+        try:
+            existing = ops.chosen_answer(item, request.user, int(chosen))
+        except ValueError as error:
+            raise Http404("Bad answer") from error
+        if existing is None:
+            raise Http404("Not an answer of yours")
+        occurrence = existing.occurrence
+    else:
+        occurrence = _chosen_occurrence(request, item)
+        existing = ops.active_answer(occurrence, request.user)
     form = AnswerForm(
         request.POST or None,
         initial={"content": existing.content if existing else ""},
@@ -478,6 +498,7 @@ def question_answer(request, pk):
                 occurrence=occurrence,
                 base=request.POST.get("base"),
                 show_to_clients=bool(request.POST.get("show_to_clients")),
+                answer=existing.item if chosen else None,
             )
         except editing.StaleEdit as exc:
             form.add_error(
@@ -498,6 +519,7 @@ def question_answer(request, pk):
             "occurrence": occurrence,
             "existing": existing,
             "region": f"answer-{existing.pk}-text" if existing else "",
+            "chosen": bool(chosen),
             "form": form,
             "base": base,
             "shows": shows,

@@ -190,7 +190,10 @@ Ziehe Dateien in ein Textfeld oder füge sie ein, oder nimm „Dateien
 anhängen“: Die Datei wird hochgeladen und ein Link (ein Bild erscheint
 direkt) in den Text eingefügt. Dateien bis 100 MB. Anhänge gehören zum
 Eintrag, in dessen Text sie stehen, und erscheinen nicht in Ordnern.
-Einen Anhang öffnen kann, wer den Eintrag sehen kann.
+Einen Anhang öffnen kann, wer den Eintrag sehen kann. In einem Dokument
+erscheint ein Bild sofort in allen offenen Editoren; ein Bild, das aus
+einem anderen Eintrag kopiert wurde, wird beim Speichern zu einem des
+Dokuments, wenn du jenen Eintrag sehen kannst.
 
 ## Sichtbarkeit
 

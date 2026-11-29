@@ -57,6 +57,19 @@ class EventOut(Schema):
 PEOPLE_KEYS = ("mentioned", "assigned", "people", "people_was", "assignees")
 
 
+def _member_data(event, user, data):
+    """Who was added to or removed from the project: their name now, or
+    "Someone" without the ID (decided 2026-11-29 by the user, verification
+    round 5)"""
+    if event.action not in {Action.ADDED, Action.REMOVED}:
+        return
+    if not hasattr(event, "member_name"):
+        feed.add_member_names([event], user)
+    data["name"] = event.member_name
+    if not event.member_known:
+        data.pop("user", None)
+
+
 def event_out(event, user):
     item = event.item
     if not hasattr(event, "excerpt"):
@@ -74,6 +87,7 @@ def event_out(event, user):
         for key in PEOPLE_KEYS:
             if key in data and known is not None:
                 data[key] = [pk for pk in data[key] if pk in known]
+    _member_data(event, user, data)
     # Where a to-do (or a doc, a file, a folder) was moved from and to by
     # ID: for the timeline only
     for key in ("to_was", "group_id", "group_was", "folder_id", "folder_was"):

@@ -281,11 +281,49 @@ def _stamping(rows):
     return stamping
 
 
+def _published(rows):
+    """The row of a doc begun as a draft becoming a doc, at its first save
+    with text (``files.operations._store()``, with its title then), and the
+    rows its history leaves out: the draft's before and the first text,
+    the doc's creation (decided 2026-11-29 by the user, verification round
+    5: the draft's empty title and "# " were shown)"""
+    from biwak.items.operations import is_blank
+
+    published = next(
+        (
+            row
+            for row in rows
+            if row.table_name == "items_item"
+            and row.action == "U"
+            and (row.changed_fields or {}).get("is_draft") in {"f", "false"}
+        ),
+        None,
+    )
+    if published is None:
+        return None, set()
+    left_out = {row.event_id for row in rows if row.event_id < published.event_id}
+    first_text = next(
+        (
+            row
+            for row in rows
+            if row.event_id > published.event_id
+            and row.table_name == "items_doc"
+            and "content" in (row.changed_fields or {})
+        ),
+        None,
+    )
+    if first_text is not None and is_blank(first_text.row_data.get("content") or ""):
+        left_out.add(first_text.event_id)
+    return published, left_out
+
+
 def history(item, viewer):
     """The changes of the item, newest first, without the import's own
-    stamping (``_stamping()``). ``viewer`` only sees the titles of items
+    stamping (``_stamping()``); a doc begun as a draft from its first save
+    with text (``_published()``). ``viewer`` only sees the titles of items
     they can see."""
     rows = _rows(item)
+    published, left_out = _published(rows)
     show = _show(rows, viewer, item)
 
     def text(raw):
@@ -308,7 +346,7 @@ def history(item, viewer):
     # and externals: members, specs/access.md), else "someone"
     known = {u.pk: u for u in item.project.people_known_to(viewer, people.values())}
     changes = []
-    stamping = _stamping(rows)
+    stamping = _stamping(rows) | left_out
     for row in rows:
         if row.event_id in stamping:
             continue
@@ -329,14 +367,15 @@ def history(item, viewer):
         if row.table_name in _people_tables():
             if row.action in {"I", "D"}:
                 changes.append(_assignment(row, who, known))
-        elif row.action == "I" and row.table_name == "items_item":
+        elif row.action == "I" and row.table_name == "items_item" or row is published:
+            title = (row.changed_fields or {}).get("title", row.row_data.get("title"))
             changes.append(
                 Change(
                     **who,
                     field="created",
                     label=gettext("Created"),
                     kind="created",
-                    new=text(row.row_data.get("title")),
+                    new=text(title),
                 )
             )
         elif row.action == "U":

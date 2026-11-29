@@ -716,7 +716,11 @@ def mark_own(org, *, actor):
     unmarked = list(
         Organization.objects.filter(kind=Kind.OWN).values_list("people", flat=True)
     )
-    seen = sight(unmarked)
+    # Its people may see again what they saw as own staff before: the
+    # questions they're asked subscribe them again (decided 2026-11-29 by
+    # the user, verification round 5)
+    affected = [*unmarked, *org.people.values_list("pk", flat=True)]
+    seen = sight(affected)
     own_before = set(User.objects.filter(own_staff()).values_list("pk", flat=True))
     for old in Organization.objects.filter(kind=Kind.OWN):
         old.kind = unmarked_kind(old)
@@ -725,7 +729,7 @@ def mark_own(org, *, actor):
     org.save(update_fields=["kind"])
     # As the actor is now: their organization in memory has the old kind
     actor = User.objects.select_related("organization").get(pk=actor.pk)
-    access_changed(unmarked, seen=seen, actor=actor)
+    access_changed(affected, seen=seen, actor=actor)
     # Who stops being own staff leaves the templates as when moved to an
     # external organization (decided 2026-11-28 by the user, verification)
     for user in (

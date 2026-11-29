@@ -97,8 +97,8 @@
                     {% if answer.author_id == request.user.pk %}
                       ·
                       <a
-                        href="{% url 'question_answer' item.pk %}?occurrence={{ occurrence.pk }}"
-                        data-edit-url="{% url 'question_answer' item.pk %}?occurrence={{ occurrence.pk }}"
+                        href="{% url 'question_answer' item.pk %}?occurrence={{ occurrence.pk }}&amp;answer={{ answer.pk }}"
+                        data-edit-url="{% url 'question_answer' item.pk %}?occurrence={{ occurrence.pk }}&amp;answer={{ answer.pk }}"
                         data-edit-region="answer-{{ answer.pk }}-text"
                         data-edit-focus="content"
                       >{% translate "Edit" %}</a>
@@ -108,7 +108,7 @@
                     <div
                       class="wb-markdown{% if answer.author_id == request.user.pk %} wb-edit-hit{% endif %}"
                       {% if answer.author_id == request.user.pk %}
-                        data-edit-url="{% url 'question_answer' item.pk %}?occurrence={{ occurrence.pk }}"
+                        data-edit-url="{% url 'question_answer' item.pk %}?occurrence={{ occurrence.pk }}&amp;answer={{ answer.pk }}"
                         data-edit-region="answer-{{ answer.pk }}-text"
                         data-edit-focus="content"
                       {% endif %}

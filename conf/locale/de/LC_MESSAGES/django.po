@@ -2371,6 +2371,10 @@ msgstr "Die Frage wurde noch nicht gestellt."
 msgid "The occurrence belongs to another question."
 msgstr "Diese Durchführung gehört zu einer anderen Frage."
 
+#: biwak/checkins/operations.py
+msgid "That isn't one of your answers to this question."
+msgstr "Das ist keine deiner Antworten auf diese Frage."
+
 #: biwak/checkins/schedule.py
 #, python-format
 msgid "Unknown time zone: %(name)s"
