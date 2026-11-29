@@ -475,6 +475,9 @@ class Importer(Resolver):
         # The Basecamp project (bucket) being imported: stored on the
         # mappings of its recordings (``ImportedObject.basecamp_bucket``)
         self._bucket = None
+        # (Basecamp type, ID): Basecamp's visibility of what has a switch,
+        # noted on the mapping with its state (``_settle()``)
+        self._visible_seen = {}
         # The project's recordings in Basecamp's trash, asked once per
         # project and type (``_trashed()``): Basecamp type: their records
         self._trashed_listings = {}
@@ -693,6 +696,16 @@ class Importer(Resolver):
             "basecamp_updated_at": parse_time(rec.get("updated_at")),
             "basecamp_comments_count": comment_count(rec),
         }
+        mapped = self._mappings.get((bc_type, rec["id"]))
+        seen = self._visible_seen.pop((bc_type, rec["id"]), None)
+        if (
+            mapped is not None
+            and seen is not None
+            and mapped.done.get("visible") != seen
+        ):
+            # What Basecamp had of its visibility (``_visibility()``), with
+            # the state in one query
+            state["done"] = mapped.done | {"visible": seen}
         ImportedObject.objects.filter(
             basecamp_type=bc_type, basecamp_id=rec["id"]
         ).update(**state)
@@ -1822,7 +1835,8 @@ class Importer(Resolver):
         new, or not in it yet and changed in Basecamp, or in a
         ``container`` this run makes visible (``_made_visible``; decided
         2026-11-29 by the user, verification round 4: the report said so
-        of every one, also of those which stayed)"""
+        of every one, also of those which stayed) and still inside it
+        (``_still_inside()``)"""
         mapped, found = self._mapping(bc_type, rec["id"])
         if mapped is None:
             return True
@@ -1831,18 +1845,88 @@ class Importer(Resolver):
             and (found.parent_id == twin.pk or found.project_id != twin.project_id)
         ):
             return False
-        return not self._unchanged(mapped, rec) or container in self._made_visible
+        return not self._unchanged(mapped, rec) or (
+            container in self._made_visible and self._still_inside(found, container)
+        )
+
+    def _still_inside(self, item, container):
+        """Whether the item is still in the container (``(type, ID)`` of a
+        list, card table or top-level folder), in one of its groups or
+        subfolders: what staff moved elsewhere stays there when Basecamp
+        makes the container visible (decided 2026-11-29 by the user, found
+        in verification round 5: it was pulled into the twin)"""
+        original = self._find(*container)
+        if not isinstance(original, Item):
+            return False
+        if item.parent_id == original.pk:
+            return True
+        return Item.objects.descendants(original).filter(pk=item.pk).exists()
+
+    def _visibility(self, bc_type, rec, item, visible):
+        """The visibility to clients of what has a switch (a list, card
+        table, top-level folder, doc or file, message, question, forward)
+        after this run: Basecamp's (``visible``) when it's new or Basecamp
+        changed it since the last run (what Basecamp had then is noted on
+        the mapping, ``done["visible"]``, ``_top_visibility()``), else what
+        it has in Biwak, so staff's switch stays (decided 2026-11-29 by the
+        user, verification round 5). Rows from before it was noted follow
+        Basecamp once, at their next changed run. What children inherit."""
+        key = (bc_type, rec["id"])
+        if item is None or key in self._created:
+            return visible
+        item.refresh_from_db()
+        if not item.has_switch:
+            return visible
+        if key in self._skipped:
+            return item.visible_to_clients
+        noted = self._noted(bc_type, rec).get("visible")
+        if noted is None or noted != visible:
+            return visible
+        return item.visible_to_clients
+
+    def _noted(self, bc_type, rec):
+        """What the recording's mapping notes (``ImportedObject.done``)"""
+        mapped = self._mappings.get((bc_type, rec["id"]))
+        return mapped.done if mapped is not None else {}
+
+    def _note(self, bc_type, rec, **done):
+        """Notes ``done`` on the recording's mapping (None removes)"""
+        mapped = self._mappings.get((bc_type, rec["id"]))
+        if self.dry or mapped is None:
+            return
+        noted = {
+            name: value
+            for name, value in (mapped.done | done).items()
+            if value is not None
+        }
+        if noted != mapped.done:
+            mapped.done = noted
+            mapped.save(update_fields=["done"])
 
     def _container_visible(self, bc_type, rec, item, visible):
-        """Notes a container which Basecamp's change makes visible to
-        clients (``_made_visible``): before ``_top_visibility()``, so a dry
-        run knows it too"""
+        """A list's, card table's or top-level folder's visibility after
+        this run (``_visibility()``); notes one Basecamp's change makes
+        visible to clients (``_made_visible``), before
+        ``_top_visibility()``, so a dry run knows it too. Remembered on the
+        mapping until its children are done (``_children_done()``): a run
+        stopped among them goes on with them (found 2026-11-29 in
+        verification round 5: its unchanged internal children stayed
+        visible to clients for good)."""
+        visible = self._visibility(bc_type, rec, item, visible)
         key = (bc_type, rec["id"])
-        if item is None or not visible or key in self._skipped | self._created:
-            return
-        item.refresh_from_db()
-        if item.has_switch and not item.visible_to_clients:
+        if item is None or key in self._created or not visible:
+            return visible
+        remembered = self._noted(bc_type, rec).get("made_visible")
+        if remembered or (item.has_switch and not item.visible_to_clients):
             self._made_visible.add(key)
+            self._note(bc_type, rec, made_visible=True)
+        return visible
+
+    def _children_done(self, bc_type, rec):
+        """A container's children were read: what made it visible needn't be
+        remembered any longer (``_container_visible()``)"""
+        if self._noted(bc_type, rec).get("made_visible"):
+            self._note(bc_type, rec, made_visible=None)
 
     def _twin_key(self):
         """The Basecamp key of the list or card table being imported"""
@@ -2035,15 +2119,25 @@ class Importer(Resolver):
         """The import's own change, now"""
         return importing(at=timezone.now(), noted="basecamp")
 
-    def _top_visibility(self, item, visible, rec):
+    def _top_visibility(self, bc_type, item, visible, rec, *, basecamp=None):
         """What the operations created is visible as the creator is a
-        client (messages); the importer sets what Basecamp had. Undoing a
-        switch in Biwak (``--full``: switching doesn't change
+        client (messages); the importer sets ``visible`` (``_visibility()``:
+        Basecamp's when it changed it) and notes what Basecamp had
+        (``basecamp``, by default the recording's) for the next run, with
+        its state (``_settle()``).
+        Undoing a switch in Biwak (``--full``: switching doesn't change
         ``updated_at``) happens now (``_changing()``)."""
         item.refresh_from_db()
-        if item.has_switch and item.visible_to_clients != visible:
+        if not item.has_switch:
+            return
+        if basecamp is None:
+            basecamp = bool(rec.get("visible_to_clients"))
+        if item.visible_to_clients != visible:
             with self._changing(rec, item, [Action.VISIBILITY_CHANGED]):
                 ops.set_visibility(item, visible=visible, actor=None)
+        # Noted once the recording was read completely (``_settle()``): a
+        # run stopped before follows Basecamp's again, which changes nothing
+        self._visible_seen[bc_type, rec["id"]] = basecamp
 
     def _status(self, item, rec):
         """Lists stay archived (to-dos are completed, not archived)"""
@@ -2230,14 +2324,18 @@ class Importer(Resolver):
             self._rename_twin("Todolist", rec)
 
         item = self._upsert("Todolist", rec, create=create, update=update, follow=True)
-        self._container_visible("Todolist", rec, item, visible)
+        basecamp, visible = (
+            visible,
+            self._container_visible("Todolist", rec, item, visible),
+        )
         if item is not None and self._touch("Todolist", rec):
-            self._top_visibility(item, visible, rec)
+            self._top_visibility("Todolist", item, visible, rec, basecamp=basecamp)
             self._status(item, rec)
             self._stamp(item, rec)
         if ("Todolist", rec["id"]) in self._gone:
             return
         self._list_content(rec, item, visible, project)
+        self._children_done("Todolist", rec)
         self._follow("Todolist", rec, item, comments=False)
 
     def _list_content(self, rec, item, visible, project):
@@ -2484,8 +2582,10 @@ class Importer(Resolver):
         """An unchanged internal child of a container this run made visible
         goes into the twin all the same (decided 2026-11-29 by the user,
         verification round 4: it stayed, visible to clients), now, as the
-        import's change"""
+        import's change; only what is still inside it (``_still_inside()``)"""
         if container not in self._made_visible or twin is None:
+            return
+        if not self._still_inside(item, container):
             return
         if item.kind == Kind.TODO:
             self._move_todo(item, twin, group, rec, now=True)
@@ -2694,9 +2794,12 @@ class Importer(Resolver):
         item = self._upsert(
             "Kanban::Board", rec, create=create, update=update, follow=True
         )
-        self._container_visible("Kanban::Board", rec, item, visible)
+        basecamp, visible = (
+            visible,
+            self._container_visible("Kanban::Board", rec, item, visible),
+        )
         if item is not None and self._touch("Kanban::Board", rec):
-            self._top_visibility(item, visible, rec)
+            self._top_visibility("Kanban::Board", item, visible, rec, basecamp=basecamp)
             self._stamp(item, rec)
         if ("Kanban::Board", rec["id"]) in self._gone:
             return
@@ -2705,6 +2808,7 @@ class Importer(Resolver):
         self._preload(COLUMN, rec.get("lists", []))
         for column in rec.get("lists", []):
             self._group(column, item, visible, project, rec_type=COLUMN, cards=True)
+        self._children_done("Kanban::Board", rec)
         self._follow("Kanban::Board", rec, item, comments=False)
 
     def _cards(self, column_id, item, group, parent_visible, project):
@@ -2789,7 +2893,13 @@ class Importer(Resolver):
 
         item = self._upsert("Message", rec, create=create, update=update, follow=True)
         if item is not None and self._touch("Message", rec):
-            self._top_visibility(item, visible, rec)
+            self._top_visibility(
+                "Message",
+                item,
+                self._visibility("Message", rec, item, visible),
+                rec,
+                basecamp=visible,
+            )
             self._stamp(item, rec)
         self._follow("Message", rec, item)
         if item is not None and not self.dry:
@@ -2873,7 +2983,13 @@ class Importer(Resolver):
         )
         if item is not None and self._touch("Inbox::Forward", rec):
             # Internal also when a client forwarded it
-            self._top_visibility(item, visible=False, rec=rec)
+            self._top_visibility(
+                "Inbox::Forward",
+                item,
+                self._visibility("Inbox::Forward", rec, item, visible=False),
+                rec,
+                basecamp=False,
+            )
             self._stamp(item, rec)
         self._follow(
             "Inbox::Forward",
@@ -2933,27 +3049,31 @@ class Importer(Resolver):
                 self._rename_twin("Vault", rec)
 
         item = self._upsert("Vault", rec, create=create, update=update, follow=True)
+        basecamp = visible
         if not nested:
-            self._container_visible("Vault", rec, item, visible)
+            visible = self._container_visible("Vault", rec, item, visible)
         if item is not None and self._touch("Vault", rec):
             self._move_item("Vault", item, parent, rec, project)
-            self._top_visibility(item, visible, rec)
+            self._top_visibility("Vault", item, visible, rec, basecamp=basecamp)
             self._stamp(item, rec)
         elif twinned and item is not None and not self.dry:
             self._twin_of_visible(
                 "Vault", item, parent, rec, ("Vault", internal.container["id"])
             )
+        if ("Vault", rec["id"]) not in self._gone:
+            self._vault(
+                rec["id"],
+                project,
+                item,
+                parent_visible=visible,
+                nested=True,
+                internal=internal,
+            )
+            if not nested:
+                self._children_done("Vault", rec)
+        # Stored as read once its children are (found 2026-11-29 in
+        # verification round 5: a run stopped among them skipped it)
         self._follow("Vault", rec, item, comments=False)
-        if ("Vault", rec["id"]) in self._gone:
-            return
-        self._vault(
-            rec["id"],
-            project,
-            item,
-            parent_visible=visible,
-            nested=True,
-            internal=internal,
-        )
 
     def _document(self, rec, project, parent, parent_visible, nested, internal):
         if self._skip(rec, "Document"):
@@ -3012,7 +3132,13 @@ class Importer(Resolver):
         item = self._upsert("Document", rec, create=create, update=update, follow=True)
         if item is not None and self._touch("Document", rec):
             self._move_item("Document", item, parent, rec, project)
-            self._top_visibility(item, visible, rec)
+            self._top_visibility(
+                "Document",
+                item,
+                self._visibility("Document", rec, item, visible),
+                rec,
+                basecamp=visible,
+            )
             self._stamp(item, rec)
         elif twinned and item is not None and not self.dry:
             self._twin_of_visible(
@@ -3079,7 +3205,13 @@ class Importer(Resolver):
             return
         if item is not None and self._touch("Upload", rec):
             self._move_item("Upload", item, parent, rec, project)
-            self._top_visibility(item, visible, rec)
+            self._top_visibility(
+                "Upload",
+                item,
+                self._visibility("Upload", rec, item, visible),
+                rec,
+                basecamp=visible,
+            )
             self._stamp(item, rec)
         elif twinned and item is not None and not self.dry:
             self._twin_of_visible(
@@ -3138,16 +3270,7 @@ class Importer(Resolver):
             return
         answers = list(self.client.paginate(f"/questions/{rec['id']}/answers.json"))
         self._preload("Question::Answer", answers)
-        if item is not None and ("Question", rec["id"]) not in self._created:
-            visible = self._question_visibility(item, visible, rec, answers)
-        if (
-            item is not None
-            and self._touch("Question", rec)
-            and ("Question", rec["id"]) not in self._created
-        ):
-            # Followed like messages' and lists' (found 2026-11-28: an
-            # internal answer landed visible to clients); created with it
-            self._top_visibility(item, visible, rec)
+        visible = self._question_switch(item, visible, rec, answers)
         if item is not None:
             self._restamp("Question", item, rec)
         # Those who answered since the last run are asked; who answered
@@ -3199,6 +3322,25 @@ class Importer(Resolver):
         for answer in read:
             self._settle("Question::Answer", answer)
         self._follow("Question", rec, item, comments=False)
+
+    def _question_switch(self, item, visible, rec, answers):
+        """The question's visibility after this run (Basecamp's
+        ``visible``), set and noted"""
+        basecamp = visible
+        if ("Question", rec["id"]) in self._created:
+            # Created with it
+            self._visible_seen["Question", rec["id"]] = basecamp
+            return visible
+        if item is None:
+            return visible
+        visible = self._question_visibility(
+            item, self._visibility("Question", rec, item, visible), rec, answers
+        )
+        if self._touch("Question", rec):
+            # Followed like messages' and lists' (found 2026-11-28: an
+            # internal answer landed visible to clients)
+            self._top_visibility("Question", item, visible, rec, basecamp=basecamp)
+        return visible
 
     def _question_visibility(self, item, visible, rec, answers):
         """Whether the question imported before is visible to clients after

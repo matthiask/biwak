@@ -99,7 +99,9 @@ sie kennst.
   in Basecamp seither geändert hat, auch Verschobenes; was du in Biwak an etwas geändert
   hast, das in Basecamp gleich geblieben ist, bleibt, ebenso Name,
   Beschreibung und Zugang eines Projekts, wo Basecamp genau das nicht
-  geändert hat. Was in Basecamp in
+  geändert hat, und ob Kund:innen eine Liste, einen Ordner oder sonst
+  etwas mit dem Schalter sehen, ausser Basecamp hat genau das
+  umgeschaltet. Was in Basecamp in
   den Papierkorb kam, kommt auch hier in den Papierkorb (bei einer
   Gruppe ihre To-dos, nicht die, die du hineinverschoben hast: Gruppen
   haben keinen Papierkorb; ein Kommentar
@@ -110,7 +112,8 @@ sie kennst.
   gelöscht wurde, wird nicht wieder importiert. Was in einer Liste
   oder einem Ordner, die Kund:innen sehen, intern war, kommt in eine
   interne Liste oder einen internen Ordner daneben, „… (internal)“, auch
-  wenn Basecamp die Liste oder den Ordner später Kund:innen zeigt; sie
+  wenn Basecamp die Liste oder den Ordner später Kund:innen zeigt (nicht,
+  was du hinausverschoben hast); sie
   kommen mit ihrer Liste oder ihrem Ordner in den Papierkorb und zurück.
   Ein Check-in mit internen Antworten bleibt intern. Kund:innen, die ein
   Check-in beantwortet haben, werden gefragt, sobald sie aktiviert sind. Der Verlauf eines

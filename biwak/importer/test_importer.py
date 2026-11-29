@@ -1300,12 +1300,62 @@ class BiwakChangesStayTest(ImportCase):
     changed in Biwak since stays (decided 2026-11-28); toggles which don't
     change ``updated_at`` come with ``--full`` only"""
 
+    LATER = "2026-03-01T08:00:00.000Z"
+    LATER2 = "2026-03-02T08:00:00.000Z"
+    LATER3 = "2026-03-03T08:00:00.000Z"
+
     def test_a_completion(self):
         self.run_import()
         item = self.item("Raise the rate for Cleo")
         ops.complete(item, actor=self.ada)
         self.run_import()
         self.assertTrue(Todo.objects.get(item=item).is_completed)
+
+    def test_a_switch_basecamp_didnt_change(self):
+        """A container's visibility is followed only when Basecamp changed
+        it since the last run (decided 2026-11-29 by the user, verification
+        round 5: any change of it in Basecamp undid staff's switch)"""
+        self.run_import()
+        lists = self.client_.data["/todosets/300/todolists.json"]
+        budget, plan = self.item("Budget"), self.item("Kitchen plan")
+        ops.set_visibility(budget, visible=True, actor=self.ada)
+        ops.set_visibility(plan, visible=False, actor=self.ada)
+        messages = self.client_.data["/message_boards/200/messages.json"]
+        message = self.item(messages[1]["subject"])
+        ops.set_visibility(message, visible=False, actor=self.ada)
+        lists[0] |= {"title": "Money", "updated_at": self.LATER}
+        lists[1] |= {"description": "<div>New</div>", "updated_at": self.LATER}
+        messages[1] |= {"content": "<div>New</div>", "updated_at": self.LATER}
+        self.run_import()
+        self.run_import(full=True)
+        for item, visible in ((budget, True), (plan, False), (message, False)):
+            with self.subTest(item.title):
+                item.refresh_from_db()
+                self.assertEqual(item.is_client_visible, visible)
+        self.assertEqual(budget.title, "Money")
+        # Changed in Basecamp: followed
+        lists[1] |= {"visible_to_clients": False, "updated_at": self.LATER2}
+        lists[0] |= {"visible_to_clients": True, "updated_at": self.LATER2}
+        self.run_import()
+        lists[1] |= {"visible_to_clients": True, "updated_at": self.LATER3}
+        self.run_import()
+        plan.refresh_from_db()
+        self.assertTrue(plan.is_client_visible)
+
+    def test_a_switch_of_rows_from_before(self):
+        """Mappings which don't know what Basecamp had follow it once, at
+        their next changed run, as before"""
+        self.run_import()
+        plan = self.item("Kitchen plan")
+        ops.set_visibility(plan, visible=False, actor=self.ada)
+        for mapped in ImportedObject.objects.filter(basecamp_type="Todolist"):
+            mapped.done = {}
+            mapped.save()
+        lists = self.client_.data["/todosets/300/todolists.json"]
+        lists[1] |= {"description": "<div>New</div>", "updated_at": self.LATER}
+        self.run_import()
+        plan.refresh_from_db()
+        self.assertTrue(plan.is_client_visible)
 
     def test_the_projects_fields_basecamp_didnt_change(self):
         """Only the fields Basecamp changed since the last run (decided
@@ -1452,15 +1502,23 @@ class BiwakChangesStayTest(ImportCase):
         self.run_import()
         self.assertEqual(people(), {self.ada})
 
-    def test_full_undoes_a_switch_now(self):
+    def test_full_brings_basecamps_switch_undoing_one_now(self):
         """After what it undoes, as for completions (decided 2026-11-27)"""
         self.run_import()
         plan = self.item("Kitchen plan")
         ops.set_visibility(plan, visible=False, actor=self.ada)
+        ops.set_visibility(plan, visible=True, actor=self.ada)
+        # Switching doesn't change ``updated_at``
+        self.client_.data["/todosets/300/todolists.json"][1]["visible_to_clients"] = (
+            False
+        )
+        self.run_import()
+        plan.refresh_from_db()
+        self.assertTrue(plan.is_client_visible)
         before = timezone.now()
         self.run_import(full=True)
         plan.refresh_from_db()
-        self.assertTrue(plan.is_client_visible)
+        self.assertFalse(plan.is_client_visible)
         event = Event.objects.filter(item=plan).latest("created_at", "pk")
         self.assertEqual(
             (event.action, event.actor, event.data["imported"]),
@@ -4321,6 +4379,62 @@ class MadeVisibleTest(ImportCase):
         stove = Answer.objects.get(content__contains="stove").item
         self.assertFalse(stove.is_client_visible)
         self.assertIn("Any worries?", "\n".join(report.problems))
+
+    def interrupted(self, path):
+        def fail(requested):
+            if requested == path:
+                raise ConnectionError("down")
+
+        self.client_.on_request = fail
+        with self.assertRaises(ConnectionError):
+            self.run_import()
+        self.client_.on_request = None
+
+    def test_a_list_of_an_interrupted_run(self):
+        """A run stopped among the children of a container it made visible:
+        the next one goes on with them (decided 2026-11-29 by the user,
+        found in verification round 5: they stayed visible to clients for
+        good); a dry run knows too"""
+        self.make_visible("/todosets/300/todolists.json", 0)
+        self.interrupted("/todolists/302/todos.json")
+        report = self.run_import(dry_run=True)
+        self.assertEqual(len(report.internal), 1)
+        self.run_import()
+        self.assertTrue(self.item("Budget").is_client_visible)
+        self.assertInternalIn("Negotiate the price", "Budget (internal)")
+        self.assertEqual(visibility.check(), [])
+        mapped = ImportedObject.objects.get(basecamp_type="Todolist", basecamp_id=302)
+        self.assertNotIn("made_visible", mapped.done)
+
+    def test_a_folder_of_an_interrupted_run(self):
+        self.make_visible("/vaults/400/vaults.json", 1)
+        self.interrupted("/vaults/420/vaults.json")
+        self.run_import()
+        self.assertTrue(self.item("Private").is_client_visible)
+        self.assertInternalIn("salaries.png", "Private (internal)")
+        self.assertEqual(visibility.check(), [])
+
+    def test_not_what_staff_moved_out(self):
+        """Something staff moved out of the internal container stays where
+        they put it (decided 2026-11-29 by the user, found in verification
+        round 5: it was pulled into the twin)"""
+        secret = self.item("Negotiate the price")
+        ops.move_todo(
+            secret, todolist=self.item("Kitchen plan"), group=None, actor=self.ada
+        )
+        salaries = self.item("salaries.png")
+        ops.move_item(salaries, parent=self.item("Public"), actor=self.ada)
+        self.make_visible("/todosets/300/todolists.json", 0)
+        self.make_visible("/vaults/400/vaults.json", 1)
+        report = self.run_import()
+        said = "\n".join(report.internal)
+        self.assertNotIn("salaries.png", said)
+        self.assertNotIn("Negotiate the price", said)
+        for item, parent in ((secret, "Kitchen plan"), (salaries, "Public")):
+            with self.subTest(item.title):
+                item.refresh_from_db()
+                self.assertEqual(item.parent.title, parent)
+        self.assertEqual(visibility.check(), [])
 
 
 class InternalRenamedTest(ImportCase):
