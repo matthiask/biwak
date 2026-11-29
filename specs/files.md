@@ -459,7 +459,13 @@ the content in a card (`card`, `card-body`, like the to-do's page, its
   only (the buttons say that the others are told anyway, decided
   2026-11-21)
   (nothing when there's nobody), and either way it's never asked again
-  (`operations.tell()`, the doc's row locked and checked). Escape or
+  (`operations.tell()`, the doc's row locked and checked). Whoever
+  still sees the doc is told, decided under its root's lock after the
+  doc's row; those who can't see it anymore (its folder hidden
+  meanwhile) are skipped like for a new post (`notify_people()`), the
+  page saying "Not told, they can’t see it anymore: …" (decided
+  2026-11-29 by the user, verification round 8: `share()` refused them,
+  a 500 on the page and `tell_unanswered()` aborted every minute). Escape or
   Cancel doesn't answer, the next "Done" asks again. Only the creator is
   asked. An internal doc at the top level in a project with clients
   (staff asked) adds "Clients can’t see it yet: to tell them, choose

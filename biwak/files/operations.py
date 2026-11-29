@@ -602,8 +602,18 @@ def tell(item, *, actor, also=(), note=""):
     ``shared`` event to those told by default (``default_told()``) and
     ``also``, with the note; nothing when there's nobody. Never asked
     again. The doc's row is locked and checked, so the creator's answer
-    and ``tell_unanswered()`` can't both tell; returns whether this call
-    did."""
+    and ``tell_unanswered()`` can't both tell; returns None when this call
+    didn't tell, else those left out.
+
+    Who sees it is decided under its root's lock, after the doc's row (the
+    one order, ``ops.lock_projects()``): those who can't see it anymore
+    (a folder hidden meanwhile) are left out and returned, the others
+    told, like a new post (``notify_people()``; decided 2026-11-29 by the
+    user, verification round 8: ``share()`` refused them, which aborted
+    ``tell_unanswered()`` and was a 500 on the doc's page). An actor who
+    can't see it anymore tells nobody."""
+    from biwak.items import visibility
+
     doc = (
         Doc.objects
         .select_for_update(of=("self",))
@@ -611,13 +621,24 @@ def tell(item, *, actor, also=(), note=""):
         .first()
     )
     if doc is None:
-        return False
-    people = [*default_told(item, actor), *also]
-    if people:
-        share(item, people, actor=actor, notify=True, note=note)
+        return None
+    visibility.lock_roots(item)
+    item.refresh_from_db(fields=["project", "parent", "is_client_visible"])
+    people = list(dict.fromkeys([*default_told(item, actor), *also]))
+    seeing = (
+        set(
+            subscribable_people(item, actor)
+            .filter(pk__in=[u.pk for u in people])
+            .values_list("pk", flat=True)
+        )
+        if Item.objects.visible_to(actor).filter(pk=item.pk).exists()
+        else set()
+    )
+    if told := [u for u in people if u.pk in seeing]:
+        share(item, told, actor=actor, notify=True, note=note)
     doc.tell_pending = False
     doc.save(update_fields=["tell_pending"])
-    return True
+    return [u for u in people if u.pk not in seeing]
 
 
 def tell_unanswered(*, now=None):
@@ -651,7 +672,7 @@ def tell_unanswered(*, now=None):
             )
             if doc is None or LiveUpdate.objects.filter(doc_id=pk).exists():
                 continue
-            count += tell(doc.item, actor=doc.item.creator)
+            count += tell(doc.item, actor=doc.item.creator) is not None
     return count
 
 

@@ -1,5 +1,6 @@
 import datetime as dt
 import json
+from unittest import mock
 
 import time_machine
 from django.core.files.base import ContentFile
@@ -654,8 +655,8 @@ class TellTest(TellFixture, TestCase):
         """The creator's answer and the run every minute lock and check the
         doc: the second one tells nobody"""
         self.published()
-        self.assertTrue(operations.tell(self.doc, actor=self.ada))
-        self.assertFalse(operations.tell(self.doc, actor=self.ada))
+        self.assertEqual(operations.tell(self.doc, actor=self.ada), [])
+        self.assertIsNone(operations.tell(self.doc, actor=self.ada))
         self.assertEqual(Event.objects.filter(action=Action.SHARED).count(), 1)
 
     def test_send_mails_tells(self):
@@ -673,6 +674,67 @@ class TellTest(TellFixture, TestCase):
         self.client.force_login(self.ada)
         response = self.client.get(self.url("doc_edit", self.shared))
         self.assertNotContains(response, self.url("doc_tell", self.shared))
+
+
+class TellHiddenMeanwhileTest(TellFixture, TestCase):
+    """Decided 2026-11-29 by the user (verification round 8): "Tell people
+    about it?" tells whoever still sees the doc, skipping the others like
+    a new post, the page saying who was left out. A folder hidden between
+    deciding whom to tell and telling aborted ``tell_unanswered()`` (a
+    ``ValueError`` from ``share()``) and was a 500 on the page."""
+
+    def setUp(self):
+        super().setUp()
+        self.doc = ops.create_draft(
+            project=self.project, creator=self.ada, parent=self.public
+        )
+        self.tell = self.url("doc_tell", self.doc)
+        self.write()
+        operations.save_live(self.doc.pk)
+
+    def hide(self):
+        ops.set_visibility(
+            Item.objects.get(pk=self.public.pk), visible=False, actor=self.ada
+        )
+
+    def told(self):
+        event = Event.objects.filter(item=self.doc, action=Action.SHARED).first()
+        return set(event.data["people"]) if event else set()
+
+    def hidden_first(self):
+        real = operations.tell
+
+        def tell(*args, **kwargs):
+            self.hide()
+            return real(*args, **kwargs)
+
+        return mock.patch.object(operations, "tell", tell)
+
+    def test_unanswered(self):
+        self.assertIn(self.cleo, operations.default_told(self.doc, self.ada))
+        with self.hidden_first():
+            self.assertEqual(self.unanswered(61), 1)
+        self.assertEqual(self.told(), {self.bob.pk})
+        self.doc.refresh_from_db()
+        self.assertFalse(self.doc.doc.tell_pending)
+
+    def unanswered(self, minutes):
+        with self.captureOnCommitCallbacks(execute=True):
+            return operations.tell_unanswered(
+                now=timezone.now() + dt.timedelta(minutes=minutes)
+            )
+
+    def test_the_page_says_who_was_left_out(self):
+        for user in [self.bob, self.cleo]:
+            user.notification_level = NotificationLevel.CONCERNS_ME
+            user.save()
+        with self.hidden_first():
+            response = self.client.post(
+                self.tell, {"people": [self.bob.pk, self.cleo.pk]}, follow=True
+            )
+        self.assertRedirects(response, self.doc.get_absolute_url())
+        self.assertContains(response, "Not told, they can’t see it anymore: Cleo.")
+        self.assertEqual(self.told(), {self.bob.pk})
 
 
 class TellAPITest(TellFixture, TestCase):
