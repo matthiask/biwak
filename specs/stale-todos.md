@@ -98,6 +98,13 @@ from a text (`add_from_text()`) have no `created` event of their own:
 their creation counts. Imported to-dos count from their imported
 events, which have the original times.
 
+**Not activity either** (written down 2026-11-29 by the user,
+verification round 5): deleting a group kept for a year (its to-dos
+are ungrouped, 90 days from their last activity, so some are warned at
+the next daily run) and moving a list to another project (an event on
+the list, none on its to-dos). Neither is an event of the to-dos, so
+their clock goes on as before.
+
 One query a day (`fairy_tasks`), events by item and time: an index on
 `Event(item, created_at)` if the plan needs one.
 
