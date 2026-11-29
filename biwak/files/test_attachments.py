@@ -297,8 +297,13 @@ class SharedFilesTest(Fixture, TestCase):
 
     def test_the_next_todo_shares_the_files(self):
         plan = upload(self.project, self.ada, name="plan.pdf", content=b"%PDF")
-        elsewhere = upload(self.project, self.ada, name="other.png")
-        ops.add_comment(self.secret, author=self.ada, content=elsewhere.markdown)
+        # In a project Ada doesn't see: it stays another item's
+        limited = project("Limited", members=[self.bob], all_access=False)
+        elsewhere = upload(limited, self.bob, name="other.png")
+        todolist = ops.create_list(project=limited, title="Bob's", creator=self.bob)
+        ops.create_todo(
+            todolist=todolist, title="Bob's", creator=self.bob, notes=elsewhere.markdown
+        )
         item = ops.create_todo(
             todolist=self.shared,
             title="Water the plants",
@@ -346,17 +351,18 @@ class SharedFilesTest(Fixture, TestCase):
 
 class ForeignReferencesTest(Fixture, TestCase):
     """A reference to an attachment of another item (copied from an
-    internal to-do into a visible one) shows neither its name nor its URL,
-    which has the name: a plain "attachment" (specs/files.md)"""
+    internal to-do into a visible one by somebody who doesn't see it) shows
+    neither its name nor its URL, which has the name: a plain "attachment"
+    (specs/files.md)"""
 
     def setUp(self):
         super().setUp()
         self.salaries = upload(self.project, self.ada, name="Salaries 2027.pdf")
         ops.update_todo(self.secret, actor=self.ada, notes=self.salaries.markdown)
-        self.own = upload(self.project, self.ada, name="sketch.png")
+        self.own = upload(self.project, self.cleo, name="sketch.png")
         ops.update_todo(
             self.todo,
-            actor=self.ada,
+            actor=self.cleo,
             notes=f"{self.own.markdown} [the table](attachment:{self.salaries.key})"
             f" ![chart](attachment:{self.salaries.key})",
         )
@@ -771,3 +777,124 @@ class PastedFromAnotherItemTest(Fixture, TestCase):
         self.assertEqual(Attachment.objects.filter(item=doc).count(), 1)
         # The other item's row stays its own
         self.assertEqual(Attachment.objects.get(pk=self.photo.pk).item_id, self.todo.pk)
+
+
+class PastedIntoOtherTextsTest(Fixture, TestCase):
+    """Every text that shows attachments gets its own rows for what was
+    pasted from another item, on save (``attachments.link()``), like docs
+    (decided 2026-11-29 by the user, verification round 5)"""
+
+    def setUp(self):
+        super().setUp()
+        self.photo = upload(self.project, self.ada, name="photo.png")
+        ops.update_todo(self.todo, actor=self.ada, notes=self.photo.markdown)
+        self.secret_file = upload(self.project, self.ada, name="secret.png")
+        ops.update_todo(self.secret, actor=self.ada, notes=self.secret_file.markdown)
+        self.pasted = f"{self.photo.markdown}\n\n{self.secret_file.markdown}"
+
+    def assertOwn(self, item, text, *, secret_seen=False):
+        """``text`` references the item's own row of the photo (and of the
+        secret file when the saver sees it), the other items keep theirs"""
+        rows = Attachment.objects.filter(item=item, file=self.photo.file.name)
+        self.assertEqual(rows.count(), 1)
+        self.assertIn(f"attachment:{rows.get().key}", text)
+        self.assertNotIn(self.photo.key, text)
+        self.assertEqual(rows.get().uploaded_by, self.ada)
+        self.assertIn(rows.get().file.url, str(markdown(text, item)))
+        secret = Attachment.objects.filter(item=item, file=self.secret_file.file.name)
+        self.assertEqual(secret.exists(), secret_seen)
+        self.assertEqual(self.secret_file.key in text, not secret_seen)
+        self.assertEqual(Attachment.objects.get(pk=self.photo.pk).item_id, self.todo.pk)
+
+    def test_todo_notes(self):
+        todo = ops.create_todo(
+            todolist=self.shared, title="New", creator=self.cleo, notes=self.pasted
+        )
+        self.assertOwn(todo, todo.todo.notes)
+        other = ops.create_todo(todolist=self.shared, title="Other", creator=self.ada)
+        ops.update_todo(other, actor=self.ada, notes=self.pasted)
+        other.todo.refresh_from_db()
+        self.assertOwn(other, other.todo.notes, secret_seen=True)
+        # Saved again: nothing more
+        ops.update_todo(other, actor=self.ada, notes=other.todo.notes + "\n\nMore")
+        self.assertEqual(Attachment.objects.filter(item=other).count(), 2)
+
+    def test_message(self):
+        message = ops.create_message(
+            project=self.project,
+            title="News",
+            creator=self.cleo,
+            content=self.pasted,
+            visible=True,
+        )
+        self.assertOwn(message, message.message.content)
+        other = ops.create_message(project=self.project, title="Old", creator=self.ada)
+        operations.update_message(other, actor=self.ada, content=self.pasted)
+        other.message.refresh_from_db()
+        self.assertOwn(other, other.message.content, secret_seen=True)
+
+    def test_comment(self):
+        ops.add_comment(self.todo, author=self.cleo, content=f"See\n\n{self.pasted}")
+        comment = self.todo.comments.get()
+        rows = Attachment.objects.filter(item=self.todo)
+        # The photo is the to-do's own already: nothing new
+        self.assertEqual(list(rows), [self.photo])
+        self.assertIn(self.photo.key, comment.content)
+        message = ops.create_message(
+            project=self.project, title="News", creator=self.ada, visible=True
+        )
+        ops.add_comment(message, author=self.cleo, content=self.pasted)
+        self.assertOwn(message, message.comments.get().content)
+
+    def test_list_description(self):
+        todolist = ops.create_list(
+            project=self.project,
+            title="More",
+            creator=self.cleo,
+            description=self.pasted,
+            visible=True,
+        )
+        self.assertOwn(todolist, todolist.todolist.description)
+        ops.update_list(self.internal, actor=self.ada, description=self.pasted)
+        self.internal.todolist.refresh_from_db()
+        self.assertOwn(
+            self.internal, self.internal.todolist.description, secret_seen=True
+        )
+
+    def test_file_description(self):
+        item = ops.create_upload(
+            project=self.project,
+            file=ContentFile(b"text", name="notes.txt"),
+            creator=self.ada,
+            description=self.pasted,
+        )
+        self.assertOwn(item, item.upload.description, secret_seen=True)
+        other = ops.create_upload(
+            project=self.project,
+            file=ContentFile(b"text", name="more.txt"),
+            creator=self.ada,
+        )
+        operations.update_upload(other, actor=self.ada, description=self.pasted)
+        other.upload.refresh_from_db()
+        self.assertOwn(other, other.upload.description, secret_seen=True)
+
+    def test_doc_created(self):
+        """Through the API and the CLI too"""
+        doc = ops.create_doc(
+            project=self.project,
+            title="Minutes",
+            creator=self.ada,
+            content=self.pasted,
+        )
+        self.assertOwn(doc, doc.doc.content, secret_seen=True)
+        self.assertOwn(doc, doc.doc.versions.get().content, secret_seen=True)
+
+    def test_doc_updated_through_the_api(self):
+        doc = ops.create_doc(
+            project=self.project, title="Minutes", creator=self.cleo, visible=True
+        )
+        operations.update_doc(
+            doc, actor=self.cleo, content=f"# Minutes\n\n{self.pasted}"
+        )
+        doc.doc.refresh_from_db()
+        self.assertOwn(doc, doc.doc.content)

@@ -119,8 +119,8 @@ def create_list(*, project, title, creator, description="", visible=False):
     item = create_item(
         project=project, kind=Kind.LIST, title=title, creator=creator, visible=visible
     )
+    description = attachments.link(item, description, actor=creator)
     TodoList.objects.create(item=item, description=description)
-    attachments.link(item, description, actor=creator)
     created(item, creator)
     return item
 
@@ -267,6 +267,7 @@ def create_todo(
         creator=creator,
         position=_next_position(_todos_in(todolist, group)),
     )
+    notes = attachments.link(item, notes, actor=creator)
     Todo.objects.create(
         item=item,
         group=group,
@@ -276,7 +277,6 @@ def create_todo(
         **_recurrence_fields(recurrence, recurrence_ends_on, recurrence_count),
         recurrence_anchor=due_on if recurrence else None,
     )
-    attachments.link(item, notes, actor=creator)
     event = created(item, creator)
     subscribe_watchers(todolist, [item])
     mentioned = mentions.update(item, f"{title}\n\n{notes}", actor=creator, event=event)
@@ -310,10 +310,10 @@ def create_message(
         creator=creator,
         visible=message_visibility(creator, visible),
     )
+    content = attachments.link(item, content, actor=creator)
     Message.objects.create(
         item=item, content=content, category=category, last_activity_at=item.created_at
     )
-    attachments.link(item, content, actor=creator)
     event = created(item, creator)
     mentions.update(item, f"{title}\n\n{content}", actor=creator, event=event)
     notify_people(item, actor=creator, also=also)
@@ -361,12 +361,11 @@ def create_doc(
     )
     # The live editor counts a line break as one character
     # (biwak/richtext/text.py)
-    content = line_breaks(content)
+    content = line_breaks(attachments.link(item, content, actor=creator))
     Doc.objects.create(item=item, content=content)
     DocVersion.objects.create(
         doc_id=item.pk, title=title, content=content, created_by=creator
     )
-    attachments.link(item, content, actor=creator)
     event = created(item, creator)
     mentions.update(item, f"{title}\n\n{content}", actor=creator, event=event)
     notify_people(item, actor=creator, also=also)
@@ -452,9 +451,9 @@ def create_upload(
         parent=parent,
         visible=visible and parent is None,
     )
+    description = attachments.link(item, description, actor=creator)
     upload = Upload.objects.create(item=item, description=description)
     new_version(upload, file, uploaded_by=creator)
-    attachments.link(item, description, actor=creator)
     data = {"batch": batch} if batch else {}
     if batch and more:
         data["more"] = True
@@ -466,8 +465,8 @@ def create_upload(
 
 @transaction.atomic
 def add_comment(item, *, author, content):
+    content = attachments.link(item, content, actor=author)
     comment = Comment.objects.create(item=item, author=author, content=content)
-    attachments.link(item, content, actor=author)
     subscribe(author, item, explicit=False)
     event = record(
         actor=author,
@@ -997,9 +996,8 @@ def update_todo(
         edited = True
     fields = []
     if notes is not _UNCHANGED and notes != todo.notes:
-        todo.notes = notes
+        todo.notes = attachments.link(item, notes, actor=actor)
         fields.append("notes")
-        attachments.link(item, notes, actor=actor)
     fields += _set_dates(todo, due_on, starts_on)
     given = {
         "recurrence": recurrence,
@@ -1711,12 +1709,12 @@ def update_list(
         for name, value in [("description", description), ("view", view)]
         if value is not _UNCHANGED and value != getattr(todolist, name)
     ]
+    if "description" in fields:
+        description = attachments.link(item, description, actor=actor)
     for name in fields:
         setattr(todolist, name, description if name == "description" else view)
     if fields:
         todolist.save(update_fields=fields)
-    if "description" in fields:
-        attachments.link(item, description, actor=actor)
     if edited or fields:
         record(actor=actor, action=Action.EDITED, project=item.project, item=item)
         read_by_acting(actor, item)

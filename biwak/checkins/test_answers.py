@@ -465,3 +465,30 @@ class AuditTest(AnswerTestCase):
                 table_name="checkins_question", changed_fields__has_key="next_at"
             )
         )
+
+
+class PastedTest(AnswerTestCase):
+    """An image pasted from another item into an answer gets the answer's
+    own attachment row (decided 2026-11-29 by the user, verification round
+    5)"""
+
+    def test_own_row(self):
+        from biwak.files.models import Attachment
+
+        todolist = item_ops.create_list(
+            project=self.project, title="Tasks", creator=self.ada
+        )
+        todo = item_ops.create_todo(todolist=todolist, title="Photo", creator=self.ada)
+        photo = attachments.upload(
+            project=self.project,
+            file=ContentFile(b"image", name="photo.png"),
+            uploaded_by=self.ada,
+        )
+        item_ops.update_todo(todo, actor=self.ada, notes=photo.markdown)
+        item = ops.answer(self.item, user=self.bob, content=photo.markdown)
+        own = Attachment.objects.get(item=item)
+        self.assertEqual(item.answer.content, own.markdown)
+        ops.answer(self.item, user=self.bob, content=f"Again {photo.markdown}")
+        item.answer.refresh_from_db()
+        self.assertEqual(Attachment.objects.filter(item=item).count(), 2)
+        self.assertNotIn(photo.key, item.answer.content)

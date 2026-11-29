@@ -467,8 +467,9 @@ class MailsTest(MailsBase):
         self.assertNotIn("<input", html)
 
     def test_references_to_other_items_attachments(self):
-        """Their names stay out of mails (specs/files.md)"""
-        subscribe(self.cleo, self.todo)
+        """Their names stay out of mails (specs/files.md); written by
+        somebody who doesn't see them (who sees them gets rows of the
+        item's own, decided 2026-11-29 by the user, verification round 5)"""
         secret = ops.create_todo(todolist=self.internal, title="Pay", creator=self.ada)
         salaries = attachments.upload(
             project=self.project,
@@ -479,13 +480,13 @@ class MailsTest(MailsBase):
         self.act(
             lambda: ops.add_comment(
                 self.todo,
-                author=self.ada,
+                author=self.cleo,
                 content=f"See [the table](attachment:{salaries.key})",
             )
         )
         self.send(timezone.now() + dt.timedelta(minutes=11))
-        cleo = next(m for m in mail.outbox if m.to == [self.cleo.email])
-        for text in [cleo.body, cleo.alternatives[0].content]:
+        ada = next(m for m in mail.outbox if m.to == [self.ada.email])
+        for text in [ada.body, ada.alternatives[0].content]:
             self.assertIn("See attachment", text)
             self.assertNotIn("Salaries", text)
             self.assertNotIn(salaries.key, text)

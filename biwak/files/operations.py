@@ -90,9 +90,8 @@ def update_message(
         edited.append("title")
     fields = []
     if content is not _UNCHANGED and content != message.content:
-        message.content = content
+        message.content = attachments.link(item, content, actor=actor)
         fields.append("content")
-        attachments.link(item, content, actor=actor)
     if category is not _UNCHANGED and category != message.category:
         message.category = category
         fields.append("category")
@@ -735,9 +734,8 @@ def update_upload(item, *, actor, title=_UNCHANGED, description=_UNCHANGED, base
         item.save(update_fields=["title", "updated_at"])
         edited.append("title")
     if description is not _UNCHANGED and description != upload.description:
-        upload.description = description
+        upload.description = attachments.link(item, description, actor=actor)
         upload.save(update_fields=["description"])
-        attachments.link(item, description, actor=actor)
         edited.append("description")
     if edited:
         # What changed, for the timeline (specs/timeline.md)
