@@ -26,10 +26,13 @@ operations, views, API).
   like everywhere. `create_public_link()` decides on the item read again
   under its project's row lock, which `archive_project()` takes first:
   archived (or the item trashed, its list archived) since the request
-  read it, it's refused as an item read that way (`PermissionDenied`:
-  the page's and the API's 403) (decided 2026-11-29, after verification
-  round 6: the link outlived the archiving and came back with the
-  project). It locks the item's row first (without the key), as every
+  read it, it's refused as an item read that way (decided 2026-11-29,
+  after verification round 6: the link outlived the archiving and came
+  back with the project): trashed it's a `PermissionDenied` (the page's
+  and the API's 403), archived the reason (`Archived`: the API's 400
+  and the modal's error, "Nothing in an archived project or list can be
+  shared.", not a bare 403 "You may not do this."; 2026-11-29,
+  verification round 7). It locks the item's row first (without the key), as every
   change does before its event updates the project, then the project
   it's in now, without the key too: locking the project fully blocked
   the event of a move holding the item, a deadlock (2026-11-29,

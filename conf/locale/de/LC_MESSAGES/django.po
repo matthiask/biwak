@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Biwak\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-29 11:43+0100\n"
+"POT-Creation-Date: 2026-11-29 12:34+0100\n"
 "PO-Revision-Date: 2026-11-22 14:00+0100\n"
 "Last-Translator: Biwak\n"
 "Language-Team: German\n"
@@ -5751,10 +5751,6 @@ msgstr "Einträge in Vorlagen können nicht öffentlich geteilt werden."
 msgid "Only to-dos, messages, docs and files can be shared."
 msgstr "Nur To-dos, Mitteilungen, Dokumente und Dateien können geteilt werden."
 
-#: biwak/public_links/api.py
-msgid "Nothing in an archived project or list can be shared."
-msgstr "Nichts in einem archivierten Projekt oder einer archivierten Liste lässt sich teilen."
-
 #: biwak/public_links/apps.py biwak/public_links/models.py
 msgid "public links"
 msgstr "öffentliche Links"
@@ -5762,6 +5758,10 @@ msgstr "öffentliche Links"
 #: biwak/public_links/models.py
 msgid "public link"
 msgstr "öffentlicher Link"
+
+#: biwak/public_links/operations.py
+msgid "Nothing in an archived project or list can be shared."
+msgstr "Nichts in einem archivierten Projekt oder einer archivierten Liste lässt sich teilen."
 
 #: biwak/public_links/views.py
 msgid "Expires after"

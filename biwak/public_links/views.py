@@ -84,9 +84,15 @@ def item_share(request, pk):
             form = ShareForm(request.POST)
             if not form.is_valid():
                 return _share_page(request, item, form)
-            ops.create_public_link(
-                item, days=form.cleaned_data["days"], actor=request.user
-            )
+            try:
+                ops.create_public_link(
+                    item, days=form.cleaned_data["days"], actor=request.user
+                )
+            except ops.Archived as error:
+                # Since the request read it (found 2026-11-29, verification
+                # round 7: a 403)
+                form.add_error(None, str(error))
+                return _share_page(request, item, form)
         if not is_modal(request):
             return redirect(request.get_full_path())
         return _share_page(

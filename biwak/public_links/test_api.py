@@ -75,6 +75,32 @@ class APITest(Fixture, TestCase):
                     "Nothing in an archived project or list can be shared.",
                 )
 
+    def test_archived_meanwhile_says_why(self):
+        """Not a bare 403 "You may not do this." (found 2026-11-29,
+        verification round 7)"""
+        from unittest.mock import patch
+
+        from biwak.projects import operations as project_ops
+        from biwak.public_links import api as links_api
+
+        original = links_api._shareable
+
+        def meanwhile(request, item_id):
+            item = original(request, item_id)
+            project_ops.archive_project(self.project, actor=self.ada)
+            return item
+
+        with patch.object(links_api, "_shareable", meanwhile):
+            response = self.client.post(
+                f"/api/v1/items/{self.todo.pk}/public-link/",
+                {"days": 7},
+                content_type="application/json",
+            )
+        self.assertEqual(
+            (response.status_code, response.json()["detail"]),
+            (400, "Nothing in an archived project or list can be shared."),
+        )
+
     def test_clients(self):
         visible = ops.create_message(
             project=self.project, title="Hello", creator=self.ada, visible=True

@@ -7,12 +7,32 @@ import datetime as dt
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.utils import timezone
+from django.utils.translation import gettext
 
 from biwak.activity.models import Action
 from biwak.activity.operations import record
-from biwak.items.models import Item, Status
+from biwak.items.models import SHAREABLE, Item, Status
 from biwak.projects.models import Project
 from biwak.public_links.models import DAYS, PublicLink
+
+
+class Archived(ValueError):
+    """The item's project or list is archived: nothing there can be shared
+    (decided 2026-11-29 by the user, verification), also when archived
+    since the request read it (found 2026-11-29, verification round 7: a
+    bare 403)"""
+
+    def __init__(self):
+        super().__init__(
+            gettext("Nothing in an archived project or list can be shared.")
+        )
+
+
+def is_archived(item):
+    """Whether ``item``'s project or list is archived"""
+    return item.project.archived_at is not None or bool(
+        item.parent_id and item.parent.status == Status.ARCHIVED
+    )
 
 
 def can_share(user, item):
@@ -30,7 +50,7 @@ def create_public_link(item, *, days, actor):
     first: archived (or the item trashed, its list archived) since the
     request read it, refused like before (found 2026-11-29, after
     verification round 6: the link outlived the archiving and came back
-    alive with the project).
+    alive with the project), archived with the reason (``Archived``).
 
     The item's row first, as every change locks its item before its event
     updates the project (``record()``), and trashing waits for it before
@@ -51,10 +71,14 @@ def create_public_link(item, *, days, actor):
     item = Item.objects.select_related("project", "parent").get(pk=item.pk)
     if (
         item.status == Status.TRASHED
-        or not can_share(actor, item)
+        or actor.is_client
         # Moved meanwhile to a project the person can't open
         or not Item.objects.visible_to(actor).filter(pk=item.pk).exists()
     ):
+        raise PermissionDenied
+    if item.kind in SHAREABLE and is_archived(item):
+        raise Archived
+    if not can_share(actor, item):
         raise PermissionDenied
     PublicLink.objects.filter(item=item).delete()
     now = timezone.now()

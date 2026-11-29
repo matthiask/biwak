@@ -21,6 +21,9 @@ from biwak.test_utils import (
 )
 
 
+ARCHIVED = "Nothing in an archived project or list can be shared."
+
+
 class Fixture:
     def setUp(self):
         self.ada = person("Ada")
@@ -135,22 +138,19 @@ class OperationsTest(Fixture, TestCase):
     def test_no_new_link_in_an_archived_project(self):
         """Its page would be a 404 until the project is unarchived (found
         2026-11-28, verification round 2)"""
-        from django.core.exceptions import PermissionDenied
-
         project_ops.archive_project(self.project, actor=self.ada)
-        with self.assertRaises(PermissionDenied):
+        with self.assertRaisesMessage(link_ops.Archived, ARCHIVED):
             # As a request reads it
             self.share(Item.objects.get(pk=self.todo.pk))
 
     def test_the_project_archived_meanwhile(self):
         """Decided on the instance's ``archived_at``: a link made after
         archiving ended the others came back alive with the project (found
-        2026-11-29, after verification round 6)"""
-        from django.core.exceptions import PermissionDenied
-
+        2026-11-29, after verification round 6); with the reason (found
+        2026-11-29, verification round 7: a bare 403)"""
         stale = Item.objects.select_related("project").get(pk=self.todo.pk)
         project_ops.archive_project(self.project, actor=self.ada)
-        with self.assertRaises(PermissionDenied):
+        with self.assertRaisesMessage(link_ops.Archived, ARCHIVED):
             self.share(stale)
         project_ops.unarchive_project(self.project, actor=self.ada)
         self.assertFalse(PublicLink.objects.exists())
@@ -158,16 +158,20 @@ class OperationsTest(Fixture, TestCase):
     def test_the_list_archived_or_the_item_trashed_meanwhile(self):
         from django.core.exceptions import PermissionDenied
 
-        for name, close in [
-            ("archived", lambda: ops.archive(self.todolist, actor=self.ada)),
-            ("trashed", lambda: ops.trash(self.todo, actor=self.ada)),
+        for name, close, refusal in [
+            (
+                "archived",
+                lambda: ops.archive(self.todolist, actor=self.ada),
+                link_ops.Archived,
+            ),
+            ("trashed", lambda: ops.trash(self.todo, actor=self.ada), PermissionDenied),
         ]:
             with self.subTest(name):
                 stale = Item.objects.select_related("project", "parent").get(
                     pk=self.todo.pk
                 )
                 close()
-                with self.assertRaises(PermissionDenied):
+                with self.assertRaises(refusal):
                     self.share(stale)
                 self.assertFalse(PublicLink.objects.exists())
             ops.unarchive(self.todolist, actor=self.ada)
@@ -176,8 +180,6 @@ class OperationsTest(Fixture, TestCase):
         """Ends its to-dos' links for good, and none can be made there
         (decided 2026-11-28 by the user, verification round 2), like an
         archived project"""
-        from django.core.exceptions import PermissionDenied
-
         message = ops.create_message(project=self.project, title="M", creator=self.ada)
         kept = self.share(message)
         link = self.share()
@@ -188,7 +190,7 @@ class OperationsTest(Fixture, TestCase):
         self.assertEqual(self.client.get(f"/p/{link.token}/").status_code, 404)
         self.todo.refresh_from_db()
         self.assertFalse(self.todo.is_shareable)
-        with self.assertRaises(PermissionDenied):
+        with self.assertRaisesMessage(link_ops.Archived, ARCHIVED):
             self.share()
         # The page doesn't offer it
         response = self.client.get(self.todo.get_absolute_url())
@@ -255,7 +257,7 @@ class ArchivedAtTheSameMomentTest(TransactionTestCase):
             pause="biwak.projects.operations.record",
         )
         self.assertNotIn("first", race.errors)
-        self.assertEqual(type(race.errors.get("second")).__name__, "PermissionDenied")
+        self.assertEqual(str(race.errors.get("second")), ARCHIVED)
         self.assertFalse(PublicLink.objects.exists())
 
 
@@ -338,7 +340,7 @@ class MovedOrTrashedAtTheSameMomentTest(TransactionTestCase):
             pause="biwak.projects.operations.record",
         )
         self.assertNotIn("first", race.errors)
-        self.assertEqual(type(race.errors.get("second")).__name__, "PermissionDenied")
+        self.assertEqual(str(race.errors.get("second")), ARCHIVED)
         self.assertFalse(PublicLink.objects.exists())
 
     def assert_trashing_ends_it(self, trashed, shared):
