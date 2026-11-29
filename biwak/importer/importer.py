@@ -2052,8 +2052,13 @@ class Importer(Resolver):
         """Where a folder, doc or file goes: (parent, visible, whether
         that's the twin). Internal ones inside a visible folder go to its
         internal folder, in the project where they are (``_where()``);
-        one which stays where it is (``_needs_twin()``) is ``(None, False,
-        None)``: no twin is made for it."""
+        one which stays where it is (``_needs_twin()``) is ``(None,
+        visible, None)`` without its twin: no twin is made for it.
+        ``visible`` is what one staying where it is has in Biwak, which its
+        children inherit: what is internal in Basecamp and goes into a
+        folder staff moved into a visible one goes into the twin (decided
+        2026-11-29 by the user, verification round 8: it was visible to
+        clients there)."""
         if not nested:
             return parent, bool(rec.get("visible_to_clients")), False
         if self._inherits(rec, parent_visible, label):
@@ -2063,9 +2068,13 @@ class Importer(Resolver):
         twin = internal(self._where(found, parent), make=needed)
         if needed and self._not_in(found, twin):
             self._moved(label, rec, internal.container, "folder")
+        visible = False
+        if not needed and isinstance(found, Item):
+            found.refresh_from_db(fields=["is_client_visible"])
+            visible = found.is_client_visible
         if twin is None and not needed and not self.dry:
-            return None, False, None
-        return twin, False, True
+            return None, visible, None
+        return twin, visible, True
 
     def _needs_twin(self, bc_type, rec, container):
         """(Whether the recording's internal item goes into the twin of
