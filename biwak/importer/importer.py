@@ -3080,7 +3080,17 @@ class Importer(Resolver):
             self._move_item(bc_type, item, twin, rec, twin.project, now=True)
 
     def _untouched(
-        self, bc_type, found, place, rec, project, *, twinned, container, group=None
+        self,
+        bc_type,
+        found,
+        place,
+        rec,
+        project,
+        *,
+        twinned,
+        container,
+        group=None,
+        nested=False,
     ):
         """After ``_upsert()`` for what isn't written on (``_touch()``): an
         internal child of a container the run made visible into the twin
@@ -3089,12 +3099,17 @@ class Importer(Resolver):
         twin where it is (``_internal_where_it_is()``, found 2026-11-29 in
         verification round 7: the dry run didn't list it), writing
         nothing, not one going into its container's twin, which is
-        reported already"""
+        reported already. Not one moved into a list or folder the dry run
+        doesn't have (``place`` None for a to-do or ``nested``: new, or
+        deleted in Biwak), which the run creates first or skips (found
+        2026-11-29 in verification round 8: the dry run crashed)."""
         if not self.dry:
             if twinned:
                 self._twin_of_visible(
                     bc_type, found, place, rec, container, group=group
                 )
+        elif place is None and (found.kind == Kind.TODO or nested):
+            return
         elif not twinned and (bc_type, rec["id"]) not in self._skipped:
             if found.kind == Kind.TODO:
                 self._move_todo(found, place, group, rec)
@@ -3734,6 +3749,7 @@ class Importer(Resolver):
                 project,
                 twinned=twinned,
                 container=internal and ("Vault", internal.container["id"]),
+                nested=nested,
             )
         if ("Vault", rec["id"]) not in self._gone:
             self._vault(
@@ -3821,6 +3837,7 @@ class Importer(Resolver):
                 project,
                 twinned=twinned,
                 container=internal and ("Vault", internal.container["id"]),
+                nested=nested,
             )
         self._follow("Document", rec, item)
 
@@ -3897,6 +3914,7 @@ class Importer(Resolver):
                 project,
                 twinned=twinned,
                 container=internal and ("Vault", internal.container["id"]),
+                nested=nested,
             )
         self._follow("Upload", rec, item)
 

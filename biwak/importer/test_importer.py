@@ -3933,6 +3933,43 @@ class DryRunTest(ImportCase):
         self.assertIn("Archived in Basecamp, skipped:", text)
         self.assertIn("  doc: Old notes", text)
 
+    def test_a_todo_moved_into_a_list_it_doesnt_create(self):
+        """Into a list deleted in Biwak, or a new one: the dry run has no
+        list to follow the move into, and skips it as the run does (found
+        2026-11-29 in verification round 8: it crashed)"""
+        self.run_import()
+        data = self.client_.data
+        later = "2026-03-01T08:00:00.000Z"
+        food = data["/todolists/301/todos.json"].pop(0) | {"updated_at": later}
+        data["/todolists/302/todos.json"].append(food)
+        self.item("Budget").delete()
+        report = self.run_import(dry_run=True)
+        self.assertEqual(report.counts["lists"]["deleted"], 1)
+        self.assertEqual(
+            self.item("Buy giraffe food").parent, self.item("Kitchen plan")
+        )
+        data["/todolists/302/todos.json"].remove(food)
+        data["/todosets/300/todolists.json"].append(
+            support.recording(
+                304,
+                "Todolist",
+                "Shopping",
+                support.ADA,
+                "2026-02-20T10:00:00.000Z",
+                parent={"id": 300, "type": "Todoset", "title": "To-dos"},
+                visible=True,
+                position=4,
+                description="",
+                description_attachments=[],
+            )
+        )
+        data["/todolists/304/todos.json"] = [
+            food | {"parent": {"id": 304, "type": "Todolist", "title": "Shopping"}}
+        ]
+        report = self.run_import(dry_run=True)
+        self.assertEqual(report.counts["lists"]["created"], 1)
+        self.assertEqual(report.counts["to-dos"]["updated"], 1)
+
     def test_after_a_run_it_counts_existing_ones(self):
         self.run_import()
         report = self.run_import(dry_run=True)
