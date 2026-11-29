@@ -8,8 +8,9 @@ waited for the project's row deadlocked with it."""
 from django.test import TransactionTestCase
 
 from biwak.collab import live, ytext
+from biwak.files import operations as file_ops
 from biwak.items import operations as ops, stale
-from biwak.items.models import Item
+from biwak.items.models import Item, Status
 from biwak.items.test_lock_order import Race
 from biwak.projects import operations as project_ops
 from biwak.projects.models import Project
@@ -36,6 +37,48 @@ class Base(TransactionTestCase):
 
     def assertNoErrors(self, race):
         self.assertEqual({k: repr(v)[:200] for k, v in race.errors.items()}, {})
+
+
+class SelectionTest(Base):
+    """The selection's "Move to…" and "Move to trash" while a doc of it
+    saves (Doc, item, then the project's row)"""
+
+    def setUp(self):
+        super().setUp()
+        self.folder = ops.create_folder(project=self.p, title="F", creator=self.ada)
+        self.a = ops.create_doc(
+            project=self.p, title="A", content="Text", creator=self.ada
+        )
+        self.b = ops.create_doc(
+            project=self.p, title="B", content="Text", creator=self.ada
+        )
+        typed(self.b, self.ada, "# B\n\nText and more")
+
+    def test_moving_them_into_a_folder(self):
+        race = Race(
+            lambda: file_ops.save_live(self.b.pk),
+            lambda: file_ops.move_items(
+                [fresh(self.a), fresh(self.b)],
+                parent=fresh(self.folder),
+                actor=self.ada,
+            ),
+            pause="biwak.collab.live.merge",
+        )
+        self.assertNoErrors(race)
+        self.assertEqual(fresh(self.b).parent_id, self.folder.pk)
+        self.assertEqual(fresh(self.b).doc.content, "# B\n\nText and more")
+
+    def test_trashing_them(self):
+        race = Race(
+            lambda: file_ops.save_live(self.b.pk),
+            lambda: file_ops.trash_items(
+                [fresh(self.a), fresh(self.b)], actor=self.ada
+            ),
+            pause="biwak.files.operations.record",
+        )
+        self.assertNoErrors(race)
+        self.assertEqual(fresh(self.a).status, Status.TRASHED)
+        self.assertEqual(fresh(self.b).status, Status.TRASHED)
 
 
 class TodosTest(Base):

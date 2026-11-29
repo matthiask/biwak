@@ -383,7 +383,12 @@ on the hot path.
   It locks the rows of all of them in the one order before changing
   any: the to-dos' lists (`lock_todo_lists()`: "Assign…", "Due date…",
   the API's `todos/keep/` and `todos/obsolete/`,
-  `ops.mark_obsolete_todos()`, `stale.keep_todos()`).
+  `ops.mark_obsolete_todos()`, `stale.keep_todos()`); the selection's
+  "Move to…" and "Move to trash" of folders, docs and files
+  (`files.operations.move_items()`, `trash_items()`) lock the docs'
+  rows of all of them and what's in them, the roots they leave and go
+  into, the folder they go into (or their parents, trashing), then
+  their items, before the first move or trashing.
 - Comments, files attached to texts and events follow their item.
 - **Events store whether their item was visible when they happened**
   (`Event.is_client_visible`, after the visibility review): events keep

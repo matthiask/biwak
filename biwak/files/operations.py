@@ -748,13 +748,63 @@ def _outermost(items):
     return [item for item in items if item.pk not in inside]
 
 
+def _lock_selection(items, *, parents=(), roots=(), no_key=False):
+    """Locks the rows of a selection (``items`` with what's in them) in
+    the one order before an operation per item changes any (decided
+    2026-11-29, verification round 9: the first one's event held the
+    project's row, the next one then locked its ``Doc`` and item rows,
+    and a doc's save holding them deadlocked with it;
+    ``ops.lock_projects()``): the docs' rows, the roots of ``roots``
+    (``visibility.lock_roots()``), the ``parents`` (``no_key`` as
+    ``trash()`` locks them), then the items"""
+    from biwak.items import visibility
+
+    pks = sorted({
+        pk
+        for item in items
+        for pk in Item.objects.descendants(item, include_self=True).values_list(
+            "pk", flat=True
+        )
+    })
+    list(
+        Doc.objects
+        .select_for_update(of=("self",))
+        .filter(pk__in=pks)
+        .order_by("pk")
+        .values_list("pk", flat=True)
+    )
+    visibility.lock_roots(*roots)
+    parents = sorted({pk for pk in parents if pk is not None})
+    list(
+        Item.objects
+        .select_for_update(no_key=no_key)
+        .filter(pk__in=parents)
+        .order_by("pk")
+        .values_list("pk", flat=True)
+    )
+    list(
+        Item.objects
+        .select_for_update()
+        .filter(pk__in=pks)
+        .order_by("pk")
+        .values_list("pk", flat=True)
+    )
+
+
 @transaction.atomic
 def move_items(items, *, parent, actor):
     """Moves several folders, docs and files (dragged, or the selection's
     "Move to…") with ``move_item()``; those already there stay, what's
     inside a folder among them goes with it. All or none: a folder into
-    itself raises ``ValueError``."""
-    for item in _outermost(items):
+    itself raises ``ValueError``. Their rows locked first
+    (``_lock_selection()``), as ``move_item()`` locks them."""
+    items = _outermost(items)
+    _lock_selection(
+        items,
+        parents=[parent.pk] if parent else [],
+        roots=[*items, parent],
+    )
+    for item in items:
         if item.parent_id != (parent.pk if parent else None):
             ops.move_item(item, parent=parent, actor=actor)
 
@@ -762,8 +812,18 @@ def move_items(items, *, parent, actor):
 @transaction.atomic
 def trash_items(items, *, actor):
     """The selection's "Move to trash" (``trash()`` each; what's inside a
-    trashed folder follows it, also when it's selected too)"""
-    for item in _outermost(items):
+    trashed folder follows it, also when it's selected too). Their rows
+    locked first (``_lock_selection()``), their parents before them, as
+    ``trash()`` locks them."""
+    items = _outermost(items)
+    _lock_selection(
+        items,
+        parents=Item.objects.filter(pk__in=[item.pk for item in items]).values_list(
+            "parent", flat=True
+        ),
+        no_key=True,
+    )
+    for item in items:
         item.refresh_from_db(fields=["status"])
         if item.status != Status.TRASHED:
             ops.trash(item, actor=actor)
