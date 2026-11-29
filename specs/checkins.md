@@ -91,7 +91,10 @@ and answering, `mails.py`).
   verification round 5: "Edit" on the older edited the newer): the form's
   `?answer=`, the API's `answer_id`, the CLI's `biwak checkins answer
   --answer ID` (`answer(answer=…)`, `chosen_answer()`: only the person's
-  active answers to the question). The form posts the answer it shows,
+  active answers to the question). Naming another occurrence too
+  (`occurrence_id`, `--occurrence`) is a 400, "The answer belongs to
+  another occurrence." (decided 2026-11-29 by the user, verification
+  round 7: the occurrence was ignored). The form posts the answer it shows,
   also without `?answer=` (found 2026-11-29, verification round 6: with
   another one active meanwhile it edited the newest, and the stale edit
   check blamed the person). **The answer trashed meanwhile** (another

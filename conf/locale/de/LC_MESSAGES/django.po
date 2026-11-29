@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Biwak\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-29 12:34+0100\n"
+"POT-Creation-Date: 2026-11-29 12:38+0100\n"
 "PO-Revision-Date: 2026-11-22 14:00+0100\n"
 "Last-Translator: Biwak\n"
 "Language-Team: German\n"
@@ -2394,6 +2394,10 @@ msgstr "Diese Durchführung gehört zu einer anderen Frage."
 #: biwak/checkins/operations.py
 msgid "That isn't one of your answers to this question."
 msgstr "Das ist keine deiner Antworten auf diese Frage."
+
+#: biwak/checkins/operations.py
+msgid "The answer belongs to another occurrence."
+msgstr "Die Antwort gehört zu einer anderen Durchführung."
 
 #: biwak/checkins/schedule.py
 #, python-format

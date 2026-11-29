@@ -101,6 +101,26 @@ class TwoActiveAnswersTest(CheckinTestCase):
         self.assertEqual(response.status_code, 400, response.content)
         self.assertEqual(content(ada), "Ada's")
 
+    def test_api_another_occurrence(self):
+        """``occurrence_id`` and ``answer_id`` naming different occurrences:
+        a 400, not the occurrence silently ignored (decided 2026-11-29 by
+        the user, verification round 7)"""
+        self.run_at("2027-03-29 09:00")
+        latest = ops.latest_occurrence(self.item)
+        _token, secret = APIToken.create_for(user=self.cleo, title="T", access="write")
+        response = self.client.post(
+            f"/api/v1/checkins/{self.item.pk}/answer/",
+            {"content": "No", "answer_id": self.old.pk, "occurrence_id": latest.pk},
+            content_type="application/json",
+            headers={"authorization": f"Bearer {secret}"},
+        )
+        self.assertEqual(
+            (response.status_code, response.json()["detail"]),
+            (400, "The answer belongs to another occurrence."),
+        )
+        self.assertEqual(content(self.old), "Old text")
+        self.assertFalse(Answer.objects.filter(occurrence=latest).exists())
+
 
 class PlainFormTest(CheckinTestCase):
     """The plain answer form (no ``?answer=``) saves the answer it showed,

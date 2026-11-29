@@ -742,7 +742,7 @@ def answer(
     it, or changes the active one they gave (the newest, when staff
     restored an older one next to it). ``answer`` (an answer's item or
     ID): changes that one of their active answers, its occurrence's
-    (``ValueError`` for any other; decided 2026-11-29 by the user,
+    (``ValueError`` for any other, and for another ``occurrence``; decided 2026-11-29 by the user,
     verification round 5: each of a person's active answers has its own
     "Edit"). One active answer per person and
     occurrence (decided 2026-11-29 by the user, verification round 4):
@@ -767,6 +767,10 @@ def answer(
             raise ValueError(
                 gettext("That isn't one of your answers to this question.")
             )
+        if occurrence is not None and occurrence.pk != existing.occurrence_id:
+            # Both named, they disagree (decided 2026-11-29 by the user,
+            # verification round 7: the occurrence was ignored)
+            raise ValueError(gettext("The answer belongs to another occurrence."))
         occurrence = existing.occurrence
     occurrence = _occurrence(item, occurrence)
     _lock_question(item)
