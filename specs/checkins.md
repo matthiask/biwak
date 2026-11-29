@@ -102,7 +102,14 @@ and answering, `mails.py`).
   form (decided 2026-11-29 by the user, verification round 6: a 404 and
   the text lost, since the form posted its answer). The API's
   `answer_id` and the CLI's `--answer` naming a trashed answer stay
-  refused: they name one on purpose. A person's answers page pages by
+  refused: they name one on purpose. **Answered elsewhere meanwhile**: the
+  plain form opened without an answer of the person's carries
+  `base=none` (`ops.NO_ANSWER`), and `answer()` refuses it like a stale
+  edit (`StaleEdit`, the text kept in the form) when the person has an
+  active answer to the occurrence by then, given by mail, the API or
+  another tab (decided 2026-11-29 by the user, verification round 6: it
+  replaced that answer silently, `check_base()` skipping without a
+  base). The API and mail replies send no base, as before. A person's answers page pages by
   date, so a date's two answers show together. Restoring it by answering
   asks like the trash page when it shows clients something new
   (`visibility.shown_by_restoring()`; decided 2026-11-28 by the user,

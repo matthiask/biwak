@@ -16,7 +16,7 @@
           {% if existing %}{% include "files/_edit_attrs.html" with item=existing.item %}{% endif %}
         >
           {% csrf_token %}
-          {% if existing %}<input type="hidden" name="base" value="{{ base }}">{% endif %}
+          <input type="hidden" name="base" value="{{ base }}">
           <input type="hidden" name="occurrence" value="{{ occurrence.pk }}">
           {% if existing %}<input type="hidden" name="answer" value="{{ existing.pk }}">{% endif %}
           {% if shows %}

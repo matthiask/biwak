@@ -96,3 +96,47 @@ class TrashedMeanwhileTest(CheckinTestCase):
         url = f"/questions/{self.visible.pk}/answer/?answer={old.pk}"
         self.assertEqual(self.client.get(url).status_code, 404)
         self.assertEqual(self.client.post(url, {"content": "No"}).status_code, 404)
+
+
+class AnsweredElsewhereTest(CheckinTestCase):
+    """The form opened without an answer, the person answering by mail or
+    through the API meanwhile"""
+
+    def setUp(self):
+        super().setUp()
+        self.run_at("2027-03-22 09:00")
+        self.url = f"/questions/{self.item.pk}/answer/"
+        self.client.force_login(self.ada)
+        form = self.client.get(self.url)
+        self.data = {
+            "content": "Typed in the form",
+            "occurrence": hidden(form, "occurrence"),
+            "base": hidden(form, "base") or "",
+        }
+
+    def test_refused(self):
+        answer = ops.answer(self.item, user=self.ada, content="By mail")
+        response = self.client.post(self.url, self.data)
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "so your changes weren")
+        self.assertContains(response, "Typed in the form")
+        self.assertEqual(Answer.objects.get(item=answer).content, "By mail")
+
+    def test_saved_without_one(self):
+        response = self.client.post(self.url, self.data)
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(
+            Answer.objects.get(author=self.ada).content, "Typed in the form"
+        )
+
+    def test_restoring_from_the_trash(self):
+        """Staff's answer in the trash comes back by answering, also from a
+        form opened while it was there"""
+        answer = ops.answer(self.item, user=self.ada, content="Old")
+        items_ops.trash(answer, actor=self.ada)
+        form = self.client.get(self.url)
+        self.data["base"] = hidden(form, "base") or ""
+        response = self.client.post(self.url, self.data)
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(Item.objects.get(pk=answer.pk).status, Status.ACTIVE)
+        self.assertEqual(Answer.objects.get(item=answer).content, "Typed in the form")

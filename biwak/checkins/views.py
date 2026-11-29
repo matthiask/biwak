@@ -501,7 +501,7 @@ def question_answer(request, pk):
         "mentionable", args=[item.pk]
     )
     base = request.POST.get("base") or (
-        editing.version(existing.item) if existing else ""
+        editing.version(existing.item) if existing else ops.NO_ANSWER
     )
     # Staff's answering again restores the answer from the trash: the form
     # says what that shows clients first, a post from before asks (decided

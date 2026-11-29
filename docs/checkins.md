@@ -44,7 +44,9 @@ says so first and a reply by mail isn't posted. Clients whose answer is
 in the trash answer anew; staff can still restore the old one from the
 trash. Both show then, each with its own "Edit"; answering again changes
 the newer one. A form left open while your answer went to the trash
-saves your text the same way. A check-in waiting for
+saves your text the same way. A form opened before you answered
+elsewhere (by mail, say) doesn't save over that answer: it says so and
+keeps your text. A check-in waiting for
 you shows on Home and on the project's page.
 
 There are no reminders: the mail is the only time you are asked. Who
