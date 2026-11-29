@@ -3,7 +3,7 @@
 For moving an existing team over: reads the Basecamp API and creates
 projects, people and items.
 
-**Status:** built (2026-11-21), the download cache 2026-11-22, fewer queries 2026-11-23, email forwards 2026-11-23, the answer cache 2026-11-23, organizations by domain 2026-11-23, renewing the token 2026-11-27, verification round 2's decisions (moved, read-only, restored, subscribers, undoing now, new in the trash) 2026-11-28, round 3's (moved into and out of the trash, subscribers who see the item, `--since` and restores, the project's fields) 2026-11-28, the verification's risks (questions' visibility, twins in the trash and in other projects, trashing dated now, shared files' projects, links to answers and columns, the answer cache's pages, people mapped meanwhile, occurrences' people asked, questions, forwards and groups missing from the listings) 2026-11-28, verification round 4's decisions (the Basecamp project on the mapping, groups' to-dos listed elsewhere, containers made visible, fresh listings for trashing, docs of creators who can't write, trashing dated now, inactive people asked) 2026-11-29, round 5's (interrupted runs, what staff moved out, visibility only where Basecamp changed it, the trashed listing for restoring, answers given again, repeating past the end, pending typing) 2026-11-29. Not built: other people's bookmarks (the API
+**Status:** built (2026-11-21), the download cache 2026-11-22, fewer queries 2026-11-23, email forwards 2026-11-23, the answer cache 2026-11-23, organizations by domain 2026-11-23, renewing the token 2026-11-27, verification round 2's decisions (moved, read-only, restored, subscribers, undoing now, new in the trash) 2026-11-28, round 3's (moved into and out of the trash, subscribers who see the item, `--since` and restores, the project's fields) 2026-11-28, the verification's risks (questions' visibility, twins in the trash and in other projects, trashing dated now, shared files' projects, links to answers and columns, the answer cache's pages, people mapped meanwhile, occurrences' people asked, questions, forwards and groups missing from the listings) 2026-11-28, verification round 4's decisions (the Basecamp project on the mapping, groups' to-dos listed elsewhere, containers made visible, fresh listings for trashing, docs of creators who can't write, trashing dated now, inactive people asked) 2026-11-29, round 5's (interrupted runs, what staff moved out, containers' visibility only where Basecamp changed it, the trashed listing for restoring, answers given again, repeating past the end, pending typing) 2026-11-29. Not built: other people's bookmarks (the API
 only gives the token owner's). Dropped (decided 2026-11-23):
 `--lazy-files` (fetching old attachments when first opened: nothing to
 fetch once the Basecamp account is cancelled) and the import as a job in
@@ -188,8 +188,8 @@ were written on what was imported before).
   Biwak since stays, also where the listing gives Basecamp's state
   without a request. Changes in Basecamp which don't change `updated_at`
   (the visibility switch, like subscriptions) come along only with
-  `--full` (a switch only where Basecamp changed it, see "Visibility"
-  below); undoing a switch made in Biwak after Basecamp's `updated_at`
+  `--full` (a container's switch only where Basecamp changed it, see
+  "Visibility" below); undoing a switch made in Biwak after Basecamp's `updated_at`
   happens now, noted as the import's, like reopening above. A check-in question asks those who answered since the last
   run; who answered before was asked then, and may have been taken off
   in Biwak. Inactive people too, as if they were active (decided
@@ -475,17 +475,20 @@ same way.
   children, as lists are (decided 2026-11-29 by the user, found in
   verification round 5: the next run didn't see it as made visible, so
   its unchanged internal children stayed visible to clients for good);
-  a dry run knows it too. **Basecamp's visibility is followed only
-  where it changed** (decided 2026-11-29 by the user, verification
-  round 5: any change of a container in Basecamp undid staff's switch):
-  what has a switch (lists, card tables, top-level folders, docs and
-  files, messages, check-in questions, forwards; not only containers,
-  so it's one rule) gets Basecamp's visibility when it's new, or when
-  Basecamp's differs from what it had at the last run, noted on the
-  mapping (`done["visible"]`, `Importer._visibility()`), as a
-  project's fields are; otherwise staff's switch in Biwak stays, also
-  with `--full`. Rows from before it was noted follow Basecamp once, at
-  their next changed run. Children inherit the container's visibility in
+  a dry run knows it too. **A container's visibility is followed only
+  where Basecamp changed it** (decided 2026-11-29 by the user,
+  verification round 5: any change of a container in Basecamp undid
+  staff's switch): lists, card tables, top-level folders and check-in
+  questions (their answers are inside) get Basecamp's visibility when
+  they're new, or when Basecamp's differs from what it had at the last
+  run, noted on the mapping (`done["visible"]`,
+  `Importer._visibility()`), as a project's fields are; otherwise
+  staff's switch in Biwak stays, also with `--full`. Rows from before it
+  was noted follow Basecamp once, at their next changed run. **Messages,
+  docs, files and email forwards follow Basecamp's switch** whenever
+  they changed there (or with `--full`), as before round 5 (decided
+  2026-11-29 by the user: "the importer should follow Basecamp"; round
+  5's agent had made the rule cover everything with a switch). Children inherit the container's visibility in
   Biwak after the run: in a list staff made visible, what's internal in
   Basecamp goes into the twin when new or changed. An internal answer to a
   visible question can't move and is skipped and reported. A question

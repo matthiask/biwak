@@ -1863,14 +1863,17 @@ class Importer(Resolver):
         return Item.objects.descendants(original).filter(pk=item.pk).exists()
 
     def _visibility(self, bc_type, rec, item, visible):
-        """The visibility to clients of what has a switch (a list, card
-        table, top-level folder, doc or file, message, question, forward)
+        """The visibility to clients of a container (a list, card table,
+        top-level folder, check-in question, whose answers are inside)
         after this run: Basecamp's (``visible``) when it's new or Basecamp
         changed it since the last run (what Basecamp had then is noted on
         the mapping, ``done["visible"]``, ``_top_visibility()``), else what
         it has in Biwak, so staff's switch stays (decided 2026-11-29 by the
         user, verification round 5). Rows from before it was noted follow
-        Basecamp once, at their next changed run. What children inherit."""
+        Basecamp once, at their next changed run. What children inherit.
+        Messages, docs, files and forwards follow Basecamp's switch always
+        (decided 2026-11-29 by the user: "the importer should follow
+        Basecamp")."""
         key = (bc_type, rec["id"])
         if item is None or key in self._created:
             return visible
@@ -2121,23 +2124,24 @@ class Importer(Resolver):
 
     def _top_visibility(self, bc_type, item, visible, rec, *, basecamp=None):
         """What the operations created is visible as the creator is a
-        client (messages); the importer sets ``visible`` (``_visibility()``:
-        Basecamp's when it changed it) and notes what Basecamp had
-        (``basecamp``, by default the recording's) for the next run, with
-        its state (``_settle()``).
+        client (messages); the importer sets ``visible``: Basecamp's for
+        messages, docs, files and forwards, always; a container's after
+        ``_visibility()`` (Basecamp's when it changed it), noting what
+        Basecamp had (``basecamp``) for the next run, with its state
+        (``_settle()``).
         Undoing a switch in Biwak (``--full``: switching doesn't change
         ``updated_at``) happens now (``_changing()``)."""
         item.refresh_from_db()
         if not item.has_switch:
             return
-        if basecamp is None:
-            basecamp = bool(rec.get("visible_to_clients"))
         if item.visible_to_clients != visible:
             with self._changing(rec, item, [Action.VISIBILITY_CHANGED]):
                 ops.set_visibility(item, visible=visible, actor=None)
-        # Noted once the recording was read completely (``_settle()``): a
-        # run stopped before follows Basecamp's again, which changes nothing
-        self._visible_seen[bc_type, rec["id"]] = basecamp
+        if basecamp is not None:
+            # Noted once the recording was read completely (``_settle()``):
+            # a run stopped before follows Basecamp's again, which changes
+            # nothing
+            self._visible_seen[bc_type, rec["id"]] = basecamp
 
     def _status(self, item, rec):
         """Lists stay archived (to-dos are completed, not archived)"""
@@ -2893,13 +2897,8 @@ class Importer(Resolver):
 
         item = self._upsert("Message", rec, create=create, update=update, follow=True)
         if item is not None and self._touch("Message", rec):
-            self._top_visibility(
-                "Message",
-                item,
-                self._visibility("Message", rec, item, visible),
-                rec,
-                basecamp=visible,
-            )
+            # Basecamp's switch, always (decided 2026-11-29 by the user)
+            self._top_visibility("Message", item, visible, rec)
             self._stamp(item, rec)
         self._follow("Message", rec, item)
         if item is not None and not self.dry:
@@ -2983,13 +2982,7 @@ class Importer(Resolver):
         )
         if item is not None and self._touch("Inbox::Forward", rec):
             # Internal also when a client forwarded it
-            self._top_visibility(
-                "Inbox::Forward",
-                item,
-                self._visibility("Inbox::Forward", rec, item, visible=False),
-                rec,
-                basecamp=False,
-            )
+            self._top_visibility("Inbox::Forward", item, visible=False, rec=rec)
             self._stamp(item, rec)
         self._follow(
             "Inbox::Forward",
@@ -3132,13 +3125,8 @@ class Importer(Resolver):
         item = self._upsert("Document", rec, create=create, update=update, follow=True)
         if item is not None and self._touch("Document", rec):
             self._move_item("Document", item, parent, rec, project)
-            self._top_visibility(
-                "Document",
-                item,
-                self._visibility("Document", rec, item, visible),
-                rec,
-                basecamp=visible,
-            )
+            # Basecamp's switch, always (decided 2026-11-29 by the user)
+            self._top_visibility("Document", item, visible, rec)
             self._stamp(item, rec)
         elif twinned and item is not None and not self.dry:
             self._twin_of_visible(
@@ -3205,13 +3193,8 @@ class Importer(Resolver):
             return
         if item is not None and self._touch("Upload", rec):
             self._move_item("Upload", item, parent, rec, project)
-            self._top_visibility(
-                "Upload",
-                item,
-                self._visibility("Upload", rec, item, visible),
-                rec,
-                basecamp=visible,
-            )
+            # Basecamp's switch, always (decided 2026-11-29 by the user)
+            self._top_visibility("Upload", item, visible, rec)
             self._stamp(item, rec)
         elif twinned and item is not None and not self.dry:
             self._twin_of_visible(

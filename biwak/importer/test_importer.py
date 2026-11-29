@@ -1320,15 +1320,11 @@ class BiwakChangesStayTest(ImportCase):
         budget, plan = self.item("Budget"), self.item("Kitchen plan")
         ops.set_visibility(budget, visible=True, actor=self.ada)
         ops.set_visibility(plan, visible=False, actor=self.ada)
-        messages = self.client_.data["/message_boards/200/messages.json"]
-        message = self.item(messages[1]["subject"])
-        ops.set_visibility(message, visible=False, actor=self.ada)
         lists[0] |= {"title": "Money", "updated_at": self.LATER}
         lists[1] |= {"description": "<div>New</div>", "updated_at": self.LATER}
-        messages[1] |= {"content": "<div>New</div>", "updated_at": self.LATER}
         self.run_import()
         self.run_import(full=True)
-        for item, visible in ((budget, True), (plan, False), (message, False)):
+        for item, visible in ((budget, True), (plan, False)):
             with self.subTest(item.title):
                 item.refresh_from_db()
                 self.assertEqual(item.is_client_visible, visible)
@@ -1341,6 +1337,30 @@ class BiwakChangesStayTest(ImportCase):
         self.run_import()
         plan.refresh_from_db()
         self.assertTrue(plan.is_client_visible)
+
+    def test_the_switch_of_what_has_no_children_follows_basecamp(self):
+        """Messages, docs, files and forwards follow Basecamp's switch
+        whenever they changed there, as before round 5 (decided 2026-11-29
+        by the user: "the importer should follow Basecamp"); the rule of
+        ``test_a_switch_basecamp_didnt_change`` is for containers only"""
+        self.run_import()
+        messages = self.client_.data["/message_boards/200/messages.json"]
+        docs = self.client_.data["/vaults/400/documents.json"]
+        message, rules = self.item(messages[1]["subject"]), self.item("Camp rules")
+        for item in (message, rules):
+            ops.set_visibility(item, visible=False, actor=self.ada)
+        messages[1] |= {"content": "<div>New</div>", "updated_at": self.LATER}
+        docs[1] |= {"content": "<div>New rules</div>", "updated_at": self.LATER}
+        self.run_import()
+        for item in (message, rules):
+            with self.subTest(item.title):
+                item.refresh_from_db()
+                self.assertTrue(item.is_client_visible)
+        # Unchanged in Basecamp: staff's switch stays
+        ops.set_visibility(message, visible=False, actor=self.ada)
+        self.run_import()
+        message.refresh_from_db()
+        self.assertFalse(message.is_client_visible)
 
     def test_a_switch_of_rows_from_before(self):
         """Mappings which don't know what Basecamp had follow it once, at

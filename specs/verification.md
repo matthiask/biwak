@@ -975,9 +975,12 @@ spec):
   linked at once, so the other editors load it.
 
 **Choices made while building** (agents', kept): a Basecamp switch is
-followed only where Basecamp changed it for everything with a switch
-(lists, card tables, folders, docs, files, messages, questions,
-forwards), children taking their container's visibility in Biwak; the
+followed only where Basecamp changed it for containers (lists, card
+tables, folders, questions), children taking their container's
+visibility in Biwak; messages, docs, files and forwards follow
+Basecamp's switch always (decided 2026-11-29 by the user, "the importer
+should follow Basecamp": the agent had made the rule cover everything
+with a switch); the
 to-do form carries what it showed (`shown`) and applies the differences,
 assignees as a delta; a changed repeat of a to-do completed meanwhile
 goes to the open to-do carrying the series (`series_carrier()`), or to
