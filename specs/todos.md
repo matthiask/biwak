@@ -266,6 +266,10 @@ groupings and "assigned by" 2026-11-21; filters on a list 2026-11-24).
 - **Ending:** an end date, a count, or removing the rule (which removes
   both ends). No next one in an archived list or an archived project
   (`archiving.md`).
+- **Restoring** a to-do from the trash into a list archived meanwhile
+  is allowed, though nothing new goes into an archived list: it was
+  there before (decided 2026-11-29 by the user, verification round 4,
+  `archiving.md`).
 - **API:** `recurrence` (preset or RRULE; `null` or `""` removes it),
   `recurrence_description`, `recurrence_ends_on`, `recurrence_count`,
   `previous_id` on `TodoOut`. `previous_id` only names a previous
