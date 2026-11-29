@@ -331,3 +331,48 @@ class ClientTest(E2ETestCase):
         self.assertEqual(created.creator, self.cleo)
         self.assertTrue(created.is_client_visible)
         self.assertEqual(self.errors, [])
+
+    def test_each_editor_shows_its_own_names(self):
+        """A stale label shows the name the page names (the form's item,
+        found 2026-11-29, verification round 9: clients read the neutral
+        name); a field brought in later with other names (a modal) doesn't
+        change it: names per editor"""
+        from biwak.items import operations as item_ops
+        from biwak.items.models import Todo
+
+        carl = person("Carl", client=True)  # Cleo's colleague
+        self.project.memberships.create(user=carl)
+        todo = item_ops.create_todo(
+            todolist=self.make_list("Shared", visible=True),
+            title="Order the tent",
+            creator=self.ada,
+        )
+        text = f"Ask [@Jemand von Example Client Ltd](person:{carl.pk})"
+        Todo.objects.filter(item=todo).update(notes=text)
+        page = self.login(self.cleo)
+        self.goto(page, f"/todos/{todo.pk}/edit/")
+        notes = page.locator("textarea[name=notes]")
+        expect(self.editor(notes).locator(".wb-mention")).to_have_text("@Carl")
+        page.evaluate(
+            """([text, names]) => {
+                const field = document.createElement("textarea")
+                field.dataset.toolbar = ""
+                field.dataset.mentionNames = names
+                field.className = "wb-later"
+                field.value = text
+                document.body.append(field)
+                document.body.dispatchEvent(
+                    new CustomEvent("htmx:after:process", { bubbles: true })
+                )
+            }""",
+            [text, f'{{"{carl.pk}": "Somebody else"}}'],
+        )
+        later = page.locator("textarea.wb-later")
+        expect(self.editor(later).locator(".wb-mention")).to_have_text("@Somebody else")
+        # A mention rendered anew
+        self.set_markdown(notes, f"{text} and {text}")
+        expect(self.editor(notes).locator(".wb-mention")).to_have_text([
+            "@Carl",
+            "@Carl",
+        ])
+        self.assertEqual(self.errors, [])

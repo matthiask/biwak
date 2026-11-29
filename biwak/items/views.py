@@ -955,9 +955,7 @@ def todo(request, pk, *, edit=False):
         item=item,
         user=request.user,
     )
-    mentions_url = reverse("mentionable", args=[item.pk])
-    for field in ["title", "notes"]:
-        form.fields[field].widget.attrs["data-mentions"] = mentions_url
+    form.mentions(item, "title", "notes")
     base = request.POST.get("base") or editing.version(item)
     if form.is_valid():
         data = form.cleaned_data
@@ -1006,7 +1004,7 @@ def todo(request, pk, *, edit=False):
     comment_form = CommentForm(
         request.POST if request.POST.get("form") == "comment" else None
     )
-    comment_form.fields["content"].widget.attrs["data-mentions"] = mentions_url
+    comment_form.mentions(item, "content")
     if comment_form.is_valid():
         ops.add_comment(
             item, author=request.user, content=comment_form.cleaned_data["content"]
@@ -1514,6 +1512,7 @@ def list_edit(request, pk):
             "view": item.todolist.view,
         },
     )
+    form.mention_item = item
     if form.is_valid():
         ops.update_list(item, actor=request.user, **form.cleaned_data)
         return redirect(item)

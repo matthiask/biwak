@@ -159,12 +159,13 @@ export function plugins({ extra = [], undo: commands, link } = {}) {
 
 export function createView(
   place,
-  { doc, plugins: all, editable, onChange, attributes },
+  { doc, plugins: all, editable, onChange, attributes, nodeViews },
 ) {
   const view = new EditorView(place, {
     state: EditorState.create({ doc, plugins: all }),
     editable,
     attributes,
+    nodeViews,
     clipboardTextParser,
     // (``this``: plugins, y-prosemirror's, dispatch while the view is made)
     dispatchTransaction(tr) {

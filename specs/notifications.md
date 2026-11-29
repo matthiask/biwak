@@ -190,9 +190,14 @@ outside changed nothing but fields the batch changed (decided
   person. The stored text keeps what was written. The editors (the
   fields' and the live doc's) show such labels the same way: the page
   gives the reader's names in `data-mention-names`
-  (`mentions.editor_names()`, `setMentionNames()` in
+  (`mentions.editor_names()`, `mentionViews()` in
   `frontend/editor/schema.js`), the node keeps its label (`data-label`,
   also when copied); other labels stay one for all in the live editor.
+  The fields' names come from the form's item (`form.mentions(item,
+  …)`, a new item's project), and each editor keeps its own (found
+  2026-11-29, verification round 9: the fields asked without the item,
+  so clients read the neutral name for a person the page names, and a
+  modal's field replaced the live doc's names).
   The API's raw text of mentions stored before keeps them (left as is:
   rewriting stored texts would also mean docs' live state).
 - **Mails and plain text** (excerpts) render mentions the same way,

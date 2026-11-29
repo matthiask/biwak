@@ -77,20 +77,23 @@ def unknown(ids, people):
     }
 
 
-def others(ids, people, item=None, *, public=False):
+def others(ids, people, item=None, *, public=False, project=None):
     """``{ID: function(label) -> shown label}`` of those mentioned (``ids``)
     not in ``people``, whose labels are shown (``names.shown_label()``):
     their current name for readers who may know them (``known_to()`` in
-    the item's project; everybody's for own staff), not on public pages"""
+    the item's project, or ``project`` for a new item; everybody's for own
+    staff), not on public pages"""
     users = unknown(ids, people)
     viewer = reader()
+    if users and item is not None:
+        project = item.project
     if public or not users:
         knowing = set()
-    elif item is not None:
+    elif project is not None:
         knowing = set(
-            known_to(
-                User.objects.filter(pk__in=users), item.project, viewer
-            ).values_list("pk", flat=True)
+            known_to(User.objects.filter(pk__in=users), project, viewer).values_list(
+                "pk", flat=True
+            )
         )
     else:
         knowing = set(users) if knows_everybody(viewer) else set()
@@ -149,12 +152,14 @@ def plain(text, item=None):
     return MENTION.sub(show, text)
 
 
-def editor_names(text, item=None):
+def editor_names(text, item=None, *, project=None):
     """``{ID: name}`` for the editors (``frontend/editor/schema.js``),
     which show the labels: the reader's name for people whose stored label
     is a neutral one or an address (``names.shown_label()``, decided
     2026-11-29 by the user, verification round 8), as pages show them; the
-    stored text keeps its labels"""
+    stored text keeps its labels. ``item`` is the item whose page it is (or
+    ``project`` a new item's): without it only own staff read names
+    (verification round 9)."""
     text = str(text or "")
     if "](person:" not in text:
         return {}
@@ -170,7 +175,7 @@ def editor_names(text, item=None):
     if not stale_ids:
         return {}
     people = visible_people(item, stale_ids) if item is not None else {}
-    shown = others(stale_ids, people, item)
+    shown = others(stale_ids, people, item, project=project)
     names = {}
     for pk in stale_ids:
         if user := people.get(pk):

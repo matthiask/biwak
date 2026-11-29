@@ -5,7 +5,6 @@ from django.core.exceptions import PermissionDenied
 from django.db.models import Q
 from django.http import HttpResponseBadRequest
 from django.shortcuts import redirect, render
-from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
 from django.views.decorators.http import require_POST
 
@@ -174,8 +173,7 @@ def message_edit(request, pk):
             "category": item.message.category,
         },
     )
-    form.fields["content"].widget.attrs["data-mentions"] = _mentions_url(item)
-    form.fields["title"].widget.attrs["data-mentions"] = _mentions_url(item)
+    form.mentions(item, "content", "title")
     base = request.POST.get("base") or editing.version(item)
     if form.is_valid():
         try:
@@ -198,10 +196,6 @@ def message_edit(request, pk):
         "files/message_form.html",
         {"project": item.project, "form": form, "item": item, "base": base},
     )
-
-
-def _mentions_url(item):
-    return reverse("mentionable", args=[item.pk])
 
 
 @require_POST

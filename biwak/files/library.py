@@ -767,9 +767,7 @@ def file_edit(request, pk):
         request.POST or None,
         initial={"title": item.title, "description": item.upload.description},
     )
-    mentions_url = reverse("mentionable", args=[item.pk])
-    for name in ["title", "description"]:
-        form.fields[name].widget.attrs["data-mentions"] = mentions_url
+    form.mentions(item, "title", "description")
     base = request.POST.get("base") or editing.version(item)
     if form.is_valid():
         try:

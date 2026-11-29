@@ -570,3 +570,53 @@ class UnchangedLabelsTest(TestCase):
         self.assertFalse(
             Event.objects.filter(item=self.item, action=Action.EDITED).exists()
         )
+
+
+class FieldEditorNamesTest(TestCase):
+    """The fields' editors name people as the page does: the form's item
+    decides whom the reader may know (found 2026-11-29, verification round
+    9: without it clients read the neutral name for a person the page
+    names)"""
+
+    def setUp(self):
+        from biwak.items.models import Todo
+
+        self.ada = person("Ada")
+        self.cleo = person("Cleo", client=True)
+        self.carl = person("Carl", client=True)  # Cleo's colleague
+        self.project = project(members=[self.ada, self.cleo, self.carl])
+        todolist = item_ops.create_list(
+            project=self.project, title="Packing", creator=self.ada, visible=True
+        )
+        self.todo = item_ops.create_todo(
+            todolist=todolist, title="Order the tent", creator=self.ada
+        )
+        self.text = f"Ask [@Jemand von Example Client Ltd](person:{self.carl.pk})"
+        Todo.objects.filter(item=self.todo).update(notes=self.text)
+
+    def names(self, response):
+        import html
+        import json
+        import re
+
+        (names,) = re.findall(r'data-mention-names="([^"]*)"', response.text)
+        return json.loads(html.unescape(names))
+
+    def test_the_page_and_the_field_agree(self):
+        self.client.force_login(self.cleo)
+        page = self.client.get(f"/todos/{self.todo.pk}/")
+        self.assertContains(page, "@Carl")
+        self.assertNotContains(page, "Someone at Example Client Ltd")
+        response = self.client.get(f"/todos/{self.todo.pk}/edit/")
+        self.assertEqual(self.names(response), {str(self.carl.pk): "Carl"})
+
+    def test_a_new_items_form(self):
+        """A new message's form shown again (an error): the project's
+        people"""
+        self.client.force_login(self.cleo)
+        response = self.client.post(
+            f"/projects/{self.project.pk}/messages/new/",
+            {"title": "", "content": self.text},
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(self.names(response), {str(self.carl.pk): "Carl"})
