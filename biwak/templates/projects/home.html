@@ -68,7 +68,12 @@
               {% translate "Bookmark projects to keep them here." %}
             </p>{% endif %}
         {% else %}
-          <p class="text-body-secondary mb-2">{% translate "You're not in a project yet." %}</p>
+          <p class="text-body-secondary mb-2">
+            {% translate "You're not in a project yet." %}
+            {% if request.user.sees_all_access %}<a
+                href="{% url 'projects' %}?discover=1"
+              >{% translate "Discover projects" %}</a>{% endif %}
+          </p>
         {% endif %}
         <a href="{% url 'projects' %}">{% translate "All projects" %}</a>
       </section>

@@ -6,7 +6,6 @@ from typing import Literal
 from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
 from django.db import transaction
-from django.db.models import Exists, OuterRef
 from django.db.models.functions import Lower
 from django.shortcuts import get_object_or_404
 from django.utils.translation import gettext as _
@@ -22,6 +21,7 @@ from biwak.projects import operations as project_ops
 from biwak.projects.models import Project
 from biwak.projects.overview import (
     activity_column,
+    archived as archived_projects,
     discover as discover_projects,
     overview,
 )
@@ -91,10 +91,10 @@ def project_list(
     """The active projects the person is a member of or bookmarked, as on
     the projects page, unless ``archived``: bookmarked ones first, then by
     ``order`` (activity by default), the latest activity first or by name.
-    Archived ones (all the person can open) by name, bookmarked ones first.
-    ``discover``: the active all-access projects the person isn't a member
-    of and hasn't bookmarked, to join, by name ("Discover projects"; empty
-    for clients and externals). ``templates``: the templates instead (own
+    Archived ones (those too) by name, bookmarked ones first.
+    ``discover``: the active (with ``archived``: archived) all-access
+    projects the person isn't a member of and hasn't bookmarked, to join,
+    by name ("Discover projects"; empty for clients and externals). ``templates``: the templates instead (own
     staff; the archived ones with ``archived``), by name."""
     if templates:
         projects = (
@@ -106,17 +106,10 @@ def project_list(
         )
         if not project_ops.can_use_templates(request.user):
             projects = projects.none()
-    elif archived:
-        projects = Project.objects.accessible_to(request.user).filter(
-            archived_at__isnull=False, is_template=False
-        )
-        projects = projects.annotate(
-            is_bookmarked=Exists(
-                Bookmark.objects.filter(user=request.user, project=OuterRef("pk"))
-            )
-        ).order_by("-is_bookmarked", Lower("name"), "pk")
     elif discover:
-        projects = discover_projects(request.user)
+        projects = discover_projects(request.user, archived=archived)
+    elif archived:
+        projects = archived_projects(request.user)
     else:
         projects = overview(request.user, order)
     return [project_out(project, request.user) for project in projects]

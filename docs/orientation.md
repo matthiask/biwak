@@ -41,7 +41,9 @@ lists, messages, docs and files, check-ins, members.
   projects (the bookmark icon on a card) come first. "Activity" and
   "A–Z" switch the order; your choice is remembered.
 - **Discover projects** (staff) lists the other projects open to all
-  staff, which you can open without being a member, with "Join". Joining
+  staff, which you can open without being a member, with "Join" (the
+  archived ones below them; "Archive" lists your own). A bookmarked
+  project you haven't joined says "Not a member" on its card. Joining
   lists you among the members, lets people mention you and includes you
   when somebody notifies everybody in the project. Every page of a
   project you aren't a member of says so, with "Join", which brings you

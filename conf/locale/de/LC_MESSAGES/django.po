@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Biwak\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-29 09:37+0100\n"
+"POT-Creation-Date: 2026-11-29 09:45+0100\n"
 "PO-Revision-Date: 2026-11-22 14:00+0100\n"
 "Last-Translator: Biwak\n"
 "Language-Team: German\n"
@@ -4997,6 +4997,7 @@ msgid "New project"
 msgstr "Neues Projekt"
 
 #: biwak/palette/actions.py biwak/templates/projects/_page.html
+#: biwak/templates/projects/home.html
 msgid "Discover projects"
 msgstr "Projekte entdecken"
 
@@ -5622,6 +5623,11 @@ msgstr "Neues Projekt aus %(template)s"
 #: biwak/projects/views.py
 msgid "Add project"
 msgstr "Projekt hinzufügen"
+
+#: biwak/projects/views.py
+#, python-format
+msgid "You joined %(name)s."
+msgstr "Du bist %(name)s beigetreten."
 
 #: biwak/projects/views.py
 msgid "Only when tagged"
@@ -8520,6 +8526,10 @@ msgid "Limited: members only"
 msgstr "Eingeschränkt: nur Mitglieder"
 
 #: biwak/templates/projects/_card.html
+msgid "Not a member"
+msgstr "Nicht Mitglied"
+
+#: biwak/templates/projects/_card.html
 msgid "Has client members"
 msgstr "Hat Kund:innen als Mitglieder"
 
@@ -8537,14 +8547,14 @@ msgid_plural "%(n)s overdue"
 msgstr[0] "%(n)s überfällig"
 msgstr[1] "%(n)s überfällig"
 
+#: biwak/templates/projects/_discover_row.html
+#: biwak/templates/projects/_join_marker.html biwak/templates/projects/all.html
+msgid "Join"
+msgstr "Beitreten"
+
 #: biwak/templates/projects/_join_marker.html
 msgid "You're not a member of this project."
 msgstr "Du bist nicht Mitglied dieses Projekts."
-
-#: biwak/templates/projects/_join_marker.html
-#: biwak/templates/projects/_page.html biwak/templates/projects/all.html
-msgid "Join"
-msgstr "Beitreten"
 
 #: biwak/templates/projects/_page.html
 msgid "Archived projects"
@@ -8583,6 +8593,11 @@ msgstr "Keine archivierten Projekte."
 #: biwak/templates/projects/_page.html
 msgid "No projects to discover."
 msgstr "Keine Projekte zu entdecken."
+
+#: biwak/templates/projects/_page.html
+msgctxt "projects"
+msgid "Archived"
+msgstr "Archivierte"
 
 #: biwak/templates/projects/_page.html biwak/templates/projects/home.html
 msgid "You're not in a project yet."

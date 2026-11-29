@@ -55,8 +55,19 @@ or not, with nothing showing who is a member.
 - **The header's "Join" is gone** (decided on the way, 2026-11-29): the
   marker says the same on the project's page and on phones, and one
   "Join" per page is calmer than two.
-- Home stays as it was (`dashboard.md`): its cards are the bookmarked
-  projects, else the recent ones one is a member of, both on the page.
+- **Then, decided 2026-11-29 by the user:** a bookmarked project one
+  isn't a member of says "Not a member" on its card (the projects page
+  and Home, `projects/_card.html`); Home's "You're not in a project
+  yet." links to discover for those who can; joining says "You joined
+  Website." (a message, besides the marker going away); and the archive
+  is split the same way: it lists the archived projects one is a member
+  of or bookmarked (`archived()`, bookmarked ones first), the archived
+  all-access projects one isn't in are to discover, below the active
+  ones under "Archived" (`discover(user, archived=True)`; one row,
+  `projects/_discover_row.html`).
+- Home otherwise stays as it was (`dashboard.md`): its cards are the
+  bookmarked projects, else the recent ones one is a member of, both on
+  the page.
 
 ## Favorites are bookmarked projects
 
@@ -122,7 +133,8 @@ include. Each card, and nothing more:
 
 - "Archive" and "Active projects" switch with htmx (the page's content,
   `projects/_page.html`); the archived list (`?archived=1`) is a plain
-  alphabetical list without cards.
+  alphabetical list without cards, of one's own and bookmarked archived
+  projects (above).
 - **No archiving from this page** (decided 2026-11-21): archiving and
   bringing back are in the project's own "More" menu. After archiving
   the projects page says "Archived Website." with an Undo.
@@ -139,8 +151,10 @@ projects [--order activity|name]` marks favorites with `*`. Like the
 page (decided 2026-11-29), the active projects are those one is a
 member of or bookmarked; `discover=true` lists the ones to discover
 instead, like `archived=true` (alphabetical; empty for clients and
-externals, as `joinable/` is for everybody but admins; `archived` and
-`templates` win), and `biwak projects --discover` shows them (CLI
-0.87.0; older CLIs keep working, `MINIMUM` stays). The agent skills
+externals, as `joinable/` is for everybody but admins; `templates`
+wins; with `archived=true` the archived ones to discover, and
+`archived=true` alone one's own archived projects, as on the page), and
+`biwak projects --discover [--archived]` shows them (CLI 0.87.0; older
+CLIs keep working, `MINIMUM` stays). The agent skills
 finding a project by name (`biwak-weekly-summary`, `biwak-from-mail`)
 look there too.

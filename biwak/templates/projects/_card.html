@@ -28,6 +28,9 @@
         </p>
       {% endif %}
       <div class="small d-flex flex-wrap align-items-center gap-2">
+        {% if project.user_is_member is False %}
+          <span class="text-body-secondary">{% translate "Not a member" %}</span>
+        {% endif %}
         {% if project.has_clients %}
           <span
             class="badge wb-client-badge"
