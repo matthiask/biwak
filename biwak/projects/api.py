@@ -20,6 +20,7 @@ from biwak.api_conventions import (
     ask,
     html,
     person_out,
+    refusal,
 )
 from biwak.bookmarks.models import Bookmark
 from biwak.organizations.models import Organization
@@ -405,7 +406,7 @@ def member_invite(request, project_id: int, data: InviteIn):
     try:
         organization = invitee_organization(data)
     except ValueError as exc:
-        raise HttpError(400, str(exc)) from exc
+        raise refusal(exc) from exc
     try:
         user, _changed = project_ops.invite(
             project,
@@ -478,7 +479,7 @@ def project_update(request, project_id: int, data: ProjectPatch):
     try:
         project_ops.update_project(project, actor=request.user, **changes)
     except ValueError as exc:
-        raise HttpError(400, str(exc)) from exc
+        raise refusal(exc) from exc
     if "archived" in given and data.archived is None:
         raise HttpError(400, _("%(field)s can't be empty.") % {"field": "archived"})
     if "archived" in given and data.archived != bool(project.archived_at):
@@ -524,7 +525,7 @@ def project_merge(request, project_id: int, data: ProjectMergeIn):
             project, into=target, actor=request.user, key=plan.key()
         )
     except ValueError as exc:
-        raise HttpError(400, str(exc)) from exc
+        raise refusal(exc) from exc
     target.refresh_from_db()
     return project_out(target, request.user)
 

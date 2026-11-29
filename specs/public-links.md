@@ -28,8 +28,10 @@ operations, views, API).
   archived (or the item trashed, its list archived) since the request
   read it, it's refused as an item read that way (decided 2026-11-29,
   after verification round 6: the link outlived the archiving and came
-  back with the project): trashed it's a `PermissionDenied` (the page's
-  and the API's 403), archived the reason (`Archived`: the API's 400
+  back with the project): trashed (or moved meanwhile to a project the
+  person can't open) it's `ops.Gone`, "This isn't here anymore…" (the
+  modal's error, the API's **410 Gone**; decided 2026-11-29 by the
+  user, verification round 8: a bare 403 before), archived the reason (`Archived`: the API's 400
   and the modal's error, "Nothing in an archived project or list can be
   shared.", not a bare 403 "You may not do this."; 2026-11-29,
   verification round 7). It locks the item's row first (without the key), as every
@@ -40,8 +42,7 @@ operations, views, API).
   deadlock (2026-11-29, verification round 7). Items first, projects
   last, everywhere (`access.md`, decided 2026-11-29, verification round
   8); archiving locks the project's links before the project (it
-  deadlocked with trashing a shared item). Moved meanwhile to a project the person can't
-  open, it's refused the same way.
+  deadlocked with trashing a shared item).
 - **By staff, on any item they see** (internal or visible to clients):
   the second, destructive button is the safeguard. Clients can't create
   public links, like the visibility switches (`access.md`).

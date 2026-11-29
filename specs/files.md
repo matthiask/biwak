@@ -459,7 +459,13 @@ the content in a card (`card`, `card-body`, like the to-do's page, its
   only (the buttons say that the others are told anyway, decided
   2026-11-21)
   (nothing when there's nobody), and either way it's never asked again
-  (`operations.tell()`, the doc's row locked and checked). Escape or
+  (`operations.tell()`, the doc's row locked and checked). Whoever
+  still sees the doc is told, decided under its root's lock after the
+  doc's row; those who can't see it anymore (its folder hidden
+  meanwhile) are skipped like for a new post (`notify_people()`), the
+  page saying "Not told, they can’t see it anymore: …" (decided
+  2026-11-29 by the user, verification round 8: `share()` refused them,
+  a 500 on the page and `tell_unanswered()` aborted every minute). Escape or
   Cancel doesn't answer, the next "Done" asks again. Only the creator is
   asked. An internal doc at the top level in a project with clients
   (staff asked) adds "Clients can’t see it yet: to tell them, choose
@@ -497,7 +503,11 @@ versions.
 - The title is the file's name when uploaded and stays when a version
   is replaced; each version has its own name. "Replace" uploads a new
   version (URL, comments and earlier versions stay) and records
-  `edited`.
+  `edited`. It decides on the file's row locked and read again: trashed
+  meanwhile (or moved to a project the uploader can't open) it's
+  refused, "This isn't here anymore…" (the page's message, a 410 in
+  the API; verification round 8, 2026-11-29: a new version on a
+  trashed file).
 - **Previews:** a WebP thumbnail 400 pixels wide (smaller images aren't
   enlarged) of images (Pillow) and PDFs' first page (pypdfium2, no
   system packages), made on the first request and stored as

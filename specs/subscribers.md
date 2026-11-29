@@ -13,7 +13,12 @@ not only to hear about its next comment. The rules of subscribing
 `activity.views.item_subscribers` (`/items/<id>/subscribers/`,
 `activity/subscribers.html`, reusing the assignee picker),
 `activity.operations.share()` and `subscribable_people()`; the box is
-`items/_subscribers.html`.
+`items/_subscribers.html`. `share()` decides on the item read again
+under its root's lock: the people added and the actor, who must still
+see it (decided 2026-11-29, verification round 8: a client adding
+subscribers to an item made internal meanwhile told them "Cleo wants
+you to see this"); refused, the page is a 404 like a reload, the API a
+410.
 
 - **Opening it:** "Manage…" in the subscribers box, "Subscribers…" in
   the "More" menu and the palette (which also reaches lists and

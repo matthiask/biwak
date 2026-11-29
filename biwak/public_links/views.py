@@ -15,7 +15,7 @@ from biwak.files import attachments, previews
 from biwak.files.models import Attachment
 from biwak.forms import Form, next_url
 from biwak.items.models import Kind
-from biwak.items.operations import text_of
+from biwak.items.operations import Gone, text_of
 from biwak.items.views import item_for
 from biwak.modals import form_response, is_modal
 from biwak.public_links import operations as ops
@@ -88,7 +88,7 @@ def item_share(request, pk):
                 ops.create_public_link(
                     item, days=form.cleaned_data["days"], actor=request.user
                 )
-            except ops.Archived as error:
+            except (ops.Archived, Gone) as error:
                 # Since the request read it (found 2026-11-29, verification
                 # round 7: a 403)
                 form.add_error(None, str(error))

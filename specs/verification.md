@@ -1629,6 +1629,28 @@ to-do, and Basecamp's own move after undoing an opposite nesting, now
 when older; people who answered an imported occurrence in Biwak are
 added to "asked" at the takeover, without a mail.
 
+**Fixed** (2026-11-29, branch `fix12-locks`): under the locks, all
+but the check-in answers (a client's to-do in a list hidden meanwhile
+and "Add from text" into a list moved away refused with `ops.Gone`;
+moves and switches of what moved away with its folder; restores
+compared by `shown_by_restoring()`; `share()` refusing an actor who
+can't see it; "Tell people about it?" telling whoever still sees the
+doc); the 500s (`AssignRefused` from `assign()`, "Assign…" judged in
+the project the to-dos are in now, `GroupGone` when renaming or moving a
+group); **410 Gone** in the API (`refusal()`, a handler for `ops.Gone`,
+the public link's `Gone`); the risks `ops.trash()` (locked and read
+again, a second trashing does nothing; the moved item's event was
+already recorded in the project it's in: `record()` reads it),
+`replace_upload` (`Gone`), `save_typing()` (all its docs, items and
+projects locked first) and the API's `show_to_clients: true`
+(`ops.shown_anyway()`). Left: `mark_obsolete()` locks only the `Todo`
+row, but nothing after it but the project's row, so no cycle;
+a doc created in a folder moved meanwhile has its mentions and those
+told filtered against the new project under the locks
+(`mentions.update()`, `notify_people()`), only `resolve_for_new()`'s
+labels and `also_people()`'s check use the old one; `save_typing(people=)`
+before the locks of the organizations' operations (people's part).
+
 **Risks** (not tested): `ops.trash()` doesn't lock or read the item again
 (two trashings, two events; a moved item's event in the old project);
 `replace_upload` doesn't check the file's status under the lock; a doc

@@ -812,7 +812,8 @@ def file_replace(request, pk):
         return redirect(item)
     try:
         operations.replace_upload(item, form.cleaned_data["file"], actor=request.user)
-    except attachments.UploadError as exc:
+    except (attachments.UploadError, ops.Gone) as exc:
+        # Gone: trashed meanwhile (verification round 8, 2026-11-29)
         messages.error(request, str(exc))
     return redirect(item)
 

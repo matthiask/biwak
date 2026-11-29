@@ -2691,6 +2691,11 @@ msgid "Saved as a version."
 msgstr "Als Version gespeichert."
 
 #: biwak/files/docs.py
+#, python-format
+msgid "Not told, they can’t see it anymore: %(people)s."
+msgstr "Nicht benachrichtigt, sie sehen es nicht mehr: %(people)s."
+
+#: biwak/files/docs.py
 msgid "Nobody has heard of this doc yet. You're asked once."
 msgstr "Noch niemand hat von diesem Dokument erfahren. Du wirst einmal gefragt."
 
@@ -3986,6 +3991,10 @@ msgstr "Dokumentversionen"
 msgid "comments"
 msgstr "Kommentare"
 
+#: biwak/items/operations.py biwak/templates/base.html
+msgid "This isn’t here anymore: it was trashed, or you can’t see it anymore."
+msgstr "Das ist nicht mehr hier: Es wurde in den Papierkorb gelegt, oder du kannst es nicht mehr sehen."
+
 #: biwak/items/operations.py
 msgid "This group was deleted meanwhile."
 msgstr "Diese Gruppe wurde inzwischen gelöscht."
@@ -3993,10 +4002,6 @@ msgstr "Diese Gruppe wurde inzwischen gelöscht."
 #: biwak/items/operations.py
 msgid "The group belongs to another list."
 msgstr "Die Gruppe gehört zu einer anderen Liste."
-
-#: biwak/items/operations.py biwak/templates/base.html
-msgid "This isn’t here anymore: it was trashed, or you can’t see it anymore."
-msgstr "Das ist nicht mehr hier: Es wurde in den Papierkorb gelegt, oder du kannst es nicht mehr sehen."
 
 #: biwak/items/operations.py
 msgid "A start date needs a due date."

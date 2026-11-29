@@ -89,7 +89,7 @@ class TrashedMeanwhileTest(CheckinTestCase):
                 content_type="application/json",
                 headers={"authorization": f"Bearer {secret}"},
             )
-        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.status_code, 410)
         self.assertEqual(response.json()["detail"], GONE)
         self.assertNoActiveAnswer()
 

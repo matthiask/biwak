@@ -101,6 +101,30 @@ class APITest(Fixture, TestCase):
             (400, "Nothing in an archived project or list can be shared."),
         )
 
+    def test_trashed_meanwhile_is_gone(self):
+        """410 Gone with its message (decided 2026-11-29 by the user,
+        verification round 8; a bare 403 before)"""
+        from unittest.mock import patch
+
+        from biwak.public_links import api as links_api
+
+        original = links_api._shareable
+
+        def meanwhile(request, item_id):
+            item = original(request, item_id)
+            ops.trash(ops.Item.objects.get(pk=self.todo.pk), actor=self.ada)
+            return item
+
+        with patch.object(links_api, "_shareable", meanwhile):
+            response = self.client.post(
+                f"/api/v1/items/{self.todo.pk}/public-link/",
+                {"days": 7},
+                content_type="application/json",
+            )
+        self.assertEqual(response.status_code, 410)
+        self.assertIn("isn’t here anymore", response.json()["detail"])
+        self.assertFalse(PublicLink.objects.exists())
+
     def test_clients(self):
         visible = ops.create_message(
             project=self.project, title="Hello", creator=self.ada, visible=True

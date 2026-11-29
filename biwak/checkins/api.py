@@ -28,6 +28,7 @@ from biwak.api_conventions import (
     page_of,
     paginated,
     person_out,
+    refusal,
     refuse_client_switch,
 )
 from biwak.checkins import mails, operations as ops
@@ -244,7 +245,7 @@ def question_create(request, project_id: int, data: QuestionIn):
             visible=data.visible_to_clients,
         )
     except ValueError as exc:
-        bad_request(str(exc))
+        raise refusal(exc) from exc
     return Status(201, question_out(request, question_for(request, item.pk)))
 
 
@@ -298,7 +299,7 @@ def question_update(request, question_id: int, data: QuestionPatch):
             if data.paused is not None:
                 (ops.pause if data.paused else ops.resume)(item, actor=request.user)
     except ValueError as exc:
-        bad_request(str(exc))
+        raise refusal(exc) from exc
     return question_out(request, question_for(request, question_id))
 
 
@@ -467,7 +468,7 @@ def answer_create(request, question_id: int, data: AnswerIn):
         question_for(request, question_id)
         raise HttpError(403, _("You can't answer this question.")) from exc
     except ValueError as exc:
-        bad_request(str(exc))
+        raise refusal(exc) from exc
     return answer_out(
         Answer.objects.select_related(
             "item__creator__organization", "author__organization"

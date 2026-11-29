@@ -156,15 +156,15 @@ class OperationsTest(Fixture, TestCase):
         self.assertFalse(PublicLink.objects.exists())
 
     def test_the_list_archived_or_the_item_trashed_meanwhile(self):
-        from django.core.exceptions import PermissionDenied
-
+        """Trashed meanwhile: ``Gone`` (410 in the API, decided 2026-11-29,
+        verification round 8; a bare 403 before)"""
         for name, close, refusal in [
             (
                 "archived",
                 lambda: ops.archive(self.todolist, actor=self.ada),
                 link_ops.Archived,
             ),
-            ("trashed", lambda: ops.trash(self.todo, actor=self.ada), PermissionDenied),
+            ("trashed", lambda: ops.trash(self.todo, actor=self.ada), ops.Gone),
         ]:
             with self.subTest(name):
                 stale = Item.objects.select_related("project", "parent").get(
@@ -388,11 +388,9 @@ class MovedOrTrashedAtTheSameMomentTest(TransactionTestCase):
         self.assert_trashing_ends_it(self.folder, doc)
 
     def test_moved_meanwhile_to_a_project_one_cant_open(self):
-        from django.core.exceptions import PermissionDenied
-
         bob = person("Bob")
         other = project("Other", members=[bob], all_access=False)
         stale = Item.objects.select_related("project").get(pk=self.doc.pk)
         ops.move_to_project(Item.objects.get(pk=self.doc.pk), project=other, actor=bob)
-        with self.assertRaises(PermissionDenied):
+        with self.assertRaises(ops.Gone):
             link_ops.create_public_link(stale, days=7, actor=self.ada)

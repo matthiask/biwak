@@ -39,6 +39,7 @@ from biwak.api_conventions import (
     page_of,
     paginated,
     person_out,
+    refusal,
     refuse_client_switch,
     someone_out,
 )
@@ -211,7 +212,7 @@ def list_update(request, list_id: int, data: ListPatch):
             ops.unarchive(item, actor=request.user)
     except ops.Gone as exc:
         # Trashed meanwhile (verification round 6, 2026-11-29)
-        bad_request(str(exc))
+        raise refusal(exc) from exc
     return list_out(item_for(request, list_id, Kind.LIST), request.user)
 
 
@@ -262,7 +263,7 @@ def list_copy(request, list_id: int, data: ListCopyIn):
             visible=data.visible_to_clients,
         )
     except ValueError as exc:
-        bad_request(str(exc))
+        raise refusal(exc) from exc
     return Status(201, list_out(copy, request.user))
 
 
@@ -632,7 +633,7 @@ def refused():
     try:
         yield
     except ValueError as exc:
-        bad_request(str(exc))
+        raise refusal(exc) from exc
 
 
 def _count(value, *, todo=None):
@@ -750,7 +751,7 @@ def todos_from_text(request, list_id: int, data: FromTextIn):
     try:
         plan = ops.add_from_text(item, data.text, actor=request.user)
     except ops.FromTextRefused as exc:
-        bad_request(str(exc))
+        raise refusal(exc) from exc
     return Status(201, from_text_out(item, plan, added=True))
 
 
@@ -872,7 +873,7 @@ def todos_assign(request, data: AssignManyIn):
     try:
         ops.assign_todos(todos, people, actor=request.user, replace=data.replace)
     except ops.AssignRefused as exc:
-        bad_request(str(exc))
+        raise refusal(exc) from exc
     return _todos_out(request, todos)
 
 
@@ -1039,11 +1040,16 @@ def todos_move_selected(request, data: MoveSelectedIn):
     if refused:
         raise Refused(*refused)
     try:
-        ops.move_todos_to(
-            todos, todolist=target, group=group, index=data.index, actor=request.user
-        )
+        with ops.shown_anyway(confirmed=data.show_to_clients):
+            ops.move_todos_to(
+                todos,
+                todolist=target,
+                group=group,
+                index=data.index,
+                actor=request.user,
+            )
     except ValueError as exc:
-        bad_request(str(exc))
+        raise refusal(exc) from exc
     return _todos_out(request, todos)
 
 
@@ -1199,12 +1205,17 @@ def todo_move(request, todo_id: int, data: TodoMoveIn):
     if shown := showing([item], target, data.show_to_clients):
         raise Refused(shown)
     try:
-        ops.move_todo(
-            item, todolist=target, group=group, index=data.index, actor=request.user
-        )
+        with ops.shown_anyway(confirmed=data.show_to_clients):
+            ops.move_todo(
+                item,
+                todolist=target,
+                group=group,
+                index=data.index,
+                actor=request.user,
+            )
     except ValueError as exc:
         # Into an archived list or project (ops.refuse_closed())
-        bad_request(str(exc))
+        raise refusal(exc) from exc
     return todo_out(Item.objects.get(pk=todo_id), request.user)
 
 
@@ -1229,15 +1240,16 @@ def todos_move(request, list_id: int, data: MoveManyIn):
     if shown := showing(todos.values(), target, data.show_to_clients):
         raise Refused(shown)
     try:
-        ops.move_todos(
-            [todos[pk] for pk in ids],
-            todolist=target,
-            group=group,
-            index=data.index,
-            actor=request.user,
-        )
+        with ops.shown_anyway(confirmed=data.show_to_clients):
+            ops.move_todos(
+                [todos[pk] for pk in ids],
+                todolist=target,
+                group=group,
+                index=data.index,
+                actor=request.user,
+            )
     except ValueError as exc:
-        bad_request(str(exc))
+        raise refusal(exc) from exc
     return [todo_out(item_for(request, pk, Kind.TODO), request.user) for pk in ids]
 
 
@@ -1508,7 +1520,7 @@ def subscriber_add(request, item_id: int, data: SubscribersIn):
         share(item, users, actor=request.user, notify=data.notify, note=data.note)
     except ValueError as exc:
         # Made internal meanwhile (verification round 7, 2026-11-29)
-        bad_request(str(exc))
+        raise refusal(exc) from exc
     return subscribers_out(item, request.user)
 
 
@@ -1545,7 +1557,7 @@ def visibility_switch(request, item_id: int, data: SwitchIn):
     try:
         ops.set_visibility(item, visible=data.visible_to_clients, actor=request.user)
     except ops.SwitchMoved as exc:
-        bad_request(str(exc))
+        raise refusal(exc) from exc
     return item_out(item_for(request, item_id))
 
 
@@ -1609,7 +1621,8 @@ def item_restore(request, item_id: int, data: RestoreIn | None = None):
             )
         )
     try:
-        ops.restore(item, actor=request.user)
+        with ops.shown_anyway(confirmed=bool(data and data.show_to_clients)):
+            ops.restore(item, actor=request.user)
     except ValueError as exc:
-        bad_request(str(exc))
+        raise refusal(exc) from exc
     return item_out(item_for(request, item_id))

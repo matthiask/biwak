@@ -30,6 +30,15 @@ API first: everything the web interface does is possible through the API
   `biwak/api_conventions.py`, stripped, 1 to 500 characters), what the
   models refuse (`ValidationError`) a 400 from one handler in
   `biwak/api.py`, 404 where an object's existence mustn't leak.
+  Something gone meanwhile (trashed, deleted, moved where the person
+  can't see it after the request read it: `ops.Gone`, a group deleted
+  meanwhile, a public link for an item trashed meanwhile) is **410
+  Gone** with its message (decided 2026-11-29 by the user, verification
+  round 8: "it's not really a bad request, just one we do not want to
+  honor"; a 400 before, a bare 403 for the public link): `refusal()` in
+  `biwak/api_conventions.py`, and one handler in `biwak/api.py` for
+  what no endpoint answers. What was never visible stays 404. The CLI
+  prints it like every error ("410: …").
   A refused request changes nothing: every error answered rolls the
   request's transaction back (`API.on_exception()`; ninja answers inside
   the view, where `ATOMIC_REQUESTS` alone commits). A NUL character in a

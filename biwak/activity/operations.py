@@ -361,7 +361,8 @@ def share(item, people, *, actor, notify=False, note=""):
     anybody who isn't in ``subscribable_people()``. With ``notify`` ("Tell
     them now") the ``shared`` event tells each of them at once, with the
     note (one line, ``NOTE_LENGTH`` characters at most), whatever their
-    level. Returns the people, newly subscribed or not."""
+    level. Returns the people, newly subscribed or not. ``Gone`` when the
+    actor can't see it anymore."""
     from biwak.items import visibility
 
     note = " ".join(note.split())
@@ -372,6 +373,13 @@ def share(item, people, *, actor, notify=False, note=""):
     # 7: a client was subscribed to an item made internal meanwhile)
     visibility.lock_roots(item)
     item.refresh_from_db(fields=["project", "is_client_visible"])
+    # The actor too: a client sharing what was made internal meanwhile
+    # told others "Cleo wants you to see this" (found 2026-11-29,
+    # verification round 8)
+    if not Item.objects.visible_to(actor).filter(pk=item.pk).exists():
+        from biwak.items.operations import Gone
+
+        raise Gone
     people = list(dict.fromkeys(people))
     allowed = set(
         subscribable_people(item, actor)

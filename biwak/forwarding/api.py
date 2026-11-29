@@ -19,6 +19,7 @@ from biwak.api_conventions import (
     item_out,
     page_of,
     paginated,
+    refusal,
 )
 from biwak.forwarding import operations as ops
 from biwak.forwarding.views import text_html
@@ -145,7 +146,7 @@ def forwarded_file(request, forwarded_id: int, data: ForwardedFileIn):
             )
         except ValueError as exc:
             # Archived after the check above
-            raise HttpError(400, str(exc)) from exc
+            raise refusal(exc) from exc
     else:
         if data.list_id is None:
             raise HttpError(400, _("Give the list."))
@@ -166,7 +167,7 @@ def forwarded_file(request, forwarded_id: int, data: ForwardedFileIn):
         except ValueError as exc:
             # The list (or its project) closed since the check above
             # (``refuse_closed()``): the mail stays
-            raise HttpError(400, str(exc)) from exc
+            raise refusal(exc) from exc
     return Status(201, item_out(item))
 
 

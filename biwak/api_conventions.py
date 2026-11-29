@@ -15,6 +15,11 @@
 - Errors are ``{"detail": "..."}``, validation errors ninja's list (422);
   the model's ``ValidationError`` is a 400 (``biwak/api.py``). A refusal
   saying what to send to go ahead (``Refused``) adds ``send``.
+- Refusals of something gone meanwhile (trashed, deleted, moved where
+  the person can't see it after the request read it: ``ops.Gone``) are
+  410 Gone with their message (decided 2026-11-29 by the user,
+  verification round 8: not a bad request, one we don't honor);
+  ``refusal()``. What was never visible stays 404.
 - People the reader may not know are ``{"id": null, "name": "Someone"}``
   where a person names who did something to others (``SomeoneOut``).
 """
@@ -59,6 +64,15 @@ class Refused(HttpError):
         super().__init__(
             400, " ".join(f"{a['reason']} {a['instruction']}" for a in asks)
         )
+
+
+def refusal(exc, status=400):
+    """The ``HttpError`` answering an operation's refusal ``exc`` with its
+    message: 410 for something gone meanwhile (``ops.Gone``), ``status``
+    for the others"""
+    from biwak.items.operations import Gone
+
+    return HttpError(410 if isinstance(exc, Gone) else status, str(exc))
 
 
 def ask(field, reason, instruction, *, value=True):

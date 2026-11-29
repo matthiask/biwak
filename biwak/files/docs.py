@@ -33,6 +33,7 @@ from biwak.items import editing, operations as ops
 from biwak.items.models import Kind
 from biwak.items.views import item_for
 from biwak.modals import form_response
+from biwak.organizations.names import display_name
 from biwak.permissions import staff_only
 from biwak.projects.views import project_for
 from biwak.reactions.operations import prefetch
@@ -182,6 +183,21 @@ class TellForm(SubscribersForm):
         )
 
 
+def _left_out(request, people):
+    """Who wasn't told because they can't see the doc anymore
+    (``operations.tell()``; decided 2026-11-29, verification round 8)"""
+    if people:
+        messages.warning(
+            request,
+            _("Not told, they can’t see it anymore: %(people)s.")
+            % {
+                "people": ", ".join(
+                    display_name(person, request.user) for person in people
+                )
+            },
+        )
+
+
 @never_cache
 def doc_tell(request, pk):
     """The first "Done" of a doc begun as a draft (specs/files.md, "Docs"): its
@@ -202,13 +218,16 @@ def doc_tell(request, pk):
     if request.method == "POST" and request.POST.get("not_now"):
         # Nobody else, but those who want to hear are told anyway
         # (decided 2026-11-21: additive)
-        operations.tell(item, actor=request.user)
+        _left_out(request, operations.tell(item, actor=request.user))
         return redirect(item)
     form = TellForm(request.POST or None, item=item, user=request.user)
     if request.method == "POST" and form.is_valid():
         data = form.cleaned_data
-        operations.tell(
-            item, actor=request.user, also=data["people"], note=data["note"]
+        _left_out(
+            request,
+            operations.tell(
+                item, actor=request.user, also=data["people"], note=data["note"]
+            ),
         )
         return redirect(item)
     intro = _("Nobody has heard of this doc yet. You're asked once.")

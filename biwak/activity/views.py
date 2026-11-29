@@ -43,6 +43,7 @@ from biwak.activity.operations import (
 )
 from biwak.forms import Form, PeopleField, PersonChoiceField, next_url
 from biwak.items.models import Item, Kind
+from biwak.items.operations import Gone
 from biwak.items.views import item_for
 from biwak.modals import form_response
 from biwak.organizations.names import display_names
@@ -429,6 +430,10 @@ def item_subscribers(request, pk):
                 notify=data["notify"],
                 note=data["note"],
             )
+        except Gone as exc:
+            # Out of the actor's sight meanwhile: what a reload shows
+            # (verification round 8, 2026-11-29)
+            raise Http404 from exc
         except ValueError as exc:
             # Made internal meanwhile (verification round 7, 2026-11-29)
             form.add_error(None, str(exc))

@@ -109,7 +109,8 @@ ohne schon jemanden zu benachrichtigen. Klickst du zum ersten Mal auf
 hören will, wird so oder so benachrichtigt (die Pillen mit Schloss unter
 „Abonnent:innen“); füge dort weitere hinzu (und eine Notiz) und „Auch
 benachrichtigen“,
-oder „Sonst niemand“, um niemanden hinzuzufügen. Ein neues Dokument
+oder „Sonst niemand“, um niemanden hinzuzufügen. Wer das Dokument nicht
+mehr sieht, wird nicht benachrichtigt, und du erfährst, wer. Ein neues Dokument
 auf der obersten Ebene ist intern: Um Kund:innen zu benachrichtigen,
 zeige es ihnen danach („Kund:innen zeigen…“ unter „Mehr“ auf seiner
 Seite) und füge sie mit „Abonnent:innen…“ und „Jetzt benachrichtigen“

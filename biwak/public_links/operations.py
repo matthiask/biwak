@@ -49,7 +49,7 @@ def create_public_link(item, *, days, actor):
     first: archived (or the item trashed, its list archived) since the
     request read it, refused like before (found 2026-11-29, after
     verification round 6: the link outlived the archiving and came back
-    alive with the project), archived with the reason (``Archived``).
+    alive with the project), archived with the reason (``Archived``), trashed with ``Gone``.
 
     The one lock order (``lock_projects()``, decided 2026-11-29,
     verification round 8): the item's row first, and trashing waits for
@@ -58,7 +58,7 @@ def create_public_link(item, *, days, actor):
     its live link (``lock_links()``), then the project it's in now, without
     the key. Moved meanwhile to a project the person can't open, it's
     refused too."""
-    from biwak.items.operations import lock_projects
+    from biwak.items.operations import Gone, lock_projects
 
     if days not in DAYS:
         raise ValueError(f"A public link lives {', '.join(map(str, DAYS))} days.")
@@ -71,13 +71,16 @@ def create_public_link(item, *, days, actor):
     lock_links(items=[item.pk])
     lock_projects(project_id)
     item = Item.objects.select_related("project", "parent").get(pk=item.pk)
+    if actor.is_client:
+        raise PermissionDenied
     if (
         item.status == Status.TRASHED
-        or actor.is_client
         # Moved meanwhile to a project the person can't open
         or not Item.objects.visible_to(actor).filter(pk=item.pk).exists()
     ):
-        raise PermissionDenied
+        # Gone meanwhile: 410 in the API (decided 2026-11-29 by the user,
+        # verification round 8; a bare 403 before)
+        raise Gone
     if item.kind in SHAREABLE and is_archived(item):
         raise Archived
     if not can_share(actor, item):

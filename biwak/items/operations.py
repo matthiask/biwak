@@ -10,6 +10,8 @@ import copy
 import datetime as dt
 import uuid
 from collections import Counter
+from contextlib import contextmanager
+from contextvars import ContextVar
 
 from django.core.exceptions import PermissionDenied
 from django.core.files import File
@@ -123,7 +125,31 @@ def created(item, creator, **data):
     )
 
 
-class GroupGone(ValueError):
+def _group_gone(group):
+    """``GroupGone`` when the group was deleted after the request read it,
+    checked under its list's lock (``lock_lists()``, as deleting takes it;
+    found 2026-11-29, verification round 8: renaming saved a deleted row, a
+    500)"""
+    if not Group.objects.filter(pk=group.pk).exists():
+        raise GroupGone
+
+
+class Gone(ValueError):
+    """What a change goes into was trashed (or moved to another project)
+    after the request read it (found 2026-11-29, verification round 6);
+    410 Gone in the API with its message (decided 2026-11-29 by the user,
+    verification round 8)"""
+
+    def __init__(self, message=None):
+        super().__init__(
+            message
+            or gettext(
+                "This isn’t here anymore: it was trashed, or you can’t see it anymore."
+            )
+        )
+
+
+class GroupGone(Gone):
     """The group to create or move into was deleted after the request read
     it (found 2026-11-29, verification round 7: an ``IntegrityError``)"""
 
@@ -142,18 +168,6 @@ def _group_again(group, todolist_item):
     if found.todolist_id != todolist_item.pk:
         raise ValueError(gettext("The group belongs to another list."))
     return found
-
-
-class Gone(ValueError):
-    """What a change goes into was trashed (or moved to another project)
-    after the request read it (found 2026-11-29, verification round 6)"""
-
-    def __init__(self):
-        super().__init__(
-            gettext(
-                "This isn’t here anymore: it was trashed, or you can’t see it anymore."
-            )
-        )
 
 
 def locked_folder(folder, creator=None):
@@ -182,11 +196,23 @@ def refuse_moved_away(container, locked, creator):
     was moved to another project meanwhile and the creator can't see it
     there: a project staff can't open (limited, not a member), one a
     client isn't a member of (decided 2026-11-29 by the user,
-    verification round 7: refused like moves). Not while importing."""
+    verification round 7: refused like moves). For a client also when it
+    was hidden from them meanwhile: created internal, their to-do was
+    hidden from them, refused like their move into a list hidden
+    meanwhile (found 2026-11-29, verification round 8). Not while
+    importing."""
+    if locked.project_id != container.project_id or (
+        creator.is_client and locked.is_client_visible != container.is_client_visible
+    ):
+        refuse_unseen(locked, creator)
+
+
+def refuse_unseen(item, user):
+    """``Gone`` unless ``user`` sees the (locked) item; not while
+    importing"""
     if (
-        locked.project_id != container.project_id
-        and not is_importing()
-        and not Item.objects.visible_to(creator).filter(pk=locked.pk).exists()
+        not is_importing()
+        and not Item.objects.visible_to(user).filter(pk=item.pk).exists()
     ):
         raise Gone
 
@@ -915,6 +941,14 @@ def _assignable(item, by=None):
     return dict(assignable_people(item, by).values_list("pk", "is_member"))
 
 
+class AssignRefused(ValueError):
+    """Assigning changed nothing: somebody can't be assigned to the to-do
+    (or to some of several); the forms and the API answer it with its
+    message (found 2026-11-29, verification round 8: a plain
+    ``ValueError`` from ``assign()`` was a 500 on the to-do's form and in
+    "Assign…")"""
+
+
 @transaction.atomic
 def assign(item, users, *, actor, mentioned=None, assigned_by=None, batch=None):
     """Adds assignees (``assignable_people()``, ``ValueError`` for anybody
@@ -945,7 +979,7 @@ def assign(item, users, *, actor, mentioned=None, assigned_by=None, batch=None):
     allowed = _assignable(item, actor) if users else {}
     for user in users:
         if user.pk not in allowed:
-            raise ValueError(
+            raise AssignRefused(
                 gettext("%(person)s can't be assigned to this to-do.")
                 % {"person": user}
             )
@@ -1031,11 +1065,6 @@ def assignable_to_all_or_assigned(items, by=None):
     return people.order_by(Lower("full_name"), "email")
 
 
-class AssignRefused(ValueError):
-    """Assigning several to-dos at once changed nothing: somebody can't be
-    assigned to some of them"""
-
-
 @transaction.atomic
 def assign_todos(items, users, *, actor, replace=False):
     """ "Assign…" for several to-dos (specs/handover.md): adds ``users`` to
@@ -1053,7 +1082,9 @@ def assign_todos(items, users, *, actor, replace=False):
     allowed = {}
     refused = {}
     for item in items:
-        item.refresh_from_db(fields=["is_client_visible"])
+        # Its project too: its list moved to another one meanwhile, judged
+        # against the old one (found 2026-11-29, verification round 8)
+        item.refresh_from_db(fields=["is_client_visible", "project"])
         key = (item.project_id, item.is_client_visible)
         if key not in allowed:
             allowed[key] = set(
@@ -1670,15 +1701,35 @@ class ShownMeanwhile(MovedMeanwhile):
         )
 
 
+_shown_anyway = ContextVar("shown_anyway", default=False)
+
+
+@contextmanager
+def shown_anyway(*, confirmed=True):
+    """Inside it a move or a restore goes ahead when what it decided on
+    was shown to clients meanwhile: the request said to show it anyway
+    (the API's ``show_to_clients: true``), whatever it shows (decided
+    2026-11-29, verification round 8: the explicit confirmation was
+    refused with ``ShownMeanwhile``). A client's to-do hidden from them
+    meanwhile is still refused."""
+    token = _shown_anyway.set(bool(confirmed))
+    try:
+        yield
+    finally:
+        _shown_anyway.reset(token)
+
+
 def refuse_shown(was, now, *, actor=None, restoring=False):
     """``ShownMeanwhile`` when the stored visibility of what a move or a
     restore decided on (``was``: the request's instance, ``now``: the
-    locked row) turned visible, or turned internal for a client ``actor``
-    (a client's move never hides a to-do from them); not while
-    importing"""
+    locked row) turned visible (unless ``shown_anyway()``), or turned
+    internal for a client ``actor`` (a client's move never hides a to-do
+    from them); not while importing"""
     if is_importing() or was == now:
         return
-    if now or (actor is not None and actor.is_client):
+    if (now and not _shown_anyway.get()) or (
+        not now and actor is not None and actor.is_client
+    ):
         raise ShownMeanwhile(restoring=restoring)
 
 
@@ -1885,8 +1936,10 @@ def move_todos(
 
 @transaction.atomic
 def move_group(group, *, index):
-    """Moves a group with its to-dos as a block: only its position changes"""
+    """Moves a group with its to-dos as a block: only its position changes;
+    ``GroupGone`` when it was deleted meanwhile"""
     lock_lists(group.todolist_id)
+    _group_gone(group)
     todolist = TodoList.objects.get(pk=group.todolist_id)
     live.changed(todolist.item, action="grouped")
     groups = [g for g in group.todolist.groups.all() if g.pk != group.pk]
@@ -1950,6 +2003,7 @@ def move_item(item, *, parent, actor):
         # Trashed meanwhile, nothing goes in (verification round 6,
         # 2026-11-29: it was active inside the trashed folder)
         parent = locked_folder(parent)
+    project_was = item.project_id
     # Locked and read again, saving only what the move changes: an instance
     # read before somebody else's change doesn't take it back (found
     # 2026-11-28, verification: a trashing, a title); its status too
@@ -1966,6 +2020,11 @@ def move_item(item, *, parent, actor):
         from_queryset=Item.objects.select_for_update(),
     )
     _save_typing(item)
+    if item.project_id != project_was:
+        # Moved meanwhile (with what it's in) to a project the mover can't
+        # open: refused, into a folder or to the top (found 2026-11-29,
+        # verification round 8)
+        refuse_unseen(item, actor)
     if parent is not None and parent.project_id != item.project_id:
         # Moved to another project meanwhile
         raise Gone
@@ -1973,7 +2032,12 @@ def move_item(item, *, parent, actor):
         raise Gone
     # The folder shown or the item hidden meanwhile: the move would show
     # clients what the request didn't ask about (verification round 7)
-    if asks(parent, item) and not asked and not is_importing():
+    if (
+        asks(parent, item)
+        and not asked
+        and not is_importing()
+        and not _shown_anyway.get()
+    ):
         raise ShownMeanwhile
     # Under the locks: two folders moved into each other at once, the
     # second sees the first's move (found 2026-11-29, after verification
@@ -2037,11 +2101,16 @@ def set_visibility(item, *, visible, actor):
     # updates the project, last: ``lock_projects()``, verification round 8)
     _lock_docs(item)
     visibility.lock_roots(item)
+    project_was = item.project_id
     item.refresh_from_db(
         fields=["parent", "project", "visible_to_clients", "is_client_visible"],
         from_queryset=Item.objects.select_for_update(),
     )
     _save_typing(item)
+    if item.project_id != project_was:
+        # Taken over in a project the actor can't open: refused (found
+        # 2026-11-29, verification round 8)
+        refuse_unseen(item, actor)
     if item.kind in SWITCHABLE and not item.has_switch:
         raise SwitchMoved
     if item.kind == Kind.QUESTION:
@@ -2085,7 +2154,20 @@ def trash(item, *, actor):
     """Soft and recoverable; active descendants follow, and come back with
     it, those trashed earlier stay trashed. An archived item comes back
     archived, its public links don't. Its followers (``FOLLOWERS``) not in
-    the trash yet go with it, with its ``trashed_at``."""
+    the trash yet go with it, with its ``trashed_at``.
+
+    Decides on the row locked and read again, its parent's first, as
+    ``restore()`` does (verification round 8, 2026-11-29: two trashings
+    at once recorded two events): in the trash already, nothing
+    happens."""
+    if parent_id := Item.objects.filter(pk=item.pk).values_list("parent", flat=True)[0]:
+        list(Item.objects.select_for_update(no_key=True).filter(pk=parent_id))
+    item.refresh_from_db(
+        fields=["status", "trashed_at", "parent", "project", "is_client_visible"],
+        from_queryset=Item.objects.select_for_update(),
+    )
+    if item.status == Status.TRASHED:
+        return
     _trash(item, actor=actor, at=timezone.now())
     for follower in _followers(item):
         if follower.status != Status.TRASHED:
@@ -2122,12 +2204,16 @@ def restore(item, *, actor):
     if parent_id := Item.objects.filter(pk=item.pk).values_list("parent", flat=True)[0]:
         list(Item.objects.select_for_update(no_key=True).filter(pk=parent_id))
     seen = item.is_client_visible
+    # Whom the request's question was decided on: its project then
+    # (``visibility.shown_by_restoring()``)
+    asked = bool(visibility.shown_by_restoring(item))
     item.refresh_from_db(
         fields=[
             "status",
             "trashed_at",
             "archived_when_trashed",
             "parent",
+            "project",
             "is_client_visible",
         ],
         from_queryset=Item.objects.select_for_update(),
@@ -2137,6 +2223,16 @@ def restore(item, *, actor):
     # Shown meanwhile (what it's in switched): the request asked nothing
     # (verification round 7, 2026-11-29)
     refuse_shown(seen, item.is_client_visible, restoring=True)
+    # Its list or folder moved meanwhile to a project with other clients:
+    # it would show them what the request didn't ask about (found
+    # 2026-11-29, verification round 8)
+    if (
+        not asked
+        and not is_importing()
+        and not _shown_anyway.get()
+        and visibility.shown_by_restoring(item)
+    ):
+        raise ShownMeanwhile(restoring=True)
     if (
         item.parent_id
         and Item.objects.filter(pk=item.parent_id, status=Status.TRASHED).exists()
@@ -2309,7 +2405,10 @@ def unarchive(item, *, actor):
 def update_group(group, *, title=_UNCHANGED, color=_UNCHANGED, stale_after=_UNCHANGED):
     """Renames a group, sets its color or how long its untouched to-dos
     are kept (specs/stale-todos.md); none is an event (groups have none of
-    their own, specs/core.md)"""
+    their own, specs/core.md); ``GroupGone`` when it was deleted
+    meanwhile"""
+    lock_lists(group.todolist_id)
+    _group_gone(group)
     fields = []
     if stale_after is not _UNCHANGED and stale_after != group.stale_after:
         group.stale_after = _checked_stale_after(stale_after)
@@ -3029,6 +3128,13 @@ def add_from_text(todolist, text, *, actor):
     root = lock_lists(todolist.pk)[todolist.pk]
     if not takes_todos(root):
         raise FromTextRefused(gettext("No to-dos can be added to this list."))
+    # Moved to a project the adder can't open, or hidden from a client,
+    # meanwhile: refused like ``create_todo()`` (found 2026-11-29,
+    # verification round 8)
+    try:
+        refuse_moved_away(todolist, root, actor)
+    except Gone as exc:
+        raise FromTextRefused(str(exc)) from exc
     visible = root.visible_to_clients and root.has_switch
     # The locked list as it is now: moved to another project meanwhile, the
     # request's was in the old one (verification round 6, 2026-11-29)
