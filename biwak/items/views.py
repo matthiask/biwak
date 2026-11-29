@@ -6,7 +6,6 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_not_required
 from django.core.exceptions import BadRequest, PermissionDenied
 from django.core.validators import MinValueValidator
-from django.db import transaction
 from django.db.models import Q
 from django.http import (
     Http404,
@@ -970,18 +969,16 @@ def todo(request, pk, *, edit=False):
         if rule and form.completed_meanwhile(todo):
             carrier = ops.series_carrier(item, request.user)
         try:
-            with transaction.atomic():
-                ops.update_todo(
-                    item,
-                    actor=request.user,
-                    title=data["title"],
-                    notes=data["notes"],
-                    base=request.POST.get("base"),
-                    **form.changes(todo),
-                    **({} if carrier else rule),
-                )
-                if carrier:
-                    ops.update_todo(carrier, actor=request.user, **rule)
+            ops.update_todo_and_carrier(
+                item,
+                carrier=carrier,
+                rule=rule,
+                actor=request.user,
+                title=data["title"],
+                notes=data["notes"],
+                base=request.POST.get("base"),
+                **form.changes(todo),
+            )
         except editing.StaleEdit as exc:
             form.add_error(
                 None,

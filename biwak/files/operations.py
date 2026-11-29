@@ -40,7 +40,7 @@ from biwak.items.models import (
     Status,
     Upload,
 )
-from biwak.projects.models import FilesOrdering, MessagesOrder, Project
+from biwak.projects.models import FilesOrdering, Membership, MessagesOrder, Project
 from biwak.richtext import checklists
 
 
@@ -509,10 +509,12 @@ def save_live(pk):
         return _save(doc.item, doc, name_authors=True)
 
 
-def save_typing(*, item=None, project=None, user=None, people=None):
+def save_typing(*, item=None, project=None, user=None, people=None, assigned=None):
     """Saves what was typed and isn't saved yet in the doc ``item`` and the
     docs inside it, or in the docs of ``project`` (``user``, or ``people``,
-    users or IDs: those they typed in), before an operation that may take access
+    users or IDs: those they typed in; ``assigned``, users: who'll be taken
+    off their open to-dos there, their lists locked too), before an
+    operation that may take access
     away from who typed it: a move to another project or between folders,
     a visibility switch, removing members, a project made limited, moving
     people to another organization, merging organizations, marking
@@ -535,27 +537,59 @@ def save_typing(*, item=None, project=None, user=None, people=None):
     if people is not None:
         docs = docs.filter(live_updates__user__in=people)
     pks = list(docs.distinct().order_by("pk").values_list("pk", flat=True))
+    # People's access changing (``people`` without ``item``, or those
+    # ``assigned`` who lose it): what follows takes them out of the
+    # projects (``project``, or every one: ``organizations.operations
+    # .access_changed()``) and off their open to-dos there, recording in
+    # those projects, so the lists of those to-dos, their projects and
+    # those of their memberships are locked here too (verification round
+    # 9, 2026-11-29: an event after the project's row waited for a to-do a
+    # drag held, and the next project's row was locked after the docs'
+    # one, deadlocking with a list moving between the two)
+    if assigned is None and item is None:
+        assigned = people
+    across = assigned is not None
+    if not pks and not across:
+        return
     # In the one order before saving any (``ops.lock_projects()``): the
-    # docs' rows, their items, then their projects' rows, which each
+    # docs' rows, the lists, the items, then the projects' rows, which each
     # save's event updates (verification round 8, 2026-11-29: saved in
     # turn, a project's row was held before the next doc's rows, and a
     # doc moving between the two projects deadlocked with it)
-    if pks:
-        list(
-            Doc.objects
-            .select_for_update(of=("self",))
-            .filter(pk__in=pks)
-            .order_by("pk")
-            .values_list("pk", flat=True)
+    list(
+        Doc.objects
+        .select_for_update(of=("self",))
+        .filter(pk__in=pks)
+        .order_by("pk")
+        .values_list("pk", flat=True)
+    )
+    projects = []
+    if across:
+        todos = Item.objects.filter(
+            kind=Kind.TODO,
+            todo__assignees__in=assigned,
+            todo__completed_at__isnull=True,
         )
-        projects = list(
-            Item.objects
-            .select_for_update()
-            .filter(pk__in=pks)
-            .order_by("pk")
-            .values_list("project_id", flat=True)
-        )
-        ops.lock_projects(*projects)
+        memberships = Membership.objects.filter(user__in=assigned)
+        if project is not None:
+            todos = todos.filter(project=project)
+            memberships = memberships.filter(project=project)
+        todos = list(todos.distinct())
+        ops.lock_todo_lists(todos)
+        projects = [
+            *Item.objects.filter(pk__in=[todo.pk for todo in todos]).values_list(
+                "project_id", flat=True
+            ),
+            *memberships.values_list("project_id", flat=True),
+        ]
+    projects += (
+        Item.objects
+        .select_for_update()
+        .filter(pk__in=pks)
+        .order_by("pk")
+        .values_list("project_id", flat=True)
+    )
+    ops.lock_projects(*projects)
     with not_importing():
         for pk in pks:
             save_live(pk)
@@ -748,13 +782,63 @@ def _outermost(items):
     return [item for item in items if item.pk not in inside]
 
 
+def _lock_selection(items, *, parents=(), roots=(), no_key=False):
+    """Locks the rows of a selection (``items`` with what's in them) in
+    the one order before an operation per item changes any (decided
+    2026-11-29, verification round 9: the first one's event held the
+    project's row, the next one then locked its ``Doc`` and item rows,
+    and a doc's save holding them deadlocked with it;
+    ``ops.lock_projects()``): the docs' rows, the roots of ``roots``
+    (``visibility.lock_roots()``), the ``parents`` (``no_key`` as
+    ``trash()`` locks them), then the items"""
+    from biwak.items import visibility
+
+    pks = sorted({
+        pk
+        for item in items
+        for pk in Item.objects.descendants(item, include_self=True).values_list(
+            "pk", flat=True
+        )
+    })
+    list(
+        Doc.objects
+        .select_for_update(of=("self",))
+        .filter(pk__in=pks)
+        .order_by("pk")
+        .values_list("pk", flat=True)
+    )
+    visibility.lock_roots(*roots)
+    parents = sorted({pk for pk in parents if pk is not None})
+    list(
+        Item.objects
+        .select_for_update(no_key=no_key)
+        .filter(pk__in=parents)
+        .order_by("pk")
+        .values_list("pk", flat=True)
+    )
+    list(
+        Item.objects
+        .select_for_update()
+        .filter(pk__in=pks)
+        .order_by("pk")
+        .values_list("pk", flat=True)
+    )
+
+
 @transaction.atomic
 def move_items(items, *, parent, actor):
     """Moves several folders, docs and files (dragged, or the selection's
     "Move to…") with ``move_item()``; those already there stay, what's
     inside a folder among them goes with it. All or none: a folder into
-    itself raises ``ValueError``."""
-    for item in _outermost(items):
+    itself raises ``ValueError``. Their rows locked first
+    (``_lock_selection()``), as ``move_item()`` locks them."""
+    items = _outermost(items)
+    _lock_selection(
+        items,
+        parents=[parent.pk] if parent else [],
+        roots=[*items, parent],
+    )
+    for item in items:
         if item.parent_id != (parent.pk if parent else None):
             ops.move_item(item, parent=parent, actor=actor)
 
@@ -762,8 +846,18 @@ def move_items(items, *, parent, actor):
 @transaction.atomic
 def trash_items(items, *, actor):
     """The selection's "Move to trash" (``trash()`` each; what's inside a
-    trashed folder follows it, also when it's selected too)"""
-    for item in _outermost(items):
+    trashed folder follows it, also when it's selected too). Their rows
+    locked first (``_lock_selection()``), their parents before them, as
+    ``trash()`` locks them."""
+    items = _outermost(items)
+    _lock_selection(
+        items,
+        parents=Item.objects.filter(pk__in=[item.pk for item in items]).values_list(
+            "parent", flat=True
+        ),
+        no_key=True,
+    )
+    for item in items:
         item.refresh_from_db(fields=["status"])
         if item.status != Status.TRASHED:
             ops.trash(item, actor=actor)

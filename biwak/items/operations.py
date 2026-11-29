@@ -1374,6 +1374,22 @@ def update_todo(
 
 
 @transaction.atomic
+def update_todo_and_carrier(item, *, carrier, rule, actor, **changes):
+    """The to-do's form: ``update_todo()`` with ``changes``, and the
+    repeat ``rule`` on the to-do now carrying the series when the form's
+    was completed meanwhile (``carrier``, ``series_carrier()``; decided
+    2026-11-29 by the user, verification round 5), or on it. Both lists
+    first, in one order: the first save's event holds the project's row
+    (verification round 9, 2026-11-29: the carrier in another list was
+    locked after it, and deadlocked)."""
+    if carrier is None:
+        return update_todo(item, actor=actor, **changes, **rule)
+    lock_todo_lists([item, carrier])
+    update_todo(item, actor=actor, **changes)
+    return update_todo(carrier, actor=actor, **rule)
+
+
+@transaction.atomic
 def date_todos(items, *, actor, dates, due_on=None, days=0):
     """ "Due date…" for several to-dos (specs/handover.md), the choices of
     copying a list (``Dates``): ``KEEP`` sets ``due_on`` on all of them
@@ -1441,8 +1457,11 @@ def mark_obsolete(item, *, actor):
     """Completes the to-do as obsolete, not done (specs/stale-todos.md):
     whoever may complete it; ``actor`` None is Biwak marking a stale one,
     an internal event clients aren't told about. A recurring one's series
-    ends: no next one. Already completed, nothing happens."""
-    todo = Todo.objects.select_for_update().get(item=item)
+    ends: no next one. Already completed, nothing happens. Its list's lock
+    first (``_locked_todo()``, verification round 9, 2026-11-29: with the
+    ``Todo`` row alone, its event's key share waited for the to-do's item,
+    which a move or a merge held waiting for the ``Todo`` row)."""
+    todo = _locked_todo(item)
     if todo.is_completed:
         return
     todo.completed_at = timezone.now()
@@ -1458,6 +1477,19 @@ def mark_obsolete(item, *, actor):
     )
     if actor is not None:
         read_by_acting(actor, item)
+
+
+@transaction.atomic
+def mark_obsolete_todos(items, *, actor):
+    """``mark_obsolete()`` for several to-dos (the API's
+    ``todos/obsolete/``): all their lists locked first, in one order
+    (``lock_todo_lists()``, as "Due date…" does; verification round 9,
+    2026-11-29: the first one's event held the project's row while the
+    next one waited for a dragged to-do's rows)"""
+    items = list(items)
+    lock_todo_lists(items)
+    for item in items:
+        mark_obsolete(item, actor=actor)
 
 
 def _locked_todo(item):
@@ -2676,7 +2708,13 @@ def copy_list(
     # Locked and read again, as archiving locks it (verification round 7,
     # 2026-11-29: copied into a project archived meanwhile); the list
     # copied first, the project last (``lock_projects()``, round 8)
-    lock_lists(item.pk)
+    locked = lock_lists(item.pk)[item.pk]
+    # Trashed meanwhile, or moved to a project the copier can't open:
+    # refused like creating in it (verification round 9, 2026-11-29: it
+    # was copied all the same)
+    if locked.status == Status.TRASHED and not is_importing():
+        raise Gone
+    refuse_moved_away(item, locked, actor)
     project = lock_projects(project.pk)[project.pk]
     if project.archived_at is not None:
         raise ValueError(gettext("Nothing can be added to an archived project."))
@@ -3327,6 +3365,11 @@ def copy_template(template, project, *, actor):
     # The docs as their editors show them (found 2026-11-29, verification)
     from biwak.files.operations import save_typing
 
+    # Everything of the template locked in the one order first: saving
+    # the typing holds its project's row, and its lists were locked after
+    # it (verification round 9, 2026-11-29: deadlocked with completing a
+    # to-do of it)
+    lock_project_items(template)
     save_typing(project=template)
     project.files_ordering = template.files_ordering
     project.messages_order = template.messages_order

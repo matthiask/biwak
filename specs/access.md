@@ -362,17 +362,57 @@ on the hot path.
   in it and its links, then both projects, and read `archived_at` under
   that lock (a project archived meanwhile still refuses them);
   archiving locks the project's links, then the project; posting a
-  message locks only the project; a share locks the item, its link,
-  then the project (archived meanwhile, still refused). Once an
+  message locks only the project; a share locks the item's parent (its
+  list or folder, as archiving and trashing lock it; verification round
+  9: a to-do shared while its list was archived kept its link), the
+  item, its link, then the project (archived meanwhile, still refused). Once an
   operation holds a project's row it locks no more items: it records
   its events after it holds what it changes. Saving the typing before
   taking access away (`files.operations.save_typing()`) locks all the
   docs' rows, their items, then their projects before saving any
   (verification round 8, 2026-11-29: saved in turn, it deadlocked with
-  a doc moving between two of the projects). Trashing locks the
+  a doc moving between two of the projects). Before people's access
+  changes in every project (another organization, merging
+  organizations, marking the own one, deactivating, made a client), it
+  also locks the lists of their open to-dos, then the projects of
+  those and of their memberships with the docs' ones, in pk order:
+  what follows unassigns them there (verification round 9, 2026-11-29:
+  the next project's row was locked after the doc's, and a list moving
+  between the two deadlocked with it). Removing a member and making a
+  project limited do the same for the project: the lists of the open
+  to-dos they take people off, before the project's row (an event after
+  it waited for a to-do a drag held). Trashing locks the
   parent's row, then the item, and reads it again: in the trash
   already, nothing happens (two trashings at once recorded two
-  events).
+  events). Marking a to-do obsolete and "Keep open" lock its list,
+  then its `Todo` row (`_locked_todo()`), as completing does
+  (verification round 9: with the `Todo` row alone, the event's key
+  share on the to-do's item waited for a move holding it).
+  **Bulk actions lock everything first** (decided 2026-11-29,
+  verification round 9): an action on several things in one
+  transaction runs its operation per thing, and the first one's event
+  holds the project's row, so the next one's rows are locked after it.
+  It locks the rows of all of them in the one order before changing
+  any: the to-dos' lists (`lock_todo_lists()`: "Assign…", "Due date…",
+  the API's `todos/keep/` and `todos/obsolete/`,
+  `ops.mark_obsolete_todos()`, `stale.keep_todos()`); the selection's
+  "Move to…" and "Move to trash" of folders, docs and files
+  (`files.operations.move_items()`, `trash_items()`) lock the docs'
+  rows of all of them and what's in them, the roots they leave and go
+  into, the folder they go into (or their parents, trashing), then
+  their items, before the first move or trashing. The to-do's form
+  saving a changed repeat on the to-do carrying the series
+  (`todos.md`, `ops.update_todo_and_carrier()`) locks both lists first.
+  A new project from a template locks everything of the template
+  (`lock_project_items()`) before saving its typing and copying its
+  lists. Copying a list reads it again under its lock: trashed
+  meanwhile or moved to a project the copier can't open, it's refused
+  (`ops.Gone`, `refuse_moved_away()`).
+  Moves lock the roots the items have once their roots are locked
+  (`visibility.lock_roots()` reads them again and locks the new ones,
+  verification round 9, 2026-11-29: a file moved out of a folder which
+  moved under another root meanwhile, switched at the same moment, was
+  stored visible inside an internal folder).
 - Comments, files attached to texts and events follow their item.
 - **Events store whether their item was visible when they happened**
   (`Event.is_client_visible`, after the visibility review): events keep

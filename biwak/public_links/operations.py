@@ -52,7 +52,7 @@ def create_public_link(item, *, days, actor):
     alive with the project), archived with the reason (``Archived``), trashed with ``Gone``.
 
     The one lock order (``lock_projects()``, decided 2026-11-29,
-    verification round 8): the item's row first, and trashing waits for
+    verification round 8): its parent's row (round 9), the item's row, and trashing waits for
     it before ending the links (found 2026-11-29, verification round 7: a
     link made while its item was trashed came back with the restore); then
     its live link (``lock_links()``), then the project it's in now, without
@@ -62,12 +62,28 @@ def create_public_link(item, *, days, actor):
 
     if days not in DAYS:
         raise ValueError(f"A public link lives {', '.join(map(str, DAYS))} days.")
-    project_id = (
-        Item.objects
-        .select_for_update(no_key=True)
-        .values_list("project_id", flat=True)
-        .get(pk=item.pk)
-    )
+    # Its parent's row first, as trashing and archiving lock it, read again
+    # once the item is locked (verification round 9, 2026-11-29: a to-do
+    # shared while its list was archived kept its link in the archived
+    # list)
+    parent_id = Item.objects.values_list("parent_id", flat=True).get(pk=item.pk)
+    while True:
+        if parent_id is not None:
+            list(
+                Item.objects
+                .select_for_update(no_key=True)
+                .filter(pk=parent_id)
+                .values_list("pk", flat=True)
+            )
+        project_id, now_in = (
+            Item.objects
+            .select_for_update(no_key=True)
+            .values_list("project_id", "parent_id")
+            .get(pk=item.pk)
+        )
+        if now_in == parent_id:
+            break
+        parent_id = now_in
     lock_links(items=[item.pk])
     lock_projects(project_id)
     item = Item.objects.select_related("project", "parent").get(pk=item.pk)

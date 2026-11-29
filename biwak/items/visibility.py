@@ -45,9 +45,18 @@ def lock_roots(*items):
     order, for a move: the root it leaves and the one it goes into, so a
     switch of either waits for it or is seen (found 2026-11-29,
     verification: a switch of the folder a doc just left stored it
-    visible)"""
-    pks = sorted({root_pk(item) for item in items if item is not None})
-    list(Item.objects.select_for_update().filter(pk__in=pks).order_by("pk"))
+    visible). Their roots read again once locked, and those they have now
+    locked too, as ``_locked_todo()`` does: an item moved under another
+    root meanwhile is in that one's tree (verification round 9,
+    2026-11-29: a folder moved into another one while a file moved out of
+    it, that one switched at the same moment stored the file visible
+    inside an internal folder)."""
+    items = [item for item in items if item is not None]
+    locked = set()
+    while missing := {root_pk(item) for item in items} - locked:
+        pks = sorted(missing)
+        list(Item.objects.select_for_update().filter(pk__in=pks).order_by("pk"))
+        locked.update(pks)
 
 
 def recompute(item):
