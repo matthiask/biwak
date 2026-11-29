@@ -922,3 +922,53 @@ API's list copy adds members without asking; clients' addresses differ
 between the People page and the API; the public link's refusal message
 in archived places; an image dropped and brought back by somebody else
 isn't linked; ticks re-serialize whole blocks.
+
+**Decided** (the user, 2026-11-29; to build, each into its part's
+spec):
+
+- **Import:** Basecamp's visibility of a container is followed only when
+  it changed in Basecamp since the last run (staff's switch stays
+  otherwise). A to-do whose "repeats until" is before its due date is
+  imported with both dates (the series ends). Pending typing is saved as
+  its typist's before the import's doc update (like "save first" below).
+  Interrupted runs remember a container made visible until its children
+  are done; only what's still inside it goes into the twin.
+- **To-dos:** a form opened before completing, saved with a changed
+  rule, saves its other edits on the completed to-do and gives the rule
+  to the next one, which carries the series (the page says so); the
+  form sends only what changed from what it showed. "Move by" doesn't
+  check "repeats until" when both shift. A group kept for a year
+  deleted, or a list moved to another project, isn't activity for its
+  to-dos (written down). Completing an obsolete to-do makes it done,
+  everywhere.
+- **Notifications:** what waited for a digest person with quiet hours
+  goes at the next start of the working time after "I'm back".
+  Unsubscribing from a question or list also stops waiting mails they'd
+  get only through it. Notifications marked sent without a mail don't
+  stop edits from merging.
+- **Visibility and people:** the next repeating to-do subscribes only
+  people who see it. Reactions made while internal aren't counted when
+  showing (they follow the item like comments). Nobody but its creator
+  is notified about a draft until "Done". Staff assignees of to-dos
+  moved or copied become members of the target project ("automatic
+  membership only for staff": clients are never added to another
+  client's project); people losing sight are unassigned from open to-dos
+  they can't open any more. Invitation rows giving one new organization
+  both kinds say the rows disagree. "Activate…" says it subscribes to
+  the open to-dos assigned to them.
+- **Check-ins:** deactivated people asked on a template are subscribed
+  when it's copied. Staff answering again (restore and edit) isn't
+  mailed as an answer (written down). Each of a person's active answers
+  has its own "Edit" (page, API, CLI); their answers page pages by date.
+- **History:** a project's "added"/"removed" events show the current
+  name, "Someone" to readers who may not know them. A doc's history
+  starts at its first save with text.
+- **API and CLI:** the triage skill says marking read needs a write
+  token. The API's list copy asks (`confirm`) before adding members or
+  unassigning, like the moves. `biwak items trash|restore`. Revoking the
+  current token is exempt from `MINIMUM`. `docs update --new-version`
+  without edits keeps the newest version. `"content": null` is a 400.
+- **Docs:** pending typing is saved before an operation takes access
+  away (moves, switches, removing members). Images pasted from another
+  item get their own attachment row on save. An image attached live is
+  linked at once, so the other editors load it.
