@@ -1149,5 +1149,6 @@ importer's images decode without that check; a moved group's unchanged
 internal to-dos in twins in other projects don't follow it; a to-do
 whose list wasn't imported, made internal in Basecamp after a move, stays
 visible (reported); a three-way race while completing a to-do moved
-meanwhile could still deadlock; `TilesTest.test_the_trash_for_the_selection`
-failed once and didn't again.
+meanwhile could still deadlock. `TilesTest.test_the_trash_for_the_selection`
+failed once under heavy load and didn't again: ignored unless it does
+(the user, 2026-11-29).
