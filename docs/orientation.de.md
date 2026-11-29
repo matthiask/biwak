@@ -282,7 +282,9 @@ sonst Kund:in, ausser du hast diese Felder in der Zeile geändert. Eine
 neue Organisation, die du in einer Zeile eingibst, ist für Kund:innen
 eine Organisation von Kund:innen, für Mitarbeitende eine externe. „Weitere hinzufügen“ fügt eine
 Zeile hinzu. Neue Personen bekommen eine Mail, die die Projekte nennt;
-Personen mit einem Konto werden ihnen hinzugefügt. Vom Import angelegte
+Personen mit einem Konto werden ihnen hinzugefügt und behalten ihre
+Organisation (eine neue, in ihrer Zeile eingegebene wird nicht angelegt;
+die Seite sagt es). Vom Import angelegte
 Personen, die auf die Aktivierung warten, werden aktiviert und bekommen
 die Einladung, die alle ihre Projekte nennt. Lässt sich eine Zeile nicht
 einladen (jemand, der nicht mehr dabei ist und zuerst aktiviert werden

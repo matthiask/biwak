@@ -137,6 +137,15 @@ def invite_people(request, project=None):
     if form.is_valid():
         rows = form.rows.person_rows()
         created = {}
+        # People with an account keep their organization: their rows create
+        # none (decided 2026-11-29 by the user, verification)
+        existing = {
+            user.email.lower(): user
+            for user in User.objects
+            .annotate(lower=Lower("email"))
+            .filter(lower__in=[row.cleaned_data["email"].lower() for row in rows])
+            .select_related("organization")
+        }
         try:
             # New organizations only with the invitations, of the kind
             # the person fits into
@@ -148,7 +157,9 @@ def invite_people(request, project=None):
                             "email": row.cleaned_data["email"],
                             "full_name": row.cleaned_data["full_name"],
                             "is_client": row.cleaned_data.get("is_client", True),
-                            "organization": row.organization(
+                            "organization": None
+                            if row.cleaned_data["email"].lower() in existing
+                            else row.organization(
                                 request.user,
                                 kind=org_ops.kind_for(
                                     row.cleaned_data.get("is_client", True)
@@ -177,6 +188,25 @@ def invite_people(request, project=None):
                 )
                 % {"count": len(invited)},
             )
+            for row in rows:
+                user = existing.get(row.cleaned_data["email"].lower())
+                named = row.cleaned_data.get("organization")
+                if user is None or named is None or named == user.organization:
+                    continue
+                messages.info(
+                    request,
+                    _(
+                        "%(name)s has an account already and stays with"
+                        " %(organization)s."
+                    )
+                    % {"name": user, "organization": user.organization}
+                    if user.organization
+                    else _(
+                        "%(name)s has an account already and stays without"
+                        " an organization."
+                    )
+                    % {"name": user},
+                )
             if project is not None:
                 return redirect("project_people", pk=project.pk)
             return redirect(reverse("people") + "?invited=1")

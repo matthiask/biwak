@@ -245,7 +245,8 @@ staff for your own and external organizations, client otherwise, unless
 you changed those fields in that row. A new organization typed in a row
 is a client organization for a client, an external one for staff. "Add another" adds a row. New
 people get one mail naming the projects; people who have an account are
-added to them. People the import created who are waiting to be
+added to them and keep their organization (a new one typed in their row
+isn't created; the page says so). People the import created who are waiting to be
 activated are activated and get the invitation, naming all their
 projects. If a row can't be invited (somebody who left, who needs
 activating first, staff invited by somebody who isn't an admin), nobody
