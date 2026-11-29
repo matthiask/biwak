@@ -11,6 +11,7 @@ from biwak.activity import feed, notify
 from biwak.activity.models import Action, Event, Mention, Notification, Subscription
 from biwak.checkins import operations as checkin_ops
 from biwak.checkins.support import MONDAY_9, on_the_checkins_day
+from biwak.collab import live, ytext
 from biwak.files import attachments, operations as file_ops
 from biwak.files.models import Attachment
 from biwak.items import due, operations as ops
@@ -332,6 +333,17 @@ class FromTemplateTest(Fixture, TestCase):
             project_ops.create_from_template(
                 self.template, actor=self.pia, name="Theirs"
             )
+
+    def test_unsaved_typing_copied(self):
+        """The template's docs as their editors show them: typing not saved
+        yet is saved first (found 2026-11-29, verification round 6)"""
+        brief = Item.objects.get(project=self.template, title="Project brief")
+        live.prepare(brief.pk)
+        typed = brief.doc.content + "\n\nBudget"
+        live.append(brief.pk, ytext.edit(live.load(brief.pk), typed), self.ada)
+        website = self.create()
+        copy = Item.objects.get(project=website, kind=Kind.DOC)
+        self.assertEqual(copy.doc.content, typed)
 
     def test_feed_names_the_template(self):
         website = self.create(members=[self.pia])

@@ -2597,6 +2597,10 @@ def copy_template(template, project, *, actor):
     creator is. Archived lists, trashed items and drafts are left out."""
     if not template.is_template:
         raise ValueError("Only templates are copied into new projects.")
+    # The docs as their editors show them (found 2026-11-29, verification)
+    from biwak.files.operations import save_typing
+
+    save_typing(project=template)
     project.files_ordering = template.files_ordering
     project.messages_order = template.messages_order
     project.save(update_fields=["files_ordering", "messages_order"])
