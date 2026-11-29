@@ -113,7 +113,9 @@ people with "Manage…" next to the subscribers.
   typed in it. "Save as a version" makes one on request (with nothing
   typed since the last one, it keeps that one; in a new doc with nothing
   typed yet, it says "Nothing to save yet."). Open an older version and "Restore this
-  version" saves its text as a new version.
+  version" saves its text as a new version, exactly as it was. What
+  somebody is typing right then is saved first, in the version before
+  it; the version's page says when somebody is typing.
 - Staff can make a doc read-only ("Make read-only"); nobody can edit
   it until it's made editable again.
 

@@ -8,6 +8,7 @@ from django.utils.translation import gettext_lazy as _
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST
 
+from biwak.accounts.models import User
 from biwak.activity import timeline as timelines
 from biwak.activity.history import diff_lines
 from biwak.activity.notify import told_line
@@ -274,9 +275,33 @@ def doc_version(request, pk, version_pk):
             "version": version,
             "before": before,
             "is_latest": is_latest,
+            "typing": None if is_latest else _typing(request.user, item),
             "diff": diff_lines(before.content if before else "", version.content),
         },
     )
+
+
+def _typing(viewer, item):
+    """Who else typed in the doc what isn't saved yet: restoring saves it
+    first, as a version of its own (decided 2026-11-29 by the user,
+    verification round 6)"""
+    typists = list(
+        User.objects.filter(
+            pk__in=LiveUpdate.objects.filter(doc_id=item.pk).values("user")
+        ).exclude(pk=viewer.pk)
+    )
+    if not typists:
+        return None
+    if len(typists) > 1:
+        return _(
+            "Several people are typing: what isn't saved yet is kept in the"
+            " version before the restored one."
+        )
+    name = editing.name_for(viewer, item.project, typists[0]) or _("Someone")
+    return _(
+        "%(name)s is typing: what isn't saved yet is kept in the version"
+        " before the restored one."
+    ) % {"name": name}
 
 
 @require_POST

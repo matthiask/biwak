@@ -406,16 +406,26 @@ class LiveTest(TestCase):
             Event.objects.filter(item=self.item, action="edited").count(), 1
         )
 
-    def test_restoring_is_an_edit_too(self):
+    def test_restoring_restores_exactly(self):
+        """Typing not saved yet is saved first, kept in the version before,
+        and the restored version is the chosen one (decided 2026-11-29 by
+        the user, verification round 6: the old text was applied as a diff,
+        keeping others' typing in it and losing typing in a block it
+        removed)"""
         operations.update_doc(
-            self.item, actor=self.bob, content="Two", new_version=True
+            self.item, actor=self.bob, content="Two\n\nBudget", new_version=True
         )
         first = self.doc.versions.last()
-        self.type(self.ada, "Two, typed")
+        self.type(self.ada, "Two, typed\n\nBudget of 5000")
         operations.restore_doc_version(self.item, first, actor=self.ada)
         self.refresh()
-        self.assertEqual(self.doc.content, "Agenda, typed")
-        self.assertEqual(ytext.text(live.load(self.doc.pk)), "Agenda, typed")
+        self.assertEqual(self.doc.content, "Agenda")
+        self.assertEqual(ytext.text(live.load(self.doc.pk)), "Agenda")
+        self.assertEqual(
+            [v.content for v in self.doc.versions.all()],
+            ["Agenda", "Two, typed\n\nBudget of 5000", "Two\n\nBudget", "Agenda"],
+        )
+        self.assertEqual(self.doc.versions.all()[1].created_by, self.ada)
 
     def test_fairy_tasks_save_what_was_left(self):
         self.type(self.bob, "Agenda, left over")

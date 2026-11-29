@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Biwak\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-29 05:00+0100\n"
+"POT-Creation-Date: 2026-11-29 08:06+0100\n"
 "PO-Revision-Date: 2026-11-22 14:00+0100\n"
 "Last-Translator: Biwak\n"
 "Language-Team: German\n"
@@ -1079,7 +1079,8 @@ msgstr[1] "%(count)d Reaktionen von %(people)s."
 msgid "%(name)s (inactive)"
 msgstr "%(name)s (inaktiv)"
 
-#: biwak/activity/feed.py biwak/api_conventions.py biwak/items/editing.py
+#: biwak/activity/feed.py biwak/api_conventions.py biwak/files/docs.py
+#: biwak/items/editing.py
 msgid "Someone"
 msgstr "Jemand"
 
@@ -2658,6 +2659,15 @@ msgstr "Personen benachrichtigen?"
 #: biwak/files/docs.py
 msgid "Tell them too"
 msgstr "Auch benachrichtigen"
+
+#: biwak/files/docs.py
+msgid "Several people are typing: what isn't saved yet is kept in the version before the restored one."
+msgstr "Mehrere Personen tippen gerade: Was noch nicht gespeichert ist, bleibt in der Version vor der wiederhergestellten."
+
+#: biwak/files/docs.py
+#, python-format
+msgid "%(name)s is typing: what isn't saved yet is kept in the version before the restored one."
+msgstr "%(name)s tippt gerade: Was noch nicht gespeichert ist, bleibt in der Version vor der wiederhergestellten."
 
 #: biwak/files/library.py biwak/items/models.py biwak/items/views.py
 #: biwak/projects/models.py

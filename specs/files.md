@@ -371,7 +371,9 @@ the content in a card (`card`, `card-body`, like the to-do's page, its
   was a co-author, for others' typing merged): with others' typing
   pending they're its authors and get the events, with nothing pending
   the version is the saver's and records no event. Unchanged saves do
-  nothing. Restoring saves the old title and content as a new version.
+  nothing. Restoring saves the old title and content as a new version,
+  exactly; typing not saved yet is saved first, into the version before
+  (decided 2026-11-29 by the user, `collaboration.md`).
   A version that doesn't exist (anymore: the newest is made again with
   a new ID within its window) leads to the doc's versions, its page and
   its restore button alike; the API answers 404 (decided 2026-11-28).

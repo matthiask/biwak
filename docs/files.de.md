@@ -135,7 +135,9 @@ hinzu.
   behält es diese; in einem neuen Dokument, in dem noch nichts steht,
   heisst es „Noch nichts zu speichern.“). Öffne eine
   ältere Version, und „Diese Version wiederherstellen“ speichert ihren
-  Text als neue Version.
+  Text als neue Version, genau so, wie er war. Was jemand gerade tippt,
+  wird vorher gespeichert, in der Version davor; die Seite der Version
+  sagt, wenn jemand tippt.
 - Mitarbeitende können ein Dokument schreibgeschützt machen
   („Schreibgeschützt machen“); niemand kann es bearbeiten, bis es wieder
   bearbeitbar ist.

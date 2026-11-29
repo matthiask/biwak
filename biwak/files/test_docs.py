@@ -11,7 +11,7 @@ from django.utils import timezone
 from biwak.accounts.models import APIToken, NotificationLevel
 from biwak.activity.models import Action, Event, Notification
 from biwak.activity.operations import subscribe
-from biwak.collab import live
+from biwak.collab import live, ytext
 from biwak.files import operations
 from biwak.items import operations as ops
 from biwak.items.models import DocVersion, Item
@@ -971,6 +971,32 @@ class VersionsTest(Fixture, TestCase):
             [v.content for v in self.shared.doc.versions.all()],
             ["Shared **text**", "Three", "Two", "Shared **text**"],
         )
+
+    def test_restoring_warns_of_unsaved_typing(self):
+        """Typing not saved yet is saved as a version before the restored
+        one; the page says so (decided 2026-11-29 by the user, verification
+        round 6)"""
+        self.client.force_login(self.ada)
+        url = self.url("doc_version", self.shared, self.versions[-1].pk)
+        self.assertNotContains(self.client.get(url), "isn't saved yet")
+        live.prepare(self.shared.pk)
+        typed = ytext.edit(live.load(self.shared.pk), "Three, typed")
+        live.append(self.shared.pk, typed, self.ada)
+        # Her own typing she knows about
+        self.assertNotContains(self.client.get(url), "isn't saved yet")
+        live.append(self.shared.pk, typed, self.bob)
+        response = self.client.get(url)
+        self.assertEqual(
+            response.context["typing"],
+            "Bob is typing: what isn't saved yet is kept in the version before"
+            " the restored one.",
+        )
+        self.assertContains(response, "Bob is typing")
+        live.append(self.shared.pk, typed, self.cleo)
+        self.assertContains(self.client.get(url), "Several people are typing")
+        # Not where nothing can be restored
+        latest = self.url("doc_version", self.shared, self.versions[0].pk)
+        self.assertNotContains(self.client.get(latest), "saved yet")
 
     def test_restoring_a_read_only_doc_is_refused(self):
         operations.set_read_only(self.shared, read_only=True, actor=self.ada)

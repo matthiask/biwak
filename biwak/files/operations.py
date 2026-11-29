@@ -516,13 +516,19 @@ def save_version(item, *, actor):
 
 @transaction.atomic
 def restore_doc_version(item, version, *, actor):
-    """Makes an older version the doc's content again, saved as a new
-    version, so nothing is lost; in the open editors too"""
+    """Makes an older version the doc's content again, exactly, saved as a
+    new version; in the open editors too. What was typed and isn't saved
+    yet is saved first, as its typists' (``save_live()``), so it's kept in
+    the version before (decided 2026-11-29 by the user, verification round
+    6: applied to the typing as a diff, the restore kept others' typing in
+    it and lost typing in a block it removed)."""
     doc = _locked(item)
     if version.doc_id != doc.pk:
         raise ValueError("The version belongs to another doc")
     if doc.read_only:
         raise DocReadOnly
+    with user_name_kept():
+        _save(item, doc, name_authors=True)
     live.apply_text(doc, version.content, user=actor)
     _save(item, doc, actor=actor, new_version=True)
     return doc.versions.first()
