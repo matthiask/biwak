@@ -63,6 +63,32 @@ def nav(keys):
     return MAC_KEYS.get(keys, keys) if sys.platform == "darwin" else keys
 
 
+def paste_keys(page, *, plain=False):
+    """Pastes as the keys do: ControlOrMeta+v, with Shift for plain text
+    (ProseMirror goes by Shift being down at the keydown,
+    ``view.input.shiftKey``). On a Mac, Playwright turns Meta+v into the
+    browser's paste, but Ctrl+v is "pageDown:" and nothing pastes with
+    Shift (Chrome's key there is Cmd+Option+Shift+V): the keydown goes
+    through CDP with the paste command, as a Mac's Chrome sends it."""
+    if not plain:
+        page.keyboard.press("ControlOrMeta+v")
+    elif sys.platform != "darwin":
+        page.keyboard.press("Control+Shift+v")
+    else:
+        cdp = page.context.new_cdp_session(page)
+        page.keyboard.down("Shift")
+        key = {"key": "v", "code": "KeyV", "windowsVirtualKeyCode": 86}
+        meta_shift = 4 | 8
+        cdp.send(
+            "Input.dispatchKeyEvent",
+            {"type": "keyDown", "modifiers": meta_shift, "commands": ["paste"]} | key,
+        )
+        cdp.send(
+            "Input.dispatchKeyEvent", {"type": "keyUp", "modifiers": meta_shift} | key
+        )
+        page.keyboard.up("Shift")
+
+
 @tag("e2e")
 class E2ETestCase(LiveServerTestCase):
     def _callTestMethod(self, method):

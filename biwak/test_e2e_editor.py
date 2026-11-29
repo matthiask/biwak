@@ -7,7 +7,7 @@ from django.urls import reverse
 from biwak.items import operations as ops
 from biwak.items.models import Editing, Message, Todo
 from biwak.richtext.test_paste import FIXTURES, GOOGLE_DOCS, MAIL
-from biwak.test_e2e import E2ETestCase, expect, nav
+from biwak.test_e2e import E2ETestCase, expect, nav, paste_keys
 
 
 NOTES = "Packing\n\n- [ ] tent\n- [x] stove\n- [ ] rope"
@@ -523,9 +523,9 @@ class PasteTest(E2ETestCase):
             [html, text],
         )
 
-    def paste(self, key="Control+v"):
+    def paste(self, *, plain=False):
         self.box.focus()
-        self.box.press(key)
+        paste_keys(self.page, plain=plain)
 
     def put(self, text, selected=None):
         self.set_markdown(self.field, text)
@@ -587,7 +587,7 @@ class PasteTest(E2ETestCase):
 
     def test_ctrl_shift_v_pastes_plain_text(self):
         self.copy("<p>some <b>bold</b></p>", "some bold")
-        self.paste("Control+Shift+v")
+        self.paste(plain=True)
         expect(self.field).to_have_value("some bold")
 
     def test_a_url_over_selected_text_makes_a_link(self):
@@ -758,10 +758,10 @@ class PasteMarkdownTest(E2ETestCase):
         self.field = self.page.locator("textarea[name=content]")
         self.box = self.editor(self.field)
 
-    def paste(self, text, key="Control+v"):
+    def paste(self, text, *, plain=False):
         self.page.evaluate("text => navigator.clipboard.writeText(text)", text)
         self.box.focus()
-        self.box.press(key)
+        paste_keys(self.page, plain=plain)
 
     def test_markdown_is_parsed_and_undo_makes_it_text(self):
         self.paste("## Packing\n\n- tent\n- stove")
@@ -789,5 +789,5 @@ class PasteMarkdownTest(E2ETestCase):
         expect(self.box.locator("ul")).to_have_count(0)
 
     def test_ctrl_shift_v_is_always_text(self):
-        self.paste("- tent\n- stove", key="Control+Shift+v")
+        self.paste("- tent\n- stove", plain=True)
         expect(self.box.locator("ul")).to_have_count(0)
