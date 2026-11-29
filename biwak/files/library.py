@@ -199,15 +199,20 @@ def folder_new(request, pk):
     switch = parent is None and project.offers_client_switch()
     form = (NewFolderForm if switch else FolderForm)(request.POST or None)
     if form.is_valid():
-        item = ops.create_folder(
-            project=project,
-            title=form.cleaned_data["title"],
-            creator=request.user,
-            parent=parent,
-            visible=form.cleaned_data.get("visible", False),
-            color=form.cleaned_data["color"],
-        )
-        return redirect(item)
+        try:
+            item = ops.create_folder(
+                project=project,
+                title=form.cleaned_data["title"],
+                creator=request.user,
+                parent=parent,
+                visible=form.cleaned_data.get("visible", False),
+                color=form.cleaned_data["color"],
+            )
+        except ops.Gone as exc:
+            # The folder trashed meanwhile (``ops.locked_folder()``)
+            form.add_error(None, str(exc))
+        else:
+            return redirect(item)
     return form_response(
         request,
         form,
@@ -383,8 +388,9 @@ def item_move(request, pk):
         else:
             try:
                 ops.move_item(item, parent=target, actor=request.user)
-            except ValueError:
-                form.add_error(None, _("A folder can't be moved into itself."))
+            except ValueError as exc:
+                # Into itself, or a folder trashed meanwhile
+                form.add_error(None, str(exc))
             else:
                 return redirect(next_url(request) or item)
     return asking(
@@ -459,8 +465,8 @@ def files_move(request, pk):
             clients_note = ""
             try:
                 operations.move_items(items, parent=target, actor=request.user)
-            except ValueError:
-                form.add_error(None, _("A folder can't be moved into itself."))
+            except ValueError as exc:
+                form.add_error(None, str(exc))
             else:
                 return redirect(library_url(project, current))
     elif request.method == "GET" and request.GET.get("folder"):
@@ -622,7 +628,8 @@ def _uploads(request, project, folder, form, files, *, batch):
                     more=data.get("more", False),
                 )
             )
-        except attachments.UploadError as exc:
+        except (attachments.UploadError, ops.Gone) as exc:
+            # Gone: the folder trashed meanwhile (``ops.locked_folder()``)
             errors.append((file.name, str(exc)))
     return created, errors
 

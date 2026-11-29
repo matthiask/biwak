@@ -248,6 +248,15 @@ the counts of the top level's folders, docs and files.
   and selectable; a refused or failed drop reloads the page. A drop
   that would show clients something internal opens the selection's
   "Move to…" asking first instead (decided 2026-11-28, `access.md`).
+- **Into a folder trashed meanwhile** nothing goes (verification round
+  6, 2026-11-29: moved in, a doc was active inside the trashed folder
+  and purged with it): moving and creating folders, docs (drafts too)
+  and files read the folder again under its lock (`ops.locked_folder()`,
+  after its root's) and refuse with "This isn’t here anymore: it was
+  trashed, or you can’t see it anymore." (the form's error, a 400 in the
+  API, a 404 for "New doc" as before; the import is exempt). The
+  folder's project is taken from there too, and a move into a folder
+  moved to another project meanwhile is refused the same way.
 - **Selecting several** (decided 2026-11-21: no checkboxes, it looks
   nicer, at the price of being less discoverable): Ctrl-click (Cmd on a
   Mac) adds or removes a tile, Shift-click a range, a plain click opens.

@@ -98,6 +98,17 @@ Templates copy lists the same way (`templates.md`).
   their access again. Who stays: `staying(project, visible)`, who sees
   it there (inactive people included: they keep their assignments);
   `people_plan()` decides who is added and dropped.
+- **Locked first** (verification round 6, 2026-11-29): the move saves
+  the typing in it, then locks the item's row (`ops.lock_lists()`) and
+  reads it again before collecting what's in it. Creating a to-do (doc,
+  file) in it locks the same row and takes the project from the locked
+  row, so one created at the same moment comes along, or waits and is
+  created in the new project (it stayed in the old project inside the
+  moved list, its clients seeing it; the other order was a 500).
+  `move_todos_to()` takes the target list's project under its lock
+  too, and completing a repeating to-do moved meanwhile creates the
+  next one in the project it's in now. `check_visibility` lists items
+  in another project than their parent (`access.md`).
 - **Modals** (`biwak/items/across.py`, `items/across_form.html`):
   "Copy…" (`list_copy`, staff) and "Move to…" of lists and messages
   (`item_move_project`), the project as a combobox; folders, docs and

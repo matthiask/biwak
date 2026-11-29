@@ -167,11 +167,24 @@ groupings and "assigned by" 2026-11-21; filters on a list 2026-11-24).
   creating a to-do): the lists' items (a list is its own root, as a
   switch locks it), then their `TodoList` rows, each in pk order, then
   `Todo` rows. Creating, "Add from text", moving (the lists left too),
-  completing (the list it's in now, read again under the lock) and
-  moving or deleting a group take it. Whether the list takes to-dos
-  (`refuse_closed()`) is checked on the locked row read again: a list
-  trashed at the same moment takes none (it was checked on the
-  request's instance).
+  completing and reopening (the list it's in now, read again under the
+  lock; reopening a to-do moved meanwhile put it among the old list's,
+  verification round 6) and moving or deleting a group take it. Whether
+  the list takes to-dos (`refuse_closed()`) is checked on the locked row
+  read again: a list trashed at the same moment takes none (it was
+  checked on the request's instance), and the API's create answers 400
+  "No to-dos can be added to this list." (round 6: a 500). New to-dos
+  take the locked list's project (round 6, 2026-11-29: a list moved to
+  another project meanwhile, `lists-across-projects.md`).
+- **Moving reads the to-dos again** under the lists' locks
+  (`_read_again()`, verification round 6, 2026-11-29): one in another
+  list than the request read, or leaving its list after it was shown,
+  hidden or trashed, refuses the whole move ("A to-do was moved or
+  changed meanwhile: nothing was moved."): what the request decided on
+  (who may move it, whether to ask about showing it to clients) was the
+  old list. A client's drag of a to-do staff had just moved into an
+  internal list brought it back into a visible one. Its group is taken
+  as it is now. The import takes it all over instead.
 
 ## The to-do's page
 

@@ -1442,10 +1442,15 @@ def item_archive(request, pk):
     item = item_for(request, pk, Kind.LIST)
     if not ops.can_change(request.user, item):
         raise PermissionDenied
-    if request.POST.get("unarchive"):
-        ops.unarchive(item, actor=request.user)
-    else:
-        ops.archive(item, actor=request.user)
+    try:
+        if request.POST.get("unarchive"):
+            ops.unarchive(item, actor=request.user)
+        else:
+            ops.archive(item, actor=request.user)
+    except ops.Gone as exc:
+        # Trashed meanwhile (verification round 6, 2026-11-29)
+        messages.error(request, str(exc))
+        return redirect(item.project)
     return redirect(next_url(request) or item)
 
 

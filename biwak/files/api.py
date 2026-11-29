@@ -585,14 +585,18 @@ def folder_create(request, project_id: int, data: FolderIn):
     _staff_creates(request, Kind.FOLDER)
     refuse_client_switch(project, data.visible_to_clients)
     title = clean_title(data.title)
-    item = ops.create_folder(
-        project=project,
-        title=title,
-        creator=request.user,
-        parent=folder,
-        visible=data.visible_to_clients,
-        color=data.color,
-    )
+    try:
+        item = ops.create_folder(
+            project=project,
+            title=title,
+            creator=request.user,
+            parent=folder,
+            visible=data.visible_to_clients,
+            color=data.color,
+        )
+    except ops.Gone as exc:
+        # The folder trashed meanwhile (``ops.locked_folder()``)
+        raise HttpError(400, str(exc)) from exc
     return Status(201, item_out(item))
 
 
@@ -642,7 +646,7 @@ def item_move(request, item_id: int, data: ItemMoveIn):
     try:
         ops.move_item(item, parent=folder, actor=request.user)
     except ValueError as exc:
-        raise HttpError(400, _("A folder can't be moved into itself.")) from exc
+        raise HttpError(400, str(exc)) from exc
     return item_out(item_for(request, item_id))
 
 
@@ -716,7 +720,7 @@ def files_move(request, project_id: int, data: SelectionMoveIn):
     try:
         operations.move_items(items, parent=folder, actor=request.user)
     except ValueError as exc:
-        raise HttpError(400, _("A folder can't be moved into itself.")) from exc
+        raise HttpError(400, str(exc)) from exc
     return _selected_out(items)
 
 
@@ -812,25 +816,29 @@ def doc_create(request, project_id: int, data: DocIn):
     _staff_creates(request, Kind.DOC)
     refuse_client_switch(project, data.visible_to_clients)
     title = clean_title(data.title)
-    item = ops.create_doc(
-        project=project,
-        title=title,
-        content=resolve_for_new(
-            project,
-            visible_in(folder, data.visible_to_clients),
-            data.content,
-            author=request.user,
-        ),
-        creator=request.user,
-        parent=folder,
-        visible=data.visible_to_clients,
-        also=also_people(
-            project,
-            data.also,
-            data.notify,
-            visible=visible_in(folder, data.visible_to_clients),
-        ),
-    )
+    try:
+        item = ops.create_doc(
+            project=project,
+            title=title,
+            content=resolve_for_new(
+                project,
+                visible_in(folder, data.visible_to_clients),
+                data.content,
+                author=request.user,
+            ),
+            creator=request.user,
+            parent=folder,
+            visible=data.visible_to_clients,
+            also=also_people(
+                project,
+                data.also,
+                data.notify,
+                visible=visible_in(folder, data.visible_to_clients),
+            ),
+        )
+    except ops.Gone as exc:
+        # The folder trashed meanwhile (``ops.locked_folder()``)
+        raise HttpError(400, str(exc)) from exc
     return Status(201, doc_out(item_for(request, item.pk, Kind.DOC), request.user))
 
 
@@ -1131,6 +1139,8 @@ def file_create(request, project_id: int, file: File[UploadedFile], data: Form[F
         )
     except attachments.UploadError as exc:
         raise HttpError(413, str(exc)) from exc
+    except ops.Gone as exc:
+        raise HttpError(400, str(exc)) from exc
     return Status(201, file_out(item_for(request, item.pk, Kind.FILE), request.user))
 
 
@@ -1174,6 +1184,8 @@ def file_replace(request, file_id: int, file: File[UploadedFile]):
         operations.replace_upload(item, file, actor=request.user)
     except attachments.UploadError as exc:
         raise HttpError(413, str(exc)) from exc
+    except ops.Gone as exc:
+        raise HttpError(400, str(exc)) from exc
     return Status(201, file_out(item_for(request, file_id, Kind.FILE), request.user))
 
 

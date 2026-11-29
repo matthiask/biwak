@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Biwak\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-29 08:48+0100\n"
+"POT-Creation-Date: 2026-11-29 09:46+0100\n"
 "PO-Revision-Date: 2026-11-22 14:00+0100\n"
 "Last-Translator: Biwak\n"
 "Language-Team: German\n"
@@ -2513,10 +2513,6 @@ msgstr "Du kannst nur verschieben, was du erstellt hast."
 msgid "Send “show_to_clients”: true to move it anyway."
 msgstr "Sende „show_to_clients“: true, um es trotzdem zu verschieben."
 
-#: biwak/files/api.py biwak/files/library.py
-msgid "A folder can't be moved into itself."
-msgstr "Ein Ordner kann nicht in sich selbst verschoben werden."
-
 #: biwak/files/api.py
 msgid "Nothing selected."
 msgstr "Nichts ausgewählt."
@@ -3945,6 +3941,10 @@ msgstr "Dokumentversionen"
 msgid "comments"
 msgstr "Kommentare"
 
+#: biwak/items/operations.py biwak/templates/base.html
+msgid "This isn’t here anymore: it was trashed, or you can’t see it anymore."
+msgstr "Das ist nicht mehr hier: Es wurde in den Papierkorb gelegt, oder du kannst es nicht mehr sehen."
+
 #: biwak/items/operations.py
 msgid "A start date needs a due date."
 msgstr "Ein Startdatum braucht eine Fälligkeit."
@@ -3963,6 +3963,14 @@ msgid "%(person)s can't be assigned to %(count)s of the to-dos."
 msgid_plural "%(person)s can't be assigned to %(count)s of the to-dos."
 msgstr[0] "%(person)s kann %(count)s der To-dos nicht zugewiesen werden."
 msgstr[1] "%(person)s kann %(count)s der To-dos nicht zugewiesen werden."
+
+#: biwak/items/operations.py
+msgid "A to-do was moved or changed meanwhile: nothing was moved."
+msgstr "Ein To-do wurde inzwischen verschoben oder geändert: Es wurde nichts verschoben."
+
+#: biwak/items/operations.py
+msgid "A folder can't be moved into itself."
+msgstr "Ein Ordner kann nicht in sich selbst verschoben werden."
 
 #: biwak/items/operations.py
 msgid "The item isn't in the trash."
@@ -7248,10 +7256,6 @@ msgstr "Keine Mails mehr dazu erhalten?"
 #: biwak/templates/base.html
 msgid "Changed meanwhile: shown once you save or close this."
 msgstr "Inzwischen geändert: wird angezeigt, sobald du speicherst oder schliesst."
-
-#: biwak/templates/base.html
-msgid "This isn’t here anymore: it was trashed, or you can’t see it anymore."
-msgstr "Das ist nicht mehr hier: Es wurde in den Papierkorb gelegt, oder du kannst es nicht mehr sehen."
 
 #: biwak/templates/base.html
 msgid "Back"

@@ -3,6 +3,7 @@
 
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied
+from django.http import Http404
 from django.shortcuts import redirect, render
 from django.utils.translation import gettext_lazy as _
 from django.views.decorators.cache import never_cache
@@ -50,7 +51,12 @@ def doc_new(request, pk):
     folder = folder_param(request, project)
     if not ops.can_create(request.user, Kind.DOC):
         raise PermissionDenied
-    item = ops.create_draft(project=project, creator=request.user, parent=folder)
+    try:
+        item = ops.create_draft(project=project, creator=request.user, parent=folder)
+    except ops.Gone as exc:
+        # The folder trashed meanwhile, as when it was before
+        # (``folder_param()``)
+        raise Http404 from exc
     return _editor(request, item)
 
 

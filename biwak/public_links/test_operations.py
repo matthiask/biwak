@@ -10,6 +10,7 @@ from django.utils import timezone
 from biwak.activity.models import Action, Event, Notification
 from biwak.activity.notify import notify
 from biwak.items import operations as ops
+from biwak.items.models import Item
 from biwak.projects import operations as project_ops
 from biwak.public_links import operations as link_ops
 from biwak.public_links.models import PublicLink
@@ -138,7 +139,8 @@ class OperationsTest(Fixture, TestCase):
 
         project_ops.archive_project(self.project, actor=self.ada)
         with self.assertRaises(PermissionDenied):
-            self.share()
+            # As a request reads it
+            self.share(Item.objects.get(pk=self.todo.pk))
 
     def test_archiving_the_list(self):
         """Ends its to-dos' links for good, and none can be made there
