@@ -716,7 +716,10 @@ item moved alone to another project got its row in the old one). **Links to
   user, verification round 4: a to-do moved in Biwak into a group trashed
   in Basecamp was trashed with the group's own), and only the Basecamp
   project's: they're trashed at the project's end, once every to-do
-  listing was read (`Importer._missing_groups_todos()`). Not columns
+  listing was read (`Importer._missing_groups_todos()`), and only then
+  is the group's mapping noted as trashed, so a run stopped before finds
+  it missing again (found 2026-11-29 in verification round 5: its
+  to-dos were never trashed). Not columns
   (the card table's record lists them). **Comments** missing from a
   recording's comments (read completely, or a count of none) were
   trashed in Basecamp: only listed in the report ("Comments trashed in

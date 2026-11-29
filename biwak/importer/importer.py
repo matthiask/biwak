@@ -2266,7 +2266,10 @@ class Importer(Resolver):
         now, by nobody, once each, the group stays; when
         it's listed again, its to-dos come back with their own mappings
         (``_restored()``). Archived groups aren't missing: their listing
-        is asked when something is."""
+        is asked when something is. The group's mapping notes it trashed
+        only once its to-dos are: a run stopped before the project's end
+        finds it missing again (found 2026-11-29 in verification round 5:
+        its to-dos were never trashed)."""
         if item is None or item.pk in self._created_items:
             return
         listed = {rec["id"] for rec in groups}
@@ -2306,11 +2309,10 @@ class Importer(Resolver):
             if group is None:
                 continue
             self.report.trashed.append(f"{MISSING[GROUP]}: {group.title}")
-            self._groups_gone.append(list(groups.values_list("pk", flat=True)))
-            if not self.dry:
-                mapped.trashed_at = timezone.now()
-                mapped.save(update_fields=["trashed_at"])
-                self._mappings[GROUP, mapped.basecamp_id] = mapped
+            self._groups_gone.append((
+                mapped,
+                list(groups.values_list("pk", flat=True)),
+            ))
 
     def _missing_groups_todos(self):
         """The imported to-dos of the groups ``_missing_groups()`` found,
@@ -2320,7 +2322,7 @@ class Importer(Resolver):
         only this Basecamp project's (``_missing()``)"""
         groups, self._groups_gone = self._groups_gone, []
         listed, self._todos_listed = self._todos_listed, set()
-        for pks in groups:
+        for mapped, pks in groups:
             todos = Item.objects.filter(todo__group__in=pks).values("pk")
             for todo_mapped in (
                 ImportedObject.objects
@@ -2337,6 +2339,10 @@ class Importer(Resolver):
             ):
                 todo = Item.objects.get(pk=todo_mapped.object_id)
                 self._trash(todo_mapped, todo, None, self._now)
+            if not self.dry:
+                mapped.trashed_at = timezone.now()
+                mapped.save(update_fields=["trashed_at"])
+                self._mappings[GROUP, mapped.basecamp_id] = mapped
 
     def _group(self, rec, item, visible, project, *, rec_type, cards=False):
         todolist = item.todolist if item is not None else None

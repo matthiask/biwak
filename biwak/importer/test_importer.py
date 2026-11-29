@@ -2042,6 +2042,24 @@ class MissingFromListingsTest(ImportCase):
         food.refresh_from_db()
         self.assertEqual(food.status, Status.ACTIVE)
 
+    def test_a_group_of_an_interrupted_run(self):
+        """Found 2026-11-29 in verification round 5: a run stopped before
+        the project's end never trashed the to-dos of a group missing
+        since; the group's mapping noted it trashed at once"""
+        self.client_.data["/todolists/301/groups.json"].pop(0)
+
+        def fail(path):
+            if path == "/vaults/400/vaults.json":
+                raise ConnectionError("down")
+
+        self.client_.on_request = fail
+        with self.assertRaises(ConnectionError):
+            self.run_import()
+        self.client_.on_request = None
+        self.assertEqual(self.item("Peel potatoes").status, Status.ACTIVE)
+        self.run_import()
+        self.assertEqual(self.item("Peel potatoes").status, Status.TRASHED)
+
     def test_comments_are_only_listed(self):
         data = self.client_.data
         data["/recordings/2001/comments.json"] = []
