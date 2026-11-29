@@ -2,11 +2,13 @@
 (specs/import-basecamp.md)"""
 
 import datetime as dt
+import importlib
 import io
 import re
 from unittest import mock
 from urllib.parse import unquote
 
+from django.apps import apps
 from django.contrib.contenttypes.models import ContentType
 from django.core import mail
 from django.core.management import CommandError, call_command
@@ -1808,6 +1810,58 @@ class MissingFromListingsTest(ImportCase):
         self.run_import()
         delivery.refresh_from_db()
         self.assertEqual(delivery.status, Status.ACTIVE)
+
+    def test_a_forward_moved_to_another_imported_project(self):
+        """Found 2026-11-29 in verification round 4: trashed by the other
+        project's runs and restored by its own's, back and forth. Only the
+        listing of the Basecamp project it came from decides (decided
+        2026-11-29 by the user)."""
+        data = self.client_.data
+        data["/projects/101.json"] = data[f"/projects/{support.PROJECT}.json"] | {
+            "id": 101,
+            "name": "Zoo",
+            "dock": [
+                {"id": 901, "title": "Forwards", "name": "inbox", "enabled": True}
+            ],
+        }
+        data["/projects/101/people.json"] = [support.ADA]
+        data["/buckets/101/inboxes/901/forwards.json"] = []
+        Importer(self.client_, actor=self.ada).run(101)
+        delivery = self.item("Delivery on Monday")
+        ops.move_to_project(
+            delivery, project=Project.objects.get(name="Zoo"), actor=self.ada
+        )
+        Importer(self.client_, actor=self.ada).run(101)
+        delivery.refresh_from_db()
+        self.assertEqual(delivery.status, Status.ACTIVE)
+        # Its own project's listing still decides
+        data[self.FORWARDS].pop(0)
+        before = timezone.now()
+        self.run_import()
+        self.assertTrashedNow(delivery, before)
+
+    def test_the_bucket_of_rows_from_before(self):
+        """Migration 0006 tells it from where the item was before it was
+        first moved to another project"""
+        migration = importlib.import_module(
+            "biwak.importer.migrations.0006_basecamp_bucket"
+        )
+        delivery = self.item("Delivery on Monday")
+        zoo = project_ops.create_project(name="Zoo", actor=self.ada)
+        ops.move_to_project(delivery, project=zoo, actor=self.ada)
+        ImportedObject.objects.update(basecamp_bucket=None)
+        migration.forwards(apps, None)
+        rows = ImportedObject.objects.filter(
+            basecamp_type__in=["Project", "Inbox::Forward", "Todolist::Group", "Todo"]
+        )
+        self.assertEqual(
+            set(rows.values_list("basecamp_bucket", flat=True)), {support.PROJECT}
+        )
+        self.assertFalse(
+            ImportedObject.objects.filter(
+                basecamp_type="Person", basecamp_bucket__isnull=False
+            ).exists()
+        )
 
     def test_an_archived_question_isnt_missing(self):
         data = self.client_.data

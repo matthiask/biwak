@@ -463,6 +463,9 @@ class Importer(Resolver):
         # their archived ones are listed
         self._listed = {}
         self._archived_listings = defaultdict(list)
+        # The Basecamp project (bucket) being imported: stored on the
+        # mappings of its recordings (``ImportedObject.basecamp_bucket``)
+        self._bucket = None
 
     # Reporting -----------------------------------------------------------
 
@@ -566,6 +569,8 @@ class Importer(Resolver):
             "object_id": obj.pk,
             "imported_at": timezone.now(),
         }
+        if bc_type not in REMADE:
+            fields["basecamp_bucket"] = self._bucket
         mapped = self._mappings.get(key, UNKNOWN)
         if mapped is UNKNOWN:
             mapped, _created = ImportedObject.objects.update_or_create(
@@ -595,6 +600,8 @@ class Importer(Resolver):
             self._count(bc_type, "deleted")
             self._gone.add((bc_type, rec["id"]))
             return None
+        if found is not None and not self.dry:
+            self._in_bucket(mapped)
         if found is not None and mapped.trashed_at is not None:
             # Before the check for changes: restoring may keep Basecamp's
             # ``updated_at``
@@ -619,6 +626,14 @@ class Importer(Resolver):
             if not follow:
                 self._settle(bc_type, rec)
         return found
+
+    def _in_bucket(self, mapped):
+        """Notes that the recording is listed in the Basecamp project being
+        imported: rows from before it was stored, and one Basecamp moved to
+        another project"""
+        if mapped.basecamp_bucket != self._bucket:
+            mapped.basecamp_bucket = self._bucket
+            mapped.save(update_fields=["basecamp_bucket"])
 
     def _in_trash(self, obj):
         """Something new inside a list or folder in Biwak's trash, or moved
@@ -1248,6 +1263,7 @@ class Importer(Resolver):
         self._forget_mappings()
         rec = self.client.get(f"/projects/{project_id}.json")
         self._project_name = rec["name"]
+        self._bucket = rec["id"]
         if int(project_id) in EXCLUDED:
             self.problem(
                 f"Skipped {rec['name']} ({project_id}): excluded from importing"
@@ -1325,6 +1341,7 @@ class Importer(Resolver):
             self._items = 0
             self._forget_mappings()
             self._project_name = rec["name"]
+            self._bucket = rec["id"]
             self.say(f"Template [{number}/{len(templates)}] {rec['name']}")
             with importing(), self._recomputing():
                 template = self._template(rec)
@@ -1349,6 +1366,7 @@ class Importer(Resolver):
             self._items = 0
             self._forget_mappings()
             self._project_name = rec["name"]
+            self._bucket = rec["id"]
             self.say(f"The to-do list library ({len(library['todolists'])} lists)")
             with importing(), self._recomputing():
                 template = self._template(rec)
@@ -1448,22 +1466,30 @@ class Importer(Resolver):
             self._listed[bc_type] = listed | {rec["id"] for rec in records}
 
     def _missing(self, project):
-        """Check-in questions and email forwards of the project missing
-        from Basecamp's listings, read completely, were trashed there
+        """Check-in questions and email forwards of the Basecamp project
+        missing from its listings, read completely, were trashed there
         (decided 2026-11-28 by the user): trashed here, now (Basecamp
         doesn't say when), by nobody, once, as what the recordings'
         listing has (``_trashed_recordings()``); restored when they're
         listed again (``_restored()``). Archived questions aren't missing:
-        their listing is asked when something is."""
+        their listing is asked when something is. Only what came from this
+        Basecamp project, wherever it is in Biwak now (decided 2026-11-29
+        by the user, verification round 4: a forward moved into another
+        imported project was trashed by its runs); rows which don't know
+        theirs by what is in the project."""
         for bc_type, listed in self._listed.items():
             if listed is None:
                 continue
             gone = list(
                 ImportedObject.objects
                 .filter(
+                    Q(basecamp_bucket=self._bucket)
+                    | Q(
+                        basecamp_bucket=None,
+                        object_id__in=Item.objects.filter(project=project).values("pk"),
+                    ),
                     basecamp_type=bc_type,
                     content_type=ContentType.objects.get_for_model(Item),
-                    object_id__in=Item.objects.filter(project=project).values("pk"),
                     deleted_at=None,
                     trashed_at=None,
                 )

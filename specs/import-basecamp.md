@@ -656,9 +656,18 @@ item moved alone to another project got its row in the old one). **Links to
   listings. Archived questions and groups aren't missing: their
   `status=archived` listing is asked when something is (one request).
   Archived forwards can't be told apart (the listing ignores
-  `status=archived`): one archived in Basecamp is trashed here too. A
-  forward moved to another project in Biwak isn't followed (its
-  project's listing is compared with its project's mappings). Biwak has
+  `status=archived`): one archived in Basecamp is trashed here too.
+  **Only the listing of the Basecamp project it came from** decides
+  (decided 2026-11-29 by the user, verification round 4: a forward moved
+  in Biwak into another imported project was trashed by that project's
+  runs and restored by its own's, back and forth): the mapping stores
+  the Basecamp project (`ImportedObject.basecamp_bucket`, set whenever a
+  listing of the project has it, so one Basecamp moves to another
+  project follows), and a run looks at the rows of its own, wherever the
+  item is in Biwak now. Rows from before were filled by `importer` 0006
+  from the project the item was in before its (or its top-level
+  ancestor's) first move to another project; rows it couldn't tell are
+  judged by what is in the project, as before, until a listing has them. Biwak has
   no trash for groups: a group's imported to-dos are trashed, those in
   its twin in the "(internal)" list too, the group stays; they come back
   with their own mappings when the group is listed again. Not columns
