@@ -204,10 +204,14 @@ def list_update(request, list_id: int, data: ListPatch):
         bad_request(_("Leave out what doesn't change instead of sending null."))
     if changes:
         ops.update_list(item, actor=request.user, **changes)
-    if data.archived:
-        ops.archive(item, actor=request.user)
-    elif "archived" in given:
-        ops.unarchive(item, actor=request.user)
+    try:
+        if data.archived:
+            ops.archive(item, actor=request.user)
+        elif "archived" in given:
+            ops.unarchive(item, actor=request.user)
+    except ops.Gone as exc:
+        # Trashed meanwhile (verification round 6, 2026-11-29)
+        bad_request(str(exc))
     return list_out(item_for(request, list_id, Kind.LIST), request.user)
 
 
@@ -619,6 +623,18 @@ def invalid_dates():
         bad_request(str(exc))
 
 
+@contextmanager
+def refused():
+    """400 for what the operations refuse with ``ValueError`` on the rows
+    they lock: a list trashed or archived after the request read it
+    (``refuse_closed()``; found 2026-11-29, verification round 6: a
+    500)"""
+    try:
+        yield
+    except ValueError as exc:
+        bad_request(str(exc))
+
+
 def _count(value, *, todo=None):
     """``todo``: the last one of a counted series has 0 left, and sending
     back what was read is fine"""
@@ -637,7 +653,7 @@ def todo_create(request, list_id: int, data: TodoIn):
         group = get_object_or_404(Group, pk=data.group_id, todolist=item.todolist)
     if not ops.takes_todos(item):
         bad_request(_("No to-dos can be added to this list."))
-    with invalid_dates():
+    with invalid_dates(), refused():
         todo = ops.create_todo(
             todolist=item,
             title=resolve_mentions(item, data.title, author=request.user),

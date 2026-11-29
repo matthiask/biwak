@@ -49,6 +49,10 @@ round 2: the CLI hadn't).
   meanwhile is allowed: it was there before (decided 2026-11-29 by the
   user, verification round 4). The import is exempt. Recurring to-dos in archived
   projects create no next one either.
+- **A list trashed meanwhile** stays in the trash: archiving and
+  unarchiving read its status under its lock and refuse ("This isn’t
+  here anymore: …", a 400 in the API; verification round 6,
+  2026-11-29: it came out of the trash without its to-dos).
 - `archived` and `unarchived` events, in the feed and the history,
   notifying nobody (`notify.SILENT`).
 - Trashing an archived list and restoring it keeps it archived.

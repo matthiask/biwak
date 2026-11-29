@@ -4,8 +4,11 @@ An item is visible to clients when the switch of its top-level ancestor
 (or its own, at the top level) is on. Stored on every item so that
 ``Item.objects.visible_to()`` is a plain filter; recomputed here for whole
 subtrees whenever a switch changes, an item moves or is created, in the
-same transaction. ``check()`` compares the stored values with the tree.
+same transaction. ``check()`` compares the stored values with the tree,
+``check_projects()`` the items' projects with their parents'.
 """
+
+from django.db.models import F
 
 from biwak.items.models import Comment, Item, Status
 
@@ -238,3 +241,19 @@ def check():
         if item.is_client_visible != value:
             differences.append((item, item.is_client_visible, value))
     return differences
+
+
+def check_projects():
+    """Items in another project than their parent, as a list of (item,
+    the parent's project ID): what a move to another project racing a
+    create left behind (found 2026-11-29, verification round 6), shown
+    to the clients of the old project"""
+    wrong = (
+        Item.objects
+        .filter(parent__isnull=False)
+        .exclude(project_id=F("parent__project_id"))
+        .select_related(None)
+        .annotate(parent_project_id=F("parent__project_id"))
+        .order_by("pk")
+    )
+    return [(item, item.parent_project_id) for item in wrong]

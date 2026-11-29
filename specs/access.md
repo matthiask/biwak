@@ -293,7 +293,12 @@ on the hot path.
   leaves too, both in pk order (`lock_roots()`, `ops.lock_lists()` for
   to-dos; verification, 2026-11-29: a switch of the list a to-do, or the
   folder a doc, just left stored it visible inside an internal one).
-  Lists and to-dos lock in one order (`specs/todos.md`).
+  Lists and to-dos lock in one order (`specs/todos.md`). Docs lock their
+  `Doc` row before items, as every doc's save does: a move or a switch
+  saves the typing in what it moves first, then locks the roots
+  (verification round 6, 2026-11-29: `move_item()` locked the roots
+  first and deadlocked with a doc's save, moving a doc while its typing
+  was saved, or switching a folder while it moved).
 - Comments, files attached to texts and events follow their item.
 - **Events store whether their item was visible when they happened**
   (`Event.is_client_visible`, after the visibility review): events keep
@@ -312,7 +317,10 @@ on the hot path.
 - **Drift** is the risk: tests compare the stored value with the one
   computed from the tree after every kind of change, and
   `check_visibility` does the same on real data, daily in `fairy_tasks`,
-  mailing admins on any difference.
+  mailing admins on any difference. It also lists items in another
+  project than their parent (`visibility.check_projects()`; added
+  2026-11-29, verification round 6: a to-do created while its list moved
+  to another project stayed in the old one, its clients seeing it).
 
 ## No clients, no switch
 

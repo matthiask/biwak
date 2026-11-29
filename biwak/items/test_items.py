@@ -499,6 +499,34 @@ class CheckCommandTest(TestCase):
         self.assertIn("stored True, expected False", out.getvalue())
         self.assertEqual(len(mail.outbox), 1)
 
+    def test_an_item_in_another_project_than_its_parent(self):
+        """What a move racing a create left behind (found 2026-11-29,
+        verification round 6): a to-do in a list of another project"""
+        from io import StringIO
+
+        from django.core import mail
+        from django.core.management import call_command
+
+        ada = person("Ada")
+        first = project("First", members=[ada])
+        second = project("Second", members=[ada])
+        todolist = ops.create_list(project=first, title="Launch", creator=ada)
+        todo = ops.create_todo(todolist=todolist, title="DNS", creator=ada)
+        self.assertEqual(visibility.check_projects(), [])
+        Item.objects.filter(pk=todo.pk).update(project=second)
+        self.assertEqual(
+            [(i.pk, i.project_id, parent) for i, parent in visibility.check_projects()],
+            [(todo.pk, second.pk, first.pk)],
+        )
+        out = StringIO()
+        with self.settings(ADMINS=[("Admin", "admin@example.org")]):
+            call_command("check_visibility", "--mail", stdout=out)
+        self.assertIn(
+            f"Item {todo.pk} (todo): in project {second.pk}, its parent in {first.pk}",
+            out.getvalue(),
+        )
+        self.assertEqual(len(mail.outbox), 1)
+
 
 class CommentFieldLabelTest(TestCase):
     """The comment's field has a label for screen readers, "Comment", and

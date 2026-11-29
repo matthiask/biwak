@@ -593,8 +593,10 @@ class QueriesTest(ImportCase):
         # listings, 2026-11-28; 1,440 on 2026-11-29, over the limit, and
         # 1,378 after the import stopped asking about what a new item
         # can't have: assignees, a completion, archiving to undo, its
-        # switch, its state stored apart)
-        self.assertLessEqual(len(queries.captured_queries), 1380)
+        # switch, its state stored apart; 1,393 on 2026-11-29 after
+        # locking lists without their project joined and folders before
+        # creating in them, verification round 6)
+        self.assertLessEqual(len(queries.captured_queries), 1393)
 
     def test_an_interrupted_run_leaves_the_activity_as_far_as_it_got(self):
         def fail(path):

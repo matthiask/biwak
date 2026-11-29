@@ -191,3 +191,86 @@ class LockOrderTest(TransactionTestCase):
         doc.refresh_from_db()
         self.assertIsNone(doc.parent_id)
         self.assertFalse(doc.is_client_visible)
+
+
+# A doc's save pauses with its ``Doc`` row locked, before its item's
+SAVING = "biwak.files.operations._store"
+
+
+class DocLockOrderTest(TransactionTestCase):
+    """Docs: the ``Doc`` row, then the items' (found 2026-11-29,
+    verification round 6: moves locked the roots' items first, then saved
+    the typing, deadlocking with a doc's save)"""
+
+    def setUp(self):
+        self.ada = person("Ada")
+        self.project = project(members=[self.ada])
+        self.folder = ops.create_folder(
+            project=self.project, title="Plans", creator=self.ada
+        )
+
+    def typed(self, doc, text="Typed"):
+        from biwak.collab import live, ytext
+
+        live.prepare(doc.pk)
+        live.append(doc.pk, ytext.edit(live.load(doc.pk), text), self.ada)
+
+    def assertNoErrors(self, race):
+        self.assertEqual({k: repr(v) for k, v in race.errors.items()}, {})
+
+    def test_moving_a_top_level_doc_while_its_typing_is_saved(self):
+        from biwak.files import operations as files_ops
+
+        doc = ops.create_doc(project=self.project, title="Notes", creator=self.ada)
+        self.typed(doc)
+        race = Race(
+            lambda: files_ops.save_live(doc.pk),
+            lambda: ops.move_item(
+                Item.objects.get(pk=doc.pk),
+                parent=Item.objects.get(pk=self.folder.pk),
+                actor=self.ada,
+            ),
+            pause=SAVING,
+        )
+        self.assertNoErrors(race)
+        doc.refresh_from_db()
+        self.assertEqual(doc.parent_id, self.folder.pk)
+        self.assertIn("Typed", doc.doc.content)
+
+    def test_switching_a_folder_while_it_moves_with_typing_inside(self):
+        other = ops.create_folder(project=self.project, title="Old", creator=self.ada)
+        doc = ops.create_doc(
+            project=self.project, title="Notes", creator=self.ada, parent=self.folder
+        )
+        self.typed(doc)
+        race = Race(
+            lambda: ops.set_visibility(
+                Item.objects.get(pk=self.folder.pk), visible=True, actor=self.ada
+            ),
+            lambda: ops.move_item(
+                Item.objects.get(pk=self.folder.pk),
+                parent=Item.objects.get(pk=other.pk),
+                actor=self.ada,
+            ),
+            pause=SAVING,
+        )
+        self.assertNoErrors(race)
+        doc.refresh_from_db()
+        self.assertFalse(doc.is_client_visible)
+
+    def test_deleting_a_draft_while_its_typing_is_saved(self):
+        from biwak.files import operations as files_ops
+
+        draft = ops.create_draft(project=self.project, creator=self.ada)
+        Item.objects.filter(pk=draft.pk).update(
+            created_at=dt.datetime(2026, 11, 1, tzinfo=dt.UTC)
+        )
+        self.typed(draft, "# Notes")
+        race = Race(
+            lambda: files_ops.save_live(draft.pk),
+            ops.delete_drafts,
+            pause=SAVING,
+        )
+        self.assertNoErrors(race)
+        # Published by the save, it stays
+        self.assertTrue(Item.objects.filter(pk=draft.pk, is_draft=False).exists())
