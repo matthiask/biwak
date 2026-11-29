@@ -512,6 +512,11 @@ def ask_due(*, now=None):
             )
             if question is None:
                 continue
+            # Decided on the question's item and project read again under
+            # their locks, in the one order (``items_ops.lock_projects()``):
+            # trashed or archived meanwhile, it isn't asked (found
+            # 2026-11-29, verification round 8)
+            question.item = _locked_question_item(question.item_id)
             due = schedule.latest_due(question, first=question.next_at, now=now)
             # A stored rule which isn't valid any more gives no date: not
             # asked, and no next time (specs/checkins.md)
@@ -524,11 +529,19 @@ def ask_due(*, now=None):
     return created
 
 
+def _locked_question_item(pk):
+    """The question's item and its project read again under their locks"""
+    list(Item.objects.select_for_update().filter(pk=pk))
+    project_id = Item.objects.filter(pk=pk).values_list("project", flat=True)[0]
+    items_ops.lock_projects(project_id)
+    return Item.objects.select_related("project").get(pk=pk)
+
+
 def _ask(question, date, now):
     """The occurrence of the rule's ``date``, unless it was asked already
     (the schedule was edited on the day). One imported from Basecamp for
-    the date becomes Biwak's: those Basecamp didn't ask and who haven't
-    answered it are asked, and it's summarized like the others (found 2026-11-29 in verification
+    the date becomes Biwak's: those Basecamp didn't ask are asked, mailed
+    unless they answered it in Biwak, and it's summarized like the others (found 2026-11-29 in verification
     round 6: resumed on the day, nobody was asked)."""
     occurrence, was_created = Occurrence.objects.get_or_create(
         question=question, date=date, defaults={"asked_at": now}
@@ -540,10 +553,14 @@ def _ask(question, date, now):
         occurrence.imported = False
         occurrence.summarized_at = None
         occurrence.save(update_fields=["imported", "summarized_at"])
-        # Nor who answered it in Biwak meanwhile (found 2026-11-29,
-        # verification round 7: they were asked again)
         asked = set(occurrence.asked.values_list("pk", flat=True))
-        asked |= _answered_ids(occurrence)
+        # Who answered it in Biwak meanwhile is asked without a mail
+        # (found 2026-11-29, verification round 7: they were mailed;
+        # decided 2026-11-29, verification round 8: asked, so trashing
+        # the answer makes them missing)
+        answered = _answered_ids(occurrence)
+    else:
+        answered = set()
     # People away aren't asked: no mail, not missing (specs/quiet-hours.md);
     # away on the occurrence's date, which after downtime or a gap before
     # midnight is a day before the run's
@@ -553,7 +570,11 @@ def _ask(question, date, now):
         if not is_away(person, date) and person.pk not in asked
     ]
     occurrence.asked.add(*people)
-    mails.after_commit(mails.question_mail, occurrence, people)
+    mails.after_commit(
+        mails.question_mail,
+        occurrence,
+        [person for person in people if person.pk not in answered],
+    )
     return occurrence
 
 

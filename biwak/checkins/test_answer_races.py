@@ -5,10 +5,11 @@ hold their locks"""
 
 from unittest.mock import patch
 
+from django.core import mail
 from django.test import TransactionTestCase, override_settings
 
 from biwak.checkins import operations as ops
-from biwak.checkins.models import Answer
+from biwak.checkins.models import Answer, Occurrence
 from biwak.checkins.support import MONDAY_9, CheckinTestCase, at
 from biwak.inbound.models import InboundStatus
 from biwak.inbound.support import replying
@@ -255,3 +256,22 @@ class UnderOtherLocksTest(TransactionTestCase):
         self.assertNotIn("first", race.errors)
         self.assertIsInstance(race.errors.get("second"), ops.NotAllowed)
         self.assertFalse(Answer.objects.exists())
+
+    def test_asking_while_the_question_is_trashed(self):
+        race = Race(
+            lambda: item_ops.trash(self.fresh(self.item), actor=self.ada),
+            lambda: ops.ask_due(now=at("2027-03-22 09:00")),
+        )
+        self.assertEqual(race.errors, {})
+        self.assertFalse(Occurrence.objects.exists())
+
+    def test_asking_while_the_project_is_archived(self):
+        race = Race(
+            lambda: project_ops.archive_project(
+                self.fresh(self.project), actor=self.ada
+            ),
+            lambda: ops.ask_due(now=at("2027-03-22 09:00")),
+        )
+        self.assertEqual(race.errors, {})
+        self.assertFalse(Occurrence.objects.exists())
+        self.assertEqual(mail.outbox, [])
