@@ -117,10 +117,11 @@ class MergeTest(Fixture, TestCase):
         self.assertIsNone(self.website.archived_at)
 
     def test_people_join(self):
-        """All members, clients and externals too, with the default
-        notification choice, recorded as added"""
+        """All members, clients and externals too, with their notification
+        choice for Pitch, recorded as added"""
         self.bob.is_active = False
         self.bob.save()
+        choice = project_ops.notify_choice(self.cleo, self.pitch)
         self.merge()
         self.assertEqual(
             set(
@@ -130,10 +131,7 @@ class MergeTest(Fixture, TestCase):
             ),
             {u.pk for u in [self.ada, self.bob, self.cleo, self.dora, self.pia]},
         )
-        self.assertEqual(
-            project_ops.notify_choice(self.cleo, self.website),
-            project_ops.NOTIFY_TAGGED,
-        )
+        self.assertEqual(project_ops.notify_choice(self.cleo, self.website), choice)
         self.assertEqual(
             sorted(
                 Event.objects.filter(
@@ -144,6 +142,34 @@ class MergeTest(Fixture, TestCase):
         )
         # Cleo kept her assignment
         self.assertEqual(set(self.tent.todo.assignees.all()), {self.ada, self.cleo})
+
+    def test_people_keep_their_notification_choice(self):
+        """Bob chose "Everything new" for Pitch: so for Website too, his lists
+        watched there still bring new to-dos; Ada's choice for Website
+        stays (decided 2026-11-29 by the user, verification round 9: list
+        watching stopped silently)"""
+        from biwak.accounts.models import NotificationLevel
+        from biwak.activity.operations import set_level_override
+
+        set_level_override(self.bob, NotificationLevel.EVERYTHING, project=self.pitch)
+        set_level_override(self.ada, NotificationLevel.EVERYTHING, project=self.pitch)
+        for user, project_ in [(self.ada, self.website), (self.cleo, self.pitch)]:
+            set_level_override(user, NotificationLevel.CONCERNS_ME, project=project_)
+        subscribe(self.bob, self.launch)
+        self.merge()
+        self.assertEqual(
+            project_ops.notify_choice(self.bob, self.website),
+            project_ops.NOTIFY_DEFAULT,
+        )
+        self.assertEqual(
+            project_ops.notify_choice(self.ada, self.website), project_ops.NOTIFY_TAGGED
+        )
+        self.assertEqual(
+            project_ops.notify_choice(self.cleo, self.website),
+            project_ops.NOTIFY_TAGGED,
+        )
+        after = ops.create_todo(todolist=self.launch, title="Two", creator=self.ada)
+        self.assertTrue(Subscription.objects.filter(user=self.bob, item=after).exists())
 
     def test_events(self):
         self.merge()

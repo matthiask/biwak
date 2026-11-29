@@ -1006,7 +1006,15 @@ def merge_project(source, *, into, actor, key=None):
         .exclude(memberships__project=target)
         .order_by("pk")
     ):
-        add_member(target, user, actor=actor, inactive=True)
+        # With their choice for the source: watching its lists goes on
+        # (decided 2026-11-29 by the user, verification round 9)
+        add_member(
+            target,
+            user,
+            actor=actor,
+            notify=notify_choice(user, source),
+            inactive=True,
+        )
     for item in _merged_roots(source):
         item_ops.move_to_project(item, project=target, actor=actor, trace=False)
     if target.merged_into_id is not None:

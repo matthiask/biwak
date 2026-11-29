@@ -87,7 +87,7 @@ lists, messages, docs and files, check-ins, members.
   lists, messages, folders, docs, files and check-ins, the archived
   lists and what's in the trash too (still in the trash there). Lists
   of the same name stay side by side. All the project's people join
-  the other one, and the merged project is archived, empty; its page
+  the other one, with the notification choice they had for it, and the merged project is archived, empty; its page
   and the archive say where it went.
 
 ## Templates

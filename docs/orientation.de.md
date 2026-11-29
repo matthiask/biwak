@@ -101,7 +101,7 @@ Mitteilungen, Dokumente und Dateien, Check-ins, Mitglieder.
   Ordner, Dokumente, Dateien und Check-ins, auch archivierte Listen und
   was im Papierkorb liegt (dort weiterhin im Papierkorb). Listen mit
   gleichem Namen bleiben nebeneinander. Alle Personen des Projekts
-  kommen ins andere, und das zusammengeführte Projekt wird archiviert,
+  kommen ins andere, mit ihrer Wahl der Benachrichtigungen dafür, und das zusammengeführte Projekt wird archiviert,
   leer; seine Seite und das Archiv sagen, wohin es gegangen ist.
 
 ## Vorlagen

@@ -63,8 +63,11 @@ project": `move_to_project()`, `ops.staying()`, `people_plan()`),
 - **Same-named lists stay side by side** (decided 2026-11-29 by the
   user): nothing is combined, renamed or deduplicated.
 - **All members of the source join the target** (decided 2026-11-29 by
-  the user): staff, externals and clients, with the default
-  notification choice (only when tagged), recorded as "added", before
+  the user): staff, externals and clients, with their notification
+  choice for the source (decided 2026-11-29 by the user, verification
+  round 9, replacing the default "only when tagged": the lists they
+  watched through "Everything new" stopped telling them about new
+  to-dos), recorded as "added", before
   the items move, so the moves keep them. Also inactive ones (decided on
   the way, 2026-11-29: people waiting to be activated or deactivated
   are members of the source, and would otherwise lose the project once
