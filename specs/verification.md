@@ -7,7 +7,8 @@ decided 2026-11-28 by the user).
 
 **Status:** spec written (2026-11-28); rounds 1, 2 and 3 run on
 2026-11-28; round 2's questions were answered and built the same day,
-round 3's too; what's still open is below.
+round 3's too; round 4 run, decided and built on 2026-11-29; what's
+still open is below.
 
 ## Why
 
@@ -681,7 +682,8 @@ fixes (`f0e71410..b326f89b`) as new code. Every bug below was shown by a
 throwaway test, run again in this session before it was listed (two read
 from the code, marked).
 
-**To fix** (verified bugs):
+**Fixed** (verified bugs; built on 2026-11-29 with the decisions below,
+each in its part's spec, CLI 0.85.0, `MINIMUM` 0.83.0):
 
 - **Visibility:** a client whose check-in answer is in the trash is
   asked "Answering restores it with its comments. Makes 1 item and 1
@@ -811,3 +813,28 @@ spec):
   Typing is dated when saved. Mentions in the history are shown like on
   the pages. `MINIMUM` becomes 0.83.0. Externals change only their own
   notification choices (`organizations.md` corrected).
+
+**Choices made while building** (agents', kept): staff may restore a
+trashed answer next to a newer one, both show; a change of "People
+asked" tells the people added and removed whether subscribed or not;
+activating subscribes to open to-dos only; a person's periods as staff
+(`User.staff_periods`, from the audit log) replace `client_since`;
+moving into an internal list says nothing at all; `assigned_by` of
+somebody unknown is `{"id": null, "name": "Someone"}`; `completed_by`
+and `uploaded_by` stay unfiltered, like the pages; the import's to-do
+listings may still come from the cache (one wrong trashing, undone by
+the next run); a question's answers follow its visibility in Biwak; a
+push's 12 hours count working time only with quiet hours; the outbox
+knows the item of single-item notification and check-in mails only;
+unsubscribing keeps what still concerns the person (mentions, assigning
+them, reactions to their things); the to-do form carries the rule it
+showed (`recurrence_shown`); several typists are `users-5,7`.
+
+**Still open** (found while building): with `--since`, unchanged
+internal children of a container made visible aren't moved; the
+import's mapping migration guesses the Basecamp project wrong for to-dos
+created inside a list moved to another project before (fixed by the next
+listing); people added to and removed from "People asked" in one editing
+session keep an unsent notification; an old audit row of several
+typists whose first short name looks like `user-<id>-` is still read as
+that person; `OutgoingMail.item` isn't in the outbox admin.
