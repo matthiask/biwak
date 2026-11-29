@@ -323,6 +323,16 @@ class User(AbstractBaseUser):
             return self.email
         return self.someone()
 
+    def name_has_organization(self, viewer):
+        """Whether ``name_for(viewer)`` names the organization already
+        ("Someone at Example Ltd"): lists adding it don't add it again
+        (verification rounds 7 and 8)"""
+        return bool(
+            self.organization_id
+            and not self.full_name
+            and not shows_email(viewer, self)
+        )
+
     def someone(self):
         """The name of a person without one for those who may not see their
         address"""
@@ -548,7 +558,7 @@ class User(AbstractBaseUser):
         if (
             self.organization_id
             and not self.sees_all_access
-            and (self.full_name or shows_email(reader(), self))
+            and not self.name_has_organization(reader())
         ):
             return f"{self}, {self.organization.name}"
         return str(self)

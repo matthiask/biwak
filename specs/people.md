@@ -127,7 +127,9 @@ people only).
   by everybody in a doc, reads like a client), so every page, mail
   sender, the API's `name` and the `@` list follow. `display_name`
   ("Ada, Example Ltd") doesn't add the organization to "Someone at
-  Example Ltd" again (found 2026-11-29, verification round 7). The
+  Example Ltd" again (found 2026-11-29, verification round 7), nor do
+  the `@` list and the feed's person filter (found 2026-11-29,
+  verification round 8; `User.name_has_organization(viewer)`). The
   invitation mail (also "Resend" and "Activate with the mail") and the
   sign-in reset mail are rendered for their recipient like the others
   (`reading_as()`, found 2026-11-29, verification round 7: they showed a

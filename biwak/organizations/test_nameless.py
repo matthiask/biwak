@@ -8,6 +8,7 @@ from django.test import TestCase, override_settings
 
 from biwak.accounts.readers import reading_as
 from biwak.activity.mails import send_mails
+from biwak.activity.models import Mention
 from biwak.items import operations as item_ops
 from biwak.organizations.models import Organization
 from biwak.test_utils import person, project
@@ -116,6 +117,28 @@ class NamelessTest(TestCase):
         # Named people aren't "Someone"
         self.assertNotIn(self.otto.pk, found(self.cleo, "Someone"))
         self.assertNotIn(self.ada.pk, found(self.otto, "ada@"))
+
+    def test_the_mention_list_names_the_organization_once(self):
+        # "Someone at Other Client Ltd" has it (verification round 8)
+        def organization(viewer):
+            self.client.force_login(viewer)
+            response = self.client.get(f"/items/{self.todo.pk}/mentionable/?q=")
+            (olga,) = [p for p in response.json() if p["id"] == self.olga.pk]
+            return olga["name"], olga["organization"]
+
+        self.assertEqual(organization(self.cleo), ("Someone at Other Client Ltd", ""))
+        self.assertEqual(organization(self.ada), (ADDRESS, "Other Client Ltd"))
+
+    def test_the_feeds_person_filter(self):
+        # Not "Someone at Other Client Ltd · Other Client Ltd" (verification
+        # round 8)
+        item_ops.add_comment(self.todo, author=self.olga, content="Two poles")
+        self.client.force_login(self.cleo)
+        response = self.client.get(f"/projects/{self.project.pk}/feed/")
+        self.assertContains(response, "Someone at Other Client Ltd</option>")
+        self.client.force_login(self.ada)
+        response = self.client.get(f"/projects/{self.project.pk}/feed/")
+        self.assertContains(response, f"{ADDRESS} · Other Client Ltd</option>")
 
     def test_a_comment(self):
         item_ops.add_comment(self.todo, author=self.olga, content="Two poles")
@@ -314,6 +337,24 @@ class MentionLabelsTest(TestCase):
         self.assertEqual(response.status_code, 201, response.content)
         self.assertNotIn("olga.private", str(self.comments_for_cleo()))
 
+    def test_an_organization_with_brackets(self):
+        # Left out of the label, which they would end early (found
+        # 2026-11-29, verification round 8)
+        self.other.name = "Other Client [Zurich]"
+        self.other.save()
+        response = self.client.post(
+            f"/api/v1/items/{self.todo.pk}/comments/",
+            {"content": f"Ask @{ADDRESS}"},
+            content_type="application/json",
+            headers={"authorization": f"Bearer {self.secret}"},
+        )
+        self.assertEqual(response.status_code, 201, response.content)
+        self.assertEqual(
+            response.json()["content"],
+            f"Ask [@Someone at Other Client Zurich](person:{self.olga.pk})",
+        )
+        self.assertTrue(Mention.objects.filter(user=self.olga).exists())
+
     def test_a_stored_label_of_somebody_unknown(self):
         # Stored before: Sam can't see the item, so pages show the label
         item_ops.add_comment(
@@ -340,4 +381,55 @@ class MentionLabelsTest(TestCase):
             self.assertEqual(
                 mentions.plain(f"Ask [@Sam](person:{self.sam.pk})", self.todo),
                 "Ask @Sam",
+            )
+
+    def test_a_stored_neutral_label(self):
+        """Shown as the reader's current name for the person, in the
+        reader's language (decided 2026-11-29 by the user, verification
+        round 8: "Someone at Old Ltd" went stale, in the typist's
+        language); readers who may not know the person read it with the
+        organization as written, never their name (specs/access.md)"""
+        from django.utils import translation
+
+        from biwak.activity import mentions
+
+        text = f"Ask [@Jemand von Old Ltd](person:{self.olga.pk})"
+        # Olga can't see the item any more: the label is shown
+        self.project.memberships.filter(user=self.olga).delete()
+        for reader, language, shown in [
+            (self.ada, "en", "Ask @olga.private"),
+            (self.cleo, "en", "Ask @Someone at Old Ltd"),
+            (self.cleo, "de", "Ask @Jemand von Old Ltd"),
+            (None, "en", "Ask @Someone at Old Ltd"),
+        ]:
+            with (
+                self.subTest(reader=reader, language=language),
+                reading_as(reader),
+                translation.override(language),
+            ):
+                self.assertEqual(mentions.plain(text, self.todo), shown)
+        item_ops.add_comment(self.todo, author=self.ada, content=text)
+        self.client.force_login(self.cleo)
+        response = self.client.get(f"/todos/{self.todo.pk}/")
+        self.assertContains(response, "Ask @Someone at Old Ltd")
+        self.client.force_login(self.ada)
+        response = self.client.get(f"/todos/{self.todo.pk}/")
+        self.assertContains(response, "Ask @olga.private")
+        # Named since
+        self.olga.full_name = "Olga Example"
+        self.olga.save()
+        # A new request (names are computed once per reader)
+        self.ada.refresh_from_db()
+        del self.ada._display_names
+        with reading_as(self.ada):
+            self.assertEqual(mentions.plain(text, self.todo), "Ask @Olga")
+        with reading_as(self.cleo):
+            self.assertEqual(mentions.plain(text, self.todo), "Ask @Someone at Old Ltd")
+        # A label typed by hand stays
+        with reading_as(self.ada):
+            self.assertEqual(
+                mentions.plain(
+                    f"Ask [@Someone special](person:{self.olga.pk})", self.todo
+                ),
+                "Ask @Someone special",
             )

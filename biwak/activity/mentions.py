@@ -25,7 +25,13 @@ from biwak.accounts.readers import reader, reading_as  # noqa: F401
 from biwak.activity.models import Mention
 from biwak.activity.notify import people_who_see
 from biwak.activity.operations import is_importing, subscribe
-from biwak.organizations.names import display_name, display_names, mention_label
+from biwak.organizations.names import (
+    display_name,
+    display_names,
+    mention_label,
+    safe_label,
+    shown_label,
+)
 from biwak.projects.models import knows_everybody, knows_people_of
 
 
@@ -52,7 +58,8 @@ def known_to(people, project, person):
 def syntax(user, viewer=None):
     """The mention with the name the viewer (the one typing) sees, safe for
     every reader (``mention_label()``: never an address)"""
-    return f"[@{mention_label(user, display_name(user, viewer))}](person:{user.pk})"
+    label = safe_label(mention_label(user, display_name(user, viewer)))
+    return f"[@{label}](person:{user.pk})"
 
 
 def unknown(ids, people):
@@ -66,6 +73,32 @@ def unknown(ids, people):
         user.pk: user
         for user in User.objects.filter(pk__in=ids).select_related("organization")
     }
+
+
+def others(ids, people, item=None, *, public=False):
+    """``{ID: function(label) -> shown label}`` of those mentioned (``ids``)
+    not in ``people``, whose labels are shown (``names.shown_label()``):
+    their current name for readers who may know them (``known_to()`` in
+    the item's project; everybody's for own staff), not on public pages"""
+    users = unknown(ids, people)
+    viewer = reader()
+    if public or not users:
+        knowing = set()
+    elif item is not None:
+        knowing = set(
+            known_to(
+                User.objects.filter(pk__in=users), item.project, viewer
+            ).values_list("pk", flat=True)
+        )
+    else:
+        knowing = set(users) if knows_everybody(viewer) else set()
+
+    def label(user):
+        return lambda written: shown_label(
+            user, written, knows=user.pk in knowing, viewer=viewer
+        )
+
+    return {pk: label(user) for pk, user in users.items()}
 
 
 def mentioned_ids(text):
@@ -102,13 +135,13 @@ def plain(text, item=None):
     text = str(text or "")
     ids = mentioned_ids(text)
     people = visible_people(item, ids) if item is not None else {}
-    others = unknown(ids, people)
+    labels = others(ids, people, item)
 
     def show(match):
         if user := people.get(int(match[2])):
             return f"@{display_name(user, reader())}"
-        if user := others.get(int(match[2])):
-            return f"@{mention_label(user, match[1])}"
+        if label := labels.get(int(match[2])):
+            return f"@{label(match[1])}"
         return f"@{match[1]}"
 
     return MENTION.sub(show, text)
@@ -194,7 +227,11 @@ def candidates_for(project, visible, query, *, for_user):
         {
             "id": user.pk,
             "name": user.name_for(for_user),
-            "organization": user.organization_name,
+            # Not again after "Someone at Example Ltd" (verification
+            # round 8)
+            "organization": ""
+            if user.name_has_organization(for_user)
+            else user.organization_name,
             "short_name": names.get(user.pk) or user.short_name_for(for_user),
             # What the mention stores (``syntax()``), never an address
             "label": mention_label(
@@ -258,7 +295,7 @@ def resolve(item, text, *, author):
         if index + 2 < len(parts):
             label = parts[index + 1]
             if user := written.get(int(parts[index + 2])):
-                label = mention_label(user, label)
+                label = safe_label(mention_label(user, label))
             result.append(f"[@{label}](person:{parts[index + 2]})")
     return "".join(result)
 

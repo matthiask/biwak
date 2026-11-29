@@ -124,6 +124,29 @@ class MailClientsTest(ReceiveMixin, ReplyTestCase):
         self.assertFalse(Notification.objects.filter(user=dora).exists())
         self.assertTrue(Mention.objects.filter(user=self.ada).exists())
 
+    def test_staff_mention_somebody_without_a_name(self):
+        """By the address's local part, as staff read them, like the API
+        (found 2026-11-29, verification round 8: nobody read during the
+        webhook, so "@olga" didn't match "Someone at …")"""
+        olga = person("Olga", client=True)
+        olga.full_name = ""
+        olga.email = "olga@example.org"
+        olga.save()
+        self.project.memberships.create(user=olga)
+        mail = sample(
+            "gmail_en.eml",
+            self.token(),
+            replace=[("@bea@example.org can", "@olga can")],
+        )
+        with self.captureOnCommitCallbacks(execute=True):
+            message = self.receive(mail)
+        self.assertEqual(message.status, InboundStatus.POSTED)
+        self.assertIn(
+            f"[@Someone at Example Client Ltd](person:{olga.pk}) can",
+            message.comment.content,
+        )
+        self.assertTrue(Mention.objects.filter(user=olga).exists())
+
     def test_attachments(self):
         message = self.receive(sample("apple_mail_en.eml", self.token()))
         attachment = Attachment.objects.get()

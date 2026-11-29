@@ -164,6 +164,20 @@ outside changed nothing but fields the batch changed (decided
   staff), and labels stored before that are the address or its local
   part (and not the person's name) read as the neutral name wherever the
   label is shown (pages, mails, `*_html`, plain text, public pages).
+  Brackets are left out of a label (an organization "Example [Zurich]"
+  ended the syntax early, found 2026-11-29, verification round 8;
+  `names.safe_label()`, like `frontend/mentions.js`). **Stored neutral
+  labels** ("Someone at Old Ltd", "Jemand von …", in the typist's
+  language, stale after renames and moves) are shown as the reader's
+  current name for the person, in the reader's language (decided
+  2026-11-29 by the user, verification round 8; `names.shown_label()`):
+  readers who may know the person (`known_to()`) read what they read
+  elsewhere (an address's local part for staff, the name given since);
+  the others (clients reading non-members, public pages) the neutral
+  name with the organization as written, in their language, never more
+  than the text says (`access.md`: guessing IDs lists nobody). Addresses
+  stored as labels are shown the same way to those who may know the
+  person. The stored text keeps what was written.
   The API's raw text of mentions stored before keeps them (left as is:
   rewriting stored texts would also mean docs' live state).
 - **Mails and plain text** (excerpts) render mentions the same way,
@@ -189,6 +203,12 @@ outside changed nothing but fields the batch changed (decided
   verification round 7): people without a name by "Someone at
   <organization>" (each word: "Someone", "at", the organization's
   name), and by address only those they see (`mentions._matching()`).
+  The list doesn't add the organization to "Someone at <organization>"
+  again (`organization` empty, `User.name_has_organization()`; found
+  2026-11-29, verification round 8), nor does the feed's person filter.
+  Mail replies resolve `@` as the one replying reads (`reading_as()`,
+  like the API: staff's `@localpart` of a person without a name didn't
+  resolve, found then), the labels in their language.
 - **Saving** (`mentions.update(item, text, comment=None, actor,
   event=None)`, called by the operations saving texts): ignores people
   who can't see the item (a hand-typed mention of them stays plain text)

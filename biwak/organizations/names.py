@@ -4,7 +4,13 @@ has the same short name, and the full name when that is still the same.
 The rule lives here, nowhere else; everything that prints a short name
 (templates, mentions, the ``@`` list, mails) asks ``display_name()``."""
 
+import functools
+import re
 from collections import defaultdict
+
+from django.conf import settings
+from django.utils import translation
+from django.utils.translation import gettext
 
 
 def short_label(person, same):
@@ -74,3 +80,65 @@ def mention_label(person, name):
     ):
         return person.someone()
     return name
+
+
+def safe_label(label):
+    """Without brackets, which would end the syntax's ``[@…]`` early: an
+    organization's name "Example [Zurich]" (found 2026-11-29, verification
+    round 8; ``frontend/mentions.js`` strips them the same way)"""
+    return re.sub(r"[\[\]]", "", label)
+
+
+@functools.cache
+def _neutral_names():
+    """``(before, after)`` around the organization of "Someone at
+    %(organization)s" and the plain "Someone", in every language"""
+    around, plain = set(), set()
+    for language, _name in settings.LANGUAGES:
+        with translation.override(language):
+            before, _sep, after = gettext("Someone at %(organization)s").partition(
+                "%(organization)s"
+            )
+            around.add((before, after))
+            plain.add(gettext("Someone"))
+    return around, plain
+
+
+def neutral_organization(label):
+    """The organization a stored neutral label names ("Someone at Old Ltd",
+    "Jemand von Old Ltd", in the typist's language): "" for "Someone", None
+    for any other label"""
+    around, plain = _neutral_names()
+    if label in plain:
+        return ""
+    for before, after in around:
+        if (
+            len(label) > len(before) + len(after)
+            and label.startswith(before)
+            and label.endswith(after)
+        ):
+            return label[len(before) : len(label) - len(after)]
+    return None
+
+
+def shown_label(person, label, *, knows, viewer):
+    """A mention's label as shown where the reader doesn't read the person's
+    current name (they can't see the item, the reader may not know them,
+    public pages): as written, but a neutral label or an address is the
+    reader's current name for the person when they may know them, in the
+    reader's language (decided 2026-11-29 by the user, verification round
+    8: "Someone at Old Ltd" went stale after renames and moves). Readers
+    who may not know them read the neutral name with the organization as
+    written, in their language: never anything the text doesn't say, so
+    guessing IDs tells nothing (specs/access.md)."""
+    organization = neutral_organization(label)
+    if organization is None and mention_label(person, label) == label:
+        return label
+    if knows:
+        return display_name(person, viewer)
+    if organization is None:
+        # An address stored before verification round 7
+        return person.someone()
+    if not organization:
+        return gettext("Someone")
+    return gettext("Someone at %(organization)s") % {"organization": organization}

@@ -265,7 +265,12 @@ class ComboboxSelect(forms.Select):
 
 def person_label(person):
     """Who someone is, in a long list of people: "Ada Example · Example
-    Client Ltd", the organization's name (staff without one: "staff")"""
+    Client Ltd", the organization's name (staff without one: "staff");
+    not again after "Someone at Example Client Ltd" (verification round 8)"""
+    from biwak.accounts.readers import reader
+
+    if person.name_has_organization(reader()):
+        return str(person)
     if person.organization_id:
         return f"{person} · {person.organization_name}"
     if not person.is_client:
