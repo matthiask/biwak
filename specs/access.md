@@ -89,11 +89,16 @@ through every entry point (`AGENTS.md`).
   created before that rule. **A former staff member made a client**
   changes of what they created as staff only what clients create
   (to-dos, comments, messages; decided 2026-11-28 by the user,
-  verification round 2): `User.client_since`, set by
-  `org_ops.made_client()`, backfilled from the audit log (the last time
-  `is_client` was ticked); what they created since counts as a client's,
-  and their files from before aren't their organization's clients'
-  uploads either.
+  verification round 2): `User.staff_periods`, the periods they were
+  staff (decided 2026-11-29, verification round 4: `client_since`, the
+  last time they were made a client, took what a client made staff and
+  client again had created as a client; the user's intent is that they
+  lose only what they created as staff), ended by
+  `org_ops.made_client()` and started by `made_staff()` (the Django
+  admin), backfilled from the audit log's changes of `is_client` (or
+  the earlier `client_since`); what they created as a client counts as a
+  client's, and their files from their time as staff aren't their
+  organization's clients' uploads either (`User.was_staff_at()`).
 - **To-dos are shared work:** clients change every field of a visible
   to-do (title, notes, assignees, due date, repeat rule), also of to-dos
   staff created (decided 2026-11-20; `can_change()` covers renaming,

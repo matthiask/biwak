@@ -181,11 +181,16 @@ class User(AbstractBaseUser):
     created_by_invitation = models.BooleanField(
         _("created by an invitation"), default=False
     )
-    # When staff were made a client (``org_ops.made_client()``): of what
-    # they created before, they change only what clients create
+    # When they were staff, for people made a client (and maybe staff
+    # again): ``[from, until]`` as ISO times, ``from`` None for staff from
+    # the start, ``until`` None while they're staff. Of what they created
+    # as staff, a client changes only what clients create
     # (``items.operations.can_change()``, decided 2026-11-28 by the user,
-    # verification round 2); empty for clients from the start
-    client_since = models.DateTimeField(_("client since"), null=True, blank=True)
+    # verification round 2); periods, so a client made staff and client
+    # again keeps what they created as a client (verification round 4,
+    # 2026-11-29). Set by ``org_ops.made_client()`` and ``made_staff()``;
+    # empty for clients from the start.
+    staff_periods = models.JSONField(_("staff periods"), default=list, blank=True)
     # The day the person left (specs/activation.md, "People who left"): set
     # by deactivating and by the importer for people Basecamp no longer has,
     # cleared by activating. Inactive people without it wait to be activated.
@@ -379,6 +384,16 @@ class User(AbstractBaseUser):
         from biwak.accounts.quiet import away_text
 
         return away_text(self)
+
+    def was_staff_at(self, moment):
+        """Whether the person was staff at ``moment`` (``staff_periods``);
+        for clients, who may have been staff before"""
+        for start, end in self.staff_periods:
+            if (start is None or dt.datetime.fromisoformat(start) <= moment) and (
+                end is None or moment < dt.datetime.fromisoformat(end)
+            ):
+                return True
+        return False
 
     @property
     def is_external(self):

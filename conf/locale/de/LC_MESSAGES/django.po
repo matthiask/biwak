@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Biwak\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-28 19:58+0100\n"
+"POT-Creation-Date: 2026-11-29 01:52+0100\n"
 "PO-Revision-Date: 2026-11-22 14:00+0100\n"
 "Last-Translator: Biwak\n"
 "Language-Team: German\n"
@@ -524,8 +524,8 @@ msgid "created by an invitation"
 msgstr "mit einer Einladung angelegt"
 
 #: biwak/accounts/models.py
-msgid "client since"
-msgstr "Kund:in seit"
+msgid "staff periods"
+msgstr "Zeiten als Mitarbeitende"
 
 #: biwak/accounts/models.py
 msgid "left on"
@@ -8959,6 +8959,9 @@ msgstr "Öffentlich geteilt bis %(date)s"
 #, python-format
 msgid "Color: %(color)s"
 msgstr "Farbe: %(color)s"
+
+#~ msgid "client since"
+#~ msgstr "Kund:in seit"
 
 #, python-format
 #~ msgid "Staff in %(organization)s would make this client organization an external one: choose your own organization or an external one too."

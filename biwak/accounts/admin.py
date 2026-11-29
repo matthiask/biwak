@@ -130,6 +130,7 @@ class UserAdmin(admin.ReadWriteModelAdmin):
             access_changed,
             left_own_staff,
             made_client,
+            made_staff,
             sight,
         )
 
@@ -157,6 +158,8 @@ class UserAdmin(admin.ReadWriteModelAdmin):
             obj.is_client,
         ):
             access_changed([obj.pk], seen=seen)
+        if before.is_client and not obj.is_client:
+            made_staff(obj)
         if obj.is_client and not before.is_client:
             made_client(obj, actor=request.user)
         elif before.sees_all_access and not obj.sees_all_access:

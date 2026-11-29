@@ -1579,9 +1579,9 @@ def top_refused():
 
 def _created_as_client(creator, item):
     """Whether ``creator`` (a client now) created ``item`` as a client: a
-    former staff member made a client (``client_since``) created what's
-    older as staff"""
-    return creator.client_since is None or item.created_at >= creator.client_since
+    former staff member made a client created what's from when they were
+    staff as staff (``User.staff_periods``)"""
+    return not creator.was_staff_at(item.created_at)
 
 
 def can_change(user, item):
