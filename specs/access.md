@@ -391,7 +391,9 @@ on the hot path.
     deadlocked, with copies too (decided 2026-11-29 by the user,
     verification round 10, replacing the one exception to the order).
     Passed an id (the request read no project: a live save, an upload
-    into a doc, a list a to-do is created in), its project is read,
+    into a doc, a list a to-do is created in, a reply by mail, which
+    follows its item, decided 2026-11-29 by the user after verification
+    round 10, `notifications.md`), its project is read,
     locked and read again; moved meanwhile, the new one is locked too:
     waiting when it's higher than all the operation holds, else only
     without waiting (`Busy` if somebody holds it). The order check covers

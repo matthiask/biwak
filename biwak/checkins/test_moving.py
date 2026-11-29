@@ -204,6 +204,25 @@ class MovedMeanwhileTest(CheckinTestCase):
         attachment = Attachment.objects.get(name="notes.txt")
         self.assertEqual((attachment.item, attachment.project), (answer, self.intranet))
 
+    def test_a_mail_reply_racing_the_move(self):
+        """The token's question read before it moved: the answer follows it
+        into Intranet, where Bob sees it (decided 2026-11-29 by the user,
+        after verification round 10; refused "no access" before)"""
+        from biwak.inbound import receive
+        from biwak.inbound.models import InboundMessage, InboundStatus, ReplyToken
+
+        self.run_at("2027-03-22 09:00")
+        occurrence = Occurrence.objects.get(question=self.item.question)
+        token = ReplyToken.objects.create(
+            user=self.bob, item=self.item, occurrence=occurrence
+        )
+        token.item = self.move()
+        message = InboundMessage(token=token)
+        status = receive._post_content(message, token, "Fine", [], [])
+        self.assertEqual(status, InboundStatus.POSTED)
+        message.answer.refresh_from_db()
+        self.assertEqual(message.answer.project, self.intranet)
+
     def test_people_asked_checked_against_where_it_is(self):
         """Editing "People asked" with the question read before it moved:
         Cleo, a client of Website only, can't see it in Intranet"""

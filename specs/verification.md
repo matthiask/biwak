@@ -1916,10 +1916,7 @@ under the lock), `stale.warn()` (chooses under each project's lock),
 `prepare()` (takes the lock only for a missing or changed state, without
 waiting), a failed live save (still due since the first typing, tried
 again after the next pause, `access.md`),
-`collaboration.md` (corrected). Open, a question for the user: a reply
-by mail to an item moved to another project meanwhile is refused "no
-access" (`MovedAway` in `_post_stored()`, `lock_projects_of(item)` on the
-token's instance) even when the person sees it there; it could follow
-the item (`lock_projects_of(item.pk)`: the new project locked in order,
-`Busy` otherwise, and `add_comment()`/`answer()` check sight again under
-the lock).
+`collaboration.md` (corrected). A reply by mail to an item moved to
+another project meanwhile was refused "no access" (`MovedAway`) even
+when the person sees it there: it follows the item now (decided
+2026-11-29 by the user, `notifications.md`).
