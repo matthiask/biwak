@@ -12,6 +12,7 @@ from ninja.errors import HttpError
 
 from biwak.api_conventions import ItemOut, PersonOut, absolute, item_out, person_out
 from biwak.items.api import item_for
+from biwak.items.models import SHAREABLE
 from biwak.permissions import api_staff_only
 from biwak.public_links import operations as ops
 from biwak.public_links.models import DEFAULT_DAYS, PublicLink
@@ -49,11 +50,15 @@ def _shareable(request, item_id):
     _staff_only(request)
     if item.project.is_template:
         raise HttpError(400, _("Items in templates can't be shared publicly."))
-    if not item.is_shareable:
+    if item.kind not in SHAREABLE:
         raise HttpError(
             400,
             _("Only to-dos, messages, docs and files can be shared."),
         )
+    if not item.is_shareable:
+        # The reason (decided 2026-11-29 by the user, verification); drafts
+        # are 404 already, nobody's business
+        raise HttpError(400, _("Nothing in an archived project or list can be shared."))
     return item
 
 

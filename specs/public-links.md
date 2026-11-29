@@ -19,7 +19,11 @@ operations, views, API).
   in archived projects (verification round 2, 2026-11-28: the link was
   made and listed, its page a 404 until the project was unarchived), nor
   for to-dos in archived lists (decided 2026-11-28 by the user,
-  verification round 2).
+  verification round 2). The API's 400 says why: "Nothing in an
+  archived project or list can be shared." (decided 2026-11-29 by the
+  user, verification: it said only to-dos, messages, docs and files can
+  be shared); the pages don't offer "Share…" there. Drafts are a 404,
+  like everywhere.
 - **By staff, on any item they see** (internal or visible to clients):
   the second, destructive button is the safeguard. Clients can't create
   public links, like the visibility switches (`access.md`).
