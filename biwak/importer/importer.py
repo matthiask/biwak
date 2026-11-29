@@ -1521,12 +1521,13 @@ class Importer(Resolver):
                     " imported again"
                 )
                 return self.report
+            mapped, project = project, self._merged(project)
             self.say(f"  {len(people)} people")
             for person in people:
                 self._people_by_sgid[person.get("attachable_sgid")] = person["id"]
             self._members(rec, project, people)
             self._dock(rec, project)
-            self._finish(project_id, project)
+            self._finish(project_id, project, mapped=mapped)
         if self.archive and rec.get("status") != "archived":
             # Only reached when the import went through: a failure raises
             if not self.dry:
@@ -1550,14 +1551,30 @@ class Importer(Resolver):
                     project_ops.recompute_activity()
             raise
 
-    def _finish(self, bucket_id, project):
-        """What follows a project's or template's tools"""
+    def _merged(self, project):
+        """Where the run imports to: the project, or the one it was merged
+        into in Biwak, following later merges (decided 2026-11-29,
+        specs/merging-projects.md). Its recordings are updated where they
+        are, as items moved in Biwak are; people new in the Basecamp project
+        and new recordings go there too. The merged project stays as it
+        is, archived; its mapping stays on it."""
+        if project is None or project.merged_into_id is None:
+            return project
+        end = project_ops.merged_end(project)
+        self.say(f"  merged into {end.name} in Biwak: imported there")
+        return end
+
+    def _finish(self, bucket_id, project, *, mapped=None):
+        """What follows a project's or template's tools; ``mapped``: the
+        project the Basecamp project is mapped to, if it was merged into
+        ``project`` (``_merged()``)"""
+        mapped = mapped or project
         self._trashed_recordings(bucket_id)
         self._missing_groups_todos()
-        self._missing(project)
+        self._missing(mapped)
         self._archived_recordings(bucket_id)
         if not self.dry:
-            self._bookmarks(project)
+            self._bookmarks(mapped)
             project_ops.recompute_activity()
         self._people_who_left()
 

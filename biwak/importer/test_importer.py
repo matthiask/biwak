@@ -5804,3 +5804,85 @@ class FillScheduleTest(ImportCase):
         ops.complete(self.food.item, actor=self.ada)
         self.assertEqual(self.run_import().schedules, [])
         self.assertEqual(self.food.recurrence, "")
+
+
+class MergedInBiwakTest(ImportCase):
+    """The Basecamp project's Biwak project merged into another one: later
+    runs import there, its recordings updated where they are now, new
+    ones and people new in Basecamp too; the merged project stays
+    archived and empty (decided 2026-11-29, specs/merging-projects.md)"""
+
+    LATER = "2026-03-01T08:00:00.000Z"
+
+    def setUp(self):
+        super().setUp()
+        self.run_import()
+        self.camp = Project.objects.get(name="Camp kitchen")
+        self.website = project_ops.create_project(name="Website", actor=self.ada)
+        self.count = Item.objects.count()
+        project_ops.merge_project(self.camp, into=self.website, actor=self.ada)
+
+    def run_import(self, **kwargs):
+        self.lines = []
+        importer = Importer(
+            self.client_, actor=self.ada, progress=self.lines.append, **kwargs
+        )
+        return importer.run(support.PROJECT)
+
+    def test_a_later_run_follows_the_merge(self):
+        data = self.client_.data
+        data["/todolists/301/todos.json"][0] |= {
+            "updated_at": self.LATER,
+            "title": "Buy zebra food",
+        }
+        todos = data["/todolists/301/todos.json"]
+        todos.append(todos[0] | {"id": 3099, "title": "Wash the pots"})
+        data[f"/projects/{support.PROJECT}/people.json"].append(support.EVE)
+        self.run_import()
+        self.assertIn("  merged into Website in Biwak: imported there", self.lines)
+        food = self.item("Buy zebra food")
+        self.assertEqual(food.project, self.website)
+        self.assertEqual(self.item("Wash the pots").project, self.website)
+        # Nothing imported again, nothing in the merged project
+        self.assertEqual(Item.objects.count(), self.count + 1)
+        self.assertFalse(Item.objects.filter(project=self.camp).exists())
+        self.camp.refresh_from_db()
+        self.assertIsNotNone(self.camp.archived_at)
+        self.assertTrue(
+            self.website.is_member(User.objects.get(email="eve@example.org"))
+        )
+        self.assertFalse(self.camp.is_member(User.objects.get(email="eve@example.org")))
+        self.assertEqual(visibility.check(), [])
+
+    def test_moves_in_basecamp_followed_there(self):
+        """Both lists are in the target now: Basecamp's move is made"""
+        data = self.client_.data
+        rec = data["/todolists/301/todos.json"].pop(0)
+        data["/todolists/302/todos.json"].append(rec | {"updated_at": self.LATER})
+        self.run_import()
+        food = self.item("Buy giraffe food")
+        self.assertEqual(food.parent, self.item("Budget"))
+        self.assertEqual(food.project, self.website)
+        self.assertEqual(visibility.check(), [])
+
+    def test_merged_again(self):
+        zoo = project_ops.create_project(name="Zoo", actor=self.ada)
+        project_ops.merge_project(self.website, into=zoo, actor=self.ada)
+        todos = self.client_.data["/todolists/301/todos.json"]
+        todos.append(todos[0] | {"id": 3099, "title": "Wash the pots"})
+        self.run_import()
+        self.assertIn("  merged into Zoo in Biwak: imported there", self.lines)
+        self.assertEqual(self.item("Wash the pots").project, zoo)
+
+    def test_the_merged_projects_fields(self):
+        """A rename in Basecamp renames the merged project, not the target"""
+        self.client_.data[f"/projects/{support.PROJECT}.json"] |= {
+            "name": "Camp kitchen 2",
+            "updated_at": self.LATER,
+        }
+        self.run_import()
+        self.camp.refresh_from_db()
+        self.website.refresh_from_db()
+        self.assertEqual(
+            (self.camp.name, self.website.name), ("Camp kitchen 2", "Website")
+        )

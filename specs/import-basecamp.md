@@ -401,6 +401,12 @@ project. Waiting for Basecamp's account export to confirm the plan.
   Biwak now (found 2026-11-29 in the risks checked again: one moved to
   another project before a stopped run's bookmarks was never
   bookmarked).
+- **Merged in Biwak** (decided 2026-11-29, `merging-projects.md`): a run
+  for a Basecamp project whose Biwak project was merged into another
+  one imports into that one (`Importer._merged()`, following
+  `merged_into` to the end): recordings updated where they are, new
+  people and recordings there; the merged project stays archived and
+  keeps the mapping and Basecamp's field changes.
 - **Archived projects** depend on the export: if it makes a browsable
   archive easily, archived projects may not be imported at all;
   otherwise a cutoff by `updated_at` (open).
