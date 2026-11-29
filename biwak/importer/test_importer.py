@@ -60,11 +60,22 @@ OWN_TABLES = ("importer_", "accounts_", "organizations_", "audit_")
 
 
 class ImportCase(TestCase):
-    """Ada (staff) runs the import; Bob and Cleo don't have accounts yet"""
+    """Ada (staff) runs the import; Bob and Cleo don't have accounts yet
 
-    def setUp(self):
-        self.ada = person("Ada", is_admin=True)
-        self.client_ = support.FakeClient()
+    Classes whose tests all start from the same import run it once in
+    ``setUpTestData()`` (``import_once()``): each test starts from its
+    result, the database rolled back, the client (its data, its counts)
+    and Ada copied (Django's ``TestData``)."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.ada = person("Ada", is_admin=True)
+        cls.client_ = support.FakeClient()
+
+    @classmethod
+    def import_once(cls, **kwargs):
+        """The import every test of the class starts from"""
+        return Importer(cls.client_, actor=cls.ada, **kwargs).run(support.PROJECT)
 
     def run_import(self, **kwargs):
         importer = Importer(self.client_, actor=self.ada, **kwargs)
@@ -645,6 +656,11 @@ class QueriesTest(ImportCase):
 
 
 class SecondRunTest(ImportCase):
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        cls.import_once()
+
     def snapshot(self):
         return {
             model.__name__: model.objects.count()
@@ -665,7 +681,6 @@ class SecondRunTest(ImportCase):
         }
 
     def test_a_second_run_changes_nothing(self):
-        self.run_import()
         before = self.snapshot()
         events = set(Event.objects.values_list("pk", flat=True))
         downloads = len(self.client_.downloads)
@@ -683,7 +698,6 @@ class SecondRunTest(ImportCase):
     def test_unchanged_recordings_keep_their_times(self):
         """A rerun doesn't write Basecamp's times onto what it skips: an
         item changed in Biwak since keeps its own"""
-        self.run_import()
         later = timezone.now()
         Item.objects.update(updated_at=later)
         self.run_import()
@@ -692,7 +706,6 @@ class SecondRunTest(ImportCase):
         )
 
     def test_people_assigned_since_the_last_run_at_the_last_change(self):
-        self.run_import()
         food = self.item("Buy giraffe food")
         todo = self.client_.data["/todolists/301/todos.json"][0]
         todo["assignees"] = [*todo["assignees"], support.ADA]
@@ -709,14 +722,12 @@ class SecondRunTest(ImportCase):
         )
 
     def test_a_columns_new_color(self):
-        self.run_import()
         column = self.client_.data["/card_tables/600.json"]["lists"][1]
         column |= {"color": "aqua", "updated_at": "2026-03-01T08:00:00.000Z"}
         self.run_import()
         self.assertEqual(Group.objects.get(title="Cooking").color, "glacier")
 
     def test_a_second_run_updates_what_changed(self):
-        self.run_import()
         food = self.item("Buy giraffe food")
         data = self.client_.data
         todo = data["/todolists/301/todos.json"][0]
@@ -782,7 +793,6 @@ class SecondRunTest(ImportCase):
         a later run brings over is recorded without a person, at Basecamp's
         time, noted as the import's (decided 2026-11-28: a to-do's creator
         who had left months before "edited" it)"""
-        self.run_import()
         data = self.client_.data
         changed = {"updated_at": "2026-03-01T08:00:00.000Z"}
         todo = data["/todolists/301/todos.json"][0]
@@ -809,7 +819,6 @@ class SecondRunTest(ImportCase):
 
         from django.apps import apps
 
-        self.run_import()
         food = self.item("Buy giraffe food")
         rules = self.item("Camp rules")
         ms = at("2026-03-01T08:00:00.123000+00:00")
@@ -852,7 +861,6 @@ class SecondRunTest(ImportCase):
             self.assertNotIn("imported", e.data)
 
     def test_documents_get_their_title_as_a_heading_once(self):
-        self.run_import()
         rules = self.item("Camp rules")
         self.assertTrue(rules.doc.content.startswith("# Camp rules\n\n"))
         self.run_import()
@@ -862,13 +870,17 @@ class SecondRunTest(ImportCase):
 
     def test_the_visibility_switch_follows_basecamp(self):
         """Switching doesn't change ``updated_at``: only ``--full`` sees it"""
-        self.run_import()
         message = self.client_.data["/message_boards/200/messages.json"][1]
         message["visible_to_clients"] = False
         self.run_import()
         self.assertTrue(self.item("We have a camp").is_client_visible)
         self.run_import(full=True)
         self.assertFalse(self.item("We have a camp").is_client_visible)
+
+
+class InterruptedRunTest(ImportCase):
+    """A run after one stopped in the middle (not from SecondRunTest's
+    import: there is none before it)"""
 
     def test_an_interrupted_run_continues(self):
         # The run stops in the middle (the connection fails)
@@ -899,6 +911,11 @@ class UndoingBiwakTest(ImportCase):
     meanwhile; when Biwak's change is newer than Basecamp's, that happens
     now, by Biwak, noted as the Basecamp import (decided 2026-11-27)"""
 
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        cls.import_once()
+
     def run_again(self):
         importer = Importer(self.client_, actor=self.ada, full=True)
         importer.run(support.PROJECT)
@@ -916,7 +933,6 @@ class UndoingBiwakTest(ImportCase):
         ]
 
     def test_completed_in_biwak_is_reopened_now(self):
-        self.run_import()
         item = self.item("Raise the rate for Cleo")
         ops.complete(item, actor=self.ada)
         before = timezone.now()
@@ -930,7 +946,6 @@ class UndoingBiwakTest(ImportCase):
         self.assertEqual(self.lines(item)[-2:], ["completed this", "reopened this"])
 
     def test_reopened_in_biwak_is_completed_now(self):
-        self.run_import()
         item = self.item("Pick a camp date")
         ops.reopen(item, actor=self.ada)
         before = timezone.now()
@@ -942,7 +957,6 @@ class UndoingBiwakTest(ImportCase):
         self.assertEqual(event.data["imported"], "basecamp")
 
     def test_the_page_says_so(self):
-        self.run_import()
         item = self.item("Raise the rate for Cleo")
         ops.complete(item, actor=self.ada)
         self.run_again()
@@ -967,6 +981,11 @@ class UndoingBiwakEverywhereTest(ImportCase):
     run_again = UndoingBiwakTest.run_again
     last_event = UndoingBiwakTest.last_event
 
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        cls.import_once()
+
     def assertUndoneNow(self, item, action, before, actor=None):
         event = self.last_event(item)
         self.assertEqual(
@@ -976,7 +995,6 @@ class UndoingBiwakEverywhereTest(ImportCase):
         self.assertGreaterEqual(event.created_at, before)
 
     def test_a_title(self):
-        self.run_import()
         item = self.item("Raise the rate for Cleo")
         ops.update_todo(item, actor=self.ada, title="Lower the rate")
         before = timezone.now()
@@ -986,7 +1004,6 @@ class UndoingBiwakEverywhereTest(ImportCase):
         self.assertUndoneNow(item, Action.EDITED, before)
 
     def test_assignees(self):
-        self.run_import()
         item = self.item("Raise the rate for Cleo")
         ops.assign(item, [self.ada], actor=self.ada)
         before = timezone.now()
@@ -995,7 +1012,6 @@ class UndoingBiwakEverywhereTest(ImportCase):
         self.assertUndoneNow(item, Action.UNASSIGNED, before)
 
     def test_a_move(self):
-        self.run_import()
         item = self.item("Raise the rate for Cleo")
         ops.move_todo(item, todolist=self.item("Budget"), actor=self.ada)
         before = timezone.now()
@@ -1005,7 +1021,6 @@ class UndoingBiwakEverywhereTest(ImportCase):
         self.assertUndoneNow(item, Action.MOVED, before)
 
     def test_a_message(self):
-        self.run_import()
         item = self.item("We have a camp")
         from biwak.files import operations as file_ops
 
@@ -1020,7 +1035,6 @@ class UndoingBiwakEverywhereTest(ImportCase):
         """Not merged into the creator's own edit, which stays theirs"""
         from biwak.files import operations as file_ops
 
-        self.run_import()
         item = self.item("Public doc")
         file_ops.update_doc(item, actor=self.ada, content="# Public doc\n\nMine")
         before = timezone.now()
@@ -1034,7 +1048,6 @@ class UndoingBiwakEverywhereTest(ImportCase):
         )
 
     def test_basecamps_newer_change_at_its_time(self):
-        self.run_import()
         item = self.item("Raise the rate for Cleo")
         ops.update_todo(item, actor=self.ada, title="Lower the rate")
         self.client_.data["/todolists/301/todos.json"][1] |= {
@@ -1052,10 +1065,14 @@ class SubscribersLaterTest(ImportCase):
     who unsubscribed in Biwak isn't subscribed again (decided 2026-11-28
     by the user, verification round 2)"""
 
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        cls.import_once()
+
     def test_only_added(self):
         from biwak.activity import operations as activity_ops
 
-        self.run_import()
         item = self.item("We have a camp")
         bob = User.objects.get(email="bob@example.org")
         dan = person("Dan")
@@ -1080,7 +1097,6 @@ class SubscribersLaterTest(ImportCase):
     def test_not_who_lost_access(self):
         # Found 2026-11-28 in verification round 3: a later run subscribed
         # a member removed in Biwak again
-        self.run_import()
         item = self.item("We have a camp")
         bob = User.objects.get(email="bob@example.org")
         project_ops.remove_member(self.project, bob, actor=self.ada)
@@ -1089,7 +1105,6 @@ class SubscribersLaterTest(ImportCase):
         self.assertFalse(Subscription.objects.filter(item=item, user=bob).exists())
 
     def test_not_the_author_of_a_new_comment_who_lost_access(self):
-        self.run_import()
         item = self.item("We have a camp")
         bob = User.objects.get(email="bob@example.org")
         project_ops.remove_member(self.project, bob, actor=self.ada)
@@ -1109,8 +1124,12 @@ class CheckinsChangedTest(ImportCase):
 
     LATER = "2026-03-01T08:00:00.000Z"
 
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        cls.import_once()
+
     def test_a_question(self):
-        self.run_import()
         rec = self.client_.data["/questionnaires/500/questions.json"][0]
         rec |= {"title": "What did you bake today?", "updated_at": self.LATER}
         rec["schedule"] |= {"days": [1, 3], "hour": 16}
@@ -1134,7 +1153,6 @@ class CheckinsChangedTest(ImportCase):
     def test_a_question_made_internal(self):
         # Found 2026-11-28 (verification): an internal answer landed
         # visible to clients
-        self.run_import()
         data = self.client_.data
         data["/questionnaires/500/questions.json"][0] |= {
             "visible_to_clients": False,
@@ -1162,7 +1180,6 @@ class CheckinsChangedTest(ImportCase):
 
     def test_occurrences_count_their_answers_authors_as_asked(self):
         """Decided 2026-11-28 by the user: nobody was asked"""
-        self.run_import()
 
         def asked():
             return {
@@ -1202,7 +1219,6 @@ class CheckinsChangedTest(ImportCase):
         migration = import_module(
             "biwak.importer.migrations.0005_answers_authors_asked"
         )
-        self.run_import()
         for occurrence in Occurrence.objects.all():
             occurrence.asked.clear()
         migration.forwards(apps, None)
@@ -1219,7 +1235,6 @@ class CheckinsChangedTest(ImportCase):
         )
 
     def test_an_answer(self):
-        self.run_import()
         entry = support.file_entry(7201, "cake.png")
         self.client_.files[entry["download_url"]] = support.PNG + b"cake"
         rec = self.client_.data["/questions/5001/answers.json"][2]
@@ -1370,8 +1385,12 @@ class BiwakChangesStayTest(ImportCase):
     LATER2 = "2026-03-02T08:00:00.000Z"
     LATER3 = "2026-03-03T08:00:00.000Z"
 
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        cls.import_once()
+
     def test_a_completion(self):
-        self.run_import()
         item = self.item("Raise the rate for Cleo")
         ops.complete(item, actor=self.ada)
         self.run_import()
@@ -1381,7 +1400,6 @@ class BiwakChangesStayTest(ImportCase):
         """A container's visibility is followed only when Basecamp changed
         it since the last run (decided 2026-11-29 by the user, verification
         round 5: any change of it in Basecamp undid staff's switch)"""
-        self.run_import()
         lists = self.client_.data["/todosets/300/todolists.json"]
         budget, plan = self.item("Budget"), self.item("Kitchen plan")
         ops.set_visibility(budget, visible=True, actor=self.ada)
@@ -1411,7 +1429,6 @@ class BiwakChangesStayTest(ImportCase):
         crashed, dry runs too), its internal children unchanged in
         Basecamp stay, a new internal one goes into "Private (internal)",
         as for lists"""
-        self.run_import()
         private = self.item("Private")
         ops.set_visibility(private, visible=True, actor=self.ada)
         self.run_import(dry_run=True)
@@ -1449,7 +1466,6 @@ class BiwakChangesStayTest(ImportCase):
         whenever they changed there, as before round 5 (decided 2026-11-29
         by the user: "the importer should follow Basecamp"); the rule of
         ``test_a_switch_basecamp_didnt_change`` is for containers only"""
-        self.run_import()
         messages = self.client_.data["/message_boards/200/messages.json"]
         docs = self.client_.data["/vaults/400/documents.json"]
         message, rules = self.item(messages[1]["subject"]), self.item("Camp rules")
@@ -1471,7 +1487,6 @@ class BiwakChangesStayTest(ImportCase):
     def test_a_switch_of_rows_from_before(self):
         """Mappings which don't know what Basecamp had follow it once, at
         their next changed run, as before"""
-        self.run_import()
         plan = self.item("Kitchen plan")
         ops.set_visibility(plan, visible=False, actor=self.ada)
         for mapped in ImportedObject.objects.filter(basecamp_type="Todolist"):
@@ -1487,7 +1502,6 @@ class BiwakChangesStayTest(ImportCase):
         """Only the fields Basecamp changed since the last run (decided
         2026-11-28 by the user, verification round 3: a change of the
         project in Basecamp undid every field changed in Biwak)"""
-        self.run_import()
         project_ops.update_project(
             self.project,
             actor=self.ada,
@@ -1509,14 +1523,12 @@ class BiwakChangesStayTest(ImportCase):
         self.assertEqual(self.project.name, "Kitchen")
 
     def test_an_assignment(self):
-        self.run_import()
         item = self.item("Raise the rate for Cleo")
         ops.assign(item, [self.ada], actor=self.ada)
         self.run_import()
         self.assertEqual(list(item.todo.assignees.all()), [self.ada])
 
     def test_a_list_hidden_from_clients(self):
-        self.run_import()
         plan = self.item("Kitchen plan")
         ops.set_visibility(plan, visible=False, actor=self.ada)
         events = Event.objects.count()
@@ -1526,7 +1538,6 @@ class BiwakChangesStayTest(ImportCase):
         self.assertEqual(Event.objects.count(), events)
 
     def test_a_list_unarchived(self):
-        self.run_import()
         old = self.item("Old ideas")
         ops.unarchive(old, actor=self.ada)
         self.run_import()
@@ -1536,7 +1547,6 @@ class BiwakChangesStayTest(ImportCase):
     def test_an_archived_project(self):
         from biwak.projects import operations as project_ops
 
-        self.run_import()
         project_ops.archive_project(self.project, actor=self.ada)
         self.run_import()
         self.assertIsNotNone(self.project.archived_at)
@@ -1544,14 +1554,12 @@ class BiwakChangesStayTest(ImportCase):
     def test_the_people_asked(self):
         from biwak.checkins import operations as checkin_ops
 
-        self.run_import()
         item = self.item("What did you cook today?", Kind.QUESTION)
         checkin_ops.set_people(item, [self.ada], actor=self.ada)
         self.run_import()
         self.assertEqual(list(item.question.people.all()), [self.ada])
 
     def test_new_answers_ask_their_authors(self):
-        self.run_import()
         item = self.item("What did you cook today?", Kind.QUESTION)
         bob = User.objects.get(full_name="Bob Example")
         from biwak.checkins import operations as checkin_ops
@@ -1570,27 +1578,6 @@ class BiwakChangesStayTest(ImportCase):
         self.run_import()
         self.assertEqual(set(item.question.people.all()), {self.ada, bob})
 
-    def test_inactive_people_who_answered_are_asked(self):
-        """Clients and externals are imported inactive: added all the same,
-        asked once activated (decided 2026-11-29 by the user, found in
-        verification round 4: they were left out)"""
-        answers = self.client_.data["/questions/5001/answers.json"]
-        answers.append(
-            answers[1]
-            | {
-                "id": 5104,
-                "creator": support.CLEO,
-                "group_on": "2026-02-16",
-                "created_at": "2026-02-16T17:00:00.000Z",
-                "updated_at": "2026-02-16T17:00:00.000Z",
-            }
-        )
-        self.run_import()
-        item = self.item("What did you cook today?", Kind.QUESTION)
-        cleo = User.objects.get(email="cleo@example.org")
-        self.assertFalse(cleo.is_active)
-        self.assertIn(cleo, item.question.people.all())
-
     def test_an_interrupted_run_asks_who_answered_all_the_same(self):
         """Stopped among a question's answers: the next run asks the
         authors of those imported already too (found 2026-11-28, round 2)"""
@@ -1599,7 +1586,6 @@ class BiwakChangesStayTest(ImportCase):
             item = self.item("What did you cook today?", Kind.QUESTION)
             return set(item.question.people.all())
 
-        self.run_import()
         expected = people()
         self.assertGreater(len(expected), 1)
         Item.objects.all().delete()
@@ -1630,7 +1616,6 @@ class BiwakChangesStayTest(ImportCase):
 
     def test_full_brings_basecamps_switch_undoing_one_now(self):
         """After what it undoes, as for completions (decided 2026-11-27)"""
-        self.run_import()
         plan = self.item("Kitchen plan")
         ops.set_visibility(plan, visible=False, actor=self.ada)
         ops.set_visibility(plan, visible=True, actor=self.ada)
@@ -1653,11 +1638,36 @@ class BiwakChangesStayTest(ImportCase):
         self.assertGreaterEqual(event.created_at, before)
 
     def test_full_brings_basecamps_state(self):
-        self.run_import()
         item = self.item("Raise the rate for Cleo")
         ops.assign(item, [self.ada], actor=self.ada)
         self.run_import(full=True)
         self.assertEqual(list(item.todo.assignees.all()), [])
+
+
+class InactiveAnswerersTest(ImportCase):
+    """Who answered a check-in question is asked (the answers changed
+    before the first import)"""
+
+    def test_inactive_people_who_answered_are_asked(self):
+        """Clients and externals are imported inactive: added all the same,
+        asked once activated (decided 2026-11-29 by the user, found in
+        verification round 4: they were left out)"""
+        answers = self.client_.data["/questions/5001/answers.json"]
+        answers.append(
+            answers[1]
+            | {
+                "id": 5104,
+                "creator": support.CLEO,
+                "group_on": "2026-02-16",
+                "created_at": "2026-02-16T17:00:00.000Z",
+                "updated_at": "2026-02-16T17:00:00.000Z",
+            }
+        )
+        self.run_import()
+        item = self.item("What did you cook today?", Kind.QUESTION)
+        cleo = User.objects.get(email="cleo@example.org")
+        self.assertFalse(cleo.is_active)
+        self.assertIn(cleo, item.question.people.all())
 
 
 class ArchivedProjectTest(ImportCase):
@@ -1742,6 +1752,11 @@ class TrashedTest(ImportCase):
     LATER = "2026-03-01T08:00:00.000Z"
     LATER2 = "2026-03-02T08:00:00.000Z"
 
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        cls.import_once()
+
     def trash_in_basecamp(self, listing, index, bc_type):
         rec = self.client_.data[listing].pop(index)
         rec |= {"status": "trashed", "updated_at": self.LATER}
@@ -1753,7 +1768,6 @@ class TrashedTest(ImportCase):
         return rec
 
     def test_trashed_here_by_nobody_at_basecamps_time(self):
-        self.run_import()
         self.trash_in_basecamp("/todolists/301/todos.json", 1, "Todo")
         self.trash_in_basecamp("/vaults/410/documents.json", 0, "Document")
         report = self.run_import()
@@ -1774,7 +1788,6 @@ class TrashedTest(ImportCase):
         )
 
     def test_a_list_takes_its_todos_along(self):
-        self.run_import()
         self.trash_in_basecamp("/todosets/300/todolists.json", 1, "Todolist")
         self.client_.data["/todolists/301/todos.json"] = []
         self.run_import()
@@ -1785,7 +1798,6 @@ class TrashedTest(ImportCase):
         """Found 2026-11-28 in the verification's risks: at Basecamp's
         older time, the timeline said "restored" of what was in the
         trash"""
-        self.run_import()
         item = self.item("Raise the rate for Cleo")
         ops.trash(item, actor=self.ada)
         ops.restore(self.item("Raise the rate for Cleo"), actor=self.ada)
@@ -1805,7 +1817,6 @@ class TrashedTest(ImportCase):
         time it sorted before a completion in Biwak ("completed" after
         "trashed"); dated now after any later Biwak change (decided
         2026-11-29 by the user)"""
-        self.run_import()
         item = self.item("Raise the rate for Cleo")
         ops.complete(item, actor=self.ada)
         self.trash_in_basecamp("/todolists/301/todos.json", 1, "Todo")
@@ -1816,7 +1827,6 @@ class TrashedTest(ImportCase):
         self.assertGreaterEqual(event.created_at, before)
 
     def test_once_restoring_in_biwak_sticks(self):
-        self.run_import()
         self.trash_in_basecamp("/todolists/301/todos.json", 1, "Todo")
         self.run_import()
         item = self.item("Raise the rate for Cleo")
@@ -1837,7 +1847,6 @@ class TrashedTest(ImportCase):
         """Also when Basecamp's restoring kept its time: now then, after
         the trashing (decided 2026-11-28 by the user, verification round 2:
         it stayed in the trash and was deleted for good)"""
-        self.run_import()
         listing = "/todolists/301/todos.json"
         original = self.client_.data[listing][1]["updated_at"]
         rec = self.trash_in_basecamp(listing, 1, "Todo")
@@ -1867,7 +1876,6 @@ class TrashedTest(ImportCase):
         """``--since`` doesn't skip what the import trashed: restoring may
         keep ``updated_at`` (found 2026-11-28 in verification round 3: it
         stayed in the trash and was purged after 30 days)"""
-        self.run_import()
         trashed = [
             ("/todolists/301/todos.json", 1, "Todo", "Raise the rate for Cleo"),
             ("/vaults/410/documents.json", 0, "Document", "Public doc"),
@@ -1889,7 +1897,6 @@ class TrashedTest(ImportCase):
                 self.assertEqual(self.item(title).status, Status.ACTIVE)
 
     def test_a_restored_list_brings_its_todos(self):
-        self.run_import()
         listing = "/todosets/300/todolists.json"
         rec = self.trash_in_basecamp(listing, 1, "Todolist")
         self.run_import()
@@ -1903,7 +1910,6 @@ class TrashedTest(ImportCase):
         self.assertEqual(event.created_at, at("2026-03-02T08:00:00+00:00"))
 
     def test_trashed_in_biwak_since_stays(self):
-        self.run_import()
         listing = "/todolists/301/todos.json"
         rec = self.trash_in_basecamp(listing, 1, "Todo")
         self.run_import()
@@ -1919,7 +1925,6 @@ class TrashedTest(ImportCase):
 
     def test_restored_into_a_list_trashed_in_biwak(self):
         """It comes back with the list"""
-        self.run_import()
         listing = "/todolists/301/todos.json"
         rec = self.trash_in_basecamp(listing, 1, "Todo")
         self.run_import()
@@ -1935,7 +1940,6 @@ class TrashedTest(ImportCase):
         self.assertEqual(item.status, Status.ACTIVE)
 
     def test_a_dry_run_only_lists_them(self):
-        self.run_import()
         self.trash_in_basecamp("/todolists/301/todos.json", 1, "Todo")
         report = self.run_import(dry_run=True)
         self.assertEqual(self.item("Raise the rate for Cleo").status, Status.ACTIVE)
@@ -1949,7 +1953,6 @@ class TrashedTest(ImportCase):
         listing still has it, the trashed listing (always asked) too. Found
         2026-11-29 in verification round 5: every run within the hour
         restored it and trashed it again."""
-        self.run_import()
         listing = "/message_boards/200/messages.json"
         rec = self.client_.data[listing][0]
         self.client_.data.setdefault(
@@ -1990,7 +1993,6 @@ class TrashedTest(ImportCase):
         """One active answer per person and occurrence (round 4): the one
         trashed in Basecamp doesn't count (found 2026-11-29 in verification
         round 5: the new one was skipped for good)"""
-        self.run_import()
         self.answer_anew()
         report = self.run_import()
         self.assertEqual(report.problems, [])
@@ -2001,7 +2003,6 @@ class TrashedTest(ImportCase):
         self.assertEqual(rolls.item.status, Status.ACTIVE)
 
     def test_answered_anew_after_trashing_in_biwak(self):
-        self.run_import()
         ops.trash(Answer.objects.get(content__contains="Bread").item, actor=self.ada)
         self.answer_anew()
         self.client_.data.pop(
@@ -2013,7 +2014,6 @@ class TrashedTest(ImportCase):
         self.assertTrue(Answer.objects.filter(content__contains="Rolls").exists())
 
     def test_an_active_answer_still_counts(self):
-        self.run_import()
         rec = self.client_.data["/questions/5001/answers.json"][1]
         self.client_.data["/questions/5001/answers.json"].append(
             rec | {"id": 5104, "content": "<div>Rolls</div>"}
@@ -2025,7 +2025,6 @@ class TrashedTest(ImportCase):
         )
 
     def test_deleted_in_biwak_isnt_imported_again(self):
-        self.run_import()
         self.item("Peel potatoes").delete()
         self.item("Kitchen plan").delete()
         self.item("Public").delete()
@@ -2067,9 +2066,10 @@ class MissingFromListingsTest(ImportCase):
     QUESTIONS = "/questionnaires/500/questions.json"
     FORWARDS = f"/buckets/{support.PROJECT}/inboxes/900/forwards.json"
 
-    def setUp(self):
-        super().setUp()
-        self.run_import()
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        cls.import_once()
 
     def assertTrashedNow(self, item, before):
         item.refresh_from_db()
@@ -2385,16 +2385,20 @@ class GroupMovedTest(ImportCase):
 
     LATER = "2026-03-01T08:00:00.000Z"
 
-    def setUp(self):
-        super().setUp()
-        data = self.client_.data
-        grouped = data["/todolists/3014/todos.json"]
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        grouped = cls.client_.data["/todolists/3014/todos.json"]
         # Internal in a visible list: in the group's twin
         grouped.append(
             grouped[0]
             | {"id": 3016, "title": "Wash the pots", "visible_to_clients": False}
         )
-        self.run_import()
+        cls.import_once()
+
+    def setUp(self):
+        super().setUp()
+        data = self.client_.data
         # "Week 1" from "Kitchen plan" (301) to "Budget" (302, internal)
         group_rec = data["/todolists/301/groups.json"].pop(0)
         group_rec |= {
@@ -2567,9 +2571,10 @@ class NewInTrashedTest(ImportCase):
     trashed, and come back or go with it (decided 2026-11-28 by the user,
     verification round 2: they were created active inside it)"""
 
-    def setUp(self):
-        super().setUp()
-        self.run_import()
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        cls.import_once()
 
     def assertWithIt(self, item, container):
         item.refresh_from_db()
@@ -2628,9 +2633,10 @@ class MovesTest(ImportCase):
 
     LATER = "2026-03-01T08:00:00.000Z"
 
-    def setUp(self):
-        super().setUp()
-        self.run_import()
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        cls.import_once()
 
     def move(self, source, target, index=0, **changes):
         data = self.client_.data
@@ -3111,9 +3117,10 @@ class MovedIntoTrashedTest(ImportCase):
 
     LATER = "2026-03-01T08:00:00.000Z"
 
-    def setUp(self):
-        super().setUp()
-        self.run_import()
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        cls.import_once()
 
     def assertWithIt(self, item, container):
         item.refresh_from_db()
@@ -3155,9 +3162,10 @@ class MovedOutOfTrashedTest(ImportCase):
 
     LATER = "2026-03-01T08:00:00.000Z"
 
-    def setUp(self):
-        super().setUp()
-        self.run_import()
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        cls.import_once()
 
     def move_todo(self):
         data = self.client_.data
@@ -3228,11 +3236,12 @@ class MovedOrLockedInBiwakTest(ImportCase):
 
     LATER = "2026-03-01T08:00:00.000Z"
 
-    def setUp(self):
-        super().setUp()
-        self.run_import()
-        self.camp = Project.objects.get(name="Camp kitchen")
-        self.other = project_ops.create_project(name="Zoo", actor=self.ada)
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        cls.import_once()
+        cls.camp = Project.objects.get(name="Camp kitchen")
+        cls.other = project_ops.create_project(name="Zoo", actor=cls.ada)
 
     def dry_then_run(self, item):
         """The dry run names what goes into an "(internal)" twin as the run
@@ -3663,26 +3672,27 @@ class SharedAttachmentTest(ImportCase):
     verification round 1: one row, another item's, shown as a plain
     "attachment"): a row per item, sharing the stored file"""
 
-    def setUp(self):
-        super().setUp()
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
         logo = support.file_entry(7001, "menu.png")
-        message = self.client_.data["/message_boards/200/messages.json"][1]
+        message = cls.client_.data["/message_boards/200/messages.json"][1]
         message |= {
             "content": f"<div>The menu.{support.image(logo)}</div>",
             "content_attachments": [logo],
         }
-        comment = self.client_.data["/recordings/2001/comments.json"][0]
+        comment = cls.client_.data["/recordings/2001/comments.json"][0]
         comment |= {
             "content": f"<div>Again.{support.image(logo)}</div>",
             "content_attachments": [logo],
         }
+        cls.import_once()
 
     def rows(self, title):
         item = self.item(title)
         return item, list(Attachment.objects.filter(item=item))
 
     def test_each_item_its_own(self):
-        self.run_import()
         todo, (in_todo,) = self.rows("Negotiate the price")
         message, (in_message,) = self.rows("We have a camp")
         self.assertNotEqual(in_todo.key, in_message.key)
@@ -3704,12 +3714,10 @@ class SharedAttachmentTest(ImportCase):
                 self.assertIn("wb-attachment-image", render_markdown(text, item))
 
     def test_a_later_run_makes_no_more(self):
-        self.run_import()
         self.run_import(full=True)
         self.assertEqual(Attachment.objects.filter(name="menu.png").count(), 2)
 
     def test_the_file_stays_with_the_other_row(self):
-        self.run_import()
         _todo, (in_todo,) = self.rows("Negotiate the price")
         _message, (in_message,) = self.rows("We have a camp")
         with self.captureOnCommitCallbacks(execute=True):
@@ -3719,7 +3727,6 @@ class SharedAttachmentTest(ImportCase):
     def test_an_item_moved_to_another_project(self):
         """The row in the item's project (found 2026-11-28 in the
         verification's risks: in the old one)"""
-        self.run_import()
         zoo = project_ops.create_project(name="Zoo", actor=self.ada)
         target = ops.create_list(project=zoo, title="Zoo list", creator=self.ada)
         food = self.item("Buy giraffe food")
@@ -3772,9 +3779,13 @@ class CachedCommentsTest(ImportCase):
 
     COMMENTS = "/recordings/3011/comments.json"
 
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        cls.import_once()
+
     def setUp(self):
         super().setUp()
-        self.run_import()
         # The cache's answer, fetched before the third comment
         self.cached = self.client_.data[self.COMMENTS]
         self.fetched = at("2026-03-01T08:00:00+00:00")
@@ -5404,9 +5415,10 @@ class MadeVisibleTest(ImportCase):
 
     LATER = "2026-03-01T08:00:00.000Z"
 
-    def setUp(self):
-        super().setUp()
-        self.run_import()
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        cls.import_once()
 
     def make_visible(self, listing, index, **changes):
         self.client_.data[listing][index] |= {
@@ -5574,13 +5586,14 @@ class InternalRenamedTest(ImportCase):
 
     LATER = "2026-03-01T08:00:00.000Z"
 
-    def setUp(self):
-        super().setUp()
-        grouped = self.client_.data["/todolists/3014/todos.json"]
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        grouped = cls.client_.data["/todolists/3014/todos.json"]
         grouped.append(
             dict(grouped[0], id=3016, title="Wash the pots", visible_to_clients=False)
         )
-        self.run_import()
+        cls.import_once()
 
     def rename(self, rec, title):
         rec |= {"title": title, "name": title, "updated_at": self.LATER}
@@ -5623,9 +5636,10 @@ class InternalTwinTrashTest(ImportCase):
 
     LATER = "2026-03-01T08:00:00.000Z"
 
-    def setUp(self):
-        super().setUp()
-        self.run_import()
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        cls.import_once()
 
     def trash_in_basecamp(self, listing, index, bc_type):
         rec = self.client_.data[listing].pop(index)
@@ -6287,9 +6301,13 @@ class FillScheduleTest(ImportCase):
 
     todos = RepeatTest.todos
 
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        cls.import_once()
+
     def setUp(self):
         super().setUp()
-        self.run_import()
         # Unchanged in Basecamp (the same updated_at), now with a schedule
         self.todos()[0]["repetition_schedule"] = repetition("every_week", [1])
 
@@ -6339,13 +6357,14 @@ class MergedInBiwakTest(ImportCase):
 
     LATER = "2026-03-01T08:00:00.000Z"
 
-    def setUp(self):
-        super().setUp()
-        self.run_import()
-        self.camp = Project.objects.get(name="Camp kitchen")
-        self.website = project_ops.create_project(name="Website", actor=self.ada)
-        self.count = Item.objects.count()
-        project_ops.merge_project(self.camp, into=self.website, actor=self.ada)
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        cls.import_once()
+        cls.camp = Project.objects.get(name="Camp kitchen")
+        cls.website = project_ops.create_project(name="Website", actor=cls.ada)
+        cls.count = Item.objects.count()
+        project_ops.merge_project(cls.camp, into=cls.website, actor=cls.ada)
 
     def run_import(self, **kwargs):
         self.lines = []
@@ -6684,12 +6703,13 @@ class LowerProjectTest(ImportCase):
     the imported one's at the start, in id order (found 2026-11-29 in
     verification round 10: only the imported project was locked)"""
 
-    def setUp(self):
-        super().setUp()
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
         # Before the import: a lower id
-        self.zoo = project_ops.create_project(name="Zoo", actor=self.ada)
-        self.run_import()
-        self.assertLess(self.zoo.pk, Project.objects.exclude(pk=self.zoo.pk).get().pk)
+        cls.zoo = project_ops.create_project(name="Zoo", actor=cls.ada)
+        cls.import_once()
+        assert cls.zoo.pk < Project.objects.exclude(pk=cls.zoo.pk).get().pk
 
     def run_watched(self):
         with ProjectLockTest.watched(self) as found:
