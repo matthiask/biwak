@@ -7,7 +7,8 @@ from biwak.bookmarks import links, operations as ops
 from biwak.bookmarks.models import Link
 from biwak.bookmarks.test_bookmarks import BookmarkBase
 from biwak.items import operations as item_ops
-from biwak.projects import locks
+from biwak.palette.actions import in_project
+from biwak.projects import locks, operations as project_ops
 
 
 class KindTest(SimpleTestCase):
@@ -367,3 +368,53 @@ class LinkRacesTest(BookmarkBase):
         with self.assertRaises(item_ops.Gone):
             ops.update_link(stale, title="Renamed")
         self.assertFalse(Link.objects.filter(pk=self.link.pk).exists())
+
+
+class ArchivedProjectLinksTest(BookmarkBase):
+    """No new links in archived projects, like everything else (decided
+    2026-11-29 by the user, verification round 11)"""
+
+    def setUp(self):
+        super().setUp()
+        self.link = ops.add_link(
+            project=self.project, url="https://example.org/one", created_by=self.ada
+        )
+        project_ops.archive_project(self.project, actor=self.ada)
+        self.client.force_login(self.ada)
+
+    def test_the_operation(self):
+        with self.assertRaises(item_ops.ArchivedProject):
+            ops.add_link(
+                project=self.project, url="https://example.org/two", created_by=self.ada
+            )
+        # What's there stays changeable
+        ops.update_link(self.link, title="Renamed")
+
+    def test_pages(self):
+        response = self.client.get(self.project.get_absolute_url())
+        self.assertContains(response, "https://example.org/one")
+        self.assertNotContains(response, "Add a link")
+        response = self.client.post(
+            f"/projects/{self.project.pk}/links/new/",
+            {"url": "https://example.org/two"},
+        )
+        self.assertContains(response, "Nothing can be added to an archived project.")
+        self.assertEqual(Link.objects.count(), 1)
+
+    def test_palette(self):
+        actions = in_project(self.ada, self.project)
+        self.assertNotIn("Add a link", [str(a["label"]) for a in actions])
+
+    def test_api(self):
+        _token, secret = APIToken.create_for(user=self.ada, title="T", access="write")
+        response = self.client.post(
+            f"/api/v1/projects/{self.project.pk}/links/",
+            {"url": "https://example.org/two"},
+            content_type="application/json",
+            headers={"authorization": f"Bearer {secret}"},
+        )
+        self.assertEqual(response.status_code, 400, response.content)
+        self.assertEqual(
+            response.json()["detail"], "Nothing can be added to an archived project."
+        )
+        self.assertEqual(Link.objects.count(), 1)

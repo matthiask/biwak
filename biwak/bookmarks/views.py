@@ -8,6 +8,7 @@ from django.views.decorators.http import require_POST
 from biwak.bookmarks import operations as ops
 from biwak.bookmarks.models import Bookmark, Link
 from biwak.forms import Form, next_url
+from biwak.items import operations as item_ops
 from biwak.items.views import item_for
 from biwak.modals import form_response
 from biwak.permissions import staff_only
@@ -106,6 +107,8 @@ def project_link_new(request, pk):
             )
         except ValidationError as exc:
             form.add_error("url", exc)
+        except item_ops.ArchivedProject as exc:
+            form.add_error(None, exc)
         else:
             return redirect(project)
     return form_response(

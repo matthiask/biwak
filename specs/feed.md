@@ -228,7 +228,8 @@ have Markdown texts where a link is clickable in context, so a link block
 there only duplicated it.
 
 - **Adding** from the project page's section and from the palette on
-  project pages ("Add a link", a modal; confirmed 2026-11-21).
+  project pages ("Add a link", a modal; confirmed 2026-11-21); not in
+  archived projects (decided 2026-11-29, `archiving.md`).
 - `Link(project, url, title, kind, position, visible_to_clients,
   created_by, created_at)`. Only `http` and `https`; the title defaults
   to the host.

@@ -23,7 +23,7 @@ from biwak.activity.operations import subscribe
 from biwak.files.models import Attachment
 from biwak.items import operations as ops
 from biwak.items.models import Comment, Item, Kind, Status as ItemStatus, Todo, TodoList
-from biwak.projects import locks
+from biwak.projects import locks, operations as project_ops
 from biwak.projects.models import Membership
 from biwak.test_utils import person, project
 
@@ -936,6 +936,13 @@ class CLIRefusalsNameOptionsTest(CLITest):
         self.assertIn("changed meanwhile", output)
         self.assertRegex(output, r"Add --confirm \w+ to move\.")
         self.assertNotIn(key, output)
+
+    def test_link_in_an_archived_project(self):
+        """Refused with the API's text (decided 2026-11-29 by the user,
+        verification round 11)"""
+        project_ops.archive_project(self.lonely, actor=self.ada)
+        output = self.refused("links", "create", self.lonely.pk, "https://example.org")
+        self.assertEqual(output, "400: Nothing can be added to an archived project.\n")
 
     def test_visible_in_a_project_without_clients(self):
         reason = "This project has no clients: what's created in it is internal."

@@ -1,7 +1,7 @@
 {% load biwak i18n %}
 <h2 class="h5 d-flex justify-content-between align-items-center mt-4">
   {% translate "Links" %}
-  {% if can_manage %}<a
+  {% if can_add %}<a
       class="btn btn-sm btn-quiet"
       href="{% url 'project_link_new' project.pk %}"
       data-modal
