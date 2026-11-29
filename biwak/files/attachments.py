@@ -93,7 +93,19 @@ def upload(*, project, file, uploaded_by, item=None):
     """Stores the file as an attachment without item (linked when the text
     referencing it is saved), or of ``item``, a doc edited live (linked at
     once, so the other editors load it); the caller checked that the
-    person may open the project, and write in the doc"""
+    person may open the project, and write in the doc. The file is stored
+    before the project's lock is taken (``stored()``), the row after."""
+    attachment = stored(project=project, file=file, uploaded_by=uploaded_by, item=item)
+    locks.lock_projects(project)
+    attachment.save()
+    return attachment
+
+
+def stored(*, project, file, uploaded_by, item=None):
+    """The attachment with its file stored, not saved: storing a large
+    file doesn't hold the project's lock (decided 2026-11-29 by the user,
+    specs/access.md); the caller saves it under the lock, inside
+    ``cleans_up_files``, which deletes the file if it's refused"""
     check_size(file)
     name = clean_name(file.name)
     attachment = Attachment(
@@ -106,9 +118,6 @@ def upload(*, project, file, uploaded_by, item=None):
         uploaded_by=uploaded_by,
     )
     store(attachment.file, name, file)
-    # Its project's lock before writing in it (not while storing the file)
-    locks.lock_projects(project)
-    attachment.save()
     return attachment
 
 

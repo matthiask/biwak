@@ -607,25 +607,28 @@ def create_draft(*, project, creator, parent=None):
     return item
 
 
-def new_version(upload, file, *, uploaded_by):
-    """Stores ``file`` (an uploaded file) as the newest version of the
-    upload; raises ``attachments.UploadError`` for files over the limit"""
+def stored_version(file, *, project, uploaded_by):
+    """``file`` (an uploaded file) stored as a version, not saved: outside
+    the project's lock, which storing a large file would hold up (decided
+    2026-11-29 by the user, specs/access.md); saved under it with its
+    upload, inside ``attachments.cleans_up_files``, which deletes the file
+    again when that's refused. ``project``: where it's uploaded to (its
+    storage path). Raises ``attachments.UploadError`` for files over the
+    limit."""
     name = attachments.clean_name(file.name)
     attachments.check_size(file)
     version = FileVersion(
-        upload=upload,
         name=name,
         size=file.size,
         content_type=content_type_for(name),
         uploaded_by=uploaded_by,
     )
+    version.stored_in = getattr(project, "pk", project)
     attachments.store(version.file, name, file)
-    version.save()
     return version
 
 
 @attachments.cleans_up_files
-@transaction.atomic
 def create_upload(
     *,
     project,
@@ -644,22 +647,45 @@ def create_upload(
     share it on their events, which the lantern and the mails merge into
     one entry (specs/files.md, "Uploading files"); ``more``: more files
     of the batch follow, its mail waits for them. Raises
-    ``attachments.UploadError`` for files over the limit."""
-    attachments.check_size(file)
+    ``attachments.UploadError`` for files over the limit. The file is
+    stored first, the item created under the project's lock
+    (``stored_version()``)."""
+    version = stored_version(
+        file, project=parent.project_id if parent else project, uploaded_by=creator
+    )
+    return _create_upload(
+        version,
+        project=project,
+        creator=creator,
+        parent=parent,
+        description=description,
+        visible=visible,
+        also=also,
+        title=title,
+        batch=batch,
+        more=more,
+    )
+
+
+@transaction.atomic
+def _create_upload(
+    version, *, project, creator, parent, description, visible, also, title, batch, more
+):
     if parent is not None:
         parent = locked_folder(parent, creator)
         project = parent.project
     item = create_item(
         project=project,
         kind=Kind.FILE,
-        title=title or attachments.clean_name(file.name),
+        title=title or version.name,
         creator=creator,
         parent=parent,
         visible=visible and parent is None,
     )
     description = attachments.link(item, description, actor=creator)
     upload = Upload.objects.create(item=item, description=description)
-    new_version(upload, file, uploaded_by=creator)
+    version.upload = upload
+    version.save()
     data = {"batch": batch} if batch else {}
     if batch and more:
         data["more"] = True

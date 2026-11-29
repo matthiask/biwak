@@ -304,21 +304,31 @@ def forwarded_line(mail):
     return "\n".join(lines)
 
 
-def _content(mail, *, project, actor):
-    """The text for the item: the line about the original, the text, the
-    files as attachments in ``project`` by ``actor`` (linked when the item
-    is saved)"""
-    text = defused(mail.text)
+def _stored_files(mail, *, project, actor):
+    """The mail's files stored as attachments in ``project`` by ``actor``,
+    not saved, by their forwarded key: outside the project's lock
+    (``attachments.stored()``, decided 2026-11-29 by the user)"""
+    found = {}
     for file in mail.files.all():
         with file.file.open("rb") as handle:
             content = handle.read()
-        attachment = attachments.upload(
+        found[file.key] = attachments.stored(
             project=project,
             file=ContentFile(content, name=file.name),
             uploaded_by=actor,
         )
-        text = text.replace(f"(forwarded:{file.key})", f"(attachment:{attachment.key})")
-    with translation.override(language_for(actor)):
+    return found
+
+
+def _content(mail, files):
+    """The text for the item: the line about the original, the text, the
+    files (``_stored_files()``) saved as attachments (linked when the item
+    is saved); under the project's lock"""
+    text = defused(mail.text)
+    for key, attachment in files.items():
+        attachment.save()
+        text = text.replace(f"(forwarded:{key})", f"(attachment:{attachment.key})")
+    with translation.override(language_for(mail.user)):
         line = forwarded_line(mail)
     return "\n\n".join(part for part in [line, text] if part)
 
@@ -340,18 +350,26 @@ def _check_filing(mail, actor):
 
 
 @attachments.cleans_up_files
-@transaction.atomic
 def file_as_message(mail, *, project, title, actor, category=None):
     """An internal message by the forwarder with the text and files;
     posting it tells people as posting a message does. The forwarded mail
-    is gone afterwards."""
+    is gone afterwards. Its files are stored first, outside the project's
+    lock, and deleted again when filing is refused."""
+    files = _stored_files(mail, project=project, actor=actor)
+    return _file_as_message(
+        mail, files, project=project, title=title, actor=actor, category=category
+    )
+
+
+@transaction.atomic
+def _file_as_message(mail, files, *, project, title, actor, category):
     # The project's lock before the mail's row (specs/access.md)
     lock_projects(project)
     _check_filing(mail, actor)
     item = ops.create_message(
         project=project,
         title=defused_title(title),
-        content=_content(mail, project=project, actor=actor),
+        content=_content(mail, files),
         category=category,
         creator=actor,
         visible=False,
@@ -361,12 +379,20 @@ def file_as_message(mail, *, project, title, actor, category=None):
 
 
 @attachments.cleans_up_files
-@transaction.atomic
 def file_as_todo(mail, *, todolist, title, actor, group=None):
     """A to-do in the list (optionally a group) with the text as its notes
     and the files attached, visible to clients when the list is (the
     line about the original with its recipients included); the forwarded
-    mail is gone afterwards"""
+    mail is gone afterwards. Its files are stored first, outside the
+    project's lock, and deleted again when filing is refused."""
+    files = _stored_files(mail, project=todolist.project, actor=actor)
+    return _file_as_todo(
+        mail, files, todolist=todolist, title=title, actor=actor, group=group
+    )
+
+
+@transaction.atomic
+def _file_as_todo(mail, files, *, todolist, title, actor, group):
     # The project's lock before the mail's row (specs/access.md)
     lock_projects_of(todolist)
     _check_filing(mail, actor)
@@ -375,7 +401,7 @@ def file_as_todo(mail, *, todolist, title, actor, group=None):
         title=defused_title(title),
         creator=actor,
         group=group,
-        notes=_content(mail, project=todolist.project, actor=actor),
+        notes=_content(mail, files),
     )
     mail.delete()
     return item

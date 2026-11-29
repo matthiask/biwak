@@ -405,6 +405,10 @@ on the hot path.
     writing in every project (the stale to-dos' warnings, the projects'
     activity times). Removing a member and making a project limited
     concern one project: its lock.
+  - **Files are stored outside the lock** (decided 2026-11-29 by the
+    user): uploading a file, a new version, filing a forwarded mail's
+    files and the editor's attachments store the file first and take
+    the lock to create the rows (`files.md`, "Uploading files").
   - **Jobs** take them where they write, per transaction: asking
     check-ins, summarizing them, marking stale to-dos obsolete, telling
     about docs nobody told, deleting drafts and purging the trash, the

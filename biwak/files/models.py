@@ -181,8 +181,9 @@ def delete_file(sender, instance, **kwargs):
 
 
 def version_path(version, filename):
-    """files/<project>/<key>/<name>, like attachments"""
-    project_id = version.upload.item.project_id
+    """files/<project>/<key>/<name>, like attachments; stored before its
+    upload exists, the project it's uploaded into (``stored_in``)"""
+    project_id = getattr(version, "stored_in", None) or version.upload.item.project_id
     return f"files/{project_id}/{new_key()}/{storage_name(filename)}"
 
 
