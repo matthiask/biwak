@@ -698,7 +698,10 @@ item moved alone to another project got its row in the old one). **Links to
   without a rule which never had one in Biwak (no edit event of its
   repeat, by anybody or an import: a rule removed on purpose stays
   removed). Not one completed in Biwak, whose rule went on to the
-  next to-do, and reopened (round 2 of the verification, 2026-11-28). The report lists them ("Schedules added to to-dos imported
+  next to-do, and reopened (round 2 of the verification, 2026-11-28);
+  nor one completed in Biwak and changed in Basecamp, open there: Basecamp
+  wins and reopens it, without the rule, which stays with its next to-do
+  (found 2026-11-29 in the risks checked again: two series). The report lists them ("Schedules added to to-dos imported
   before", a dry run "to add").
 - **Archived** (decided 2026-11-21, `archiving.md`): archived to-dos
   come in completed at the recording's `updated_at`, by who completed

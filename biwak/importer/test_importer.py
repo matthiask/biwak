@@ -5010,6 +5010,30 @@ class ScheduleMovedOnTest(ImportCase):
         self.assertEqual(self.run_import().schedules, [])
         self.assertEqual(Todo.objects.get(item=item).recurrence, "")
 
+    def test_changed_in_basecamp_after_completing_in_biwak(self):
+        """Still open there, so Basecamp wins and reopens it, without the
+        rule its next to-do has (found 2026-11-29 in the risks checked
+        again: two series)"""
+        todos = self.client_.data["/todolists/301/todos.json"]
+        todos[0]["repetition_schedule"] = repetition("every_week", [1])
+        self.run_import()
+        item = self.item("Buy giraffe food")
+        ops.complete(item, actor=self.ada)
+        todos[0] |= {
+            "updated_at": "2026-12-20T08:00:00.000Z",
+            "description": "<div>More hay.</div>",
+        }
+        self.run_import()
+        self.assertEqual(
+            list(
+                Todo.objects
+                .filter(item__title="Buy giraffe food")
+                .order_by("pk")
+                .values_list("completed_at", "recurrence")
+            ),
+            [(None, ""), (None, "FREQ=WEEKLY;BYDAY=MO")],
+        )
+
 
 class FillScheduleTest(ImportCase):
     """To-dos imported before schedules were, unchanged since: a later run

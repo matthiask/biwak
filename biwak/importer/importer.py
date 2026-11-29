@@ -2629,9 +2629,13 @@ class Importer(Resolver):
 
         def update(todo):
             text = notes(todo)
+            # Completed in Biwak, its rule went on to the next to-do: two
+            # series if it got Basecamp's back (found 2026-11-29 in the
+            # risks checked again), as ``_fill_schedule()``
+            rule = {} if todo.following.exists() else repeat
             with self._changing(rec, todo, [Action.EDITED]):
                 ops.update_todo(
-                    todo, actor=None, title=title, notes=text, **dates(), **repeat
+                    todo, actor=None, title=title, notes=text, **dates(), **rule
                 )
             self._link(todo, text, creator)
 
