@@ -238,22 +238,20 @@ class DocTest(Fixture, TestCase):
             self.doc, actor=self.bob, content="One and more", base_version=base
         )
         self.assertEqual([v.content for v in self.versions()], ["One and more", "One"])
-        # Restoring the same text, the API's ``new_version`` alone: the same
-        for save in [
-            lambda: operations.restore_doc_version(
-                self.doc, self.versions()[0], actor=self.ada
-            ),
-            lambda: operations.update_doc(self.doc, actor=self.ada, new_version=True),
-        ]:
-            base = self.versions()[0].pk
-            updated_at = Item.objects.get(pk=self.doc.pk).updated_at
-            save()
-            self.assertEqual(len(self.versions()), 2)
-            self.assertTrue(self.versions()[0].kept)
-            self.assertEqual(Item.objects.get(pk=self.doc.pk).updated_at, updated_at)
-            operations.update_doc(
-                self.doc, actor=self.bob, content="One and more", base_version=base
-            )
+        # The API's ``new_version`` alone: the same
+        base = self.versions()[0].pk
+        updated_at = Item.objects.get(pk=self.doc.pk).updated_at
+        operations.update_doc(self.doc, actor=self.ada, new_version=True)
+        self.assertEqual(len(self.versions()), 2)
+        self.assertTrue(self.versions()[0].kept)
+        self.assertEqual(Item.objects.get(pk=self.doc.pk).updated_at, updated_at)
+        operations.update_doc(
+            self.doc, actor=self.bob, content="One and more", base_version=base
+        )
+        # Restoring the current version is refused (decided 2026-11-29 by
+        # the user, verification round 6)
+        with self.assertRaises(operations.CurrentVersion):
+            operations.restore_doc_version(self.doc, self.versions()[0], actor=self.ada)
 
     def test_unchanged_saves_nothing(self):
         before = Event.objects.count()
