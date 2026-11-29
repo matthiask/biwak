@@ -1564,3 +1564,65 @@ aren't cut by the import; `files.operations.tell()` now raises for
 somebody who can't see the doc any more (watch `tell_unanswered()`);
 `test_signing_out_ends_it_on_this_device` failed locally on a 400 from
 `/lantern/count/` after signing out (CI decides).
+
+### Round 8 (2026-11-29)
+
+All nine areas, an agent each, four at once and each test run alone
+(`--parallel 1`, decided by the user after four runs at once loaded the
+machine; CI does the heavy lifting after merging), on new branches
+(`verify8-<area>` at `0c3e98a8`, the last two at `b1135ea9`). Every bug
+below was shown by a throwaway test, run again in this session.
+
+**Fixed while the round ran** (the user: "fixing deadlocks now makes
+more sense, it's needed for further work"): round 7's projects-first
+lock order deadlocked with every change that records after locking its
+items, and with public links, ticks, "Due date…" and "Assign…"
+(`b1135ea9`: one order, items first, project rows last; 21 race tests).
+The import's dry run crashed on a to-do moved into a list it doesn't
+create; `_unnest()` left the folder moved out internal and active inside
+a trashed folder; a dry run's match didn't report its cut title
+(`a5b99aad`). Merging projects was built meanwhile (`specs/merging-projects.md`).
+
+**To fix** (verified bugs):
+
+- **Under the locks:** a client's to-do created in a list hidden
+  meanwhile is created internal (hidden from them); "Add from text" into
+  a list moved to a project the creator can't open isn't refused; a doc
+  moved into a folder that moved meanwhile to a project the mover can't
+  open goes there; a restore misses that its list moved to a project
+  with other clients; a client adds subscribers to an item made internal
+  meanwhile (`share()` checks only the people added); check-in answers:
+  a client's answer in a question made internal meanwhile, staff's text
+  saved into an answer trashed meanwhile, a 500 when it's restored
+  meanwhile; `tell()` raising for somebody who can't see the doc any
+  more (aborts `tell_unanswered()`, a 500 on the doc's pages).
+- **500s:** the to-do's edit form assigning a client to a list hidden
+  meanwhile; "Assign…" (page, API) on to-dos whose list moved to another
+  project meanwhile (`lock_todo_lists()` takes the parent but not the
+  project); renaming or moving a group deleted meanwhile.
+- **People without a name:** a mention breaks when the organization's
+  name has brackets (`syntax()` doesn't strip them; API, mail replies,
+  import); the `@` list and the feed's person filter name the
+  organization twice; staff's `@localpart` in a mail reply doesn't
+  resolve (no reader during the webhook).
+- **Others:** a comment on Basecamp's matched next to-do is dated before
+  the to-do existed; a short name with a fullwidth comma makes the audit
+  log stop naming the person (commas stripped before normalizing);
+  `biwak projects --discover` with `--joinable` or `--all` ignores
+  `--discover`.
+
+**Questions** (for the user): below, with the answers once given.
+
+**Risks** (not tested): `ops.trash()` doesn't lock or read the item again
+(two trashings, two events; a moved item's event in the old project);
+`replace_upload` doesn't check the file's status under the lock; a doc
+created in a folder moved meanwhile has its people checked against the
+old project; `ask_due()` decides `is_askable` unlocked; `RestoringShows`
+in a mail reply after a trash meanwhile; `mark_obsolete()` locks the
+`Todo` without its list; `save_typing(project=, people=)` records before
+the locks of member and organization changes; children of an internal
+nested folder that stays where it is are treated as deleted by the
+import; old mention labels (addresses) still show in the live editor;
+the API's `show_to_clients: true` is still refused with
+`ShownMeanwhile`; a merge misses a top-level item created in the source
+at the same moment.
