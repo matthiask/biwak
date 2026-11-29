@@ -135,7 +135,9 @@ hinzu.
   behält es diese; in einem neuen Dokument, in dem noch nichts steht,
   heisst es „Noch nichts zu speichern.“). Öffne eine
   ältere Version, und „Diese Version wiederherstellen“ speichert ihren
-  Text als neue Version.
+  Text als neue Version, genau so, wie er war. Was jemand gerade tippt,
+  wird vorher gespeichert, in der Version davor; die Seite der Version
+  sagt, wenn jemand tippt.
 - Mitarbeitende können ein Dokument schreibgeschützt machen
   („Schreibgeschützt machen“); niemand kann es bearbeiten, bis es wieder
   bearbeitbar ist.
@@ -159,7 +161,8 @@ innerhalb von zehn Minuten in denselben Ordner hochgeladen werden,
 kommen dazu, und die Mail wartet, bis alle Dateien oben sind, höchstens
 eine Stunde.
 
-Die Seite einer Datei zeigt eine Vorschau für Bilder und PDFs, ihre
+Die Seite einer Datei zeigt eine Vorschau für Bilder (bis 50 Megapixel)
+und PDFs, ihre
 Beschreibung, Kommentare und „Herunterladen“. „Ersetzen“ (oder „Neue
 Version hochladen“) setzt eine neue Version an ihre Stelle: Der Link,
 die Kommentare und die früheren Versionen bleiben. Frühere Versionen

@@ -10,6 +10,7 @@ from contextlib import nullcontext
 
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
+from django.db.models import Max
 from django.utils import timezone
 
 from biwak.accounts.middleware import set_user_name, user_name_kept
@@ -57,6 +58,24 @@ TELL_AFTER = dt.timedelta(hours=1)
 
 class DocReadOnly(Exception):
     """The doc is read-only: nobody edits it until staff turn that off"""
+
+
+class UnknownBase(Exception):
+    """``base_version`` isn't a version of the doc"""
+
+
+def _is_base(doc, base):
+    """Whether ``base`` (an ID) may be a version of ``doc``: not another
+    doc's, and not newer than its newest (found 2026-11-29, verification
+    round 6: another doc's newer version, or any number, skipped the
+    conflict check). Versions made again with a new ID since
+    (``_save_version()``, the first one too) are gone, so an older ID
+    that exists nowhere counts: it checks the versions since, like a base
+    of the time."""
+    if DocVersion.objects.filter(pk=base).exclude(doc=doc).exists():
+        return False
+    newest = doc.versions.aggregate(newest=Max("pk"))["newest"]
+    return newest is not None and base <= newest
 
 
 class DocConflict(Exception):
@@ -387,7 +406,8 @@ def update_doc(
     The version rules of ``_save_version()``; ``new_version`` asks for a
     version of its own (with nothing changed since the newest one, that one
     is kept, ``_store()``). Raises ``DocReadOnly`` for read-only
-    docs, and ``DocConflict`` when ``base_version`` (the newest version
+    docs, ``UnknownBase`` when ``base_version`` isn't one of the doc's
+    versions, and ``DocConflict`` when it (the newest version
     when the text was read) isn't the newest anymore and somebody else
     typed in a newer one since (not when only the actor did, found
     2026-11-28, verification round 2). The Basecamp import writes on
@@ -397,6 +417,8 @@ def update_doc(
     if doc.read_only and not is_importing():
         raise DocReadOnly
     if base_version is not None:
+        if not _is_base(doc, base_version):
+            raise UnknownBase
         # Also a version of the actor's with somebody else's typing merged
         # into it
         for newer in (
@@ -516,13 +538,19 @@ def save_version(item, *, actor):
 
 @transaction.atomic
 def restore_doc_version(item, version, *, actor):
-    """Makes an older version the doc's content again, saved as a new
-    version, so nothing is lost; in the open editors too"""
+    """Makes an older version the doc's content again, exactly, saved as a
+    new version; in the open editors too. What was typed and isn't saved
+    yet is saved first, as its typists' (``save_live()``), so it's kept in
+    the version before (decided 2026-11-29 by the user, verification round
+    6: applied to the typing as a diff, the restore kept others' typing in
+    it and lost typing in a block it removed)."""
     doc = _locked(item)
     if version.doc_id != doc.pk:
         raise ValueError("The version belongs to another doc")
     if doc.read_only:
         raise DocReadOnly
+    with user_name_kept():
+        _save(item, doc, name_authors=True)
     live.apply_text(doc, version.content, user=actor)
     _save(item, doc, actor=actor, new_version=True)
     return doc.versions.first()

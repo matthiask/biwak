@@ -371,7 +371,9 @@ the content in a card (`card`, `card-body`, like the to-do's page, its
   was a co-author, for others' typing merged): with others' typing
   pending they're its authors and get the events, with nothing pending
   the version is the saver's and records no event. Unchanged saves do
-  nothing. Restoring saves the old title and content as a new version.
+  nothing. Restoring saves the old title and content as a new version,
+  exactly; typing not saved yet is saved first, into the version before
+  (decided 2026-11-29 by the user, `collaboration.md`).
   A version that doesn't exist (anymore: the newest is made again with
   a new ID within its window) leads to the doc's versions, its page and
   its restore button alike; the API answers 404 (decided 2026-11-28).
@@ -382,7 +384,11 @@ the content in a card (`card`, `card-body`, like the to-do's page, its
   a co-author who did nothing since was named): `DocVersion.saves`
   notes for everybody who typed in a version the version their last save
   made (`_typed_since()`); versions from before it count their creator
-  and co-authors.
+  and co-authors. A `base_version` that is another doc's version or
+  newer than the doc's newest is a 400 ("base_version isn't a version of
+  this doc."; found 2026-11-29, verification round 6: it skipped the
+  check); an older ID that exists nowhere counts, since the newest
+  version is made again with a new ID within its window (`_is_base()`).
 - **New docs are drafts** (decided 2026-11-21): "New doc" is a link
   making a draft and opening the editor with the cursor in its empty
   heading (`# `), which says "Title" in grey: a placeholder, not text,
@@ -466,7 +472,13 @@ versions.
   Broken files have none (404, logged, remembered: not parsed again).
   A storage error while reading the file is an error (500), not
   remembered (found 2026-11-28, verification of the risks: it was "no
-  preview" for good). Only the current version's.
+  preview" for good). Only the current version's. Bounded (found
+  2026-11-29, verification round 6: a tiny PDF with a tall, thin page
+  rendered a bitmap of gigabytes): at most 4000 pixels high too (a PDF
+  page rendered at that scale, a tall image scaled to it); images with
+  more than 50 million pixels have none (checked before decoding; the
+  limit chosen 2026-11-29, to confirm with the user), JPEGs decoded at
+  the smallest scale still 400 pixels wide (Pillow's `draft()`).
 
 ## Who may change what
 

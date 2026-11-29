@@ -98,6 +98,8 @@ class Occurrence(models.Model):
     asked = models.ManyToManyField(
         settings.AUTH_USER_MODEL, related_name="+", verbose_name=_("asked")
     )
+    # Added by the Basecamp import (``add_occurrence()``): never due
+    imported = models.BooleanField(_("imported"), default=False)
 
     class Meta:
         ordering = ["-date", "-pk"]

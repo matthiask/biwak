@@ -21,7 +21,10 @@ from allauth.socialaccount.models import SocialAccount
 from allauth.usersessions.internal import flows
 from allauth.usersessions.models import UserSession
 from allauth.usersessions.views import list_usersessions
-from django.contrib import messages
+from django.contrib import admin, messages
+from django.contrib.auth.decorators import login_not_required
+from django.contrib.auth.views import redirect_to_login
+from django.core.exceptions import PermissionDenied
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -165,6 +168,25 @@ class SSORequestLoginCodeView(SSOViewMixin, RequestLoginCodeView):
 
 login = SSOLoginView.as_view()
 request_login_code = SSORequestLoginCodeView.as_view()
+
+
+@login_not_required
+def admin_login(request):
+    """The admin's login page is the normal sign-in: passwords are never
+    checked (decided 2026-11-29 by the user, verification round 6: a
+    password set with ``changepassword`` opened the admin). Signed in, admins
+    go on to ``next`` and others may not (the sign-in would send them back
+    here)."""
+    next_url = request.GET.get("next", "")
+    if not url_has_allowed_host_and_scheme(
+        next_url, allowed_hosts={request.get_host()}, require_https=request.is_secure()
+    ):
+        next_url = reverse("admin:index")
+    if not request.user.is_authenticated:
+        return redirect_to_login(next_url)
+    if not admin.site.has_permission(request):
+        raise PermissionDenied
+    return redirect(next_url)
 
 
 class TwoFactorView(AuthenticateView):

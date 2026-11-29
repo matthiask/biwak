@@ -113,7 +113,9 @@ people with "Manage…" next to the subscribers.
   typed in it. "Save as a version" makes one on request (with nothing
   typed since the last one, it keeps that one; in a new doc with nothing
   typed yet, it says "Nothing to save yet."). Open an older version and "Restore this
-  version" saves its text as a new version.
+  version" saves its text as a new version, exactly as it was. What
+  somebody is typing right then is saved first, in the version before
+  it; the version's page says when somebody is typing.
 - Staff can make a doc read-only ("Make read-only"); nobody can edit
   it until it's made editable again.
 
@@ -132,7 +134,8 @@ all of them ("Ada uploaded 5 files to Minutes"), not one per file; more
 files uploaded into the same folder within ten minutes join it, and the
 mail waits until all files are up, or an hour at most.
 
-A file's page shows a preview for images and PDFs, its description,
+A file's page shows a preview for images (up to 50 megapixels) and
+PDFs, its description,
 comments and "Download". "Replace" (or "Upload a new version") puts a
 new version in place: the link, the comments and the earlier versions
 stay. Earlier versions are for staff. Clients can only replace or

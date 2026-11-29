@@ -848,7 +848,7 @@ class DocPatch(Schema):
     # nothing changed since it, it is kept instead of copied)
     new_version: bool = False
     # The ``version_id`` you edited; refused (409) if somebody else saved a
-    # newer version since
+    # newer version since, 400 if it isn't one of the doc's
     base_version: int | None = None
     # Staff only
     read_only: bool | None = None
@@ -898,6 +898,10 @@ def doc_update(request, doc_id: int, data: DocPatch):
             )
         except operations.DocReadOnly as exc:
             raise HttpError(409, _("The doc is read-only.")) from exc
+        except operations.UnknownBase as exc:
+            raise HttpError(
+                400, _("base_version isn't a version of this doc.")
+            ) from exc
         except operations.DocConflict as exc:
             raise HttpError(
                 409,

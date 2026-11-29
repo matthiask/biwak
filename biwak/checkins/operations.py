@@ -809,14 +809,15 @@ def restorable_answer(occurrence, user):
 def add_occurrence(item, *, date, asked_at, people=()):
     """A time the question was asked in the past (the importer), without
     asking anybody: no mails, and no summary later either (summarized
-    already: Basecamp mailed it back then; decided 2026-11-22). Returns the
+    already: Basecamp mailed it back then; decided 2026-11-22), never due
+    (``due()``). Returns the
     occurrence, which exists already for the date when it was added
     before."""
     question = Question.objects.get(item=item)
     occurrence, was_created = Occurrence.objects.get_or_create(
         question=question,
         date=date,
-        defaults={"asked_at": asked_at, "summarized_at": asked_at},
+        defaults={"asked_at": asked_at, "summarized_at": asked_at, "imported": True},
     )
     if was_created:
         occurrence.asked.set(people)
@@ -875,7 +876,9 @@ def set_mail_mode(item, *, user, mode):
 
 def due(user, *, project=None):
     """The latest occurrences of questions the person was asked and
-    hasn't answered, newest first: "due"."""
+    hasn't answered, newest first: "due". Not imported ones (decided
+    2026-11-29 by the user, verification round 6: Basecamp's last one,
+    months old, was due after "Resume" with its answer trashed)."""
     visible = Item.objects.visible_to(user).filter(
         kind=Kind.QUESTION,
         status=Status.ACTIVE,
@@ -891,6 +894,7 @@ def due(user, *, project=None):
             question__paused_at__isnull=True,
             question__people=user,
             asked=user,
+            imported=False,
         )
         .annotate(
             has_newer=Exists(_newer()),

@@ -135,13 +135,20 @@ for or removes somebody else.
   where the document is what it says and the source of unchanged blocks
   (and its line break at the end), so saving changes only what was
   edited.
-- **Edits from elsewhere** (the API, the CLI, restoring a version, a
-  tick): the Markdown parsed and applied as a deep diff to the stored
+- **Edits from elsewhere** (the API, the CLI, a tick): the Markdown parsed and applied as a deep diff to the stored
   state (`biwak/richtext/diff.py`: attributes such as a tick set,
   lists recursed into, text diffed by characters around mentions,
   images and breaks; a merge by Yjs, so unsaved typing stays except in
   a block the edit deletes), sent to the open editors after the commit,
-  saved at once. The API's `GET items/{id}/checklist/` lists the boxes of
+  saved at once. **Restoring a version** restores it exactly: what was
+  typed and isn't saved yet is saved first, as its typists' (a version
+  by the version rules, so it's kept in the version before), then the
+  old text replaces the state's, in the open editors too (decided
+  2026-11-29 by the user, verification round 6: applied as a diff, it
+  kept others' typing and lost typing in a block it removed). The
+  version's page warns the person restoring when somebody else has
+  typing not saved yet ("Bob is typing: what isn't saved yet is kept in
+  the version before the restored one."). The API's `GET items/{id}/checklist/` lists the boxes of
   the stored text, `Doc.content`, up to 30 seconds behind the typing
   (accepted 2026-11-28); ticking takes either text (`tick_doc()`).
 - **Line breaks are LF only** (`biwak/richtext/text.py`).

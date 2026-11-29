@@ -65,7 +65,11 @@ forever.
   links signed for one person in mails ("Keep open", unsubscribing),
   whoever is signed in in that browser (decided 2026-11-28).
 - **Left out on purpose:** timestamps that change all the time
-  (`last_login`, `last_used_at`, …), secrets (push
+  (`last_login`, `last_used_at`, …), secrets (people's `password`,
+  never checked but set by `changepassword`: decided 2026-11-29 by the
+  user, verification round 6, the rows before scrubbed by
+  `audit/0004_passwords_left_out`; a migration redoing
+  `audit_tables("accounts_user")` keeps it excluded; push
   keys and endpoints, API tokens' `key_hash`, the calendar token,
   passkey data; decided 2026-11-28 by the user, verification round 2,
   for the endpoints and `key_hash`; the rows written before were

@@ -91,7 +91,10 @@ and answering, `mails.py`).
   verification round 5: "Edit" on the older edited the newer): the form's
   `?answer=`, the API's `answer_id`, the CLI's `biwak checkins answer
   --answer ID` (`answer(answer=…)`, `chosen_answer()`: only the person's
-  active answers to the question). A person's answers page pages by
+  active answers to the question). The form posts the answer it shows,
+  also without `?answer=` (found 2026-11-29, verification round 6: with
+  another one active meanwhile it edited the newest, and the stale edit
+  check blamed the person). A person's answers page pages by
   date, so a date's two answers show together. Restoring it by answering
   asks like the trash page when it shows clients something new
   (`visibility.shown_by_restoring()`; decided 2026-11-28 by the user,
@@ -280,7 +283,9 @@ Traps the tests cover (`schedule.py`):
 - `/questions/<pk>/answer/` (`?occurrence=` for an older one);
   `/questions/<pk>/people/<user pk>/`: a person's answers.
 - Staff create, edit, pause and resume questions; the person's open
-  questions ("due") on the project page and Home.
+  questions ("due") on the project page and Home. Imported occurrences
+  are never due (decided 2026-11-29 by the user, verification round 6;
+  `import-basecamp.md`).
 - API: questions, occurrences with answers (cursor-paginated), answering,
   the mail mode, `GET /api/v1/me/checkins/due/`. CLI: `biwak checkins
   --project PROJECT`, `biwak checkins show|answer|due|create|update|pause|resume|mail`

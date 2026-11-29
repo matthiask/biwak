@@ -102,6 +102,46 @@ class TwoActiveAnswersTest(CheckinTestCase):
         self.assertEqual(content(ada), "Ada's")
 
 
+class PlainFormTest(CheckinTestCase):
+    """The plain answer form (no ``?answer=``) saves the answer it showed,
+    also when another one became active meanwhile (found 2026-11-29,
+    verification round 6: it edited the newest, and the stale edit check
+    then blamed the person)"""
+
+    def setUp(self):
+        super().setUp()
+        self.item = self.question("Shared", visible=True, people=[self.ada, self.cleo])
+        self.run_at("2027-03-22 09:00")
+        # Cleo's old answer trashed, a new one, the old one restored by
+        # staff, the new one trashed by staff: the old one is her active one
+        self.old = ops.answer(self.item, user=self.cleo, content="Old text")
+        items_ops.trash(self.old, actor=self.cleo)
+        self.new = ops.answer(self.item, user=self.cleo, content="New text")
+        items_ops.restore(Item.objects.get(pk=self.old.pk), actor=self.ada)
+        items_ops.trash(Item.objects.get(pk=self.new.pk), actor=self.ada)
+
+    def test_the_plain_form_saves_the_answer_it_showed(self):
+        self.client.force_login(self.cleo)
+        url = f"/questions/{self.item.pk}/answer/"
+        form = self.client.get(url)
+        self.assertContains(form, "Old text")
+        self.assertContains(form, f'name="answer" value="{self.old.pk}"')
+        base = re.search(r'name="base" value="([^"]+)"', form.content.decode())[1]
+        # Meanwhile staff bring the newer one back next to it
+        items_ops.restore(Item.objects.get(pk=self.new.pk), actor=self.ada)
+        response = self.client.post(
+            url, {"content": "Old, edited", "base": base, "answer": self.old.pk}
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(content(self.old), "Old, edited")
+        self.assertEqual(content(self.new), "New text")
+
+    def test_no_answer_yet(self):
+        self.client.force_login(self.ada)
+        form = self.client.get(f"/questions/{self.item.pk}/answer/")
+        self.assertNotContains(form, 'name="answer"')
+
+
 class TwoActiveAnswersCLITest(CLITest):
     def test_answer_option(self):
         bob = person("Bob")

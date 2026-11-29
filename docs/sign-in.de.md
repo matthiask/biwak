@@ -1,6 +1,7 @@
 # Anmelden
 
-Biwak hat keine Passwörter. Du meldest dich mit deiner Mail-Adresse an:
+Biwak hat keine Passwörter, auch nicht für die Admin-Seiten. Du meldest
+dich mit deiner Mail-Adresse an:
 
 - **Ein Code per Mail:** Gib deine Adresse ein, Biwak mailt dir einen
   Code, tippe ihn ein. Das geht auch, wenn du die Mail auf dem Handy

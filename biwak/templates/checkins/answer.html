@@ -18,7 +18,7 @@
           {% csrf_token %}
           {% if existing %}<input type="hidden" name="base" value="{{ base }}">{% endif %}
           <input type="hidden" name="occurrence" value="{{ occurrence.pk }}">
-          {% if chosen %}<input type="hidden" name="answer" value="{{ existing.pk }}">{% endif %}
+          {% if existing %}<input type="hidden" name="answer" value="{{ existing.pk }}">{% endif %}
           {% if shows %}
             <div class="alert alert-warning">
               {% translate "Your answer is in the trash. Answering restores it with its comments." %}

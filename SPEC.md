@@ -176,7 +176,8 @@ building it.
 - 2026-11-21: Sign-in per organization (`specs/sso.md`): codes by mail
   and passkeys (django-allauth), Google Workspace or Microsoft Entra ID
   allowed, or required for organizations whose IdP manages their people;
-  the own organization allows Google. No passwords.
+  the own organization allows Google. No passwords, never checked, the
+  admin's login neither (decided 2026-11-29 by the user).
 - 2026-11-21: Passkeys are a way in, not a second factor; authenticator
   apps are an optional second factor, without recovery codes (a reset
   instead); organizations may require a second factor

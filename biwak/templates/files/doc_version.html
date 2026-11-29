@@ -21,6 +21,12 @@
     </div>
   </div>
   {% include "items/_client_tab.html" %}
+  {% if typing %}
+    <p class="text-body-secondary small" role="status">
+      {% icon "pencil" %}
+      {{ typing }}
+    </p>
+  {% endif %}
   <h2 class="h6">
     {% if before %}{% translate "What changed in this version" %}{% else %}{% translate "The first version" %}{% endif %}
   </h2>

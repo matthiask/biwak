@@ -54,7 +54,9 @@ of what's needed:
 - **Everything is copied**, top level as it is: lists (groups, open
   to-dos with notes and checklists, completed ones left out, through
   `copy_list()`), messages (title, text, category, pinned), folders
-  with their docs and files (new files, not shared rows), check-in
+  with their docs (as their editors show them: typing not saved yet is
+  saved first, fixed 2026-11-29, verification) and files (new files, not
+  shared rows), check-in
   questions with their schedules (decided 2026-11-22: a weekly
   question belongs to a kind of project as much as its lists). Comments,
   reactions, history and events are not.
