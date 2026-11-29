@@ -7,8 +7,8 @@ decided 2026-11-28 by the user).
 
 **Status:** spec written (2026-11-28); rounds 1, 2 and 3 run on
 2026-11-28; round 2's questions were answered and built the same day,
-round 3's too; round 4 run, decided and built on 2026-11-29; what's
-still open is below.
+round 3's too; rounds 4 and 5 run, decided and built on 2026-11-29;
+what's still open is below.
 
 ## Why
 
@@ -849,7 +849,8 @@ this session before it was listed (the image in other editors without a
 browser). Visibility found no leak: a sweep of internal pasts through 13
 pages, 8 API endpoints and the mails showed clients nothing.
 
-**To fix** (verified bugs):
+**Fixed** (verified bugs; built on 2026-11-29 with the decisions below,
+each in its part's spec, CLI 0.86.0):
 
 - **Import:** a run stopped while reading the children of a container
   just made visible leaves its unchanged internal children visible for
@@ -972,3 +973,37 @@ spec):
   away (moves, switches, removing members). Images pasted from another
   item get their own attachment row on save. An image attached live is
   linked at once, so the other editors load it.
+
+**Choices made while building** (agents', kept): a Basecamp switch is
+followed only where Basecamp changed it for everything with a switch
+(lists, card tables, folders, docs, files, messages, questions,
+forwards), children taking their container's visibility in Biwak; the
+to-do form carries what it showed (`shown`) and applies the differences,
+assignees as a delta; a changed repeat of a to-do completed meanwhile
+goes to the open to-do carrying the series (`series_carrier()`), or to
+the to-do itself when none is left; completing an obsolete repeating
+to-do makes its next one; the API's list copy asks about people only
+(clients are explicit); `Notification.skipped` marks what was let go
+without a mail, and a merged edit makes it waiting again; unsubscribing
+from a container skips the waiting notifications of what's inside unless
+subscribed to it; own staff assignees become members also of all-access
+projects (also from templates); losing sight unassigns from open and
+trashed to-dos, completed ones keep their assignees; editing a chosen
+answer by `?answer=`, `answer_id`, `--answer`; a live upload is linked to
+the doc at once (kept even if deleted from the text before the save);
+pasted images get their own row in docs only; pending typing is saved
+before moves, switches, removing a member and making a project limited.
+
+**Still open** (found while building): a repeat moved to the next to-do
+follows the series only as far as the editor sees it; pasted images in
+to-dos, messages, comments, answers and API-made docs stay "attachment";
+organization changes (moving people, marking another own organization,
+made client, deactivating) take access away without saving pending
+typing; an empty "(internal)" twin is made when everything internal was
+moved out; a run stopped between switching a container and storing it
+follows Basecamp again; the import's first-run query budget is nearly
+used up; a held digest goes at once if no `send_mails` ran since the
+working time's start; making a list internal while clients are assigned
+wasn't looked at; Playwright's `set_input_files` on "Attach files" sent
+no request (the browser test uploads with `fetch`);
+`test_an_api_edit_arrives_in_the_editors` failed once in a long run.
