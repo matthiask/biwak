@@ -34,7 +34,7 @@ from pycrdt import (
 from biwak.collab import live, ytext
 from biwak.items import editing
 from biwak.items.models import Item
-from biwak.projects.locks import Busy
+from biwak.projects.locks import Busy, briefly
 
 
 logger = logging.getLogger(__name__)
@@ -74,6 +74,9 @@ CLOSE_NOT_FOUND = 4404
 # least this often while somebody keeps typing (seconds)
 SAVE_AFTER = 3
 SAVE_AT_LEAST_EVERY = 30
+# Typing not stored because its rows were busy is tried again after this
+# long (seconds, **?**: a value the spec didn't fix)
+RETRY_AFTER = 1
 # Checks whether the person may still see and edit the doc this often
 # besides the changes telling the editors (live.check_access()), and
 # renews the editing marker (well within ``editing.TTL``)
@@ -166,9 +169,18 @@ class DocConsumer(AsyncWebsocketConsumer):
         self.client = None
         self.public_client = secrets.randbits(32)
         self.clock = 0
-        self.save_task = self.check_task = None
+        self.save_task = self.check_task = self.retry_task = self.leaving = None
         self.dirty_since = None
-        self.save_failed = False
+        # Not saved before this (busy): saved then, not at every keystroke
+        self.retry_at = None
+        # Typing not stored yet (its rows were busy), in order
+        self.unstored = []
+        self.storing = asyncio.Lock()
+        # One access check at a time: the periodic one runs beside the
+        # messages (found 2026-11-29, verification round 11: two at once
+        # after a move broke ``follow()``)
+        self.checking = asyncio.Lock()
+        self.left = False
         self.checked_at = 0
         self.limits = {
             YMessageType.AWARENESS: Bucket(*AWARENESS_RATE),
@@ -180,7 +192,7 @@ class DocConsumer(AsyncWebsocketConsumer):
         self.marked = False
         await self.accept()
         try:
-            found = await db(self._found)()
+            found = await db(briefly)(self._found)
         except Busy:
             # A new doc's state can't be made now: connecting again
             await self.close(code=CLOSE_TRY_AGAIN)
@@ -204,15 +216,16 @@ class DocConsumer(AsyncWebsocketConsumer):
             self.groups_joined.append(group)
         # Once more: a change before joining told nobody (again after
         # joining another project's group: the doc moved meanwhile)
-        while True:
-            self.mode, project_id = await db(self._access)()
-            if self.mode is None:
-                await self.refuse()
-                return
-            if not await self.follow(project_id):
-                break
-        await self.send_mode()
-        await self.mark()
+        async with self.checking:
+            while True:
+                self.mode, project_id = await db(self._access)()
+                if self.mode is None:
+                    await self.refuse()
+                    return
+                if not await self.follow(project_id):
+                    break
+            await self.send_mode()
+            await self.mark()
         self.check_task = asyncio.create_task(self.check_periodically())
 
     def _found(self):
@@ -225,15 +238,20 @@ class DocConsumer(AsyncWebsocketConsumer):
         return mode, live.prepare(self.pk)
 
     async def disconnect(self, code):
+        self.left = True
         for task in [self.save_task, self.check_task]:
             if task is not None:
                 task.cancel()
-        if self.dirty_since is not None and not await self.save(again=False):
-            # Busy: tried again after pauses for a while (the typing is
-            # stored, the doc's page and ``save_pending()`` save it too)
-            task = asyncio.create_task(save_after_leaving(self.pk))
-            _leaving.add(task)
-            task.add_done_callback(_leaving.discard)
+        # What's kept, stored first (waiting for a retry storing it now);
+        # busy, stored and saved after pauses for a while
+        if not await self.store():
+            self.leave_saving(self.unstored)
+            self.unstored = []
+        elif self.dirty_since is not None:
+            # Busy, ``save()`` tries again after pauses for a while (the
+            # typing is stored: the doc's page, ``save_left()`` and
+            # ``save_pending()`` save it too)
+            await self.save(again=False)
         if self.marked:
             await self.unmark()
             # The person's other tabs on the doc set it again
@@ -318,9 +336,42 @@ class DocConsumer(AsyncWebsocketConsumer):
         update = read_message(data[1:])
         if update == EMPTY_UPDATE or not ytext.is_valid(update):
             return
-        await db(live.append)(self.pk, update, self.user)
-        await self.group_send("doc.update", update=update)
-        self.schedule_save()
+        self.unstored.append(update)
+        await self.store()
+
+    async def store(self):
+        """Stores the typing kept, in order, and passes it on to the others;
+        never waiting (``live.store_typing()``): busy, it's kept and tried
+        again after ``RETRY_AFTER`` (the editor isn't told: it keeps what
+        the server doesn't have, ``MESSAGE_HAVE``). Returns whether all of
+        it is stored."""
+        async with self.storing:
+            if not (updates := list(self.unstored)):
+                return True
+            try:
+                await db(live.store_typing)(self.pk, updates, self.user)
+            except Busy:
+                if not self.left and (
+                    self.retry_task is None or self.retry_task.done()
+                ):
+                    self.retry_task = asyncio.create_task(self.store_later())
+                return False
+            del self.unstored[: len(updates)]
+            for update in updates:
+                await self.group_send("doc.update", update=update)
+        if not self.left:
+            self.schedule_save()
+        elif self.dirty_since is None:
+            # Saved by ``disconnect()``
+            self.dirty_since = asyncio.get_running_loop().time()
+        return True
+
+    async def store_later(self):
+        await asyncio.sleep(RETRY_AFTER)
+        # Busy again: tried again by another one
+        self.retry_task = None
+        if not self.left:
+            await self.store()
 
     async def receive_awareness(self, update):
         """Only the editor's own state (the first it announces) under the
@@ -399,20 +450,24 @@ class DocConsumer(AsyncWebsocketConsumer):
             # Logged out (the session may not be deleted yet)
             await self.refuse()
             return
-        self.checked_at = asyncio.get_running_loop().time()
-        mode, project_id = await db(self._access)()
-        if mode is None:
-            await self.refuse()
-            return
-        if await self.follow(project_id):
-            # Once more: a change in the new project before joining its
-            # group told nobody
-            await self.access_check()
-            return
-        if mode != self.mode:
-            self.mode = mode
-            await self.send_mode()
-        await self.mark()
+        async with self.checking:
+            if self.mode is None:
+                # Closed meanwhile
+                return
+            while True:
+                self.checked_at = asyncio.get_running_loop().time()
+                mode, project_id = await db(self._access)()
+                if mode is None:
+                    await self.refuse()
+                    return
+                # Moved: once more, a change in the new project before
+                # joining its group told nobody
+                if not await self.follow(project_id):
+                    break
+            if mode != self.mode:
+                self.mode = mode
+                await self.send_mode()
+            await self.mark()
 
     async def follow(self, project_id):
         """Joins the group of the doc's project after it moved, leaving the
@@ -483,7 +538,13 @@ class DocConsumer(AsyncWebsocketConsumer):
         removes it when they may not anymore (specs/editor.md, "Ticking
         while someone edits")"""
         if self.mode == live.WRITE:
-            await db(self._start)()
+            try:
+                await db(briefly)(self._start)
+            except Busy:
+                # The item's or the person's row held (a move, an access
+                # change): set at the next check, the marker counts for a
+                # while (``editing.TTL``)
+                return
             self.marked = True
         else:
             await self.unmark()
@@ -494,7 +555,11 @@ class DocConsumer(AsyncWebsocketConsumer):
     async def unmark(self):
         if self.marked:
             self.marked = False
-            await db(editing.stop)(self.pk, self.user)
+            try:
+                await db(briefly)(editing.stop, self.pk, self.user)
+            except Busy:
+                # Gone by itself after ``editing.TTL``
+                pass
 
     async def check_periodically(self):
         while True:
@@ -508,9 +573,12 @@ class DocConsumer(AsyncWebsocketConsumer):
         if self.dirty_since is None:
             self.dirty_since = now
         delay = min(SAVE_AFTER, max(0, self.dirty_since + SAVE_AT_LEAST_EVERY - now))
-        if self.save_failed:
-            # Not at every keystroke while the project is busy
-            delay = SAVE_AFTER
+        if self.retry_at is not None:
+            # Not at every keystroke while the project is busy, but at the
+            # retry however much is typed: "at least every 30 seconds"
+            # holds (found 2026-11-29, verification round 11: postponed by
+            # every keystroke, steady typing wasn't saved until a pause)
+            delay = max(delay, self.retry_at - now)
         if self.save_task is not None:
             self.save_task.cancel()
         self.save_task = asyncio.create_task(self.save_later(delay))
@@ -529,15 +597,32 @@ class DocConsumer(AsyncWebsocketConsumer):
         instead of at the next update only. Returns whether it saved."""
         since, self.dirty_since = self.dirty_since, None
         saved = await save_now(self.pk)
-        self.save_failed = not saved
+        self.retry_at = None
         if not saved:
+            self.retry_at = asyncio.get_running_loop().time() + SAVE_AFTER
             self.dirty_since = min(
                 (when for when in [since, self.dirty_since] if when is not None),
                 default=None,
             )
-            if again and self.save_task is None:
+            if self.left:
+                # Left meanwhile (a save in flight) or now: tried again for
+                # a while (found 2026-11-29, verification round 11: in
+                # flight, it was tried every ``SAVE_AFTER`` for as long as
+                # the process ran)
+                self.leave_saving()
+            elif again and self.save_task is None:
                 self.schedule_save()
         return saved
+
+    def leave_saving(self, unstored=()):
+        """After leaving: stores what's kept and saves, after pauses for a
+        while (``save_after_leaving()``), once per connection"""
+        if self.leaving is None or self.leaving.done() or unstored:
+            self.leaving = asyncio.create_task(
+                save_after_leaving(self.pk, list(unstored), self.user)
+            )
+            _leaving.add(self.leaving)
+            self.leaving.add_done_callback(_leaving.discard)
 
 
 # Saves tried again after an editor left (``save_after_leaving()``), kept
@@ -550,16 +635,28 @@ async def save_now(pk):
     from biwak.files import operations
 
     try:
-        return await db(operations.save_live)(pk, wait=False) is not None
+        return await db(briefly)(operations.save_live, pk, wait=False) is not None
+    except Busy:
+        # A row the save needs held (an access change, say)
+        return False
     except Exception:
         logger.exception("Saving doc %s failed", pk)
         return False
 
 
-async def save_after_leaving(pk):
-    """An editor's last save, busy when it left: tried again after every
-    ``SAVE_AFTER`` for ``SAVE_AT_LEAST_EVERY`` seconds"""
+async def save_after_leaving(pk, unstored=(), user=None):
+    """An editor's last save (and the typing it had to keep, ``unstored``),
+    busy when it left: tried again after every ``SAVE_AFTER`` for
+    ``SAVE_AT_LEAST_EVERY`` seconds. Busy all that time, what's stored is
+    saved by ``save_left()`` (``send_mails``); what isn't, the editor still
+    has and sends when it opens the doc again."""
     for _ in range(max(1, int(SAVE_AT_LEAST_EVERY // SAVE_AFTER))):
         await asyncio.sleep(SAVE_AFTER)
+        if unstored:
+            try:
+                await db(live.store_typing)(pk, unstored, user)
+            except Busy:
+                continue
+            unstored = []
         if await save_now(pk):
             return

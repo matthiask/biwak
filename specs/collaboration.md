@@ -52,7 +52,11 @@ channel message, which Redis may evict; typing too since 2026-11-28). A
 doc moved to another project takes its open editors into that
 project's channel group, out of the old one, at the check after the
 move (found 2026-11-28, verification of the risks: hidden in its new
-project, they weren't told). Not before every update: a
+project, they weren't told); so does a page's live websocket
+(`/ws/live/?item=`, `lantern.md`; found 2026-11-29, verification round
+11). A connection runs one check at a time (the periodic one runs beside
+the messages: two at once after a move broke the group switch). Not
+before every update: a
 few queries per keystroke of everybody. Losing access closes the session
 ("You can't see this doc anymore.", the text removed); losing only the
 right to type switches to watching.
@@ -80,7 +84,20 @@ for or removes somebody else.
 - **The websocket** (`/ws/docs/<id>`, `consumers.DocConsumer`): updates
   from editors are stored and passed to the others through the channel
   layer, those from watchers dropped; syncing answers from the stored
-  state. Broken messages are logged and ignored.
+  state. Broken messages are logged and ignored. **It never waits**
+  (decided 2026-11-29 by the user, verification round 11: storing waited
+  without a limit for the doc's row a move held, every waiting typist
+  held a thread of the pool until the process' websockets stopped, and
+  with an access change to the typist it deadlocked): its database calls
+  wait for a row lock at most 0.2 seconds (`locks.briefly()`,
+  `lock_timeout`, below PostgreSQL's deadlock check), and nothing
+  takes a project's lock waiting. Typing whose rows are busy is kept in
+  the connection, in order, stored a second later (or with the next
+  update) and only then passed on; the editor isn't told, it keeps what
+  the server doesn't have (`MESSAGE_HAVE`). Left with typing kept, the
+  connection stores and saves it like a save after leaving; what it
+  can't store in that time the editor sends again when the doc is opened
+  again. The editing marker busy is set at the next check.
 - **Limits per connection** (to be tuned after real use): awareness 20
   at once then 10 a second, asking for awareness 2 then one per 10
   seconds, syncing 3 then one per 10 seconds; awareness up to 4 KB, the
@@ -91,7 +108,24 @@ for or removes somebody else.
   editor leaves, and when the doc's reading view opens with unsaved
   typing ("Done" leads there while the editor's connection is still
   closing); `fairy_tasks` saves what's left, before it deletes unlinked
-  attachments (so their files are linked first). It writes
+  attachments (so their files are linked first). None of them waits
+  for the project (`access.md`, "Live docs don't wait"): busy, the
+  editor tries again 3 seconds later however much is typed meanwhile
+  (found 2026-11-29, verification round 11: every keystroke postponed
+  it, so steady typing wasn't saved until a pause); after leaving it
+  tries for 30 seconds, also a save that was in flight when the editor
+  left (it tried every 3 seconds for as long as the process ran). The
+  reading view and "Tell people about it?" (page and API) busy show the
+  doc with the live text, the typing still pending (found 2026-11-29,
+  verification round 11: a 503 while the project was held); a draft
+  goes back to its editor with "try again" (its typing may be what makes
+  it a doc), the API's `tell` answers that 503. `send_mails`, every
+  minute, saves the typing of docs nobody edits anymore (no editing
+  marker, the newest typing older than the 30 seconds of the retries
+  after leaving), skipping a busy project without waiting until the
+  next run (`save_left()`; decided 2026-11-29 by the user, verification
+  round 11: busy all that time, or a restart in between, the typing
+  waited for `fairy_tasks`). It writes
   `Doc.content` through the doc operations: an `edited` event per
   person whose updates it merges (one per editing session of 10
   minutes), mentions credited to who typed them, a version by the rules
@@ -128,6 +162,14 @@ for or removes somebody else.
   (`activation.deactivate()`), decided 2026-11-29 by the user,
   verification round 5. "Reset sign-in…" doesn't: it ends sessions, not
   what the person may see, so their typing is merged at the save.
+  Typing that arrives while such an operation runs isn't in what it
+  saves: `save_typing()` merges what's stored when it reads each doc
+  (under the doc's row lock), and typing then waits for the rows (busy,
+  kept in the editor's connection) until the operation commits; stored
+  after it, it's judged at the next save like any later typing, so
+  dropped when its typist can't change the doc anymore (found 2026-11-29,
+  verification round 11; a fraction of a second of typing, asked of the
+  user whether that's fine).
   `save_live()` saves one doc for other callers (the import's doc
   update). Inside the import too the typing saved before a switch or a
   move is its typist's, now, telling as usual (`save_typing()` leaves

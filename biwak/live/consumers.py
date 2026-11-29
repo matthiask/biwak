@@ -18,7 +18,10 @@ every message (a few queries, announcements are rare: losing access
 doesn't depend on the one message telling the pages, lost when Redis
 evicts it or never sent when something changed in the database
 directly), and every 60 seconds; a page that can't see its item anymore
-is closed with 4404 (it then fetches the page, which says so).
+is closed with 4404 (it then fetches the page, which says so). An item
+moved to another project takes its pages into that project's group, as
+the live editor's (found 2026-11-29, verification round 11: removed from
+the new project, the page wasn't told).
 """
 
 import asyncio
@@ -67,6 +70,9 @@ class LiveConsumer(AsyncWebsocketConsumer):
         self.project_id = None
         self.as_client = None
         self.counted = False
+        # One access check at a time: the periodic one runs beside the
+        # messages (found 2026-11-29, verification round 11)
+        self.checking = asyncio.Lock()
         await self.accept()
         if not self.user.is_authenticated:
             await self.refuse(CLOSE_NO_LOGIN)
@@ -91,7 +97,7 @@ class LiveConsumer(AsyncWebsocketConsumer):
                 await self.refuse(CLOSE_NOT_FOUND)
                 return
             self.item = int(value)
-        found = await db(self._access)()
+        found, self.project_id = await db(self._access)()
         if found is not True:
             await self.refuse(found)
             return
@@ -117,20 +123,20 @@ class LiveConsumer(AsyncWebsocketConsumer):
         await self.join(announce.item_group(self.item, clients=self.as_client))
 
     def _access(self):
-        """True, or the code to close with. The person as they are now
-        (deactivated, a client now), the login session still there, the
-        item visible to them."""
+        """True and the item's project (None without an item), or the code
+        to close with. The person as they are now (deactivated, a client
+        now), the login session still there, the item visible to them."""
         self.user.refresh_from_db()
         if not self.user.is_active:
-            return CLOSE_NO_LOGIN
+            return CLOSE_NO_LOGIN, None
         if self.session_key is not None and not sso.session_alive(
             self.session_key, self.user
         ):
             # Logged out, expired, or no longer counting for an organization
             # requiring single sign-on (specs/sso.md)
-            return CLOSE_NO_LOGIN
+            return CLOSE_NO_LOGIN, None
         if self.item is None:
-            return True
+            return True, None
         project_id = (
             Item.objects
             .visible_to(self.user)
@@ -139,9 +145,8 @@ class LiveConsumer(AsyncWebsocketConsumer):
             .first()
         )
         if project_id is None:
-            return CLOSE_NOT_FOUND
-        self.project_id = project_id
-        return True
+            return CLOSE_NOT_FOUND, None
+        return True, project_id
 
     async def disconnect(self, code):
         if self.check_task is not None:
@@ -199,16 +204,37 @@ class LiveConsumer(AsyncWebsocketConsumer):
             # Logged out (the session may not be deleted yet)
             await self.refuse(CLOSE_NO_LOGIN)
             return
-        found = await db(self._access)()
-        if found is not True:
-            await self.refuse(found)
-            return
-        if self.item is not None and self.as_client != self.user.is_client:
-            # Made a client (or staff) meanwhile: the other group
-            old = announce.item_group(self.item, clients=self.as_client)
-            await self.channel_layer.group_discard(old, self.channel_name)
-            self.groups_joined.remove(old)
-            await self.join_item()
+        async with self.checking:
+            if self.closed:
+                return
+            while True:
+                found, project_id = await db(self._access)()
+                if found is not True:
+                    await self.refuse(found)
+                    return
+                # Moved: once more, a change in the new project before
+                # joining its group told nobody
+                if not await self.follow(project_id):
+                    break
+            if self.item is not None and self.as_client != self.user.is_client:
+                # Made a client (or staff) meanwhile: the other group
+                old = announce.item_group(self.item, clients=self.as_client)
+                await self.channel_layer.group_discard(old, self.channel_name)
+                self.groups_joined.remove(old)
+                await self.join_item()
+
+    async def follow(self, project_id):
+        """Joins the group of the item's project after it moved, leaving
+        the old one (as ``collab.consumers.DocConsumer.follow()``). Returns
+        whether it moved."""
+        if project_id is None or project_id == self.project_id:
+            return False
+        old = collab.project_group(self.project_id)
+        await self.join(collab.project_group(project_id))
+        await self.channel_layer.group_discard(old, self.channel_name)
+        self.groups_joined.remove(old)
+        self.project_id = project_id
+        return True
 
     async def check_periodically(self):
         while True:

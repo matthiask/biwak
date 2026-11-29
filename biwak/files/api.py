@@ -51,6 +51,7 @@ from biwak.items.models import Kind, MessageCategory
 from biwak.items.views import shown_items_note
 from biwak.permissions import api_staff_only
 from biwak.projects.api import project_for
+from biwak.projects.locks import Busy
 from biwak.reactions.models import Reaction
 from biwak.reactions.schemas import ReactionOut, reactions_out
 from biwak.templatetags.biwak import excerpt
@@ -1063,7 +1064,11 @@ def doc_tell(request, doc_id: int, data: TellIn):
     item = item_for(request, doc_id, Kind.DOC, drafts=True)
     if item.creator_id != request.user.pk:
         raise HttpError(403, _("Only the doc's creator is asked."))
-    operations.save_live(item.pk)
+    # Without waiting: busy, the typing stays pending, and telling waits
+    # for the project as any change (a draft's typing may be what makes it
+    # a doc: busy too)
+    if operations.save_live(item.pk, wait=False) is None and item.is_draft:
+        raise Busy
     item.refresh_from_db()
     if item.is_draft:
         raise HttpError(400, _("The doc is still empty."))

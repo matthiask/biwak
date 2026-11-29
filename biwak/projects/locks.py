@@ -53,7 +53,9 @@ Web requests wait at most ``settings.LOCK_TIMEOUT`` seconds for a lock
 set for the transaction only, in the same statement, so behind
 PgBouncer too); then they answer "busy, try again" (``Busy``, a 503).
 Jobs and the import wait as long as it takes, or skip with
-``try_lock_projects()``; websockets never wait.
+``try_lock_projects()``; websockets never wait: not for a project's lock,
+and for a row lock (typing's foreign keys, the editing marker) at most
+``BRIEFLY`` (``briefly()``).
 
 What goes wrong is logged (specs/auditing.md, "Errors and log lines"):
 a lock timeout and a deadlock at error level (``_log_lock_errors()``, on
@@ -136,6 +138,36 @@ def waiting_at_most(seconds):
         yield
     finally:
         _waiting.reset(token)
+
+
+# How long the websockets' database calls wait for a row lock (seconds,
+# **?**: a value the spec didn't fix): below PostgreSQL's
+# ``deadlock_timeout`` (a second), so they give up before a deadlock is
+# even looked for
+BRIEFLY = 0.2
+
+
+def briefly(function, *args, **kwargs):
+    """``function`` in a transaction whose locks wait at most ``BRIEFLY``
+    (``lock_timeout``), else ``Busy``: the websockets, which never wait
+    (found 2026-11-29, verification round 11: typing waited for the doc's
+    row a move held, and deadlocked with an access change to the typist).
+    Not logged as an error: the caller tries again later."""
+    token = _quiet.set(True)
+    try:
+        with transaction.atomic():
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    "SELECT set_config('lock_timeout', %s, true)",
+                    [f"{int(BRIEFLY * 1000)}ms"],
+                )
+            return function(*args, **kwargs)
+    except OperationalError as exc:
+        if getattr(exc.__cause__, "sqlstate", None) in {LOCK_NOT_AVAILABLE, DEADLOCK}:
+            raise Busy from exc
+        raise
+    finally:
+        _quiet.reset(token)
 
 
 class _Mark:
@@ -646,6 +678,8 @@ SKIPPING_TOO_LONG = 600
 _request = contextvars.ContextVar("biwak_lock_request", default=None)
 # The lock being waited for: the projects and who held them then
 _waiting_for = contextvars.ContextVar("biwak_lock_waiting_for", default=None)
+# Inside ``briefly()``: a lock not got is expected, tried again later
+_quiet = contextvars.ContextVar("biwak_lock_quiet", default=False)
 
 DEADLOCK = "40P01"
 LOCK_NOT_AVAILABLE = "55P03"
@@ -721,7 +755,7 @@ def _log_lock_errors(execute, sql, params, many, context):
         return execute(sql, params, many, context)
     except OperationalError as exc:
         state = getattr(exc.__cause__, "sqlstate", None)
-        if state in {DEADLOCK, LOCK_NOT_AVAILABLE}:
+        if state in {DEADLOCK, LOCK_NOT_AVAILABLE} and not _quiet.get():
             what = "Deadlock" if state == DEADLOCK else "Lock timeout"
             logger.error(
                 "%s: %s; statement: %s",

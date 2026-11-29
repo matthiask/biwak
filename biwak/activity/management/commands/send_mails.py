@@ -21,7 +21,9 @@ class Command(BaseCommand):
         " questions due, the summaries of the answers; the push notifications"
         " of mentions and assignments (specs/web-push.md); and sending again what"
         " failed to go out (specs/mail-sending.md); and telling about docs"
-        ' whose creator never answered "Tell people about it?" (specs/files.md).'
+        ' whose creator never answered "Tell people about it?" (specs/files.md);'
+        " and saving what was typed in docs nobody edits anymore"
+        " (specs/collaboration.md)."
         " Run every minute by cron."
     )
 
@@ -29,7 +31,13 @@ class Command(BaseCommand):
         set_user_name("Send mails")
         verbose = options["verbosity"] > 1
         # Each part on its own: one failing doesn't keep the others from
-        # running
+        # running. The typing first: its events are mailed, and
+        # ``tell_unanswered()`` waits for docs with typing pending.
+        self.run(
+            files.save_left,
+            "Saving the typing left in docs failed",
+            lambda saved: verbose and saved and f"{saved} docs saved.",
+        )
         self.run(
             files.tell_unanswered,
             "Telling about unanswered docs failed",

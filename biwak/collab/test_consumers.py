@@ -1018,3 +1018,37 @@ class ConsumerTest(ConsumerBase):
         # A normal one is answered
         await bob.communicator.send_to(bytes_data=create_sync_message(bob.doc))
         self.assertFalse(await bob.communicator.receive_nothing(timeout=5))
+
+
+class FollowRaceTest(ConsumerBase):
+    async def test_two_checks_after_a_move(self):
+        """The periodic check (its own task) and one on the consumer's own
+        path (a sync, a recheck, a message) both find the doc moved: one
+        switches the groups (found 2026-11-29, verification round 11: the
+        second ``groups_joined.remove()`` raised)"""
+        from biwak.live.test_consumers import slow_group_add
+
+        instances = []
+        original = consumers.DocConsumer.connect
+
+        async def capture(consumer):
+            instances.append(consumer)
+            await original(consumer)
+
+        beta = await database_sync_to_async(project)("Beta", members=[self.ada])
+        with patch.object(consumers.DocConsumer, "connect", capture):
+            await self.connect(self.ada, self.shared)
+        consumer = instances[0]
+        await database_sync_to_async(Item.objects.filter(pk=self.shared.pk).update)(
+            project=beta
+        )
+        with slow_group_add(consumer.channel_layer):
+            results = await asyncio.gather(
+                consumer.access_check(), consumer.access_check(), return_exceptions=True
+            )
+        self.assertEqual(results, [None, None])
+        self.assertEqual(consumer.project_id, beta.pk)
+        self.assertEqual(
+            sorted(g for g in consumer.groups_joined if g.startswith("collab-project")),
+            [live.project_group(beta.pk)],
+        )

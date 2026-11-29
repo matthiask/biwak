@@ -210,7 +210,11 @@ socket per tab: the editor's); its lantern count is fetched on load.
   socket checks access again before passing on every announcement and
   ping (decided 2026-11-21: no window at all if an `access.check`
   message is lost), on `access.check` and every 60
-  seconds; made a client meanwhile, it switches groups. Logging out
+  seconds; made a client meanwhile, it switches groups; its item moved
+  to another project, it joins that project's group and leaves the old
+  one, as the live editor does (found 2026-11-29, verification round
+  11: removed from the new project, the page wasn't told until the
+  60-second check). One check at a time per socket. Logging out
   closes the session's sockets at once (4401), logging out everywhere
   those of the others.
 - **Announcements** (`biwak/live/announce.py`), after the commit only:

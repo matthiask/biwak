@@ -1951,6 +1951,21 @@ Risks: typing appended during an access change is dropped; a save in
 flight when the editor leaves retries every 3 seconds without a limit;
 a restart drops the saves after leaving.
 
+Built (2026-11-29): the websockets' database calls wait for a row lock
+at most 0.2 seconds (`locks.briefly()`, `lock_timeout`, quiet in the
+log), busy typing is kept in the connection and stored a second later,
+passed on once stored; the editing marker busy waits for the next check
+(1, and the deadlock with an access change: the typing gives up). The
+reading view and "Tell people about it?" save without waiting and show
+the live text, a draft goes back to its editor (2). A busy save is
+retried 3 seconds later however much is typed (3). The live page
+follows its item into the new project's group (4); each consumer runs
+one access check at a time (5). A save in flight when the editor left
+retries like the save at leaving, 30 seconds (risk 2); `send_mails`
+saves the typing of docs nobody edits (`save_left()`, the decision;
+risk 3). Typing during an access change stays dropped when its typist
+lost access (risk 1, `collaboration.md`): asked.
+
 **Across projects, jobs and the import**
 
 1. Inviting somebody waiting to be activated (an inactive member of an

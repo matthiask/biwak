@@ -35,6 +35,7 @@ from biwak.items.views import item_for
 from biwak.modals import form_response
 from biwak.organizations.names import display_name
 from biwak.permissions import staff_only
+from biwak.projects.locks import Busy
 from biwak.projects.views import project_for
 from biwak.reactions.operations import prefetch
 
@@ -75,6 +76,8 @@ def _doc_context(request, item):
         "item": item,
         "doc": doc,
         "breadcrumbs": breadcrumbs(item),
+        # The typing too, when its save was busy (``_save_typing()``)
+        "text": live.current_text(doc),
         "is_staff": not request.user.is_client,
         "can_edit": not doc.read_only and ops.can_change(request.user, item),
         "move_choices": folder_choices(request.user, item.project, exclude=item),
@@ -85,14 +88,30 @@ def _doc_context(request, item):
     } | sidebar_context(request, item)
 
 
+def _save_typing(request, item):
+    """Saves what was typed and isn't saved yet, without waiting: "Done" in
+    the live editor leads to the doc's page and "Tell people about it?"
+    while its connection is still closing (and saving), credited to who
+    typed it (collab.live.merge()). The project busy, it stays pending
+    (found 2026-11-29, verification round 11: a 503 while the project was
+    held): a draft goes back to its editor with "try again" (the typing
+    may be what makes it a doc); returns that redirect, else None."""
+    if not LiveUpdate.objects.filter(doc_id=item.pk).exists():
+        return None
+    if operations.save_live(item.pk, wait=False) is None:
+        if item.is_draft:
+            messages.error(request, str(Busy()))
+            return redirect("doc_edit", item.pk)
+        return None
+    item.refresh_from_db()
+    item.doc.refresh_from_db()
+    return None
+
+
 def doc(request, pk):
     item = item_for(request, pk, Kind.DOC, drafts=True)
-    # "Done" in the live editor leads here while its connection is still
-    # closing (and saving): what was typed is saved first, as in doc_tell,
-    # credited to who typed it (collab.live.merge())
-    if LiveUpdate.objects.filter(doc_id=item.pk).exists():
-        operations.save_live(item.pk)
-        item = item_for(request, pk, Kind.DOC, drafts=True)
+    if busy := _save_typing(request, item):
+        return busy
     if item.is_draft:
         # "Done" before writing anything: nothing to show
         return redirect(library_url(item.project, item.parent))
@@ -217,8 +236,8 @@ def doc_tell(request, pk):
     item = item_for(request, pk, Kind.DOC, drafts=True)
     if item.creator_id != request.user.pk:
         return redirect(item)
-    operations.save_live(item.pk)
-    item.refresh_from_db()
+    if busy := _save_typing(request, item):
+        return busy
     if item.is_draft:
         return redirect(library_url(item.project, item.parent))
     if not item.doc.tell_pending:
