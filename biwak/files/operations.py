@@ -259,9 +259,19 @@ def _publishing(item, doc, content):
     return True
 
 
+def _own_attachments(item, doc, content, people):
+    """``content`` with rows of the doc's own for what was pasted from
+    other items (``attachments.share_seen()``), in the open editors too"""
+    shared = attachments.share_seen(item, content, people=people)
+    if shared != content:
+        live.rewrite(doc, shared)
+    return shared
+
+
 def _store(item, doc, merged, *, actor, new_version):
     """``_save()`` once the audit log's name is set"""
     content, authors, typed, typists = merged
+    content = _own_attachments(item, doc, content, [*authors, *typists])
     # Events go to who changed something; who only saved (others' typing
     # as a version, found 2026-11-28, verification round 2) gets none, and
     # is the version's author only when nobody typed

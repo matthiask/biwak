@@ -721,3 +721,53 @@ class LiveDocUploadTest(Fixture, TestCase):
         self.client.force_login(self.ada)
         self.assertEqual(self.post_file(self.todo).status_code, 404)
         self.assertFalse(Attachment.objects.exists())
+
+
+class PastedFromAnotherItemTest(Fixture, TestCase):
+    """An image pasted from another item into a doc gets the doc's own
+    attachment row on save, for references the typist can see, so pages,
+    mails and public links render it (decided 2026-11-29 by the user,
+    verification round 5: it showed as "attachment")"""
+
+    def setUp(self):
+        super().setUp()
+        self.photo = upload(self.project, self.ada, name="photo.png")
+        ops.update_todo(self.todo, actor=self.ada, notes=self.photo.markdown)
+        self.secret_file = upload(self.project, self.ada, name="secret.png")
+        ops.update_todo(self.secret, actor=self.ada, notes=self.secret_file.markdown)
+        self.doc = ops.create_doc(
+            project=self.project, title="Minutes", creator=self.cleo, visible=True
+        )
+
+    def type(self, user, text):
+        from biwak.collab import live, ytext
+
+        live.prepare(self.doc.pk)
+        live.append(self.doc.pk, ytext.edit(live.load(self.doc.pk), text), user)
+        operations.save_live(self.doc.pk)
+        return Item.objects.get(pk=self.doc.pk)
+
+    def test_own_row_on_save(self):
+        from biwak.collab import live, ytext
+
+        doc = self.type(
+            self.cleo,
+            f"# Minutes\n\n{self.photo.markdown}\n\n{self.secret_file.markdown}",
+        )
+        own = Attachment.objects.get(item=doc)
+        self.assertEqual(own.file.name, self.photo.file.name)
+        self.assertEqual(own.uploaded_by, self.ada)
+        content = doc.doc.content
+        self.assertIn(f"attachment:{own.key}", content)
+        self.assertNotIn(self.photo.key, content)
+        # Not what Cleo can't see: it stays a plain "attachment"
+        self.assertIn(self.secret_file.key, content)
+        html = str(markdown(content, doc))
+        self.assertIn(own.file.url, html)
+        # The open editors get the new key
+        self.assertEqual(ytext.text(live.load(doc.pk), content), content)
+        # Saved again: nothing more
+        self.type(self.cleo, content + "\n\nMore")
+        self.assertEqual(Attachment.objects.filter(item=doc).count(), 1)
+        # The other item's row stays its own
+        self.assertEqual(Attachment.objects.get(pk=self.photo.pk).item_id, self.todo.pk)

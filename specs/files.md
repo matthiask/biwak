@@ -84,7 +84,12 @@ its item's.
   rendered item's own attachments; a reference to another item's (or a
   missing) attachment renders as a plain "attachment", without link or
   name, on pages, in mails and in `*_html`: the name may be internal
-  (decided 2026-11-20 after the visibility review). Images inline,
+  (decided 2026-11-20 after the visibility review). **Pasted into a doc, they get the doc's own row on
+  save** (decided 2026-11-29 by the user, verification round 5): for
+  references one of the typists can see, a row pointing at the same
+  stored file with a new key, the text and the open editors changed to
+  it (`attachments.share_seen()`, `live.rewrite()` in `_store()`), so
+  pages, mails and public links render them. Other texts don't yet. Images inline,
   scaled to the text's width.
 - **Trash:** attachments of trashed items can't be downloaded until the
   item is restored (they follow `visible_to()`).

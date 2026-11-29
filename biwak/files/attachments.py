@@ -128,6 +128,39 @@ def link(item, text, *, actor):
     return linked
 
 
+def share_seen(item, text, *, people):
+    """``text`` of ``item`` referencing rows of its own for the attachments
+    of other items it references that one of ``people`` (who typed it)
+    can see: pasted from another item, new keys pointing at the same
+    stored files, the same uploader (like the next to-do of a repeating
+    one); a file is deleted with its last row. Decided 2026-11-29 by the
+    user, verification round 5: they rendered as "attachment"."""
+    keys = set(REFERENCE.findall(text or ""))
+    if not keys:
+        return text
+    foreign = Attachment.objects.filter(key__in=keys, item__isnull=False).exclude(
+        item=item
+    )
+    for attachment in foreign.order_by("pk"):
+        if not any(
+            Attachment.objects.visible_to(person).filter(pk=attachment.pk).exists()
+            for person in people
+        ):
+            continue
+        shared = Attachment.objects.create(
+            project=item.project,
+            item=item,
+            key=new_key(),
+            file=attachment.file.name,
+            name=attachment.name,
+            size=attachment.size,
+            content_type=attachment.content_type,
+            uploaded_by=attachment.uploaded_by,
+        )
+        text = text.replace(f"attachment:{attachment.key}", f"attachment:{shared.key}")
+    return text
+
+
 def _moved_from(item):
     """The projects ``item`` and what it's in moved from"""
     pks = []
