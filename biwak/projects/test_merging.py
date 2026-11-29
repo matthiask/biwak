@@ -2,6 +2,7 @@
 operation and its plan"""
 
 from django.core.files.base import ContentFile
+from django.db.models import ProtectedError
 from django.test import TestCase, TransactionTestCase
 
 from biwak.activity import feed
@@ -317,6 +318,57 @@ class PlanTest(Fixture, TestCase):
         self.assertEqual(project_ops.merge_plan(self.pitch, self.website).key(), key)
         Membership.objects.create(project=self.pitch, user=self.eve)
         self.assertNotEqual(project_ops.merge_plan(self.pitch, self.website).key(), key)
+
+
+class MergedBackTest(Fixture, TestCase):
+    """Pitch merged into Website by mistake, brought back from the archive,
+    Website merged into Pitch: Pitch is the end again (found 2026-11-29 in
+    verification round 9: the two pointed at each other and the importer
+    imported into Website, archived and empty)"""
+
+    def merge_back(self):
+        self.merge()
+        project_ops.unarchive_project(
+            Project.objects.get(pk=self.pitch.pk), actor=self.ada
+        )
+        project_ops.merge_project(
+            Project.objects.get(pk=self.website.pk),
+            into=Project.objects.get(pk=self.pitch.pk),
+            actor=self.ada,
+        )
+        self.pitch.refresh_from_db()
+        self.website.refresh_from_db()
+
+    def test_merging_into_it_ends_its_merge(self):
+        self.merge_back()
+        self.assertEqual((self.pitch.merged_into, self.pitch.merged_at), (None, None))
+        self.assertEqual(self.website.merged_into, self.pitch)
+        self.assertEqual(self.website.merged_at, self.website.archived_at)
+        for merged in (self.pitch, self.website):
+            with self.subTest(merged.name):
+                self.assertEqual(project_ops.merged_end(merged), self.pitch)
+
+    def test_the_end_of_a_loop_is_the_active_one(self):
+        """Two pointing at each other (merged before this was fixed)"""
+        self.merge()
+        project_ops.unarchive_project(
+            Project.objects.get(pk=self.pitch.pk), actor=self.ada
+        )
+        project_ops.archive_project(
+            Project.objects.get(pk=self.website.pk), actor=self.ada
+        )
+        Project.objects.filter(pk=self.website.pk).update(merged_into=self.pitch)
+        for merged in Project.objects.filter(pk__in=[self.pitch.pk, self.website.pk]):
+            with self.subTest(merged.name):
+                self.assertEqual(project_ops.merged_end(merged), self.pitch)
+
+    def test_the_target_is_not_deleted(self):
+        """Deleting a project merged into refused: the merged one's later
+        Basecamp runs would import into it, archived (verification round
+        9's risk)"""
+        self.merge()
+        with self.assertRaises(ProtectedError):
+            Project.objects.get(pk=self.website.pk).delete()
 
 
 class LockOrderTest(TransactionTestCase):

@@ -16,6 +16,7 @@ import re
 import time
 from collections import Counter, defaultdict
 from contextlib import contextmanager, suppress
+from functools import partial
 from zoneinfo import ZoneInfo
 
 from django.conf import settings
@@ -558,9 +559,10 @@ class Importer(Resolver):
         self._container_is_board = False
         self._container_project = None
         self._internal_lists = {}
-        # The twins made again after staff deleted them (``_twin()``): their
-        # groups are made again too (``_internal_group()``)
-        self._twins_made_again = set()
+        # The twins made again after staff deleted them (``_twin()``), item
+        # ID: when (noted on their mappings): their groups older than that
+        # are made again too (``_internal_group()``)
+        self._twins_made_again = {}
         # The records of the lists, card tables and top-level folders read
         # in this run, by (Basecamp type, ID): for their twins
         self._container_recs = {}
@@ -1347,10 +1349,16 @@ class Importer(Resolver):
         on. The first import's are added at the project's creation by who
         imports, as before; people new in Basecamp later by nobody, now,
         as the import's (Basecamp doesn't say who added them, or when).
-        Projects imported before this was noted: everybody once more."""
+        Projects imported before this was noted: everybody once more.
+        Into the project it was merged into (``_merged()``) as later ones,
+        also those a first import stopped before (verification round 9's
+        risk: the target's history had them added at Basecamp's
+        creation)."""
         mapped, done = self._done(PROJECT, rec["id"])
         members = set(done.get("members", ()))
-        first = not done.get("members_complete")
+        first = not done.get("members_complete") and (
+            mapped is None or project is None or mapped.object_id == project.pk
+        )
         for person in people:
             user = self._user(person)
             self._image(person, user)
@@ -2028,17 +2036,15 @@ class Importer(Resolver):
             key = where.pk if where is not None else None
             if key not in found:
 
-                def create(where):
-                    with importing(at=parse_time(container["created_at"])):
-                        item = ops.create_folder(
+                def create(where, creating):
+                    with creating():
+                        return ops.create_folder(
                             project=where,
                             title=twin_title(container["title"]),
                             creator=creator,
                             parent=None,
                             visible=False,
                         )
-                    self._stamp(item, container)
-                    return item
 
                 twin = self._twin(
                     "Vault::Internal", container, "Vault", where, create, make=make
@@ -2240,8 +2246,8 @@ class Importer(Resolver):
         key = (bc_type, container["id"], where.pk if where is not None else None)
         if key not in self._internal_lists:
 
-            def create(where):
-                with importing(at=parse_time(container["created_at"])):
+            def create(where, creating):
+                with creating():
                     item = ops.create_list(
                         project=where,
                         title=twin_title(container["title"]),
@@ -2250,7 +2256,6 @@ class Importer(Resolver):
                     )
                     if self._container_is_board:
                         ops.update_list(item, actor=creator, view=TodoList.View.BOARD)
-                self._stamp(item, container)
                 return item
 
             twin = self._twin(
@@ -2279,7 +2284,11 @@ class Importer(Resolver):
         one made before, else None. One deleted in Biwak is made again
         when something goes into it (decided 2026-11-29 by the user, found
         among verification round 8's risks: nothing moved, the report said
-        it went there); the dry run counts it as created."""
+        it went there); the dry run counts it as created. That's the
+        import's reaction to Biwak's change: now, by nobody (verification
+        round 9: it was dated at the container's creation in Basecamp, by
+        the creator of what went into it), and noted on its mapping
+        (``done["made_again"]``) for its groups (``_internal_group()``)."""
         original = self._find(original_type, container["id"])
         key = bc_type
         if where is not None and original is not None:
@@ -2297,7 +2306,14 @@ class Importer(Resolver):
             self._mappings[key, container["id"]] = None
 
         def made():
-            item = create(where)
+            if made_again:
+                item = create(where, self._now)
+                Event.objects.filter(item=item).update(actor=None)
+            else:
+                item = create(
+                    where, partial(importing, at=parse_time(container["created_at"]))
+                )
+                self._stamp(item, container)
             if (
                 original is not None
                 and original.status == Status.TRASHED
@@ -2311,7 +2327,10 @@ class Importer(Resolver):
 
         twin = self._upsert(key, container, create=made)
         if made_again and twin is not None:
-            self._twins_made_again.add(twin.pk)
+            self._note(key, container, made_again=timezone.now().isoformat())
+        when = self._noted(key, container).get("made_again")
+        if twin is not None and when:
+            self._twins_made_again[twin.pk] = dt.datetime.fromisoformat(when)
         return twin
 
     def _internal_group(self, item, group):
@@ -2328,9 +2347,12 @@ class Importer(Resolver):
             key = f"{key}::{item.project_id}"
             mapped, found = self._mapping(key, bc_id)
         if mapped is not None and found is None:
-            if item.pk not in self._twins_made_again:
+            made_again = self._twins_made_again.get(item.pk)
+            if made_again is None or mapped.imported_at >= made_again:
                 return None
-            # Deleted with its twin, made again with it (``_twin()``)
+            # Deleted with its twin, made again with it (``_twin()``), in
+            # this run or a later one (verification round 9: only in the
+            # same run); one deleted in the twin made again stays deleted
             mapped.delete()
             self._mappings[key, bc_id] = None
         if found is None:
@@ -3806,8 +3828,6 @@ class Importer(Resolver):
             return
         project = self._project_of(parent, project)
         creator = self._user(rec.get("creator"))
-        if not nested and visible:
-            internal = self._internal_folder(rec, project, creator)
         if not nested:
             self._container_recs["Vault", rec["id"]] = rec
 
@@ -3839,6 +3859,11 @@ class Importer(Resolver):
         basecamp = visible
         if not nested:
             visible = self._container_visible("Vault", rec, item, visible)
+            # Its twin by the visibility it has in Biwak, staff's switch too
+            # (found 2026-11-29 in verification round 9: one staff showed
+            # to clients had none, every later run crashed on its internal
+            # children)
+            internal = self._internal_folder(rec, project, creator) if visible else None
         if item is not None and self._touch("Vault", rec):
             self._move_item("Vault", item, parent, rec, project)
             self._top_visibility("Vault", item, visible, rec, basecamp=basecamp)
