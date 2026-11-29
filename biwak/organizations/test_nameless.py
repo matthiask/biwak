@@ -106,6 +106,19 @@ class NamelessTest(TestCase):
         self.assertContains(response, "Two poles")
         self.assertNotContains(response, "olga.private")
 
+    def test_the_organization_named_once(self):
+        # ``display_name`` adds the organization, which "Someone at …"
+        # already has (verification round 7)
+        item_ops.add_comment(self.todo, author=self.olga, content="Two poles")
+        with reading_as(self.cleo):
+            self.assertEqual(self.olga.display_name, "Someone at Other Client Ltd")
+        with reading_as(self.ada):
+            self.assertEqual(self.olga.display_name, f"{ADDRESS}, Other Client Ltd")
+        self.client.force_login(self.cleo)
+        response = self.client.get(f"/todos/{self.todo.pk}/")
+        self.assertContains(response, "Two poles")
+        self.assertNotContains(response, "Other Client Ltd, Other Client Ltd")
+
     @override_settings(DEFAULT_FROM_EMAIL="biwak@example.org")
     def test_a_mails_sender(self):
         import datetime as dt

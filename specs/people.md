@@ -125,7 +125,9 @@ people only).
   for who reads now (`biwak/accounts/readers.py`, the request's person
   or the mail's recipient; nobody, as in the live editor's labels shared
   by everybody in a doc, reads like a client), so every page, mail
-  sender, the API's `name` and the `@` list follow.
+  sender, the API's `name` and the `@` list follow. `display_name`
+  ("Ada, Example Ltd") doesn't add the organization to "Someone at
+  Example Ltd" again (found 2026-11-29, verification round 7).
 - **The same first name** (decided 2026-11-21, several staff share one):
   where someone else the viewer may know has the same short name, it
   becomes "Moritz F." (the last name's first letter); if that still

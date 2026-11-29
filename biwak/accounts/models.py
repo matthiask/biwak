@@ -540,8 +540,16 @@ class User(AbstractBaseUser):
     @property
     def display_name(self):
         """With the organization for clients and externals: "Ada, Example
-        Ltd"; own staff without it"""
-        if self.organization_id and not self.sees_all_access:
+        Ltd"; own staff without it, and nameless people whose address the
+        reader may not see: "Someone at Example Ltd" has it already
+        (verification round 7)"""
+        from biwak.accounts.readers import reader
+
+        if (
+            self.organization_id
+            and not self.sees_all_access
+            and (self.full_name or shows_email(reader(), self))
+        ):
             return f"{self}, {self.organization.name}"
         return str(self)
 
