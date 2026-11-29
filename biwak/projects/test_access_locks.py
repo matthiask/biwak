@@ -425,3 +425,45 @@ class CacheDownTest(TestCase):
             ):
                 self.assertFalse(locks.try_lock_projects(p, job="ask_due"))
         self.assertTrue(all(line.startswith("WARNING:") for line in logs.output))
+
+
+class InviteWaitingTest(TestCase):
+    """Inviting somebody waiting to be activated (an imported project's
+    inactive member) activates them: their projects are locked with the
+    invitation's, in id order, at the start (found 2026-11-29,
+    verification round 11)"""
+
+    def test_their_projects_first(self):
+        ada = person("Ada")
+        imported = project("Imported", all_access=False)
+        other = project("Other", all_access=False)
+        cleo = person("Cleo", client=True, is_active=False)
+        Membership.objects.create(project=imported, user=cleo)
+        self.assertLess(imported.pk, other.pk)
+        project_ops.invite_people([other], [{"email": "Cleo@example.org"}], actor=ada)
+        cleo.refresh_from_db()
+        self.assertTrue(cleo.is_active)
+        self.assertTrue(other.is_member(cleo))
+
+
+@override_settings(CHECK_LOCK_ORDER=False)
+class InviteWaitingDeadlockTest(TransactionTestCase):
+    def test_with_a_move(self):
+        """Activating paused, a move from their project into the
+        invitation's waits for it, not for each other"""
+        ada = person("Ada")
+        imported = project("Imported", all_access=False, members=[ada])
+        other = project("Other", all_access=False, members=[ada])
+        cleo = person("Cleo", client=True, is_active=False)
+        Membership.objects.create(project=imported, user=cleo)
+        chores = ops.create_list(project=imported, title="Chores", creator=ada)
+        race = Race(
+            lambda: project_ops.invite_people(
+                [other], [{"email": "cleo@example.org"}], actor=ada
+            ),
+            lambda: ops.move_to_project(chores, project=other, actor=ada),
+            pause="biwak.organizations.activation.activate",
+        )
+        self.assertEqual(race.errors, {})
+        self.assertTrue(other.is_member(cleo))
+        self.assertEqual(Item.objects.get(pk=chores.pk).project, other)

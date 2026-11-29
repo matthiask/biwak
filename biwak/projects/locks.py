@@ -398,14 +398,16 @@ class _Grown(Exception):
         self.projects = projects
 
 
-def lock_access(people, *, staff=False, admins=False, organizations=()):
+def lock_access(people, *, staff=False, admins=False, organizations=(), projects=()):
     """The locks of the projects where the access of ``people`` (users or
     ids, or a function returning them, called again under the locks)
     changes, then their rows (``FOR UPDATE``, with ``admins`` every
     active admin's too, one statement in id order); returns the people
     read under the locks. The projects: their memberships', the docs'
     they typed in and didn't save, and with own staff among them or
-    ``staff`` (becoming own staff) every all-access project. Read before
+    ``staff`` (becoming own staff) every all-access project; and
+    ``projects``, those the operation changes besides (inviting
+    somebody waiting to be activated: the invitation's). Read before
     the locks and again under them, until nothing was added meanwhile
     (the scheme in the module's docstring). Call it first in the
     operation, once.
@@ -427,8 +429,10 @@ def lock_access(people, *, staff=False, admins=False, organizations=()):
         found = people() if callable(people) else people
         return {getattr(user, "pk", user) for user in found}
 
+    also = _ids(projects)
+
     def affected(pks):
-        projects = set(
+        projects = also | set(
             Membership.objects.filter(user__in=pks).values_list("project", flat=True)
         )
         projects |= set(

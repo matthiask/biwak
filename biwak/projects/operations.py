@@ -397,6 +397,22 @@ def invite_people(projects, people, *, actor, notify=NOTIFY_TAGGED, message=""):
     # Read again under their locks, as archiving takes them: archived
     # meanwhile, nobody is invited (found 2026-11-29, verification round 9)
     people = list(people)
+    # Somebody waiting to be activated is activated: their access changes
+    # in their projects too, locked with the invitation's, in id order, at
+    # the start (``locks.lock_access()``; found 2026-11-29, verification
+    # round 11: locked after the invitation's, a deadlock with a move)
+    addresses = {
+        User.objects.normalize_email(row["email"].strip()).lower() for row in people
+    }
+    locks.lock_access(
+        lambda: (
+            User.objects
+            .annotate(lower_email=Lower("email"))
+            .filter(lower_email__in=addresses, is_active=False, left_at__isnull=True)
+            .values_list("pk", flat=True)
+        ),
+        projects=projects,
+    )
     locked = lock_projects(*(project.pk for project in projects))
     projects = [locked[project.pk] for project in projects]
     if archived := [project for project in projects if project.archived_at]:

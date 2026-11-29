@@ -408,11 +408,16 @@ on the hot path.
     marking the own one, deactivating, activating, the admin's saves of a
     person or of the own organization, withdrawing an invitation, an
     organization created or changed with people moving into it, saving
-    their typing before) changes it in every project they see: these
+    their typing before, inviting somebody waiting to be activated)
+    changes it in every project they see: these
     lock those projects in id order (`lock_access()`): their
     memberships' projects, the docs they typed in and didn't save, and
     every all-access project when own staff are involved (now, or
-    becoming it). No global lock (decided 2026-11-29 by the user,
+    becoming it); with the operation's own projects in the same order at
+    the start (`lock_access(projects=)`: inviting takes the invitation's
+    projects with the projects of the people it activates, found
+    2026-11-29, verification round 11: locked after them, a deadlock with
+    a move). No global lock (decided 2026-11-29 by the user,
     verification round 10: every project lock took it shared, so one
     `lock_everything()` queued behind a long-held project lock stopped
     the writes of every project). The set is read before the locks and
