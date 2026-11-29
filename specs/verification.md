@@ -7,8 +7,10 @@ decided 2026-11-28 by the user).
 
 **Status:** spec written (2026-11-28); rounds 1, 2 and 3 run on
 2026-11-28; round 2's questions were answered and built the same day,
-round 3's too; rounds 4 and 5 run, decided and built on 2026-11-29;
-what's still open is below.
+round 3's too; rounds 4 and 5 and a second check of the risks run,
+decided and built on 2026-11-29. What's open now is under "Open now";
+the rounds below are the history (each open list says where it was
+settled).
 
 ## Why
 
@@ -107,6 +109,34 @@ every entry point. Not CSS layout (screenshots, `AGENTS.md`).
 - **Who did what** (`auditing.md`): the audit log's user names
   (requests, tokens, `fairy_tasks`, the importer), events' actors and
   times.
+
+## Open now
+
+What's still open after the rounds (2026-11-29), each found while
+building; everything older is settled (see the rounds):
+
+- Import: a group moved to another list in Basecamp leaves its unchanged
+  internal to-dos behind in "(internal)" twins in other projects; a
+  to-do in a list not imported from Basecamp, made internal there after
+  staff moved it, stays visible (there's no twin; the report names it).
+- A three-way race (completing a to-do moved meanwhile while another
+  move goes the other way) can still deadlock: PostgreSQL aborts one
+  request, which is rolled back whole and answers with an error; that
+  person does it again (no automatic retry; accepted for now, the user).
+- The import's first run is near its query budget (`QueriesTest`).
+- `TilesTest.test_the_trash_for_the_selection` failed once under heavy
+  load: ignored unless it fails again (the user).
+
+**Accepted** (kept as they are, see the rounds): search paging may miss
+what's edited while reading; things missing from Basecamp's listings
+are trashed "now"; "(internal)" twins stay in the first project after a
+move; archived forwards are trashed like trashed ones; a question kept
+internal for its answers isn't checked again; a resumed question gets
+Basecamp's schedule back; an event's title can be one request old; the
+calendar's `DTSTAMP` counts internal events; a reply by mail racing a
+trashing gives one logged error; a repeat moved to the next to-do
+follows only what the editor sees; an old audit row of one person whose
+short name has ", " shows as text.
 
 ## Rounds
 
@@ -255,7 +285,7 @@ decided on 2026-11-28 are fixed (the "Fixed" list above).
 manage-remote`): production has no check-in questions yet, so none with
 a stored rule that isn't valid any more.
 
-**Risks and questions:**
+**Risks and questions** (all settled since: built in round 2 or decided in "The risks checked", 2026-11-28):
 
 - Search pages by `-updated_at`: something edited while being read
   moves to the top and is missed (nothing repeats).
@@ -332,7 +362,7 @@ the tick's version; the CLI's times in the installation's zone and
 `biwak messages` reading every page; column titles only where their list
 is seen; an `edited` event only for who typed).
 
-**Still open** (found while building, not decided):
+**Still open** (found while building, not decided; all settled since in "The risks checked", 2026-11-28):
 
 - A to-do moved in Biwak to another project and then made internal in
   Basecamp stays visible there (the import never moves across projects,
@@ -420,7 +450,8 @@ its part's spec, CLI 0.82.0):
 - The next repeating to-do's `created` event names who completed the
   last one.
 
-**Risks** (not shown by a test): a switch and a create or move at the
+**Risks** (not shown by a test; all settled since in "The risks checked",
+2026-11-28): a switch and a create or move at the
 same moment can leave the stored visibility wrong until
 `check_visibility` (no lock on the root); `move_item()` saves the whole
 row; the outbox retries to an account deleted since, and after a 429
@@ -559,7 +590,8 @@ is judged as if active); a new organization typed into a field gets the
 kind the person fits; staff may delete empty external organizations and
 change their domains (not with single sign-on).
 
-**Risks** (not shown by a test): stale to-dos cast dates to timestamps
+**Risks** (not shown by a test; all settled since in "The risks checked",
+2026-11-28): stale to-dos cast dates to timestamps
 in the database's time zone; the import dates trashing at Basecamp's
 time even when Biwak changed the item after it; a file shared between texts of a to-do moved alone to another
 project has its row in the old project; an internal to-do added in
@@ -661,7 +693,8 @@ accounts that never changed anything; import stamping more than 10
 minutes after creating (doesn't happen: nothing is fetched in between).
 `save_version()` checks `read_only` like the other saves (one line).
 
-**Still open** (found while building): a to-do move or create racing a
+**Still open** (found while building; all settled since in "The risks
+checked again", 2026-11-29): a to-do move or create racing a
 visibility switch on the same list can deadlock (PostgreSQL aborts one;
 the to-do is locked before the list, the switch locks the list first);
 an "(internal)" twin follows its original into the trash only in the
@@ -735,7 +768,8 @@ each in its part's spec, CLI 0.85.0, `MINIMUM` 0.83.0):
   trashing sorts before a later Biwak change other than a restore
   ("completed" after "trashed").
 
-**Risks** (not shown by a test): listings that decide trashing come
+**Risks** (not shown by a test; all settled since: built in round 5 or
+in "The risks checked again", 2026-11-29): listings that decide trashing come
 from the hour's answer cache (another person's or a `--no-cache` run
 meanwhile: trashed and restored again); a group moved to another list
 in Basecamp; the trampoline doesn't map a forward's replies; a dry run
@@ -830,7 +864,8 @@ unsubscribing keeps what still concerns the person (mentions, assigning
 them, reactions to their things); the to-do form carries the rule it
 showed (`recurrence_shown`); several typists are `users-5,7`.
 
-**Still open** (found while building): with `--since`, unchanged
+**Still open** (found while building; all settled since: "Built
+afterwards" under round 5): with `--since`, unchanged
 internal children of a container made visible aren't moved (built
 2026-11-29: they're read); the
 import's mapping migration guesses the Basecamp project wrong for to-dos
@@ -897,7 +932,8 @@ each in its part's spec, CLI 0.86.0):
 - **API and CLI:** `biwak todos obsolete` and `complete` on an obsolete
   to-do say "Marked …" and "Completed …" though nothing changed.
 
-**Risks** (not shown by a test): a folder made visible by staff before
+**Risks** (not shown by a test; all settled since in "The risks checked
+again", 2026-11-29): a folder made visible by staff before
 Basecamp can't be told from an interrupted run; the stored
 `basecamp_bucket` can be wrong after moves until a listing fixes it
 (`--since` skipped that; no more since 2026-11-29); a question kept internal for its answers is
@@ -998,7 +1034,8 @@ the doc at once (kept even if deleted from the text before the save);
 pasted images get their own row in docs only; pending typing is saved
 before moves, switches, removing a member and making a project limited.
 
-**Still open** (found while building): a repeat moved to the next to-do
+**Still open** (found while building; all settled since: "Built
+afterwards" below): a repeat moved to the next to-do
 follows the series only as far as the editor sees it; pasted images in
 to-dos, messages, comments, answers and API-made docs stay "attachment";
 organization changes (moving people, marking another own organization,
