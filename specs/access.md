@@ -308,7 +308,10 @@ on the hot path.
 - **Drift** is the risk: tests compare the stored value with the one
   computed from the tree after every kind of change, and
   `check_visibility` does the same on real data, daily in `fairy_tasks`,
-  mailing admins on any difference.
+  mailing admins on any difference. It also lists items in another
+  project than their parent (`visibility.check_projects()`; added
+  2026-11-29, verification round 6: a to-do created while its list moved
+  to another project stayed in the old one, its clients seeing it).
 
 ## No clients, no switch
 
