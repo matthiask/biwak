@@ -200,6 +200,11 @@ class ConsumerBase(TransactionTestCase):
                 self.assertEqual(output["code"], consumers.CLOSE_NOT_FOUND)
                 return
 
+    def on_commit(self, function, *args, **kwargs):
+        """Runs the operation; its messages to the editors go out when it
+        commits"""
+        return function(*args, **kwargs)
+
     @database_sync_to_async
     def content(self, item):
         return Item.objects.get(pk=item.pk).doc.content
@@ -216,7 +221,9 @@ class ConsumerBase(TransactionTestCase):
         return await self.content(item) == expected
 
 
-class ConsumerTest(ConsumerBase):
+class AccessTest(ConsumerBase):
+    """Who may connect, who may type"""
+
     # Who may connect -------------------------------------------------------
 
     async def test_the_doc_as_it_is(self):
@@ -339,12 +346,9 @@ class ConsumerTest(ConsumerBase):
         bob = await self.connect(self.bob, self.shared)
         self.assertEqual(str(bob), "Still Agenda")
 
-    # Losing access during a session ----------------------------------------
 
-    def on_commit(self, function, *args, **kwargs):
-        """Runs the operation; its messages to the editors go out when it
-        commits"""
-        return function(*args, **kwargs)
+class LosingAccessTest(ConsumerBase):
+    """Losing access during a session"""
 
     async def test_hiding_the_doc_closes_the_clients_session(self):
         ada = await self.connect(self.ada, self.shared)
@@ -560,6 +564,10 @@ class ConsumerTest(ConsumerBase):
                 is_client_visible=False
             )
             await self.assertClosed(cleo)
+
+
+class EditingTest(ConsumerBase):
+    """The editing marker, storing what was typed"""
 
     # The editing marker (specs/editor.md, no ticks meanwhile) ---------------
 
@@ -830,6 +838,10 @@ class ConsumerTest(ConsumerBase):
             await database_sync_to_async(self.on_commit)(
                 ops.tick, doc, actor=self.bob, index=0, version="old"
             )
+
+
+class AwarenessTest(ConsumerBase):
+    """Cursors and names, the limits"""
 
     # Awareness: cursors and names -------------------------------------------
 
