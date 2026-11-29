@@ -163,8 +163,13 @@ still go to the source, never to the target. People join the target
 as people new in Basecamp do, by nobody, now, also those a first
 import stopped before it got through them (decided on the way
 2026-11-29, verification round 9's risk: the target's history said who
-imports added them at Basecamp's creation; `Importer._members()`). A
-run for the target's own Basecamp project is unchanged.
+imports added them at Basecamp's creation; `Importer._members()`).
+Merged while a run goes on, the run follows from then on: what it
+creates at the top of the project and the people it adds read the
+project again under its lock (`Importer._follow_merge()`), "merged into
+Website in Biwak meanwhile: imported there" (found 2026-11-29,
+verification round 11: new recordings went into the archived source).
+A run for the target's own Basecamp project is unchanged.
 
 ## API and CLI
 

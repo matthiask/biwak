@@ -6,6 +6,8 @@ from django.test import TestCase
 from biwak.accounts.models import APIToken, User
 from biwak.activity.models import Action, Event, Subscription
 from biwak.items import operations as ops
+from biwak.outbox.models import OutgoingMail
+from biwak.projects import locks, operations as project_ops
 from biwak.projects.models import Membership
 from biwak.test_utils import external, invite_data, organization, person, project
 
@@ -511,3 +513,21 @@ class MemberEventNamesTest(TestCase):
         self.assertIn("Quinn", page)
         self.assertEqual([d["name"] for d in data], ["Quinn", "Quinn"])
         self.assertEqual({d["user"] for d in data}, {self.quentin.pk})
+
+
+class DeactivatedMeanwhileTest(TestCase):
+    """Somebody deactivated after the request read them is refused like
+    somebody read inactive, and not told (decided 2026-11-29 by the user,
+    verification round 11: added and mailed)"""
+
+    def test_refused(self):
+        ada = person("Ada")
+        cleo = person("Cleo", client=True)
+        p = project(members=[ada])
+        stale = User.objects.get(pk=cleo.pk)
+        with locks.meanwhile():
+            User.objects.filter(pk=cleo.pk).update(is_active=False)
+        with self.assertRaisesMessage(ops.Gone, "This person has been deactivated"):
+            project_ops.add_member(p, stale, actor=ada)
+        self.assertFalse(Membership.objects.filter(project=p, user=cleo).exists())
+        self.assertFalse(OutgoingMail.objects.exists())

@@ -249,6 +249,8 @@ def mark_warned(now):
     promised (the local date of the warning plus ``WARNING`` days), as
     Biwak (no actor): warned before the start of the local day ``WARNING
     - 1`` days ago, whatever the time of the run or a DST change."""
+    from biwak.items.operations import MovedAway
+
     day = timezone.localdate(now) - dt.timedelta(days=WARNING - 1)
     before = timezone.make_aware(dt.datetime.combine(day, dt.time.min))
     count = 0
@@ -258,6 +260,11 @@ def mark_warned(now):
         try:
             with transaction.atomic():
                 count += _mark(item, now, before)
+        except MovedAway:
+            # Moved to another project meanwhile: the next run decides
+            # there (decided 2026-11-29 by the user, verification round
+            # 11: as ``ask_due()`` skips, no error)
+            continue
         except Exception:
             logger.exception("Marking a stale to-do obsolete failed")
     return count

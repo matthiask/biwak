@@ -430,21 +430,24 @@ class _Grown(Exception):
         self.projects = projects
 
 
-def lock_access(people, *, staff=False, admins=False, organizations=()):
+def lock_access(people, *, staff=False, admins=False, organizations=(), projects=()):
     """The locks of the projects where the access of ``people`` (users or
     ids, or a function returning them, called again under the locks)
     changes, then their rows (``FOR UPDATE``, with ``admins`` every
     active admin's too, one statement in id order); returns the people
     read under the locks. The projects: their memberships', the docs'
     they typed in and didn't save, and with own staff among them or
-    ``staff`` (becoming own staff) every all-access project. Read before
+    ``staff`` (becoming own staff) every all-access project; and
+    ``projects``, those the operation changes besides (inviting
+    somebody waiting to be activated: the invitation's). Read before
     the locks and again under them, until nothing was added meanwhile
     (the scheme in the module's docstring). Call it first in the
     operation, once.
 
     ``organizations`` whose people change as a whole (merging, marking
-    the own one) are locked after the people's rows (``FOR UPDATE``, in
-    id order), and the people read again: who moves into one locks it
+    the own one; or a function returning them, called again after their
+    locks: grown, taken again) are locked after the people's rows
+    (``FOR UPDATE``, in id order), and the people read again: who moves into one locks it
     ``FOR SHARE`` after their own row (``organizations.operations.
     lock_joined()``), so nobody joins unseen until the commit; somebody
     who joined before is added (rolled back and taken again: their row
@@ -459,8 +462,10 @@ def lock_access(people, *, staff=False, admins=False, organizations=()):
         found = people() if callable(people) else people
         return {getattr(user, "pk", user) for user in found}
 
+    also = _ids(projects)
+
     def affected(pks):
-        projects = set(
+        projects = also | set(
             Membership.objects.filter(user__in=pks).values_list("project", flat=True)
         )
         projects |= set(
@@ -485,19 +490,6 @@ def lock_access(people, *, staff=False, admins=False, organizations=()):
             if user.pk in pks
         ]
 
-    def lock_organizations():
-        from biwak.organizations.models import Organization
-
-        pks = sorted({getattr(org, "pk", org) for org in organizations} - {None})
-        if pks:
-            list(
-                Organization.objects
-                .select_for_update()
-                .filter(pk__in=pks)
-                .order_by("pk")
-                .values_list("pk", flat=True)
-            )
-
     @transaction.atomic
     def attempt(wanted):
         # A savepoint: rolled back (``_Grown``), the locks go with it
@@ -505,7 +497,9 @@ def lock_access(people, *, staff=False, admins=False, organizations=()):
         pks = ids()
         users = rows(pks)
         if organizations:
-            lock_organizations()
+            if not _lock_organizations(organizations):
+                # Another one meanwhile (marked the own one): taken again
+                raise _Grown(set())
             if not (joined := ids()) <= pks:
                 raise _Grown(affected(joined))
         if not (now := affected(pks)) <= taken():
@@ -520,6 +514,27 @@ def lock_access(people, *, staff=False, admins=False, organizations=()):
             return attempt(wanted)
         except _Grown as grown:
             wanted |= grown.projects
+
+
+def _organization_ids(organizations):
+    found = organizations() if callable(organizations) else organizations
+    return {getattr(org, "pk", org) for org in found} - {None}
+
+
+def _lock_organizations(organizations):
+    """``lock_access(organizations=)``'s rows locked (``FOR UPDATE``, in
+    id order); whether they're all those it names now"""
+    from biwak.organizations.models import Organization
+
+    if pks := _organization_ids(organizations):
+        list(
+            Organization.objects
+            .select_for_update()
+            .filter(pk__in=pks)
+            .order_by("pk")
+            .values_list("pk", flat=True)
+        )
+    return _organization_ids(organizations) <= pks
 
 
 def without_marks(callbacks):
@@ -781,25 +796,47 @@ def _now():
 
 
 def _skipped(job, pks, *, got):
-    """Counts a job's skips per project in the cache: the first skip's
-    time, cleared when it gets the lock; an error once it skipped the
-    same project for ``SKIPPING_TOO_LONG`` (once per stretch)"""
-    from django.core.cache import cache
-
+    """Counts a job's skips per project in the cache: the first and the
+    last skip's time, cleared when it gets the lock; an error once it
+    skipped the same project for ``SKIPPING_TOO_LONG`` (once per
+    stretch). A stretch also ends when the job didn't skip the project
+    for ``SKIPPING_TOO_LONG`` (it stopped trying, say), and the entry
+    expires then (found 2026-11-29, verification round 11: a skip a day
+    later counted from the old start). Only a log: with the cache down
+    the job goes on, a warning logged (round 11: every job and live save
+    failed)."""
     now = _now()
     for pk in pks:
-        key = f"biwak:lock-skipped:{job}:{pk}"
-        if got:
-            cache.delete(key)
-            continue
-        first, told = cache.get(key) or (now, False)
-        if not told and now - first >= SKIPPING_TOO_LONG:
-            logger.error(
-                "%s skipped project %s for %d minutes: held by %s",
-                job,
-                pk,
-                (now - first) // 60,
-                _describe_holders(holders([pk])),
-            )
-            told = True
-        cache.set(key, (first, told), timeout=86400)
+        try:
+            _count_skip(job, pk, now, got=got)
+        except Exception:
+            # Never fails the job
+            logger.warning("Counting the skips of %s failed", job, exc_info=True)
+            return
+
+
+def _count_skip(job, pk, now, *, got):
+    from django.core.cache import cache
+
+    key = f"biwak:lock-skipped:{job}:{pk}"
+    if got:
+        cache.delete(key)
+        return
+    found = cache.get(key)
+    first, told = now, False
+    if (
+        isinstance(found, tuple)
+        and len(found) == 3
+        and now - found[1] <= SKIPPING_TOO_LONG
+    ):
+        first, told = found[0], found[2]
+    if not told and now - first >= SKIPPING_TOO_LONG:
+        logger.error(
+            "%s skipped project %s for %d minutes: held by %s",
+            job,
+            pk,
+            (now - first) // 60,
+            _describe_holders(holders([pk])),
+        )
+        told = True
+    cache.set(key, (first, now, told), timeout=SKIPPING_TOO_LONG)

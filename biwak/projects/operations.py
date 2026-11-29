@@ -110,13 +110,20 @@ def add_member(
     locks.lock_projects(project)
     # The person's row: an access change of theirs (``locks.lock_access()``)
     # waits for this membership, or this for it, and sees it either way
-    # (Django's foreign keys lock the row only at the commit)
-    list(
+    # (Django's foreign keys lock the row only at the commit). Deactivated
+    # meanwhile, they're refused like somebody read inactive (decided
+    # 2026-11-29 by the user, verification round 11: added and mailed).
+    active = (
         User.objects
         .select_for_update(no_key=True)
         .filter(pk=user.pk)
-        .values_list("pk", flat=True)
+        .values_list("is_active", flat=True)
+        .first()
     )
+    if not active and not inactive and not is_importing():
+        from biwak.items.operations import Gone
+
+        raise Gone(_("This person has been deactivated: activate them first."))
     from biwak.checkins.operations import questions_seen, subscribe_asked
 
     seen = questions_seen([user], project=project)
@@ -397,6 +404,22 @@ def invite_people(projects, people, *, actor, notify=NOTIFY_TAGGED, message=""):
     # Read again under their locks, as archiving takes them: archived
     # meanwhile, nobody is invited (found 2026-11-29, verification round 9)
     people = list(people)
+    # Somebody waiting to be activated is activated: their access changes
+    # in their projects too, locked with the invitation's, in id order, at
+    # the start (``locks.lock_access()``; found 2026-11-29, verification
+    # round 11: locked after the invitation's, a deadlock with a move)
+    addresses = {
+        User.objects.normalize_email(row["email"].strip()).lower() for row in people
+    }
+    locks.lock_access(
+        lambda: (
+            User.objects
+            .annotate(lower_email=Lower("email"))
+            .filter(lower_email__in=addresses, is_active=False, left_at__isnull=True)
+            .values_list("pk", flat=True)
+        ),
+        projects=projects,
+    )
     locked = lock_projects(*(project.pk for project in projects))
     projects = [locked[project.pk] for project in projects]
     if archived := [project for project in projects if project.archived_at]:

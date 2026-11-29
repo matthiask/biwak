@@ -2599,32 +2599,39 @@ def delete_drafts(*, now=None):
     rows locked: one published meanwhile stays, so does one with typing
     not merged yet (``live_updates``); an open editor of a deleted draft
     is told (``live.check_access()``). Returns how many."""
-    from biwak.collab import live
-    from biwak.collab.models import LiveUpdate
-
     cutoff = (now or timezone.now()) - dt.timedelta(days=DRAFT_DAYS)
     old = Item.objects.filter(is_draft=True, created_at__lt=cutoff)
     count = 0
-    for draft in old.order_by("pk"):
-        with transaction.atomic():
-            # Its project's lock first (``lock_projects_of()``), then the
-            # doc's row before the item's, as a doc's save locks them.
-            # Typing arriving now (``live.append()``) waits for this lock
-            # (its foreign key), so none slips in between the check and the
-            # delete.
-            lock_projects_of(draft)
-            Doc.objects.select_for_update(of=("self",)).filter(
-                item_id=draft.pk
-            ).exists()
-            item = old.select_for_update().filter(pk=draft.pk).first()
-            if item is None:
-                continue
-            if LiveUpdate.objects.filter(doc_id=item.pk).exists():
-                continue
-            item.delete()
-            live.check_access(doc=draft.pk)
-            count += 1
+    for pk in old.order_by("pk").values_list("pk", flat=True):
+        try:
+            count += _delete_draft(old, pk)
+        except locks.Busy:
+            # Moved meanwhile into a project somebody holds: the next run
+            # (decided 2026-11-29 by the user, verification round 11: one
+            # moved meanwhile stopped the run)
+            continue
     return count
+
+
+@transaction.atomic
+def _delete_draft(old, pk):
+    """``delete_drafts()`` for one: whether it was deleted"""
+    from biwak.collab import live
+    from biwak.collab.models import LiveUpdate
+
+    # Its project's lock first (``lock_projects_of()``, by id: where it is
+    # now, moved meanwhile too), then the doc's row before the item's, as a
+    # doc's save locks them. Typing arriving now (``live.append()``) waits
+    # for this lock (its foreign key), so none slips in between the check
+    # and the delete.
+    lock_projects_of(pk)
+    Doc.objects.select_for_update(of=("self",)).filter(item_id=pk).exists()
+    item = old.select_for_update().filter(pk=pk).first()
+    if item is None or LiveUpdate.objects.filter(doc_id=item.pk).exists():
+        return 0
+    item.delete()
+    live.check_access(doc=pk)
+    return 1
 
 
 def purge_trash(*, now=None):
@@ -2635,13 +2642,19 @@ def purge_trash(*, now=None):
     old = Item.objects.filter(status=Status.TRASHED, trashed_at__lt=cutoff)
     count = old.count()
     # Roots first is enough: children cascade; each under its project's
-    # lock, as every change (specs/access.md, "One lock per project")
-    for item in old.exclude(parent__in=old).order_by("pk"):
-        with transaction.atomic():
-            lock_projects_of(item)
-            # Restored meanwhile, it stays
-            if old.filter(pk=item.pk).exists():
-                item.delete()
+    # lock, as every change (specs/access.md, "One lock per project"), by
+    # id: where it is now. Moved meanwhile into a project somebody holds,
+    # it's purged by the next run (decided 2026-11-29 by the user,
+    # verification round 11: one moved meanwhile stopped the run).
+    for pk in old.exclude(parent__in=old).order_by("pk").values_list("pk", flat=True):
+        try:
+            with transaction.atomic():
+                lock_projects_of(pk)
+                # Restored meanwhile, it stays
+                if (item := old.filter(pk=pk).first()) is not None:
+                    item.delete()
+        except locks.Busy:
+            continue
     return count
 
 

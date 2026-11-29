@@ -16,6 +16,7 @@ from biwak.collab import live, ytext
 from biwak.files import operations
 from biwak.items import operations as ops
 from biwak.items.models import DocVersion, Item
+from biwak.projects import locks
 from biwak.test_utils import (
     assert_modal,
     assert_modal_redirect,
@@ -351,23 +352,37 @@ class NewDocTest(Fixture, TestCase):
     def test_a_draft_published_after_listing_stays(self):
         """Checked again under its lock: published in the meantime, it's a
         doc and stays"""
-        from django.db.models.signals import post_init
-
         draft = self.old_draft()
-        published = set()
+        real = ops.lock_projects_of
 
-        def publish(sender, instance, **kwargs):
+        def publish(*items):
             # Published by its editor right after delete_drafts() read it
-            if instance.pk == draft.pk and instance.pk not in published:
-                published.add(instance.pk)
+            with locks.meanwhile():
                 Item.objects.filter(pk=draft.pk).update(is_draft=False)
+            return real(*items)
 
-        post_init.connect(publish, sender=Item)
-        try:
+        with mock.patch.object(ops, "lock_projects_of", publish):
             self.assertEqual(ops.delete_drafts(), 0)
-        finally:
-            post_init.disconnect(publish, sender=Item)
         self.assertTrue(Item.objects.filter(pk=draft.pk, is_draft=False).exists())
+
+    def test_a_draft_moved_meanwhile(self):
+        """Moved to another project after the run read it: it isn't
+        stopped there, the others go (found 2026-11-29, verification
+        round 11: ``MovedAway`` stopped the run; decided by the user:
+        skipped quietly where it can't be locked)"""
+        first, second = self.old_draft(), self.old_draft()
+        other = project("Other", members=[self.ada])
+        real = ops.lock_projects_of
+
+        def moving(*items):
+            if getattr(items[0], "pk", items[0]) == first.pk:
+                with locks.meanwhile():
+                    Item.objects.filter(pk=first.pk).update(project=other)
+            return real(*items)
+
+        with mock.patch.object(ops, "lock_projects_of", moving):
+            self.assertEqual(ops.delete_drafts(), 2)
+        self.assertFalse(Item.objects.filter(pk__in=[first.pk, second.pk]).exists())
 
     def test_deleting_a_draft_tells_its_open_editor(self):
         from unittest import mock

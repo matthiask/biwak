@@ -408,11 +408,16 @@ on the hot path.
     marking the own one, deactivating, activating, the admin's saves of a
     person or of the own organization, withdrawing an invitation, an
     organization created or changed with people moving into it, saving
-    their typing before) changes it in every project they see: these
+    their typing before, inviting somebody waiting to be activated)
+    changes it in every project they see: these
     lock those projects in id order (`lock_access()`): their
     memberships' projects, the docs they typed in and didn't save, and
     every all-access project when own staff are involved (now, or
-    becoming it). No global lock (decided 2026-11-29 by the user,
+    becoming it); with the operation's own projects in the same order at
+    the start (`lock_access(projects=)`: inviting takes the invitation's
+    projects with the projects of the people it activates, found
+    2026-11-29, verification round 11: locked after them, a deadlock with
+    a move). No global lock (decided 2026-11-29 by the user,
     verification round 10: every project lock took it shared, so one
     `lock_everything()` queued behind a long-held project lock stopped
     the writes of every project). The set is read before the locks and
@@ -435,8 +440,11 @@ on the hot path.
     lock. An organization's people as a whole (merging it, marking the
     own one, changing its kind, deleting it) are read after locking its
     row (`FOR UPDATE`; `lock_access(organizations=)` after the people's
-    rows, then the people read again), and who moves into one (moved,
-    the admin's save, an invitation creating them) locks its row
+    rows, then the people read again; marking the own one reads which is
+    the own one again after the locks, and takes them again with one
+    marked meanwhile, found 2026-11-29, verification round 11), and who
+    moves into one (moved, the admin's save or adding, an invitation
+    creating them) locks its row
     `FOR KEY SHARE` after their own and reads it again
     (`org_ops.lock_joined()`): merged or deleted meanwhile, "…was merged
     into another one or deleted meanwhile."; made the own one or no
@@ -445,7 +453,13 @@ on the hot path.
     10: the foreign key is checked only at the commit, so a merge read
     the people without somebody moving in at the same moment, and a
     client moved into an organization made external, or by a staff
-    member into one marked the own). Deactivating locks every
+    member into one marked the own). Merging and changing the kind decide
+    on the organizations read again under their rows' locks
+    (`org_ops.read_again()`): merged or deleted meanwhile, the same
+    refusal; the target made the own one meanwhile, `Busy`; the own one
+    (now) isn't merged away or given another kind (found 2026-11-29,
+    verification round 11: a target merged meanwhile was an
+    `IntegrityError` at the commit). Deactivating locks every
     active admin's row in the same statement (the last admin). The jobs
     writing in many projects work per project, each in a transaction of
     its own: the stale to-dos' warnings (chosen under the lock),
@@ -510,7 +524,12 @@ on the hot path.
     error in Sentry after ten minutes of skipping the same project). The stale to-dos' warnings
     (daily) take each project's lock in turn, waiting, and choose its
     to-dos under it (round 10: chosen before `lock_everything()`, which
-    held every project while it computed the recipients).
+    held every project while it computed the recipients). An item moved
+    to another project meanwhile doesn't stop a daily job (decided
+    2026-11-29 by the user, verification round 11, as `ask_due` skips):
+    purging the trash and deleting drafts go by id, following the move
+    (one moved into a project somebody holds waits for the next run),
+    marking stale to-dos obsolete skips it quietly.
   - **What's read again stays:** the refusals above (`Gone`,
     `MovedMeanwhile`, `ShownMeanwhile`, `SwitchMoved`, …) decide on what's
     read under the project's lock, and so do these: trashing what's in
@@ -519,7 +538,11 @@ on the hot path.
     (`ops.Gone`, `refuse_moved_away()`, verification round 9); moving to
     or out of, sharing in and inviting into a project archived meanwhile
     are refused, and so is sharing a to-do whose list was archived
-    meanwhile (round 9: it kept its link). The row locks taken after it stay
+    meanwhile (round 9: it kept its link); adding somebody deactivated
+    meanwhile is refused like somebody read inactive, read again under
+    their row's lock (`Gone`, "This person has been deactivated: activate
+    them first."; decided 2026-11-29 by the user, verification round 11:
+    they were added and mailed). The row locks taken after it stay
     where they guard a read-decide-write (lists, roots, `Todo` and `Doc`
     rows; they can't deadlock under the project lock); what was only
     there for the order went: the projects' rows locked last

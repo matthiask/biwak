@@ -21,7 +21,7 @@ from biwak.audit.models import LoggedAction
 from biwak.items import operations as ops, stale
 from biwak.items.models import Item, StaleWarning, Todo
 from biwak.palette.test_actions import palette_data
-from biwak.projects import operations as project_ops
+from biwak.projects import locks, operations as project_ops
 from biwak.reactions.operations import add_reaction
 from biwak.test_utils import external, person, project
 
@@ -262,6 +262,29 @@ class DailyRunTest(StaleBase):
         self.assertFalse(
             Event.objects.filter(item=self.item, action=Action.MARKED_OBSOLETE).exists()
         )
+
+    def test_moved_while_the_run_marks(self):
+        """Moved to another project before its turn: skipped quietly,
+        not logged as an error, the others marked (decided 2026-11-29 by
+        the user, verification round 11)"""
+        second = self.make("Second", age=100)
+        other = project("Other", members=[self.ada])
+        self.run_at(NOW)
+        real = stale._mark
+
+        def moved_first(item, *args):
+            if item.pk == self.item.pk:
+                with locks.meanwhile():
+                    Item.objects.filter(pk=item.pk).update(project=other)
+            return real(item, *args)
+
+        with (
+            patch.object(stale, "_mark", moved_first),
+            self.assertNoLogs("biwak.items.stale"),
+        ):
+            self.assertEqual(self.run_at(NOW + dt.timedelta(days=14)), (0, 1, 0))
+        self.assertFalse(self.todo(self.item).obsolete)
+        self.assertTrue(self.todo(second).obsolete)
 
     def test_marked_on_the_promised_day(self):
         # A run a few seconds earlier than the warning's, two weeks later

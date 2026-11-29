@@ -11,9 +11,10 @@ from django.utils import timezone
 
 from biwak.accounts import sso
 from biwak.accounts.models import APIToken, CalendarToken, PushSubscription, User
-from biwak.organizations import activation
+from biwak.organizations import activation, people as people_views
 from biwak.outbox.models import OutgoingMail
 from biwak.palette.test_actions import palette_data
+from biwak.projects import locks
 from biwak.projects.models import Membership
 from biwak.test_utils import assert_modal, external, organization, person, project
 
@@ -201,6 +202,30 @@ class ActivateTest(Base):
         activation.activate([self.cleo, self.staffer, self.extern], actor=self.root)
         for user in [self.cleo, self.staffer, self.extern]:
             self.assertTrue(self.active(user))
+
+
+class ActivatedMeanwhileTest(Base):
+    def test_by_another_admin(self):
+        """Two admins activating the same person: the second one's page
+        shows them active (found 2026-11-29, verification round 11: a
+        500)"""
+        real = people_views.person_to_change
+
+        def stale(request, pk):
+            who = real(request, pk)
+            with locks.meanwhile():
+                activation.activate([User.objects.get(pk=pk)], actor=self.root)
+            return who
+
+        self.client.force_login(self.ada)
+        url = f"/people/{self.cleo.pk}/activate/"
+        with patch.object(people_views, "person_to_change", stale):
+            response = self.client.post(url, {})
+        self.assertRedirects(
+            response, f"/people/{self.cleo.pk}/", fetch_redirect_response=False
+        )
+        self.cleo.refresh_from_db()
+        self.assertTrue(self.cleo.is_active)
 
 
 class NoProjectTest(Base):

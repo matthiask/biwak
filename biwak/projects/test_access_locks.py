@@ -365,10 +365,16 @@ class LockLogTest(TransactionTestCase):
 
     def test_a_job_skipping_too_long(self):
         with Holder(self.p.pk):
-            with self.assertNoLogs(LOGGER), transaction.atomic():
-                self.assertFalse(locks.try_lock_projects(self.p, job="ask_due"))
+            now = time.time()
+            for later in (0, 300):
+                with (
+                    mock.patch.object(locks, "_now", return_value=now + later),
+                    self.assertNoLogs(LOGGER),
+                    transaction.atomic(),
+                ):
+                    self.assertFalse(locks.try_lock_projects(self.p, job="ask_due"))
             with (
-                mock.patch.object(locks, "_now", return_value=time.time() + 601),
+                mock.patch.object(locks, "_now", return_value=now + 601),
                 self.assertLogs(LOGGER, "ERROR") as logs,
                 transaction.atomic(),
             ):
@@ -379,3 +385,85 @@ class LockLogTest(TransactionTestCase):
         with transaction.atomic():
             self.assertTrue(locks.try_lock_projects(self.p, job="ask_due"))
         self.assertIsNone(cache.get(f"biwak:lock-skipped:ask_due:{self.p.pk}"))
+
+    def test_a_skip_long_after_the_last_one(self):
+        """A stretch ends when the job didn't skip the project for
+        ``SKIPPING_TOO_LONG``: a skip a day later isn't counted from the
+        old start (found 2026-11-29, verification round 11)"""
+        now = time.time()
+        with Holder(self.p.pk):
+            for later in (0, 86400):
+                with (
+                    mock.patch.object(locks, "_now", return_value=now + later),
+                    self.assertNoLogs(LOGGER),
+                    transaction.atomic(),
+                ):
+                    self.assertFalse(locks.try_lock_projects(self.p, job="ask_due"))
+
+
+class CacheDownTest(TestCase):
+    """Counting skips is only a log: the cache down, a job (or a live
+    save) still gets or skips its lock (found 2026-11-29, verification
+    round 11: ``try_lock_projects(job=)`` raised)"""
+
+    def test_a_job_with_the_cache_down(self):
+        ada = person("Ada")
+        p = project("One", members=[ada])
+        down = ConnectionError("down")
+        with (
+            mock.patch.object(cache, "get", side_effect=down),
+            mock.patch.object(cache, "set", side_effect=down),
+            mock.patch.object(cache, "delete", side_effect=down),
+            self.assertLogs(LOGGER, "WARNING") as logs,
+        ):
+            with transaction.atomic():
+                self.assertTrue(locks.try_lock_projects(p, job="ask_due"))
+            with (
+                transaction.atomic(),
+                # Held by another transaction
+                mock.patch.object(locks, "_take", return_value=False),
+            ):
+                self.assertFalse(locks.try_lock_projects(p, job="ask_due"))
+        self.assertTrue(all(line.startswith("WARNING:") for line in logs.output))
+
+
+class InviteWaitingTest(TestCase):
+    """Inviting somebody waiting to be activated (an imported project's
+    inactive member) activates them: their projects are locked with the
+    invitation's, in id order, at the start (found 2026-11-29,
+    verification round 11)"""
+
+    def test_their_projects_first(self):
+        ada = person("Ada")
+        imported = project("Imported", all_access=False)
+        other = project("Other", all_access=False)
+        cleo = person("Cleo", client=True, is_active=False)
+        Membership.objects.create(project=imported, user=cleo)
+        self.assertLess(imported.pk, other.pk)
+        project_ops.invite_people([other], [{"email": "Cleo@example.org"}], actor=ada)
+        cleo.refresh_from_db()
+        self.assertTrue(cleo.is_active)
+        self.assertTrue(other.is_member(cleo))
+
+
+@override_settings(CHECK_LOCK_ORDER=False)
+class InviteWaitingDeadlockTest(TransactionTestCase):
+    def test_with_a_move(self):
+        """Activating paused, a move from their project into the
+        invitation's waits for it, not for each other"""
+        ada = person("Ada")
+        imported = project("Imported", all_access=False, members=[ada])
+        other = project("Other", all_access=False, members=[ada])
+        cleo = person("Cleo", client=True, is_active=False)
+        Membership.objects.create(project=imported, user=cleo)
+        chores = ops.create_list(project=imported, title="Chores", creator=ada)
+        race = Race(
+            lambda: project_ops.invite_people(
+                [other], [{"email": "cleo@example.org"}], actor=ada
+            ),
+            lambda: ops.move_to_project(chores, project=other, actor=ada),
+            pause="biwak.organizations.activation.activate",
+        )
+        self.assertEqual(race.errors, {})
+        self.assertTrue(other.is_member(cleo))
+        self.assertEqual(Item.objects.get(pk=chores.pk).project, other)

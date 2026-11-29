@@ -1,6 +1,11 @@
+from unittest import mock
+
 from django.test import TestCase
 
+from biwak.accounts.admin import UserAdmin
+from biwak.accounts.models import User
 from biwak.organizations.models import Organization
+from biwak.projects import locks
 from biwak.test_utils import organization, person
 
 
@@ -61,3 +66,32 @@ class AdminTest(TestCase):
         self.assertEqual(
             [r["text"] for r in response.json()["results"]], ["Example Agency"]
         )
+
+    def test_a_person_added_into_one_marked_own_meanwhile(self):
+        """Added in the admin, somebody joins their organization as when
+        moved (``lock_joined()``): marked the own one after the form was
+        checked, it's "busy" (the projects locked were chosen by its
+        kind), nobody is added (found 2026-11-29, verification round 11)"""
+        real = UserAdmin.save_model
+
+        def marked_meanwhile(admin, request, obj, form, change):
+            with locks.meanwhile():
+                Organization.objects.filter(pk=self.own.pk).update(kind="external")
+                Organization.objects.filter(pk=self.other.pk).update(kind="own")
+            return real(admin, request, obj, form, change)
+
+        with mock.patch.object(UserAdmin, "save_model", marked_meanwhile):
+            response = self.client.post(
+                "/admin/accounts/user/add/",
+                {
+                    "email": "finn@example.org",
+                    "full_name": "Finn Example",
+                    "short_name": "",
+                    "language": "",
+                    "is_client": "on",
+                    "organization": self.other.pk,
+                    "is_active": "on",
+                },
+            )
+        self.assertEqual(response.status_code, 503)
+        self.assertFalse(User.objects.filter(email="finn@example.org").exists())
