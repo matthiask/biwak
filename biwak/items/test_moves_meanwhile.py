@@ -97,9 +97,10 @@ class MoveToProjectRaceTest(TransactionTestCase):
                 parent=stale,
             ),
         )
-        self.assertNoErrors(race)
-        upload = Item.objects.get(parent=self.folder)
-        self.assertEqual(upload.project_id, self.second.pk)
+        # Refused: the request decided on the old project (decided
+        # 2026-11-29 by the user, verification round 10)
+        self.assertIsInstance(race.errors.get("second"), ops.MovedAway)
+        self.assertFalse(Item.objects.filter(parent=self.folder).exists())
 
 
 class MoveTodosToRaceTest(TransactionTestCase):
@@ -198,7 +199,8 @@ class StaleTodosTest(TestCase):
         self.assertEqual((item.parent_id, item.position), (self.other.pk, 2))
 
     def test_completing_a_repeating_to_do_moved_to_another_project(self):
-        """The next one was created in the old project: a 500"""
+        """The next one was created in the old project: a 500. Refused now
+        (decided 2026-11-29 by the user, verification round 10)"""
         elsewhere = project("Elsewhere", members=[self.ada])
         there = ops.create_list(project=elsewhere, title="There", creator=self.ada)
         item = self.todo(
@@ -206,14 +208,10 @@ class StaleTodosTest(TestCase):
         )
         stale = fresh(item)
         ops.move_todos_to([fresh(item)], todolist=there, actor=self.ada)
-        ops.complete(stale, actor=self.ada)
-        following = Item.objects.get(todo__previous=item)
-        self.assertEqual(
-            (following.parent_id, following.project_id), (there.pk, elsewhere.pk)
-        )
-        self.assertEqual(
-            set(item.events.values_list("project_id", flat=True)), {elsewhere.pk}
-        )
+        with self.assertRaises(ops.MovedAway):
+            ops.complete(stale, actor=self.ada)
+        self.assertFalse(Item.objects.filter(todo__previous=item).exists())
+        self.assertFalse(fresh(item).todo.is_completed)
 
 
 class FolderTrashedMeanwhileTest(TestCase):

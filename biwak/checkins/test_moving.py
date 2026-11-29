@@ -102,7 +102,11 @@ class MovingTest(CheckinTestCase):
         self.assertContains(response, url)
         response = self.client.post(
             url,
-            {"project": self.intranet.pk, "confirmed": str(self.intranet.pk)},
+            {
+                "project": self.intranet.pk,
+                "confirmed": f"{self.intranet.pk}:"
+                + items_ops.move_key(self.item, self.intranet),
+            },
             headers=MODAL,
         )
         assert_modal_redirect(self, response, self.item.get_absolute_url())
@@ -132,7 +136,10 @@ class MovingTest(CheckinTestCase):
         )
         response = self.client.post(
             f"/api/v1/items/{self.item.pk}/move/",
-            {"project_id": self.intranet.pk, "confirm": True},
+            {
+                "project_id": self.intranet.pk,
+                "confirm": response.json()["send"][0]["value"],
+            },
             content_type="application/json",
             headers=headers,
         )
@@ -158,22 +165,21 @@ class MovedMeanwhileTest(CheckinTestCase):
 
     def test_an_answer_is_created_where_the_question_is(self):
         """Cleo, a client of Website only, saw Bob's answer to Intranet's
-        question: it was created in Website"""
+        question: it was created in Website. Refused now (decided
+        2026-11-29 by the user, verification round 10)"""
         from biwak.checkins import operations as ops
 
         items_ops.set_visibility(self.item, visible=True, actor=self.ada)
         self.run_at("2027-03-22 09:00")
         stale = self.move()
-        answer = ops.answer(stale, user=self.bob, content="Fine")
-        answer.refresh_from_db()
-        self.assertEqual(answer.project, self.intranet)
-        self.assertFalse(
-            Item.objects.visible_to(self.cleo).filter(pk=answer.pk).exists()
-        )
+        with self.assertRaises(items_ops.MovedAway):
+            ops.answer(stale, user=self.bob, content="Fine")
+        self.assertFalse(Item.objects.filter(parent=self.item).exists())
         self.assertEqual(visibility.check(), [])
 
     def test_a_mail_reply_with_an_attachment(self):
-        """The reply's attachment goes with the answer, into Intranet"""
+        """The reply's attachment goes with the answer, into Intranet (the
+        token's question read again: the mail's reply reads it fresh)"""
         from biwak.files.models import Attachment
         from biwak.inbound import receive
         from biwak.inbound.models import InboundMessage, ReplyToken
@@ -183,7 +189,8 @@ class MovedMeanwhileTest(CheckinTestCase):
         token = ReplyToken.objects.create(
             user=self.bob, item=self.item, occurrence=occurrence
         )
-        token.item = self.move()
+        self.move()
+        token.item = Item.objects.get(pk=self.item.pk)
 
         class Mail:
             name = "notes.txt"

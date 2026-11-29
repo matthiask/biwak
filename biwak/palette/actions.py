@@ -174,7 +174,10 @@ def in_project(user, project, folder=None):
                 reverse("project_create") + f"?template={project.pk}",
             )
         )
-    if ops.can_create(user, Kind.LIST):
+    # Nothing new in an archived project (decided 2026-11-29 by the user,
+    # specs/archiving.md)
+    new = ops.takes_new(project)
+    if new and ops.can_create(user, Kind.LIST):
         actions.append(modal(_("New list"), reverse("list_new", args=[project.pk])))
     if offers_template_lists(user, project):
         actions.append(
@@ -188,19 +191,19 @@ def in_project(user, project, folder=None):
             link(_("New message"), reverse("message_new", args=[project.pk]))
         )
     where = f"?folder={folder.pk}" if folder else ""
-    if ops.can_create(user, Kind.FOLDER):
+    if new and ops.can_create(user, Kind.FOLDER):
         actions.append(
             modal(_("New folder"), reverse("folder_new", args=[project.pk]) + where)
         )
-    if ops.can_create(user, Kind.DOC):
+    if new and ops.can_create(user, Kind.DOC):
         actions.append(
             link(_("New doc"), reverse("doc_new", args=[project.pk]) + where)
         )
-    if ops.can_create(user, Kind.FILE):
+    if new and ops.can_create(user, Kind.FILE):
         actions.append(
             modal(_("Upload files"), reverse("file_new", args=[project.pk]) + where)
         )
-    if not user.is_client:
+    if new and not user.is_client:
         actions.append(
             link(_("New check-in"), reverse("question_new", args=[project.pk]))
         )

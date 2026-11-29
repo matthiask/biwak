@@ -8,6 +8,8 @@ don't save items themselves.
 
 import copy
 import datetime as dt
+import hashlib
+import json
 import uuid
 from collections import Counter
 from contextlib import contextmanager
@@ -90,9 +92,12 @@ def create_item(
     record the event (``created()``). ``position``: at the end of its
     siblings of the same kind unless given. ``root``: the parent's root,
     locked and read again by the caller already (``lock_lists()``), whose
-    switch it takes."""
+    switch it takes. ``ArchivedProject`` in an archived project, read
+    under its lock (``refuse_archived()``), except for check-in answers."""
     # Held already when the operation locked the parent
     locks.lock_projects(project)
+    if kind != Kind.ANSWER:
+        refuse_archived(project)
     if position is None:
         siblings = Item.objects.filter(project=project, parent=parent, kind=kind)
         position = _next_position(siblings)
@@ -114,6 +119,35 @@ def create_item(
     item.save()
     visibility.recompute(item)
     return item
+
+
+class ArchivedProject(ValueError):
+    """Nothing new in an archived project: lists, folders, docs (drafts
+    too), files, check-ins (decided 2026-11-29 by the user, verification
+    round 10: created at the top of a project being merged, it landed in
+    the archived source); a 400 in the API. To-dos and messages say so
+    in their own words (``refuse_closed()``, ``takes_messages()``);
+    comments and check-in answers stay allowed."""
+
+    def __init__(self):
+        super().__init__(gettext("Nothing can be added to an archived project."))
+
+
+def refuse_archived(project):
+    """``ArchivedProject`` when the project is archived, read again (under
+    its lock, taken by the caller); not while importing, which brings the
+    source's items wherever they are"""
+    if is_importing():
+        return
+    if Project.objects.filter(pk=project.pk, archived_at__isnull=False).exists():
+        raise ArchivedProject
+
+
+def takes_new(project):
+    """Whether new lists, folders, docs, files and check-ins go into the
+    project: not archived (``refuse_archived()``); the pages and the
+    palette offer them only then"""
+    return project.archived_at is None
 
 
 def created(item, creator, **data):
@@ -191,6 +225,19 @@ def locked_folder(folder, creator=None):
     if creator is not None:
         refuse_moved_away(folder, locked, creator)
     return locked
+
+
+def try_lock_project_of(pk, *, job):
+    """For jobs (``send_mails``, ``ask_due()``): whether the lock of the
+    item's project was taken without waiting
+    (``locks.try_lock_projects_of()``, which follows a move meanwhile
+    without waiting too), in the job's transaction for the item. False
+    when another transaction holds it (an import, a merge, a long change)
+    or the item is gone: the job skips it and gets it at its next run
+    (decided 2026-11-29 by the user, verification round 10: ``send_mails``
+    waited, and the next minute's queued behind it). ``job`` names it for
+    the log: skipping the same project for ten minutes is an error."""
+    return pk in (locks.try_lock_projects_of(pk, job=job) or {})
 
 
 def refuse_moved_away(container, locked, creator):
@@ -649,10 +696,14 @@ def create_upload(
     of the batch follow, its mail waits for them. Raises
     ``attachments.UploadError`` for files over the limit. The file is
     stored first, the item created under the project's lock
-    (``stored_version()``)."""
-    version = stored_version(
-        file, project=parent.project_id if parent else project, uploaded_by=creator
-    )
+    (``stored_version()``); ``file`` may be a version stored already (the
+    importer stores Basecamp's files before its transaction)."""
+    if isinstance(file, FileVersion):
+        version = file
+    else:
+        version = stored_version(
+            file, project=parent.project_id if parent else project, uploaded_by=creator
+        )
     return _create_upload(
         version,
         project=project,
@@ -1722,6 +1773,20 @@ class MovedMeanwhile(ValueError):
         )
 
 
+class MovedAway(Gone, MovedMeanwhile):
+    """What the request read was moved to another project before the
+    operation got its project's lock: what it decided on was the old
+    project, and locking the new one too could deadlock
+    (``locks.lock_projects_of()``; decided 2026-11-29 by the user,
+    verification round 10). A ``MovedMeanwhile`` too, for the forms which
+    answer that one."""
+
+    def __init__(self):
+        super().__init__(
+            gettext("It was moved to another project meanwhile: nothing was changed.")
+        )
+
+
 class ShownMeanwhile(MovedMeanwhile):
     """What the request moves or restores, or where it goes, was shown to
     clients after it read it (or, for a client's move, hidden from them):
@@ -2415,8 +2480,16 @@ def update_list(
     item, *, actor, title=_UNCHANGED, description=_UNCHANGED, view=_UNCHANGED
 ):
     """Changes what's given and differs; records an edit only then, like
-    ``update_todo()``"""
+    ``update_todo()``. ``Gone`` for a list trashed after the request read
+    it, read again under its project's lock (found 2026-11-29,
+    verification round 10: the edit was saved in the trash); not while
+    importing."""
     lock_projects_of(item)
+    if (
+        not is_importing()
+        and Item.objects.filter(pk=item.pk, status=Status.TRASHED).exists()
+    ):
+        raise Gone
     todolist = item.todolist
     edited = False
     if title is not _UNCHANGED and title != item.title:
@@ -2768,8 +2841,11 @@ def copy_list(
     ``quiet`` (a new project from a template, specs/templates.md): the
     title as it is and no event, the copier subscribed. Nobody is added
     to a template: assignees who don't see the copy there are left out."""
-    # Both projects' locks first (specs/access.md, "One lock per project")
+    # Both projects' locks first (specs/access.md, "One lock per project");
+    # moved meanwhile to another project, refused (``MovedAway``, decided
+    # 2026-11-29 by the user, verification round 10)
     lock_projects(item.project_id, project.pk)
+    lock_projects_of(item)
     if item.kind != Kind.LIST:
         raise ValueError("Only lists are copied")
     # Read again under the locks, as archiving takes them (verification
@@ -2783,7 +2859,7 @@ def copy_list(
     refuse_moved_away(item, locked, actor)
     project = lock_projects(project.pk)[project.pk]
     if project.archived_at is not None:
-        raise ValueError(gettext("Nothing can be added to an archived project."))
+        raise ArchivedProject
     source = item.todolist
     copy = create_item(
         project=project,
@@ -2932,6 +3008,65 @@ def moving_people(items, project, *, visible):
     )
 
 
+class PlanChanged(ValueError):
+    """What a move to another project does to people changed between
+    asking and confirming (``move_key()``, ``todos_move_key()``, compared
+    under the locks): nothing moved, the form asks again (decided
+    2026-11-29 by the user, verification round 10: somebody assigned
+    meanwhile was added to a limited project unannounced)"""
+
+    def __init__(self):
+        super().__init__(
+            gettext(
+                "Who this adds or drops changed meanwhile: nothing was moved."
+                " Check again."
+            )
+        )
+
+
+def plan_key(project, added, dropped, clients=(), *, opened=False):
+    """What moving into ``project`` asked about, as a short key: who's
+    added and dropped, the clients who'd see it, all staff seeing it
+    (``opened``); like ``MergePlan.key()``"""
+    data = [
+        project.pk,
+        sorted(user.pk for user in added),
+        sorted(user.pk for user in dropped),
+        sorted(user.pk for user in clients),
+        opened,
+    ]
+    return hashlib.sha256(json.dumps(data).encode()).hexdigest()[:16]
+
+
+def move_key(item, project):
+    """``plan_key()`` of moving the item to ``project`` (what
+    ``across.move_notes()`` says)"""
+    added, dropped = move_people(item, project)
+    return plan_key(
+        project,
+        added,
+        dropped,
+        new_clients(item, project),
+        opened=not item.project.is_all_access and project.is_all_access,
+    )
+
+
+def todos_move_key(items, project, *, visible):
+    """``plan_key()`` of moving the to-dos into a list of ``project``
+    (what ``assigning.move_notes()`` says)"""
+    added, dropped = todos_move_people(items, project, visible=visible)
+    return plan_key(
+        project,
+        added,
+        dropped,
+        opened=project.is_all_access
+        and Project.objects
+        .filter(is_all_access=False)
+        .filter(pk__in={item.project_id for item in items} - {project.pk})
+        .exists(),
+    )
+
+
 def new_clients(item, project):
     """The clients of ``project`` (``client_members()``: also those
     waiting to be activated) who would see the item there and don't see it
@@ -2942,7 +3077,7 @@ def new_clients(item, project):
 
 
 @transaction.atomic
-def move_to_project(item, *, project, actor, trace=True, trashed=False):
+def move_to_project(item, *, project, actor, trace=True, trashed=False, key=None):
     """Moves a top-level list, message, folder, doc, file or check-in
     question with everything in it (a question's occurrences and answers),
     comments, reactions, events and history to the top level of
@@ -2956,9 +3091,14 @@ def move_to_project(item, *, project, actor, trace=True, trashed=False):
     (``can_move_to_project()``). Something in the trash moves only with
     ``trashed`` (the merge moves what's in the trash too): trashed after
     the request read it, ``Gone`` (found 2026-11-29, verification round
-    9: the page moved it, the API answered 404)."""
-    # Both projects' locks first (specs/access.md, "One lock per project")
+    9: the page moved it, the API answered 404). ``key``: what the person
+    confirmed (``move_key()``), ``PlanChanged`` when it's another under
+    the locks."""
+    # Both projects' locks first (specs/access.md, "One lock per project");
+    # moved meanwhile to another project, refused (``MovedAway``, decided
+    # 2026-11-29 by the user, verification round 10)
     lock_projects(item.project_id, project.pk)
+    lock_projects_of(item)
     if not can_move_to_project(actor):
         raise PermissionDenied
     # Its row locked and read again under the projects' locks before
@@ -2996,6 +3136,8 @@ def move_to_project(item, *, project, actor, trace=True, trashed=False):
     if source.is_template or project.is_template:
         # Templates change slowly and take nobody (specs/templates.md)
         raise ValueError(gettext("Nothing moves into or out of a template."))
+    if key is not None and move_key(item, project) != key:
+        raise PlanChanged
     # Its public links (and those of what's in it) end, like trashing
     # (decided 2026-11-28, specs/public-links.md)
     end_links(item=item)
@@ -3087,7 +3229,7 @@ def todos_move_people(items, project, *, visible):
 
 
 @transaction.atomic
-def move_todos_to(items, *, todolist, group=None, index=None, actor):
+def move_todos_to(items, *, todolist, group=None, index=None, actor, key=None):
     """``move_todos()`` into a list of any project (the selection's
     "Move…", specs/handover.md): to-dos from other projects come along
     with their comments, reactions, events and attachments, completed ones
@@ -3099,9 +3241,14 @@ def move_todos_to(items, *, todolist, group=None, index=None, actor):
     line for all of them (an event without item, for its staff) pointing
     to the list. The target list's watchers are told (``move_todos()``'s
     events, decided 2026-11-28), nobody else. Into another project staff
-    only (``can_move_to_project()``)."""
+    only (``can_move_to_project()``); ``key``: what the person confirmed
+    (``todos_move_key()``), ``PlanChanged`` when it's another under the
+    locks."""
     # All their projects' locks first (specs/access.md, "One lock per project")
     lock_projects(todolist.project_id, *(item.project_id for item in items))
+    # Moved meanwhile to another project: refused (``MovedAway``, decided
+    # 2026-11-29 by the user, verification round 10)
+    lock_projects_of(todolist, *items)
     # Locked before anybody is added or dropped; the target's status and
     # project read again (``lock_lists()``; verification round 6,
     # 2026-11-29: its project was taken before), the to-dos too, and the
@@ -3133,6 +3280,11 @@ def move_todos_to(items, *, todolist, group=None, index=None, actor):
         raise ValueError(gettext("Nothing moves into or out of a template."))
     # Before anybody is added or dropped
     refuse_closed(todolist)
+    if (
+        key is not None
+        and todos_move_key(items, project, visible=todolist.is_client_visible) != key
+    ):
+        raise PlanChanged
     added, dropped = (
         list(people)
         for people in todos_move_people(

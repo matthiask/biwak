@@ -310,7 +310,8 @@ on the hot path.
   into a folder meanwhile it's refused ("It was moved into a folder
   meanwhile: the folder decides who sees it.", a 400 in the API; a doc
   shown on the old instance was stored visible inside an internal
-  folder), moved to another project it's switched there. Moving to
+  folder), moved to another project it's refused (`ops.MovedAway`;
+  switched there until verification round 10, 2026-11-29). Moving to
   another project takes the switch from the locked row (a list hidden
   while it moved stayed visible in the new project). Whether a move
   shows clients something is asked before the locks, on what the
@@ -381,13 +382,20 @@ on the hot path.
     takes it in `create_item()`, and operations without such a helper
     take it as their first line. `record()` takes it too, for an
     operation that didn't (an error in tests if it wrote before).
-  - **Where an item is now:** the item's project read from the database
-    (not the instance), its lock taken, the project read again under it,
-    and the new one's lock taken too when it moved meanwhile
-    (`lock_projects_of()`). That's the one exception to the order: it
-    can wait for an operation holding the new project and wanting the
-    old one, which needs two moves between the same two projects at that
-    moment (PostgreSQL then aborts one).
+  - **Where an item is now** (`lock_projects_of()`): the project of the
+    request's instance locked, the item read again under it. Found in
+    another project (moved meanwhile), it's refused (`ops.MovedAway`, a
+    `Gone`: "It was moved to another project meanwhile: nothing was
+    changed.", 410 in the API and on pages): what the request decided on
+    was the old project, and locking the new one out of id order
+    deadlocked, with copies too (decided 2026-11-29 by the user,
+    verification round 10, replacing the one exception to the order).
+    Passed an id (the request read no project: a live save, an upload
+    into a doc, a list a to-do is created in), its project is read,
+    locked and read again; moved meanwhile, the new one is locked too:
+    waiting when it's higher than all the operation holds, else only
+    without waiting (`Busy` if somebody holds it). The order check covers
+    these like any other lock.
   - **Across projects:** moving to another project, moving to-dos into
     another project's list, copying a list, a template's copy, merging,
     the selection's "Move…" (with a new list) take all their projects'
@@ -395,16 +403,55 @@ on the hot path.
     it's saved (`lock_created()`: nobody else knows it yet), the
     template's before it (`create_project(template=…)`).
   - **People's access** (another organization, merging organizations,
-    marking the own one, deactivating, made a client in the admin,
-    withdrawing an invitation, an organization created or changed with
-    people moving into it) changes it in every project they're in: these
-    take the global lock exclusively (`lock_everything()`, the key 0),
-    which every project lock takes shared first; nobody else holds a
-    project's lock then, and they take none (simpler than collecting the
-    projects, which may change until they're locked). So do the jobs
-    writing in every project (the stale to-dos' warnings, the projects'
-    activity times). Removing a member and making a project limited
-    concern one project: its lock.
+    marking the own one, deactivating, activating, the admin's saves of a
+    person or of the own organization, withdrawing an invitation, an
+    organization created or changed with people moving into it, saving
+    their typing before) changes it in every project they see: these
+    lock those projects in id order (`lock_access()`): their
+    memberships' projects, the docs they typed in and didn't save, and
+    every all-access project when own staff are involved (now, or
+    becoming it). No global lock (decided 2026-11-29 by the user,
+    verification round 10: every project lock took it shared, so one
+    `lock_everything()` queued behind a long-held project lock stopped
+    the writes of every project). The set is read before the locks and
+    may grow until they're held, so: the projects locked, then the
+    people's rows (`FOR UPDATE`: adding a member locks its person's row
+    after the project's lock), then the set read again;
+    grown, everything is rolled back to a savepoint taken before and
+    taken again with both sets (taking the missing ones on top would wait
+    for a project lock while holding the people's rows, which a
+    membership being added there waits for). Deactivating locks every
+    active admin's row in the same statement (the last admin). The jobs
+    writing in many projects work per project, each in a transaction of
+    its own: the stale to-dos' warnings (chosen under the lock),
+    clearing them, the projects' activity times (`recompute_activity()`,
+    skipping a project somebody holds; for one project too, as the
+    import needs). Removing a member and making a project limited concern
+    one project: its lock.
+  - **Waiting at most 10 seconds** (decided 2026-11-29 by the user,
+    verification round 10): a web request waits for a lock at most
+    `LOCK_TIMEOUT` (10 seconds; `lock_timeout` set for the transaction
+    only, in the statement taking the lock, so behind PgBouncer too),
+    then it's answered "Somebody else is changing this right now. Please
+    try again in a moment." (`locks.Busy`, 503, a page or the API's
+    `detail`; `locks.RefusedMiddleware`). Jobs and the import wait or
+    skip (`try_lock_projects()`); websockets never wait. What waited
+    long, timed out, deadlocked or skipped a project for 10 minutes goes
+    to Sentry with who held the lock (`auditing.md`, "Errors and log
+    lines").
+  - **Live docs don't wait** (decided 2026-11-29 by the user,
+    verification round 10): the editors' saves take the lock without
+    waiting (`save_live(wait=False)`); held, nothing is saved and it's
+    tried again after the next pause, still due since the first typing
+    (also after a failed save; an editor leaving retries for a while).
+    `live.prepare()` (connecting, opening the editor) reads only when
+    the state is there and needs no change; else it tries the lock: held,
+    the state is used as it is, a missing one is `Busy` (the editor
+    connects again, close code 1013; the page answers 503). The
+    websockets' database calls run in the thread pool
+    (`thread_sensitive=False`), not in one thread for all of them: a
+    call waiting stopped every editor of the process
+    (`specs/collaboration.md`).
   - **Files are stored outside the lock** (decided 2026-11-29 by the
     user): uploading a file, a new version, filing a forwarded mail's
     files, the editor's attachments and a reply by mail's attachments
@@ -418,7 +465,18 @@ on the hot path.
     next run, a minute later, as `skip_locked` did before): asking
     check-ins, summarizing them, marking stale to-dos obsolete, telling
     about docs nobody told, deleting drafts and purging the trash, the
-    importer through the operations.
+    importer through the operations. `send_mails`' jobs skip a held
+    project the same way (decided 2026-11-29 by the user, verification
+    round 10: they waited, every minute's run queuing behind a long
+    import or merge): telling about docs nobody told, summarizing
+    check-ins and sending the summaries that waited
+    (`ops.try_lock_project_of(job=…)`, also asking check-ins: the
+    item's project without waiting, `locks.try_lock_projects_of()`, a
+    move meanwhile followed without waiting; skipped when held, and an
+    error in Sentry after ten minutes of skipping the same project). The stale to-dos' warnings
+    (daily) take each project's lock in turn, waiting, and choose its
+    to-dos under it (round 10: chosen before `lock_everything()`, which
+    held every project while it computed the recipients).
   - **What's read again stays:** the refusals above (`Gone`,
     `MovedMeanwhile`, `ShownMeanwhile`, `SwitchMoved`, …) decide on what's
     read under the project's lock, and so do these: trashing what's in
@@ -438,12 +496,24 @@ on the hot path.
     reads the lists again under the projects' locks), `lock_roots()`'s
     loop, the lists locked ahead for people's access changes in
     `save_typing()`, a share's loop over its parent.
+  - **Subscriptions under the lock** (decided 2026-11-29 by the user,
+    verification round 10): subscribing oneself (`subscribe_oneself()`,
+    the pages and the API), a list's "Everything" (`set_level_override()`)
+    and a question's mail (`checkins.set_mail_mode()`) take the item's
+    project lock and check again that the person sees it (`Gone` else:
+    404 on the page, 410 in the API); unsubscribing decides
+    `StillAssigned` under it, so assigning at the same moment can't leave
+    them unsubscribed. Activating is an access change (`lock_access()`),
+    so it subscribes to the to-dos assigned to them that they see then.
+    A file attached in a live doc is saved in the project the doc is in
+    under the lock (the doc moved while the file was stored).
   - **Checked in tests:** under `settings.CHECK_LOCK_ORDER` (on in
     tests) a project lock after a row lock or a write (`INSERT`,
-    `UPDATE`, `DELETE`, `FOR UPDATE`/`SHARE`) in the same transaction, a
-    project's lock after a higher one's, or the global lock after a
-    project's, raises `LockOrderError` naming where the row lock was; so
-    a new operation can't bring deadlocks back. Outside projects, before
+    `UPDATE`, `DELETE`, `FOR UPDATE`/`SHARE`) in the same transaction, or
+    a project's lock after a higher one's, raises `LockOrderError` naming
+    where the row lock was; so a new operation can't bring deadlocks
+    back. A lock taken without waiting is free of the id order (it can't
+    close a cycle). Outside projects, before
     anything else: an API token's `last_used_at`, a mail received and
     its reply token's row (locked alone), an organization created for
     invitations or a move.

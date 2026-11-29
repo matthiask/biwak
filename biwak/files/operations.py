@@ -516,13 +516,19 @@ def tick_doc(item, *, actor, index, version, checked=None):
 
 
 @transaction.atomic
-def save_live(pk):
+def save_live(pk, *, wait=True):
     """Saves what was typed live (``collab.consumers``, after a pause and
     when the editor leaves, the doc's pages, ``save_pending()``). The audit
     log names who typed it, not who caused the save (decided 2026-11-28),
     and the name set before comes back afterwards. Its project's lock
-    first, as every change (``lock_projects_of()``)."""
-    lock_projects_of(pk)
+    first, as every change (``lock_projects_of()``); without ``wait`` only
+    if nobody holds it, else it returns None and saves nothing (the
+    editors, which try again at the next pause: decided 2026-11-29 by the
+    user, verification round 10)."""
+    if wait:
+        lock_projects_of(pk)
+    elif locks.try_lock_projects_of(pk, job="save_live") is None:
+        return None
     doc = (
         Doc.objects
         .select_for_update(of=("self",))
@@ -554,15 +560,16 @@ def save_typing(*, item=None, project=None, user=None, people=None):
     2026-11-29 in verification round 6: it was saved as the import's
     change, at Basecamp's time, its mentions never told)."""
     # The locks of what changes: the item's project, the project, or for
-    # people's access changes every project (``locks.lock_everything()``:
-    # what follows takes them out of projects and off their open to-dos
-    # there), before reading what's pending
+    # people's access changes the projects they see and typed in
+    # (``locks.lock_access()``, held already by the operation: what follows
+    # takes them out of projects and off their open to-dos there), before
+    # reading what's pending
     if item is not None:
         lock_projects_of(item)
     elif project is not None:
         locks.lock_projects(project)
     else:
-        locks.lock_everything()
+        locks.lock_access([user] if user is not None else people)
     docs = live.pending()
     if item is not None:
         docs = docs.filter(item__in=Item.objects.descendants(item, include_self=True))
@@ -689,10 +696,13 @@ def tell_unanswered(*, now=None):
     change for ``TELL_AFTER``, as "No one else" would, with the creator as
     the actor; the question isn't asked any more (decided 2026-11-21).
     ``send_mails`` runs it every minute. Each doc in a transaction of its
-    own with its row locked (``skip_locked``: a run at the same time or
-    the creator answering has it) and checked again; one with typing not
-    merged yet (``LiveUpdate`` rows) waits for the next run. Returns how
-    many docs told."""
+    own, its project's lock taken without waiting
+    (``try_lock_project_of()``: a doc whose project somebody else holds,
+    another run, the creator answering, an import, waits for the next
+    run, decided 2026-11-29 by the user, verification round 10), then
+    its row locked and checked again; one with typing not merged yet
+    (``LiveUpdate`` rows) waits for the next run too. Returns how many
+    docs told."""
     from biwak.collab.models import LiveUpdate
 
     cutoff = (now or timezone.now()) - TELL_AFTER
@@ -705,7 +715,8 @@ def tell_unanswered(*, now=None):
     count = 0
     for pk in unanswered.order_by("pk").values_list("pk", flat=True):
         with transaction.atomic():
-            lock_projects_of(pk)
+            if not ops.try_lock_project_of(pk, job="tell_unanswered"):
+                continue
             doc = (
                 Doc.objects
                 .select_for_update(of=("self",), skip_locked=True)

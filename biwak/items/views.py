@@ -32,7 +32,7 @@ from biwak.activity.operations import (
     StillAssigned,
     is_assigned,
     is_subscribed,
-    subscribe,
+    subscribe_oneself,
     unsubscribe,
 )
 from biwak.forms import ColorSwatches, Confirming, Form, PeopleField, next_url
@@ -1160,7 +1160,11 @@ def subscription(request, pk):
         if is_assigned(request.user, item):
             ops.unassign(item, [request.user], actor=request.user)
     elif request.POST.get("subscribe"):
-        subscribe(request.user, item)
+        try:
+            subscribe_oneself(request.user, item)
+        except ops.Gone:
+            # Out of their sight meanwhile (verification round 10)
+            raise Http404 from None
     else:
         try:
             unsubscribe(request.user, item)
@@ -1525,8 +1529,13 @@ def list_edit(request, pk):
     )
     form.mention_item = item
     if form.is_valid():
-        ops.update_list(item, actor=request.user, **form.cleaned_data)
-        return redirect(item)
+        try:
+            ops.update_list(item, actor=request.user, **form.cleaned_data)
+        except ops.Gone as exc:
+            # Trashed meanwhile
+            form.add_error(None, str(exc))
+        else:
+            return redirect(item)
     # A modal, also a page (AGENTS.md); archiving and the trash are in the
     # list's "More" menu
     return form_response(

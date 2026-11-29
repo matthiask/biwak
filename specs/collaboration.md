@@ -198,7 +198,15 @@ for or removes somebody else.
   (`CollabTest` in `biwak/test_e2e_collab.py`).
 - **Production** (decided 2026-11-20: everything under ASGI, one
   deployment): the `Containerfile` runs granian (`--interface asginl`,
-  4 workers: sync views run one at a time per worker under ASGI).
+  4 workers). Sync views run at the same time under ASGI, each request
+  in a thread of its own (Django's ASGI handler gives every request its
+  own `ThreadSensitiveContext`); only the websockets' database calls
+  shared one thread per process (Channels' default,
+  `thread_sensitive=True` without such a context), so one waiting
+  stopped every editor of the process: they run in the pool now
+  (`consumers.db()`, decided 2026-11-29 by the user, verification
+  round 10; the statement before, that sync views run one at a time per
+  worker, was wrong).
   The channel layer uses the Redis of `CACHE_URL` (decided 2026-11-21:
   same host, port and database, scheme `redis://`, no query string,
   `biwak/redis_url.py`; prefix `biwak`), `REDIS_URL` overrides it; one

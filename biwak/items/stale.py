@@ -208,13 +208,12 @@ def run(now=None):
     anything is marked obsolete (decided 2026-11-28 by the user). Returns
     ``(cleared, marked, warned)``."""
     if not is_on():
-        with transaction.atomic():
-            # To-dos of every project (``locks.lock_everything()``)
-            locks.lock_everything()
-            cleared = Todo.objects.filter(stale_warned_at__isnull=False).update(
-                stale_warned_at=None
-            )
-        return (cleared, 0, 0)
+        warned = Todo.objects.filter(stale_warned_at__isnull=False)
+        return (
+            _per_project(warned, lambda todos: todos.update(stale_warned_at=None)),
+            0,
+            0,
+        )
     now = now or timezone.now()
     cleared = clear_warnings(now)
     marked = mark_warned(now)
@@ -227,15 +226,22 @@ def clear_warnings(now):
     start date moved, kept for a year now) or aren't open any more: no
     warning. Their unsent mails are dropped when sending."""
     stale = stale_todos(now).values("pk")
-    with transaction.atomic():
-        # To-dos of every project (``locks.lock_everything()``)
-        locks.lock_everything()
-        return (
-            Todo.objects
-            .filter(stale_warned_at__isnull=False)
-            .exclude(item__in=stale)
-            .update(stale_warned_at=None)
-        )
+    cleared = Todo.objects.filter(stale_warned_at__isnull=False).exclude(item__in=stale)
+    return _per_project(cleared, lambda todos: todos.update(stale_warned_at=None))
+
+
+def _per_project(todos, change):
+    """``change(todos)`` per project, in a transaction of its own under its
+    project's lock, the to-dos read again under it; how many it changed
+    (no lock over all projects: decided 2026-11-29 by the user,
+    verification round 10)"""
+    count = 0
+    projects = set(todos.order_by().values_list("item__project", flat=True))
+    for project in sorted(projects):
+        with transaction.atomic():
+            locks.lock_projects(project)
+            count += change(todos.filter(item__project=project))
+    return count
 
 
 def mark_warned(now):
@@ -280,26 +286,30 @@ def warn(now):
     """Warns about stale to-dos not warned yet, at most
     ``WARNINGS_PER_PROJECT`` per project, the oldest first: sets
     ``stale_warned_at`` and writes a ``StaleWarning`` for each person to
-    tell"""
-    chosen = []
-    per_project = {}
+    tell. Each project in a transaction of its own under its lock, its
+    to-dos chosen under it (found 2026-11-29, verification round 10: chosen
+    before ``lock_everything()``, which held every project while it
+    computed the recipients; decided by the user: no lock over all
+    projects)."""
     candidates = stale_todos(now).filter(todo__stale_warned_at__isnull=True)
-    for item in candidates.select_related("project"):
-        taken = per_project.get(item.project_id, 0)
-        if taken >= WARNINGS_PER_PROJECT:
-            continue
-        per_project[item.project_id] = taken + 1
-        chosen.append(item)
-    with transaction.atomic():
-        # To-dos of many projects (``locks.lock_everything()``)
-        locks.lock_everything()
-        for item in chosen:
-            Todo.objects.filter(item=item).update(stale_warned_at=now)
-            StaleWarning.objects.bulk_create(
-                StaleWarning(user=user, item=item, created_at=now)
-                for user in recipients(item)
+    count = 0
+    projects = set(candidates.order_by().values_list("project", flat=True))
+    for project in sorted(projects):
+        with transaction.atomic():
+            locks.lock_projects(project)
+            chosen = list(
+                candidates.filter(project=project).select_related("project")[
+                    :WARNINGS_PER_PROJECT
+                ]
             )
-    return len(chosen)
+            for item in chosen:
+                Todo.objects.filter(item=item).update(stale_warned_at=now)
+                StaleWarning.objects.bulk_create(
+                    StaleWarning(user=user, item=item, created_at=now)
+                    for user in recipients(item)
+                )
+            count += len(chosen)
+    return count
 
 
 def recipients(item):

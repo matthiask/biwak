@@ -84,9 +84,12 @@ class SwitchTest(APIMixin, TestCase):
         todo = ops.create_todo(todolist=shared, title="Tent", creator=self.ada)
         stale = fresh(shared)
         ops.move_to_project(fresh(shared), project=other, actor=self.ada)
-        ops.set_visibility(stale, visible=False, actor=self.ada)
+        # Refused: decided on the old project (decided 2026-11-29 by the
+        # user, verification round 10; it was switched there before)
+        with self.assertRaises(ops.MovedAway):
+            ops.set_visibility(stale, visible=False, actor=self.ada)
         self.assertEqual(visibility.check(), [])
-        self.assertFalse(Item.objects.visible_to(dora).filter(pk=todo.pk))
+        self.assertTrue(Item.objects.visible_to(dora).filter(pk=todo.pk))
 
     def test_through_the_api(self):
         with meanwhile(ops, "_lock_docs", self.move_doc):
@@ -140,14 +143,19 @@ class MoveToProjectSwitchTest(APIMixin, TestCase):
         hide = lambda: ops.set_visibility(  # noqa: E731
             fresh(shared), visible=False, actor=self.bea
         )
+        key = ops.move_key(fresh(shared), self.other)
         with meanwhile(ops, "lock_lists", hide):
             response = self.api(
                 "post",
                 f"items/{shared.pk}/move/",
-                {"project_id": self.other.pk, "confirm": True},
+                {"project_id": self.other.pk, "confirm": key},
                 self.ada,
             )
-        self.assertEqual(response.status_code, 200, response.content)
+        # The clients who'd see it changed: asks again (decided 2026-11-29
+        # by the user, verification round 10, the plan's key)
+        self.assertEqual(response.status_code, 400, response.content)
+        self.assertContains(response, "changed meanwhile", status_code=400)
+        self.assertEqual(fresh(shared).project, self.mine)
         self.assertEqual(visibility.check(), [])
         self.assertFalse(Item.objects.visible_to(self.dora).filter(pk=todo.pk))
 

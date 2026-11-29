@@ -341,8 +341,8 @@ class LiveConsumerTest(TransactionTestCase):
 
         def make_client():
             with transaction.atomic():
-                # As the admin does: everybody's access may change
-                locks.lock_everything()
+                # As the admin does: their access may change
+                locks.lock_access([self.bob], admins=True)
                 self.bob.is_client = True
                 self.bob.save()
                 project_ops.add_member(self.project, self.bob, actor=self.ada)

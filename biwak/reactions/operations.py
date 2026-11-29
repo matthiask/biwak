@@ -53,10 +53,15 @@ def add_reaction(user, content, *, item=None, comment=None, event=None):
     author is told about (collected into their next mail or the digest,
     biwak.activity.notify); on a to-do's completing (``event``), the
     person who completed it. A reaction to a completing clients didn't see
-    is internal too."""
+    is internal too. ``Gone`` when the person doesn't see the item any
+    more, checked under its project's lock, like comments (found
+    2026-11-29, verification round 10)."""
+    from biwak.items.operations import refuse_unseen
+
     content = clean_content(content)
     item = _target(item, comment, event)
     lock_projects_of(item)
+    refuse_unseen(item, user)
     _reaction, created = Reaction.objects.get_or_create(
         user=user, item=item, comment=comment, event=event, content=content
     )

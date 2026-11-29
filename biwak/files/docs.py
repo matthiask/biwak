@@ -58,6 +58,10 @@ def doc_new(request, pk):
         # The folder trashed meanwhile, as when it was before
         # (``folder_param()``)
         raise Http404 from exc
+    except ops.ArchivedProject as exc:
+        # Not offered there (specs/archiving.md)
+        messages.error(request, str(exc))
+        return redirect(library_url(project, folder))
     return _editor(request, item)
 
 

@@ -65,7 +65,7 @@ biwak lists create PROJECT "Launch"
 biwak lists copy LIST --to PROJECT --shift 7
 biwak projects --templates
 biwak projects create "Website" --template 5 --member 12
-biwak items move ITEM --to PROJECT --confirm
+biwak items move ITEM --to PROJECT --confirm KEY
 biwak items history ITEM
 biwak items show-to-clients ITEM
 biwak items trash ITEM
@@ -106,9 +106,10 @@ Wo die Seiten zuerst fragen würden (etwas Kund:innen zeigen, ein
 Verschieben zeigt Kund:innen etwas, ein Verschieben in ein anderes
 Projekt fügt Leute hinzu oder entfernt sie, Projekte zusammenführen), hält ein Befehl an und sagt, weshalb, und mit welcher
 seiner Optionen es trotzdem weitergeht (`--show-to-clients`,
-`--confirm`). Beim Zusammenführen nennt er einen Schlüssel für
-`--confirm`: Damit führt er zusammen, was er gesagt hat, und hält
-wieder an, wenn sich seither etwas geändert hat. Was er nicht annehmen
+`--confirm`). Beim Zusammenführen und beim Verschieben in ein anderes
+Projekt nennt er einen Schlüssel für `--confirm`: Damit führt er
+zusammen oder verschiebt, was er gesagt hat, und hält wieder an, wenn
+sich seither etwas geändert hat. Was er nicht annehmen
 kann, benennt er mit der Option oder
 dem Argument, aus dem es kam (`--due: Input should be a valid date…`).
 

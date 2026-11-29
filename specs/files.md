@@ -495,8 +495,11 @@ the content in a card (`card`, `card-body`, like the to-do's page, its
   verification round 9: it told nobody and the question was gone);
   answering on the page still needs to see the doc.
   `send_mails` runs `tell_unanswered()` every minute (`fairy_tasks` is
-  daily, too slow); each doc locked with `skip_locked` and checked
-  again, so two runs or the creator's answer can't tell twice; typing
+  daily, too slow); each doc's project locked without waiting (held by
+  somebody else, an import or a merge, the doc waits for the next run:
+  decided 2026-11-29 by the user, verification round 10, `access.md`),
+  the doc locked with `skip_locked` and checked again, so two runs or
+  the creator's answer can't tell twice; typing
   not merged yet (`LiveUpdate` rows) waits for the next run; drafts and
   trashed docs are left alone. Restoring one from the trash counts as a
   change, so it's told an hour later (decided 2026-11-21: trash is

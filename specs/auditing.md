@@ -154,6 +154,24 @@ log.
   "… failed again" for a night's try; named 2026-11-29, verification
   round 7). How long it's kept depends on the cluster. Tests print
   warnings only.
+- **Project locks** (`biwak.projects.locks`, decided 2026-11-29 by the
+  user, verification round 10; `specs/access.md`, "One lock per
+  project"): a request that waited `LOCK_TIMEOUT` (10 seconds) for a
+  lock is logged at error level before it's answered "busy, try again",
+  and so is a deadlock (`deadlock detected`, still a 500): which
+  projects the transaction held and wanted, the request (method, path,
+  view) or the code that took it, how long it waited, the statement, and
+  who held the lock (one query of `pg_locks` with `pg_stat_activity`,
+  made when the wait began: their `application_name`, the audit log's
+  name like `user-12-Ada`, "Fairy tasks", their query and how long their
+  transaction had run; best effort, PostgreSQL's own detail for a
+  deadlock). A project lock that took longer than 2 seconds to get is a
+  warning with the same details, longer than 5 seconds an error. A job
+  skipping a project somebody holds (`try_lock_projects(job=…)`: asking
+  check-ins, the activity times, the live editors' saves) is an error
+  once it skipped the same project for 10 minutes in a row; the first
+  skip's time is kept in the cache (the shared Redis), cleared when it
+  gets the lock.
 - **Daily:** `check_visibility` in `fairy_tasks` mails the admins when
   stored visibility and the item tree disagree.
 

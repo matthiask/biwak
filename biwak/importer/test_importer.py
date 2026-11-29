@@ -5,6 +5,7 @@ import datetime as dt
 import importlib
 import io
 import re
+from contextlib import contextmanager
 from unittest import mock
 from urllib.parse import unquote
 
@@ -25,7 +26,8 @@ from biwak.audit.models import IMPORT_USER_NAME, LoggedAction
 from biwak.bookmarks.models import Bookmark
 from biwak.checkins.models import Answer, Occurrence, Question
 from biwak.collab import live, ytext
-from biwak.files.models import Attachment
+from biwak.files import attachments
+from biwak.files.models import Attachment, FileVersion
 from biwak.importer import client as client_api, importer as importer_module, support
 from biwak.importer.importer import Importer, ImportRefused
 from biwak.importer.models import ImportedObject
@@ -41,7 +43,7 @@ from biwak.items.models import (
     TodoList,
 )
 from biwak.organizations.models import Organization
-from biwak.projects import operations as project_ops
+from biwak.projects import locks, operations as project_ops
 from biwak.projects.models import Membership, Project
 from biwak.templatetags.biwak import render_markdown
 from biwak.test_utils import organization, person, png_claiming
@@ -49,6 +51,12 @@ from biwak.test_utils import organization, person, png_claiming
 
 def at(text):
     return dt.datetime.fromisoformat(text)
+
+
+# Writes (``watched()``): the import's own rows are written before the
+# projects' locks, outside any project (mappings, people, organizations)
+WRITE = re.compile(r'^\s*(?:INSERT INTO|UPDATE|DELETE FROM) "(\w+)"')
+OWN_TABLES = ("importer_", "accounts_", "organizations_", "audit_")
 
 
 class ImportCase(TestCase):
@@ -603,8 +611,14 @@ class QueriesTest(ImportCase):
         # actions lock first, verification round 9; 1,469 after round 9's
         # fixes read visibility, groups and the trash again under the
         # locks; 1,522 after one lock per project, 2026-11-29: a lock
-        # and a read of where the object is now per transaction)
-        self.assertLessEqual(len(queries.captured_queries), 1522)
+        # and a read of where the object is now per transaction; 1,653
+        # after what follows an operation (the original times, a
+        # completion, subscribers, the trash) went into a transaction
+        # under its project's lock, verification round 10: a savepoint,
+        # a lock and a read of where the item is now each; 1,655 with the
+        # activity times recomputed per project, each in a transaction of
+        # its own under its lock, ``recompute_activity(project)``)
+        self.assertLessEqual(len(queries.captured_queries), 1655)
 
     def test_an_interrupted_run_leaves_the_activity_as_far_as_it_got(self):
         def fail(path):
@@ -6434,3 +6448,279 @@ class MergedInBiwakTest(ImportCase):
         self.assertEqual(
             (self.camp.name, self.website.name), ("Camp kitchen 2", "Website")
         )
+
+
+class ProjectLockTest(ImportCase):
+    """The import under one lock per project (specs/access.md; found
+    2026-11-29 in verification round 10): files downloaded and stored
+    before the lock, everything a transaction writes in locked before it
+    writes, in id order, the writes after an operation under the lock of
+    the project they're in, the activity recomputed for the import's
+    projects only"""
+
+    LATER = "2026-03-01T08:00:00.000Z"
+    maxDiff = None
+
+    @contextmanager
+    def watched(self):
+        """Downloads and files stored under a project's lock, writes outside
+        any transaction (autocommit in production) but the import's own
+        (mappings, people, organizations), project locks out of id order"""
+        found = {"locked": [], "autocommit": [], "order": []}
+
+        def locked(what):
+            if locks._scope() is not None and (held := locks.taken()):
+                found["locked"].append((what, sorted(held)))
+
+        download, store, take = self.client_.download, attachments.store, locks._take
+
+        def watched_download(url, **kwargs):
+            locked(url)
+            return download(url, **kwargs)
+
+        def watched_store(fieldfile, name, file):
+            locked(name)
+            return store(fieldfile, name, file)
+
+        def watched_take(pks, **kwargs):
+            # Waiting and in order (trying without waiting can't deadlock)
+            held = locks.taken()
+            wanted = set(pks) - held
+            waits = kwargs.get("wait", True) and kwargs.get("ordered", True)
+            if waits and wanted and held and min(wanted) < max(held):
+                found["order"].append((sorted(held), sorted(wanted)))
+            return take(pks, **kwargs)
+
+        def writes(execute, sql, params, many, context):
+            if (
+                (match := WRITE.match(sql))
+                and not match[1].startswith(OWN_TABLES)
+                and locks._scope() is None
+            ):
+                found["autocommit"].append(sql[:80])
+            return execute(sql, params, many, context)
+
+        self.client_.download = watched_download
+        try:
+            with (
+                mock.patch.object(attachments, "store", watched_store),
+                mock.patch.object(locks, "_take", watched_take),
+                connection.execute_wrapper(writes),
+            ):
+                yield found
+        finally:
+            self.client_.download = download
+
+    def assertLocked(self, found):
+        self.assertEqual(found, {"locked": [], "autocommit": [], "order": []})
+
+    def test_the_first_run(self):
+        with self.watched() as found:
+            self.run_import()
+        self.assertTrue(self.client_.downloads)
+        self.assertLocked(found)
+
+    def test_new_files_in_changed_texts(self):
+        self.run_import()
+        NewAttachmentsTest.change(
+            self, self.client_.data["/todolists/302/todos.json"][0], "description", 7101
+        )
+        NewAttachmentsTest.change(
+            self,
+            self.client_.data["/recordings/3011/comments.json"][0],
+            "content",
+            7102,
+        )
+        with self.watched() as found:
+            self.run_import()
+        self.assertLocked(found)
+        self.assertEqual(
+            Attachment.objects.get(name="new-7101.png").item,
+            self.item("Negotiate the price"),
+        )
+
+    def test_a_refused_upload_takes_its_files_back(self):
+        """Stored before the transaction, which then fails: deleted again,
+        as uploads and mail replies are (``cleans_up_files``)"""
+        stored, store = [], attachments.store
+
+        def recorded(fieldfile, name, file):
+            store(fieldfile, name, file)
+            stored.append((fieldfile.storage, fieldfile.name))
+
+        refused = RuntimeError("refused")
+        with (
+            mock.patch.object(attachments, "store", recorded),
+            mock.patch.object(ops, "create_upload", side_effect=refused),
+            self.assertRaises(RuntimeError),
+        ):
+            self.run_import()
+        kept = {
+            *Attachment.objects.values_list("file", flat=True),
+            *FileVersion.objects.values_list("file", flat=True),
+        }
+        self.assertTrue(stored)
+        self.assertEqual(
+            [name for storage, name in stored if storage.exists(name)],
+            [name for _storage, name in stored if name in kept],
+        )
+
+    def test_only_its_projects_activity(self):
+        """Not every project's (under the global lock, which queued behind a
+        project's lock stopped everybody): ``recompute_activity(project)``
+        for those it wrote in"""
+        zoo = project_ops.create_project(name="Zoo", actor=self.ada)
+        stale = at("2020-01-01T00:00:00+00:00")
+        Project.objects.filter(pk=zoo.pk).update(last_activity_at=stale)
+        real = project_ops.recompute_activity
+        with mock.patch.object(
+            project_ops, "recompute_activity", side_effect=real
+        ) as recompute:
+            self.run_import()
+        self.assertTrue(recompute.call_args_list)
+        self.assertNotIn(mock.call(), recompute.call_args_list)
+        zoo.refresh_from_db()
+        self.assertEqual(zoo.last_activity_at, stale)
+        latest = Event.objects.filter(project=self.camp()).aggregate(Max("created_at"))[
+            "created_at__max"
+        ]
+        self.assertEqual(self.camp().last_activity_at, latest)
+
+    def camp(self):
+        return Project.objects.get(
+            name=self.client_.data[f"/projects/{support.PROJECT}.json"]["name"]
+        )
+
+    def test_a_deleted_twin_of_a_renamed_list(self):
+        """Its mapping's ``deleted_at`` was written in the transaction
+        before the projects' locks"""
+        grouped = self.client_.data["/todolists/3014/todos.json"]
+        grouped.append(
+            dict(grouped[0], id=3016, title="Wash the pots", visible_to_clients=False)
+        )
+        self.run_import()
+        twin = Item.objects.get(title__endswith="(internal)", kind=Kind.LIST)
+        title = twin.title.removesuffix(" (internal)")
+        Item.objects.filter(pk=twin.pk).delete()
+        rec = next(
+            rec
+            for rec in self.client_.data["/todosets/300/todolists.json"]
+            if rec["title"] == title
+        )
+        rec |= {"title": "Kitchen", "name": "Kitchen", "updated_at": self.LATER}
+        with self.watched() as found:
+            self.run_import()
+        self.assertLocked(found)
+        self.assertTrue(Item.objects.filter(title="Kitchen").exists())
+
+    def test_moved_into_and_out_of_trashed_lists(self):
+        """Trashed or restored with the list, under its lock"""
+        self.run_import()
+        budget = self.item("Budget")
+        ops.trash(budget, actor=self.ada)
+        ops.trash(self.item("Kitchen plan"), actor=self.ada)
+        data = self.client_.data
+        for rec in data["/todolists/301/todos.json"][:2]:
+            rec["updated_at"] = self.LATER
+        data["/todolists/302/todos.json"].append(
+            data["/todolists/301/todos.json"].pop(1)
+        )
+        data["/todolists/302/todos.json"][0]["updated_at"] = self.LATER
+        data["/todolists/302/todos.json"][0]["completed"] = True
+        with self.watched() as found:
+            self.run_import()
+        self.assertLocked(found)
+        budget.refresh_from_db()
+        self.assertEqual(
+            self.item("Raise the rate for Cleo").trashed_at, budget.trashed_at
+        )
+
+
+class LowerProjectTest(ImportCase):
+    """Something moved in Biwak to a project with a lower id than the
+    imported one, new in Basecamp: created there, its project locked with
+    the imported one's at the start, in id order (found 2026-11-29 in
+    verification round 10: only the imported project was locked)"""
+
+    def setUp(self):
+        super().setUp()
+        # Before the import: a lower id
+        self.zoo = project_ops.create_project(name="Zoo", actor=self.ada)
+        self.run_import()
+        self.assertLess(self.zoo.pk, Project.objects.exclude(pk=self.zoo.pk).get().pk)
+
+    def run_watched(self):
+        with ProjectLockTest.watched(self) as found:
+            self.run_import()
+        ProjectLockTest.assertLocked(self, found)
+
+    def assertActivity(self):
+        """The activity of the project the import created in is recomputed"""
+        self.zoo.refresh_from_db()
+        latest = Event.objects.filter(project=self.zoo).aggregate(Max("created_at"))
+        self.assertEqual(self.zoo.last_activity_at, latest["created_at__max"])
+
+    def test_a_todo_in_a_list_moved_there(self):
+        ops.move_to_project(self.item("Kitchen plan"), project=self.zoo, actor=self.ada)
+        todos = self.client_.data["/todolists/301/todos.json"]
+        todos.append(todos[0] | {"id": 3099, "title": "Wash the pots"})
+        self.run_watched()
+        self.assertEqual(self.item("Wash the pots").project, self.zoo)
+        self.assertActivity()
+
+    def test_moved_again_to_a_busy_project(self):
+        """What it writes in moved meanwhile to a project somebody holds
+        (``locks.Busy``): its locks taken again, the run goes on (decided
+        2026-11-29 by the user, verification round 10)"""
+        from biwak.importer import importer
+
+        ops.move_to_project(self.item("Kitchen plan"), project=self.zoo, actor=self.ada)
+        todos = self.client_.data["/todolists/301/todos.json"]
+        todos.append(todos[0] | {"id": 3099, "title": "Wash the pots"})
+        real, calls = importer.lock_projects_of, []
+
+        def busy_once(*items):
+            calls.append(items)
+            if len(calls) == 1:
+                raise locks.Busy
+            return real(*items)
+
+        with mock.patch.object(importer, "lock_projects_of", busy_once):
+            self.run_import()
+        self.assertGreater(len(calls), 1)
+        self.assertEqual(self.item("Wash the pots").project, self.zoo)
+
+    def test_a_doc_in_a_folder_moved_there(self):
+        ops.move_to_project(self.item("Public"), project=self.zoo, actor=self.ada)
+        docs = self.client_.data["/vaults/410/documents.json"]
+        docs.append(docs[0] | {"id": 4199, "title": "New doc"})
+        self.run_watched()
+        self.assertEqual(self.item("New doc").project, self.zoo)
+        self.assertActivity()
+
+    def test_a_comment_on_a_todo_moved_there(self):
+        food = self.item("Buy giraffe food")
+        target = ops.create_list(project=self.zoo, title="Zoo list", creator=self.ada)
+        ops.move_todos_to([food], todolist=target, actor=self.ada)
+        data = self.client_.data
+        todo = data["/todolists/301/todos.json"][0]
+        todo |= {"updated_at": "2026-03-01T08:00:00.000Z", "comments_count": 3}
+        entry = support.file_entry(7201, "pots.png")
+        self.client_.files[entry["download_url"]] = support.PNG + b"7201"
+        data["/recordings/3011/comments.json"].append(
+            support.recording(
+                8003,
+                "Comment",
+                "Re: x",
+                support.BOB,
+                "2026-02-01T08:00:00.000Z",
+                content=f"<div>One more{support.image(entry)}</div>",
+                content_attachments=[entry],
+            )
+        )
+        self.run_watched()
+        food.refresh_from_db()
+        self.assertEqual((food.project, food.comments.count()), (self.zoo, 3))
+        attachment = Attachment.objects.get(name="pots.png")
+        self.assertEqual((attachment.project, attachment.item), (self.zoo, food))
+        self.assertActivity()

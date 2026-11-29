@@ -3,6 +3,7 @@ the CLI test case is the one of test_cli.py"""
 
 import datetime as dt
 import json
+import re
 
 from biwak import test_cli
 from biwak.items import operations as ops
@@ -99,9 +100,11 @@ class AcrossCLITest(test_cli.CLITest):
         result = self.biwak("items", "move", self.list.pk, "--to", self.shop.pk)
         self.assertNotEqual(result.exit_code, 0)
         self.assertIn("Cleo Example won't see it in Shop", result.output)
-        self.assertIn("confirm", result.output)
+        # The plan's key (decided 2026-11-29 by the user, verification
+        # round 10)
+        key = re.search(r"Add --confirm (\w+) to move\.", result.output)[1]
         result = self.biwak(
-            "items", "move", self.list.pk, "--to", self.shop.pk, "--confirm"
+            "items", "move", self.list.pk, "--to", self.shop.pk, "--confirm", key
         )
         self.assertEqual(result.exit_code, 0, result.output)
         self.assertIn(
@@ -120,7 +123,14 @@ class AcrossCLITest(test_cli.CLITest):
             project=self.project, title="Hi", creator=cleo, visible=True
         )
         result = self.biwak(
-            "items", "move", message.pk, "--to", self.shop.pk, "--confirm", user=cleo
+            "items",
+            "move",
+            message.pk,
+            "--to",
+            self.shop.pk,
+            "--confirm",
+            "x",
+            user=cleo,
         )
         self.assertNotEqual(result.exit_code, 0)
         self.assertIn("Only staff move things to another project.", result.output)

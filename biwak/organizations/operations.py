@@ -450,8 +450,9 @@ def create_organization(*, name, domains=(), kind=Kind.CLIENT, actor, move=()):
     who move into it (``newcomers()``)"""
     _check_manage(actor)
     if move:
-        # Their access changes (``locks.lock_everything()``)
-        locks.lock_everything()
+        # Their access changes: the locks of the projects they see
+        # (``locks.lock_access()``)
+        locks.lock_access(move)
     org = Organization(
         name=clean_name(name), domains=clean_domains(domains), kind=clean_kind(kind)
     )
@@ -499,8 +500,9 @@ def update_organization(org, *, actor, name=None, domains=None, kind=None, move=
     2026-11-28 by the user)"""
     _check_manage(actor)
     if move:
-        # Their access changes (``locks.lock_everything()``)
-        locks.lock_everything()
+        # Their access changes: the locks of the projects they see
+        # (``locks.lock_access()``)
+        locks.lock_access(move)
     fields = []
     if name is not None and normalize_name(name) != org.name:
         org.name = clean_name(name, instance=org)
@@ -594,6 +596,12 @@ def merge(source, target, *, actor, confirmed=False):
     ``merge_warning()``; never towards a looser one (decided 2026-11-21)."""
     if source.pk == target.pk:
         raise ValidationError(_("An organization can't be merged into itself."))
+    # Its people's access changes: the locks of the projects they see (and
+    # every all-access one when they become own staff), read again under
+    # them (``locks.lock_access()``)
+    locks.lock_access(
+        lambda: source.people.values_list("pk", flat=True), staff=target.is_own
+    )
     _check_touch(actor, source, target)
     if source.is_own:
         raise ValidationError(
@@ -702,6 +710,9 @@ def set_organization(user, org, *, actor):
     if user.is_admin:
         # Without an organization, staff are the own organization
         _no_admin_externals([user], own_after=org is not None and org.is_own)
+    # Their access changes: the locks of the projects they see, and every
+    # all-access one when they become own staff (``locks.lock_access()``)
+    locks.lock_access([user], staff=org is not None and org.is_own)
     was_own_staff = user.sees_all_access
     # What they typed while they could (specs/collaboration.md)
     save_typing(people=[user])
@@ -729,6 +740,7 @@ def mark_own(org, *, actor):
         )
     if org.is_own:
         return org
+    lock_marking_own(org)
     unmarked = list(
         Organization.objects.filter(kind=Kind.OWN).values_list("people", flat=True)
     )
@@ -755,6 +767,21 @@ def mark_own(org, *, actor):
     ):
         left_own_staff(user, actor=actor)
     return org
+
+
+def lock_marking_own(org):
+    """The locks marking ``org`` the own organization takes: the people of
+    both organizations change sight, all-access projects included
+    (``locks.lock_access()``)"""
+    locks.lock_access(
+        lambda: (
+            Organization.objects
+            .filter(Q(kind=Kind.OWN) | Q(pk=org.pk))
+            .exclude(people=None)
+            .values_list("people", flat=True)
+        ),
+        staff=True,
+    )
 
 
 def unmarked_kind(old):

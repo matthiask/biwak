@@ -1,6 +1,7 @@
 """The CLI's part of handing over (specs/handover.md)"""
 
 import json
+import re
 
 from biwak import test_cli
 from biwak.items import operations as ops
@@ -107,8 +108,9 @@ class HandoverCLITest(test_cli.CLITest):
         result = self.biwak("todos", "move", self.todo.pk, "--list", later.pk)
         self.assertEqual(result.exit_code, 1)
         self.assertIn("Gil Example will be added to Other.", result.output)
+        key = re.search(r"Add --confirm (\w+) to move\.", result.output)[1]
         output = self.biwak(
-            "todos", "move", self.todo.pk, "--list", later.pk, "--confirm"
+            "todos", "move", self.todo.pk, "--list", later.pk, "--confirm", key
         ).output
         self.assertIn(f"Moved #{self.todo.pk} Copy.", output)
         self.todo.refresh_from_db()

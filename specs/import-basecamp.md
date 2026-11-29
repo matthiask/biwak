@@ -3,7 +3,7 @@
 For moving an existing team over: reads the Basecamp API and creates
 projects, people and items.
 
-**Status:** built (2026-11-21), the download cache 2026-11-22, fewer queries 2026-11-23, email forwards 2026-11-23, the answer cache 2026-11-23, organizations by domain 2026-11-23, renewing the token 2026-11-27, verification round 2's decisions (moved, read-only, restored, subscribers, undoing now, new in the trash) 2026-11-28, round 3's (moved into and out of the trash, subscribers who see the item, `--since` and restores, the project's fields) 2026-11-28, the verification's risks (questions' visibility, twins in the trash and in other projects, trashing dated now, shared files' projects, links to answers and columns, the answer cache's pages, people mapped meanwhile, occurrences' people asked, questions, forwards and groups missing from the listings) 2026-11-28, verification round 4's decisions (the Basecamp project on the mapping, groups' to-dos listed elsewhere, containers made visible, fresh listings for trashing, docs of creators who can't write, trashing dated now, inactive people asked) 2026-11-29, round 5's (interrupted runs, what staff moved out, containers' visibility only where Basecamp changed it, the trashed listing for restoring, answers given again, repeating past the end, pending typing) 2026-11-29, the risks checked again (moved into internal places across projects, two series, groups moved, missing columns, forwards' replies' links, dry runs and mappings, bookmarks of moved items, companies of both kinds) 2026-11-29, round 6's (groups moved out of internal lists, moved to the top as internal, groups' settings, typing inside what's switched or moved, today's imported occurrence, completed in both, card tables without columns) 2026-11-29, after round 6 (groups moved to another Basecamp project) 2026-11-29, round 7's (folders nested the other way, matched next to-dos as Biwak's, dry runs naming what moves into twins, titles too long) 2026-11-29, round 8's (dry runs and moves into what they don't create, dry runs' matches cut, folders nested the other way: the switch, the trash, one staying where it is; groups' internal to-dos named once) 2026-11-29, round 8's decisions (older comments on matched next to-dos, Basecamp's move after undoing an opposite nesting dated now; moves into an internal folder staying where it is, checked; internal ones into an internal folder staff moved into a visible one going into the twin; twins deleted in Biwak made again) 2026-11-29, round 9's (folders staff made visible, twins made again: dated now, their groups in later runs) 2026-11-29. Not built: other people's bookmarks (the API
+**Status:** built (2026-11-21), the download cache 2026-11-22, fewer queries 2026-11-23, email forwards 2026-11-23, the answer cache 2026-11-23, organizations by domain 2026-11-23, renewing the token 2026-11-27, verification round 2's decisions (moved, read-only, restored, subscribers, undoing now, new in the trash) 2026-11-28, round 3's (moved into and out of the trash, subscribers who see the item, `--since` and restores, the project's fields) 2026-11-28, the verification's risks (questions' visibility, twins in the trash and in other projects, trashing dated now, shared files' projects, links to answers and columns, the answer cache's pages, people mapped meanwhile, occurrences' people asked, questions, forwards and groups missing from the listings) 2026-11-28, verification round 4's decisions (the Basecamp project on the mapping, groups' to-dos listed elsewhere, containers made visible, fresh listings for trashing, docs of creators who can't write, trashing dated now, inactive people asked) 2026-11-29, round 5's (interrupted runs, what staff moved out, containers' visibility only where Basecamp changed it, the trashed listing for restoring, answers given again, repeating past the end, pending typing) 2026-11-29, the risks checked again (moved into internal places across projects, two series, groups moved, missing columns, forwards' replies' links, dry runs and mappings, bookmarks of moved items, companies of both kinds) 2026-11-29, round 6's (groups moved out of internal lists, moved to the top as internal, groups' settings, typing inside what's switched or moved, today's imported occurrence, completed in both, card tables without columns) 2026-11-29, after round 6 (groups moved to another Basecamp project) 2026-11-29, round 7's (folders nested the other way, matched next to-dos as Biwak's, dry runs naming what moves into twins, titles too long) 2026-11-29, round 8's (dry runs and moves into what they don't create, dry runs' matches cut, folders nested the other way: the switch, the trash, one staying where it is; groups' internal to-dos named once) 2026-11-29, round 8's decisions (older comments on matched next to-dos, Basecamp's move after undoing an opposite nesting dated now; moves into an internal folder staying where it is, checked; internal ones into an internal folder staff moved into a visible one going into the twin; twins deleted in Biwak made again) 2026-11-29, round 9's (folders staff made visible, twins made again: dated now, their groups in later runs) 2026-11-29, round 10's (files stored before the projects' locks, only the import's projects' activity, what's new in something moved to another project locked in id order, a deleted twin's mapping before the locks, what follows an operation under the lock) 2026-11-29. Not built: other people's bookmarks (the API
 only gives the token owner's). Dropped (decided 2026-11-23):
 `--lazy-files` (fetching old attachments when first opened: nothing to
 fetch once the Basecamp account is cancelled) and the import as a job in
@@ -343,9 +343,16 @@ verification round 8: the dry run crashed).
   found. Everybody (by ID and address) and the people's mappings are
   read once per run. The objects themselves are still read each time.
   Events recorded inside `importing()` don't touch the projects'
-  activity times (an UPDATE each): `recompute_activity()` sets them
-  once per project, also when the import stops halfway (as far as it
-  got), the same times as before.
+  activity times (an UPDATE each): they're recomputed once per project
+  (`Importer._recompute()`, `recompute_activity()`'s query), also when
+  the import stops halfway (as far as it got), the same times as before;
+  only for the projects the import wrote in, the one imported into and
+  those its recordings were moved to in Biwak (their mappings), each
+  with `recompute_activity(project)` in a transaction of its own under
+  its lock, skipped when somebody holds it (decided 2026-11-29 by the
+  user, verification round 10:
+  every project's, under the global lock, after every project: queued
+  behind the import's locks, it stopped every change).
   What a new item can't have isn't asked (2026-11-29, verification
   round 5's still open: the first run's count had crept over
   `QueriesTest`'s limit): assignees and a completion of a new to-do,
@@ -354,6 +361,41 @@ verification round 8: the dry run crashed).
   5's additions (`_trashed()`, `_still_inside()`, `_visibility()`) ask
   once per project or only for what was imported before.
   `QueriesTest` keeps the first run's count from creeping back.
+- **Under the projects' locks** (`access.md`, "One lock per project";
+  found 2026-11-29 in verification round 10, decided by the user):
+  every recording is written in a transaction of its own
+  (`Importer._upsert()`), which takes its projects' locks at its start,
+  in id order (`_lock()`): the one imported into, the one the object
+  is in now, its twins', and for a new one the one of what it's created
+  in (`into`: the list, folder, item commented on, question, a twin's
+  project), which staff may have moved to another project, with a lower
+  id (it locked only the imported project, then the other one out of
+  order: a deadlock waiting to happen, refused in tests). An item moved
+  in Biwak during the run is locked where it is now; moved again to a
+  lower project somebody holds (`locks.Busy`, `ops.MovedAway`), its locks
+  are taken again from a savepoint, up to `LOCK_TRIES` times, so the run
+  goes on (decided 2026-11-29 by the user, verification round 10;
+  `_lock_again()`). A twin deleted
+  in Biwak is looked up before the transaction (its mapping is written:
+  it wrote before the locks). **Files are downloaded and stored before
+  the transaction**, as uploads and mail replies store theirs
+  (`files.md`, "Uploading files"): an upload's file
+  (`ops.stored_version()`, `create_upload()` takes it stored) and the
+  files in its texts (`_store_files()`: those of its `bc-attachment`
+  elements not imported yet); the transaction only saves their rows
+  (`attachment()`). Downloading took up to minutes per file (rate limits,
+  429 waits) under the lock, holding up everybody in the project. A
+  file the transaction then refuses or skips is deleted again
+  (`attachments.cleans_up_files`), and so is one the text didn't take.
+  A dry run downloads nothing, as before. **What follows an operation**
+  (the original times, `_stamp()`; a completion's time; subscribers;
+  in or out of the trash with a container, `_in_trash()`,
+  `_out_of_trash()`; a move with those) is written in a transaction
+  under the lock of the project it's in (`_locked()`), with what it
+  follows where it does (a to-do's assignees, completion and times are
+  one); it was written outside any transaction. `QueriesTest`'s limit
+  went up with it (a lock and a read of where the item is now per
+  transaction).
 - **Rates:** at most 50 requests per 10 seconds, 429 waited out
   (`Retry-After`); one request per recording for its comments and its
   subscribers (on later runs only for changed ones), so big accounts take

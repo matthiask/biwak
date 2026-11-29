@@ -22,7 +22,7 @@ from biwak.collab import ytext
 from biwak.collab.models import LiveState, LiveUpdate
 from biwak.items import operations as ops
 from biwak.items.models import Doc, Item, Kind
-from biwak.projects.locks import lock_projects_of
+from biwak.projects.locks import Busy, try_lock_projects_of
 
 
 # Who may do what in a doc's live session
@@ -70,27 +70,52 @@ def ensure_state(doc):
     state = LiveState.objects.filter(doc=doc).first()
     if state is None:
         return LiveState.objects.create(doc=doc, state=ytext.initial_state(doc.content))
-    if not doc.live_updates.exists():
+    if _behind(doc, state):
         y = ytext.ydoc(state.state)
-        if ytext.text(y, doc.content) != ytext.text(
-            ytext.ydoc(ytext.initial_state(doc.content)), doc.content
-        ):
-            ytext.edit(y, doc.content)
-            state.state = y.get_update()
-            state.updated_at = timezone.now()
-            state.save(update_fields=["state", "updated_at"])
+        ytext.edit(y, doc.content)
+        state.state = y.get_update()
+        state.updated_at = timezone.now()
+        state.save(update_fields=["state", "updated_at"])
     return state
 
 
-@transaction.atomic
+def _behind(doc, state):
+    """Whether the state follows the content (``ensure_state()``): no
+    updates pending, and its own text not the content's"""
+    if doc.live_updates.exists():
+        return False
+    return ytext.text(ytext.ydoc(state.state), doc.content) != ytext.text(
+        ytext.ydoc(ytext.initial_state(doc.content)), doc.content
+    )
+
+
 def prepare(pk):
     """Makes sure the doc has its state before the first editor syncs;
-    returns the doc's project. Its project's lock first, as every change
-    (``lock_projects_of()``)."""
-    lock_projects_of(pk)
-    doc = Doc.objects.select_for_update(of=("self",)).select_related("item").get(pk=pk)
-    ensure_state(doc)
-    return doc.item.project_id
+    returns the doc's project. Reading only, no lock, when the state is
+    there and needs no change (opening the editor, every connect); else
+    under its project's lock taken without waiting (decided 2026-11-29 by
+    the user, verification round 10: an editor connecting waited for a
+    long change in the project): held by somebody, an existing state is
+    used as it is (it follows the content at the next connect), a missing
+    one is ``Busy`` (the editor connects again, the page answers "try
+    again")."""
+    doc = Doc.objects.select_related("item").get(pk=pk)
+    state = LiveState.objects.filter(doc=doc).first()
+    if state is not None and not _behind(doc, state):
+        return doc.item.project_id
+    with transaction.atomic():
+        if try_lock_projects_of(pk) is None:
+            if state is None:
+                raise Busy
+            return doc.item.project_id
+        doc = (
+            Doc.objects
+            .select_for_update(of=("self",))
+            .select_related("item")
+            .get(pk=pk)
+        )
+        ensure_state(doc)
+        return doc.item.project_id
 
 
 def history(pk):

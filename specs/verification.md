@@ -1859,3 +1859,26 @@ websocket connect) take the exclusive project lock through `prepare()`;
 a failed live save is retried late; `specs/collaboration.md` says sync
 views run one at a time per worker under ASGI (only websockets share
 one thread: to correct).
+
+**Built** (2026-11-29, branch `fix15-lock-core`): no global lock
+(`lock_access()` locks the affected projects, the people's rows, and
+retries from a savepoint when the set grew); live saves and `prepare()`
+never wait, the websockets' database calls run in the thread pool; an
+item moved meanwhile is refused (`MovedAway`, 410 also on pages), ids
+are order-checked; 10 seconds' lock timeout for requests (503);
+subscriptions, level overrides, a question's mail and activating under
+the lock; a live doc's upload saved where the doc is; lock timeouts,
+deadlocks, slow waits and jobs skipping for 10 minutes logged to Sentry.
+Merged with the product and import branches: one helper for jobs
+skipping a held project (`ops.try_lock_project_of(job=)`), the import
+recomputing its projects' activity with `recompute_activity(project)`
+and taking a recording's locks again when it moved meanwhile.
+
+**Built** (2026-11-29, the product decisions): nothing new in archived
+projects (`archiving.md`); moves confirm their people plan by a key
+compared under the locks (`lists-across-projects.md`, `handover.md`;
+CLI 0.97.0 `--confirm KEY`); `send_mails`' jobs skip a held project
+and the stale to-dos' warnings choose under each project's lock
+(`access.md`); issue #5's follow-ups (`activation.md`); reactions check
+again that the person sees the item, and editing a list trashed
+meanwhile is refused (`Gone`).

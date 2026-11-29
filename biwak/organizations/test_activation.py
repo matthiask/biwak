@@ -180,7 +180,11 @@ class ActivateTest(Base):
         self.assertIn('"accounts_user"."is_admin"', where)
         self.assertIn(f"IN ({self.cleo.pk})", where)
         self.assertTrue(where.endswith('ORDER BY "accounts_user"."id" ASC FOR UPDATE'))
-        self.assertEqual(len(locks), 1)
+        # The admins once (``locks.lock_access(admins=True)``)
+        self.assertEqual(
+            len([sql for sql in locks if '"is_admin"' in sql.split(" WHERE ", 1)[1]]),
+            1,
+        )
         del otto
 
     def test_nothing_changes_if_one_is_refused(self):

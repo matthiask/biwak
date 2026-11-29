@@ -6,6 +6,7 @@ from biwak_cli.core import (
     PALETTE,
     VISIBLE,
     add,
+    add_value,
     attach_option,
     cli,
     clients,
@@ -638,8 +639,12 @@ def todo_edit(todo_id, title, notes, due, starts, assign, attach, repeat, as_jso
 @click.option("--group", type=int, help="The group's ID (default: ungrouped).")
 @click.option(
     "--confirm",
-    is_flag=True,
-    help="Into another project: move although people are added or dropped.",
+    "confirm",
+    metavar="KEY",
+    default="",
+    help="Into another project: move although people are added or dropped,"
+    " as the command said without it (the KEY it names); refused when that"
+    " changed since.",
 )
 @click.option(
     "--show-to-clients",
@@ -652,7 +657,7 @@ def todo_move(todo_ids, several, list_id, group, confirm, show_to_clients, as_js
     """Move TODO (or several, next to each other in this order) to the end
     of a list, into a group or ungrouped: all or nothing. Into another
     project (staff) people who don't see them there are added or dropped:
-    the error says who, --confirm moves anyway. Internal to-dos into a list
+    the error says who, --confirm KEY moves anyway. Internal to-dos into a list
     clients see: the error says what clients will see, --show-to-clients
     moves anyway."""
     if bool(todo_ids) == bool(several):
@@ -673,7 +678,7 @@ def todo_move(todo_ids, several, list_id, group, confirm, show_to_clients, as_js
             "show_to_clients": show_to_clients,
         },
         options={
-            "confirm": add("--confirm"),
+            "confirm": add_value("--confirm"),
             "show_to_clients": add("--show-to-clients"),
         },
     )

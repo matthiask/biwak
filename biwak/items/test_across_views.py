@@ -217,7 +217,10 @@ class MoveListTest(Fixture, TestCase):
         self.assertEqual(self.list.project, self.pitch)
         response = self.client.post(
             self.url(),
-            {"project": self.website.pk, "confirmed": self.website.pk},
+            {
+                "project": self.website.pk,
+                "confirmed": response.context["form"]["confirmed"].value(),
+            },
             headers=MODAL,
         )
         assert_modal_redirect(self, response, self.list.get_absolute_url())
@@ -307,8 +310,10 @@ class MoveListTest(Fixture, TestCase):
         self.assertNotContains(page, self.url())
 
     def test_feeds(self):
+        key = ops.move_key(self.list, self.website)
         self.client.post(
-            self.url(), {"project": self.website.pk, "confirmed": self.website.pk}
+            self.url(),
+            {"project": self.website.pk, "confirmed": f"{self.website.pk}:{key}"},
         )
         pitch = self.client.get(f"/projects/{self.pitch.pk}/feed/")
         self.assertNotContains(pitch, "Order the tent")
@@ -392,7 +397,10 @@ class MoveFilesTest(Fixture, TestCase):
         self.assertEqual(file.project, self.pitch)
         self.client.post(
             self.url(file),
-            {"folder": f"project:{self.website.pk}", "confirmed": self.website.pk},
+            {
+                "folder": f"project:{self.website.pk}",
+                "confirmed": response.context["form"]["confirmed"].value(),
+            },
         )
         file.refresh_from_db()
         self.assertEqual(file.project, self.website)

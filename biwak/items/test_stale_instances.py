@@ -49,9 +49,11 @@ class StaleProjectTest(TestCase):
         todo = ops.create_todo(todolist=here, title="Tent", creator=ada)
         stale = Item.objects.get(pk=todo.pk)
         ops.move_todos_to([Item.objects.get(pk=todo.pk)], todolist=there, actor=ada)
-        ops.update_todo(stale, actor=ada, title="Tarp")
-        event = Event.objects.get(item=todo, action=Action.EDITED)
-        self.assertEqual(event.project_id, second.pk)
+        # Refused (decided 2026-11-29 by the user, verification round 10:
+        # edited where it is before)
+        with self.assertRaises(ops.MovedAway):
+            ops.update_todo(stale, actor=ada, title="Tarp")
+        self.assertFalse(Event.objects.filter(item=todo, action=Action.EDITED))
 
 
 class StaleListTest(TestCase):

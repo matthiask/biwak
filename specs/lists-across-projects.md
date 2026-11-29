@@ -145,7 +145,18 @@ Templates copy lists the same way (`templates.md`).
   to-dos and 34 comments visible to 3 clients.", counting the target's
   clients who aren't the source's) and `confirmed` set to the target;
   submitting it again with the same target does it; changing the target
-  asks again; with nothing to say it acts at once. The dialog names
+  asks again; with nothing to say it acts at once. **What it confirms
+  is the plan** (decided 2026-11-29 by the user, verification round
+  10: confirming the target only, somebody assigned meanwhile was added
+  to a limited project unannounced): `confirmed` is the target and the
+  plan's key (`ops.move_key()`, `ops.plan_key()`: who's added and
+  dropped, the clients who'd see it, all staff seeing it, like
+  `MergePlan.key()`), and `move_to_project(key=)` compares it under the
+  projects' locks; a plan changed meanwhile (also one with nothing to
+  say when asked) moves nothing and asks again with what it does now
+  ("Who this adds or drops changed meanwhile: nothing was moved. Check
+  again.", `ops.PlanChanged`). Hiding the item meanwhile changes the
+  clients who'd see it, so it asks again too. The dialog names
   only people the reader may know ("Bob Example and 1 other person
   won't see it…"). The palette offers "Copy…" on
   lists (staff).
@@ -193,11 +204,17 @@ Templates copy lists the same way (`templates.md`).
   keep|shift|remove, `days`, `visible_to_clients`; staff), and `POST
   /items/{id}/move/` with `project_id` (top-level items; a 400 with the
   sentences, people added or dropped and clients who'd see it, unless
-  `confirm: true`, like merging organizations; decided 2026-11-22).
+  `confirm`; decided 2026-11-22). Since 2026-11-29 (the user,
+  verification round 10, like merging projects) `confirm` is the plan's
+  key, the 400's `send` value ("Send “confirm”: “KEY” to move it
+  anyway."); another key gets the same 400 saying it changed
+  meanwhile, a change under the locks a 400 with `PlanChanged`'s
+  message; `true` (older CLIs) only gets the 400.
   Copying asks the same about people (decided 2026-11-29 by the user,
   verification round 5: it added members without asking): a 400 naming
   who's added as a member or left unassigned unless `confirm: true`;
   not about clients who'd see it, `visible_to_clients` being explicit,
   as when creating a list. **CLI:** `biwak lists copy LIST --to PROJECT
   [--shift DAYS|--no-dates] [--title] [--visible] [--confirm]`, `biwak
-  items move ITEM --to PROJECT [--confirm]`.
+  items move ITEM --to PROJECT [--confirm KEY]` (the key since CLI
+  0.97.0; `MINIMUM` stays: older CLIs still move what asks nothing).

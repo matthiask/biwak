@@ -145,7 +145,7 @@ class YClient:
 
 
 @patch.multiple(consumers, SAVE_AFTER=0.05, SAVE_AT_LEAST_EVERY=1)
-class ConsumerTest(TransactionTestCase):
+class ConsumerBase(TransactionTestCase):
     """A transaction test: the consumer commits like in production, and
     closes connections still inside a test's transaction"""
 
@@ -204,6 +204,19 @@ class ConsumerTest(TransactionTestCase):
     def content(self, item):
         return Item.objects.get(pk=item.pk).doc.content
 
+    async def assertContent(self, item, expected):
+        """The doc's text becomes ``expected``: saved in the thread pool
+        (``consumers.db()``), not after what the test reads"""
+        try:
+            await eventually(lambda: self._is(item, expected))
+        except TimeoutError:
+            self.assertEqual(await self.content(item), expected)
+
+    async def _is(self, item, expected):
+        return await self.content(item) == expected
+
+
+class ConsumerTest(ConsumerBase):
     # Who may connect -------------------------------------------------------
 
     async def test_the_doc_as_it_is(self):
@@ -270,7 +283,7 @@ class ConsumerTest(TransactionTestCase):
         await bob.edit("# Agenda for Monday")
         await ada.drain()
         self.assertEqual(str(ada), "# Agenda for Monday")
-        self.assertEqual(await self.content(self.shared), "# Agenda for Monday\n")
+        await self.assertContent(self.shared, "# Agenda for Monday\n")
 
     async def test_clients_watch_docs_they_did_not_create(self):
         ada = await self.connect(self.ada, self.shared)
@@ -284,7 +297,7 @@ class ConsumerTest(TransactionTestCase):
         await ada.drain()
         self.assertEqual(str(ada), "Draft: Agenda")
         await asyncio.sleep(0.1)
-        self.assertEqual(await self.content(self.shared), "Draft: Agenda\n")
+        await self.assertContent(self.shared, "Draft: Agenda\n")
 
     async def test_clients_edit_docs_they_created(self):
         doc = await database_sync_to_async(bare_doc)(
@@ -412,7 +425,7 @@ class ConsumerTest(TransactionTestCase):
         self.assertEqual(ada.modes, [1, 0])
         await ada.type(0, "x")
         await asyncio.sleep(0.1)
-        self.assertEqual(await self.content(self.shared), "Agenda\n")
+        await self.assertContent(self.shared, "Agenda\n")
         await database_sync_to_async(self.on_commit)(
             operations.set_read_only, self.shared, read_only=False, actor=self.bob
         )
@@ -432,7 +445,7 @@ class ConsumerTest(TransactionTestCase):
         await asyncio.sleep(0.1)
         await ada.drain()
         self.assertEqual(ada.modes, [1, 0])
-        self.assertEqual(await self.content(self.shared), "Agenda\n")
+        await self.assertContent(self.shared, "Agenda\n")
 
     async def test_a_person_made_client_or_deactivated(self):
         bob = await self.connect(self.bob, self.shared)
@@ -622,7 +635,7 @@ class ConsumerTest(TransactionTestCase):
     async def test_storing_after_a_pause_with_one_event_per_session(self):
         ada = await self.connect(self.ada, self.shared)
         await ada.type(6, " and minutes")
-        self.assertEqual(await self.content(self.shared), "Agenda\n")
+        await self.assertContent(self.shared, "Agenda\n")
 
         async def stored(text):
             return await self.content(self.shared) == text
@@ -791,7 +804,7 @@ class ConsumerTest(TransactionTestCase):
             )
             await ada.drain()
         self.assertEqual(str(ada), "- [ ] new\n- [x] tent")
-        self.assertEqual(await self.content(doc), "- [ ] new\n- [x] tent\n")
+        await self.assertContent(doc, "- [ ] new\n- [x] tent\n")
         # The page's text with the tick, not the merged one: its next tick
         # (box 0 is "new" now) is refused and the page reloads (found
         # 2026-11-28, verification round 2: it ticked the wrong box)
