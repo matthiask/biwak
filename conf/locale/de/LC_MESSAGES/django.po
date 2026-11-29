@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Biwak\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-29 08:06+0100\n"
+"POT-Creation-Date: 2026-11-29 08:08+0100\n"
 "PO-Revision-Date: 2026-11-22 14:00+0100\n"
 "Last-Translator: Biwak\n"
 "Language-Team: German\n"
@@ -2555,6 +2555,10 @@ msgstr "Der Titel ist die erste Zeile des Texts."
 #: biwak/files/api.py biwak/files/docs.py biwak/items/api.py
 msgid "The doc is read-only."
 msgstr "Das Dokument ist schreibgeschützt."
+
+#: biwak/files/api.py
+msgid "base_version isn't a version of this doc."
+msgstr "base_version ist keine Version dieses Dokuments."
 
 #: biwak/files/api.py
 #, python-format

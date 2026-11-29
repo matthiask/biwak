@@ -15,7 +15,7 @@ from biwak.collab import live
 from biwak.files import attachments, operations
 from biwak.files.models import Attachment
 from biwak.items import operations as ops
-from biwak.items.models import Folder, Item, MessageCategory
+from biwak.items.models import DocVersion, Folder, Item, MessageCategory
 from biwak.projects import operations as project_ops
 from biwak.test_utils import bare_doc, organization, person, project
 
@@ -887,6 +887,37 @@ class DocAPITest(APIFixture, TestCase):
         # Without a base the save goes through
         response = self.call(self.ada, "patch", f"docs/{did}/", {"content": "Ada's"})
         self.assertEqual(response.status_code, 200)
+
+    def test_base_version_is_one_of_the_docs_versions(self):
+        """Another doc's version or any number is a 400, not a base that
+        skips the check (found 2026-11-29, verification round 6); a version
+        made again with a new ID within its window still is one"""
+        did = self.shared_doc.pk
+        base = self.call(self.ada, "get", f"docs/{did}/").json()["version_id"]
+        other = bare_doc(project=self.project, title="Other", creator=self.ada)
+        for wrong in [other.doc.versions.get().pk, 10**9]:
+            with self.subTest(base_version=wrong):
+                response = self.call(
+                    self.ada,
+                    "patch",
+                    f"docs/{did}/",
+                    {"content": "Ada's", "base_version": wrong},
+                )
+                self.assertEqual(response.status_code, 400, response.content)
+                self.assertEqual(
+                    response.json()["detail"],
+                    "base_version isn't a version of this doc.",
+                )
+        # Her own save within the window makes the newest version again
+        self.call(self.ada, "patch", f"docs/{did}/", {"content": "Ada's"})
+        self.assertFalse(DocVersion.objects.filter(pk=base).exists())
+        response = self.call(
+            self.ada,
+            "patch",
+            f"docs/{did}/",
+            {"content": "Ada's, more", "base_version": base},
+        )
+        self.assertEqual(response.status_code, 200, response.content)
 
     def test_read_only(self):
         did = self.shared_doc.pk

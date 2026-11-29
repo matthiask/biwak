@@ -384,7 +384,11 @@ the content in a card (`card`, `card-body`, like the to-do's page, its
   a co-author who did nothing since was named): `DocVersion.saves`
   notes for everybody who typed in a version the version their last save
   made (`_typed_since()`); versions from before it count their creator
-  and co-authors.
+  and co-authors. A `base_version` that is another doc's version or
+  newer than the doc's newest is a 400 ("base_version isn't a version of
+  this doc."; found 2026-11-29, verification round 6: it skipped the
+  check); an older ID that exists nowhere counts, since the newest
+  version is made again with a new ID within its window (`_is_base()`).
 - **New docs are drafts** (decided 2026-11-21): "New doc" is a link
   making a draft and opening the editor with the cursor in its empty
   heading (`# `), which says "Title" in grey: a placeholder, not text,
