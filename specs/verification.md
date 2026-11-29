@@ -831,10 +831,11 @@ them, reactions to their things); the to-do form carries the rule it
 showed (`recurrence_shown`); several typists are `users-5,7`.
 
 **Still open** (found while building): with `--since`, unchanged
-internal children of a container made visible aren't moved; the
+internal children of a container made visible aren't moved (built
+2026-11-29: they're read); the
 import's mapping migration guesses the Basecamp project wrong for to-dos
 created inside a list moved to another project before (fixed by the next
-listing); people added to and removed from "People asked" in one editing
+listing, also of what `--since` skips since 2026-11-29); people added to and removed from "People asked" in one editing
 session keep an unsent notification; an old audit row of several
 typists whose first short name looks like `user-<id>-` is still read as
 that person; `OutgoingMail.item` isn't in the outbox admin.
@@ -899,7 +900,7 @@ each in its part's spec, CLI 0.86.0):
 **Risks** (not shown by a test): a folder made visible by staff before
 Basecamp can't be told from an interrupted run; the stored
 `basecamp_bucket` can be wrong after moves until a listing fixes it
-(`--since` skips that); a question kept internal for its answers is
+(`--since` skipped that; no more since 2026-11-29); a question kept internal for its answers is
 never checked again; a dry run doesn't name the to-dos of a missing
 group; `move_todos_to()` doesn't refuse clients itself; `stale._send()`
 marks rows sent it didn't claim; `add_from_text()` checks archiving
@@ -1003,9 +1004,12 @@ to-dos, messages, comments, answers and API-made docs stay "attachment";
 organization changes (moving people, marking another own organization,
 made client, deactivating) take access away without saving pending
 typing; an empty "(internal)" twin is made when everything internal was
-moved out; a run stopped between switching a container and storing it
-follows Basecamp again; the import's first-run query budget is nearly
-used up; a held digest goes at once if no `send_mails` ran since the
+moved out (built 2026-11-29: made only when something goes into it); a
+run stopped between switching a container and storing it follows
+Basecamp again (built 2026-11-29: noted with the switch); the import's
+first-run query budget is nearly used up (it was over on `main`, 1,440
+of 1,432; 1,378 since 2026-11-29: nothing asked of a new item that it
+can't have; round 5's additions ask once per project); a held digest goes at once if no `send_mails` ran since the
 working time's start; making a list internal while clients are assigned
 wasn't looked at; Playwright's `set_input_files` on "Attach files" sent
 no request (the browser test uploads with `fetch`);
