@@ -141,7 +141,7 @@ class ShowingMovesTest(Fixture, TestCase):
         self.assertIn_([self.budget, self.rate], self.internal)
         response = self.client.post(
             url,
-            data | {"confirmed": f"{self.project.pk}:{self.shared.pk}"},
+            data | {"confirmed": response.context["form"]["confirmed"].value()},
             headers={"HX-Modal": "true"},
         )
         assert_modal_redirect(self, response)
@@ -244,7 +244,7 @@ class ShowingAcrossProjectsTest(Fixture, TestCase):
         self.assertIn_([self.tent], self.shared)
         response = self.client.post(
             url,
-            data | {"confirmed": f"{self.other.pk}:{self.there.pk}"},
+            data | {"confirmed": response.context["form"]["confirmed"].value()},
             headers={"HX-Modal": "true"},
         )
         assert_modal_redirect(self, response)
@@ -266,7 +266,7 @@ class ShowingAcrossProjectsTest(Fixture, TestCase):
         self.assertIn_([self.tent], self.shared)
         response = self.client.post(
             url,
-            data | {"confirmed": f"{self.other.pk}:new"},
+            data | {"confirmed": response.context["form"]["confirmed"].value()},
             headers={"HX-Modal": "true"},
         )
         assert_modal_redirect(self, response)

@@ -322,7 +322,10 @@ def todos_move(request):
         # like the switch (decided 2026-11-29 by the user, verification
         # round 4)
         clients_note = shown_note(todos, target, project=chosen, visible=visible)
-        if not (note or clients_note) or form.asked(f"{chosen.pk}:{value}"):
+        # What they were told, compared again under the locks (decided
+        # 2026-11-29 by the user, verification round 10)
+        key = ops.todos_move_key(todos, chosen, visible=visible)
+        if not (note or clients_note) or form.asked(f"{chosen.pk}:{value}:{key}"):
             try:
                 with transaction.atomic():
                     # All their projects' locks before the new list
@@ -341,7 +344,14 @@ def todos_move(request):
                         group=group,
                         index=_index(form.cleaned_data["index"]),
                         actor=request.user,
+                        key=key,
                     )
+            except ops.PlanChanged as exc:
+                # Asks again, with what it does now
+                form.add_error(None, str(exc))
+                note = move_notes(todos, chosen, visible, request.user)
+                key = ops.todos_move_key(todos, chosen, visible=visible)
+                form.asked(f"{chosen.pk}:{value}:{key}")
             except ValueError as exc:
                 form.add_error(None, str(exc))
                 note = clients_note = ""

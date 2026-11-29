@@ -81,8 +81,9 @@ handed over: for to-dos with others assigned too, run them separately
 and repeat those others in `--to` (`--to` is repeatable). Without
 `--replace` the new people are added. An error names what's wrong (a
 person who isn't a member, a to-do gone); nothing was changed then.
-Moving to a list of another project needs `--confirm` when people are
-added or dropped: show the user who first. Moving internal to-dos into
+Moving to a list of another project needs `--confirm KEY` (the key the
+error names) when people are added or dropped: show the user who first.
+When that changed since, it stops again and says what now. Moving internal to-dos into
 a list clients see needs `--show-to-clients`: the error says what
 clients will see (the to-dos and their comments); ask the user first.
 

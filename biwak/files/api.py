@@ -619,8 +619,12 @@ class ItemMoveIn(Schema):
     parent_id: int | None = None
     # Another project: to its top level (specs/lists-across-projects.md)
     project_id: int | None = None
-    # Moving there drops people or shows it to clients: say so
-    confirm: bool = False
+    # Moving there adds or drops people or shows it to clients: say so.
+    # The plan's key from the 400 saying what it does (its ``value``):
+    # refused when the plan changed since (decided 2026-11-29 by the user,
+    # verification round 10, like merging); ``true`` (older CLIs) only
+    # gets that 400
+    confirm: bool | str = False
     # An internal one into a folder clients see (specs/access.md)
     show_to_clients: bool = Field(
         default=False,
@@ -638,7 +642,9 @@ def item_move(request, item_id: int, data: ItemMoveIn):
     to its top level, with everything in it (a check-in with its
     occurrences and answers); assignees and subscribers who aren't members
     there are dropped and clients there may see it: without ``confirm``
-    that's a 400 saying so. An internal item into a folder clients see is
+    a 400 saying so, with the plan's key to send as ``confirm``; with
+    another key than the plan's now, the same 400 saying it changed
+    meanwhile. An internal item into a folder clients see is
     a 400 saying what it shows without ``show_to_clients``."""
     item = item_for(request, item_id)
     if data.project_id is not None and data.project_id != item.project_id:
@@ -767,16 +773,20 @@ def _move_to_project(request, item, data):
     if not ops.can_create(request.user, item.kind):
         raise HttpError(403, _("Only staff create these."))
     notes = [note for note in move_notes(item, project, request.user) if note]
-    if notes and not data.confirm:
+    key = ops.move_key(item, project)
+    if notes and data.confirm != key:
+        if isinstance(data.confirm, str) and data.confirm:
+            notes.insert(0, str(ops.PlanChanged()))
         raise Refused(
             ask(
                 "confirm",
                 " ".join(notes),
-                _("Send “confirm”: true to move it anyway."),
+                _("Send “confirm”: “%(key)s” to move it anyway.") % {"key": key},
+                value=key,
             )
         )
     try:
-        ops.move_to_project(item, project=project, actor=request.user)
+        ops.move_to_project(item, project=project, actor=request.user, key=key)
     except ValueError as exc:
         raise refusal(exc) from exc
     return item_out(item_for(request, item.pk))

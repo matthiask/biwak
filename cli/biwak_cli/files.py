@@ -8,6 +8,7 @@ from biwak_cli.core import (
     PALETTE,
     VISIBLE,
     add,
+    add_value,
     also_option,
     attach_option,
     cli,
@@ -128,8 +129,12 @@ def items():
 @click.option("--to", "project", type=int, required=True, help="The project's ID.")
 @click.option(
     "--confirm",
-    is_flag=True,
-    help="Move it although people are dropped or clients there will see it.",
+    "confirm",
+    metavar="KEY",
+    default="",
+    help="Move it although people are added or dropped or clients there will"
+    " see it, as the command said without it (the KEY it names); refused"
+    " when that changed since.",
 )
 @json_option
 def items_move(item, project, confirm, as_json):
@@ -142,7 +147,7 @@ def items_move(item, project, confirm, as_json):
         "POST",
         f"items/{item}/move/",
         json={"project_id": project, "confirm": confirm},
-        options={"confirm": add("--confirm")},
+        options={"confirm": add_value("--confirm")},
     )
     if as_json:
         return echo_json(data)

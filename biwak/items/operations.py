@@ -8,6 +8,8 @@ don't save items themselves.
 
 import copy
 import datetime as dt
+import hashlib
+import json
 import uuid
 from collections import Counter
 from contextlib import contextmanager
@@ -2964,6 +2966,65 @@ def moving_people(items, project, *, visible):
     )
 
 
+class PlanChanged(ValueError):
+    """What a move to another project does to people changed between
+    asking and confirming (``move_key()``, ``todos_move_key()``, compared
+    under the locks): nothing moved, the form asks again (decided
+    2026-11-29 by the user, verification round 10: somebody assigned
+    meanwhile was added to a limited project unannounced)"""
+
+    def __init__(self):
+        super().__init__(
+            gettext(
+                "Who this adds or drops changed meanwhile: nothing was moved."
+                " Check again."
+            )
+        )
+
+
+def plan_key(project, added, dropped, clients=(), *, opened=False):
+    """What moving into ``project`` asked about, as a short key: who's
+    added and dropped, the clients who'd see it, all staff seeing it
+    (``opened``); like ``MergePlan.key()``"""
+    data = [
+        project.pk,
+        sorted(user.pk for user in added),
+        sorted(user.pk for user in dropped),
+        sorted(user.pk for user in clients),
+        opened,
+    ]
+    return hashlib.sha256(json.dumps(data).encode()).hexdigest()[:16]
+
+
+def move_key(item, project):
+    """``plan_key()`` of moving the item to ``project`` (what
+    ``across.move_notes()`` says)"""
+    added, dropped = move_people(item, project)
+    return plan_key(
+        project,
+        added,
+        dropped,
+        new_clients(item, project),
+        opened=not item.project.is_all_access and project.is_all_access,
+    )
+
+
+def todos_move_key(items, project, *, visible):
+    """``plan_key()`` of moving the to-dos into a list of ``project``
+    (what ``assigning.move_notes()`` says)"""
+    added, dropped = todos_move_people(items, project, visible=visible)
+    return plan_key(
+        project,
+        added,
+        dropped,
+        opened=project.is_all_access
+        and Project.objects
+        .filter(is_all_access=False)
+        .filter(pk__in={item.project_id for item in items} - {project.pk})
+        .exists(),
+    )
+
+
 def new_clients(item, project):
     """The clients of ``project`` (``client_members()``: also those
     waiting to be activated) who would see the item there and don't see it
@@ -2974,7 +3035,7 @@ def new_clients(item, project):
 
 
 @transaction.atomic
-def move_to_project(item, *, project, actor, trace=True, trashed=False):
+def move_to_project(item, *, project, actor, trace=True, trashed=False, key=None):
     """Moves a top-level list, message, folder, doc, file or check-in
     question with everything in it (a question's occurrences and answers),
     comments, reactions, events and history to the top level of
@@ -2988,7 +3049,9 @@ def move_to_project(item, *, project, actor, trace=True, trashed=False):
     (``can_move_to_project()``). Something in the trash moves only with
     ``trashed`` (the merge moves what's in the trash too): trashed after
     the request read it, ``Gone`` (found 2026-11-29, verification round
-    9: the page moved it, the API answered 404)."""
+    9: the page moved it, the API answered 404). ``key``: what the person
+    confirmed (``move_key()``), ``PlanChanged`` when it's another under
+    the locks."""
     # Both projects' locks first (specs/access.md, "One lock per project")
     lock_projects(item.project_id, project.pk)
     if not can_move_to_project(actor):
@@ -3028,6 +3091,8 @@ def move_to_project(item, *, project, actor, trace=True, trashed=False):
     if source.is_template or project.is_template:
         # Templates change slowly and take nobody (specs/templates.md)
         raise ValueError(gettext("Nothing moves into or out of a template."))
+    if key is not None and move_key(item, project) != key:
+        raise PlanChanged
     # Its public links (and those of what's in it) end, like trashing
     # (decided 2026-11-28, specs/public-links.md)
     end_links(item=item)
@@ -3119,7 +3184,7 @@ def todos_move_people(items, project, *, visible):
 
 
 @transaction.atomic
-def move_todos_to(items, *, todolist, group=None, index=None, actor):
+def move_todos_to(items, *, todolist, group=None, index=None, actor, key=None):
     """``move_todos()`` into a list of any project (the selection's
     "Move…", specs/handover.md): to-dos from other projects come along
     with their comments, reactions, events and attachments, completed ones
@@ -3131,7 +3196,9 @@ def move_todos_to(items, *, todolist, group=None, index=None, actor):
     line for all of them (an event without item, for its staff) pointing
     to the list. The target list's watchers are told (``move_todos()``'s
     events, decided 2026-11-28), nobody else. Into another project staff
-    only (``can_move_to_project()``)."""
+    only (``can_move_to_project()``); ``key``: what the person confirmed
+    (``todos_move_key()``), ``PlanChanged`` when it's another under the
+    locks."""
     # All their projects' locks first (specs/access.md, "One lock per project")
     lock_projects(todolist.project_id, *(item.project_id for item in items))
     # Locked before anybody is added or dropped; the target's status and
@@ -3165,6 +3232,11 @@ def move_todos_to(items, *, todolist, group=None, index=None, actor):
         raise ValueError(gettext("Nothing moves into or out of a template."))
     # Before anybody is added or dropped
     refuse_closed(todolist)
+    if (
+        key is not None
+        and todos_move_key(items, project, visible=todolist.is_client_visible) != key
+    ):
+        raise PlanChanged
     added, dropped = (
         list(people)
         for people in todos_move_people(

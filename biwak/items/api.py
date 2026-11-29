@@ -1000,8 +1000,12 @@ class MoveSelectedIn(Schema):
     list_id: int
     group_id: int | None = None
     index: int | None = None
-    # Moving into another project adds or drops people: say so first
-    confirm: bool = False
+    # Moving into another project adds or drops people: say so first. The
+    # plan's key from the 400 saying what it does (its ``value``): refused
+    # when the plan changed since (decided 2026-11-29 by the user,
+    # verification round 10, like merging); ``true`` (older CLIs) only
+    # gets that 400
+    confirm: bool | str = False
     show_to_clients: bool = SHOW_TO_CLIENTS
 
 
@@ -1012,7 +1016,9 @@ def todos_move_selected(request, data: MoveSelectedIn):
     clients within the to-dos' project) and ``group_id``, next to each
     other in this order at ``index`` (default: the end). All or nothing.
     Into another project people who don't see them there are added or
-    dropped: without ``confirm`` that's a 400 saying who."""
+    dropped: without ``confirm`` that's a 400 saying who, with the plan's
+    key to send as ``confirm``; with another key than the plan's now, the
+    same 400 saying it changed meanwhile."""
     from biwak.items.assigning import missing_message, move_notes, todos_for
 
     if not data.ids:
@@ -1025,16 +1031,23 @@ def todos_move_selected(request, data: MoveSelectedIn):
     if data.group_id is not None:
         group = get_object_or_404(Group, pk=data.group_id, todolist=target.todolist)
     refused = []
+    key = None
     if any(todo.project_id != target.project_id for todo in todos):
         if request.user.is_client:
             raise HttpError(403, _("Only staff move to-dos into other projects."))
         note = move_notes(todos, target.project, target.is_client_visible, request.user)
-        if note and not data.confirm:
+        key = ops.todos_move_key(
+            todos, target.project, visible=target.is_client_visible
+        )
+        if note and data.confirm != key:
+            if isinstance(data.confirm, str) and data.confirm:
+                note = f"{ops.PlanChanged()} {note}"
             refused.append(
                 ask(
                     "confirm",
                     note,
-                    _("Send “confirm”: true to move them anyway."),
+                    _("Send “confirm”: “%(key)s” to move them anyway.") % {"key": key},
+                    value=key,
                 )
             )
     if shown := showing(todos, target, data.show_to_clients):
@@ -1049,6 +1062,7 @@ def todos_move_selected(request, data: MoveSelectedIn):
                 group=group,
                 index=data.index,
                 actor=request.user,
+                key=key,
             )
     except ValueError as exc:
         raise refusal(exc) from exc
