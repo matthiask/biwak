@@ -538,6 +538,11 @@ def question_answer(request, pk):
             # The question trashed meanwhile (``ops.answer()``): the text
             # stays in the form
             form.add_error(None, str(exc))
+        except ValueError as exc:
+            # The answer the form shows trashed after the page read it
+            # (verification round 8, 2026-11-29: a 500): the text stays,
+            # sending it again answers as the plain form
+            form.add_error(None, str(exc))
         else:
             return redirect(answer)
     if existing:

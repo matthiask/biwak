@@ -761,7 +761,9 @@ def answer(
     when the person has an active answer now. ``Gone`` when the question
     was trashed after the request read it: decided under its lock, before
     the occurrence's (found 2026-11-29, after verification round 6: the
-    answer was active inside the trashed question)."""
+    answer was active inside the trashed question). Under its locks it
+    reads the person's answers again and checks access again
+    (``NotAllowed``; verification round 8)."""
     if not can_answer(user, item):
         raise NotAllowed(f"{user} can't answer {item}")
     if answer is not None:
@@ -780,19 +782,13 @@ def answer(
     # Serializes answers to one occurrence: one active answer per person
     # (the trash lives on the item, no constraint can say it)
     Occurrence.objects.select_for_update().get(pk=occurrence.pk)
-    if answer is not None:
-        existing = chosen_answer(item, user, answer)
-        if existing is None:
-            raise ValueError(
-                gettext("That isn't one of your answers to this question.")
-            )
-    else:
-        existing = active_answer(occurrence, user)
+    existing, trashed = _locked_answers(item, user, occurrence, answer)
     if base == NO_ANSWER:
         if existing is not None:
             raise editing.StaleEdit(*editing.last_change(existing.item))
         base = None
-    if existing is None and (trashed := restorable_answer(occurrence, user)):
+    _check_access_locked(item, user)
+    if trashed is not None:
         if not show_to_clients and visibility.shown_by_restoring(trashed):
             raise RestoringShows(trashed)
         items_ops.restore(trashed, actor=user)
@@ -820,6 +816,77 @@ def _lock_question(item):
     )
     if status == Status.TRASHED:
         raise items_ops.Gone
+
+
+def _locked_answers(item, user, occurrence, answer):
+    """``(existing, trashed)``: the person's active ``Answer`` to change
+    (``answer``: that one, else ``active_answer()``), or else their item
+    in the trash that answering restores (``restorable_answer()``), with
+    their rows locked and statuses read again. Trashing and restoring an
+    answer don't take the question's or the occurrence's lock (found
+    2026-11-29, verification round 8: the text was saved into an answer
+    trashed meanwhile, restoring one restored meanwhile was a 500)."""
+    trashed = None
+    if answer is not None:
+        existing = _locked_active(chosen_answer(item, user, answer))
+        if existing is None:
+            raise ValueError(
+                gettext("That isn't one of your answers to this question.")
+            )
+    else:
+        existing = _locked_active_answer(occurrence, user)
+    if existing is None:
+        trashed = restorable_answer(occurrence, user)
+    if trashed is not None and _locked_status(trashed.pk) != Status.TRASHED:
+        # Restored meanwhile: changed, as restoring by answering would
+        existing = Answer.objects.select_related("item").get(item=trashed)
+        trashed = None
+    # Their detail rows before the project's (``update_answer()``)
+    if existing is not None:
+        list(Answer.objects.select_for_update().filter(pk=existing.pk))
+    elif trashed is not None:
+        list(Answer.objects.select_for_update().filter(item=trashed))
+    return existing, trashed
+
+
+def _locked_status(pk):
+    """The item's status read again with its row locked"""
+    return (
+        Item.objects
+        .select_for_update()
+        .filter(pk=pk)
+        .values_list("status", flat=True)
+        .get()
+    )
+
+
+def _locked_active(found):
+    """The ``Answer`` with its item's row locked, None if it's in the trash
+    now"""
+    if found is None or _locked_status(found.item_id) == Status.TRASHED:
+        return None
+    return found
+
+
+def _locked_active_answer(occurrence, user):
+    """``active_answer()`` with its item's row locked: one trashed after it
+    was read gives way to the next active one, or none"""
+    while (found := active_answer(occurrence, user)) is not None:
+        if _locked_active(found) is not None:
+            return found
+    return None
+
+
+def _check_access_locked(item, user):
+    """``can_answer()`` again, the project's row locked last (the one lock
+    order, ``items_ops.lock_projects()``): the switch takes the question's
+    lock, removing a member holds the project's row until it commits
+    (found 2026-11-29, verification round 8: a client's answer was created
+    inside a question made internal meanwhile)"""
+    project_id = Item.objects.filter(pk=item.pk).values_list("project", flat=True)[0]
+    items_ops.lock_projects(project_id)
+    if not can_answer(user, item):
+        raise NotAllowed(f"{user} can't answer {item}")
 
 
 def active_answer(occurrence, user):

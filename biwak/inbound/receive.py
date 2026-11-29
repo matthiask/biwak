@@ -174,7 +174,11 @@ def _handle(message, mail, now):
 
 
 def _post(message, mail, token):
-    from biwak.checkins.operations import NotAllowed, restorable_answer
+    from biwak.checkins.operations import (
+        NotAllowed,
+        RestoringShows,
+        restorable_answer,
+    )
     from biwak.items import visibility
     from biwak.items.operations import Gone
 
@@ -205,6 +209,10 @@ def _post(message, mail, token):
         # after verification round 6), or access to it lost (verification
         # round 7): as if it had been before
         return InboundStatus.NO_ACCESS
+    except RestoringShows:
+        # The answer trashed after the check above (verification round 8,
+        # 2026-11-29): refused as the check refuses
+        return InboundStatus.RESTORING_SHOWS
 
 
 @attachments.cleans_up_files

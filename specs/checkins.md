@@ -107,7 +107,18 @@ and answering, `mails.py`).
   form (decided 2026-11-29 by the user, verification round 6: a 404 and
   the text lost, since the form posted its answer). The API's
   `answer_id` and the CLI's `--answer` naming a trashed answer stay
-  refused: they name one on purpose. **The question trashed meanwhile**
+  refused: they name one on purpose. **Trashed or restored while
+  answering:** trashing and restoring take the answer's row, which
+  `answer()` locks under the occurrence's and reads its status again
+  (2026-11-29, verification round 8: the text was saved into an answer
+  trashed meanwhile, and restoring one restored meanwhile was a 500):
+  trashed, it's answered as above (staff's restored by answering, a
+  client answers anew); restored, it's changed (a form opened without
+  an answer refuses it as answered elsewhere meanwhile); the answer the form, the
+  API or the CLI named, trashed, is refused (the form's error with the
+  text kept, sending it again answers as the plain form). A reply by
+  mail whose answer was trashed after its check is refused as
+  `RESTORING_SHOWS` when restoring would show clients something. **The question trashed meanwhile**
   (after the request checked it): `answer()` reads its status again
   under the question's lock, which it takes before the occurrence's, and
   refuses with "This isn’t here anymore: it was trashed, or you can’t
@@ -119,7 +130,12 @@ and answering, `mails.py`).
   person removed): `answer()`'s `NotAllowed` is answered as the check
   before it, 404 for what they can't see anymore, else 403 (the page,
   the API: "You can't answer this question."), a reply by mail as
-  `no_access` (2026-11-29, verification round 7: a 500). **Answered elsewhere meanwhile**: the
+  `no_access` (2026-11-29, verification round 7: a 500). `answer()`
+  checks access again under its locks, the project's row taken last
+  (the one lock order, `access.md`): the switch takes the question's
+  lock, removing a member holds the project's row until it commits
+  (2026-11-29, verification round 8: a client's answer was created
+  inside a question made internal meanwhile). **Answered elsewhere meanwhile**: the
   plain form opened without an answer of the person's carries
   `base=none` (`ops.NO_ANSWER`), and `answer()` refuses it like a stale
   edit (`StaleEdit`, the text kept in the form) when the person has an
