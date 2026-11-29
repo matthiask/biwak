@@ -1859,3 +1859,14 @@ websocket connect) take the exclusive project lock through `prepare()`;
 a failed live save is retried late; `specs/collaboration.md` says sync
 views run one at a time per worker under ASGI (only websockets share
 one thread: to correct).
+
+**Built** (2026-11-29, branch `fix15-lock-core`): no global lock
+(`lock_access()` locks the affected projects, the people's rows, and
+retries from a savepoint when the set grew); live saves and `prepare()`
+never wait, the websockets' database calls run in the thread pool; an
+item moved meanwhile is refused (`MovedAway`, 410 also on pages), ids
+are order-checked; 10 seconds' lock timeout for requests (503);
+subscriptions, level overrides, a question's mail and activating under
+the lock; a live doc's upload saved where the doc is; lock timeouts,
+deadlocks, slow waits and jobs skipping for 10 minutes logged to Sentry.
+The import's and the jobs' fixes are other branches.
