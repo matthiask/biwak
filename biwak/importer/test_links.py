@@ -99,6 +99,21 @@ class TrampolineTest(TestCase):
             response, self.todo.get_absolute_url(), fetch_redirect_response=False
         )
 
+    def test_to_a_forwards_reply(self):
+        """Replies are mapped as "Inbox::Reply" (found 2026-11-29 in the
+        risks checked again: they led to the message)"""
+        message = ops.create_message(
+            project=self.project, title="Delivery", creator=self.ada, content="x"
+        )
+        reply = ops.add_comment(message, author=self.ada, content="Thanks")
+        imported(message, "Inbox::Forward", 9101)
+        imported(reply, "Inbox::Reply", 9102)
+        self.assertRedirects(
+            self.follow(f"{BC}/inbox_forwards/9101#__recording_9102"),
+            f"{message.get_absolute_url()}#comment-{reply.pk}",
+            fetch_redirect_response=False,
+        )
+
     def test_a_group_to_its_list(self):
         """Basecamp's groups are to-do lists, linked as ``todolists/ID``;
         mapped as groups (found 2026-11-28 in verification round 1: they

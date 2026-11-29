@@ -64,7 +64,7 @@ and public links all work much as you know them.
   on: headings become groups, not new lists.
 - **Links to Basecamp** in texts lead to the imported to-do, list
   (a group's or column's link to the group on its list), message, file,
-  check-in answer or comment once it's in Biwak and you can see it, also links
+  check-in answer, comment or reply to an email forward once it's in Biwak and you can see it, also links
   pasted later; otherwise they lead to Basecamp.
 
 ## Getting around

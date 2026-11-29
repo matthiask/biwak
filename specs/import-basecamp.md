@@ -614,7 +614,9 @@ item moved alone to another project got its row in the old one). **Links to
   `#group-PK`, found 2026-11-28 in verification round 1: they led to
   Basecamp; a card table column's, `card_tables/columns/ID`, the same,
   and a check-in answer's, `question_answers/ID`, to the answer, found
-  2026-11-28 in the verification's risks), else to Basecamp. Nothing is looked up to show a text; whatever was imported
+  2026-11-28 in the verification's risks; a forward's reply's anchor to
+  the comment, mapped as `Inbox::Reply`, found 2026-11-29 in the risks
+  checked again: it led to the message), else to Basecamp. Nothing is looked up to show a text; whatever was imported
   first, links pasted later work too, and a link doesn't tell whether
   its target is in Biwak ("not imported" and "not visible" both lead to
   Basecamp). Only Basecamp's addresses of recordings (else 404: no open

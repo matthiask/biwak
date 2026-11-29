@@ -68,7 +68,8 @@ sie kennst.
   ziehst: Überschriften werden Gruppen, nicht neue Listen.
 - **Links auf Basecamp** in Texten führen zum importierten To-do, zur
   Liste (der Link einer Gruppe oder Spalte zur Gruppe auf ihrer Liste),
-  zur Mitteilung, Datei, Check-in-Antwort oder zum Kommentar, sobald es in Biwak ist und du
+  zur Mitteilung, Datei, Check-in-Antwort, zum Kommentar oder zur Antwort
+  auf eine weitergeleitete Mail, sobald es in Biwak ist und du
   es sehen kannst, auch später eingefügte Links; sonst führen sie zu
   Basecamp.
 
