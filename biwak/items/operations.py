@@ -269,12 +269,14 @@ def refuse_unseen(item, user):
 
 
 @transaction.atomic
-def create_list(*, project, title, creator, description="", visible=False):
+def create_list(
+    *, project, title, creator, description="", visible=False, view=TodoList.View.LIST
+):
     item = create_item(
         project=project, kind=Kind.LIST, title=title, creator=creator, visible=visible
     )
     description = attachments.link(item, description, actor=creator)
-    TodoList.objects.create(item=item, description=description)
+    TodoList.objects.create(item=item, description=description, view=view)
     created(item, creator)
     return item
 

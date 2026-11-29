@@ -2,7 +2,8 @@
 
 Ein To-do ist eine Sache, die zu tun ist. Es gehört zu einer Liste, die
 zu einem Projekt gehört. Mitarbeitende erstellen Listen mit „Neue Liste“
-auf der Seite des Projekts.
+auf der Seite des Projekts: mit Titel, Beschreibung und ob sie als Liste
+oder als Board erscheint.
 
 ## Listen und Gruppen
 

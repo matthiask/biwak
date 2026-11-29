@@ -22,7 +22,7 @@ from biwak.forms import (
     next_url,
 )
 from biwak.items import glance, operations as ops, visibility
-from biwak.items.models import Item, Kind, Status
+from biwak.items.models import Item, Kind, Status, TodoList
 from biwak.modals import form_response
 from biwak.organizations import operations as org_ops
 from biwak.organizations.models import Kind as OrgKind, Organization
@@ -647,7 +647,25 @@ def member_remove(request, pk, user_pk):
 
 
 class ListForm(Form):
+    """A new list: the fields of editing one (``ListEditForm``) and the
+    switch for clients (decided 2026-11-29 by the user: it showed the
+    title only)"""
+
     title = forms.CharField(label=_("title"), max_length=500)
+    description = forms.CharField(
+        label=_("description"),
+        required=False,
+        widget=forms.Textarea(attrs={"rows": 4}),
+        help_text=_("Markdown"),
+    )
+    view = forms.ChoiceField(
+        label=_("Shown as"),
+        choices=TodoList.View.choices,
+        initial=TodoList.View.LIST,
+        # Posts without it (older forms, the palette) make a list
+        required=False,
+        widget=forms.RadioSelect,
+    )
     visible = forms.BooleanField(label=_("Visible to clients"), required=False)
 
 
@@ -743,6 +761,11 @@ def list_new(request, pk):
     if not ops.can_create(request.user, Kind.LIST):
         raise PermissionDenied
     form = ListForm(request.POST or None)
+    # The @ list: whoever will see the new list
+    form.mention_project = project
+    form.fields["description"].widget.attrs["data-mentions"] = reverse(
+        "mentionable_new", args=[project.pk]
+    )
     if not project.offers_client_switch():
         # No clients, no switch (decided 2026-11-23, specs/access.md)
         del form.fields["visible"]
@@ -751,6 +774,8 @@ def list_new(request, pk):
             item = ops.create_list(
                 project=project,
                 title=form.cleaned_data["title"],
+                description=form.cleaned_data["description"],
+                view=form.cleaned_data["view"] or TodoList.View.LIST,
                 creator=request.user,
                 visible=form.cleaned_data.get("visible", False),
             )
@@ -763,6 +788,7 @@ def list_new(request, pk):
         form,
         title=_("New list"),
         project=project,
+        wide=True,
         cancel_url=project.get_absolute_url(),
         submit_label=_("Add list"),
         template="projects/list_new.html",

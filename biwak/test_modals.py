@@ -74,17 +74,14 @@ class WideFormsTest(TestCase):
         for url in (
             reverse("project_create"),
             reverse("project_edit", args=[camp.pk]),
+            reverse("list_new", args=[camp.pk]),
             reverse("list_edit", args=[tasks.pk]),
         ):
             with self.subTest(url=url):
                 self.assertContains(
                     self.client.get(url, headers=MODAL), 'class="wb-form-wide"'
                 )
-        for url in (
-            reverse("list_new", args=[camp.pk]),
-            reverse("member_add", args=[camp.pk]),
-        ):
-            with self.subTest(url=url):
-                self.assertNotContains(
-                    self.client.get(url, headers=MODAL), "wb-form-wide"
-                )
+        self.assertNotContains(
+            self.client.get(reverse("member_add", args=[camp.pk]), headers=MODAL),
+            "wb-form-wide",
+        )

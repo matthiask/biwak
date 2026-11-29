@@ -42,6 +42,21 @@ class NewListTest(TestCase):
         assert_modal_redirect(self, response, item.get_absolute_url())
         self.assertTrue(item.is_client_visible)
 
+    def test_with_all_of_editings_fields(self):
+        """The description and the view too, as when editing it (decided
+        2026-11-29 by the user: it showed the title only)"""
+        response = self.client.get(self.url, headers=MODAL)
+        for name in ("description", "view", "visible"):
+            self.assertContains(response, f'name="{name}"')
+        self.client.post(
+            self.url,
+            {"title": "Plan", "description": "What we *plan*", "view": "board"},
+            headers=MODAL,
+        )
+        item = Item.objects.get(title="Plan")
+        self.assertEqual(item.todolist.description, "What we *plan*")
+        self.assertEqual(item.todolist.view, "board")
+
     def test_saving_the_page_redirects(self):
         response = self.client.post(self.url, {"title": "Plan"})
         item = Item.objects.get(title="Plan")
