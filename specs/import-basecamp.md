@@ -827,4 +827,6 @@ item moved alone to another project got its row in the old one). **Links to
   project or template is skipped, reported as a problem. People,
   companies and files in texts are made again (`importer.REMADE`): the
   people and organizations are needed, and so is a file a text changed
-  in Basecamp refers to.
+  in Basecamp refers to. Their mappings are deleted by a run, never by a
+dry run (found 2026-11-29 in the risks checked again: a dry run deleted
+those of people and companies deleted in Biwak).

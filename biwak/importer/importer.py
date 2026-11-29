@@ -568,7 +568,10 @@ class Importer(Resolver):
         model = ContentType.objects.get_for_id(mapped.content_type_id).model_class()
         target = model._base_manager.filter(pk=mapped.object_id).first()
         if target is None and bc_type in REMADE:
-            mapped.delete()
+            # A dry run deletes nothing (found 2026-11-29 in the risks
+            # checked again)
+            if not self.dry:
+                mapped.delete()
             self._mappings[key] = None
             return None, None
         if target is None:
@@ -906,8 +909,10 @@ class Importer(Resolver):
             return None
         user = by_pk.get(mapped.object_id)
         if user is None:
-            # Deleted since
-            mapped.delete()
+            # Deleted since; a dry run deletes nothing (found 2026-11-29 in
+            # the risks checked again)
+            if not self.dry:
+                mapped.delete()
             self._mappings[PERSON, pid] = None
         return user
 

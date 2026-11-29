@@ -3355,6 +3355,38 @@ class DryRunTest(ImportCase):
                 self.run_import(dry_run=True, full=full)
                 self.assertEqual(state(), before)
 
+    def test_deletes_no_mapping_of_what_was_deleted_in_biwak(self):
+        """People and companies are made again: the run deletes their
+        mappings, a dry run doesn't (found 2026-11-29 in the risks checked
+        again)"""
+        self.run_import()
+        bob = ImportedObject.objects.get(
+            basecamp_type="Person",
+            object_id=User.objects.get(email="bob@example.org").pk,
+        )
+        company = ImportedObject.objects.get(basecamp_type="Company")
+        # As if Bob and Cleo's organization were deleted in Biwak
+        bob.object_id = User.objects.aggregate(m=Max("pk"))["m"] + 1000
+        bob.save()
+        company.object_id = Organization.objects.aggregate(m=Max("pk"))["m"] + 1000
+        company.save()
+        # Somebody new of Cleo's company makes the run look for it
+        dan = support.person(
+            5,
+            "Dan Example",
+            "dan@client.example",
+            client=True,
+            company={"id": 10, "name": "Example Client Ltd"},
+        )
+        data = self.client_.data
+        data[f"/projects/{support.PROJECT}/people.json"].append(dan)
+        data["/people.json"].append(dan)
+        data["/people/5.json"] = dan
+        self.run_import(dry_run=True, full=True)
+        self.assertEqual(
+            ImportedObject.objects.filter(pk__in=[bob.pk, company.pk]).count(), 2
+        )
+
     def test_counts_people_and_problems(self):
         report = self.run_import(dry_run=True)
         counts = {label: c["created"] for label, c in report.counts.items()}
