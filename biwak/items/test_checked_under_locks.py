@@ -1,0 +1,189 @@
+"""What a request decided on, checked again under the operation's locks
+(found 2026-11-29, verification round 7): the switch, the target's
+visibility, a group, the moved item's own status, the target project's
+archiving (specs/access.md, specs/todos.md, specs/files.md,
+specs/archiving.md, specs/lists-across-projects.md)"""
+
+from unittest import mock
+
+from django.test import TestCase
+
+from biwak.accounts.models import APIToken
+from biwak.items import operations as ops, visibility
+from biwak.items.models import Item
+from biwak.test_utils import person, project
+
+
+def fresh(item):
+    return Item.objects.select_related("todo", "project", "parent").get(pk=item.pk)
+
+
+def meanwhile(module, name, change):
+    """Patches ``module.name`` to run ``change()`` before its first call:
+    another request committing after this one read its rows and before
+    it locks them"""
+    real = getattr(module, name)
+    done = []
+
+    def wrapper(*args, **kwargs):
+        if not done:
+            done.append(True)
+            change()
+        return real(*args, **kwargs)
+
+    return mock.patch.object(module, name, wrapper)
+
+
+class APIMixin:
+    def api(self, method, path, data, user):
+        _token, secret = APIToken.create_for(user=user, title="T", access="write")
+        return getattr(self.client, method)(
+            f"/api/v1/{path}",
+            data,
+            content_type="application/json",
+            headers={"authorization": f"Bearer {secret}"},
+        )
+
+
+class SwitchTest(APIMixin, TestCase):
+    """The switch on the item read again under its root's lock"""
+
+    def setUp(self):
+        self.ada = person("Ada")
+        self.bea = person("Bea")
+        self.cleo = person("Cleo", client=True)
+        self.project = project(members=[self.ada, self.bea, self.cleo])
+        self.doc = ops.create_doc(
+            project=self.project, title="Rates", creator=self.ada, content="x"
+        )
+        self.folder = ops.create_folder(
+            project=self.project, title="Internal", creator=self.ada
+        )
+
+    def move_doc(self):
+        ops.move_item(fresh(self.doc), parent=fresh(self.folder), actor=self.ada)
+
+    def test_showing_a_doc_moved_into_an_internal_folder_meanwhile(self):
+        """It was stored visible inside the internal folder"""
+        stale = fresh(self.doc)
+        self.move_doc()
+        with self.assertRaisesMessage(ValueError, "moved into a folder meanwhile"):
+            ops.set_visibility(stale, visible=True, actor=self.bea)
+        self.assertEqual(visibility.check(), [])
+        self.assertFalse(Item.objects.visible_to(self.cleo).filter(pk=self.doc.pk))
+
+    def test_hiding_a_list_moved_to_another_project_meanwhile(self):
+        dora = person("Dora", client=True)
+        other = project("Other", members=[self.ada, dora])
+        shared = ops.create_list(
+            project=self.project, title="Shared", creator=self.ada, visible=True
+        )
+        todo = ops.create_todo(todolist=shared, title="Tent", creator=self.ada)
+        stale = fresh(shared)
+        ops.move_to_project(fresh(shared), project=other, actor=self.ada)
+        ops.set_visibility(stale, visible=False, actor=self.ada)
+        self.assertEqual(visibility.check(), [])
+        self.assertFalse(Item.objects.visible_to(dora).filter(pk=todo.pk))
+
+    def test_through_the_api(self):
+        with meanwhile(ops, "_save_typing", self.move_doc):
+            response = self.api(
+                "put",
+                f"items/{self.doc.pk}/visibility/",
+                {"visible_to_clients": True, "show_to_clients": True},
+                self.bea,
+            )
+        self.assertEqual(response.status_code, 400, response.content)
+        self.assertEqual(visibility.check(), [])
+
+    def test_on_the_page(self):
+        self.client.force_login(self.bea)
+        with meanwhile(ops, "_save_typing", self.move_doc):
+            response = self.client.post(
+                f"/items/{self.doc.pk}/switch/", {"visible": "1"}, follow=True
+            )
+        self.assertContains(response, "moved into a folder meanwhile")
+        self.assertEqual(visibility.check(), [])
+
+
+class MoveToProjectSwitchTest(APIMixin, TestCase):
+    """``move_to_project()`` takes the switch from the locked row"""
+
+    def setUp(self):
+        self.ada = person("Ada")
+        self.bea = person("Bea")
+        self.cleo = person("Cleo", client=True)
+        self.dora = person("Dora", client=True)
+        self.mine = project("Mine", members=[self.ada, self.bea, self.cleo])
+        self.other = project("Other", members=[self.ada, self.bea, self.dora])
+
+    def test_a_list_hidden_while_it_moves(self):
+        """Stored visible in the new project, the switch off"""
+        shared = ops.create_list(
+            project=self.mine, title="Shared", creator=self.ada, visible=True
+        )
+        todo = ops.create_todo(todolist=shared, title="Raise", creator=self.ada)
+        stale = fresh(shared)
+        ops.set_visibility(fresh(shared), visible=False, actor=self.bea)
+        ops.move_to_project(stale, project=self.other, actor=self.ada)
+        self.assertEqual(visibility.check(), [])
+        self.assertFalse(Item.objects.visible_to(self.dora).filter(pk=todo.pk))
+
+    def test_a_list_hidden_while_it_moves_through_the_api(self):
+        shared = ops.create_list(
+            project=self.mine, title="Shared", creator=self.ada, visible=True
+        )
+        todo = ops.create_todo(todolist=shared, title="Raise", creator=self.ada)
+        hide = lambda: ops.set_visibility(  # noqa: E731
+            fresh(shared), visible=False, actor=self.bea
+        )
+        with meanwhile(ops, "lock_lists", hide):
+            response = self.api(
+                "post",
+                f"items/{shared.pk}/move/",
+                {"project_id": self.other.pk, "confirm": True},
+                self.ada,
+            )
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(visibility.check(), [])
+        self.assertFalse(Item.objects.visible_to(self.dora).filter(pk=todo.pk))
+
+    def test_a_list_shown_while_it_moves(self):
+        """Internal, the move asked nothing: Dora saw it without the
+        question"""
+        internal = ops.create_list(project=self.mine, title="Rates", creator=self.ada)
+        todo = ops.create_todo(todolist=internal, title="Raise", creator=self.ada)
+        show = lambda: ops.set_visibility(  # noqa: E731
+            fresh(internal), visible=True, actor=self.bea
+        )
+        with meanwhile(ops, "lock_lists", show):
+            response = self.api(
+                "post",
+                f"items/{internal.pk}/move/",
+                {"project_id": self.other.pk, "confirm": True},
+                self.ada,
+            )
+        self.assertEqual(response.status_code, 400, response.content)
+        self.assertContains(response, "meanwhile", status_code=400)
+        self.assertEqual(fresh(todo).project_id, self.mine.pk)
+
+
+class ArchivedMeanwhileTest(TestCase):
+    """The target project's row locked and read again: the request read it
+    (``project_for()``) before it was archived"""
+
+    def setUp(self):
+        from biwak.projects import operations as project_ops
+        from biwak.projects.models import Project
+
+        self.ada = person("Ada")
+        self.source = project("Source", members=[self.ada])
+        self.target = project("Target", members=[self.ada])
+        self.stale = Project.objects.get(pk=self.target.pk)
+        project_ops.archive_project(self.target, actor=self.ada)
+
+    def test_moving_to_it(self):
+        doc = ops.create_doc(project=self.source, title="Plan", creator=self.ada)
+        with self.assertRaisesMessage(ValueError, "archived project"):
+            ops.move_to_project(fresh(doc), project=self.stale, actor=self.ada)
+        self.assertEqual(fresh(doc).project_id, self.source.pk)

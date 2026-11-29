@@ -43,6 +43,7 @@ from biwak.items import editing, visibility
 from biwak.items.models import (
     STALE_AFTER,
     STALE_AFTER_LONG,
+    SWITCHABLE,
     Assignment,
     Comment,
     Doc,
@@ -235,6 +236,20 @@ def check_repeats_until(ends_on, due_on):
         return
     if ends_on is not None and due_on is not None and ends_on < due_on:
         raise InvalidDates(gettext("The repeats can't end before the due date."))
+
+
+def lock_projects(*pks):
+    """Locks projects' rows in pk order, returning them read again by pk:
+    before anything in them, as ``create_message()``, ``archive_project()``
+    and ``create_public_link()`` lock them, so archiving waits or is seen
+    (found 2026-11-29, verification round 7: a move and a copy into a
+    project archived meanwhile went through). No key: what's inserted
+    pointing at the project (events) isn't blocked."""
+    pks = sorted(set(pks))
+    list(
+        Project.objects.select_for_update(no_key=True).filter(pk__in=pks).order_by("pk")
+    )
+    return Project.objects.in_bulk(pks)
 
 
 def lock_lists(*pks):
@@ -1471,10 +1486,45 @@ class MovedMeanwhile(ValueError):
     read it: what it decided on (who may, whether to ask about showing it
     to clients) was the old list (found 2026-11-29, verification round 6)"""
 
-    def __init__(self):
+    def __init__(self, message=None):
         super().__init__(
-            gettext("A to-do was moved or changed meanwhile: nothing was moved.")
+            message
+            or gettext("A to-do was moved or changed meanwhile: nothing was moved.")
         )
+
+
+class ShownMeanwhile(MovedMeanwhile):
+    """What the request moves or restores, or where it goes, was shown to
+    clients after it read it (or, for a client's move, hidden from them):
+    under the locks the move would show clients what the request didn't
+    ask about, or hide a client's to-do from them (found 2026-11-29,
+    verification round 7). Hidden meanwhile, a staff member's move goes
+    ahead: hiding asks nothing."""
+
+    def __init__(self, *, restoring=False):
+        super().__init__(
+            gettext(
+                "It was shown to clients or hidden from them meanwhile:"
+                " nothing was restored."
+            )
+            if restoring
+            else gettext(
+                "It was shown to clients or hidden from them meanwhile:"
+                " nothing was moved."
+            )
+        )
+
+
+def refuse_shown(was, now, *, actor=None, restoring=False):
+    """``ShownMeanwhile`` when the stored visibility of what a move or a
+    restore decided on (``was``: the request's instance, ``now``: the
+    locked row) turned visible, or turned internal for a client ``actor``
+    (a client's move never hides a to-do from them); not while
+    importing"""
+    if is_importing() or was == now:
+        return
+    if now or (actor is not None and actor.is_client):
+        raise ShownMeanwhile(restoring=restoring)
 
 
 def _read_again(items, locked, target):
@@ -1744,9 +1794,34 @@ def _save_typing(item):
     save_typing(item=item)
 
 
+class SwitchMoved(ValueError):
+    """The item to switch was moved into a folder after the request read
+    it: it has no switch of its own anymore (found 2026-11-29,
+    verification round 7: a doc shown on the old instance was stored
+    visible inside an internal folder)"""
+
+    def __init__(self):
+        super().__init__(
+            gettext(
+                "It was moved into a folder meanwhile: the folder decides who sees it."
+            )
+        )
+
+
 @transaction.atomic
 def set_visibility(item, *, visible, actor):
+    """Turns the switch of a top-level item on or off; decides on the item
+    read again under its root's lock, as moves lock it (``SwitchMoved``
+    for one moved into a folder meanwhile, its project taken over when it
+    moved to another one; found 2026-11-29, verification round 7)"""
     _save_typing(item)
+    visibility.lock_roots(item)
+    item.refresh_from_db(
+        fields=["parent", "project", "visible_to_clients", "is_client_visible"],
+        from_queryset=Item.objects.select_for_update(),
+    )
+    if item.kind in SWITCHABLE and not item.has_switch:
+        raise SwitchMoved
     if item.kind == Kind.QUESTION:
         from biwak.checkins import operations as checkin_ops
 
@@ -2401,8 +2476,23 @@ def move_to_project(item, *, project, actor):
     # in the new project (found 2026-11-29, verification round 6: it stayed
     # in the old one, its clients seeing it)
     _save_typing(item)
-    locked = lock_lists(item.pk)[item.pk]
-    item.parent_id, item.project = locked.parent_id, locked.project
+    # Both projects first, as archiving locks them (verification round 7,
+    # 2026-11-29: a move into a project archived meanwhile went through),
+    # then the item; moved to another project in between, that one
+    while True:
+        source_pk = Item.objects.values_list("project_id", flat=True).get(pk=item.pk)
+        projects = lock_projects(source_pk, project.pk)
+        locked = lock_lists(item.pk)[item.pk]
+        if locked.project_id == source_pk:
+            break
+    # The switch as it is now too (verification round 7: a list hidden
+    # while it moved was stored visible in the new project); shown
+    # meanwhile, the request didn't ask about the new project's clients
+    refuse_shown(item.is_client_visible, locked.is_client_visible)
+    item.parent_id, item.project = locked.parent_id, projects[source_pk]
+    item.visible_to_clients = locked.visible_to_clients
+    item.is_client_visible = locked.is_client_visible
+    project = projects[project.pk]
     if item.kind not in MOVABLE or item.parent_id is not None:
         raise ValueError(gettext("Only what's at the top of a project moves there."))
     source = item.project

@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Biwak\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-29 11:43+0100\n"
+"POT-Creation-Date: 2026-11-29 12:36+0100\n"
 "PO-Revision-Date: 2026-11-22 14:00+0100\n"
 "Last-Translator: Biwak\n"
 "Language-Team: German\n"
@@ -3986,8 +3986,20 @@ msgid "A to-do was moved or changed meanwhile: nothing was moved."
 msgstr "Ein To-do wurde inzwischen verschoben oder geändert: Es wurde nichts verschoben."
 
 #: biwak/items/operations.py
+msgid "It was shown to clients or hidden from them meanwhile: nothing was restored."
+msgstr "Es wurde inzwischen für Kund:innen sichtbar gemacht oder vor ihnen verborgen: Es wurde nichts wiederhergestellt."
+
+#: biwak/items/operations.py
+msgid "It was shown to clients or hidden from them meanwhile: nothing was moved."
+msgstr "Es wurde inzwischen für Kund:innen sichtbar gemacht oder vor ihnen verborgen: Es wurde nichts verschoben."
+
+#: biwak/items/operations.py
 msgid "A folder can't be moved into itself."
 msgstr "Ein Ordner kann nicht in sich selbst verschoben werden."
+
+#: biwak/items/operations.py
+msgid "It was moved into a folder meanwhile: the folder decides who sees it."
+msgstr "Es wurde inzwischen in einen Ordner verschoben: Der Ordner entscheidet, wer es sieht."
 
 #: biwak/items/operations.py
 msgid "The item isn't in the trash."

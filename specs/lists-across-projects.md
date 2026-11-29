@@ -108,7 +108,13 @@ Templates copy lists the same way (`templates.md`).
   `move_todos_to()` takes the target list's project under its lock
   too, and completing a repeating to-do moved meanwhile creates the
   next one in the project it's in now. `check_visibility` lists items
-  in another project than their parent (`access.md`).
+  in another project than their parent (`access.md`). Both projects'
+  rows are locked before the item (`ops.lock_projects()`, no key, as
+  archiving and creating messages and public links lock them first;
+  verification round 7, 2026-11-29: a move into a project archived
+  meanwhile went through) and the switch is taken from the locked row;
+  shown meanwhile, the move is refused (`access.md`, "Decided under the
+  locks").
 - **Modals** (`biwak/items/across.py`, `items/across_form.html`):
   "Copy…" (`list_copy`, staff) and "Move to…" of lists and messages
   (`item_move_project`), the project as a combobox; folders, docs and

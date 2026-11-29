@@ -1297,9 +1297,14 @@ def switch(request, pk):
         )
     if request.method != "POST":
         return HttpResponseNotAllowed(["GET", "POST"])
-    ops.set_visibility(
-        item, visible=bool(request.POST.get("visible")), actor=request.user
-    )
+    try:
+        ops.set_visibility(
+            item, visible=bool(request.POST.get("visible")), actor=request.user
+        )
+    except ops.SwitchMoved as exc:
+        # Moved into a folder meanwhile (verification round 7, 2026-11-29)
+        messages.error(request, str(exc))
+        return redirect(next_url(request) or item)
     # Back to the grid when switched from a tile's menu
     return redirect(next_url(request) or item)
 

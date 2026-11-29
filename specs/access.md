@@ -299,6 +299,24 @@ on the hot path.
   (verification round 6, 2026-11-29: `move_item()` locked the roots
   first and deadlocked with a doc's save, moving a doc while its typing
   was saved, or switching a folder while it moved).
+- **Decided under the locks** (verification round 7, 2026-11-29): what
+  a request decided on is read again once the operation holds its
+  locks. The switch reads its item again under its root's lock: moved
+  into a folder meanwhile it's refused ("It was moved into a folder
+  meanwhile: the folder decides who sees it.", a 400 in the API; a doc
+  shown on the old instance was stored visible inside an internal
+  folder), moved to another project it's switched there. Moving to
+  another project takes the switch from the locked row (a list hidden
+  while it moved stayed visible in the new project). Whether a move
+  shows clients something is asked before the locks, on what the
+  request read; under them the operation compares that with the locked
+  rows (`ops.refuse_shown()`, the request's instance against the row):
+  turned visible meanwhile, the move would show what nobody was asked
+  about, so it's refused ("It was shown to clients or hidden from them
+  meanwhile: nothing was moved.", the form's error, a 400 in the API;
+  sending it again asks the question). Turned internal meanwhile, a
+  staff member's move goes ahead (hiding asks nothing). Compared:
+  the item moved to another project.
 - Comments, files attached to texts and events follow their item.
 - **Events store whether their item was visible when they happened**
   (`Event.is_client_visible`, after the visibility review): events keep

@@ -1536,7 +1536,10 @@ def visibility_switch(request, item_id: int, data: SwitchIn):
                 _("Send “show_to_clients”: true to show it anyway."),
             )
         )
-    ops.set_visibility(item, visible=data.visible_to_clients, actor=request.user)
+    try:
+        ops.set_visibility(item, visible=data.visible_to_clients, actor=request.user)
+    except ops.SwitchMoved as exc:
+        bad_request(str(exc))
     return item_out(item_for(request, item_id))
 
 
