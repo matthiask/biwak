@@ -41,6 +41,7 @@ from biwak.checkins.models import (
 from biwak.files import attachments
 from biwak.items import editing, operations as items_ops, visibility
 from biwak.items.models import Item, Kind, Status
+from biwak.projects.locks import lock_projects, lock_projects_of
 from biwak.projects.models import knows_people_of
 
 
@@ -199,6 +200,8 @@ def copy_question(item, project, *, actor, now=None):
     it there added as members, as for assignees (``people_plan()``).
     Created silently: no event; the creator and the people asked
     subscribed, as by ``create_question()``. Not its answers."""
+    # Both projects' locks first (specs/access.md, "One lock per project")
+    items_ops.lock_projects(item.project_id, project.pk)
     from biwak.projects import operations as project_ops
 
     source = item.question
@@ -252,6 +255,7 @@ def set_people(item, people, *, actor, event=True):
     importing. The question's item locked and read again first: moved to
     another project after the request read it, the people are checked
     against that one (found 2026-11-29, verification round 9)."""
+    lock_projects_of(item)
     item = Item.objects.select_for_update().select_related("project").get(pk=item.pk)
     question = Question.objects.select_for_update().get(item=item)
     old = set(question.people.all())
@@ -298,6 +302,7 @@ def update_question(
     schedule counts from now: today's time of day only if it's still ahead,
     and a date already asked isn't asked again. A new ``starts_on`` at most
     a year ago (``check_starts_on()``)."""
+    lock_projects_of(item)
     question = (
         Question.objects.select_for_update().select_related("item").get(item=item)
     )
@@ -345,6 +350,7 @@ def update_question(
 @transaction.atomic
 def pause(item, *, actor):
     """A paused question isn't asked"""
+    lock_projects_of(item)
     question = Question.objects.select_for_update().get(item=item)
     if question.paused_at is not None:
         return
@@ -358,6 +364,7 @@ def pause(item, *, actor):
 def resume(item, *, actor, now=None):
     """Asks again from the next date on; what was missed meanwhile isn't
     asked"""
+    lock_projects_of(item)
     question = Question.objects.select_for_update().get(item=item)
     if question.paused_at is None:
         return
@@ -372,6 +379,7 @@ def resume_all(project, *, actor, now=None):
     """Resumes the project's paused questions together, each one's next
     date computed as for a single ``resume()`` (the importer leaves them
     paused, decided 2026-11-21). Returns the questions' items resumed."""
+    lock_projects(project)
     now = now or timezone.now()
     paused = Item.objects.filter(
         project=project,
@@ -508,6 +516,8 @@ def ask_due(*, now=None):
     created = []
     for pk in due:
         with transaction.atomic():
+            # Its project's lock first, as every change
+            lock_projects_of(pk)
             question = (
                 Question.objects
                 .select_for_update(skip_locked=True, of=("self",))
@@ -518,10 +528,11 @@ def ask_due(*, now=None):
             if question is None:
                 continue
             # Decided on the question's item and project read again under
-            # their locks, in the one order (``items_ops.lock_projects()``):
-            # trashed or archived meanwhile, it isn't asked (found
+            # the lock: trashed or archived meanwhile, it isn't asked (found
             # 2026-11-29, verification round 8)
-            question.item = _locked_question_item(question.item_id)
+            question.item = Item.objects.select_related("project").get(
+                pk=question.item_id
+            )
             due = schedule.latest_due(question, first=question.next_at, now=now)
             # A stored rule which isn't valid any more gives no date: not
             # asked, and no next time (specs/checkins.md)
@@ -532,14 +543,6 @@ def ask_due(*, now=None):
             question.next_at = schedule.next_fire_of(question, after=now)
             question.save(update_fields=["next_at"])
     return created
-
-
-def _locked_question_item(pk):
-    """The question's item and its project read again under their locks"""
-    list(Item.objects.select_for_update().filter(pk=pk))
-    project_id = Item.objects.filter(pk=pk).values_list("project", flat=True)[0]
-    items_ops.lock_projects(project_id)
-    return Item.objects.select_related("project").get(pk=pk)
 
 
 def _ask(question, date, now):
@@ -638,6 +641,7 @@ def summarize_due(*, now=None):
         if summary_due_at(occurrence) > now:
             continue
         with transaction.atomic():
+            lock_projects_of(occurrence.question_id)
             locked = (
                 Occurrence.objects
                 .select_for_update(skip_locked=True, of=("self",))
@@ -789,7 +793,9 @@ def answer(
     the occurrence's (found 2026-11-29, after verification round 6: the
     answer was active inside the trashed question). Under its locks it
     reads the person's answers again and checks access again
-    (``NotAllowed``; verification round 8)."""
+    (``NotAllowed``; verification round 8). Its project's lock first
+    (``lock_projects_of()``), where the question is now."""
+    lock_projects_of(item)
     if not can_answer(user, item):
         raise NotAllowed(f"{user} can't answer {item}")
     if answer is not None:
@@ -908,13 +914,10 @@ def _locked_active_answer(occurrence, user):
 
 
 def _check_access_locked(item, user):
-    """``can_answer()`` again, the project's row locked last (the one lock
-    order, ``items_ops.lock_projects()``): the switch takes the question's
-    lock, removing a member holds the project's row until it commits
-    (found 2026-11-29, verification round 8: a client's answer was created
-    inside a question made internal meanwhile)"""
-    project_id = Item.objects.filter(pk=item.pk).values_list("project", flat=True)[0]
-    items_ops.lock_projects(project_id)
+    """``can_answer()`` again under the project's lock: the switch and
+    removing a member take it (found 2026-11-29, verification round 8: a
+    client's answer was created inside a question made internal
+    meanwhile)"""
     if not can_answer(user, item):
         raise NotAllowed(f"{user} can't answer {item}")
 
@@ -973,6 +976,7 @@ def add_occurrence(item, *, date, asked_at, people=()):
     (``due()``). Returns the
     occurrence, which exists already for the date when it was added
     before."""
+    lock_projects_of(item)
     question = Question.objects.get(item=item)
     occurrence, was_created = Occurrence.objects.get_or_create(
         question=question,
@@ -1005,6 +1009,7 @@ def create_answer(question_item, user, content, occurrence):
 @transaction.atomic
 def update_answer(answer, content, *, actor, base=None):
     """``base``: see ``items.operations.update_todo()``"""
+    lock_projects_of(answer.item_id)
     item = answer.item
     answer = Answer.objects.select_for_update().select_related("item").get(pk=answer.pk)
     editing.check_base(item, base, actor=actor)

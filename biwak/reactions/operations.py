@@ -9,6 +9,7 @@ from django.utils.translation import gettext as _
 from biwak.activity.models import Action, Event, Notification
 from biwak.activity.operations import read_by_acting, record
 from biwak.live import announce as live
+from biwak.projects.locks import lock_projects_of
 from biwak.reactions.emoji import MAX_LENGTH
 from biwak.reactions.models import Reaction, can_react
 
@@ -55,6 +56,7 @@ def add_reaction(user, content, *, item=None, comment=None, event=None):
     is internal too."""
     content = clean_content(content)
     item = _target(item, comment, event)
+    lock_projects_of(item)
     _reaction, created = Reaction.objects.get_or_create(
         user=user, item=item, comment=comment, event=event, content=content
     )
@@ -79,6 +81,7 @@ def remove_reaction(user, content, *, item=None, comment=None, event=None):
     sent)."""
     content = " ".join(content.split())
     item = _target(item, comment, event)
+    lock_projects_of(item)
     deleted, _rows = Reaction.objects.filter(
         user=user, item=item, comment=comment, event=event, content=content
     ).delete()

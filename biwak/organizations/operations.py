@@ -34,6 +34,7 @@ from biwak.organizations.models import (
     normalize_domain,
     normalize_name,
 )
+from biwak.projects import locks
 
 
 def sight(people):
@@ -448,6 +449,9 @@ def create_organization(*, name, domains=(), kind=Kind.CLIENT, actor, move=()):
     2026-11-28); ``move`` are people without an organization at its domains
     who move into it (``newcomers()``)"""
     _check_manage(actor)
+    if move:
+        # Their access changes (``locks.lock_everything()``)
+        locks.lock_everything()
     org = Organization(
         name=clean_name(name), domains=clean_domains(domains), kind=clean_kind(kind)
     )
@@ -494,6 +498,9 @@ def update_organization(org, *, actor, name=None, domains=None, kind=None, move=
     into it (``newcomers()``; at any of them, also those it had: decided
     2026-11-28 by the user)"""
     _check_manage(actor)
+    if move:
+        # Their access changes (``locks.lock_everything()``)
+        locks.lock_everything()
     fields = []
     if name is not None and normalize_name(name) != org.name:
         org.name = clean_name(name, instance=org)

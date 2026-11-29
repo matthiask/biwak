@@ -131,9 +131,8 @@ and answering, `mails.py`).
   before it, 404 for what they can't see anymore, else 403 (the page,
   the API: "You can't answer this question."), a reply by mail as
   `no_access` (2026-11-29, verification round 7: a 500). `answer()`
-  checks access again under its locks, the project's row taken last
-  (the one lock order, `access.md`): the switch takes the question's
-  lock, removing a member holds the project's row until it commits
+  checks access again under the project's lock (`access.md`, one lock
+  per project): the switch and removing a member take it too
   (2026-11-29, verification round 8: a client's answer was created
   inside a question made internal meanwhile). **Moved meanwhile** to
   another project: `answer()` reads the question again under its lock,
