@@ -412,13 +412,15 @@ body {
 /* What Bootstrap compiles from its $primary, in the accent color */
 .form-control:focus,
 .form-select:focus,
-.form-check-input:focus {
+.form-check-input:focus,
+.wb-markdown .task-list-item-checkbox:focus {
   border-color: var(--wb-accent-ring);
   box-shadow: 0 0 0 0.25rem var(--bs-focus-ring-color);
 }
 
 .form-check-input:checked,
-.form-check-input[type="checkbox"]:indeterminate {
+.form-check-input[type="checkbox"]:indeterminate,
+.wb-markdown .task-list-item-checkbox:checked {
   background-color: var(--wb-accent-fill);
   border-color: var(--wb-accent-fill);
 }
@@ -838,11 +840,13 @@ h3,
   border-color: var(--wb-field-border);
 }
 
-.form-check-input {
+.form-check-input,
+.wb-markdown .task-list-item-checkbox {
   --bs-form-check-bg: var(--wb-field-bg);
 }
 
-.form-check-input:not(:checked) {
+.form-check-input:not(:checked),
+.wb-markdown .task-list-item-checkbox:not(:checked) {
   border-color: var(--wb-field-border);
 }
 
@@ -2497,19 +2501,63 @@ button.wb-signal:hover {
   flex: none;
 }
 
-/* Task lists (specs/editor.md): the checkbox takes the bullet's place */
+/* Task lists (specs/editor.md, decided 2026-11-29): the form's checkbox
+   (bootstrap.scss) takes the bullet's place, centered on the item's first
+   line with the form checks' room to the text (issue #8); a nested list's
+   boxes under its item's text. The same in the rich editor (its box and
+   .wb-task-body, frontend/editor/schema.js) and on pages (the box and the
+   text, in a paragraph when the list is loose). */
 .wb-markdown .contains-task-list {
+  --wb-check-size: 1em;
   list-style: none;
-  padding-inline-start: 0.25rem;
+  padding-inline-start: 0;
 }
 
 .wb-markdown .contains-task-list .contains-task-list {
-  padding-inline-start: 1.5rem;
+  padding-inline-start: calc(var(--wb-check-size) + var(--wb-check-gap));
+}
+
+.wb-markdown .task-list-item {
+  position: relative;
+  padding-inline-start: calc(var(--wb-check-size) + var(--wb-check-gap));
+}
+
+.wb-markdown .task-list-item + .task-list-item,
+.wb-markdown .task-list-item > .contains-task-list {
+  margin-top: 0.25rem;
 }
 
 .wb-markdown .task-list-item-checkbox {
-  margin-inline-end: 0.4rem;
-  accent-color: var(--wb-accent-fill);
+  position: absolute;
+  inset-inline-start: 0;
+  top: calc((1lh - var(--wb-check-size)) / 2);
+  width: var(--wb-check-size);
+  height: var(--wb-check-size);
+  margin: 0;
+}
+
+/* Ticked: the item's text muted, not struck through; open items in it
+   aren't */
+.wb-markdown
+  .task-list-item:has(
+    > .task-list-item-checkbox:checked,
+    > p:first-child > .task-list-item-checkbox:checked
+  ) {
+  color: var(--bs-secondary-color);
+}
+
+.wb-markdown
+  .task-list-item:has(
+    > .task-list-item-checkbox:checked,
+    > p:first-child > .task-list-item-checkbox:checked
+  )
+  .task-list-item:not(
+    :has(
+      > .task-list-item-checkbox:checked,
+      > p:first-child > .task-list-item-checkbox:checked
+    )
+  ) {
+  color: var(--bs-body-color);
 }
 
 .wb-checklist .task-list-item-checkbox:not(:disabled) {
@@ -2556,18 +2604,9 @@ button.wb-signal:hover {
   pointer-events: none;
 }
 
-.wb-markdown li.task-list-item:has(> .wb-task-body) {
-  display: flex;
-  align-items: baseline;
-}
-
-.wb-task-body {
-  flex: 1;
-  min-width: 0;
-}
-
 /* Tight lists: the page shows their items without paragraphs */
-:is(.wb-editor, .wb-live-editor) [data-tight] > li > :is(p, .wb-task-body > p) {
+:is(.wb-editor, .wb-live-editor) [data-tight] > li > p,
+:is(.wb-editor, .wb-live-editor) [data-tight] > li > .wb-task-body > p {
   margin-bottom: 0;
 }
 
@@ -3921,7 +3960,8 @@ a.is-drop-target,
     height: 1.25rem;
   }
 
-  .form-check {
+  .form-check,
+  .wb-markdown .contains-task-list {
     --wb-check-size: 1.25rem;
   }
 

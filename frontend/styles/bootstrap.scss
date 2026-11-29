@@ -103,6 +103,11 @@ $enable-grid-classes: false;
 @import "~bootstrap/scss/forms/form-control";
 @import "~bootstrap/scss/forms/form-select";
 @import "~bootstrap/scss/forms/form-check";
+// Task lists' boxes look like the form's (specs/editor.md, decided
+// 2026-11-29); main.css places them and colors them like the form's
+.wb-markdown .task-list-item-checkbox {
+  @extend .form-check-input;
+}
 @import "~bootstrap/scss/forms/validation";
 $theme-colors: map-get-multiple($all-theme-colors, ("primary"));
 @import "~bootstrap/scss/buttons";

@@ -55,6 +55,17 @@ toolbar on every Markdown field; pasting rich text keeps the structure.
   round 9: the tick was dropped by the merge while the page was told it
   was saved).
 
+- **The look** (decided 2026-11-29 by the user): the boxes are the
+  form's checkboxes (`.form-check-input`'s size, border, accent color
+  when ticked, focus ring, light and dark; `bootstrap.scss` extends it),
+  in place of the bullet, centered on the item's first line with the
+  form checks' room to the text (issue #8); a nested list's boxes under
+  its item's text, a little room between items. A ticked item's text is
+  muted (the secondary text color), not struck through; disabled boxes
+  are dimmed like the form's. The same in the rich and the live editor
+  (the same schema), on pages, in comments and the peek. Mails keep ☐ and
+  ☑, excerpts are plain text.
+
 ## Ticking while someone edits
 
 Decided 2026-11-21: an open edit form is more important than a tick.
