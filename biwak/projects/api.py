@@ -481,14 +481,14 @@ def project_update(request, project_id: int, data: ProjectPatch):
     return project_out(project, request.user)
 
 
-class MergeIn(Schema):
+class ProjectMergeIn(Schema):
     into_id: int
     # Merging moves everything and adds people: say what first
     confirm: bool = False
 
 
 @router.post("projects/{project_id}/merge/", response=ProjectOut)
-def project_merge(request, project_id: int, data: MergeIn):
+def project_merge(request, project_id: int, data: ProjectMergeIn):
     """Merges the project into ``into_id`` (specs/merging-projects.md): its
     members join that one, everything in it moves there (what's in the
     trash too) and it's archived, empty. Own staff. Without ``confirm`` a

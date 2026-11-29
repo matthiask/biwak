@@ -597,8 +597,9 @@ class QueriesTest(ImportCase):
         # locking lists without their project joined and folders before
         # creating in them, verification round 6; 1,417 after assigning
         # took its list's lock and moves read the projects again under
-        # theirs, verification round 7)
-        self.assertLessEqual(len(queries.captured_queries), 1417)
+        # theirs, verification round 7; 1,418 after a run checks whether
+        # its project was merged into another, merging projects)
+        self.assertLessEqual(len(queries.captured_queries), 1418)
 
     def test_an_interrupted_run_leaves_the_activity_as_far_as_it_got(self):
         def fail(path):
