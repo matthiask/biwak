@@ -18,10 +18,13 @@ from django.test import TestCase
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
+from biwak.accounts.middleware import set_user_name
 from biwak.accounts.models import User
 from biwak.activity.models import Action, Event, Notification, Subscription
+from biwak.audit.models import IMPORT_USER_NAME, LoggedAction
 from biwak.bookmarks.models import Bookmark
 from biwak.checkins.models import Answer, Occurrence, Question
+from biwak.collab import live, ytext
 from biwak.files.models import Attachment
 from biwak.importer import client as client_api, importer as importer_module, support
 from biwak.importer.importer import Importer, ImportRefused
@@ -2556,6 +2559,57 @@ class DocCreatorTest(ImportCase):
         doc = self.item("Camp rules")
         self.assertFalse(doc.creator.is_active)
         self.assertIn("New rules", doc.doc.content)
+
+
+class PendingTypingTest(ImportCase):
+    """Somebody's typing not saved yet when a later run updates the doc is
+    saved first as theirs (decided 2026-11-29 by the user, found in
+    verification round 5: it was saved as part of the import, the audit
+    log naming the import, at Basecamp's time, mentions never told)"""
+
+    LATER = "2026-03-01T08:00:00.000Z"
+
+    def test_saved_as_the_typists_first(self):
+        self.run_import()
+        item = self.item("Public doc")
+        dora = person("Dora")
+        Membership.objects.create(project=self.project, user=dora)
+        live.prepare(item.pk)
+        live.append(
+            item.pk,
+            ytext.edit(
+                live.load(item.pk),
+                f"{item.doc.content}\n\nAsk [@Dora Example](person:{dora.pk})",
+            ),
+            self.ada,
+        )
+        documents = self.client_.data["/vaults/410/documents.json"]
+        documents[0] |= {"updated_at": self.LATER, "content": "<div>Basecamp's</div>"}
+        set_user_name(IMPORT_USER_NAME)
+        self.addCleanup(set_user_name, "manage.py test")
+        LoggedAction.objects.all().delete()
+        before = timezone.now()
+        with self.captureOnCommitCallbacks(execute=True):
+            self.run_import()
+        item.doc.refresh_from_db()
+        self.assertIn("Basecamp's", item.doc.content)
+        # Hers, now; the import's in the doc's creator's name (Ada too)
+        typed = Event.objects.filter(
+            item=item, action=Action.EDITED, actor=self.ada
+        ).exclude(data__has_key="imported")
+        self.assertEqual(len(typed), 1)
+        self.assertGreaterEqual(typed[0].created_at, before)
+        self.assertTrue(
+            Notification.objects.filter(user=dora, event__item=item).exists()
+        )
+        self.assertIn(
+            f"user-{self.ada.pk}-Ada",
+            set(
+                LoggedAction.objects.filter(table_name="items_doc").values_list(
+                    "user_name", flat=True
+                )
+            ),
+        )
 
 
 class NewAttachmentsTest(ImportCase):

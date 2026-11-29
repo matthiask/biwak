@@ -111,7 +111,10 @@ were written on what was imported before).
   in its creator's name (its versions need an author), now and noted,
   also when the creator is inactive or can't see the doc any more
   (decided 2026-11-29 by the user, verification round 4: `live.merge()`
-  dropped it as their lost typing; `collaboration.md`);
+  dropped it as their lost typing; `collaboration.md`); somebody's
+  typing not saved yet is saved first, as theirs, now (decided
+  2026-11-29 by the user, verification round 5: it was saved as part of
+  the import);
   an import's edit never merges into a person's edit event, or the other
   way round (`activity.operations._mergeable()`).
   **Basecamp's changes name nobody** (decided 2026-11-28 by the user,

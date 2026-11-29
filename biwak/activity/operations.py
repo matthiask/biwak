@@ -114,6 +114,25 @@ def importing(*, at=None, noted=None):
         _quiet.reset(quiet)
 
 
+@contextmanager
+def not_importing():
+    """Leaves ``importing()`` for a while: what people did themselves in
+    the middle of an import (their typing saved before the import's doc
+    update, decided 2026-11-29 by the user, verification round 5) is
+    theirs, now, and tells people as usual"""
+    quiet = _quiet.set(False)
+    importer = _importing.set(False)
+    occurred = _occurred_at.set(None)
+    note = _noted.set(None)
+    try:
+        yield
+    finally:
+        _noted.reset(note)
+        _importing.reset(importer)
+        _occurred_at.reset(occurred)
+        _quiet.reset(quiet)
+
+
 def is_importing():
     """Whether we're inside ``importing()``: inactive people are accepted"""
     return _importing.get()

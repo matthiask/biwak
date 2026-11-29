@@ -32,7 +32,7 @@ from biwak.accounts.models import User
 from biwak.activity import mentions
 from biwak.activity.models import Action, Event, Subscription
 from biwak.activity.notify import people_who_see
-from biwak.activity.operations import importing, subscribe
+from biwak.activity.operations import importing, not_importing, subscribe
 from biwak.bookmarks import operations as bookmark_ops
 from biwak.checkins import operations as checkin_ops
 from biwak.checkins.models import Answer
@@ -2987,6 +2987,12 @@ class Importer(Resolver):
                 )
 
         def update(item):
+            # Somebody's typing not saved yet is theirs, saved first, now
+            # (decided 2026-11-29 by the user, verification round 5: it
+            # was saved as part of the import, at Basecamp's time, its
+            # mentions never told)
+            with not_importing():
+                file_ops.save_live(item.pk)
             # In the creator's name: a doc's versions need an author, its
             # edits are credited to who wrote them (collab.live.merge());
             # undoing an edit made in Biwak since, now (``_changing()``)
