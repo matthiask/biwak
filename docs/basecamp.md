@@ -96,9 +96,9 @@ and public links all work much as you know them.
   where Basecamp didn't change that one, and whether clients see a
   list, folder or check-in, unless Basecamp switched that one (a
   message, doc or file changed in Basecamp gets Basecamp's switch). What was put in Basecamp's trash goes into the
-  trash here (of a group, its to-dos, not those you moved into it:
-  groups have no trash; a comment stays and is listed in the import's
-  report); what Basecamp moved out of a list or folder in Biwak's
+  trash here (of a group or a card table's column, its to-dos, not those
+  you moved into it: groups have no trash, the import's report names
+  them; a comment stays and is listed in the report); what Basecamp moved out of a list or folder in Biwak's
   trash comes back out of the trash, unless you trashed it on its own;
   what was deleted here isn't imported again. What was internal in a
   list or folder shown to clients goes into an internal one next to it,

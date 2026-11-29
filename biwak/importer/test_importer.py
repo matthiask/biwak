@@ -1978,8 +1978,8 @@ class TrashedTest(ImportCase):
 
 
 class MissingFromListingsTest(ImportCase):
-    """Check-in questions, email forwards and groups missing from Basecamp's
-    listings were trashed there (the recordings' listing refuses their
+    """Check-in questions, email forwards, groups and columns missing from
+    Basecamp's listings were trashed there (the recordings' listing refuses their
     types): trashed here, by nobody, and restored when they come back;
     comments missing are only listed (decided 2026-11-28 by the user)"""
 
@@ -2141,7 +2141,13 @@ class MissingFromListingsTest(ImportCase):
         for title in ("Peel potatoes", "Wash the pots"):
             with self.subTest(title):
                 self.assertEqual(self.item(title).status, Status.TRASHED)
-        self.assertIn("  group: Week 1", report.as_text())
+        # Naming what it trashed (decided 2026-11-29 by the user)
+        self.assertIn(
+            "  group: Week 1\n"
+            '  to-do in group "Week 1": Peel potatoes\n'
+            '  to-do in group "Week 1": Wash the pots',
+            report.as_text(),
+        )
         # Back in Basecamp, also with --since
         data["/todolists/301/groups.json"].append(group_rec)
         self.run_import(since=at("2026-11-01T00:00:00+00:00"))
@@ -2150,6 +2156,26 @@ class MissingFromListingsTest(ImportCase):
                 item = self.item(title)
                 self.assertEqual(item.status, Status.ACTIVE)
                 self.assertEqual(item.todo.group.title, "Week 1")
+
+    def test_a_column_takes_its_cards_along(self):
+        """Missing card table columns are followed like groups (decided
+        2026-11-29 by the user): the card table's record lists them, never
+        from the answer cache"""
+        data = self.client_.data
+        table = data["/card_tables/600.json"]
+        column = table["lists"].pop(0)
+        self.client_.fresh.clear()
+        report = self.run_import()
+        self.assertIn("/card_tables/600.json", self.client_.fresh)
+        self.assertEqual(self.item("New menu").status, Status.TRASHED)
+        self.assertNotEqual(self.item("Order pots").status, Status.TRASHED)
+        self.assertIn(
+            '  column: Triage\n  card in column "Triage": New menu', report.as_text()
+        )
+        # Back in Basecamp
+        table["lists"].insert(0, column)
+        self.run_import()
+        self.assertEqual(self.item("New menu").status, Status.ACTIVE)
 
     def test_not_the_todos_listed_elsewhere(self):
         """Found 2026-11-29 in verification round 4: a to-do moved in Biwak

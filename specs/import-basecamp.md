@@ -293,7 +293,9 @@ were written on what was imported before).
   what a run with `--no-cache` meanwhile restored, and the other way
   round): the recordings' `status=trashed` listings, and the questions',
   forwards' and groups' listings with their `status=archived` ones
-  (`paginate(fresh=True)`; the answers are still stored). Not the to-dos'
+  (`paginate(fresh=True)`; the answers are still stored), and card
+  tables' records, which list the columns (`get(fresh=True)`, 2026-11-29).
+  Not the to-dos'
   listings, which a missing group's to-dos are compared with: they are
   most of the requests. Downloads still ask the API for the
   redirect (the signed location is short-lived). The report counts
@@ -752,7 +754,7 @@ item moved alone to another project got its row in the old one). **Links to
   by the user; the recordings' listing refuses their types, and Basecamp
   lists groups as `Todolist`): check-in questions
   (`questionnaires/ID/questions.json`), email forwards (`forwards.json`)
-  and groups (`todolists/ID/groups.json`) imported before and missing
+  and groups (`todolists/ID/groups.json`; columns, below) imported before and missing
   from their listing were trashed there (`importer.MISSING`,
   `Importer._missing()`, `_missing_groups()`): trashed here, now (Basecamp
   doesn't say when), by nobody, once (the mapping's `trashed_at`), and
@@ -798,8 +800,15 @@ item moved alone to another project got its row in the old one). **Links to
   (`Importer._group_moved()`; Biwak can't move a group between lists).
   One whose list was moved to another project in Biwak stays there, as
   the import never moves across projects: the run's new to-dos of it come
-  into the list Basecamp has, ungrouped. Not columns
-  (the card table's record lists them). **Comments** missing from a
+  into the list Basecamp has, ungrouped. **Columns** missing from their
+  card table's record (its `lists`) are followed like groups (decided
+  2026-11-29 by the user; they weren't, so their cards stayed active):
+  trashed with the cards no listing had elsewhere, restored when listed
+  again (`MISSING`, `GROUPED`). Columns aren't archived, so no archived
+  listing is asked. **The report names what a missing group or column
+  trashed** (decided 2026-11-29 by the user): under "group: Week 1",
+  `to-do in group "Week 1": Peel potatoes` (`card in column …` for
+  cards), each that wasn't in the trash already. **Comments** missing from a
   recording's comments (read completely, or a count of none) were
   trashed in Basecamp: only listed in the report ("Comments trashed in
   Basecamp, kept here:"), they stay (Biwak can't trash a comment).

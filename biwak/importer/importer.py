@@ -132,7 +132,10 @@ MISSING = {
     "Question": "check-in question",
     "Inbox::Forward": "email forward",
     GROUP: "group",
+    COLUMN: "column",
 }
+# What a missing group or column holds
+GROUPED = {GROUP: "Todo", COLUMN: "Kanban::Card"}
 # The tools whose listings these are
 MISSING_TOOLS = {"questionnaire": "Question", "inbox": "Inbox::Forward"}
 
@@ -466,9 +469,10 @@ class Importer(Resolver):
         # their archived ones are listed
         self._listed = {}
         self._archived_listings = defaultdict(list)
-        # The groups missing from their listings whose to-dos are trashed
-        # at the end of the project (their pks, with their twins'), and the
-        # Basecamp IDs of the to-dos the project's listings had
+        # The groups and columns missing from their listings whose to-dos
+        # and cards are trashed at the end of the project (their pks, with
+        # their twins'), and the (Basecamp type, ID) of the to-dos and
+        # cards the project's listings had
         self._groups_gone = []
         self._todos_listed = set()
         # (Basecamp type, ID) of the groups and columns the project's
@@ -2434,13 +2438,15 @@ class Importer(Resolver):
         except api.NotFound:
             groups = []
         else:
-            self._missing_groups(rec["id"], item, groups)
+            self._missing_groups(rec["id"], item, groups, GROUP)
         self._preload(GROUP, groups)
         for group_rec in sorted(groups, key=lambda r: r.get("position", 0)):
             self._group(group_rec, item, visible, project, rec_type=GROUP)
 
-    def _missing_groups(self, list_id, item, groups):
-        """Groups of the list missing from Basecamp's listing, read
+    def _missing_groups(self, list_id, item, groups, rec_type):
+        """Groups of the list (``rec_type`` ``GROUP``; or columns of the card
+        table, ``COLUMN``, decided 2026-11-29 by the user: followed like
+        groups, with their cards) missing from Basecamp's listing, read
         completely, were trashed there with their to-dos (decided
         2026-11-28 by the user): Biwak has no trash for groups, so their
         imported to-dos are trashed (also those in the group's twin in the
@@ -2458,7 +2464,7 @@ class Importer(Resolver):
         gone = list(
             ImportedObject.objects
             .filter(
-                basecamp_type=GROUP,
+                basecamp_type=rec_type,
                 content_type=ContentType.objects.get_for_model(Group),
                 object_id__in=Group.objects.filter(todolist=item.todolist).values("pk"),
                 deleted_at=None,
@@ -2470,20 +2476,24 @@ class Importer(Resolver):
         if not gone:
             return
         try:
-            listed |= {
-                rec["id"]
-                for rec in self.client.paginate(
-                    f"/todolists/{list_id}/groups.json", status="archived", fresh=True
-                )
-            }
+            # Columns aren't archived
+            if rec_type == GROUP:
+                listed |= {
+                    rec["id"]
+                    for rec in self.client.paginate(
+                        f"/todolists/{list_id}/groups.json",
+                        status="archived",
+                        fresh=True,
+                    )
+                }
         except api.NotFound:
             pass
         for mapped in gone:
             if mapped.basecamp_id in listed:
                 continue
             twins = ImportedObject.objects.filter(
-                Q(basecamp_type=GROUP + INTERNAL)
-                | Q(basecamp_type__startswith=f"{GROUP}{INTERNAL}::"),
+                Q(basecamp_type=rec_type + INTERNAL)
+                | Q(basecamp_type__startswith=f"{rec_type}{INTERNAL}::"),
                 basecamp_id=mapped.basecamp_id,
             ).values("object_id")
             groups = Group.objects.filter(Q(pk=mapped.object_id) | Q(pk__in=twins))
@@ -2497,39 +2507,48 @@ class Importer(Resolver):
             ))
 
     def _missing_groups_todos(self):
-        """The imported to-dos of the groups ``_missing_groups()`` found,
-        once every listing of the project was read: only those no listing
-        had elsewhere (decided 2026-11-29 by the user, verification round
-        4: one moved in Biwak into the group was trashed with it), and
-        only this Basecamp project's (``_missing()``)"""
+        """The imported to-dos (cards) of the groups (columns)
+        ``_missing_groups()`` found, once every listing of the project was
+        read: only those no listing had elsewhere (decided 2026-11-29 by the
+        user, verification round 4: one moved in Biwak into the group was
+        trashed with it), and only this Basecamp project's (``_missing()``).
+        The report names them under the group (decided 2026-11-29 by the
+        user)."""
         groups, self._groups_gone = self._groups_gone, []
         listed, self._todos_listed = self._todos_listed, set()
         moved, self._groups_listed = self._groups_listed, set()
         for mapped, title, pks in groups:
-            if (mapped.basecamp_type, mapped.basecamp_id) in moved:
+            rec_type = mapped.basecamp_type
+            if (rec_type, mapped.basecamp_id) in moved:
                 # Listed in another list: moved there (``_group_moved()``)
                 continue
-            self.report.trashed.append(f"{MISSING[GROUP]}: {title}")
+            self.report.trashed.append(f"{MISSING[rec_type]}: {title}")
+            todo_type = GROUPED[rec_type]
+            label = f'{TRASHED[todo_type]} in {MISSING[rec_type]} "{title}"'
             todos = Item.objects.filter(todo__group__in=pks).values("pk")
             for todo_mapped in (
                 ImportedObject.objects
                 .filter(
                     Q(basecamp_bucket=self._bucket) | Q(basecamp_bucket=None),
-                    basecamp_type="Todo",
+                    basecamp_type=todo_type,
                     content_type=ContentType.objects.get_for_model(Item),
                     object_id__in=todos,
                     deleted_at=None,
                     trashed_at=None,
                 )
-                .exclude(basecamp_id__in=listed)
+                .exclude(
+                    basecamp_id__in=[
+                        bc_id for bc_type, bc_id in listed if bc_type == todo_type
+                    ]
+                )
                 .order_by("pk")
             ):
                 todo = Item.objects.get(pk=todo_mapped.object_id)
-                self._trash(todo_mapped, todo, None, self._now)
+                self._trash(todo_mapped, todo, label, self._now)
             if not self.dry:
                 mapped.trashed_at = timezone.now()
                 mapped.save(update_fields=["trashed_at"])
-                self._mappings[GROUP, mapped.basecamp_id] = mapped
+                self._mappings[rec_type, mapped.basecamp_id] = mapped
 
     def _group(self, rec, item, visible, project, *, rec_type, cards=False):
         todolist = item.todolist if item is not None else None
@@ -2620,7 +2639,7 @@ class Importer(Resolver):
             except api.NotFound:
                 pass
         self._preload("Todo", found)
-        self._todos_listed |= {rec["id"] for rec in found}
+        self._todos_listed |= {("Todo", rec["id"]) for rec in found}
         seen = set()
         for rec in found:
             if rec["id"] in seen:
@@ -3033,7 +3052,8 @@ class Importer(Resolver):
 
     def _card_table(self, table_id, project):
         try:
-            rec = self.client.get(f"/card_tables/{table_id}.json")
+            # It lists the columns: one missing was trashed in Basecamp
+            rec = self.client.get(f"/card_tables/{table_id}.json", fresh=True)
         except api.NotFound:
             return
         creator = self._user(rec.get("creator"))
@@ -3070,6 +3090,7 @@ class Importer(Resolver):
             return
         self._container, self._container_is_board = rec, True
         self._container_recs["Kanban::Board", rec["id"]] = rec
+        self._missing_groups(rec["id"], item, rec.get("lists", []), COLUMN)
         self._container_project = item.project if item is not None else project
         self._preload(COLUMN, rec.get("lists", []))
         for column in rec.get("lists", []):
@@ -3085,6 +3106,7 @@ class Importer(Resolver):
         except api.NotFound:
             return
         self._preload("Kanban::Card", cards)
+        self._todos_listed |= {("Kanban::Card", rec["id"]) for rec in cards}
         for rec in cards:
             self._todo(rec, item, group, parent_visible, project, "Kanban::Card")
 

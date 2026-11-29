@@ -106,9 +106,10 @@ sie kennst.
   Mitteilung, ein Dokument oder eine Datei, die sich in Basecamp
   geändert hat, bekommt den Schalter aus Basecamp). Was in Basecamp in
   den Papierkorb kam, kommt auch hier in den Papierkorb (bei einer
-  Gruppe ihre To-dos, nicht die, die du hineinverschoben hast: Gruppen
-  haben keinen Papierkorb; ein Kommentar
-  bleibt und steht im Bericht des Imports); was Basecamp
+  Gruppe oder einer Spalte eines Kartenboards ihre To-dos, nicht die, die
+  du hineinverschoben hast: Gruppen haben keinen Papierkorb, der Bericht
+  des Imports nennt sie; ein Kommentar
+  bleibt und steht im Bericht); was Basecamp
   aus einer Liste oder einem Ordner in Biwaks Papierkorb verschoben hat,
   kommt aus dem Papierkorb zurück, ausser du hast es einzeln in den
   Papierkorb gelegt; was hier
