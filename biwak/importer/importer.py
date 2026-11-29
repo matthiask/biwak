@@ -238,6 +238,8 @@ class Report:
         # Basecamp's next to-dos of ones completed in both, mapped to
         # Biwak's next ones (dry: to map), "list "…": title"
         self.matched = []
+        # Titles longer than Biwak's columns: cut (``fit()``)
+        self.cut = []
         # Folders Biwak moved into one Basecamp moved into them: moved out
         # again first (``Importer._unnest()``), "project: "…" out of "…""
         self.unnested = []
@@ -288,6 +290,7 @@ class Report:
                 self.too_large,
             ),
             ("Several tools of a kind, merged:", self.several),
+            ("Titles too long for Biwak, cut:", self.cut),
             (
                 "Folders nested the other way in Basecamp, moved out again:",
                 self.unnested,
@@ -338,6 +341,67 @@ class Report:
                 lines.append(heading)
                 lines += [f"  {entry}" for entry in entries]
         return "\n".join(lines)
+
+
+# Biwak's columns for titles (decided 2026-11-29 by the user, verification
+# round 7: longer ones aborted the run)
+ITEM_TITLE = Item._meta.get_field("title").max_length
+GROUP_TITLE = Group._meta.get_field("title").max_length
+INTERNAL_SUFFIX = " (internal)"
+# What the report calls the recordings whose titles are cut (``fit()``)
+TITLED = {
+    "Todolist": "list",
+    "Todo": "to-do",
+    "Kanban::Board": "card table",
+    "Kanban::Card": "card",
+    GROUP: "group",
+    COLUMN: "column",
+    "Message": "message",
+    "Inbox::Forward": "email forward",
+    "Vault": "folder",
+    "Document": "doc",
+    "Question": "check-in question",
+}
+
+
+def title_of(rec):
+    """A recording's title as Basecamp has it (a message's subject)"""
+    return rec.get("subject") or rec.get("title") or ""
+
+
+def fit(title, limit=ITEM_TITLE):
+    """``title`` cut to at most ``limit`` characters, at a word boundary,
+    with "…" (decided 2026-11-29 by the user, verification round 7: a
+    longer one aborted the run)"""
+    if len(title) <= limit:
+        return title
+    cut = title[: limit - 1]
+    if not title[limit - 1].isspace() and " " in cut:
+        cut = cut.rsplit(" ", 1)[0]
+    return cut.rstrip() + "\N{HORIZONTAL ELLIPSIS}"
+
+
+def twin_title(title):
+    """The title of an "(internal)" twin, fitting"""
+    return fit(title, ITEM_TITLE - len(INTERNAL_SUFFIX)) + INTERNAL_SUFFIX
+
+
+MARKDOWN_SPECIAL = re.compile(r"([\\`*_\[\]<>#|~])")
+MARKDOWN_START = re.compile(r"^(\d+)([.)])|^([-+=])")
+
+
+def with_full_title(title, text):
+    """``text`` with the full ``title`` as its first paragraph, as plain
+    text, when ``fit()`` cuts it: nothing of it is lost (decided 2026-11-29
+    by the user, verification round 7). Built from Basecamp's text, so a
+    later run doesn't add it twice."""
+    if len(title) <= ITEM_TITLE:
+        return text
+    plain = MARKDOWN_START.sub(
+        lambda m: f"{m[1]}\\{m[2]}" if m[1] else f"\\{m[3]}",
+        MARKDOWN_SPECIAL.sub(r"\\\1", " ".join(title.split())),
+    )
+    return f"{plain}\n\n{text}".strip()
 
 
 def parse_time(value):
@@ -688,6 +752,7 @@ class Importer(Resolver):
             self._skipped.add((bc_type, rec["id"]))
             return found
         self._count(bc_type, "updated" if found else "created")
+        self._too_long(bc_type, rec)
         if self.dry:
             return found
         with transaction.atomic():
@@ -706,6 +771,19 @@ class Importer(Resolver):
                 if not follow:
                     self._settle(bc_type, rec)
         return found
+
+    def _too_long(self, bc_type, rec):
+        """Reports a title the run cuts (``fit()``), new or changed"""
+        if bc_type not in TITLED:
+            return
+        title = title_of(rec)
+        limit = GROUP_TITLE if bc_type in {GROUP, COLUMN} else ITEM_TITLE
+        if len(title) > limit:
+            self.report.cut.append(
+                f"{self._project_name}: {TITLED[bc_type]} {rec['id']},"
+                f" {len(title)} characters (at most {limit}):"
+                f" {title[:59] + chr(0x2026)!r}"
+            )
 
     def _in_bucket(self, mapped):
         """Notes that the recording is listed in the Basecamp project being
@@ -1925,7 +2003,7 @@ class Importer(Resolver):
                     with importing(at=parse_time(container["created_at"])):
                         item = ops.create_folder(
                             project=where,
-                            title=f"{container['title']} (internal)",
+                            title=twin_title(container["title"]),
                             creator=creator,
                             parent=None,
                             visible=False,
@@ -2128,7 +2206,7 @@ class Importer(Resolver):
                 with importing(at=parse_time(container["created_at"])):
                     item = ops.create_list(
                         project=where,
-                        title=f"{container['title']} (internal)",
+                        title=twin_title(container["title"]),
                         creator=creator,
                         visible=False,
                     )
@@ -2229,9 +2307,9 @@ class Importer(Resolver):
             if twin is None:
                 continue
             if isinstance(twin, Group):
-                ops.update_group(twin, title=rec["title"], **fields)
+                ops.update_group(twin, title=fit(rec["title"], GROUP_TITLE), **fields)
                 continue
-            title = f"{rec['title']} (internal)"
+            title = twin_title(rec["title"])
             with self._changing(rec, twin, [Action.EDITED]):
                 if twin.kind == Kind.FOLDER:
                     file_ops.update_folder(twin, actor=None, title=title)
@@ -2490,13 +2568,16 @@ class Importer(Resolver):
             with importing(at=parse_time(rec["created_at"])):
                 return ops.create_list(
                     project=project,
-                    title=rec["title"],
+                    title=fit(rec["title"]),
                     creator=creator,
-                    description=self._md(
-                        rec.get("description"),
-                        rec.get("description_attachments"),
-                        project=project,
-                        author=creator,
+                    description=with_full_title(
+                        rec["title"],
+                        self._md(
+                            rec.get("description"),
+                            rec.get("description_attachments"),
+                            project=project,
+                            author=creator,
+                        ),
                     ),
                     visible=visible,
                 )
@@ -2509,8 +2590,11 @@ class Importer(Resolver):
                 author=item.creator,
                 item=item,
             )
+            text = with_full_title(rec["title"], text)
             with self._changing(rec, item, [Action.EDITED]):
-                ops.update_list(item, actor=None, title=rec["title"], description=text)
+                ops.update_list(
+                    item, actor=None, title=fit(rec["title"]), description=text
+                )
             self._link(item, text, item.creator)
             self._rename_twin("Todolist", rec)
 
@@ -2664,10 +2748,12 @@ class Importer(Resolver):
         color = group_color(rec.get("color"))
 
         def create():
-            return ops.create_group(todolist=todolist, title=rec["title"], color=color)
+            return ops.create_group(
+                todolist=todolist, title=fit(rec["title"], GROUP_TITLE), color=color
+            )
 
         def update(group):
-            ops.update_group(group, title=rec["title"], color=color)
+            ops.update_group(group, title=fit(rec["title"], GROUP_TITLE), color=color)
             self._rename_twin(rec_type, rec, color=color)
 
         group = self._upsert(rec_type, rec, create=create, update=update)
@@ -2824,7 +2910,7 @@ class Importer(Resolver):
             # Where the list is: it may have moved to another project in
             # Biwak (decided 2026-11-28: the import follows it)
             project = item.project
-        title = rec["title"]
+        title = fit(rec["title"])
 
         def notes(todo=None):
             text = self._md(
@@ -2838,7 +2924,8 @@ class Importer(Resolver):
                 f"- [{'x' if step.get('completed') else ' '}] {step['title']}"
                 for step in rec.get("steps", [])
             )
-            return f"{text}\n\n{steps}".strip()
+            # A title too long goes at the top in full (decided 2026-11-29)
+            return with_full_title(rec["title"], f"{text}\n\n{steps}".strip())
 
         def dates():
             """The due date and the start date (specs/start-dates.md); a
@@ -2945,7 +3032,7 @@ class Importer(Resolver):
                 parent=todolist,
                 kind=Kind.TODO,
                 status=Status.ACTIVE,
-                title=rec["title"],
+                title=fit(rec["title"]),
                 todo__completed_at=None,
                 todo__previous__isnull=False,
             )
@@ -3354,7 +3441,7 @@ class Importer(Resolver):
             with importing(at=parse_time(rec["created_at"])):
                 item = ops.create_list(
                     project=project,
-                    title=rec["title"],
+                    title=fit(rec["title"]),
                     creator=creator,
                     visible=visible,
                 )
@@ -3363,7 +3450,7 @@ class Importer(Resolver):
 
         def update(item):
             with self._changing(rec, item, [Action.EDITED]):
-                ops.update_list(item, actor=None, title=rec["title"])
+                ops.update_list(item, actor=None, title=fit(rec["title"]))
             # Its twin is a list too
             self._rename_twin("Todolist", rec)
 
@@ -3442,19 +3529,22 @@ class Importer(Resolver):
         visible = bool(rec.get("visible_to_clients"))
 
         def content(item=None):
-            return self._md(
-                rec.get("content"),
-                rec.get("content_attachments"),
-                project=project,
-                author=creator,
-                item=item,
+            return with_full_title(
+                title_of(rec),
+                self._md(
+                    rec.get("content"),
+                    rec.get("content_attachments"),
+                    project=project,
+                    author=creator,
+                    item=item,
+                ),
             )
 
         def create():
             with importing(at=parse_time(rec["created_at"])):
                 return ops.create_message(
                     project=project,
-                    title=rec.get("subject") or rec["title"],
+                    title=fit(title_of(rec)),
                     creator=creator,
                     content=content(),
                     visible=visible,
@@ -3467,7 +3557,7 @@ class Importer(Resolver):
                 file_ops.update_message(
                     item,
                     actor=None,
-                    title=rec.get("subject") or rec["title"],
+                    title=fit(title_of(rec)),
                     content=text,
                     category=self._category(rec),
                 )
@@ -3513,7 +3603,7 @@ class Importer(Resolver):
             return
         creator = self._user(rec.get("creator"))
         created = parse_time(rec["created_at"])
-        title = rec.get("subject") or rec.get("title") or ""
+        title = fit(title_of(rec))
 
         def content(author, item=None):
             text = self._md(
@@ -3530,7 +3620,8 @@ class Importer(Resolver):
             )
             with translation.override(language_for(author)):
                 line = forwarded_line(mail)
-            return "\n\n".join(part for part in [line, text] if part)
+            text = "\n\n".join(part for part in [line, text] if part)
+            return with_full_title(title_of(rec), text)
 
         def create():
             with importing(at=created):
@@ -3607,7 +3698,7 @@ class Importer(Resolver):
             with importing(at=parse_time(rec["created_at"])):
                 return ops.create_folder(
                     project=project,
-                    title=rec["title"],
+                    title=fit(rec["title"]),
                     creator=creator,
                     parent=parent,
                     visible=visible,
@@ -3617,7 +3708,7 @@ class Importer(Resolver):
             # Renamed in Basecamp (found 2026-11-28: neither it nor its
             # internal twin followed)
             with self._changing(rec, item, [Action.EDITED]):
-                file_ops.update_folder(item, actor=None, title=rec["title"])
+                file_ops.update_folder(item, actor=None, title=fit(rec["title"]))
             if not nested:
                 self._rename_twin("Vault", rec)
 
@@ -3830,7 +3921,7 @@ class Importer(Resolver):
             with importing(at=parse_time(rec["created_at"])):
                 item = checkin_ops.create_question(
                     project=project,
-                    title=rec["title"],
+                    title=fit(rec["title"]),
                     creator=creator,
                     rule=rule,
                     starts_on=starts_on,
@@ -3846,7 +3937,7 @@ class Importer(Resolver):
                 checkin_ops.update_question(
                     item,
                     actor=None,
-                    title=rec["title"],
+                    title=fit(rec["title"]),
                     rule=rule,
                     starts_on=starts_on,
                     time_of_day=time_of_day,

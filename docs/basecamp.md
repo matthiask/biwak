@@ -108,6 +108,9 @@ and public links all work much as you know them.
   later (not what you moved out of it), or when Basecamp moves it into
   an internal list or folder (or to the top level, internal) while you
   moved its list or folder to another project (there); it goes into the trash and comes back with its list or folder.
+  A title longer than Biwak allows (500 characters, a group's 200) is
+  cut with "…"; the full title is at the top of the to-do's notes, the
+  list's description or the message's text.
   A check-in with internal answers stays internal. Clients who answered
   a check-in are asked once they're activated. An imported
   item's History starts with its import ("Created" by the Basecamp

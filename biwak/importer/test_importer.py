@@ -5316,6 +5316,79 @@ class StartDatesTest(ImportCase):
                 self.assertIsNone(todo.starts_on)
 
 
+class LongTitleTest(ImportCase):
+    """Titles longer than Biwak's columns (an item's 500, a group's 200
+    characters) are cut with "…"; a to-do's full title goes at the top of
+    its notes; the report lists each (decided 2026-11-29 by the user,
+    verification round 7: they aborted the run)"""
+
+    LONG = "Feed " * 119 + "the giraffes"
+
+    def test_a_todo(self):
+        food = self.client_.data["/todolists/301/todos.json"][0]
+        food["title"] = self.LONG
+        line = f"Camp kitchen: to-do 3011, {len(self.LONG)} characters (at most 500): 'Feed Feed Feed Feed Feed Feed Feed Feed Feed Feed Feed Feed…'"
+        self.assertEqual(self.run_import(dry_run=True).cut, [line])
+        report = self.run_import()
+        self.assertEqual(report.cut, [line])
+        self.assertIn(f"Titles too long for Biwak, cut:\n  {line}", report.as_text())
+        item = Item.objects.get(kind=Kind.TODO, title__startswith="Feed")
+        self.assertEqual(item.title, "Feed " * 99 + "Feed\N{HORIZONTAL ELLIPSIS}")
+        notes = item.todo.notes
+        self.assertTrue(notes.startswith(f"{self.LONG}\n\nAsk [@Bob]"), notes)
+        # Changed in Basecamp: the full title once, at the top
+        food |= {
+            "updated_at": "2026-03-01T08:00:00.000Z",
+            "description": "<div>More hay.</div>",
+        }
+        self.assertEqual(self.run_import().cut, [line])
+        item.todo.refresh_from_db()
+        self.assertEqual(item.todo.notes, f"{self.LONG}\n\nMore hay.")
+        # Unchanged: not reported again
+        self.assertEqual(self.run_import().cut, [])
+
+    def test_a_list_and_its_twin(self):
+        (plan,) = [
+            rec
+            for rec in self.client_.data["/todosets/300/todolists.json"]
+            if rec["id"] == 301
+        ]
+        plan["title"] = self.LONG
+        self.run_import()
+        twin = self.item("Raise the rate for Cleo").parent
+        self.assertLessEqual(len(twin.title), 500)
+        self.assertTrue(twin.title.endswith("\N{HORIZONTAL ELLIPSIS} (internal)"))
+        (listed,) = Item.objects.filter(
+            kind=Kind.LIST, title__startswith="Feed", is_client_visible=True
+        )
+        self.assertTrue(listed.todolist.description.startswith(f"{self.LONG}\n\n"))
+
+    def test_the_full_title_reads_as_plain_text(self):
+        title = "1. *Feed* the " + "giraffes " * 60
+        text = importer_module.with_full_title(title, "Notes")
+        self.assertEqual(
+            str(render_markdown(text)).split("</p>")[0],
+            "<p>" + " ".join(title.split()),
+        )
+        self.assertEqual(importer_module.with_full_title("Short", "Notes"), "Notes")
+
+    def test_a_group(self):
+        long = "Week " * 50
+        self.client_.data["/todolists/301/groups.json"][0]["title"] = long
+        report = self.run_import()
+        group = Group.objects.get(todos__item__title="Peel potatoes")
+        self.assertEqual(group.title, "Week " * 39 + "Week\N{HORIZONTAL ELLIPSIS}")
+        self.assertEqual(
+            report.cut,
+            [
+                (
+                    f"Camp kitchen: group 3014, {len(long)} characters (at most 200):"
+                    " 'Week Week Week Week Week Week Week Week Week Week Week Week…'"
+                )
+            ],
+        )
+
+
 class TooLargeTest(ImportCase):
     """Files over the upload limit aren't imported but listed, with where
     they would have gone and their link in Basecamp, so they can be put

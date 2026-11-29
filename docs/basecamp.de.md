@@ -124,6 +124,10 @@ sie kennst.
   Liste oder einen internen Ordner (oder intern zuoberst) verschiebt, während du seine Liste
   oder seinen Ordner in ein anderes Projekt verschoben hast (dort); sie
   kommen mit ihrer Liste oder ihrem Ordner in den Papierkorb und zurück.
+  Ein Titel, der länger ist, als Biwak erlaubt (500 Zeichen, bei einer
+  Gruppe 200), wird mit „…“ gekürzt; der ganze Titel steht zuoberst in
+  den Notizen des To-dos, der Beschreibung der Liste oder dem Text der
+  Mitteilung.
   Ein Check-in mit internen Antworten bleibt intern. Kund:innen, die ein
   Check-in beantwortet haben, werden gefragt, sobald sie aktiviert sind. Der Verlauf eines
   importierten Eintrags beginnt mit seinem Import („Erstellt“ durch den
