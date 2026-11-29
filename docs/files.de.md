@@ -163,8 +163,9 @@ eine Stunde; eine tägliche Zusammenfassung auch.
 
 Die Seite einer Datei zeigt eine Vorschau für Bilder (PNG, WebP und
 andere bis 50 Megapixel, JPEGs auch grössere)
-und PDFs, ihre
-Beschreibung, Kommentare und „Herunterladen“. „Ersetzen“ (oder „Neue
+und PDFs (dauert die erste Seite zu lange, kommt ihre Vorschau über
+Nacht, falls überhaupt), ihre Beschreibung, Kommentare und
+„Herunterladen“. „Ersetzen“ (oder „Neue
 Version hochladen“) setzt eine neue Version an ihre Stelle: Der Link,
 die Kommentare und die früheren Versionen bleiben. Frühere Versionen
 sind für Mitarbeitende. Kund:innen können nur Dateien ersetzen oder

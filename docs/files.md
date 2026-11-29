@@ -137,8 +137,8 @@ digest.
 
 A file's page shows a preview for images (PNG, WebP and others up to 50
 megapixels, JPEGs larger too) and
-PDFs, its description,
-comments and "Download". "Replace" (or "Upload a new version") puts a
+PDFs (one whose first page takes too long gets its preview overnight,
+if at all), its description, comments and "Download". "Replace" (or "Upload a new version") puts a
 new version in place: the link, the comments and the earlier versions
 stay. Earlier versions are for staff. Clients can only replace or
 rename files that they or clients of their organization uploaded.

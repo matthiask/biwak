@@ -2,6 +2,8 @@
 all public links and the public page"""
 
 import datetime as dt
+import sys
+from unittest.mock import patch
 
 from django.core.files.base import ContentFile
 from django.test import TestCase
@@ -9,8 +11,9 @@ from django.urls import reverse
 from django.utils import timezone
 
 from biwak.activity.models import Action, Event
+from biwak.files import previews
 from biwak.files.test_attachments import PNG, upload
-from biwak.files.test_library import png
+from biwak.files.test_library import pdf, png
 from biwak.items import operations as ops
 from biwak.palette.test_actions import palette_data
 from biwak.projects import operations as project_ops
@@ -404,6 +407,26 @@ class PublicPageTest(Fixture, TestCase):
         self.assertEqual(self.client.get(f"/p/{todo.token}/download/").status_code, 404)
         ops.trash(item, actor=self.ada)
         self.assertEqual(self.client.get(f"/p/{link.token}/download/").status_code, 404)
+
+    def test_a_pdf_rendering_too_long_has_no_preview(self):
+        """As on the file's page (decided 2026-11-29 by the user)"""
+        item = ops.create_upload(
+            project=self.project,
+            file=ContentFile(pdf(), name="slow.pdf"),
+            creator=self.ada,
+        )
+        link = self.share(item)
+        hanging = [sys.executable, "-c", "import time; time.sleep(30)"]
+        with (
+            patch.object(previews, "PDF_TIMEOUT", 0.5, create=True),
+            patch.object(previews, "PDF_RENDERER", hanging, create=True),
+            self.assertLogs("biwak.files.previews", "WARNING"),
+        ):
+            preview = self.client.get(f"/p/{link.token}/preview/")
+        self.assertEqual(preview.status_code, 404)
+        # Tried again at night (not rolled back with the 404)
+        self.assertEqual(item.upload.versions.get().preview_tries, 3)
+        self.assertEqual(self.client.get(f"/p/{link.token}/").status_code, 200)
 
     def test_doc_and_message(self):
         doc = ops.create_doc(

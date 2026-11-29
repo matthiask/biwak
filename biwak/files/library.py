@@ -5,6 +5,7 @@ import uuid
 from django import forms
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied
+from django.db import transaction
 from django.db.models import Case, IntegerField, Value, When
 from django.db.models.functions import Lower
 from django.http import Http404, HttpResponse, JsonResponse
@@ -824,9 +825,12 @@ def file_download(request, pk, version_pk=None):
     return attachments.serve(version_for(request, item, version_pk))
 
 
+@transaction.non_atomic_requests
 @require_GET
 def file_preview(request, pk, version_pk=None):
-    """A WebP thumbnail of images and PDFs, made on the first request"""
+    """A WebP thumbnail of images and PDFs, made on the first request. Not
+    in a transaction: rendering a PDF may take seconds, and a 404 would roll
+    back that it took too long (``previews.retry()``)."""
     item = item_for(request, pk, Kind.FILE)
     response = previews.serve(version_for(request, item, version_pk))
     if response is None:
