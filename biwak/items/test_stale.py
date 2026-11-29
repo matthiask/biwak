@@ -244,6 +244,25 @@ class DailyRunTest(StaleBase):
         )
         self.assertEqual(told, {self.ada.pk, self.bob.pk, self.pia.pk})
 
+    def test_touched_while_the_run_marks(self):
+        """Selected as stale, then commented on (or edited, completed,
+        moved) before its turn: it was still marked obsolete (found
+        2026-11-29, after verification round 6)"""
+        self.run_at(NOW)
+        real = stale._mark
+
+        def commented_first(item, *args):
+            ops.add_comment(item, author=self.cleo, content="Still needed!")
+            return real(item, *args)
+
+        with patch.object(stale, "_mark", commented_first):
+            self.assertEqual(self.run_at(NOW + dt.timedelta(days=14)), (0, 0, 0))
+        todo = self.todo(self.item)
+        self.assertFalse(todo.is_completed)
+        self.assertFalse(
+            Event.objects.filter(item=self.item, action=Action.MARKED_OBSOLETE).exists()
+        )
+
     def test_marked_on_the_promised_day(self):
         # A run a few seconds earlier than the warning's, two weeks later
         self.run_at(NOW + dt.timedelta(seconds=30))

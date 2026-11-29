@@ -186,7 +186,13 @@ marks it obsolete: on the date the mail and the banner promise (the
 local date of the warning plus 14 days), also when that day's run starts
 a little earlier than the warning's or the clocks changed meanwhile
 (fixed 2026-11-28, verification round 1: it compared timestamps and
-came a day late). The event has **no actor**: `Event.actor` becomes
+came a day late). Each to-do selected is checked again under its lock
+(`_locked_todo()`, which editing, completing and moving take) before
+it's marked: touched since the run selected it (commented on, edited,
+completed, moved), it stays (decided 2026-11-29, after verification
+round 6: it was marked all the same). A comment still being saved at
+that moment isn't seen (comments don't lock the to-do). The event has
+**no actor**: `Event.actor` becomes
 nullable, and every place reading it (the feed, the history, the
 lantern, mails' `From`, the API's events) says "Biwak" for none — the
 bigger change of this part. The same for a to-do's `completed_by`
