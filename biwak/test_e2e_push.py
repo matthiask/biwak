@@ -117,6 +117,60 @@ class SubscribingTest(E2ETestCase):
             [e for e in self.errors if not any(path in e for path in allauth)], []
         )
 
+    def test_signing_out_waits_for_both_steps(self):
+        """Clearing the stored docs and unsubscribing are one sign-out,
+        posted once with the device named, however long the browser takes
+        (found 2026-11-29, verification round 6: two scripts each posted
+        the form, the first without ``push_endpoint``)"""
+        page = self.page_with(self.cleo)
+        page.goto(f"{self.live_server_url}/accounts/settings/")
+        page.get_by_role("button", name="Notify me on this device").click()
+        expect(page.locator("[data-push-this]:visible")).to_have_count(1)
+        page.context.clear_cookies(name="biwak_push_device")
+        # A doc's unsent changes kept in the browser (frontend/stored-docs.js)
+        page.evaluate(
+            """() => new Promise((resolve) => {
+              indexedDB.open("biwak-doc-1-2").onsuccess = (event) => {
+                event.target.result.close()
+                resolve()
+              }
+            })"""
+        )
+        page.evaluate(
+            """() => {
+              const original = ServiceWorkerContainer.prototype.getRegistration
+              ServiceWorkerContainer.prototype.getRegistration = function (...args) {
+                return new Promise((resolve) => setTimeout(resolve, 300)).then(
+                  () => original.apply(this, args),
+                )
+              }
+            }"""
+        )
+        posts = []
+        page.on(
+            "request",
+            lambda request: (
+                posts.append(request.post_data or "")
+                if request.method == "POST" and request.url.endswith("/logout/")
+                else None
+            ),
+        )
+        menu = page.locator("details", has=page.locator('form[action$="/logout/"]'))
+        menu.locator("summary").click()
+        menu.get_by_role("button", name="Sign out").click()
+        expect(
+            page.get_by_text("Push notifications on this device are off.")
+        ).to_be_visible()
+        self.assertEqual(len(posts), 1)
+        self.assertIn("push_endpoint=", posts[0])
+        self.assertEqual(
+            page.evaluate(
+                "indexedDB.databases().then((dbs) => dbs.map((db) => db.name))"
+            ),
+            [],
+        )
+        self.assertFalse(PushSubscription.objects.filter(endpoint=ENDPOINT).exists())
+
     def test_another_device_in_the_list(self):
         PushSubscription.objects.create(
             user=self.ada,

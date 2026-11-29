@@ -1,6 +1,7 @@
 import datetime as dt
 import json
 
+import time_machine
 from django.core import mail
 from django.core.cache import cache
 from django.test import TestCase, override_settings
@@ -319,6 +320,29 @@ class DeliveryEventsTest(TestCase):
         self.assertIsNone(self.cleo.mail_undeliverable_at)
         self.later_mail("later-id", kind=Kind.NOTIFICATION)
         self.post(event("email.bounced", email_id="later-id", bounce=PERMANENT))
+        self.cleo.refresh_from_db()
+        self.assertIsNotNone(self.cleo.mail_undeliverable_at)
+
+    def test_a_bounce_of_a_mail_sent_after_the_clearing_one_counts(self):
+        """Cleared counts from the delivered mail's ``sent_at``, not from
+        its report (decided 2026-11-29 by the user, verification round 6:
+        a mail sent between the two that bounced was ignored)"""
+        self.post(event("email.bounced", bounce=PERMANENT))
+        now = timezone.now()
+        clearing = self.later_mail("clearing-id")
+        between = self.later_mail("between-id", kind=Kind.NOTIFICATION)
+        OutgoingMail.objects.filter(pk=clearing.pk).update(
+            sent_at=now + dt.timedelta(minutes=1)
+        )
+        OutgoingMail.objects.filter(pk=between.pk).update(
+            sent_at=now + dt.timedelta(minutes=2)
+        )
+        with time_machine.travel(now + dt.timedelta(minutes=3)):
+            self.post(event("email.delivered", email_id="clearing-id"))
+        self.cleo.refresh_from_db()
+        self.assertIsNone(self.cleo.mail_undeliverable_at)
+        self.assertEqual(self.cleo.mail_cleared_at, now + dt.timedelta(minutes=1))
+        self.post(event("email.bounced", email_id="between-id", bounce=PERMANENT))
         self.cleo.refresh_from_db()
         self.assertIsNotNone(self.cleo.mail_undeliverable_at)
 

@@ -293,6 +293,60 @@ class WhatPushesTest(PushBase):
         self.assertEqual(Notification.objects.filter(user=self.bob).count(), 1)
         self.assertEqual(push.send_due(start + dt.timedelta(minutes=13)), 0)
 
+    def edit_notes(self, notes, at_minute):
+        with time_machine.travel(
+            self.start + dt.timedelta(minutes=at_minute), tick=False
+        ):
+            self.act(lambda: ops.update_todo(self.todo, actor=self.ada, notes=notes))
+
+    def test_a_read_mention_merged_into_isnt_pushed(self):
+        """Read in the lantern, the mention is seen: a merged edit keeping
+        it pushes nothing (found 2026-11-29, verification round 6: reading
+        moved ``waiting_since``, the edit pushed the old mention)"""
+        self.edit_notes(f"Two poles, {mentions.syntax(self.bob)}?", 1)
+        with time_machine.travel(self.start + dt.timedelta(minutes=2), tick=False):
+            lantern.read(self.bob, item=self.todo)
+        self.edit_notes(f"Three poles, {mentions.syntax(self.bob)}?", 3)
+        self.assertEqual(push.send_due(self.start + dt.timedelta(minutes=14)), 0)
+
+    def test_a_mention_new_since_reading_is_pushed(self):
+        """Removed and mentioned again after reading: new, pushed"""
+        self.edit_notes(f"Two poles, {mentions.syntax(self.bob)}?", 1)
+        with time_machine.travel(self.start + dt.timedelta(minutes=2), tick=False):
+            lantern.read(self.bob, item=self.todo)
+        self.edit_notes("Two poles", 3)
+        self.edit_notes(f"Three poles, {mentions.syntax(self.bob)}?", 4)
+        self.assertEqual(Notification.objects.filter(user=self.bob).count(), 1)
+        self.assertEqual(push.send_due(self.start + dt.timedelta(minutes=15)), 1)
+
+    def test_a_revived_mention_isnt_pushed_twice(self):
+        """Pushed, then marked sent without a mail and told again by a
+        merged edit: the mention was pushed already (verification round
+        6's risk: reviving reset ``pushed_at``)"""
+        # An edit session kept going: pushed after ``WAIT_AT_MOST``
+        for minute in [1, 9, 17, 25]:
+            self.edit_notes(f"{minute} poles, {mentions.syntax(self.bob)}?", minute)
+        self.assertEqual(push.send_due(self.start + dt.timedelta(minutes=32)), 1)
+        Notification.objects.filter(user=self.bob).update(
+            sent_at=self.start + dt.timedelta(minutes=32), skipped=True
+        )
+        self.edit_notes(f"Three poles, {mentions.syntax(self.bob)}?", 34)
+        notification = Notification.objects.get(user=self.bob)
+        self.assertIsNone(notification.sent_at)
+        self.assertEqual(push.send_due(self.start + dt.timedelta(minutes=60)), 0)
+
+    def test_a_revived_mention_from_before_subscribing(self):
+        """Marked sent without a mail before the device subscribed, told
+        again by a merged edit: still from before (verification round 6)"""
+        self.edit_notes(f"Two poles, {mentions.syntax(self.bob)}?", 1)
+        Notification.objects.filter(user=self.bob).update(
+            sent_at=self.start + dt.timedelta(minutes=2), skipped=True
+        )
+        self.phone.created_at = self.start + dt.timedelta(minutes=3)
+        self.phone.save()
+        self.edit_notes(f"Three poles, {mentions.syntax(self.bob)}?", 4)
+        self.assertEqual(push.send_due(self.start + dt.timedelta(minutes=20)), 0)
+
     def test_a_mention_after_marking_unread_gets_its_own_hours(self):
         """Its 12 hours of trying start again, as for one marked sent
         without a mail and told again (found 2026-11-29, verification)"""

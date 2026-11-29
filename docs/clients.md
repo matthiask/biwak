@@ -15,7 +15,9 @@ other side.
 - **Only people they work with:** a client sees the members of the
   project and people who act in what they see (a comment's author, for
   example), not the rest of the staff. Of addresses, they see only
-  those of people in their own organization.
+  those of people in their own organization: somebody without a name is
+  "Someone at Example Ltd" to them (their organization; "Someone"
+  without one).
 
 ## Showing and hiding
 

@@ -196,7 +196,9 @@ einzeln, und es ist unabhängig von den Mails: Du kannst beides wollen,
 oder nur Push-Benachrichtigungen mit „Keine Mails“.
 
 - Sie kommen wie Mails etwa zehn Minuten nach der Änderung, eine pro
-  Eintrag, und nicht, wenn du es vorher in der Laterne gelesen hast.
+  Eintrag, und nicht, wenn du es vorher in der Laterne gelesen hast. Eine
+  Erwähnung kommt einmal: Weitere Änderungen am selben Text bringen sie
+  nicht noch einmal.
 - Nicht in deinen Ruhezeiten: Was dann für dich war, kommt zu Beginn
   deiner Arbeitszeit, ausser du hast es vorher in der Laterne gelesen.
   Nicht, während du abwesend bist, und auch nicht später: Die Laterne

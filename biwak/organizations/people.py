@@ -19,7 +19,7 @@ from django.utils.translation import gettext as _, gettext_lazy
 from django.views.decorators.http import require_POST
 
 from biwak.accounts import operations as accounts_ops
-from biwak.accounts.models import User, own_staff
+from biwak.accounts.models import User, own_staff, shows_email
 from biwak.activity import feed
 from biwak.activity.feed import people_visible_to
 from biwak.forms import Form, next_url
@@ -90,17 +90,6 @@ def linked_name(person, label, known):
             label,
         )
     return conditional_escape(label)
-
-
-def shows_email(viewer, user):
-    """Whether ``viewer`` sees ``user``'s address: staff and externals
-    everybody's they see, clients only those of their own organization
-    (decided 2026-11-29 by the user, verification: everywhere, the People
-    page, a project's people page and the API)"""
-    return not viewer.is_client or (
-        viewer.organization_id is not None
-        and user.organization_id == viewer.organization_id
-    )
 
 
 def decorate(user, viewer):

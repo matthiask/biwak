@@ -297,7 +297,8 @@ class ReadNotMailedTest(LanternTestCase):
 
     def test_reading_clears_marked_unread(self):
         """Marked unread, then read: a merged edit is mailed and pushed
-        again (decided 2026-11-29 by the user, verification round 4)"""
+        again (decided 2026-11-29 by the user, verification round 4), the
+        push for a mention new since (verification round 6)"""
         from biwak.activity import push
         from biwak.activity.test_push import subscribe_device
 
@@ -310,6 +311,7 @@ class ReadNotMailedTest(LanternTestCase):
         lantern.read(self.bob)
         self.assertTrue(lantern.unread(self.bob, item=self.todo))
         lantern.read(self.bob, item=self.todo)
+        self.act(lambda: ops.update_todo(self.todo, actor=self.ada, notes="Nobody"))
         self.act(
             lambda: ops.update_todo(
                 self.todo, actor=self.ada, notes=f"{mentions.syntax(self.bob)} too"

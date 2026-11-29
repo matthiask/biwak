@@ -284,8 +284,10 @@ die sie kennen dürfen. Dich selbst abwesend melden:
 „Per Mail einladen“ auf der Personenseite eines Projekts (mit diesem
 Projekt gewählt) öffnet ein Formular für mehrere Personen auf einmal.
 Wähle die Projekte, ob sie „Nur wenn markiert“ (der Standard) oder über
-„Alles Neue“ benachrichtigt werden, und fülle eine Zeile pro Person aus: Adresse, Name,
-Organisation (leer: die der Domain der Adresse) und, für Admins,
+„Alles Neue“ benachrichtigt werden, und fülle eine Zeile pro Person aus: Adresse, Name
+(freiwillig: Ohne ihn lesen alle, die die Adresse nicht sehen dürfen,
+„Jemand von“ der Organisation), Organisation (leer: die der Domain der
+Adresse) und, für Admins,
 Mitarbeitende oder Kund:in. Verlässt du die Adresse, werden die
 Organisation ihrer Domain und, für Admins, die Rolle, die zu ihr passt,
 eingesetzt: Mitarbeitende für die eigene und externe Organisationen,
@@ -325,7 +327,8 @@ aktiviert. „Inaktiv“ auf der Seite Personen zeigt sie; „Aktivieren…“
 (dort oder auf der Seite der Person) aktiviert sie, mit einer Checkbox,
 um die Einladungsmail zu senden (nicht an Adressen, deren Mails
 zurückkamen, und nicht an jemanden ohne Projekt: Lade die Person
-stattdessen in eines ein, das aktiviert sie auch); sie abonnieren die
+stattdessen in eines ein, das aktiviert sie auch; ohne die Mail steht
+eine frühere Einladung nicht mehr unter „Eingeladen“); sie abonnieren die
 offenen To-dos, die ihnen zugewiesen sind, sonst ändert sich nichts. „Deaktivieren…“ ist für
 jemanden, der nicht mehr dabei ist: Die Person wird überall abgemeldet,
 ihre API-Tokens, ihr Kalenderlink und ihre Geräte für

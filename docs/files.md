@@ -132,7 +132,8 @@ a file that can't be uploaded (too big) says so on its row while the
 others go on. The people notified get one notification and one mail for
 all of them ("Ada uploaded 5 files to Minutes"), not one per file; more
 files uploaded into the same folder within ten minutes join it, and the
-mail waits until all files are up, or an hour at most.
+mail waits until all files are up, or an hour at most; so does a daily
+digest.
 
 A file's page shows a preview for images (up to 50 megapixels) and
 PDFs, its description,

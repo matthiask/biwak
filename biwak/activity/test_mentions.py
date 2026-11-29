@@ -253,10 +253,13 @@ class MentionsTest(TestCase):
             [r["name"] for r in mentions.candidates(salaries, "bo", for_user=self.ada)],
             ["Bob Example"],
         )
-        # Clients: members only, no addresses, not by address
+        # Clients: members only, their own organization's addresses
+        # (``shows_email()``), not by address
         result = mentions.candidates(self.todo, "", for_user=self.cleo)
-        self.assertEqual({r["name"] for r in result}, {"Ada Example", "Cleo Example"})
-        self.assertEqual({r["email"] for r in result}, {""})
+        self.assertEqual(
+            {r["name"]: r["email"] for r in result},
+            {"Ada Example": "", "Cleo Example": "cleo@example.org"},
+        )
         self.assertEqual(
             mentions.candidates(self.todo, "example.org", for_user=self.cleo), []
         )
@@ -310,7 +313,10 @@ class NewItemMentionsTest(TestCase):
         result = self.get(self.cleo)
         self.assertEqual(set(result), {"Ada Example", "Cleo Example"})
         self.assertTrue(result["Cleo Example"]["available"])
-        self.assertEqual({r["email"] for r in result.values()}, {""})
+        self.assertEqual(
+            {name: r["email"] for name, r in result.items()},
+            {"Ada Example": "", "Cleo Example": "cleo@example.org"},
+        )
         self.assertEqual(self.get(self.cleo, q="example.org"), {})
         self.assertEqual(self.get(self.cleo, q="Bob"), {})
 

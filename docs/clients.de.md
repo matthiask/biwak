@@ -17,7 +17,8 @@ weisst, wie es von der anderen Seite aussieht.
   Mitglieder des Projekts und Personen, die in dem handeln, was sie
   sehen (zum Beispiel wer einen Kommentar geschrieben hat), nicht den
   Rest der Mitarbeitenden. Adressen sehen sie nur von Personen ihrer
-  eigenen Organisation.
+  eigenen Organisation: Wer keinen Namen hat, heisst für sie „Jemand von
+  Example AG“ (die Organisation der Person; „Jemand“ ohne eine).
 
 ## Zeigen und verbergen
 

@@ -989,6 +989,33 @@ def _digest_due(user, local):
     return user.quiet_hours or local.time() >= DIGEST_AT
 
 
+def _whole_batches(unsent, pks, now):
+    """The digest's notifications with the rest of the batches of files
+    among them (those after midnight, or not held), None while one is
+    still going up (``uploading()``): the digest waits for it (decided
+    2026-11-29 by the user, verification round 6: it took the part held
+    or from before midnight, the rest came the next day)"""
+    batches = set(
+        Notification.objects.filter(
+            pk__in=pks, event__action=Action.CREATED, event__data__has_key="batch"
+        ).values_list("event__data__batch", flat=True)
+    )
+    if not batches:
+        return pks
+    pks = set(pks) | set(
+        unsent.filter(
+            event__action=Action.CREATED, event__data__batch__in=batches
+        ).values_list("pk", flat=True)
+    )
+    groups = _groups(Notification.objects.filter(pk__in=pks))
+    if any(
+        what[0] == "batch" and uploading(group, now)
+        for (_user, what), group in groups.items()
+    ):
+        return None
+    return sorted(pks)
+
+
 def send_mails(*, now=None):
     """Sends what's due; returns how many mails. Notifications read in the
     lantern before they're due are left out (and kept, the lantern lists
@@ -1054,6 +1081,9 @@ def send_mails(*, now=None):
             pks = [pk for pk in found if pk not in later]
             if not pks:
                 continue
+        pks = _whole_batches(unsent.filter(user=user), pks, now)
+        if pks is None:
+            continue
         count += _mail(
             user,
             pks,

@@ -40,12 +40,12 @@ def display_names(viewer):
         )
         by_name = defaultdict(list)
         for person in people:
-            by_name[person.get_short_name().casefold()].append(person)
+            by_name[person.short_name_for(viewer).casefold()].append(person)
         names = {}
         for same in by_name.values():
             for person in same:
                 names[person.pk] = (
-                    person.get_short_name()
+                    person.short_name_for(viewer)
                     if len(same) == 1
                     else short_label(person, same)
                 )

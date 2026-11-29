@@ -1,0 +1,156 @@
+"""People without a name (specs/people.md, "Names"): readers who may not
+see their address (``people.shows_email()``) read "Someone at Example Ltd"
+("Someone" without an organization), never the address; those who see it
+read the address (decided 2026-11-29 by the user, verification round 6)"""
+
+from django.core import mail
+from django.test import TestCase, override_settings
+
+from biwak.accounts.readers import reading_as
+from biwak.activity.mails import send_mails
+from biwak.items import operations as item_ops
+from biwak.organizations.models import Organization
+from biwak.test_utils import person, project
+
+
+ADDRESS = "olga.private@other.example"
+
+
+class NamelessTest(TestCase):
+    def setUp(self):
+        self.ada = person("Ada")
+        self.cleo = person("Cleo", client=True)
+        self.other = Organization.objects.create(name="Other Client Ltd", kind="client")
+        # Invited without a name
+        self.olga = person("Olga", client=True, organization=self.other)
+        self.olga.full_name = ""
+        self.olga.email = ADDRESS
+        self.olga.save()
+        # A colleague of Olga's, who sees her address
+        self.otto = person("Otto", client=True, organization=self.other)
+        self.project = project(members=[self.ada, self.cleo, self.olga, self.otto])
+        self.todolist = item_ops.create_list(
+            project=self.project, title="Packing", creator=self.ada, visible=True
+        )
+        self.todo = item_ops.create_todo(
+            todolist=self.todolist, title="Order the tent", creator=self.ada
+        )
+
+    def test_the_name_per_reader(self):
+        for reader, name, short in [
+            (self.cleo, "Someone at Other Client Ltd", "Someone at Other Client Ltd"),
+            (None, "Someone at Other Client Ltd", "Someone at Other Client Ltd"),
+            (self.otto, ADDRESS, "olga.private"),
+            (self.olga, ADDRESS, "olga.private"),
+            (self.ada, ADDRESS, "olga.private"),
+        ]:
+            with self.subTest(reader=reader), reading_as(reader):
+                self.assertEqual(str(self.olga), name)
+                self.assertEqual(self.olga.get_short_name(), short)
+
+    def test_an_individual(self):
+        self.olga.organization = None
+        self.olga.save()
+        with reading_as(self.cleo):
+            self.assertEqual(str(self.olga), "Someone")
+        with reading_as(self.olga):
+            self.assertEqual(str(self.olga), ADDRESS)
+
+    def test_the_projects_people_page(self):
+        self.client.force_login(self.cleo)
+        response = self.client.get(f"/projects/{self.project.pk}/people/")
+        self.assertNotContains(response, "olga.private")
+        self.assertContains(response, "Someone at Other Client Ltd")
+        self.client.force_login(self.ada)
+        response = self.client.get(f"/projects/{self.project.pk}/people/")
+        self.assertContains(response, ADDRESS)
+
+    def test_the_person_page(self):
+        self.client.force_login(self.cleo)
+        response = self.client.get(f"/people/{self.olga.pk}/")
+        self.assertNotContains(response, "olga.private")
+        self.assertContains(response, "Someone at Other Client Ltd")
+
+    def test_the_api(self):
+        self.client.force_login(self.cleo)
+        response = self.client.get(f"/api/v1/projects/{self.project.pk}/members/")
+        self.assertNotIn("olga.private", response.content.decode())
+        (olga,) = [m for m in response.json() if m["id"] == self.olga.pk]
+        self.assertEqual(olga["name"], "Someone at Other Client Ltd")
+        self.client.force_login(self.ada)
+        response = self.client.get(f"/api/v1/projects/{self.project.pk}/members/")
+        self.assertIn(ADDRESS, response.content.decode())
+
+    def test_the_api_with_a_token(self):
+        from biwak.accounts.models import APIToken
+
+        self.client.logout()
+        _token, secret = APIToken.create_for(user=self.cleo, title="T", access="read")
+        response = self.client.get(
+            f"/api/v1/projects/{self.project.pk}/members/",
+            headers={"authorization": f"Bearer {secret}"},
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertNotIn("olga.private", response.content.decode())
+
+    def test_the_mention_list(self):
+        self.client.force_login(self.cleo)
+        response = self.client.get(f"/items/{self.todo.pk}/mentionable/?q=")
+        self.assertNotIn("olga.private", response.content.decode())
+        self.assertIn("Someone at Other Client Ltd", response.content.decode())
+
+    def test_a_comment(self):
+        item_ops.add_comment(self.todo, author=self.olga, content="Two poles")
+        self.client.force_login(self.cleo)
+        response = self.client.get(f"/todos/{self.todo.pk}/")
+        self.assertContains(response, "Two poles")
+        self.assertNotContains(response, "olga.private")
+
+    @override_settings(DEFAULT_FROM_EMAIL="biwak@example.org")
+    def test_a_mails_sender(self):
+        import datetime as dt
+
+        from django.utils import timezone
+
+        from biwak.activity.operations import subscribe
+
+        subscribe(self.ada, self.todo)
+        subscribe(self.cleo, self.todo)
+        with self.captureOnCommitCallbacks(execute=True):
+            item_ops.add_comment(self.todo, author=self.olga, content="Two poles")
+        with self.captureOnCommitCallbacks(execute=True):
+            send_mails(now=timezone.now() + dt.timedelta(minutes=11))
+        (message,) = [m for m in mail.outbox if m.to == [self.cleo.email]]
+        self.assertEqual(
+            message.from_email,
+            '"Someone at Other Client Ltd (Biwak)" <biwak@example.org>',
+        )
+        self.assertNotIn("olga.private", message.body)
+        (message,) = [m for m in mail.outbox if m.to == [self.ada.email]]
+        self.assertIn(ADDRESS, message.from_email)
+
+
+class MentionListAddressesTest(TestCase):
+    """The ``@`` list's addresses follow ``shows_email()`` like the rest of
+    the API (verification round 6): clients see their own organization's"""
+
+    def setUp(self):
+        self.ada = person("Ada")
+        self.cleo = person("Cleo", client=True)
+        self.carl = person("Carl", client=True)
+        self.project = project(members=[self.ada, self.cleo, self.carl])
+        todolist = item_ops.create_list(
+            project=self.project, title="Packing", creator=self.ada, visible=True
+        )
+        self.todo = item_ops.create_todo(
+            todolist=todolist, title="Order the tent", creator=self.ada
+        )
+
+    def test_a_client(self):
+        self.client.force_login(self.cleo)
+        people = {
+            p["id"]: p["email"]
+            for p in self.client.get(f"/items/{self.todo.pk}/mentionable/?q=").json()
+        }
+        self.assertEqual(people[self.carl.pk], "carl@example.org")
+        self.assertEqual(people[self.ada.pk], "")

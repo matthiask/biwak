@@ -152,7 +152,11 @@ own time zone per question goes (`checkins.md`, decided 2026-11-22).
   of files still going up then waits its usual time, as without quiet
   hours (`mails.uploading()`; decided 2026-11-29 by the user,
   verification: its first files went at the start, the rest in a mail
-  of their own). Digests
+  of their own). So does a digest, with or without quiet hours, and it
+  takes the whole batch, also its files after midnight or not held
+  (`mails._whole_batches()`; decided 2026-11-29 by the user,
+  verification round 6: it took the held part, or the part before
+  midnight, the rest came the next day). Digests
   have no cap, so neither has the mail after being away.
 - **Wording:** "Out of office" (the settings' heading), "I'm back",
   "Welcome back.", "Set away…" and "End away" (admins), "Set Ada away"

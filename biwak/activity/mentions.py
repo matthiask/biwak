@@ -15,14 +15,13 @@ tokens) or of the mail (``reading_as()``); nobody set reads like a client.
 """
 
 import re
-from contextlib import contextmanager
-from contextvars import ContextVar
 
 from django.db import models
 from django.utils.translation import gettext as _
 
-from biwak.accounts.models import User
+from biwak.accounts.models import User, shows_email
 from biwak.accounts.quiet import away_detail, away_notice
+from biwak.accounts.readers import reader, reading_as  # noqa: F401
 from biwak.activity.models import Mention
 from biwak.activity.notify import people_who_see
 from biwak.activity.operations import is_importing, subscribe
@@ -38,26 +37,6 @@ MENTION_NAME = re.compile(r"(?<![\w@\[])@([^\W\d_][\w-]*)(?![\w@-])")
 
 # How many people the list offers at most
 LIMIT = 10
-
-# A function returning who reads the texts rendered now (see reader())
-_reader = ContextVar("mention_reader", default=None)
-
-
-@contextmanager
-def reading_as(person):
-    """Renders texts for ``person``, or for whoever a function returns
-    (the request's user, set late by the API's token authentication)"""
-    token = _reader.set(person if callable(person) else lambda: person)
-    try:
-        yield
-    finally:
-        _reader.reset(token)
-
-
-def reader():
-    """Who reads the texts rendered now, or None"""
-    get = _reader.get()
-    return get() if get else None
 
 
 def known_to(people, project, person):
@@ -125,7 +104,8 @@ def title(text, item=None):
 def candidates(item, query, *, for_user):
     """The ``@`` list: people matching ``query``, those who can see the item
     first; the others greyed out with the reason. Clients only find the
-    project's members and not by email, and don't see addresses."""
+    project's members and not by email, and see only their own
+    organization's addresses (``shows_email()``)."""
     return candidates_for(
         item.project, item.is_client_visible, query, for_user=for_user
     )
@@ -175,11 +155,13 @@ def candidates_for(project, visible, query, *, for_user):
     return [
         {
             "id": user.pk,
-            "name": str(user),
+            "name": user.name_for(for_user),
             "organization": user.organization_name,
-            "short_name": names.get(user.pk) or user.get_short_name(),
+            "short_name": names.get(user.pk) or user.short_name_for(for_user),
             "avatar": user.avatar_data,
-            "email": "" if for_user.is_client else user.email,
+            # As everywhere (``shows_email()``): clients their own
+            # organization's (verification round 6)
+            "email": user.email if shows_email(for_user, user) else "",
             "available": user.pk in available,
             "reason": reason(user),
             # Still mentionable, the note shown once (specs/quiet-hours.md)

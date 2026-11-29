@@ -36,6 +36,36 @@ class InvitationsCLITest(test_cli.CLITest):
         self.assertEqual(project_ops.notify_choice(bob, self.shop), "tagged")
         self.assertEqual([m.to for m in mail.outbox], [["dora@example.net"]])
 
+    def test_with_a_name(self):
+        """Names stay optional; ``--name`` for one address (decided
+        2026-11-29 by the user, verification round 6)"""
+        with self.captureOnCommitCallbacks(execute=True):
+            output = self.biwak(
+                "invitations",
+                "create",
+                "dora@example.net",
+                "--name",
+                "Dora Example",
+                "--project",
+                self.project.pk,
+            ).output
+        self.assertIn("Invited: Dora Example", output)
+        dora = User.objects.get(email="dora@example.net")
+        self.assertEqual(dora.full_name, "Dora Example")
+        result = self.biwak(
+            "invitations",
+            "create",
+            "eve@example.net",
+            "fay@example.net",
+            "--name",
+            "Eve Example",
+            "--project",
+            self.project.pk,
+        )
+        self.assertEqual(result.exit_code, 2)
+        self.assertIn("--name names one person", result.output)
+        self.assertFalse(User.objects.filter(email="eve@example.net").exists())
+
     def test_errors_invite_nobody(self):
         result = self.biwak(
             "invitations",

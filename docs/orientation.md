@@ -248,8 +248,9 @@ they may know. Setting yourself away: [Notifications](notifications.md).
 email" on a project's people page (with that project chosen), opens one
 form for several people at once. Choose the projects, whether they are
 notified "Only when tagged" (the default) or about "Everything new", and fill a row per person:
-address, name, organization (left empty: the one of the address's
-domain) and, for admins, staff or client. Leaving the address fills in
+address, name (optional: without one, people who may not see the
+address read "Someone at" the organization), organization (left empty:
+the one of the address's domain) and, for admins, staff or client. Leaving the address fills in
 the organization of its domain and, for admins, the role that fits it:
 staff for your own and external organizations, client otherwise, unless
 you changed those fields in that row. A new organization typed in a row
@@ -280,7 +281,8 @@ and get no mail until someone activates them. "Inactive" on the People
 page lists them; "Activate…" (there, or on the person's page) activates
 them, with a checkbox to send the invitation mail (not to addresses that
 bounced, and not to somebody in no project: invite them to one instead,
-which activates them too);
+which activates them too; without the mail, an earlier invitation no
+longer shows under "Invited");
 they're subscribed to the open to-dos assigned to them, nothing else
 changes. "Deactivate…" is for somebody who left:
 they are signed out everywhere, their API tokens, calendar link and

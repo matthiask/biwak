@@ -175,7 +175,11 @@ in Basecamp are created active (decided 2026-11-22,
   through the outbox; `invited_by` and `invited_at` are set then, so they
   show as invited until they sign in. Not to addresses that bounced
   (`mail_undeliverable_at`): they can be activated, the page says the
-  mail wasn't sent, and they aren't marked as invited.
+  mail wasn't sent, and they aren't marked as invited. Activated
+  without the mail (or with it to a bounced address), `invited_by` and
+  `invited_at` are cleared: an earlier invitation, withdrawn by
+  deactivating, doesn't come back under "Invited" with "Resend" (decided
+  2026-11-29 by the user, verification round 6).
 - **Not with the mail for somebody in no project** (none that isn't
   archived; decided by the user 2026-11-28, verification round 1): the
   mail would name none, so `activate()` refuses (`ActivationError`, all

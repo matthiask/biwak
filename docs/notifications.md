@@ -166,7 +166,8 @@ its own, and it's independent of mails: you may want both, or pushes
 only with "No mails".
 
 - They come like mails, about ten minutes after the change, one per
-  item, and not when you read it in the lantern before.
+  item, and not when you read it in the lantern before. A mention comes
+  once: further edits of the same text don't bring it again.
 - Not in your quiet hours: what was for you then comes at the start of
   your working time, unless you read it in the lantern before. Not while
   you're away, and not later either: the lantern has it.

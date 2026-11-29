@@ -383,6 +383,7 @@ def _tell(people, event):
             revived[user] = pk
         else:
             last_sent[user] = created_at
+    seen_pushes = _seen_pushes(event, existing.filter(user__in=unsent | set(revived)))
     if revived:
         Notification.objects.filter(pk__in=revived.values()).update(
             sent_at=None,
@@ -429,6 +430,15 @@ def _tell(people, event):
         existing.filter(user__in=mentioned_after_marking, sent_at=None).update(
             marked_unread_at=None, pushed_at=None, push_tried_at=None, waiting_since=now
         )
+    for pk, seen_at in seen_pushes.items():
+        if seen_at is None:
+            # A mention new since: its own 12 hours of trying, as when
+            # marked unread
+            Notification.objects.filter(pk=pk).update(
+                pushed_at=None, push_tried_at=None
+            )
+        else:
+            Notification.objects.filter(pk=pk).update(pushed_at=seen_at)
     new = [
         user
         for user in people
@@ -452,6 +462,49 @@ def _tell(people, event):
         [user.pk for user in told], item=event.item, visible=event.is_client_visible
     )
     return told
+
+
+def _seen_pushes(event, notifications):
+    """The notifications told again whose mention isn't to be pushed (any
+    more), with their ``pushed_at`` from then on, and None for those to
+    push again: a merged edit pushes only a mention new since the last
+    push or reading in the lantern, and one made after the person's first
+    device subscribed (found 2026-11-29, verification round 6: reading,
+    or being marked sent without a mail, made the edit push the old
+    mention again, also one from before subscribing, and pushed a revived
+    one twice). Mentions of the item's own texts, the only ones an edit
+    merges."""
+    from biwak.accounts.models import PushSubscription
+
+    rows = list(notifications.values_list("pk", "user", "pushed_at", "read_at"))
+    users = {user for _pk, user, _pushed, _read in rows}
+    mentioned = dict(
+        Mention.objects.filter(
+            item=event.item, comment=None, user__in=users
+        ).values_list("user", "created_at")
+    )
+    devices = dict(
+        PushSubscription.objects
+        .filter(user__in=users)
+        .values("user")
+        .annotate(first=models.Min("created_at"))
+        .values_list("user", "first")
+    )
+    now = timezone.now()
+    result = {}
+    for pk, user, pushed_at, read_at in rows:
+        seen_at = max((at for at in [pushed_at, read_at] if at), default=None)
+        mention_at = mentioned.get(user)
+        if mention_at is not None and (
+            user not in devices or devices[user] > mention_at
+        ):
+            # From before subscribing
+            result[pk] = seen_at or now
+        elif mention_at is not None and seen_at and mention_at > seen_at:
+            result[pk] = None
+        elif seen_at:
+            result[pk] = seen_at
+    return result
 
 
 def everybody(project, item=None, *, visible):

@@ -547,7 +547,7 @@ def member_remove(request, pk, user_pk):
         )
         intro += " " + _("Open to-dos in it assigned to you lose you as assignee.")
     else:
-        name = user.full_name or user.email
+        name = str(user)
         title = _("Remove %(name)s from %(project)s?") % {
             "name": name,
             "project": project.name,

@@ -69,7 +69,11 @@ forever.
   never checked but set by `changepassword`: decided 2026-11-29 by the
   user, verification round 6, the rows before scrubbed by
   `audit/0004_passwords_left_out`; a migration redoing
-  `audit_tables("accounts_user")` keeps it excluded; push
+  `audit_tables("accounts_user")` keeps it excluded, which
+  `biwak/audit/test_secrets.py` checks for every secret below in the
+  triggers' arguments; the updates the scrubs left with nothing changed
+  are deleted by `audit/0005_emptied_rows_deleted`, decided 2026-11-29
+  by the user, verification round 6; push
   keys and endpoints, API tokens' `key_hash`, the calendar token,
   passkey data; decided 2026-11-28 by the user, verification round 2,
   for the endpoints and `key_hash`; the rows written before were
