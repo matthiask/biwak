@@ -111,13 +111,14 @@ def subscribe_assigned(user):
     2026-11-29 by the user, verification round 4; the import brings
     Basecamp's subscribers, often not the assignees). Assigned means
     subscribed, so it overrides an earlier unsubscribing, like
-    assigning."""
+    assigning. Trashed ones too, so restoring one finds them subscribed
+    (decided 2026-11-29 by the user, verification)."""
     from biwak.activity.operations import subscribe
     from biwak.items.models import Item, Kind
 
     todos = (
         Item.objects
-        .visible_to(user)
+        .visible_to(user, with_trashed=True)
         .filter(
             kind=Kind.TODO,
             todo__assignees=user,

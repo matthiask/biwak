@@ -162,7 +162,9 @@ in Basecamp are created active (decided 2026-11-22,
   them** that they see (`subscribe_assigned()`, decided 2026-11-29 by
   the user, verification round 4: "if they are assigned they have to
   receive updates"; the import brings Basecamp's subscribers, often not
-  the assignees), explicitly, like assigning. "Activate…" says so: "They
+  the assignees), explicitly, like assigning; trashed ones too, so
+  restoring one finds them subscribed (decided 2026-11-29 by the user,
+  verification: restoring subscribes nobody). "Activate…" says so: "They
   can sign in again and get notifications, and they're subscribed to the
   open to-dos assigned to them. Nothing else changes." (decided
   2026-11-29 by the user, verification round 5). Completed to-dos stay as
