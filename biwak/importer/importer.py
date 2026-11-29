@@ -2541,13 +2541,17 @@ class Importer(Resolver):
         is asked when something is. The group's mapping notes it trashed
         only once its to-dos are: a run stopped before the project's end
         finds it missing again (found 2026-11-29 in verification round 5:
-        its to-dos were never trashed)."""
+        its to-dos were never trashed). Only this Basecamp project's groups
+        (``_missing()``): one moved to another Basecamp project is that
+        one's, wherever its list is (found 2026-11-29 after verification
+        round 6: the runs of both trashed and restored it by turns)."""
         if item is None or item.pk in self._created_items:
             return
         listed = {rec["id"] for rec in groups}
         gone = list(
             ImportedObject.objects
             .filter(
+                Q(basecamp_bucket=self._bucket) | Q(basecamp_bucket=None),
                 basecamp_type=rec_type,
                 content_type=ContentType.objects.get_for_model(Group),
                 object_id__in=Group.objects.filter(todolist=item.todolist).values("pk"),

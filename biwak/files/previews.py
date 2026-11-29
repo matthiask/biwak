@@ -10,6 +10,7 @@ after the visibility check.
 import io
 import logging
 import threading
+import weakref
 
 from django.core.files.base import ContentFile
 from PIL import ImageOps
@@ -27,6 +28,19 @@ WIDTH = 400
 HEIGHT = 4000
 # pdfium isn't thread safe
 _pdfium = threading.Lock()
+# One request of the process makes a preview, the others for the same file
+# wait for it (``_making()``)
+_previews = weakref.WeakValueDictionary()
+_previews_lock = threading.Lock()
+
+
+def _making(name):
+    """The process's lock for making the preview ``name``, gone with its
+    last user"""
+    with _previews_lock:
+        if (lock := _previews.get(name)) is None:
+            lock = _previews[name] = threading.Lock()
+        return lock
 
 
 def _scale(width, height):
@@ -92,6 +106,17 @@ def preview_for(version):
         return None
     storage = version.file.storage
     name = preview_name(version.file.name)
+    if storage.exists(name):
+        return name
+    with _making(name):
+        return _make(version, storage, name)
+
+
+def _make(version, storage, name):
+    """``preview_for()`` under the lock for ``name``: checked again, a
+    request before this one may have made it meanwhile (a slow PDF's
+    requests rendered it again one after the other, behind ``_pdfium``;
+    found 2026-11-29 after verification round 6)"""
     if storage.exists(name):
         return name
     failed = failed_preview_name(version.file.name)

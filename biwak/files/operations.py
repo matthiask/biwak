@@ -243,7 +243,7 @@ def _typed_since(version, base):
     return [version.created_by_id, *(u.pk for u in version.coauthors.all())]
 
 
-def _save(item, doc, *, actor=None, new_version=False, name_authors=False):
+def _save(item, doc, *, actor=None, new_version=False, name_authors=False, exact=None):
     """Merges what was typed live (and edits through ``live.apply_text()``)
     into ``Doc.content``; a new text sets the doc's title, its first line
     (specs/doc-titles.md). One ``edited`` event
@@ -255,8 +255,14 @@ def _save(item, doc, *, actor=None, new_version=False, name_authors=False):
     itself), otherwise when somebody other than the actor typed some of
     it ("Save as a version", a save through the API, a restore; found
     2026-11-28, verification round 2: those were logged as the actor's),
-    and the request's name comes back afterwards."""
+    and the request's name comes back afterwards. ``exact`` (a restore's
+    text) is stored as it is when the merged document means it: the
+    serializer keeps the current text's line breaks at the end and the
+    source of unchanged blocks (found 2026-11-29 after verification round
+    6: a restored version lost its line break at the end)."""
     merged = live.merge(doc)
+    if exact is not None and ytext.means(live.load(doc.pk), exact):
+        merged = (exact, *merged[1:])
     authors = merged[1]
     if not authors or not (name_authors or any(a != actor for a in authors)):
         return _store(item, doc, merged, actor=actor, new_version=new_version)
@@ -570,7 +576,7 @@ def restore_doc_version(item, version, *, actor):
     with user_name_kept():
         _save(item, doc, name_authors=True)
     live.apply_text(doc, version.content, user=actor)
-    _save(item, doc, actor=actor, new_version=True)
+    _save(item, doc, actor=actor, new_version=True, exact=version.content)
     return doc.versions.first()
 
 

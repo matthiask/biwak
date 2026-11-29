@@ -148,7 +148,11 @@ for or removes somebody else.
   by the version rules, so it's kept in the version before), then the
   old text replaces the state's, in the open editors too (decided
   2026-11-29 by the user, verification round 6: applied as a diff, it
-  kept others' typing and lost typing in a block it removed). The
+  kept others' typing and lost typing in a block it removed), and
+  stored as the version has it, its line breaks at the end and the
+  source of every block (`_save()`'s `exact`, when the merged document
+  means it; decided 2026-11-29, after verification round 6: the
+  serializer kept the current text's line break at the end). The
   version's page warns the person restoring when somebody else has
   typing not saved yet ("Bob is typing: what isn't saved yet is kept in
   the version before the restored one."), naming only who may still

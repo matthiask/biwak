@@ -306,6 +306,31 @@ class DocTest(Fixture, TestCase):
         self.assertEqual(self.doc.doc.content, "One")
         self.assertEqual([v.content for v in self.versions()], ["One", "Two", "One"])
 
+    def test_restoring_restores_the_text_exactly(self):
+        """Its line breaks at the end too, not the current text's (found
+        2026-11-29 after verification round 6: the serializer kept the
+        current text's)"""
+        doc = bare_doc(
+            project=self.project, title="Notes", content="One\n", creator=self.ada
+        )
+        operations.update_doc(doc, actor=self.bob, content="", new_version=True)
+        operations.update_doc(doc, actor=self.bob, content="Two", new_version=True)
+        doc.doc.refresh_from_db()
+        self.assertEqual(doc.doc.content, "Two")
+        old = doc.doc.versions.last()
+        operations.restore_doc_version(doc, old, actor=self.ada)
+        doc.doc.refresh_from_db()
+        self.assertEqual(doc.doc.content, "One\n")
+        self.assertEqual(doc.doc.versions.first().content, "One\n")
+        # Only the source differs from the current text: restored all the
+        # same, a version of its own
+        DocVersion.objects.filter(pk=old.pk).update(content="One\n\n")
+        old.refresh_from_db()
+        operations.restore_doc_version(doc, old, actor=self.ada)
+        doc.doc.refresh_from_db()
+        self.assertEqual(doc.doc.content, "One\n\n")
+        self.assertEqual(doc.doc.versions.first().content, "One\n\n")
+
     def test_restoring_another_docs_version(self):
         other = bare_doc(project=self.project, title="Other", creator=self.ada)
         with self.assertRaises(ValueError):
