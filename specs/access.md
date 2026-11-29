@@ -440,8 +440,11 @@ on the hot path.
     lock. An organization's people as a whole (merging it, marking the
     own one, changing its kind, deleting it) are read after locking its
     row (`FOR UPDATE`; `lock_access(organizations=)` after the people's
-    rows, then the people read again), and who moves into one (moved,
-    the admin's save, an invitation creating them) locks its row
+    rows, then the people read again; marking the own one reads which is
+    the own one again after the locks, and takes them again with one
+    marked meanwhile, found 2026-11-29, verification round 11), and who
+    moves into one (moved, the admin's save or adding, an invitation
+    creating them) locks its row
     `FOR KEY SHARE` after their own and reads it again
     (`org_ops.lock_joined()`): merged or deleted meanwhile, "…was merged
     into another one or deleted meanwhile."; made the own one or no

@@ -413,8 +413,9 @@ def lock_access(people, *, staff=False, admins=False, organizations=(), projects
     operation, once.
 
     ``organizations`` whose people change as a whole (merging, marking
-    the own one) are locked after the people's rows (``FOR UPDATE``, in
-    id order), and the people read again: who moves into one locks it
+    the own one; or a function returning them, called again after their
+    locks: grown, taken again) are locked after the people's rows
+    (``FOR UPDATE``, in id order), and the people read again: who moves into one locks it
     ``FOR SHARE`` after their own row (``organizations.operations.
     lock_joined()``), so nobody joins unseen until the commit; somebody
     who joined before is added (rolled back and taken again: their row
@@ -457,19 +458,6 @@ def lock_access(people, *, staff=False, admins=False, organizations=(), projects
             if user.pk in pks
         ]
 
-    def lock_organizations():
-        from biwak.organizations.models import Organization
-
-        pks = sorted({getattr(org, "pk", org) for org in organizations} - {None})
-        if pks:
-            list(
-                Organization.objects
-                .select_for_update()
-                .filter(pk__in=pks)
-                .order_by("pk")
-                .values_list("pk", flat=True)
-            )
-
     @transaction.atomic
     def attempt(wanted):
         # A savepoint: rolled back (``_Grown``), the locks go with it
@@ -477,7 +465,9 @@ def lock_access(people, *, staff=False, admins=False, organizations=(), projects
         pks = ids()
         users = rows(pks)
         if organizations:
-            lock_organizations()
+            if not _lock_organizations(organizations):
+                # Another one meanwhile (marked the own one): taken again
+                raise _Grown(set())
             if not (joined := ids()) <= pks:
                 raise _Grown(affected(joined))
         if not (now := affected(pks)) <= taken():
@@ -492,6 +482,27 @@ def lock_access(people, *, staff=False, admins=False, organizations=(), projects
             return attempt(wanted)
         except _Grown as grown:
             wanted |= grown.projects
+
+
+def _organization_ids(organizations):
+    found = organizations() if callable(organizations) else organizations
+    return {getattr(org, "pk", org) for org in found} - {None}
+
+
+def _lock_organizations(organizations):
+    """``lock_access(organizations=)``'s rows locked (``FOR UPDATE``, in
+    id order); whether they're all those it names now"""
+    from biwak.organizations.models import Organization
+
+    if pks := _organization_ids(organizations):
+        list(
+            Organization.objects
+            .select_for_update()
+            .filter(pk__in=pks)
+            .order_by("pk")
+            .values_list("pk", flat=True)
+        )
+    return _organization_ids(organizations) <= pks
 
 
 def without_marks(callbacks):

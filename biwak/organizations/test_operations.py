@@ -1,8 +1,11 @@
+import re
 from importlib import import_module
+from unittest import mock
 
 from django.core.exceptions import ValidationError
-from django.db import IntegrityError, transaction
+from django.db import IntegrityError, connection, transaction
 from django.test import TestCase
+from django.test.utils import CaptureQueriesContext
 
 from biwak.audit.models import LoggedAction
 from biwak.organizations import operations as org_ops
@@ -271,3 +274,33 @@ class ChangedMeanwhileTest(TestCase):
         with self.assertRaisesMessage(ValidationError, "There is always your own"):
             org_ops.update_organization(empty, actor=self.root, kind="external")
         self.assertEqual(Organization.objects.get(pk=empty.pk).kind, Kind.OWN)
+
+    def test_marking_own_locks_the_one_marked_meanwhile(self):
+        """Marking X the own one locks the organizations whose people it
+        reads, the own one among them: marked meanwhile, that one (found
+        2026-11-29, verification round 11: the list was read once, before
+        the locks)"""
+        x = organization("X Ltd", kind="client")
+        y = organization("Y Agency", kind="external")
+        real = locks.lock_projects
+        calls = []
+
+        def marking_y(*pks):
+            calls.append(pks)
+            if len(calls) == 1:
+                self._mark_own_meanwhile(y)
+            return real(*pks)
+
+        with (
+            transaction.atomic(),
+            mock.patch.object(locks, "lock_projects", marking_y),
+            CaptureQueriesContext(connection) as queries,
+        ):
+            org_ops.lock_marking_own(x)
+        locked = set()
+        for query in queries.captured_queries:
+            sql = query["sql"]
+            if '"organizations_organization"' in sql and "FOR UPDATE" in sql:
+                for found in re.findall(r"IN \(([^)]*)\)", sql):
+                    locked |= {int(pk) for pk in found.split(",")}
+        self.assertIn(y.pk, locked)

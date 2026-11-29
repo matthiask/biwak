@@ -863,7 +863,9 @@ def lock_marking_own(org):
             .values_list("people", flat=True)
         ),
         staff=True,
-        organizations=[
+        # Read again after their locks (found 2026-11-29, verification
+        # round 11: another one marked the own meanwhile wasn't locked)
+        organizations=lambda: [
             org,
             *Organization.objects.filter(kind=Kind.OWN).values_list("pk", flat=True),
         ],
