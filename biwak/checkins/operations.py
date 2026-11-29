@@ -750,7 +750,10 @@ def answer(
     question, whose subscribers stay the deliberate list (decided
     2026-11-21, specs/checkins.md). ``base``: as ``update_answer()``'s;
     ``NO_ANSWER`` (a form opened without an answer) raises ``StaleEdit``
-    when the person has an active answer now."""
+    when the person has an active answer now. ``Gone`` when the question
+    was trashed after the request read it: decided under its lock, before
+    the occurrence's (found 2026-11-29, after verification round 6: the
+    answer was active inside the trashed question)."""
     if not can_answer(user, item):
         raise NotAllowed(f"{user} can't answer {item}")
     if answer is not None:
@@ -761,6 +764,7 @@ def answer(
             )
         occurrence = existing.occurrence
     occurrence = _occurrence(item, occurrence)
+    _lock_question(item)
     # Serializes answers to one occurrence: one active answer per person
     # (the trash lives on the item, no constraint can say it)
     Occurrence.objects.select_for_update().get(pk=occurrence.pk)
@@ -789,6 +793,21 @@ def answer(
     update_answer(existing, content, actor=user, base=base)
     read_by_acting(user, item, answer_item)
     return answer_item
+
+
+def _lock_question(item):
+    """The question's row locked (a trashing locks it too) and its status
+    read again: ``Gone`` when it's in the trash now (the importer creates
+    its answers with ``create_answer()``)"""
+    status = (
+        Item.objects
+        .select_for_update()
+        .filter(pk=item.pk)
+        .values_list("status", flat=True)
+        .get()
+    )
+    if status == Status.TRASHED:
+        raise items_ops.Gone
 
 
 def active_answer(occurrence, user):

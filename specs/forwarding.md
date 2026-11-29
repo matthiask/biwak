@@ -75,7 +75,11 @@ Made-up samples of each shape in `biwak/forwarding/samples/`.
   The message form: title (the subject), project (combobox of the
   open, not archived projects), category; the to-do form: title, one
   combobox of the active lists and their groups ("List / Group"),
-  grouped by project.
+  grouped by project. A list archived or trashed (or its project
+  archived) after the form offered it is refused with "No to-dos can be
+  added to this list." (`refuse_closed()`), the form's error, a 400 in
+  the API; the mail stays (decided 2026-11-29, after verification
+  round 6: a 500).
 - **API and CLI**, so agents can file mails too
   (`biwak/forwarding/api.py`): `GET /forwarded/` is paginated like
   other lists (decided 2026-11-22: adding pagination later would

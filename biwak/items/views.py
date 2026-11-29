@@ -1430,8 +1430,10 @@ def item_restore(request, pk):
         return redirect(trash_url)
     try:
         ops.restore(item, actor=request.user)
-    except ValueError:
-        messages.error(request, _("Restore what it was in first."))
+    except ValueError as exc:
+        # What it's in is in the trash, or it was restored meanwhile
+        # (``ops.restore()``)
+        messages.error(request, str(exc))
         return redirect("project_trash", pk=item.project_id)
     return redirect(item)
 

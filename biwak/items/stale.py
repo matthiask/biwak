@@ -238,25 +238,35 @@ def mark_warned(now):
     - 1`` days ago, whatever the time of the run or a DST change."""
     day = timezone.localdate(now) - dt.timedelta(days=WARNING - 1)
     before = timezone.make_aware(dt.datetime.combine(day, dt.time.min))
-    items = stale_todos(now).filter(todo__stale_warned_at__lt=before)
     count = 0
-    for item in Item.objects.filter(pk__in=items.values("pk")).select_related(
-        "project"
-    ):
+    for item in Item.objects.filter(
+        pk__in=_to_mark(now, before).values("pk")
+    ).select_related("project"):
         try:
             with transaction.atomic():
-                _mark(item)
-            count += 1
+                count += _mark(item, now, before)
         except Exception:
             logger.exception("Marking a stale to-do obsolete failed")
     return count
 
 
-def _mark(item):
+def _to_mark(now, before):
+    return stale_todos(now).filter(todo__stale_warned_at__lt=before)
+
+
+def _mark(item, now, before):
+    """Marks the to-do obsolete if it's still to be marked, checked again
+    under its lock (``_locked_todo()``, as editing, completing and moving
+    lock it): touched since it was selected, it stays (found 2026-11-29,
+    after verification round 6). Whether it was marked."""
     from biwak.items import operations as ops
 
+    ops._locked_todo(item)
+    if not _to_mark(now, before).filter(pk=item.pk).exists():
+        return False
     ops.mark_obsolete(item, actor=None)
     Todo.objects.filter(item=item).update(stale_warned_at=None)
+    return True
 
 
 def warn(now):

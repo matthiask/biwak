@@ -151,9 +151,14 @@ def forwarded_file(request, forwarded_id: int, data: ForwardedFileIn):
             ).first()
             if group is None:
                 raise HttpError(400, _("The group isn't in this list."))
-        item = ops.file_as_todo(
-            mail, todolist=todolist, group=group, title=title, actor=request.user
-        )
+        try:
+            item = ops.file_as_todo(
+                mail, todolist=todolist, group=group, title=title, actor=request.user
+            )
+        except ValueError as exc:
+            # The list (or its project) closed since the check above
+            # (``refuse_closed()``): the mail stays
+            raise HttpError(400, str(exc)) from exc
     return Status(201, item_out(item))
 
 

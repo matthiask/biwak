@@ -410,3 +410,55 @@ class APIMeanwhileTest(TestCase):
             )
         self.assertEqual(response.status_code, 400, response.content)
         self.assertFalse(Item.objects.filter(parent=self.folder).exists())
+
+
+class FoldersIntoEachOtherTest(TransactionTestCase):
+    def test_two_folders_moved_into_each_other_at_once(self):
+        """The check that a folder isn't moved into itself ran before the
+        locks: the second move was refused by the tree, with its message,
+        not the operation's (found 2026-11-29, after verification round
+        6)"""
+        ada = person("Ada")
+        p = project(members=[ada])
+        one = ops.create_folder(project=p, title="One", creator=ada)
+        two = ops.create_folder(project=p, title="Two", creator=ada)
+        race = Race(
+            lambda: ops.move_item(fresh(one), parent=fresh(two), actor=ada),
+            lambda: ops.move_item(fresh(two), parent=fresh(one), actor=ada),
+            pause="biwak.items.operations.record",
+        )
+        self.assertNotIn("first", race.errors)
+        self.assertEqual(
+            repr(race.errors.get("second")),
+            repr(ValueError("A folder can't be moved into itself.")),
+        )
+        self.assertEqual((fresh(one).parent_id, fresh(two).parent_id), (two.pk, None))
+
+
+class RestoredTwiceTest(TestCase):
+    def test_two_restores_at_once(self):
+        """Both decided on the instance's status: two "restored" events
+        (found 2026-11-29, after verification round 6)"""
+        from biwak.activity.models import Action
+
+        ada = person("Ada")
+        p = project(members=[ada])
+        doc = ops.create_doc(project=p, title="Plan", creator=ada)
+        ops.trash(fresh(doc), actor=ada)
+        first, second = fresh(doc), fresh(doc)
+        ops.restore(first, actor=ada)
+        with self.assertRaisesMessage(ValueError, "The item isn't in the trash."):
+            ops.restore(second, actor=ada)
+        self.assertEqual(doc.events.filter(action=Action.RESTORED).count(), 1)
+
+    def test_restoring_twice_on_the_page(self):
+        """A double submit: the second says why, not "restore what it was
+        in first" """
+        ada = person("Ada")
+        p = project(members=[ada])
+        doc = ops.create_doc(project=p, title="Plan", creator=ada)
+        ops.trash(fresh(doc), actor=ada)
+        self.client.force_login(ada)
+        self.client.post(f"/items/{doc.pk}/restore/")
+        response = self.client.post(f"/items/{doc.pk}/restore/", follow=True)
+        self.assertContains(response, "The item isn&#x27;t in the trash.")

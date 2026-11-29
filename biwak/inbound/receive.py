@@ -174,11 +174,11 @@ def _handle(message, mail, now):
 
 
 def _post(message, mail, token):
-    from biwak.checkins.operations import answer, restorable_answer
+    from biwak.checkins.operations import restorable_answer
     from biwak.items import visibility
-    from biwak.items.operations import add_comment
+    from biwak.items.operations import Gone
 
-    user, item = token.user, token.item
+    user = token.user
     # The pages ask first, a reply can't (decided 2026-11-28)
     if (
         token.occurrence_id
@@ -198,6 +198,23 @@ def _post(message, mail, token):
         return InboundStatus.EMPTY
 
     set_user_name(user)
+    try:
+        return _post_content(message, token, text, files, skipped)
+    except Gone:
+        # The question trashed since ``can_reply()`` (found 2026-11-29,
+        # after verification round 6): as if it had been before
+        return InboundStatus.NO_ACCESS
+
+
+@attachments.cleans_up_files
+@transaction.atomic
+def _post_content(message, token, text, files, skipped):
+    """Posts it, the attachments uploaded first: a refused answer takes
+    them back"""
+    from biwak.checkins.operations import answer
+    from biwak.items.operations import add_comment
+
+    user, item = token.user, token.item
     uploaded = [
         attachments.upload(
             project=item.project,

@@ -526,6 +526,10 @@ def question_answer(request, pk):
             )
         except ops.RestoringShows:
             pass
+        except item_ops.Gone as exc:
+            # The question trashed meanwhile (``ops.answer()``): the text
+            # stays in the form
+            form.add_error(None, str(exc))
         else:
             return redirect(answer)
     if existing:

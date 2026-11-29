@@ -1678,11 +1678,6 @@ def move_item(item, *, parent, actor):
     """Moves a folder, doc or file (or another item) into another folder or
     to the top level, with its subtree; recomputes visibility. A folder
     can't go into itself or what's in it."""
-    if parent is not None and (
-        parent.pk == item.pk
-        or Item.objects.descendants(item).filter(pk=parent.pk).exists()
-    ):
-        raise ValueError(gettext("A folder can't be moved into itself."))
     # The typing in it saved first: a doc's save locks its ``Doc`` row,
     # then its item (found 2026-11-29, verification round 6: locking the
     # roots first deadlocked with it). Then the roots it leaves and goes
@@ -1703,6 +1698,14 @@ def move_item(item, *, parent, actor):
     if parent is not None and parent.project_id != item.project_id:
         # Moved to another project meanwhile
         raise Gone
+    # Under the locks: two folders moved into each other at once, the
+    # second sees the first's move (found 2026-11-29, after verification
+    # round 6: refused by the tree, with its message)
+    if parent is not None and (
+        parent.pk == item.pk
+        or Item.objects.descendants(item).filter(pk=parent.pk).exists()
+    ):
+        raise ValueError(gettext("A folder can't be moved into itself."))
     folder_was = item.parent_id
     item.parent = parent
     item.position = _next_position(
@@ -1803,10 +1806,19 @@ def _trash(item, *, actor, at):
 def restore(item, *, actor):
     """Brings back what was trashed with it: its descendants and its
     followers (``FOLLOWERS``) of the same ``trashed_at``; those trashed on
-    their own stay"""
+    their own stay. Decides on the row locked and read again: two restores
+    at once recorded two events (found 2026-11-29, after verification
+    round 6), the second is refused like a later one."""
+    item.refresh_from_db(
+        fields=["status", "trashed_at", "archived_when_trashed", "parent"],
+        from_queryset=Item.objects.select_for_update(),
+    )
     if item.status != Status.TRASHED:
         raise ValueError(gettext("The item isn't in the trash."))
-    if item.parent_id and item.parent.status == Status.TRASHED:
+    if (
+        item.parent_id
+        and Item.objects.filter(pk=item.parent_id, status=Status.TRASHED).exists()
+    ):
         raise ValueError(gettext("Restore what it's in first."))
     trashed_at = item.trashed_at
     _restore(item, actor=actor)

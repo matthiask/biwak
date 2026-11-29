@@ -126,14 +126,28 @@ building; everything older is settled (see the rounds):
 - The import's first run is near its query budget (`QueriesTest`).
 - `TilesTest.test_the_trash_for_the_selection` failed once under heavy
   load: ignored unless it fails again (the user).
-- Found while building round 6: creating a check-in answer in a
-  question trashed meanwhile isn't checked under a lock; new to-dos by
-  mail raise an error for a closed list (as before); a public link reads
-  the project's archived state from the instance; `move_item()`'s check
-  that a folder isn't moved into itself runs before the locks; after
-  the next deploy,
-  `check_visibility` lists items in another project than their parent
-  (what round 6's first bug may have left in production's data).
+- After the next deploy, `check_visibility` lists items in another
+  project than their parent (what round 6's first bug may have left in
+  production's data).
+- A comment saved at the moment the daily run marks its stale to-do
+  obsolete isn't seen (comments don't lock the to-do); a public link
+  made while its folder (not the item itself) is trashed, or its list
+  archived, may outlive that by the same moment (only the project's
+  archiving is locked against it; the public page refuses either way).
+- Filing a forwarded mail as a message into a project archived
+  meanwhile isn't refused (`create_message()` doesn't check).
+
+Found while building round 6 and fixed on 2026-11-29 (each in its
+part's spec): answering a question trashed meanwhile is refused under
+its lock ("This isn’t here anymore", a reply by mail answered as
+`no_access`); filing a forwarded mail as a to-do into a list closed
+meanwhile is the form's error or a 400, the mail kept; a public link
+decides on the item read again under its project's lock, which archiving
+the project takes first; `move_item()` checks that a folder isn't
+moved into itself under its locks. Round 6's risks `stale.mark_warned()`
+(each to-do checked again under `_locked_todo()`) and two restores at
+once (`restore()` reads the item again under its lock; the second is
+refused, one event) are fixed too.
 
 **Accepted** (kept as they are, see the rounds): search paging may miss
 what's edited while reading; things missing from Basecamp's listings
