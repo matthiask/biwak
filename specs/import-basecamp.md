@@ -483,7 +483,12 @@ same way.
   they're new, or when Basecamp's differs from what it had at the last
   run, noted on the mapping (`done["visible"]`,
   `Importer._visibility()`), as a project's fields are; otherwise
-  staff's switch in Biwak stays, also with `--full`. Rows from before it
+  staff's switch in Biwak stays, also with `--full`. What Basecamp had
+  is noted with the recording's state once it was read completely, and
+  right away when the run switches it (decided 2026-11-29 by the user,
+  found in verification round 5: a run stopped before the container was
+  stored as read followed Basecamp again at the next run, over a switch
+  staff made in between). Rows from before it
   was noted follow Basecamp once, at their next changed run. **Messages,
   docs, files and email forwards follow Basecamp's switch** whenever
   they changed there (or with `--full`), as before round 5 (decided

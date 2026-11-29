@@ -2137,9 +2137,16 @@ class Importer(Resolver):
         if item.visible_to_clients != visible:
             with self._changing(rec, item, [Action.VISIBILITY_CHANGED]):
                 ops.set_visibility(item, visible=visible, actor=None)
+            if basecamp is not None:
+                # Noted with the switch: a run stopped before the container
+                # is stored as read would follow Basecamp again, over a
+                # switch staff made in between (found 2026-11-29 in
+                # verification round 5)
+                self._note(bc_type, rec, visible=basecamp)
         if basecamp is not None:
-            # Noted once the recording was read completely (``_settle()``):
-            # a run stopped before follows Basecamp's again, which changes
+            # Otherwise noted once the recording was read completely
+            # (``_settle()``, in the same query as its state): a run
+            # stopped before follows Basecamp's again, which changes
             # nothing
             self._visible_seen[bc_type, rec["id"]] = basecamp
 

@@ -4426,6 +4426,21 @@ class MadeVisibleTest(ImportCase):
         mapped = ImportedObject.objects.get(basecamp_type="Todolist", basecamp_id=302)
         self.assertNotIn("made_visible", mapped.done)
 
+    def test_staffs_switch_after_an_interrupted_run(self):
+        """A run stopped after switching a container, before storing it as
+        read: what Basecamp had is noted with the switch, so staff's switch
+        made before the next run stays (found 2026-11-29 in verification
+        round 5: the next run followed Basecamp again)"""
+        self.make_visible("/todosets/300/todolists.json", 0)
+        self.interrupted("/todolists/302/todos.json")
+        budget = self.item("Budget")
+        self.assertTrue(budget.is_client_visible)
+        ops.set_visibility(budget, visible=False, actor=self.ada)
+        self.run_import()
+        budget.refresh_from_db()
+        self.assertFalse(budget.is_client_visible)
+        self.assertEqual(visibility.check(), [])
+
     def test_a_folder_of_an_interrupted_run(self):
         self.make_visible("/vaults/400/vaults.json", 1)
         self.interrupted("/vaults/420/vaults.json")
