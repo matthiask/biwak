@@ -36,7 +36,8 @@ The form is `biwak/projects/invitations.py` with `frontend/invite.js`;
 - **A row per person:** address, name, organization (suggested from the
   domain by `for_new_person()`, empty means the domain's; a name that
   doesn't exist asks "Create …?", created only when the round is saved,
-  `organizations.md`) and, for admins, staff or client. **Filled in
+  `organizations.md`; rows naming the same new one go into it together,
+  verification round 4, 2026-11-29: the second row was a 500) and, for admins, staff or client. **Filled in
   from the address** (decided 2026-11-22): on leaving the address field
   the row shows the domain's organization (`for_new_person()`, free-mail
   domains fill nothing, an unknown domain leaves it empty), and for

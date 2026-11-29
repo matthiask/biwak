@@ -111,6 +111,7 @@ def invite_people(request, project=None):
     )
     if form.is_valid():
         rows = form.rows.person_rows()
+        created = {}
         try:
             # New organizations only with the invitations, of the kind
             # the person fits into
@@ -127,6 +128,7 @@ def invite_people(request, project=None):
                                 kind=org_ops.kind_for(
                                     row.cleaned_data.get("is_client", True)
                                 ),
+                                created=created,
                             ),
                         }
                         for row in rows
