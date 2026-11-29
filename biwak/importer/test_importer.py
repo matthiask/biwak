@@ -5447,6 +5447,54 @@ class ScheduleMovedOnTest(ImportCase):
             [(None, ""), (None, "FREQ=WEEKLY;BYDAY=MO")],
         )
 
+    def test_completed_in_both(self):
+        """Completed in Biwak, which made its next to-do, and in Basecamp,
+        which made its own: Basecamp's is mapped to Biwak's, one series
+        (decided 2026-11-29 by the user, verification round 6: two)"""
+        todos = self.client_.data["/todolists/301/todos.json"]
+        todos[0]["repetition_schedule"] = repetition("every_week", [1])
+        todos[0]["due_on"] = "2026-12-21"
+        self.run_import()
+        item = self.item("Buy giraffe food")
+        ops.complete(item, actor=self.ada)
+        (biwaks,) = Todo.objects.filter(previous=item)
+        first = todos.pop(0)
+        when = "2026-12-20T08:00:00.000Z"
+        todos.insert(
+            0,
+            first
+            | {
+                "id": 3099,
+                "created_at": when,
+                "updated_at": when,
+                "due_on": "2026-12-28",
+                "comments_count": 0,
+            },
+        )
+        first = first | {
+            "updated_at": when,
+            "completed": True,
+            "completion": {"created_at": when, "creator": support.ADA},
+        }
+        del first["repetition_schedule"]
+        self.client_.data["/todolists/301/todos.json?completed=true"].append(first)
+        for _run in range(2):
+            self.run_import()
+            self.assertEqual(
+                list(
+                    Todo.objects.filter(
+                        item__title="Buy giraffe food", completed_at=None
+                    ).values_list("pk", "recurrence", "due_on")
+                ),
+                [(biwaks.pk, "FREQ=WEEKLY;BYDAY=MO", dt.date(2026, 12, 28))],
+            )
+        self.assertEqual(
+            ImportedObject.objects.get(
+                basecamp_type="Todo", basecamp_id=3099
+            ).object_id,
+            biwaks.pk,
+        )
+
 
 class FillScheduleTest(ImportCase):
     """To-dos imported before schedules were, unchanged since: a later run

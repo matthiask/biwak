@@ -738,7 +738,18 @@ item moved alone to another project got its row in the old one). **Links to
   next to-do, and reopened (round 2 of the verification, 2026-11-28);
   nor one completed in Biwak and changed in Basecamp, open there: Basecamp
   wins and reopens it, without the rule, which stays with its next to-do
-  (found 2026-11-29 in the risks checked again: two series). The report lists them ("Schedules added to to-dos imported
+  (found 2026-11-29 in the risks checked again: two series).
+  **Completed in both**, Biwak's next to-do and Basecamp's (a new
+  recording with the schedule) are one series (decided 2026-11-29 by
+  the user, verification round 6: two series; "people only start
+  working in Biwak for real once the Basecamp project is archived, so it
+  shouldn't happen often"): a new Basecamp to-do with a schedule is
+  mapped to the open next to-do Biwak made (`previous`), not imported
+  itself, with a rule, in the list it comes into, of the same title; of
+  several, the one due on Basecamp's date, else none matches and it's
+  created as before (`Importer._match_next()`). It's then updated as
+  Basecamp's change (title, notes, dates, rule, assignees). Not in a
+  list the run creates, and a dry run counts it as new. The report lists them ("Schedules added to to-dos imported
   before", a dry run "to add").
 - **Archived** (decided 2026-11-21, `archiving.md`): archived to-dos
   come in completed at the recording's `updated_at`, by who completed

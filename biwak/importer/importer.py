@@ -2831,6 +2831,7 @@ class Importer(Resolver):
                 )
             self._link(todo, text, creator)
 
+        self._match_next(bc_type, rec, item, repeat)
         todo = self._upsert(bc_type, rec, create=create, update=update, follow=True)
         if (bc_type, rec["id"]) in self._skipped:
             self._fill_schedule(todo, repeat, rec)
@@ -2856,6 +2857,53 @@ class Importer(Resolver):
                 bc_type, todo, item, rec, self._twin_key(), group=group
             )
         self._follow(bc_type, rec, todo)
+
+    def _match_next(self, bc_type, rec, todolist, repeat):
+        """A new repeating to-do of Basecamp's may be the next one of a
+        to-do completed both in Biwak, which made its own next one, and in
+        Basecamp: it's mapped to Biwak's, as well as it can be, instead of
+        a second series (decided 2026-11-29 by the user, verification round
+        6: "people only start working in Biwak for real once the Basecamp
+        project is archived, so it shouldn't happen often"). Biwak's is an
+        open next to-do (``previous``) with a rule, not imported, in the
+        same list with the same title; with several, the one due on
+        Basecamp's date, else none. ``_upsert()`` then updates it as
+        Basecamp's change. Not in a list new in this run (nothing to match,
+        no query); not in a dry run, which counts it as new."""
+        if not repeat or todolist is None:
+            return
+        if self.dry or todolist.pk in self._created_items:
+            return
+        mapped, _found = self._mapping(bc_type, rec["id"])
+        if mapped is not None:
+            return
+        imported = ImportedObject.objects.filter(
+            content_type=ContentType.objects.get_for_model(Item)
+        ).values("object_id")
+        candidates = list(
+            Item.objects
+            .filter(
+                parent=todolist,
+                kind=Kind.TODO,
+                status=Status.ACTIVE,
+                title=rec["title"],
+                todo__completed_at=None,
+                todo__previous__isnull=False,
+            )
+            .exclude(todo__recurrence="")
+            .exclude(pk__in=imported)
+            .select_related("todo")
+            .order_by("pk")
+        )
+        if len(candidates) > 1:
+            due = rec.get("due_on")
+            candidates = [
+                item
+                for item in candidates
+                if due and item.todo.due_on == dt.date.fromisoformat(due)
+            ]
+        if len(candidates) == 1:
+            self._remember(bc_type, rec["id"], candidates[0])
 
     def _twin_of_visible(self, bc_type, item, twin, rec, container, *, group=None):
         """An unchanged internal child of a container this run made visible
