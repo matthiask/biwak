@@ -33,11 +33,16 @@ project": `move_to_project()`, `ops.staying()`, `people_plan()`),
   clients named on their own ("Cleo Example (client) will see
   Website's visible items."), the target's clients who will see the
   source's visible items ("Dora Example (client) will see Pitch's
-  visible items."), who loses what (`people_plan()`'s dropped, as for
+  visible items."), externals likewise, joining or the target's ("Pia
+  Example (external) will see Website's items.", internal ones too;
+  decided 2026-11-29 by the user, verification round 9: they were
+  among the staff added), who loses what (`people_plan()`'s dropped, as for
   moves: "Eve Example won't see Pitch's items in Website: they'll be
   unassigned and unsubscribed."; and, from an all-access project into a
   limited one, "Website is limited: staff who aren't members won't see
-  Pitch's items anymore."), and "Pitch will be archived, marked as
+  Pitch's items anymore."; from a limited project into an all-access
+  one, "Pitch is limited: all staff will see its items in Website.",
+  decided 2026-11-29 by the user, verification round 9), and "Pitch will be archived, marked as
   merged into Website." The first submit shows them with `confirmed`
   set (`Confirming`), the second merges; the button is "Merge",
   destructive (`btn-destructive`, `ui.md`: it can't be undone in one
@@ -58,8 +63,11 @@ project": `move_to_project()`, `ops.staying()`, `people_plan()`),
 - **Same-named lists stay side by side** (decided 2026-11-29 by the
   user): nothing is combined, renamed or deduplicated.
 - **All members of the source join the target** (decided 2026-11-29 by
-  the user): staff, externals and clients, with the default
-  notification choice (only when tagged), recorded as "added", before
+  the user): staff, externals and clients, with their notification
+  choice for the source (decided 2026-11-29 by the user, verification
+  round 9, replacing the default "only when tagged": the lists they
+  watched through "Everything new" stopped telling them about new
+  to-dos), recorded as "added", before
   the items move, so the moves keep them. Also inactive ones (decided on
   the way, 2026-11-29: people waiting to be activated or deactivated
   are members of the source, and would otherwise lose the project once
@@ -119,18 +127,25 @@ again; each move then finds its locks held. Refused under them, rolling back who
 400 in the API): the source or the target archived meanwhile ("Nothing
 moves into or out of an archived project."), and **the plan changed**:
 what the person confirmed (counts, people joining, clients seeing,
-people dropped) is compared with the plan computed under the locks
-(`merge_plan()`'s `key()`), "Pitch or Website changed meanwhile:
-nothing was merged." Sending it again shows the new plan. Each item's
-move takes its own locks as before (`lock_lists()` after the
-projects'); an item shown to clients meanwhile refuses the whole merge
-(`ShownMeanwhile`).
+people dropped, and which items clients see: the IDs of the visible
+items whose parent isn't) is compared with the plan computed under the
+locks (`merge_plan()`'s `key()`), "Pitch or Website changed meanwhile:
+nothing was merged." Sending it again shows the new plan. An item
+shown to clients after confirming changes the key (decided 2026-11-29,
+verification round 9: the key covered no visibility, and each move
+compared the row read under the locks with itself, so the target's
+clients saw what the plan didn't say). Each item's move takes its own
+locks as before (`lock_lists()` after the projects').
 
-Known, not solved here: a list, folder, doc, file or check-in created
-at the top of the source in the same moment (they don't lock the
-project) and committed after the merge read the source can end up in
-the archived source; it can be moved by hand. One committed before the
-merge locked the projects changes the plan, so the merge is refused.
+What moves is what's at the top of the source as read under the
+projects' locks, drafts included (verification round 9, 2026-11-29: a
+"New doc" made at the same moment, which doesn't change the counts,
+stayed in the archived source). Known, not solved here: a list,
+folder, doc, file or check-in created at the top of the source in the
+same moment (they don't lock the project) and committed after the
+merge read the source can end up in the archived source; it can be
+moved by hand. One committed before the merge locked the projects
+changes the plan, so the merge is refused.
 
 ## Basecamp
 
@@ -156,11 +171,19 @@ run for the target's own Basecamp project is unchanged.
 ## API and CLI
 
 - `POST /api/v1/projects/{id}/merge/ {"into_id": TARGET, "confirm":
-  true}` (`into_id` like `organizations/{id}/merge/`): own staff; 400
-  with the plan's sentences (`Refused`, `send` naming `confirm`) unless
-  `confirm`, since a merge always moves and adds; returns the target.
+  KEY}` (`into_id` like `organizations/{id}/merge/`): own staff; 400
+  with the plan's sentences (`Refused`, `send` naming `confirm` with
+  the plan's key as its `value`) unless `confirm` is the plan's key,
+  since a merge always moves and adds; returns the target. Refused like
+  the page when the plan changed since (decided 2026-11-29 by the user,
+  verification round 9: `confirm: true` merged whatever the plan was
+  by then, a client joining between the two requests seeing the source's
+  items unannounced): the same 400 with the new plan and its key,
+  starting "Pitch or Website changed meanwhile: nothing was merged.".
   The projects' `merged_into_id` (null, or the target's ID for readers
   who may open it).
-- `biwak projects merge PROJECT --into TARGET [--confirm]` (CLI
-  0.92.0; `MINIMUM` unchanged): without `--confirm` it prints what the
-  merge would do and that `--confirm` goes ahead.
+- `biwak projects merge PROJECT --into TARGET [--confirm KEY]` (CLI
+  0.92.0; the key 0.94.0, `MINIMUM` 0.94.0: older CLIs send no key and
+  can't merge): without `--confirm` it prints what the merge would do
+  and "Add --confirm KEY to merge."; with it, refused when the plan
+  changed since, saying the new one.

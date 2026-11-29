@@ -18,7 +18,7 @@ from django.utils import timezone, translation
 from django.utils.translation import gettext as _
 
 from biwak.accounts.languages import language_for, supported
-from biwak.accounts.models import Color, NotificationLevel, User
+from biwak.accounts.models import Color, NotificationLevel, User, own_staff
 from biwak.accounts.readers import reading_as
 from biwak.activity.mails import sender
 from biwak.activity.models import Action, LevelOverride, Subscription
@@ -842,10 +842,14 @@ class MergePlan:
     ``joining`` (the source's members who aren't the target's),
     ``added`` (staff assigned or asked there who are neither, added as
     for moves), ``seeing`` (the target's clients who'll see the source's
-    visible items), ``dropped`` (who won't see what they're assigned to
-    or subscribed to there, as for moves) and ``limited`` (staff who
-    aren't members won't see the items anymore). People as lists, by
-    name."""
+    visible items), ``externals`` (the target's externals who'll see the
+    source's items), ``dropped`` (who won't see what they're assigned to
+    or subscribed to there, as for moves), ``limited`` (staff who
+    aren't members won't see the items anymore), ``opened`` (from a
+    limited project into an all-access one: all staff will see them) and
+    ``shown`` (the IDs of
+    the items clients see, those whose parent they don't: what the
+    target's clients will see, for the key). People as lists, by name."""
 
     source: Project
     target: Project
@@ -854,8 +858,11 @@ class MergePlan:
     joining: list
     added: list
     seeing: list
+    externals: list
     dropped: list
     limited: bool
+    opened: bool
+    shown: list
 
     def key(self):
         """What the person confirmed, for comparing it under the locks"""
@@ -865,9 +872,20 @@ class MergePlan:
             self.trashed,
             *(
                 sorted(user.pk for user in people)
-                for people in (self.joining, self.added, self.seeing, self.dropped)
+                for people in (
+                    self.joining,
+                    self.added,
+                    self.seeing,
+                    self.externals,
+                    self.dropped,
+                )
             ),
             self.limited,
+            self.opened,
+            # Which items clients see (found 2026-11-29, verification round
+            # 9: one shown after confirming was shown to the target's
+            # clients, the counts and people unchanged)
+            self.shown,
         ]
         return hashlib.sha256(json.dumps(data).encode()).hexdigest()[:16]
 
@@ -916,6 +934,16 @@ def merge_plan(source, target):
             .order_by(*order)
         )
 
+    externals = []
+    if items.exists():
+        externals = list(
+            User.objects
+            .filter(memberships__project=target, is_client=False, left_at=None)
+            .exclude(own_staff())
+            .exclude(memberships__project=source)
+            .order_by(*order)
+        )
+
     def by_name(people):
         return sorted(people.values(), key=lambda u: (u.full_name.lower(), u.email))
 
@@ -927,8 +955,16 @@ def merge_plan(source, target):
         joining=joining,
         added=by_name(added),
         seeing=seeing,
+        externals=externals,
         dropped=by_name(dropped),
         limited=source.is_all_access and not target.is_all_access,
+        opened=not source.is_all_access and target.is_all_access,
+        shown=sorted(
+            items
+            .filter(is_client_visible=True)
+            .exclude(parent__is_client_visible=True)
+            .values_list("pk", flat=True)
+        ),
     )
 
 
@@ -967,7 +1003,7 @@ def merge_project(source, *, into, actor, key=None):
 
     if not can_merge(actor):
         raise PermissionError("Only own staff merge projects.")
-    roots = item_ops.lock_project_items(source)
+    item_ops.lock_project_items(source)
     projects = item_ops.lock_projects(source.pk, into.pk)
     source, target = projects[source.pk], projects[into.pk]
     if refused := merge_refused(source, target):
@@ -980,8 +1016,16 @@ def merge_project(source, *, into, actor, key=None):
         .exclude(memberships__project=target)
         .order_by("pk")
     ):
-        add_member(target, user, actor=actor, inactive=True)
-    for item in _merged_roots(source, roots):
+        # With their choice for the source: watching its lists goes on
+        # (decided 2026-11-29 by the user, verification round 9)
+        add_member(
+            target,
+            user,
+            actor=actor,
+            notify=notify_choice(user, source),
+            inactive=True,
+        )
+    for item in _merged_roots(source):
         item_ops.move_to_project(
             item, project=target, actor=actor, trace=False, trashed=True
         )
@@ -1005,13 +1049,16 @@ def merge_project(source, *, into, actor, key=None):
     return target
 
 
-def _merged_roots(source, pks):
-    """What's at the top of ``source`` of the locked ``pks``, trashed and
-    archived too, in its kinds' order"""
+def _merged_roots(source):
+    """What's at the top of ``source``, trashed, archived and drafts too, in
+    its kinds' order, read under the projects' locks: a "New doc" (which
+    doesn't change the plan) created after the items were locked comes
+    along, its move locking it (found 2026-11-29, verification round 9:
+    it stayed in the archived project)"""
     from biwak.items.models import Item
 
     return list(
-        Item.objects.filter(project=source, parent=None, pk__in=pks).order_by(
+        Item.objects.filter(project=source, parent=None).order_by(
             "kind", "position", "pk"
         )
     )

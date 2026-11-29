@@ -71,7 +71,8 @@ auf der Seite des Projekts.
   Beschreibung, die Gruppen und die offenen To-dos mit ihren Notizen,
   Checklisten, Anhängen und Wiederholungsregeln. Keine erledigten
   To-dos, Kommentare oder Abonnent:innen. Zugewiesene bleiben:
-  Mitarbeitende, die nicht in diesem Projekt sind, werden hinzugefügt;
+  Mitarbeitende, die nicht in diesem Projekt sind, werden hinzugefügt
+  (deaktivierte als inaktive Mitglieder, für die Übergabe);
   Kund:innen, die die Kopie nicht sehen werden, fallen weg.
   Deaktivierte bleiben zugewiesen, wo sie die Kopie sehen. Der Dialog
   nennt sie vorher (`biwak lists copy` braucht für sie `--confirm`). Die Fälligkeiten bleiben, verschieben sich um eine
@@ -85,7 +86,8 @@ auf der Seite des Projekts.
   Mitarbeitende, die nicht in diesem Projekt sind, werden hinzugefügt;
   Kund:innen und Abonnent:innen, die sie dort nicht sehen werden, fallen
   weg. Der Dialog nennt sie vorher und fragt nach, wenn Kund:innen dort
-  sie sehen würden. Ihre Aktivität zieht mit ins neue Projekt; die
+  sie sehen würden, oder alle Mitarbeitenden, wenn sie aus einem
+  eingeschränkten Projekt kommt. Ihre Aktivität zieht mit ins neue Projekt; die
   Aktivität des alten Projekts behält eine Zeile, „hat Launch nach
   Website verschoben“. Einzelne To-dos werden nur zwischen den Listen
   ihres Projekts verschoben.
@@ -128,7 +130,8 @@ Beispiel, wenn jemand geht und die To-dos an jemand anderen gehen:
   verborgen wie mit dem Schalter. „Verschieben nach…“ eines To-dos
   tut dasselbe. In ein anderes Projekt sagt das Formular
   zuerst, wer dort hinzugefügt wird und wer die To-dos dort nicht sieht
-  (Zuweisungen und Abonnements fallen weg); Kommentare und Verlauf
+  (Zuweisungen und Abonnements fallen weg) und ob alle Mitarbeitenden
+  sie dort sehen werden (aus einem eingeschränkten Projekt); Kommentare und Verlauf
   kommen mit, und das Projekt, das sie verlassen, zeigt eine Zeile in
   seiner Aktivität („hat 23 To-dos nach Pläne in Website verschoben“).
   Kund:innen verschieben innerhalb des Projekts und nur To-dos eines

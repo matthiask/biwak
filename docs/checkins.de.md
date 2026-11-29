@@ -40,8 +40,10 @@ Mitarbeitende verschieben einen Check-in mit „Verschieben nach…“ in
 seinem Menü „Mehr“ in ein anderes Projekt, mit seinen Runden und
 Antworten. Gefragte Mitarbeitende, die nicht im anderen Projekt sind,
 kommen dazu, wie zugewiesene Mitarbeitende, wenn eine Liste verschoben
-wird; Kund:innen und Abonnent:innen, die ihn dort nicht sehen, fallen
-weg (der Dialog nennt sie vorher).
+wird; Kund:innen und Abonnent:innen, die ihn dort nicht sehen, werden
+dort nicht gefragt und nicht mehr benachrichtigt (der Dialog nennt sie
+vorher). Gefragte, die ihn nicht mehr sehen (sie haben das Projekt
+verlassen), kommen nirgends dazu.
 
 ## Antworten
 

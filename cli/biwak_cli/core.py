@@ -182,6 +182,16 @@ def add(option, to="move"):
     return f"Add {option} to {to} anyway."
 
 
+def add_value(option, to="move"):
+    """How to go ahead anyway with the value the API asks for (a merge's
+    plan key), for ``request(options=)``"""
+    return lambda value: f"Add {option} {value} to {to}."
+
+
+def _instruction(instruction, value):
+    return instruction(value) if callable(instruction) else instruction
+
+
 def leave_out(option):
     """What not to send, for ``request(options=)``"""
     return f"Leave out {option}."
@@ -235,7 +245,7 @@ def request(method, path, *, options=None, fields=None, **kwargs):
     with its error. An expired token is replaced through the browser with
     the same access, in a terminal. ``options`` maps the fields an error
     asks to send (its ``send``) to the command's own instruction (``add()``,
-    ``leave_out()``), said instead of the API's (decided 2026-11-28 by the
+    ``leave_out()``, ``add_value()`` naming the value asked for), said instead of the API's (decided 2026-11-28 by the
     user, verification round 2). What the schema refuses (422) names the
     command's options and arguments (``_names()``, ``fields`` where it
     calls them something else; decided 2026-11-28 by the user,
@@ -268,7 +278,10 @@ def request(method, path, *, options=None, fields=None, **kwargs):
         detail = error.get("detail") if isinstance(error, dict) else None
         send = error.get("send") if isinstance(error, dict) else None
         if send and options and all(s["field"] in options for s in send):
-            detail = " ".join(f"{s['reason']} {options[s['field']]}" for s in send)
+            detail = " ".join(
+                f"{s['reason']} {_instruction(options[s['field']], s['value'])}"
+                for s in send
+            )
         terminate(
             f"{response.status_code}: {detail or ' '.join(response.text.split())[:200]}"
         )

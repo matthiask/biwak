@@ -20,8 +20,10 @@ from django.utils.translation import gettext as _
 # 0.83.0: ``people rename`` without ``--short-name`` keeps the short name,
 # 0.81 and 0.82 reset it, specs/people.md; 0.87.0: ``projects --discover``,
 # older CLIs and their skills don't find the all-access projects one isn't
-# in, specs/api-cli.md)
-MINIMUM = (0, 87, 0)
+# in, specs/api-cli.md; 0.94.0: ``projects merge --confirm KEY``, the plan's
+# key, older CLIs send ``--confirm`` without and are refused over and
+# over, specs/merging-projects.md)
+MINIMUM = (0, 94, 0)
 INSTALL = "git+https://github.com/matthiask/biwak#subdirectory=cli"
 _PROJECT = tomllib.loads((settings.BASE_DIR / "cli" / "pyproject.toml").read_text())[
     "project"

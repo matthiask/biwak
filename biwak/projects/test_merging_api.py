@@ -5,6 +5,7 @@ from django.test import TestCase
 from biwak.accounts.models import APIToken
 from biwak.items import operations as ops
 from biwak.items.models import Item
+from biwak.projects import operations as project_ops
 from biwak.projects.models import Membership, Project
 from biwak.test_utils import external, person, project
 
@@ -29,6 +30,9 @@ class MergeAPITest(TestCase):
             headers={"authorization": f"Bearer {secret}"},
         )
 
+    def key(self):
+        return project_ops.merge_plan(self.pitch, self.website).key()
+
     def test_says_first(self):
         response = self.post(self.ada)
         self.assertEqual(response.status_code, 400)
@@ -37,12 +41,14 @@ class MergeAPITest(TestCase):
         self.assertIn(
             "Pitch will be archived, marked as merged into Website.", data["detail"]
         )
-        self.assertIn("Send “confirm”: true to merge them anyway.", data["detail"])
+        key = project_ops.merge_plan(self.pitch, self.website).key()
+        self.assertIn(f"Send “confirm”: “{key}” to merge them.", data["detail"])
         self.assertEqual(data["send"][0]["field"], "confirm")
+        self.assertEqual(data["send"][0]["value"], key)
         self.assertTrue(Item.objects.filter(project=self.pitch).exists())
 
     def test_merges(self):
-        response = self.post(self.ada, confirm=True)
+        response = self.post(self.ada, confirm=self.key())
         self.assertEqual(response.status_code, 200, response.content)
         self.assertEqual(response.json()["id"], self.website.pk)
         self.assertFalse(Item.objects.filter(project=self.pitch).exists())
@@ -56,7 +62,7 @@ class MergeAPITest(TestCase):
         self.assertEqual(response.json()["merged_into_id"], self.website.pk)
 
     def test_merged_into_only_where_it_opens(self):
-        self.post(self.ada, confirm=True)
+        self.post(self.ada, confirm=self.key())
         Project.objects.filter(pk=self.website.pk).update(is_all_access=False)
         Membership.objects.filter(project=self.website, user=self.ada).delete()
         Membership.objects.create(project=self.pitch, user=self.bob)
@@ -70,7 +76,7 @@ class MergeAPITest(TestCase):
     def test_own_staff_only(self):
         for user in [self.cleo, self.pia]:
             with self.subTest(user=user):
-                response = self.post(user, confirm=True)
+                response = self.post(user, confirm=self.key())
                 self.assertEqual(response.status_code, 403)
         self.assertTrue(Item.objects.filter(project=self.pitch).exists())
 
@@ -87,8 +93,31 @@ class MergeAPITest(TestCase):
         archived = project("Archived", members=[self.ada])
         archived.archived_at = archived.created_at
         archived.save()
-        response = self.post(self.ada, into_id=archived.pk, confirm=True)
+        response = self.post(self.ada, into_id=archived.pk, confirm=self.key())
         self.assertEqual(
             response.json()["detail"],
             "Nothing moves into or out of an archived project.",
         )
+
+    def test_changed_meanwhile(self):
+        """The plan's key from the first answer, the plan changed since:
+        refused like the page, with the new plan and its key (decided
+        2026-11-29 by the user, verification round 9: ``confirm: true``
+        merged whatever the plan was now)"""
+        key = self.key()
+        Membership.objects.create(project=self.pitch, user=self.bob)
+        for confirm in [key, "true"]:
+            with self.subTest(confirm=confirm):
+                response = self.post(self.ada, confirm=confirm)
+                self.assertEqual(response.status_code, 400)
+                data = response.json()
+                self.assertTrue(
+                    data["detail"].startswith(
+                        "Pitch or Website changed meanwhile: nothing was merged."
+                        " Moves 1 list to Website."
+                    ),
+                    data["detail"],
+                )
+                self.assertEqual(data["send"][0]["value"], self.key())
+        self.assertTrue(Item.objects.filter(project=self.pitch).exists())
+        self.assertEqual(self.post(self.ada, confirm=self.key()).status_code, 200)

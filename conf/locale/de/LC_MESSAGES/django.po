@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Biwak\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-29 15:36+0100\n"
+"POT-Creation-Date: 2026-11-29 16:10+0100\n"
 "PO-Revision-Date: 2026-11-22 14:00+0100\n"
 "Last-Translator: Biwak\n"
 "Language-Team: German\n"
@@ -3292,6 +3292,18 @@ msgstr[1] "%(names)s werden zu %(project)s hinzugefügt."
 
 #: biwak/items/across.py
 #, python-format
+msgid "%(source)s is limited: all staff will see its items in %(target)s."
+msgstr "%(source)s ist eingeschränkt: Alle Mitarbeitenden werden seine Inhalte in %(target)s sehen."
+
+#: biwak/items/across.py
+#, python-format
+msgid "%(names)s won't see it in %(project)s: they won't be asked and they'll be unsubscribed."
+msgid_plural "%(names)s won't see it in %(project)s: they won't be asked and they'll be unsubscribed."
+msgstr[0] "%(names)s sieht es in %(project)s nicht: wird nicht gefragt, das Abonnement fällt weg."
+msgstr[1] "%(names)s sehen es in %(project)s nicht: werden nicht gefragt, die Abonnements fallen weg."
+
+#: biwak/items/across.py
+#, python-format
 msgid "%(names)s won't see it in %(project)s: they'll be unassigned and unsubscribed."
 msgid_plural "%(names)s won't see it in %(project)s: they'll be unassigned and unsubscribed."
 msgstr[0] "%(names)s sieht es in %(project)s nicht: Zuweisungen und Abonnements fallen weg."
@@ -4375,7 +4387,7 @@ msgstr "Nur Mitarbeitende verwalten Organisationen."
 msgid "%(people)s. Send the IDs of those who move along in move_ids ([] for nobody)."
 msgstr "%(people)s. Schick die IDs derer, die mitverschoben werden, in move_ids ([] für niemanden)."
 
-#: biwak/organizations/api.py biwak/projects/api.py
+#: biwak/organizations/api.py
 msgid "Send “confirm”: true to merge them anyway."
 msgstr "Sende „confirm“: true, um sie trotzdem zusammenzuführen."
 
@@ -5413,6 +5425,11 @@ msgstr "Nur Mitarbeitende der eigenen Organisation führen Projekte zusammen."
 
 #: biwak/projects/api.py
 #, python-format
+msgid "Send “confirm”: “%(key)s” to merge them."
+msgstr "Sende „confirm“: „%(key)s“, um sie zusammenzuführen."
+
+#: biwak/projects/api.py
+#, python-format
 msgid "Nobody has been invited. %(errors)s"
 msgstr "Niemand wurde eingeladen. %(errors)s"
 
@@ -5585,6 +5602,25 @@ msgid "%(names)s will see %(project)s's visible items."
 msgid_plural "%(names)s will see %(project)s's visible items."
 msgstr[0] "%(names)s sieht, was in %(project)s für Kund:innen sichtbar ist."
 msgstr[1] "%(names)s sehen, was in %(project)s für Kund:innen sichtbar ist."
+
+#: biwak/projects/merging.py
+#, python-format
+msgid "%(name)s (external)"
+msgstr "%(name)s (extern)"
+
+#: biwak/projects/merging.py
+#, python-format
+msgid "%(count)d other external"
+msgid_plural "%(count)d other externals"
+msgstr[0] "%(count)d weitere externe Person"
+msgstr[1] "%(count)d weitere externe Personen"
+
+#: biwak/projects/merging.py
+#, python-format
+msgid "%(names)s will see %(project)s's items."
+msgid_plural "%(names)s will see %(project)s's items."
+msgstr[0] "%(names)s sieht die Inhalte von %(project)s."
+msgstr[1] "%(names)s sehen die Inhalte von %(project)s."
 
 #: biwak/projects/merging.py
 #, python-format

@@ -93,13 +93,15 @@ Mitteilungen, Dokumente und Dateien, Check-ins, Mitglieder.
   werden mit „Zusammenführen mit…“ im Menü „Mehr“ desjenigen, das
   verschwinden soll, zu einem (Mitarbeitende). Wähle das Projekt, mit
   dem es zusammengeführt wird; der Dialog sagt dann, was dorthin
-  verschoben wird, wer dazukommt (Kund:innen mit Namen), welche
-  Kund:innen was sehen werden und wer etwas verliert, bevor
+  verschoben wird, wer dazukommt (Kund:innen und Externe mit Namen),
+  welche Kund:innen und Externen was sehen werden, ob alle
+  Mitarbeitenden die Inhalte eines eingeschränkten Projekts sehen werden
+  und wer etwas verliert, bevor
   „Zusammenführen“ es tut. Alles wird verschoben: Listen, Mitteilungen,
   Ordner, Dokumente, Dateien und Check-ins, auch archivierte Listen und
   was im Papierkorb liegt (dort weiterhin im Papierkorb). Listen mit
   gleichem Namen bleiben nebeneinander. Alle Personen des Projekts
-  kommen ins andere, und das zusammengeführte Projekt wird archiviert,
+  kommen ins andere, mit ihrer Wahl der Benachrichtigungen dafür, und das zusammengeführte Projekt wird archiviert,
   leer; seine Seite und das Archiv sagen, wohin es gegangen ist.
 
 ## Vorlagen

@@ -577,6 +577,23 @@ class MovePageTest(Selection):
         trace = Event.objects.get(action=Action.MOVED, item=None)
         self.assertEqual(trace.project, self.website)
 
+    def test_out_of_a_limited_project_asks_first(self):
+        """All staff will see them in Website (decided 2026-11-29 by the
+        user, verification round 9)"""
+        crates = ops.create_todo(todolist=self.orders, title="Crates", creator=self.ada)
+        self.client.force_login(self.ada)
+        data = {
+            "project": self.website.pk,
+            "shown": self.website.pk,
+            "target": str(self.internal.pk),
+            "index": "end",
+        }
+        response = self.post(crates, data=data)
+        self.assertContains(
+            response, "Shop is limited: all staff will see its items in Website."
+        )
+        self.assertIn_([crates], self.orders)
+
     def test_a_new_list(self):
         self.client.force_login(self.ada)
         response = self.post(
@@ -598,12 +615,13 @@ class MovePageTest(Selection):
         self.assertTrue(self.copy.is_client_visible)
         self.assertIn_([self.photos], new)
         # From several lists: "Moved to-dos", internal unless all of them
-        # are visible
+        # are visible (the one from the limited Shop asks first)
         data = {
             "project": self.website.pk,
             "shown": self.website.pk,
             "target": "new",
             "index": "end",
+            "confirmed": f"{self.website.pk}:new",
         }
         self.post(self.copy, self.budget, data=data)
         self.budget.refresh_from_db()
