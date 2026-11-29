@@ -104,7 +104,9 @@ one form per part, each posting to its own URL and saving itself
   most, stays in view while choosing: a card of its own with the theme
   (light, dark, as the system) and the accent color, stored on the
   person (`User.theme`, `User.accent`) so they follow them to other
-  devices; the navigation's theme toggle saves there too. Choosing
+  devices; the navigation's theme toggle saves there too, one save after
+  the other (fixed 2026-11-29: two quick clicks sent two saves, and the
+  first answered last won). Choosing
   applies at once (`data-theme-mode`, `data-accent` on `<html>`,
   `frontend/appearance-preview.js`) and saves; a failed save shows the
   stored choice again.

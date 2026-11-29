@@ -92,17 +92,23 @@ def linked_name(person, label, known):
     return conditional_escape(label)
 
 
+def shows_email(viewer, user):
+    """Whether ``viewer`` sees ``user``'s address: staff and externals
+    everybody's they see, clients only those of their own organization
+    (decided 2026-11-29 by the user, verification: everywhere, the People
+    page, a project's people page and the API)"""
+    return not viewer.is_client or (
+        viewer.organization_id is not None
+        and user.organization_id == viewer.organization_id
+    )
+
+
 def decorate(user, viewer):
     """What the People page and the person's page show of a person:
     ``role``, ``show_email`` and ``can_move`` (the existing "Change
     organization" modal)"""
     user.role = role(user)
-    # Clients don't see addresses (as on a project's people page), but
-    # those of their own organization
-    user.show_email = not viewer.is_client or (
-        viewer.organization_id is not None
-        and user.organization_id == viewer.organization_id
-    )
+    user.show_email = shows_email(viewer, user)
     user.can_move = org_ops.can_touch(viewer, user.organization, person=user)
     # Invited, not signed in yet (specs/activation.md, "Invitations"): for the staff who
     # resend and withdraw invitations, with who invited them and when

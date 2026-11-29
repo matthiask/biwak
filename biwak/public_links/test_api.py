@@ -51,6 +51,29 @@ class APITest(Fixture, TestCase):
         url = f"/api/v1/items/{self.todolist.pk}/public-link/"
         response = self.client.post(url, "{}", content_type="application/json")
         self.assertEqual(response.status_code, 400)
+        self.assertEqual(
+            response.json()["detail"],
+            "Only to-dos, messages, docs and files can be shared.",
+        )
+
+    def test_archived_lists_and_projects_say_why(self):
+        """Decided 2026-11-29 by the user, verification: it said only
+        to-dos, messages, docs and files can be shared"""
+        from biwak.projects import operations as project_ops
+
+        message = ops.create_message(project=self.project, title="Hi", creator=self.ada)
+        ops.archive(self.todolist, actor=self.ada)
+        for item in [self.todo, message]:
+            if item == message:
+                project_ops.archive_project(self.project, actor=self.ada)
+            url = f"/api/v1/items/{item.pk}/public-link/"
+            with self.subTest(item.title):
+                response = self.client.post(url, "{}", content_type="application/json")
+                self.assertEqual(response.status_code, 400)
+                self.assertEqual(
+                    response.json()["detail"],
+                    "Nothing in an archived project or list can be shared.",
+                )
 
     def test_clients(self):
         visible = ops.create_message(

@@ -17,6 +17,7 @@ from biwak.accounts.models import Color, User
 from biwak.api_conventions import PersonOut, absolute, html, person_out
 from biwak.bookmarks.models import Bookmark
 from biwak.organizations.models import Organization
+from biwak.organizations.people import shows_email
 from biwak.projects import operations as project_ops
 from biwak.projects.models import Project
 from biwak.projects.overview import activity_column, overview
@@ -260,6 +261,7 @@ def project_detail(request, project_id: int):
 
 
 class MemberOut(PersonOut):
+    # Null for clients, but for people of their own organization
     email: str | None
     # How the person is in the project: "default" (notified of everything
     # new) or "tagged" (only when tagged, the default). Only for staff and for yourself, else null.
@@ -274,15 +276,15 @@ def member_out(project, user, actor):
     if project_ops.can_change_notify_choice(actor, user):
         notify = project_ops.notify_choice(user, project)
     return person_out(user) | {
-        "email": None if actor.is_client else user.email,
+        "email": user.email if shows_email(actor, user) else None,
         "notify": notify,
     }
 
 
 @router.get("projects/{project_id}/members/", response=list[MemberOut])
 def project_members(request, project_id: int):
-    """Members; addresses and everybody's choice only for staff, like on the
-    people page"""
+    """Members; addresses as on the people page (clients only their own
+    organization's), everybody's choice only for staff"""
     project = project_for(request, project_id)
     return [
         member_out(project, m.user, request.user)

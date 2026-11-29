@@ -238,7 +238,10 @@ audit log), delete only without people. Externals manage none
 - **Clients and externals** see the people they share a project with
   (`known_people()`, `access.md`), grouped the same way. Externals see
   addresses as on a project's people page; clients only those of their
-  own organization.
+  own organization, everywhere: the People page, a project's people page
+  and the API's `members/` (`people.shows_email()`, decided 2026-11-29 by
+  the user, verification: the project's page and the API showed clients
+  none).
 - **Active people only** by default (decided 2026-11-23 by the user:
   "the default in the people list should be active people", the
   "Everybody" filter became "Active"), for everybody; inactive people

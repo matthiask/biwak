@@ -72,8 +72,40 @@ class PageTest(E2ETestCase):
         self.assertEqual(toggle.get_attribute("title"), "Theme: Auto")
         self.wait_for_theme("auto")
 
+    def test_quick_clicks_save_the_last_theme(self):
+        """Two clicks in a row: the second save waits for the first, which
+        would otherwise be answered last and win"""
+        page = self.page
+        # The saves the page started
+        page.add_init_script("""(() => {
+            window.themeSaves = []
+            const fetch = window.fetch
+            window.fetch = (url, options) => {
+                if (String(url).includes("/appearance/"))
+                    themeSaves.push(options.body.get("theme"))
+                return fetch(url, options)
+            }
+        })()""")
+        self.goto(page, self.project)
+        held = []
+        page.route(
+            "**/accounts/settings/appearance/",
+            lambda route: held.append(route) if not held else route.continue_(),
+        )
+        toggle = page.locator("[data-theme-toggle]")
+        with page.expect_request("**/accounts/settings/appearance/"):
+            toggle.click()
+        toggle.click()
+        expect(toggle).to_have_attribute("title", "Theme: Dark")
+        # The first save (light) isn't answered yet: the second waits
+        self.assertEqual(page.evaluate("themeSaves"), ["light"])
+        held[0].continue_()
+        self.wait_for_theme("dark")
+        self.assertEqual(page.evaluate("themeSaves"), ["light", "dark"])
+
     def wait_for_theme(self, theme):
-        self.page.wait_for_function(
+        self.wait_until(
+            self.page,
             "theme => fetch('/api/v1/me/').then(r => r.json()).then(m => m.theme === theme)",
             arg=theme,
         )
@@ -86,7 +118,8 @@ class PageTest(E2ETestCase):
         self.goto(self.page, reverse("calendar_link"))
         field = self.page.locator("#calendar-url")
         self.page.locator("[data-copy]").first.click()
-        self.page.wait_for_function(
+        self.wait_until(
+            self.page,
             "url => navigator.clipboard.readText().then(text => text === url)",
             arg=field.input_value(),
         )
@@ -204,7 +237,11 @@ class NavSearchTest(E2ETestCase):
         with self.subTest("desktop"):
             page = self.page
             self.check(page, hint_visible=True)
-            expect(page.locator(".wb-nav-search-hint")).to_have_text("Ctrl+K")
+            # The browser's platform: "⌘K" on a Mac (palette.js)
+            mac = page.evaluate("() => /Mac/.test(navigator.platform)")
+            expect(page.locator(".wb-nav-search-hint")).to_have_text(
+                "⌘K" if mac else "Ctrl+K"
+            )
         with self.subTest("phone"):
             page = self.login(self.ada, viewport={"width": 360, "height": 740})
             self.check(page, hint_visible=False)
@@ -576,8 +613,9 @@ class KeyboardTest(E2ETestCase):
             "() => document.documentElement.dataset.themeMode === 'light'"
         )
         # Saved for the person, so that it follows them
-        page.wait_for_function(
-            "() => fetch('/api/v1/me/').then(r => r.json()).then(m => m.theme === 'light')"
+        self.wait_until(
+            page,
+            "() => fetch('/api/v1/me/').then(r => r.json()).then(m => m.theme === 'light')",
         )
         self.ada.refresh_from_db()
         self.assertEqual(self.ada.theme, "light")

@@ -79,6 +79,28 @@ class ActivateTest(Base):
             [open_todo.pk],
         )
 
+    def test_and_to_trashed_todos_assigned_to_them(self):
+        """Restoring one later finds them subscribed, as assigned (decided
+        2026-11-29 by the user, verification)"""
+        from biwak.activity.models import Subscription
+        from biwak.activity.operations import importing
+        from biwak.items import operations as item_ops
+        from biwak.items.models import Item
+
+        todolist = item_ops.create_list(
+            project=self.site, title="Launch", creator=self.ada, visible=True
+        )
+        with importing():
+            todo = item_ops.create_todo(
+                todolist=todolist, title="Copy", creator=self.ada
+            )
+            item_ops.assign(todo, [self.cleo], actor=self.ada)
+        Subscription.objects.filter(user=self.cleo).delete()
+        item_ops.trash(todo, actor=self.ada)
+        activation.activate([self.cleo], actor=self.ada)
+        item_ops.restore(Item.objects.get(pk=todo.pk), actor=self.ada)
+        self.assertTrue(Subscription.objects.filter(user=self.cleo, item=todo).exists())
+
     def test_with_the_mail_through_the_outbox_after_the_commit(self):
         with self.captureOnCommitCallbacks(execute=False) as callbacks:
             activation.activate([self.cleo], actor=self.ada, mail=True)

@@ -274,3 +274,6 @@ if (uploadUrl) {
 }
 
 update()
+// Ready: the browser tests wait for it (like a field's richEditor), the
+// chunk loads after the page
+grid.tilesReady = true

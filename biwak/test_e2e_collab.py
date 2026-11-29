@@ -259,9 +259,12 @@ class CollabTest(E2ETestCase):
         ]):
             for page, word in zip(pages, words):
                 page.keyboard.type(f"{word} ")
+        # Typed far faster than people type, every keystroke stored before
+        # it's passed on: the others' words take a few seconds, more on a
+        # busy machine (6 seconds on a loaded Mac, the default wait is 5)
         for page in pages:
             for word in ["Ada", "was", "Bob", "too!", "Cleo", "as"]:
-                expect(self.content(page)).to_contain_text(word)
+                expect(self.content(page)).to_contain_text(word, timeout=20000)
         final = self.converged(*pages)
         # The others' cursors with their names, and who is here
         expect(

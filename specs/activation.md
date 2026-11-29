@@ -78,7 +78,12 @@ The form is `biwak/projects/invitations.py` with `frontend/invite.js`;
   ("Ada invited you to Website") or, with several, "Ada invited you to
   Biwak" with a line per project. People who already have an account are
   added and get the "added to" notification, no invitation; their
-  organization doesn't change.
+  organization doesn't change. **Their row creates no organization**
+  (decided 2026-11-29 by the user, verification: a new one typed in it
+  was created, empty): only rows creating a person create theirs, and
+  the page says "Cleo Example has an account already and stays with
+  Example Client Ltd." (or "stays without an organization") for a row
+  naming another one.
 - The new-project modal invites from its rows the same way, filled in
   from the address too, without a role (`organizations.md`, decided
   2026-11-22).
@@ -157,7 +162,9 @@ in Basecamp are created active (decided 2026-11-22,
   them** that they see (`subscribe_assigned()`, decided 2026-11-29 by
   the user, verification round 4: "if they are assigned they have to
   receive updates"; the import brings Basecamp's subscribers, often not
-  the assignees), explicitly, like assigning. "Activate…" says so: "They
+  the assignees), explicitly, like assigning; trashed ones too, so
+  restoring one finds them subscribed (decided 2026-11-29 by the user,
+  verification: restoring subscribes nobody). "Activate…" says so: "They
   can sign in again and get notifications, and they're subscribed to the
   open to-dos assigned to them. Nothing else changes." (decided
   2026-11-29 by the user, verification round 5). Completed to-dos stay as

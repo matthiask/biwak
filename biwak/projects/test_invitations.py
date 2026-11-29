@@ -373,6 +373,55 @@ class FormTest(TestCase):
         )
         self.assertFalse(Organization.objects.filter(name="Brand New Ltd").exists())
 
+    def test_existing_people_keep_their_organization(self):
+        """A row naming a new organization for somebody with an account
+        creates nothing, and says they keep theirs (decided 2026-11-29 by
+        the user, verification: it was created, empty)"""
+        from biwak.organizations.models import Organization
+
+        self.client.force_login(self.ada)
+        response = self.post(
+            self.url,
+            self.data(
+                {
+                    "email": self.cleo.email,
+                    "organization": "Brand New Ltd",
+                    "create_organization": "on",
+                },
+                projects=[self.shop.pk],
+            ),
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(self.shop.is_member(self.cleo))
+        self.cleo.refresh_from_db()
+        self.assertEqual(self.cleo.organization.name, "Example Client Ltd")
+        self.assertFalse(Organization.objects.filter(name="Brand New Ltd").exists())
+        self.assertContains(
+            self.client.get(response.url),
+            "Cleo Example has an account already and stays with Example Client Ltd.",
+        )
+        # A new person in another row still gets the new organization
+        response = self.post(
+            self.url,
+            self.data(
+                {
+                    "email": self.cleo.email,
+                    "organization": "Brand New Ltd",
+                    "create_organization": "on",
+                },
+                {
+                    "email": "dora@example.net",
+                    "organization": "Brand New Ltd",
+                    "create_organization": "on",
+                },
+                projects=[self.shop.pk],
+            ),
+        )
+        org = Organization.objects.get(name="Brand New Ltd")
+        self.assertEqual(
+            list(org.people.values_list("email", flat=True)), ["dora@example.net"]
+        )
+
     def test_admins_choose_staff(self):
         self.client.force_login(self.root)
         self.assertContains(self.client.get(self.url), 'name="person-0-is_client"')

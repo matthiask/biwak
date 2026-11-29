@@ -5365,6 +5365,16 @@ msgstr[0] "%(count)s Person eingeladen oder hinzugefügt."
 msgstr[1] "%(count)s Personen eingeladen oder hinzugefügt."
 
 #: biwak/projects/invitations.py
+#, python-format
+msgid "%(name)s has an account already and stays with %(organization)s."
+msgstr "%(name)s hat schon ein Konto und bleibt bei %(organization)s."
+
+#: biwak/projects/invitations.py
+#, python-format
+msgid "%(name)s has an account already and stays without an organization."
+msgstr "%(name)s hat schon ein Konto und bleibt ohne Organisation."
+
+#: biwak/projects/invitations.py
 msgid "New people get a mail naming the projects and log in with a code sent to their address; people who have an account are added. Adding someone subscribes them to nothing that exists already."
 msgstr "Neue Personen erhalten eine Mail mit den Projekten und melden sich mit einem Code an, der an ihre Adresse geschickt wird; Personen mit einem Konto werden hinzugefügt. Wer hinzugefügt wird, abonniert nichts, was schon existiert."
 
@@ -5700,6 +5710,10 @@ msgstr "Einträge in Vorlagen können nicht öffentlich geteilt werden."
 #: biwak/public_links/api.py
 msgid "Only to-dos, messages, docs and files can be shared."
 msgstr "Nur To-dos, Mitteilungen, Dokumente und Dateien können geteilt werden."
+
+#: biwak/public_links/api.py
+msgid "Nothing in an archived project or list can be shared."
+msgstr "Nichts in einem archivierten Projekt oder einer archivierten Liste lässt sich teilen."
 
 #: biwak/public_links/apps.py biwak/public_links/models.py
 msgid "public links"
