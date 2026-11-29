@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Biwak\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-29 04:11+0100\n"
+"POT-Creation-Date: 2026-11-29 04:27+0100\n"
 "PO-Revision-Date: 2026-11-22 14:00+0100\n"
 "Last-Translator: Biwak\n"
 "Language-Team: German\n"
@@ -4593,8 +4593,8 @@ msgid "Activate %(name)s?"
 msgstr "%(name)s aktivieren?"
 
 #: biwak/organizations/people.py
-msgid "They can sign in again and get notifications. Nothing else changes. If their address bounced, the mail isn't sent."
-msgstr "Die Person kann sich wieder anmelden und bekommt Benachrichtigungen. Sonst ändert sich nichts. Kamen Mails an ihre Adresse zurück, wird die Mail nicht gesendet."
+msgid "They can sign in again and get notifications, and they're subscribed to the open to-dos assigned to them. Nothing else changes. If their address bounced, the mail isn't sent."
+msgstr "Die Person kann sich wieder anmelden, bekommt Benachrichtigungen und abonniert die offenen To-dos, die ihr zugewiesen sind. Sonst ändert sich nichts. Kamen Mails an ihre Adresse zurück, wird die Mail nicht gesendet."
 
 #: biwak/organizations/people.py
 msgid "Activate"
@@ -5308,6 +5308,11 @@ msgstr "Kund:in"
 #: biwak/projects/invitations.py biwak/projects/views.py
 msgid "Staff"
 msgstr "Team"
+
+#: biwak/projects/invitations.py
+#, python-format
+msgid "%(organization)s can't have both clients and staff."
+msgstr "%(organization)s kann nicht Kund:innen und Mitarbeitende zugleich haben."
 
 #: biwak/projects/invitations.py biwak/templates/base.html
 #: biwak/templates/bookmarks/bookmarks.html biwak/templates/projects/_page.html

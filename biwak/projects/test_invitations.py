@@ -347,6 +347,32 @@ class FormTest(TestCase):
             ["dora@example.net", "eve@example.net"],
         )
 
+    def test_rows_giving_a_new_organization_clients_and_staff(self):
+        """The rows disagree: nothing is saved (decided 2026-11-29 by the
+        user, verification round 5)"""
+        from biwak.organizations.models import Organization
+
+        self.client.force_login(self.root)
+        row = {"organization": "Brand New Ltd", "create_organization": "on"}
+        response = self.post(
+            self.url,
+            self.data(
+                {"email": "dora@example.net", "is_client": "1", **row},
+                {"email": "finn@example.net", "is_client": "", **row},
+                projects=[self.shop.pk],
+            ),
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(
+            response, "Brand New Ltd can&#x27;t have both clients and staff.", count=2
+        )
+        self.assertFalse(
+            User.objects.filter(
+                email__in=["dora@example.net", "finn@example.net"]
+            ).exists()
+        )
+        self.assertFalse(Organization.objects.filter(name="Brand New Ltd").exists())
+
     def test_admins_choose_staff(self):
         self.client.force_login(self.root)
         self.assertContains(self.client.get(self.url), 'name="person-0-is_client"')
