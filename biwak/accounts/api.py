@@ -85,7 +85,8 @@ def me_update(request, data: MeIn):
 @router.put("me/image/", response=MeOut)
 def me_image(request, image: File[UploadedFile]):
     """Sets your profile image (multipart, field ``image``: JPEG, PNG or
-    WebP, at most 5 MB); it's cut to a square and scaled to 256 pixels"""
+    WebP, at most 5 MB and 50 megapixels); it's cut to a square and
+    scaled to 256 pixels"""
     try:
         operations.set_image(
             request.user,

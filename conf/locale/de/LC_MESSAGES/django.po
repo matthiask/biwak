@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Biwak\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-29 08:12+0100\n"
+"POT-Creation-Date: 2026-11-29 08:48+0100\n"
 "PO-Revision-Date: 2026-11-22 14:00+0100\n"
 "Last-Translator: Biwak\n"
 "Language-Team: German\n"
@@ -738,6 +738,11 @@ msgstr "Das Bild ist zu gross (höchstens 5 MB)."
 #: biwak/accounts/operations.py
 msgid "Please upload a JPEG, PNG or WebP image."
 msgstr "Bitte lade ein JPEG-, PNG- oder WebP-Bild hoch."
+
+#: biwak/accounts/operations.py
+#, python-format
+msgid "The image has too many pixels (%(megapixels)s megapixels at most)."
+msgstr "Das Bild hat zu viele Pixel (höchstens %(megapixels)s Megapixel)."
 
 #: biwak/accounts/operations.py biwak/teams/operations.py
 #, python-format

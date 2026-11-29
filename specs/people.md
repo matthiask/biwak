@@ -28,7 +28,11 @@ Decided 2026-11-21:
 ## Profile images
 
 - **Uploading** in the settings, "Profile image" at the top of
-  Appearance: JPEG, PNG or WebP up to 5 MB, cut to the middle square,
+  Appearance: JPEG, PNG or WebP up to 5 MB and 50 megapixels (the
+  previews' limit, `biwak/images.py`, checked before decoding: a small
+  file can decode to a huge bitmap; refused with "The image has too
+  many pixels (50 megapixels at most).", found 2026-11-29, verification
+  round 7), cut to the middle square,
   scaled to 256 pixels and stored as WebP (`operations.image_data()`,
   storage name `people/<id>/<version>.webp`, a random version per
   upload); "Remove" goes back to the person's drawn mark. People set only their

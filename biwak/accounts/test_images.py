@@ -16,7 +16,7 @@ from PIL import Image
 from biwak.accounts import operations
 from biwak.accounts.models import PALETTE, APIToken
 from biwak.audit.models import LoggedAction
-from biwak.test_utils import external, person, project
+from biwak.test_utils import external, person, png_claiming, project
 
 
 def picture(width=400, height=200, format="PNG", color=(200, 30, 30)):
@@ -53,6 +53,19 @@ class ProcessingTest(TestCase):
     def test_more_than_5_mb_is_refused(self):
         with self.assertRaises(operations.InvalidImage):
             operations.image_data(b"x" * (5 * 1024 * 1024 + 1))
+
+    def test_more_than_50_megapixels_are_refused_before_decoding(self):
+        """A small file can decode to a huge bitmap (found 2026-11-29,
+        verification round 7); above Pillow's own limit too"""
+        for width, height in [(8000, 8000), (20000, 20000)]:
+            with (
+                self.subTest(size=(width, height)),
+                self.assertRaisesMessage(
+                    operations.InvalidImage,
+                    "The image has too many pixels (50 megapixels at most).",
+                ),
+            ):
+                operations.image_data(png_claiming(width, height))
 
 
 class OperationsTest(TestCase):
@@ -276,6 +289,10 @@ class SettingsTest(TestCase):
         self.assertEqual(self.cleo.image, "")
         response = self.client.post(reverse("settings_image"), follow=True)
         self.assertContains(response, "Please choose an image.")
+        response = self.upload(png_claiming(8000, 8000), "me.png")
+        self.assertContains(
+            response, "The image has too many pixels (50 megapixels at most)."
+        )
 
     def test_removing_asks_first_then_goes_back_to_the_drawn_mark(self):
         self.upload(picture())
@@ -351,6 +368,9 @@ class APITest(TestCase):
         response = self.put(self.ada, b"not an image")
         self.assertEqual(response.status_code, 400)
         self.assertIn("JPEG, PNG or WebP", response.json()["detail"])
+        response = self.put(self.ada, png_claiming(8000, 8000))
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("50 megapixels", response.json()["detail"])
 
     def test_a_read_only_token_cannot_change_it(self):
         self.assertEqual(self.put(self.ada, picture(), access="read").status_code, 403)
