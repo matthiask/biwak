@@ -521,7 +521,11 @@ on the hot path.
     (`ops.Gone`, `refuse_moved_away()`, verification round 9); moving to
     or out of, sharing in and inviting into a project archived meanwhile
     are refused, and so is sharing a to-do whose list was archived
-    meanwhile (round 9: it kept its link). The row locks taken after it stay
+    meanwhile (round 9: it kept its link); adding somebody deactivated
+    meanwhile is refused like somebody read inactive, read again under
+    their row's lock (`Gone`, "This person has been deactivated: activate
+    them first."; decided 2026-11-29 by the user, verification round 11:
+    they were added and mailed). The row locks taken after it stay
     where they guard a read-decide-write (lists, roots, `Todo` and `Doc`
     rows; they can't deadlock under the project lock); what was only
     there for the order went: the projects' rows locked last

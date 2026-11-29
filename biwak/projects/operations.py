@@ -110,13 +110,20 @@ def add_member(
     locks.lock_projects(project)
     # The person's row: an access change of theirs (``locks.lock_access()``)
     # waits for this membership, or this for it, and sees it either way
-    # (Django's foreign keys lock the row only at the commit)
-    list(
+    # (Django's foreign keys lock the row only at the commit). Deactivated
+    # meanwhile, they're refused like somebody read inactive (decided
+    # 2026-11-29 by the user, verification round 11: added and mailed).
+    active = (
         User.objects
         .select_for_update(no_key=True)
         .filter(pk=user.pk)
-        .values_list("pk", flat=True)
+        .values_list("is_active", flat=True)
+        .first()
     )
+    if not active and not inactive and not is_importing():
+        from biwak.items.operations import Gone
+
+        raise Gone(_("This person has been deactivated: activate them first."))
     from biwak.checkins.operations import questions_seen, subscribe_asked
 
     seen = questions_seen([user], project=project)
