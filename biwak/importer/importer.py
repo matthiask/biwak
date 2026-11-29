@@ -11,6 +11,7 @@ A dry run reads everything (the API is only read) and writes nothing: it
 counts per kind, lists the people who would be created and the problems.
 """
 
+import copy
 import datetime as dt
 import re
 import time
@@ -516,6 +517,12 @@ UNKNOWN = object()
 TOO_LARGE = object()
 
 
+class _MergedMeanwhile(Exception):
+    """The project imported into was merged into another one meanwhile:
+    its transaction begun again with that one's lock
+    (``Importer._follow_merge()``)"""
+
+
 class Importer(Resolver):
     def __init__(
         self,
@@ -938,7 +945,11 @@ class Importer(Resolver):
             stack.enter_context(transaction.atomic())
             try:
                 self._lock(*found, again=attempt > 0)
-            except (locks.Busy, ops.MovedAway) as exc:
+                if not found or found[0] is None:
+                    # Into the project imported into, not into something
+                    # in it (which the operations read again)
+                    self._follow_merge()
+            except (locks.Busy, ops.MovedAway, _MergedMeanwhile) as exc:
                 # Rolled back: its locks go
                 stack.__exit__(type(exc), exc, exc.__traceback__)
                 if attempt == LOCK_TRIES - 1:
@@ -950,6 +961,28 @@ class Importer(Resolver):
                 raise
             return stack
         raise AssertionError("unreachable")
+
+    def _follow_merge(self):
+        """The project imported into read again under its lock: merged into
+        another one meanwhile, the run goes on there (``_merged()``), the
+        target's instance taking that one's values, so what's created
+        with it from now on goes there; ``_MergedMeanwhile`` to lock that
+        one instead (found 2026-11-29, verification round 11: new
+        recordings were created in the archived source)"""
+        target = self._target
+        if (
+            target is None
+            or target.pk is None
+            or not Project.objects.filter(
+                pk=target.pk, merged_into__isnull=False
+            ).exists()
+        ):
+            return
+        end = project_ops.merged_end(Project.objects.get(pk=target.pk))
+        self.say(f"  merged into {end.name} in Biwak meanwhile: imported there")
+        target.pk = end.pk
+        target.refresh_from_db()
+        raise _MergedMeanwhile
 
     def _lock(self, found=None, *twins, again=False):
         """The locks of the project imported into and of the one ``found``
@@ -1584,9 +1617,10 @@ class Importer(Resolver):
             if person["id"] in members:
                 continue
             # Inactive people too (``importing()``): once somebody
-            # activates them they are members
-            with transaction.atomic():
-                if first:
+            # activates them they are members. Under the target's lock,
+            # where it was merged into meanwhile (``_follow_merge()``).
+            with self._locked():
+                if first and mapped.object_id == project.pk:
                     with importing(at=parse_time(rec["created_at"])):
                         project_ops.add_member(project, user, actor=self.actor)
                 else:
@@ -1790,7 +1824,10 @@ class Importer(Resolver):
                     " imported again"
                 )
                 return self.report
-            mapped, project = project, self._merged(project)
+            # Its own instance: moved to where it was merged into
+            # meanwhile, everything new follows (``_follow_merge()``), not
+            # the mapping's project
+            mapped, project = project, copy.copy(self._merged(project))
             self._target = project
             self.say(f"  {len(people)} people")
             for person in people:

@@ -617,8 +617,11 @@ class QueriesTest(ImportCase):
         # under its project's lock, verification round 10: a savepoint,
         # a lock and a read of where the item is now each; 1,655 with the
         # activity times recomputed per project, each in a transaction of
-        # its own under its lock, ``recompute_activity(project)``)
-        self.assertLessEqual(len(queries.captured_queries), 1655)
+        # its own under its lock, ``recompute_activity(project)``; 1,667
+        # after what's created at the top of the project and the members
+        # read the project again under its lock, merged meanwhile,
+        # verification round 11)
+        self.assertLessEqual(len(queries.captured_queries), 1667)
 
     def test_an_interrupted_run_leaves_the_activity_as_far_as_it_got(self):
         def fail(path):
@@ -6448,6 +6451,45 @@ class MergedInBiwakTest(ImportCase):
         self.assertEqual(
             (self.camp.name, self.website.name), ("Camp kitchen 2", "Website")
         )
+
+
+class MergedDuringRunTest(ImportCase):
+    """The project merged into another one while a run goes on: what the
+    run creates afterwards goes into the merge's target, read again under
+    its lock (found 2026-11-29, verification round 11: new recordings were
+    created in the archived source)"""
+
+    def test_new_recordings_and_people_go_to_the_target(self):
+        self.run_import()
+        camp = Project.objects.get(name="Camp kitchen")
+        website = project_ops.create_project(name="Website", actor=self.ada)
+        data = self.client_.data
+        todos = data["/todolists/301/todos.json"]
+        todos.append(todos[0] | {"id": 3099, "title": "Wash the pots"})
+        data[f"/projects/{support.PROJECT}/people.json"].append(support.EVE)
+        real = Importer._merged
+
+        def merged_meanwhile(importer, found):
+            found = real(importer, found)
+            with locks.meanwhile():
+                project_ops.merge_project(
+                    Project.objects.get(pk=camp.pk),
+                    into=Project.objects.get(pk=website.pk),
+                    actor=self.ada,
+                )
+            return found
+
+        lines = []
+        importer = Importer(self.client_, actor=self.ada, progress=lines.append)
+        with mock.patch.object(Importer, "_merged", merged_meanwhile):
+            importer.run(support.PROJECT)
+        self.assertIn("  merged into Website in Biwak meanwhile: imported there", lines)
+        self.assertEqual(self.item("Wash the pots").project, website)
+        self.assertFalse(Item.objects.filter(project=camp).exists())
+        eve = User.objects.get(email="eve@example.org")
+        self.assertTrue(website.is_member(eve))
+        self.assertFalse(camp.is_member(eve))
+        self.assertEqual(visibility.check(), [])
 
 
 class ProjectLockTest(ImportCase):
