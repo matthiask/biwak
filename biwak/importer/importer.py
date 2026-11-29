@@ -2491,6 +2491,15 @@ class Importer(Resolver):
                     )
                     or EMPTY_COMMENT
                 )
+                updated = parse_time(comment.get("updated_at")) or when
+                if item.pk in self._matched_items and self._undoes_biwak(
+                    item, [Action.CREATED], when
+                ):
+                    # On Biwak's next to-do matched to Basecamp's, older
+                    # than the to-do: now, the import's time, still the
+                    # author's (decided 2026-11-29 by the user, verification
+                    # round 8: commented before the to-do existed)
+                    when = updated = timezone.now()
                 with importing(at=when):
                     created = ops.add_comment(item, author=author, content=content)
                 if not self._who_sees(item).filter(pk=author.pk).exists():
@@ -2498,8 +2507,7 @@ class Importer(Resolver):
                     # access in Biwak since
                     Subscription.objects.filter(item=item, user=author).delete()
                 Comment.objects.filter(pk=created.pk).update(
-                    created_at=when,
-                    updated_at=parse_time(comment.get("updated_at")) or when,
+                    created_at=when, updated_at=updated
                 )
                 return created
 

@@ -5918,6 +5918,50 @@ class ScheduleMovedOnTest(ImportCase):
             (item.title, item.created_at), ("Buy more giraffe food", created_at)
         )
 
+    def test_completed_in_both_older_comment_dated_now(self):
+        """A comment on Basecamp's next to-do older than Biwak's to-do is
+        dated now, as the import's time, in its author's name; a newer one
+        keeps its time (decided 2026-11-29 by the user, found in
+        verification round 8: commented before the to-do existed)"""
+        biwaks = self.completed_in_both("2026-11-20T08:00:00.000Z", comments_count=2)
+
+        def comment(pk, when, text):
+            return support.recording(
+                pk,
+                "Comment",
+                "Re: Buy giraffe food",
+                support.BOB,
+                when,
+                parent={"id": 3099, "type": "Todo", "title": "Buy giraffe food"},
+                content=f"<div>{text}</div>",
+                content_attachments=[],
+            )
+
+        later = biwaks.item.created_at + dt.timedelta(days=400)
+        self.client_.data["/recordings/3099/comments.json"] = [
+            comment(8999, "2026-11-21T08:00:00.000Z", "Older"),
+            comment(8998, later.isoformat(), "Newer"),
+        ]
+        before = timezone.now()
+        self.run_import()
+        created = Event.objects.get(item=biwaks.item, action=Action.CREATED)
+        older, newer = Event.objects.filter(
+            item=biwaks.item, action=Action.COMMENTED
+        ).order_by("created_at")
+        self.assertGreaterEqual(older.created_at, before)
+        self.assertGreater(older.created_at, created.created_at)
+        self.assertEqual(older.actor.get_full_name(), "Bob Example")
+        self.assertNotIn("imported", older.data)
+        self.assertEqual(newer.created_at, later)
+        stored = Comment.objects.filter(item=biwaks.item)
+        older_comment, newer_comment = stored.order_by("created_at")
+        self.assertEqual(older_comment.content, "Older")
+        self.assertGreaterEqual(older_comment.created_at, before)
+        self.assertGreaterEqual(older_comment.updated_at, older_comment.created_at)
+        self.assertEqual(
+            (newer_comment.content, newer_comment.created_at), ("Newer", later)
+        )
+
 
 class FillScheduleTest(ImportCase):
     """To-dos imported before schedules were, unchanged since: a later run
