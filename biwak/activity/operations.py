@@ -224,9 +224,11 @@ def record(*, actor, action, project, item=None, internal=False, **data):
             is_client_visible=visible,
             created_at=now,
         )
-    if action != Action.REACTED and not is_importing():
+    if action != Action.REACTED and actor is not None and not is_importing():
         # A reaction isn't activity of the project (decided by the building
-        # agent, 2026-11-20); an import recomputes them at the end
+        # agent, 2026-11-20), nor a change by nobody (decided 2026-11-29
+        # by the user, verification round 4); an import recomputes them at
+        # the end
         _touch_project(event)
     # Before announcing the change (both after the commit, in this order):
     # a page losing access closes before it hears of the change, since the

@@ -24,7 +24,10 @@ Decided 2026-11-20: by activity by default, or alphabetical.
   transaction with `GREATEST(column, event time)`: `last_activity_at`
   for every event of the project, `last_client_activity_at` only for
   events of items visible to clients at that moment, not for project
-  events (joining, members) or internal items. Reactions don't count.
+  events (joining, members) or internal items. Reactions don't count,
+  nor changes by nobody (no actor: marked obsolete, the nightly jobs,
+  the import's changes of somebody unknown; decided 2026-11-29 by the
+  user, verification round 4), here and in the recomputation below.
 - **Clients** are sorted and shown by the client column, so internal
   work doesn't reorder or date their projects.
 - **Drift:** an item switched to internal later has counted for clients

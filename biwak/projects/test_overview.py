@@ -167,6 +167,26 @@ class RecomputeTest(OverviewTestCase):
             reload(self.project).last_activity_at, when("2026-11-01 10:00")
         )
 
+    def test_changes_by_nobody_dont_count(self):
+        """Without an actor (marked obsolete, the nightly jobs): not
+        activity of the project, in record() and the recomputation alike
+        (decided 2026-11-29 by the user, verification round 4)"""
+        todo = ops.create_todo(todolist=self.shared, title="A", creator=self.ada)
+        self.event("2026-11-01 10:00", todo)
+        Project.objects.update(
+            last_activity_at=when("2026-11-01 10:00"),
+            last_client_activity_at=when("2026-11-01 10:00"),
+        )
+        record(actor=None, action=Action.EDITED, project=self.project, item=todo)
+        p = reload(self.project)
+        self.assertEqual(p.last_activity_at, when("2026-11-01 10:00"))
+        self.assertEqual(p.last_client_activity_at, when("2026-11-01 10:00"))
+        Event.objects.filter(action=Action.CREATED).delete()
+        project_ops.recompute_activity()
+        p = reload(self.project)
+        self.assertEqual(p.last_activity_at, when("2026-11-01 10:00"))
+        self.assertEqual(p.last_client_activity_at, when("2026-11-01 10:00"))
+
     def test_drift_after_switching_to_internal(self):
         todo = ops.create_todo(todolist=self.shared, title="A", creator=self.ada)
         Event.objects.all().delete()
