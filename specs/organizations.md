@@ -121,7 +121,13 @@ moving people without an organization along 2026-11-23; the kind stored
   2026-11-28). For an inactive person it's judged as if they were
   active: deactivating keeps their subscriptions (`activation.md`), so
   only those they couldn't open once back go (found 2026-11-28: all
-  went).
+  went). They're also unassigned (`unassign()`, as when removed from a
+  project) from the open to-dos they can't open any more
+  (`items.operations.unassign_unseen()` in `access_changed()`: moved to
+  an external organization, another organization marked as the own,
+  the Django admin's change; decided 2026-11-29 by the user,
+  verification round 5: they stayed assigned to what they couldn't
+  open), judged as if active too.
 - **Between staff and client in the Django admin** (decided by the user
   2026-11-28, verification round 1): staff made a client also lose
   what a client can't see, their assignments on open to-dos

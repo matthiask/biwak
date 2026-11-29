@@ -87,11 +87,14 @@ class CopyListTest(Fixture, TestCase):
         # Nothing else
         self.assertFalse(Comment.objects.filter(item__in=todos).exists())
         self.assertEqual(Item.objects.filter(parent=copy).count(), 2)
+        # Bob, assigned, added as a member
         self.assertEqual(
             list(Event.objects.filter(project=self.website).values_list("action")),
-            [(Action.CREATED,)],
+            [(Action.CREATED,), (Action.ADDED,)],
         )
-        self.assertEqual(Event.objects.get(project=self.website).item, copy)
+        self.assertEqual(
+            Event.objects.get(project=self.website, action=Action.CREATED).item, copy
+        )
         self.assertEqual(
             list(Subscription.objects.filter(item=copy).values_list("user")),
             [(self.ada.pk,)],
@@ -101,21 +104,23 @@ class CopyListTest(Fixture, TestCase):
         self.assertEqual(visibility.check(), [])
 
     def test_assignees(self):
-        """Kept where they see the copy; staff who don't are added to the
-        project, clients who don't are left out (decided 2026-11-22)"""
-        # Website is all-access: Bob sees it as own staff
+        """Kept where they see the copy; staff who aren't members are added
+        to the project (decided 2026-11-22; also in an all-access project,
+        as assigning does: decided 2026-11-29 by the user, verification
+        round 5), clients who don't see it are left out"""
+        # Website is all-access: Bob sees it as own staff, and is added
         self.assertEqual(
             [list(p) for p in ops.copy_people(self.list, self.website, visible=False)],
-            [[], [self.cleo]],
+            [[self.bob], [self.cleo]],
         )
         copy = self.copy(project=self.website)
         tent, stove = ops.open_todos(copy)
         self.assertEqual(set(tent.todo.assignees.all()), {self.ada, self.bob})
         self.assertEqual(list(stove.todo.assignees.all()), [])
-        self.assertFalse(self.website.is_member(self.bob))
+        self.assertTrue(self.website.is_member(self.bob))
         # Assigned means subscribed
         self.assertTrue(Subscription.objects.filter(item=tent, user=self.ada).exists())
-        # Shop is limited: Bob is added
+        # Shop is limited: Bob is added too
         self.assertEqual(
             [list(p) for p in ops.copy_people(self.list, self.shop, visible=False)],
             [[self.bob], [self.cleo]],
@@ -319,15 +324,22 @@ class MoveToProjectTest(Fixture, TestCase):
         )
 
     def test_people_who_see_it_stay(self):
-        """Own staff of an all-access project see it there: nobody added"""
+        """Own staff of an all-access project see it there, and are added as
+        members when assigned (decided 2026-11-29 by the user, verification
+        round 5: else they lost it when the project was made limited);
+        subscribers aren't"""
         subscribe(self.bob, self.list)
+        eve = person("Eve")
+        subscribe(eve, self.list)
         self.assertEqual(
             [list(p) for p in ops.move_people(self.list, self.website)],
-            [[], [self.cleo]],
+            [[self.bob], [self.cleo]],
         )
         ops.move_to_project(self.list, project=self.website, actor=self.ada)
         self.assertEqual(set(self.tent.todo.assignees.all()), {self.ada, self.bob})
-        self.assertFalse(self.website.is_member(self.bob))
+        self.assertTrue(self.website.is_member(self.bob))
+        self.assertFalse(self.website.is_member(eve))
+        self.assertTrue(Subscription.objects.filter(item=self.list, user=eve).exists())
 
     def test_a_trace_in_the_old_project(self):
         """For its staff (decided 2026-11-22)"""

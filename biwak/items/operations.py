@@ -6,6 +6,7 @@ event and the subscriptions. Views, the API and imports call these, they
 don't save items themselves.
 """
 
+import copy
 import datetime as dt
 import uuid
 from collections import Counter
@@ -884,6 +885,30 @@ def unassign_dropped(user, *, actor, project=None):
     ).order_by("pk")
     if project is not None:
         items = items.filter(project=project)
+    for item in items.select_related("todo", "project"):
+        unassign(item, [user], actor=actor)
+
+
+def unassign_unseen(user, *, actor):
+    """Takes the person off the open to-dos (trashed ones too) they can't
+    open any more: moved to an external organization or a client one,
+    another organization marked as the own (``organizations.operations
+    .access_changed()``), as ``remove_member()`` does (decided 2026-11-29
+    by the user, verification round 5). Judged as if active: deactivated
+    people keep what they'd see once active (specs/handover.md)."""
+    if not user.is_active:
+        user = copy.copy(user)
+        user.is_active = True
+    items = (
+        Item.objects
+        .filter(
+            kind=Kind.TODO,
+            todo__assignees=user,
+            todo__completed_at__isnull=True,
+        )
+        .exclude(pk__in=Item.objects.visible_to(user, with_trashed=True).values("pk"))
+        .order_by("pk")
+    )
     for item in items.select_related("todo", "project"):
         unassign(item, [user], actor=actor)
 
@@ -1802,15 +1827,18 @@ def staying(project, visible):
 
 def people_plan(assignees, subscribers, project, visible):
     """Who copying or moving into ``project`` adds there and who it drops
-    (decided 2026-11-22): assignees who don't see it there are added as
-    members, staff and externals alike, if they're active; clients aren't,
-    they're dropped with their assignments and subscriptions. Subscribers
-    who don't see it there (and aren't added) are dropped. ``(added,
+    (decided 2026-11-22): assignees who aren't members there are added as
+    members, staff and externals alike, if they're active, also own staff
+    seeing an all-access project already, as assigning makes them members
+    (decided 2026-11-29 by the user, verification round 5: automatic
+    membership only for staff); clients aren't, those who don't see it are
+    dropped with their assignments and subscriptions. Subscribers who
+    don't see it there (and aren't added) are dropped. ``(added,
     dropped)``, querysets of people ordered by name."""
     seeing = User.objects.filter(staying(project, visible))
     added = (
         assignees
-        .exclude(pk__in=seeing.values("pk"))
+        .exclude(memberships__project=project)
         .filter(is_client=False, is_active=True)
         .distinct()
     )

@@ -631,7 +631,8 @@ def update_project(
     """Changes what's given and differs (staff only); raises
     ``ValidationError`` for what the model refuses. Making the project
     limited takes access from staff who aren't members: their subscriptions
-    in the project go, as in ``remove_member()``. ``actor`` None: nobody,
+    in the project go and they're unassigned from its open to-dos, as in
+    ``remove_member()``. ``actor`` None: nobody,
     only for the importer (a change brought over from Basecamp, which never
     says who made it, specs/import-basecamp.md)."""
     if not (actor is None and is_importing()) and not can_manage_project(actor):
@@ -668,6 +669,21 @@ def update_project(
         Subscription.objects.filter(item__project=project).exclude(
             user__memberships__project=project
         ).delete()
+        # And they're unassigned from its open to-dos, as when removed
+        # (decided 2026-11-29 by the user, verification round 5)
+        from biwak.items import operations as item_ops
+
+        for user in (
+            User.objects
+            .filter(
+                assigned_todos__item__project=project,
+                assigned_todos__completed_at__isnull=True,
+            )
+            .exclude(memberships__project=project)
+            .distinct()
+            .order_by("pk")
+        ):
+            item_ops.unassign_dropped(user, actor=actor, project=project)
     return project
 
 

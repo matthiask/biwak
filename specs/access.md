@@ -25,9 +25,12 @@ through every entry point (`AGENTS.md`).
     offers (`projects_to_join()`), not archived limited ones.
   - Losing access (removed from a limited project, an all-access project
     made limited, leaving the own organization) drops the person's
-    subscriptions in the project; all through operations
+    subscriptions in the project and unassigns them from its open to-dos
+    (unassigning beyond removing decided 2026-11-29 by the user,
+    verification round 5); all through operations
     (`remove_member()`, `update_project()`, `forget_lost_access()` in
-    `biwak/projects/operations.py`). Open pages and editors check their
+    `biwak/projects/operations.py`, `unassign_unseen()` in
+    `biwak/items/operations.py`). Open pages and editors check their
     access again.
   - Only own staff remove members, anybody including themselves;
     clients and externals can't leave (decided 2026-11-22: notifications
