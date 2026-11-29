@@ -3525,7 +3525,10 @@ class Importer(Resolver):
     def _bookmarks(self, project):
         """The bookmarks of the person whose token it is, once each (noted
         on the project's mapping like its members): one removed in Biwak
-        doesn't come back"""
+        doesn't come back. Those of the Basecamp project's recordings,
+        wherever they are in Biwak now (found 2026-11-29 in the risks
+        checked again: one moved to another project before was never
+        bookmarked); rows without the Basecamp project by the Biwak one."""
         bc_id = (
             ImportedObject.objects
             .filter(
@@ -3551,10 +3554,13 @@ class Importer(Resolver):
             recording = bookmark["recording"]
             item = self._find(recording["type"], recording["id"])
             key = f"{self.actor.pk}:{recording['id']}"
+            if not isinstance(item, Item) or key in marked:
+                continue
+            bucket = self._mappings[recording["type"], recording["id"]].basecamp_bucket
             if (
-                isinstance(item, Item)
-                and item.project_id == project.pk
-                and key not in marked
+                bucket == self._bucket
+                if bucket is not None
+                else item.project_id == project.pk
             ):
                 bookmark_ops.add_bookmark(self.actor, item=item)
                 marked.add(key)

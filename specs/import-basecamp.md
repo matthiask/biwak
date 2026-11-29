@@ -365,7 +365,11 @@ project. Waiting for Basecamp's account export to confirm the plan.
   person removed in Biwak who is back in Basecamp with a new ID (removed
   and added again there) becomes a member again, as somebody new in the
   Basecamp project (decided 2026-11-28 by the user, verification round 3:
-  no change).
+  no change). The bookmarks are those of the Basecamp project's
+  recordings (`ImportedObject.basecamp_bucket`), wherever they are in
+  Biwak now (found 2026-11-29 in the risks checked again: one moved to
+  another project before a stopped run's bookmarks was never
+  bookmarked).
 - **Archived projects** depend on the export: if it makes a browsable
   archive easily, archived projects may not be imported at all;
   otherwise a cutoff by `updated_at` (open).

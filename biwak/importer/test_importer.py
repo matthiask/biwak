@@ -1254,6 +1254,28 @@ class MembersLaterTest(ImportCase):
         self.run_import()
         self.assertEqual(Bookmark.objects.count(), 0)
 
+    def test_a_bookmark_moved_to_another_project_before(self):
+        """The Basecamp project decides, not the Biwak one it is in (found
+        2026-11-29 in the risks checked again: an item moved before a
+        stopped run's bookmarks was never bookmarked)"""
+
+        def fail(path):
+            if path == "/my/bookmarks.json":
+                raise ConnectionError("down")
+
+        self.client_.on_request = fail
+        with self.assertRaises(ConnectionError):
+            self.run_import()
+        self.client_.on_request = None
+        announcement = self.item("We have a camp")
+        zoo = project_ops.create_project(name="Zoo", actor=self.ada)
+        ops.move_to_project(announcement, project=zoo, actor=self.ada)
+        self.run_import()
+        self.assertEqual(
+            list(Bookmark.objects.values_list("user", "item")),
+            [(self.ada.pk, announcement.pk)],
+        )
+
 
 class SinceLaterTest(ImportCase):
     def test_skipped_comments_come_with_the_next_run(self):
