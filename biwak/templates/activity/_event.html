@@ -185,9 +185,9 @@
 {% elif event.action == "left" %}
   {% translate "left the project" %}
 {% elif event.action == "added" %}
-  {% blocktranslate with name=event.data.name %}added {{ name }}{% endblocktranslate %}
+  {% blocktranslate with name=event.member_link %}added {{ name }}{% endblocktranslate %}
 {% elif event.action == "removed" %}
-  {% blocktranslate with name=event.data.name %}removed {{ name }}{% endblocktranslate %}
+  {% blocktranslate with name=event.member_link %}removed {{ name }}{% endblocktranslate %}
 {% else %}
   {{ event.get_action_display }} {{ subject }}
 {% endif %}

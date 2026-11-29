@@ -183,8 +183,37 @@ def attach(events, user):
             event.people_removed = [
                 link for pk, link in event.assignee_links.items() if pk in removed
             ]
+    add_member_names(events, user)
     add_excerpts(events)
     add_target_lists(events, user)
+
+
+def add_member_names(events, user):
+    """``event.member_name``, ``event.member_link`` (linked where the
+    viewer may open their page) and ``event.member_known`` of a project's "added" and "removed"
+    events: the person's name now, "Someone" to readers who may not know
+    them (decided 2026-11-29 by the user, verification round 5: externals
+    saw the names of people removed from the project). By
+    ``data["user"]``, like mentions; the name at the time stays in the
+    data, unread."""
+    from biwak.organizations.people import known_ids, linked_name
+    from biwak.projects.models import known_ids_for
+
+    members = [e for e in events if e.action in {Action.ADDED, Action.REMOVED}]
+    ids = {e.data.get("user") for e in members} - {None}
+    people = {u.pk: u for u in User.objects.filter(pk__in=ids)} if ids else {}
+    pages = known_ids(user) if people else set()
+    for event in members:
+        person = people.get(event.data.get("user"))
+        known = known_ids_for(user, event) if person is not None else set()
+        event.member_known = person is not None and (
+            known is None or person.pk in known
+        )
+        if event.member_known:
+            event.member_name = _named(person, user)
+            event.member_link = linked_name(person, event.member_name, pages)
+        else:
+            event.member_name = event.member_link = gettext("Someone")
 
 
 EXCERPT_CHARS = 200
