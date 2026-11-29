@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Biwak\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-29 22:01+0100\n"
+"POT-Creation-Date: 2026-11-29 22:07+0100\n"
 "PO-Revision-Date: 2026-11-22 14:00+0100\n"
 "Last-Translator: Biwak\n"
 "Language-Team: German\n"
@@ -2648,7 +2648,7 @@ msgid "message"
 msgstr "Mitteilung"
 
 #: biwak/files/board.py biwak/files/library.py biwak/items/views.py
-#: biwak/templates/forms/_toolbar.html
+#: biwak/projects/views.py biwak/templates/forms/_toolbar.html
 msgid "Markdown"
 msgstr "Markdown"
 
@@ -2857,7 +2857,7 @@ msgid "Upload"
 msgstr "Hochladen"
 
 #: biwak/files/library.py biwak/items/models.py biwak/items/views.py
-#: biwak/projects/models.py
+#: biwak/projects/models.py biwak/projects/views.py
 msgid "description"
 msgstr "Beschreibung"
 
@@ -4422,7 +4422,7 @@ msgstr "Wiederherstellen und Kund:innen zeigen?"
 msgid "Restore"
 msgstr "Wiederherstellen"
 
-#: biwak/items/views.py
+#: biwak/items/views.py biwak/projects/views.py
 msgid "Shown as"
 msgstr "Anzeigen als"
 
