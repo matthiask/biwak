@@ -1,10 +1,18 @@
 """The risks of verification round 10, checked (2026-11-29)"""
 
+import datetime as dt
+
+from django.core.files.base import ContentFile
 from django.test import TransactionTestCase
+from django.utils import timezone
 
 from biwak.activity.models import Subscription
 from biwak.checkins import operations as checkins
 from biwak.checkins.support import MONDAY_9, at
+from biwak.files import attachments
+from biwak.files.models import Attachment
+from biwak.items import operations as item_ops
+from biwak.items.models import Item
 from biwak.items.test_lock_order import Race
 from biwak.organizations import operations as org_ops
 from biwak.organizations.models import Organization
@@ -154,3 +162,29 @@ class MovedInMeanwhileTest(TransactionTestCase):
         self.assertIsInstance(race.errors["second"], locks.Busy)
         bob.refresh_from_db()
         self.assertEqual(bob.organization.name, "Bob's Shop")
+
+
+class LinkedWhileDeletedTest(TransactionTestCase):
+    """An attachment left unlinked for a day, linked by a save at the moment
+    the daily job deletes the unlinked ones: deleted by its id, linked or
+    not"""
+
+    def test_linked_while_deleting_the_unlinked(self):
+        ada = person("Ada")
+        p = project(members=[ada])
+        todolist = item_ops.create_list(project=p, title="Plans", creator=ada)
+        todo = item_ops.create_todo(todolist=todolist, title="Draw", creator=ada)
+        sketch = attachments.upload(
+            project=p, file=ContentFile(b"sketch", name="sketch.txt"), uploaded_by=ada
+        )
+        Attachment.objects.filter(pk=sketch.pk).update(
+            created_at=timezone.now() - dt.timedelta(days=2)
+        )
+        race = Race(
+            lambda: item_ops.update_todo(
+                Item.objects.get(pk=todo.pk), actor=ada, notes=sketch.markdown
+            ),
+            attachments.delete_unlinked,
+        )
+        self.assertEqual(race.errors, {})
+        self.assertTrue(Attachment.objects.filter(pk=sketch.pk, item=todo))

@@ -1903,3 +1903,9 @@ the own organization and changing the kind (a client in an external
 organization). Now what reads an organization's people locks its row
 first and who moves in locks it too (`org_ops.lock_joined()`,
 `access.md`).
+
+`delete_unlinked()` deleted an attachment by its id while a save linked
+it (the race test shows it): now it locks the rows, skipping those being
+linked (`files.md`). It takes no project lock: the rows are what's
+shared, and `link()` takes attachments from the projects its item moved
+from too, under its item's project's lock only.
