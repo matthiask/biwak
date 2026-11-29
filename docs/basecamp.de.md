@@ -99,9 +99,10 @@ sie kennst.
   in Basecamp seither geändert hat, auch Verschobenes; was du in Biwak an etwas geändert
   hast, das in Basecamp gleich geblieben ist, bleibt, ebenso Name,
   Beschreibung und Zugang eines Projekts, wo Basecamp genau das nicht
-  geändert hat, und ob Kund:innen eine Liste, einen Ordner oder sonst
-  etwas mit dem Schalter sehen, ausser Basecamp hat genau das
-  umgeschaltet. Was in Basecamp in
+  geändert hat, und ob Kund:innen eine Liste, einen Ordner oder ein
+  Check-in sehen, ausser Basecamp hat genau das umgeschaltet (eine
+  Mitteilung, ein Dokument oder eine Datei, die sich in Basecamp
+  geändert hat, bekommt den Schalter aus Basecamp). Was in Basecamp in
   den Papierkorb kam, kommt auch hier in den Papierkorb (bei einer
   Gruppe ihre To-dos, nicht die, die du hineinverschoben hast: Gruppen
   haben keinen Papierkorb; ein Kommentar

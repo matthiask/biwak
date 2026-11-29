@@ -93,8 +93,8 @@ and public links all work much as you know them.
   Basecamp since, also what was moved; what you changed in Biwak on something unchanged
   in Basecamp stays, and so do a project's name, description and access
   where Basecamp didn't change that one, and whether clients see a
-  list, folder or anything else with the switch, unless Basecamp
-  switched that one. What was put in Basecamp's trash goes into the
+  list, folder or check-in, unless Basecamp switched that one (a
+  message, doc or file changed in Basecamp gets Basecamp's switch). What was put in Basecamp's trash goes into the
   trash here (of a group, its to-dos, not those you moved into it:
   groups have no trash; a comment stays and is listed in the import's
   report); what Basecamp moved out of a list or folder in Biwak's

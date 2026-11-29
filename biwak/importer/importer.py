@@ -578,12 +578,15 @@ class Importer(Resolver):
                 mapped.save(update_fields=["deleted_at"])
         return mapped, target
 
-    def _remember(self, bc_type, bc_id, obj):
+    def _remember(self, bc_type, bc_id, obj, **state):
+        """``state``: the recording's (``_state()``), when it was read
+        completely with it, in the same query"""
         key = (bc_type, bc_id)
         fields = {
             "content_type": ContentType.objects.get_for_model(obj),
             "object_id": obj.pk,
             "imported_at": timezone.now(),
+            **state,
         }
         if bc_type not in REMADE:
             fields["basecamp_bucket"] = self._bucket
@@ -640,12 +643,15 @@ class Importer(Resolver):
                 if isinstance(found, Item):
                     self._created_items.add(found.pk)
                 self._in_trash(found)
-                self._remember(bc_type, rec["id"], found)
+                # Read completely with it unless the caller follows it
+                state = {} if follow else self._state(rec)
+                self._remember(bc_type, rec["id"], found, **state)
                 self._created.add((bc_type, rec["id"]))
-            elif update is not None:
-                update(found)
-            if not follow:
-                self._settle(bc_type, rec)
+            else:
+                if update is not None:
+                    update(found)
+                if not follow:
+                    self._settle(bc_type, rec)
         return found
 
     def _in_bucket(self, mapped):
@@ -688,14 +694,18 @@ class Importer(Resolver):
             and mapped.basecamp_comments_count == comment_count(rec)
         )
 
+    def _state(self, rec):
+        """What is stored of a recording read completely"""
+        return {
+            "basecamp_updated_at": parse_time(rec.get("updated_at")),
+            "basecamp_comments_count": comment_count(rec),
+        }
+
     def _settle(self, bc_type, rec):
         """Stores the state of the recording, read completely now"""
         if self.dry:
             return
-        state = {
-            "basecamp_updated_at": parse_time(rec.get("updated_at")),
-            "basecamp_comments_count": comment_count(rec),
-        }
+        state = self._state(rec)
         mapped = self._mappings.get((bc_type, rec["id"]))
         seen = self._visible_seen.pop((bc_type, rec["id"]), None)
         if (
@@ -749,7 +759,8 @@ class Importer(Resolver):
         return done
 
     def _skip(self, rec, bc_type=None):
-        """``--since``: what wasn't changed since isn't looked at again.
+        """``--since``: what wasn't changed since isn't looked at again
+        (only its Basecamp project noted, ``_in_bucket()``).
         Not what the import trashed (``bc_type``: its mapping's
         ``trashed_at``): restoring in Basecamp may keep ``updated_at``
         (found 2026-11-28 in verification round 3: it stayed in the trash
@@ -765,6 +776,12 @@ class Importer(Resolver):
                 basecamp_type=bc_type, basecamp_id=rec["id"]
             ).first()
         mapped = self._mappings[key]
+        if mapped is not None and mapped.deleted_at is None and not self.dry:
+            # Listed here all the same: a wrong one (``importer`` 0006's
+            # guess, or moved in Basecamp) is fixed without waiting for a
+            # change (found 2026-11-29 in verification round 4); a query
+            # only then
+            self._in_bucket(mapped)
         return mapped is None or mapped.trashed_at is None
 
     # People ------------------------------------------------------------------
@@ -1785,8 +1802,9 @@ class Importer(Resolver):
         doesn't exist)"""
         found = {}
 
-        def get(where=None):
-            """``where``: the ID of the project"""
+        def get(where=None, *, make=True):
+            """``where``: the ID of the project; ``make``: whether something
+            goes into it, else only one made before (``_twin()``)"""
             if where is None or (project is not None and where == project.pk):
                 where = project
             else:
@@ -1806,9 +1824,12 @@ class Importer(Resolver):
                     self._stamp(item, container)
                     return item
 
-                found[key] = self._twin(
-                    "Vault::Internal", container, "Vault", where, create
+                twin = self._twin(
+                    "Vault::Internal", container, "Vault", where, create, make=make
                 )
+                if not make and twin is None:
+                    return None
+                found[key] = twin
             return found[key]
 
         get.container = container
@@ -1817,36 +1838,60 @@ class Importer(Resolver):
     def _place(self, rec, label, parent, parent_visible, nested, internal, bc_type):
         """Where a folder, doc or file goes: (parent, visible, whether
         that's the twin). Internal ones inside a visible folder go to its
-        internal folder, in the project where they are (``_where()``)."""
+        internal folder, in the project where they are (``_where()``);
+        one which stays where it is (``_needs_twin()``) is ``(None, False,
+        None)``: no twin is made for it."""
         if not nested:
             return parent, bool(rec.get("visible_to_clients")), False
         if self._inherits(rec, parent_visible, label):
             return parent, parent_visible, False
-        twin = internal(self._where(bc_type, rec, parent))
-        if self._goes_into_twin(
-            bc_type, rec, twin, ("Vault", internal.container["id"])
-        ):
+        container = ("Vault", internal.container["id"])
+        needed, found = self._needs_twin(bc_type, rec, container)
+        twin = internal(self._where(found, parent), make=needed)
+        if needed and self._not_in(found, twin):
             self._moved(label, rec, internal.container, "folder")
+        if twin is None and not needed and not self.dry:
+            return None, False, None
         return twin, False, True
 
-    def _goes_into_twin(self, bc_type, rec, twin, container):
-        """Whether the recording's item goes into the twin ``twin`` (None in
-        a dry run, when it doesn't exist yet) in this run, for the report:
-        new, or not in it yet and changed in Basecamp, or in a
-        ``container`` this run makes visible (``_made_visible``; decided
-        2026-11-29 by the user, verification round 4: the report said so
-        of every one, also of those which stayed) and still inside it
-        (``_still_inside()``)"""
+    def _needs_twin(self, bc_type, rec, container):
+        """(Whether the recording's internal item goes into the twin of
+        ``container`` in this run, its item): new, or changed in Basecamp,
+        or in a container this run makes visible (``_made_visible``) and
+        still inside it (``_still_inside()``). Only then is a missing twin
+        made (found 2026-11-29 in verification round 5: an empty one was
+        made when staff had moved everything internal out)."""
         mapped, found = self._mapping(bc_type, rec["id"])
         if mapped is None:
-            return True
-        if not isinstance(found, Item) or (
-            twin is not None
-            and (found.parent_id == twin.pk or found.project_id != twin.project_id)
-        ):
-            return False
-        return not self._unchanged(mapped, rec) or (
+            return True, None
+        if not isinstance(found, Item):
+            return False, found
+        needed = not self._unchanged(mapped, rec) or (
             container in self._made_visible and self._still_inside(found, container)
+        )
+        return needed, found
+
+    def _not_in(self, found, twin):
+        """Whether the item (None: new) isn't in the twin yet (None in a
+        dry run, when it doesn't exist yet), for the report: it names only
+        what goes there in this run (decided 2026-11-29 by the user,
+        verification round 4: it named every one, also those which
+        stayed). One in another project stays there."""
+        return (
+            found is None
+            or twin is None
+            or (found.parent_id != twin.pk and found.project_id == twin.project_id)
+        )
+
+    def _in_made_visible(self, rec, parent_visible, container):
+        """Whether the recording is internal inside a ``container`` this
+        run makes visible: ``--since`` doesn't skip it, it may have to go
+        into the twin (found 2026-11-29, verification round 4: it stayed,
+        visible to clients)"""
+        return (
+            bool(container)
+            and container in self._made_visible
+            and not self._inherits(rec, parent_visible, "")
         )
 
     def _still_inside(self, item, container):
@@ -1863,14 +1908,17 @@ class Importer(Resolver):
         return Item.objects.descendants(original).filter(pk=item.pk).exists()
 
     def _visibility(self, bc_type, rec, item, visible):
-        """The visibility to clients of what has a switch (a list, card
-        table, top-level folder, doc or file, message, question, forward)
+        """The visibility to clients of a container (a list, card table,
+        top-level folder, check-in question, whose answers are inside)
         after this run: Basecamp's (``visible``) when it's new or Basecamp
         changed it since the last run (what Basecamp had then is noted on
         the mapping, ``done["visible"]``, ``_top_visibility()``), else what
         it has in Biwak, so staff's switch stays (decided 2026-11-29 by the
         user, verification round 5). Rows from before it was noted follow
-        Basecamp once, at their next changed run. What children inherit."""
+        Basecamp once, at their next changed run. What children inherit.
+        Messages, docs, files and forwards follow Basecamp's switch always
+        (decided 2026-11-29 by the user: "the importer should follow
+        Basecamp")."""
         key = (bc_type, rec["id"])
         if item is None or key in self._created:
             return visible
@@ -1933,12 +1981,12 @@ class Importer(Resolver):
         board = self._container_is_board
         return ("Kanban::Board" if board else "Todolist", self._container["id"])
 
-    def _where(self, bc_type, rec, parent):
-        """The project ID of what was imported from the recording (it may
-        have been moved to another project in Biwak), else of ``parent``
-        (None for neither): an internal one goes into the twin there
-        (decided 2026-11-28 by the user, never moving across projects)"""
-        found = self._find(bc_type, rec["id"])
+    def _where(self, found, parent):
+        """The project ID of what was imported from the recording (``found``;
+        it may have been moved to another project in Biwak), else of
+        ``parent`` (None for neither): an internal one goes into the twin
+        there (decided 2026-11-28 by the user, never moving across
+        projects)"""
         if isinstance(found, Item):
             return found.project_id
         return parent.project_id if parent is not None else None
@@ -1949,16 +1997,18 @@ class Importer(Resolver):
         it)"""
         return parent.project if parent is not None else project
 
-    def _parent_gone(self, parent, nested):
+    def _parent_gone(self, parent, nested, twinned):
         """Whether the folder something goes into was deleted in Biwak (a
-        dry run has none for what it would create)"""
-        return nested and parent is None and not self.dry
+        dry run has none for what it would create; ``twinned`` None: it
+        stays where it is, ``_place()``)"""
+        return nested and parent is None and twinned is not None and not self.dry
 
-    def _internal_list(self, todo_rec, group, creator, where=None):
+    def _internal_list(self, todo_rec, group, creator, where=None, *, make=True):
         """The internal list "<list> (internal)" of the list (or card
         table) being imported in a project (``where``, by default the
         list's), and the group of that title in it (created when needed;
-        in a dry run None for what doesn't exist)"""
+        in a dry run None for what doesn't exist). ``make``: whether
+        something goes into it, else only one made before (``_twin()``)."""
         container = self._container
         bc_type = "Kanban::Board" if self._container_is_board else "Todolist"
         where = where or self._container_project
@@ -1978,15 +2028,18 @@ class Importer(Resolver):
                 self._stamp(item, container)
                 return item
 
-            self._internal_lists[key] = self._twin(
-                "Todolist::Internal", container, bc_type, where, create
+            twin = self._twin(
+                "Todolist::Internal", container, bc_type, where, create, make=make
             )
+            if not make and twin is None:
+                return None, None
+            self._internal_lists[key] = twin
         item = self._internal_lists[key]
         if item is None or group is None:
             return item, None
         return item, self._internal_group(item, group)
 
-    def _twin(self, bc_type, container, original_type, where, create):
+    def _twin(self, bc_type, container, original_type, where, create, *, make=True):
         """The internal twin of a visible list, card table or folder
         (``original_type``, its type) in the project ``where``:
         ``_upsert()``. The one mapped as ``bc_type`` is made with the
@@ -1997,7 +2050,8 @@ class Importer(Resolver):
         trash is in the trash with it, with its ``trashed_at``, and comes
         back with it (found 2026-11-28 in the verification's risks: an
         internal to-do went into an active twin; the twins follow their
-        originals, ``importer.models.twins()``)."""
+        originals, ``importer.models.twins()``). Without ``make`` only
+        one made before, else None."""
         original = self._find(original_type, container["id"])
         key = bc_type
         if where is not None and original is not None:
@@ -2005,6 +2059,8 @@ class Importer(Resolver):
             there = found.project_id if found is not None else original.project_id
             if there != where.pk:
                 key = f"{bc_type}::{where.pk}"
+        if not make and self._mapping(key, container["id"])[0] is None:
+            return None
 
         def made():
             item = create(where)
@@ -2121,32 +2177,47 @@ class Importer(Resolver):
 
     def _top_visibility(self, bc_type, item, visible, rec, *, basecamp=None):
         """What the operations created is visible as the creator is a
-        client (messages); the importer sets ``visible`` (``_visibility()``:
-        Basecamp's when it changed it) and notes what Basecamp had
-        (``basecamp``, by default the recording's) for the next run, with
-        its state (``_settle()``).
+        client (messages); the importer sets ``visible``: Basecamp's for
+        messages, docs, files and forwards, always; a container's after
+        ``_visibility()`` (Basecamp's when it changed it), noting what
+        Basecamp had (``basecamp``) for the next run, with its state
+        (``_settle()``).
         Undoing a switch in Biwak (``--full``: switching doesn't change
         ``updated_at``) happens now (``_changing()``)."""
-        item.refresh_from_db()
+        if (bc_type, rec["id"]) not in self._created:
+            # Created in this run: as the operation left it (a query less
+            # per item on the first run)
+            item.refresh_from_db()
         if not item.has_switch:
             return
-        if basecamp is None:
-            basecamp = bool(rec.get("visible_to_clients"))
         if item.visible_to_clients != visible:
             with self._changing(rec, item, [Action.VISIBILITY_CHANGED]):
                 ops.set_visibility(item, visible=visible, actor=None)
-        # Noted once the recording was read completely (``_settle()``): a
-        # run stopped before follows Basecamp's again, which changes nothing
-        self._visible_seen[bc_type, rec["id"]] = basecamp
+            if basecamp is not None:
+                # Noted with the switch: a run stopped before the container
+                # is stored as read would follow Basecamp again, over a
+                # switch staff made in between (found 2026-11-29 in
+                # verification round 5)
+                self._note(bc_type, rec, visible=basecamp)
+        if basecamp is not None:
+            # Otherwise noted once the recording was read completely
+            # (``_settle()``, in the same query as its state): a run
+            # stopped before follows Basecamp's again, which changes
+            # nothing
+            self._visible_seen[bc_type, rec["id"]] = basecamp
 
     def _status(self, item, rec):
         """Lists stay archived (to-dos are completed, not archived)"""
         archived = rec.get("status") == "archived"
+        if archived and item.status == Status.ACTIVE:
+            change = ops.archive
+        elif not archived and item.status == Status.ARCHIVED:
+            change = ops.unarchive
+        else:
+            # Nothing to change: no query for what it would undo
+            return
         with self._changing(rec, item, [Action.ARCHIVED, Action.UNARCHIVED]):
-            if archived and item.status == Status.ACTIVE:
-                ops.archive(item, actor=None)
-            elif not archived and item.status == Status.ARCHIVED:
-                ops.unarchive(item, actor=None)
+            change(item, actor=None)
 
     def _comments(self, rec, item, *, path=None, bc_type="Comment"):
         """``path`` and ``bc_type``: an email forward's replies. Whether
@@ -2264,9 +2335,10 @@ class Importer(Resolver):
         item = Item.objects.get(pk=item.pk)
         return people_who_see(item.project, item.is_client_visible, active=False)
 
-    def _sync_assignees(self, item, people, actor):
+    def _sync_assignees(self, item, people, actor, *, new=False):
+        """``new``: a to-do just created has nobody assigned"""
         wanted = [u for u in (self._user(p) for p in people) if u]
-        current = set(item.todo.assignees.all())
+        current = set() if new else set(item.todo.assignees.all())
         for user in wanted:
             if user in current:
                 continue
@@ -2480,23 +2552,27 @@ class Importer(Resolver):
             self._todo(rec, item, group, parent_visible, project, "Todo")
 
     def _todo(self, rec, item, group, parent_visible, project, bc_type):
-        if self._skip(rec, bc_type):
+        if self._skip(rec, bc_type) and not self._in_made_visible(
+            rec, parent_visible, self._twin_key()
+        ):
             return
         creator = self._user(rec.get("creator"))
         twinned = not self._inherits(rec, parent_visible, "to-do")
+        needed = True
         if twinned:
             # Into the twin where it is (moved to another project in Biwak:
             # there, decided 2026-11-28)
-            where = self._find(bc_type, rec["id"])
+            needed, found = self._needs_twin(bc_type, rec, self._twin_key())
             item, group = self._internal_list(
                 rec,
                 group,
                 creator,
-                where.project if isinstance(where, Item) else None,
+                found.project if isinstance(found, Item) else None,
+                make=needed,
             )
-            if self._goes_into_twin(bc_type, rec, item, self._twin_key()):
+            if needed and self._not_in(found, item):
                 self._moved("to-do", rec, self._container, "list")
-        if item is None and not self.dry:
+        if item is None and needed and not self.dry:
             # Its list was deleted in Biwak
             return
         if item is not None:
@@ -2565,7 +2641,9 @@ class Importer(Resolver):
             # later: Basecamp doesn't say who assigned)
             if created:
                 with importing(at=parse_time(rec["created_at"])):
-                    self._sync_assignees(todo, rec.get("assignees", []), todo.creator)
+                    self._sync_assignees(
+                        todo, rec.get("assignees", []), todo.creator, new=True
+                    )
             else:
                 self._move_todo(todo, item, group, rec)
                 with self._changing(rec, todo, [Action.ASSIGNED, Action.UNASSIGNED]):
@@ -2721,7 +2799,7 @@ class Importer(Resolver):
         time Basecamp last changed them (the archiving), by nobody as
         Basecamp's change: the API doesn't say who archived (decided
         2026-11-28). A ``new`` to-do has nothing done in Biwak to undo."""
-        done = Todo.objects.get(item=todo).is_completed
+        done = not new and Todo.objects.get(item=todo).is_completed
         archived = rec.get("status") == "archived"
         if (rec.get("completed") or archived) and not done:
             completion = rec.get("completion") or {}
@@ -2893,13 +2971,8 @@ class Importer(Resolver):
 
         item = self._upsert("Message", rec, create=create, update=update, follow=True)
         if item is not None and self._touch("Message", rec):
-            self._top_visibility(
-                "Message",
-                item,
-                self._visibility("Message", rec, item, visible),
-                rec,
-                basecamp=visible,
-            )
+            # Basecamp's switch, always (decided 2026-11-29 by the user)
+            self._top_visibility("Message", item, visible, rec)
             self._stamp(item, rec)
         self._follow("Message", rec, item)
         if item is not None and not self.dry:
@@ -2983,13 +3056,7 @@ class Importer(Resolver):
         )
         if item is not None and self._touch("Inbox::Forward", rec):
             # Internal also when a client forwarded it
-            self._top_visibility(
-                "Inbox::Forward",
-                item,
-                self._visibility("Inbox::Forward", rec, item, visible=False),
-                rec,
-                basecamp=False,
-            )
+            self._top_visibility("Inbox::Forward", item, visible=False, rec=rec)
             self._stamp(item, rec)
         self._follow(
             "Inbox::Forward",
@@ -3023,7 +3090,7 @@ class Importer(Resolver):
         parent, visible, twinned = self._place(
             rec, "folder", parent, parent_visible, nested, internal, "Vault"
         )
-        if self._parent_gone(parent, nested):
+        if self._parent_gone(parent, nested, twinned):
             return
         project = self._project_of(parent, project)
         creator = self._user(rec.get("creator"))
@@ -3076,12 +3143,14 @@ class Importer(Resolver):
         self._follow("Vault", rec, item, comments=False)
 
     def _document(self, rec, project, parent, parent_visible, nested, internal):
-        if self._skip(rec, "Document"):
+        if self._skip(rec, "Document") and not self._in_made_visible(
+            rec, parent_visible, internal and ("Vault", internal.container["id"])
+        ):
             return
         parent, visible, twinned = self._place(
             rec, "doc", parent, parent_visible, nested, internal, "Document"
         )
-        if self._parent_gone(parent, nested):
+        if self._parent_gone(parent, nested, twinned):
             return
         project = self._project_of(parent, project)
         creator = self._user(rec.get("creator"))
@@ -3132,13 +3201,8 @@ class Importer(Resolver):
         item = self._upsert("Document", rec, create=create, update=update, follow=True)
         if item is not None and self._touch("Document", rec):
             self._move_item("Document", item, parent, rec, project)
-            self._top_visibility(
-                "Document",
-                item,
-                self._visibility("Document", rec, item, visible),
-                rec,
-                basecamp=visible,
-            )
+            # Basecamp's switch, always (decided 2026-11-29 by the user)
+            self._top_visibility("Document", item, visible, rec)
             self._stamp(item, rec)
         elif twinned and item is not None and not self.dry:
             self._twin_of_visible(
@@ -3147,7 +3211,9 @@ class Importer(Resolver):
         self._follow("Document", rec, item)
 
     def _upload(self, rec, project, parent, parent_visible, nested, internal):
-        if self._skip(rec, "Upload"):
+        if self._skip(rec, "Upload") and not self._in_made_visible(
+            rec, parent_visible, internal and ("Vault", internal.container["id"])
+        ):
             return
         name = rec.get("filename") or rec["title"]
         folder = (rec.get("parent") or {}).get("title")
@@ -3157,7 +3223,7 @@ class Importer(Resolver):
         parent, visible, twinned = self._place(
             rec, "file", parent, parent_visible, nested, internal, "Upload"
         )
-        if self._parent_gone(parent, nested):
+        if self._parent_gone(parent, nested, twinned):
             return
         project = self._project_of(parent, project)
         creator = self._user(rec.get("creator"))
@@ -3205,13 +3271,8 @@ class Importer(Resolver):
             return
         if item is not None and self._touch("Upload", rec):
             self._move_item("Upload", item, parent, rec, project)
-            self._top_visibility(
-                "Upload",
-                item,
-                self._visibility("Upload", rec, item, visible),
-                rec,
-                basecamp=visible,
-            )
+            # Basecamp's switch, always (decided 2026-11-29 by the user)
+            self._top_visibility("Upload", item, visible, rec)
             self._stamp(item, rec)
         elif twinned and item is not None and not self.dry:
             self._twin_of_visible(
