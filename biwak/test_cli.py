@@ -729,6 +729,16 @@ class CLICommandsTest(CLITest):
         self.assertIn("Logged out from", result.output)
         self.assertFalse(APIToken.objects.exists())
 
+    def test_a_cli_without_discover_is_too_old(self):
+        """``MINIMUM`` 0.87.0 (decided 2026-11-29 by the user, verification
+        round 7): older CLIs and their skills miss ``projects --discover``"""
+        for version, refused in [("0.86.9", True), ("0.87.0", False)]:
+            with (
+                self.subTest(version=version),
+                patch.object(biwak_cli.core, "VERSION", version),
+            ):
+                self.assertEqual("too old" in self.biwak("me").output, refused)
+
     def test_attach(self):
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)

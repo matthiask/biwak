@@ -111,7 +111,10 @@ A Python package in `cli/` (`biwak_cli`), the command is `biwak`:
   revoking the current token (`DELETE tokens/current/`, `biwak logout`;
   decided 2026-11-29 by the user, verification round 5: an old CLI got
   a 426 and the token stayed valid); bump `cli/pyproject.toml` with new
-  commands.
+  commands. `MINIMUM` is 0.87.0 (decided 2026-11-29 by the user,
+  verification round 7): older CLIs and the skills they install don't
+  find the all-access projects one isn't in (`projects --discover`,
+  `projects-overview.md`).
 - Times are shown in the installation's time zone (`TIME_ZONE`), which
   the server names in `X-Biwak-Time-Zone` on its answers to the CLI;
   `when()` in `cli/biwak_cli/core.py` converts the API's UTC timestamps

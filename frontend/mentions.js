@@ -281,9 +281,14 @@ export function mentionList({
   }
 }
 
-// The short name: pages show the current one, the label is a fallback
+// The short name: pages show the current one, the label is a fallback,
+// shown to readers who may not know the person: ``label``, never an
+// address (verification round 7)
 const syntax = (person) => {
-  const label = (person.short_name || person.name).replace(/[[\]]/g, "")
+  const label = (person.label || person.short_name || person.name).replace(
+    /[[\]]/g,
+    "",
+  )
   return `[@${label}](person:${person.id}) `
 }
 

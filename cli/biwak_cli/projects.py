@@ -96,6 +96,11 @@ def projects(
             t.add_row(str(p["id"]), link(p["name"], p.get("url")))
         console.print(t)
         return None
+    if discover and templates:
+        # Not ignoring one (verification round 7)
+        raise click.UsageError("--discover and --templates don't go together.")
+    if discover and order:
+        raise click.UsageError("--discover lists by name: no --order.")
     params = {"archived": archived}
     if templates:
         params["templates"] = True

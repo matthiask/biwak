@@ -66,6 +66,26 @@ class InvitationsCLITest(test_cli.CLITest):
         self.assertIn("--name names one person", result.output)
         self.assertFalse(User.objects.filter(email="eve@example.net").exists())
 
+    def test_a_name_for_somebody_with_an_account(self):
+        """Filled in when they have none, else kept and said (decided
+        2026-11-29 by the user, verification round 7)"""
+        nina = person("Nina", client=True)
+        nina.full_name = ""
+        nina.save()
+        bob = person("Bob")
+        output = self.biwak(
+            "invitations", "create", nina.email, "--name", "Nina Example",
+            "--project", self.shop.pk,
+        ).output  # fmt: skip
+        self.assertIn("Added: Nina Example", output)
+        self.assertNotIn("Kept", output)
+        output = self.biwak(
+            "invitations", "create", bob.email, "--name", "Robert Example",
+            "--project", self.shop.pk,
+        ).output  # fmt: skip
+        self.assertIn("Added: Bob Example", output)
+        self.assertIn("Kept Bob Example's name.", output)
+
     def test_errors_invite_nobody(self):
         result = self.biwak(
             "invitations",

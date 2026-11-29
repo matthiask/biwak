@@ -75,7 +75,11 @@ forever.
   are deleted by `audit/0005_emptied_rows_deleted`, decided 2026-11-29
   by the user, verification round 6; push
   keys and endpoints, API tokens' `key_hash`, the calendar token,
-  passkey data; decided 2026-11-28 by the user, verification round 2,
+  passkey data, the provider's profile of a sign-in address
+  (`socialaccount_socialaccount.extra_data`) and its tokens
+  (`socialaccount_socialtoken`), reply tokens (`inbound_replytoken`;
+  the test checks these and public links too, verification round 7);
+  decided 2026-11-28 by the user, verification round 2,
   for the endpoints and `key_hash`; the rows written before were
   scrubbed by `audit/0003_secrets_left_out`, also of the secrets an
   update kept in its row: the trigger left excluded columns out of the
@@ -142,7 +146,11 @@ log.
   `settings.py`): the `biwak` loggers from info up, with time, level and
   logger: each incoming mail's result, attachments left out of forwarded
   mails, failed pushes, mail sends retried, unknown delivery events, live
-  doc warnings. How long it's kept depends on the cluster. Tests print
+  doc warnings, files without a preview (`biwak.files.previews`: "No
+  preview for file version …" for a file pdfium or Pillow refuses, "…
+  took too long" or "… failed: …" for a PDF tried again at night, and
+  "… failed again" for a night's try; named 2026-11-29, verification
+  round 7). How long it's kept depends on the cluster. Tests print
   warnings only.
 - **Daily:** `check_visibility` in `fairy_tasks` mails the admins when
   stored visibility and the item tree disagree.

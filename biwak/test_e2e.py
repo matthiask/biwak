@@ -167,11 +167,12 @@ class E2ETestCase(LiveServerTestCase):
                 raise AssertionError("The live server still has open connections")
             time.sleep(0.02)
 
-    def login(self, user, **kwargs):
-        """A page of a new browser context, logged in as ``user``"""
+    def login(self, user, *, browser=None, **kwargs):
+        """A page of a new browser context, logged in as ``user``; in
+        ``browser`` instead of the class's (``with_bfcache()``)"""
         client = Client()
         client.force_login(user)
-        context = self.browser.new_context(**kwargs)
+        context = (browser or self.browser).new_context(**kwargs)
         self.contexts.append(context)
         context.add_cookies([
             {
@@ -187,6 +188,16 @@ class E2ETestCase(LiveServerTestCase):
             self.console,
         )
         return page
+
+    def with_bfcache(self):
+        """A browser with the back/forward cache, closed after the test:
+        Playwright turns it off, and the headless shell has none (the full
+        Chromium, ``channel="chromium"``, has)"""
+        browser = self.playwright.chromium.launch(
+            channel="chromium", ignore_default_args=["--disable-back-forward-cache"]
+        )
+        self.addCleanup(browser.close)
+        return browser
 
     def console(self, message):
         # The favicon lives in an app's static files, the test server

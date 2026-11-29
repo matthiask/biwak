@@ -55,3 +55,22 @@ def display_names(viewer):
 
 def display_name(person, viewer):
     return display_names(viewer).get(person.pk) or person.get_short_name()
+
+
+def mention_label(person, name):
+    """What a mention of ``person`` stores as its label, ``name`` as the
+    one typing sees it: the neutral name ("Someone at Example Ltd") instead
+    of the address or its local part, which only some readers may see
+    (``shows_email()``); the label is shown where the reader may not know
+    the person (decided 2026-11-29, verification round 7). Also for labels
+    stored before, by ``mentions`` when showing them."""
+    own = {person.short_name, person.full_name, *person.full_name.split()[:1]}
+    if (
+        person.email
+        and name.casefold()
+        in {person.email.casefold(), person.email.split("@")[0].casefold()}
+        # "Ada" of ada@example.org is her name
+        and name.casefold() not in {word.casefold() for word in own if word}
+    ):
+        return person.someone()
+    return name

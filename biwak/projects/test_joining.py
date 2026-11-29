@@ -294,6 +294,16 @@ class MarkerTest(JoiningBase):
         # Said, not only the marker gone (decided 2026-11-29 by the user)
         self.assertContains(response, "You joined Other.")
 
+    def test_joining_twice(self):
+        # A second tab: said as it is (decided 2026-11-29 by the user,
+        # verification round 7)
+        self.client.force_login(self.ada)
+        url = reverse("project_join", args=[self.other.pk])
+        self.client.post(url, follow=True)
+        response = self.client.post(url, follow=True)
+        self.assertContains(response, "You&#x27;re already a member of Other.")
+        self.assertNotContains(response, "You joined Other.")
+
     def test_not_elsewhere(self):
         self.client.force_login(self.ada)
         response = self.client.post(

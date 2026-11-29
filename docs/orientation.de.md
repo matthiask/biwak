@@ -299,7 +299,9 @@ eine Organisation von Kund:innen, für Mitarbeitende eine externe. „Weitere hi
 Zeile hinzu. Neue Personen bekommen eine Mail, die die Projekte nennt;
 Personen mit einem Konto werden ihnen hinzugefügt und behalten ihre
 Organisation (eine neue, in ihrer Zeile eingegebene wird nicht angelegt;
-die Seite sagt es). Vom Import angelegte
+die Seite sagt es) und ihren Namen: Der Name in ihrer Zeile wird nur
+für jemanden ohne Namen eingesetzt, dessen Namen du bearbeiten darfst,
+sonst sagt die Seite „Name von … behalten.“ Vom Import angelegte
 Personen, die auf die Aktivierung warten, werden aktiviert und bekommen
 die Einladung, die alle ihre Projekte nennt. Lässt sich eine Zeile nicht
 einladen (jemand, der nicht mehr dabei ist und zuerst aktiviert werden

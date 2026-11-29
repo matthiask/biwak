@@ -236,6 +236,23 @@ class MentionsTest(TestCase):
         person("Adele", short_name="Ada")
         self.assertEqual(mentions.resolve(self.todo, "@Ada", author=self.ada), "@Ada")
 
+    def test_resolve_a_clients_address(self):
+        # Only addresses the client may see (``shows_email()``), else text
+        # (decided 2026-11-29 by the user, verification round 7)
+        carl = person("Carl", client=True)
+        self.project.memberships.create(user=carl)
+        self.assertEqual(
+            mentions.resolve(
+                self.todo, "@ada@example.org and @carl@example.org", author=self.cleo
+            ),
+            f"@ada@example.org and {mentions.syntax(carl)}",
+        )
+        # By name as before
+        self.assertEqual(
+            mentions.resolve(self.todo, "@Ada", author=self.cleo),
+            mentions.syntax(self.ada),
+        )
+
     def test_candidates(self):
         limited = project("Salaries", members=[self.ada, self.cleo], all_access=False)
         salaries = ops.create_list(project=limited, title="2027", creator=self.ada)
@@ -254,14 +271,21 @@ class MentionsTest(TestCase):
             ["Bob Example"],
         )
         # Clients: members only, their own organization's addresses
-        # (``shows_email()``), not by address
+        # (``shows_email()``), found by those addresses only (decided
+        # 2026-11-29 by the user, verification round 7)
         result = mentions.candidates(self.todo, "", for_user=self.cleo)
         self.assertEqual(
             {r["name"]: r["email"] for r in result},
             {"Ada Example": "", "Cleo Example": "cleo@example.org"},
         )
         self.assertEqual(
-            mentions.candidates(self.todo, "example.org", for_user=self.cleo), []
+            [
+                r["name"]
+                for r in mentions.candidates(
+                    self.todo, "example.org", for_user=self.cleo
+                )
+            ],
+            ["Cleo Example"],
         )
 
 
@@ -317,7 +341,8 @@ class NewItemMentionsTest(TestCase):
             {name: r["email"] for name, r in result.items()},
             {"Ada Example": "", "Cleo Example": "cleo@example.org"},
         )
-        self.assertEqual(self.get(self.cleo, q="example.org"), {})
+        # Only the addresses they see (verification round 7)
+        self.assertEqual(set(self.get(self.cleo, q="example.org")), {"Cleo Example"})
         self.assertEqual(self.get(self.cleo, q="Bob"), {})
 
     def test_no_access(self):
