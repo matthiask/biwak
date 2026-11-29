@@ -87,7 +87,9 @@ auf der Seite des Projekts.
   Kund:innen und Abonnent:innen, die sie dort nicht sehen werden, fallen
   weg. Der Dialog nennt sie vorher und fragt nach, wenn Kund:innen dort
   sie sehen würden, oder alle Mitarbeitenden, wenn sie aus einem
-  eingeschränkten Projekt kommt. Ihre Aktivität zieht mit ins neue Projekt; die
+  eingeschränkten Projekt kommt. Ändert sich das, bevor du bestätigst
+  (jemand wurde inzwischen zugewiesen), wird nichts verschoben und er
+  fragt nochmals. Ihre Aktivität zieht mit ins neue Projekt; die
   Aktivität des alten Projekts behält eine Zeile, „hat Launch nach
   Website verschoben“. Einzelne To-dos werden nur zwischen den Listen
   ihres Projekts verschoben.
@@ -151,8 +153,9 @@ Jede Änderung gilt für alle oder keines: Liegt eines der To-dos im
 Papierkorb oder kannst du es nicht mehr sehen, ändert sich nichts.
 
 `biwak todos assign 12 13 14 --to 7 [--replace]`, `biwak todos move 12
-13 --list 5 [--group 8] [--confirm] [--show-to-clients]` (`--confirm` in ein anderes
-Projekt, wenn du gelesen hast, wer hinzugefügt wird und wegfällt;
+13 --list 5 [--group 8] [--confirm KEY] [--show-to-clients]` (`--confirm` mit dem
+Schlüssel, den der Befehl nennt, in ein anderes Projekt, wenn du
+gelesen hast, wer hinzugefügt wird und wegfällt;
 `--show-to-clients` für interne To-dos in eine Liste, die Kund:innen
 sehen, wenn du gelesen hast, was sie sehen werden) und `biwak todos dates 12 13 --due 2026-12-20`
 (oder `--shift 7`, `--remove`) tun dasselbe.

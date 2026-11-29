@@ -465,7 +465,18 @@ on the hot path.
     next run, a minute later, as `skip_locked` did before): asking
     check-ins, summarizing them, marking stale to-dos obsolete, telling
     about docs nobody told, deleting drafts and purging the trash, the
-    importer through the operations.
+    importer through the operations. `send_mails`' jobs skip a held
+    project the same way (decided 2026-11-29 by the user, verification
+    round 10: they waited, every minute's run queuing behind a long
+    import or merge): telling about docs nobody told, summarizing
+    check-ins and sending the summaries that waited
+    (`ops.try_lock_project_of(job=…)`, also asking check-ins: the
+    item's project without waiting, `locks.try_lock_projects_of()`, a
+    move meanwhile followed without waiting; skipped when held, and an
+    error in Sentry after ten minutes of skipping the same project). The stale to-dos' warnings
+    (daily) take each project's lock in turn, waiting, and choose its
+    to-dos under it (round 10: chosen before `lock_everything()`, which
+    held every project while it computed the recipients).
   - **What's read again stays:** the refusals above (`Gone`,
     `MovedMeanwhile`, `ShownMeanwhile`, `SwitchMoved`, …) decide on what's
     read under the project's lock, and so do these: trashing what's in

@@ -696,10 +696,13 @@ def tell_unanswered(*, now=None):
     change for ``TELL_AFTER``, as "No one else" would, with the creator as
     the actor; the question isn't asked any more (decided 2026-11-21).
     ``send_mails`` runs it every minute. Each doc in a transaction of its
-    own with its row locked (``skip_locked``: a run at the same time or
-    the creator answering has it) and checked again; one with typing not
-    merged yet (``LiveUpdate`` rows) waits for the next run. Returns how
-    many docs told."""
+    own, its project's lock taken without waiting
+    (``try_lock_project_of()``: a doc whose project somebody else holds,
+    another run, the creator answering, an import, waits for the next
+    run, decided 2026-11-29 by the user, verification round 10), then
+    its row locked and checked again; one with typing not merged yet
+    (``LiveUpdate`` rows) waits for the next run too. Returns how many
+    docs told."""
     from biwak.collab.models import LiveUpdate
 
     cutoff = (now or timezone.now()) - TELL_AFTER
@@ -712,7 +715,8 @@ def tell_unanswered(*, now=None):
     count = 0
     for pk in unanswered.order_by("pk").values_list("pk", flat=True):
         with transaction.atomic():
-            lock_projects_of(pk)
+            if not ops.try_lock_project_of(pk, job="tell_unanswered"):
+                continue
             doc = (
                 Doc.objects
                 .select_for_update(of=("self",), skip_locked=True)

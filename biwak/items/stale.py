@@ -286,9 +286,11 @@ def warn(now):
     """Warns about stale to-dos not warned yet, at most
     ``WARNINGS_PER_PROJECT`` per project, the oldest first: sets
     ``stale_warned_at`` and writes a ``StaleWarning`` for each person to
-    tell; per project in a transaction of its own, chosen under its
-    project's lock (decided 2026-11-29 by the user, verification round 10:
-    no lock over all projects)"""
+    tell. Each project in a transaction of its own under its lock, its
+    to-dos chosen under it (found 2026-11-29, verification round 10: chosen
+    before ``lock_everything()``, which held every project while it
+    computed the recipients; decided by the user: no lock over all
+    projects)."""
     candidates = stale_todos(now).filter(todo__stale_warned_at__isnull=True)
     count = 0
     projects = set(candidates.order_by().values_list("project", flat=True))

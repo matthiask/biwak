@@ -82,15 +82,23 @@ def set_notify_choice(project, user, notify, *, actor):
 
 @transaction.atomic
 def add_member(
-    project, user, *, actor, notify=NOTIFY_TAGGED, inactive=False, tell=True
+    project,
+    user,
+    *,
+    actor,
+    notify=NOTIFY_TAGGED,
+    inactive=False,
+    tell=True,
+    message="",
 ):
     """Returns whether the person was added (False if already a member).
     ``notify`` is stored as the person's override for the project, unless
     they have one already: adding again never changes it. Inactive people
     only while importing, or with ``inactive`` (merging projects: they're
     members of the merged one, specs/merging-projects.md). Somebody else
-    added is told (``tell_added()``), unless ``tell`` is off (an invitation
-    mail tells them instead)."""
+    added is told (``tell_added()``, with the personal ``message`` of the
+    new project form), unless ``tell`` is off (an invitation mail tells
+    them instead)."""
     if not user.is_active and not inactive and not is_importing():
         raise ValueError("Inactive people can't be added.")
     if project.is_template:
@@ -130,7 +138,7 @@ def add_member(
                 name=user.display_name,
             )
             if tell:
-                tell_added([project], user, actor=actor)
+                tell_added([project], user, actor=actor, message=message)
     return created
 
 
@@ -420,6 +428,15 @@ def invite_people(projects, people, *, actor, notify=NOTIFY_TAGGED, message=""):
             user.invitation_message = message
             user.save(update_fields=["invitation_message"])
             waiting.append(user)
+        elif not created and message and user.is_invited:
+            # Still invited from an earlier round: this round's message
+            # replaces that one's (decided 2026-11-29 by the user,
+            # verification round 10), "Resend" sends it from now on, named
+            # as its author's: the invitation is this round's now, as
+            # activating with the mail makes it (``mail_invitation()``)
+            user.invitation_message = message
+            user.invited_by, user.invited_at = actor, timezone.now()
+            user.save(update_fields=["invitation_message", "invited_by", "invited_at"])
         added = [
             project
             for project in projects

@@ -153,9 +153,10 @@ project"); built the same day.
   round; `message` in `POST invitations/` and `POST
   projects/{id}/members/invite/`; `--message` in `biwak invitations
   create` and `biwak members invite` (CLI 0.96.0). In the new project
-  only the invite rows get it: the people and staff ticked there are
-  added, as before, without it (decided building it: the field sits with
-  the rows).
+  the invite rows get it, and the people and staff ticked there in
+  their "added you" mail (decided 2026-11-29 by the user, verification
+  round 10; before, building it, only the rows did); its help says so
+  there.
 - **Plain text**, its line breaks kept, no Markdown: a plain textarea
   without the Markdown toolbar and mentions; the HTML mail escapes it.
   Blank space around it is dropped, a blank message is none. At most
@@ -183,7 +184,15 @@ project"); built the same day.
 - **People with an account** (decided building it, as recommended):
   the "added you" mail of the round quotes the message the same way
   (escaped in its HTML part); it isn't stored for them. Somebody still
-  invited from an earlier round keeps that round's stored message.
+  invited from an earlier round (never signed in) gets this round's
+  message stored instead, with this round's inviter and time as
+  `invited_by` and `invited_at`, so that "Resend" quotes it with its
+  author's name (decided 2026-11-29 by the user, verification round 10:
+  a new round's message replaces a stored one; the inviter and time
+  follow, decided building it, as activating with the mail sets them);
+  a round without a message keeps the stored one. The label stays
+  "Persönliche Notiz", and the message isn't shown in the lists of
+  invitations (decided 2026-11-29 by the user).
 
 ## Invitations
 

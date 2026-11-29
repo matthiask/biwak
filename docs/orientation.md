@@ -76,7 +76,8 @@ lists, messages, docs and files, check-ins, members.
   in any order, then choose with the arrow keys and Enter or a click.
 - Archived projects are out of the way; the projects page has an
   archive. Everything in them stays readable, but nothing new comes in:
-  no new to-dos or messages. Comments and answers to check-ins asked
+  no new lists, to-dos, messages, folders, docs, files or check-ins.
+  Comments and answers to check-ins asked
   before still go in; the questions aren't asked anymore.
 - **Merging:** two projects that turned out to be one become one with
   "Merge into…" in the "More" menu of the one that should go (staff).
@@ -288,8 +289,10 @@ among a new project's invite rows) you can add a few lines for
 everybody in the rows, for example to say why you're inviting them:
 plain text, up to 2,000 characters. The mail quotes it above its usual
 text ("Ada Example wrote:"), also the mail telling people with an
-account they were added. It stays with the invitation: "Resend" sends it
-again. On the command line: `--message`.
+account they were added (in a new project also those you ticked). It
+stays with the invitation: "Resend" sends it again; a later invitation
+with a message replaces it for somebody who hasn't signed in yet. On the
+command line: `--message`.
 
 **Invitations:** until someone signs in for the first time, staff see
 "Invited, not signed in yet" next to them, with who invited them and

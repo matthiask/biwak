@@ -102,7 +102,11 @@ class MovingTest(CheckinTestCase):
         self.assertContains(response, url)
         response = self.client.post(
             url,
-            {"project": self.intranet.pk, "confirmed": str(self.intranet.pk)},
+            {
+                "project": self.intranet.pk,
+                "confirmed": f"{self.intranet.pk}:"
+                + items_ops.move_key(self.item, self.intranet),
+            },
             headers=MODAL,
         )
         assert_modal_redirect(self, response, self.item.get_absolute_url())
@@ -132,7 +136,10 @@ class MovingTest(CheckinTestCase):
         )
         response = self.client.post(
             f"/api/v1/items/{self.item.pk}/move/",
-            {"project_id": self.intranet.pk, "confirm": True},
+            {
+                "project_id": self.intranet.pk,
+                "confirm": response.json()["send"][0]["value"],
+            },
             content_type="application/json",
             headers=headers,
         )

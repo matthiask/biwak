@@ -143,14 +143,19 @@ class MoveToProjectSwitchTest(APIMixin, TestCase):
         hide = lambda: ops.set_visibility(  # noqa: E731
             fresh(shared), visible=False, actor=self.bea
         )
+        key = ops.move_key(fresh(shared), self.other)
         with meanwhile(ops, "lock_lists", hide):
             response = self.api(
                 "post",
                 f"items/{shared.pk}/move/",
-                {"project_id": self.other.pk, "confirm": True},
+                {"project_id": self.other.pk, "confirm": key},
                 self.ada,
             )
-        self.assertEqual(response.status_code, 200, response.content)
+        # The clients who'd see it changed: asks again (decided 2026-11-29
+        # by the user, verification round 10, the plan's key)
+        self.assertEqual(response.status_code, 400, response.content)
+        self.assertContains(response, "changed meanwhile", status_code=400)
+        self.assertEqual(fresh(shared).project, self.mine)
         self.assertEqual(visibility.check(), [])
         self.assertFalse(Item.objects.visible_to(self.dora).filter(pk=todo.pk))
 

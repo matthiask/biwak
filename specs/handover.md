@@ -176,7 +176,10 @@ across projects, told once about dates, moving telling nobody.
   first says who's added and who's dropped (`move_notes()`, "Bob
   Example will be added to Shop.", "Cleo Example won't see the to-dos
   in Shop: they'll be unassigned and unsubscribed.", as a warning) and
-  `confirmed` is set, as "Move to…" of lists. Showing internal to-dos
+  `confirmed` is set, as "Move to…" of lists: to the project, the target
+  and the plan's key (`ops.todos_move_key()`), compared under the locks
+  by `move_todos_to(key=)`; changed meanwhile, nothing moves and it asks
+  again (decided 2026-11-29 by the user, verification round 10). Showing internal to-dos
   to clients asks first (decided 2026-11-28, `access.md`, "Moving
   internal to-dos into a visible list"): the dialog's `clients_note`
   says "Makes 2 to-dos and 1 comment visible to 3 clients." and asks
@@ -256,8 +259,9 @@ across projects, told once about dates, moving telling nobody.
   (built 2026-11-22) with `ids`, `list_id` (any project), `group_id`,
   `index`, `confirm`, `show_to_clients`: all or nothing, completed
   to-dos too, answering the to-dos; into another project a 400 with
-  who's added and dropped ("… Send “confirm”: true to move them
-  anyway.") unless `confirm`; internal to-dos into a list clients see a
+  who's added and dropped ("… Send “confirm”: “KEY” to move them
+  anyway.", since 2026-11-29 the plan's key, refused when it changed,
+  as `items/{id}/move/`) unless `confirm`; internal to-dos into a list clients see a
   400 saying what it shows ("… Send “show_to_clients”: true to move
   them anyway.") unless `show_to_clients` (both in one 400); a
   403 for clients ("Only staff move to-dos into other projects."); 400
@@ -266,7 +270,7 @@ across projects, told once about dates, moving telling nobody.
   (decided 2026-11-23). No new list through the API: create it first. **CLI**
   (0.62.0): `biwak todos dates TODO… --due DATE|--shift DAYS|--remove`
   prints each to-do with its dates; `biwak todos move TODO… --list ID
-  [--group ID] [--confirm] [--show-to-clients]` goes through
+  [--group ID] [--confirm KEY] [--show-to-clients]` goes through
   `/todos/move/`, across projects too (`--todos 1,2` still works;
   `--show-to-clients` since 0.77.0).
 - Tests: `biwak/items/test_several_todos.py`,

@@ -69,7 +69,9 @@ project. Staff create lists with "New list" on the project's page.
   and public links. Assignees stay: staff who aren't in that project are
   added to it (deactivated ones as inactive members, for the handover); clients and subscribers who won't see it there are
   dropped. The dialog names them first, and asks first if clients there
-  would see it, or all staff, moving it out of a limited project. Its activity moves along to the new project; the old
+  would see it, or all staff, moving it out of a limited project. If
+  that changes before you confirm (somebody assigned meanwhile), nothing
+  moves and it asks again. Its activity moves along to the new project; the old
   project's activity keeps one line, "moved Launch to Website". Single to-dos move
   between the lists of their project only.
 
@@ -126,8 +128,9 @@ Every change is all or nothing: if one of the to-dos was trashed or you
 can't see it anymore, nothing changes.
 
 `biwak todos assign 12 13 14 --to 7 [--replace]`, `biwak todos move 12
-13 --list 5 [--group 8] [--confirm] [--show-to-clients]` (`--confirm` into another project,
-once you've read who's added and dropped; `--show-to-clients` for
+13 --list 5 [--group 8] [--confirm KEY] [--show-to-clients]` (`--confirm` with the key
+the command names, into another project, once you've read who's added
+and dropped; `--show-to-clients` for
 internal to-dos into a list clients see, once you've read what they'll
 see) and `biwak todos dates 12 13 --due 2026-12-20`
 (or `--shift 7`, `--remove`) do the same.

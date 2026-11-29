@@ -188,13 +188,21 @@ def asking(request, form, *, title, item, notes, submit_label, cancel_url):
 
 def confirmed_move(request, item, project, form):
     """Moves the item to ``project`` once the person saw what it does
-    (``form.asked()``); else None, and the form asks: ``(response,
-    notes)``"""
+    (``form.asked()``, the plan's key: what they were told, compared
+    again under the locks, decided 2026-11-29 by the user, verification
+    round 10); else None, and the form asks: ``(response, notes)``. A plan
+    changed meanwhile asks again."""
     notes = move_notes(item, project, request.user)
-    if any(notes) and not form.asked(str(project.pk)):
+    key = ops.move_key(item, project)
+    if any(notes) and not form.asked(f"{project.pk}:{key}"):
         return None, notes
     try:
-        ops.move_to_project(item, project=project, actor=request.user)
+        ops.move_to_project(item, project=project, actor=request.user, key=key)
+    except ops.PlanChanged as exc:
+        form.add_error(None, str(exc))
+        notes = move_notes(item, project, request.user)
+        form.asked(f"{project.pk}:{ops.move_key(item, project)}")
+        return None, notes
     except ValueError as exc:
         form.add_error(None, str(exc))
         return None, NO_NOTES

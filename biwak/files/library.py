@@ -173,7 +173,8 @@ def library(request, project, folder=None):
             if folder and folder.parent_id
             else reverse("project_files", args=[project.pk])
         ),
-        "can_create": can_create,
+        # Nothing new in an archived project (specs/archiving.md)
+        "can_create": can_create and ops.takes_new(project),
         # Clients don't drop onto the top level (``ops.can_move_to_top()``)
         "drop_top": ops.can_move_to_top(request.user),
     }
@@ -209,8 +210,9 @@ def folder_new(request, pk):
                 visible=form.cleaned_data.get("visible", False),
                 color=form.cleaned_data["color"],
             )
-        except ops.Gone as exc:
-            # The folder trashed meanwhile (``ops.locked_folder()``)
+        except ValueError as exc:
+            # The folder trashed meanwhile (``ops.locked_folder()``), an
+            # archived project (``ops.ArchivedProject``)
             form.add_error(None, str(exc))
         else:
             return redirect(item)
@@ -629,9 +631,10 @@ def _uploads(request, project, folder, form, files, *, batch):
                     more=data.get("more", False),
                 )
             )
-        except (attachments.UploadError, ops.Gone) as exc:
-            # Gone: the folder trashed meanwhile (``ops.locked_folder()``)
-            errors.append((file.name, str(exc)))
+        except ValueError as exc:
+            # UploadError, Gone (the folder trashed meanwhile,
+            # ``ops.locked_folder()``), ArchivedProject
+            errors.append((file.name, exc))
     return created, errors
 
 
@@ -661,7 +664,7 @@ def file_new(request, pk):
             return redirect(created[0])
         if created or not errors:
             return redirect(library_url(project, folder))
-        form.add_error("files", [error for _name, error in errors])
+        form.add_error("files", [str(error) for _name, error in errors])
     return form_response(
         request,
         form,
@@ -709,7 +712,9 @@ def file_upload(request, pk):
         batch=data["batch"],
     )  # fmt: skip
     if errors:
-        return JsonResponse({"detail": errors[0][1]}, status=413)
+        error = errors[0][1]
+        status = 413 if isinstance(error, attachments.UploadError) else 400
+        return JsonResponse({"detail": str(error)}, status=status)
     item = created[0]
     return JsonResponse(
         {"id": item.pk, "title": item.title, "url": item.get_absolute_url()},

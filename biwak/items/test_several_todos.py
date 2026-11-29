@@ -568,7 +568,7 @@ class MovePageTest(Selection):
         response = self.post(
             self.copy,
             self.photos,
-            data=data | {"confirmed": f"{self.shop.pk}:{self.orders.pk}"},
+            data=data | {"confirmed": response.context["form"]["confirmed"].value()},
         )
         self.assertEqual(response.status_code, 302)
         self.assertIn_([self.copy, self.photos], self.orders)
@@ -621,8 +621,9 @@ class MovePageTest(Selection):
             "shown": self.website.pk,
             "target": "new",
             "index": "end",
-            "confirmed": f"{self.website.pk}:new",
         }
+        response = self.post(self.copy, self.budget, data=data)
+        data["confirmed"] = response.context["form"]["confirmed"].value()
         self.post(self.copy, self.budget, data=data)
         self.budget.refresh_from_db()
         self.assertEqual(self.budget.parent.title, "Moved to-dos")
@@ -780,7 +781,7 @@ class MoveAPITest(Selection):
         self.assertEqual(response.status_code, 400)
         self.assertIn("Bob Example will be added to Shop.", response.json()["detail"])
         self.assertIn("confirm", response.json()["detail"])
-        response = self.post(data | {"confirm": True})
+        response = self.post(data | {"confirm": response.json()["send"][0]["value"]})
         self.assertEqual(response.status_code, 200)
         self.copy.refresh_from_db()
         self.assertEqual(self.copy.project, self.shop)

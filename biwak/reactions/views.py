@@ -1,5 +1,6 @@
 from django.contrib import messages
 from django.core.exceptions import ValidationError
+from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_POST
@@ -7,6 +8,7 @@ from django.views.decorators.http import require_POST
 from biwak.activity.models import Action, Event
 from biwak.forms import next_url
 from biwak.items.models import Item, Kind
+from biwak.items.operations import Gone
 from biwak.items.views import comment_for, item_for
 from biwak.reactions import operations as ops
 from biwak.reactions.emoji import MAX_LENGTH, QUICK
@@ -88,6 +90,10 @@ def _toggle(request, item, comment=None, event=None):
         )
     except ValidationError as exc:
         error = " ".join(exc.messages)
+    except Gone as exc:
+        # Out of sight meanwhile (``ops.add_reaction()``), as when it was
+        # before (``item_for()``)
+        raise Http404 from exc
     if request.headers.get("HX-Request"):
         # Only the block swaps itself
         item = Item.objects.get(pk=item.pk)

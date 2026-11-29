@@ -121,6 +121,31 @@ class OperationTest(TestCase):
         # Ada wrote it
         self.assertIn("Ada Example wrote:\n\n> Hi Dora,", message.body)
 
+    def test_a_new_round_replaces_an_earlier_rounds_message(self):
+        """Decided 2026-11-29 by the user, verification round 10: Resend
+        sends the latest, named as its author's; a round without a message
+        keeps the stored one"""
+        self.invite("dora@example.net", message=MESSAGE)
+        dora = User.objects.get(email="dora@example.net")
+        other = project("Other", members=[self.bob])
+        with self.captureOnCommitCallbacks(execute=True):
+            project_ops.invite_people([other], [{"email": dora.email}], actor=self.bob)
+        dora.refresh_from_db()
+        self.assertEqual(dora.invitation_message, STORED)
+        with self.captureOnCommitCallbacks(execute=True):
+            project_ops.invite_people(
+                [other], [{"email": dora.email}], actor=self.bob, message="Hi again"
+            )
+        dora.refresh_from_db()
+        self.assertEqual(dora.invitation_message, "Hi again")
+        self.assertEqual(dora.invited_by, self.bob)
+        mail.outbox.clear()
+        with self.captureOnCommitCallbacks(execute=True):
+            project_ops.resend_invitation(dora, actor=self.root)
+        (message,) = mail.outbox
+        self.assertIn("Bob Example wrote:\n\n> Hi again\n", message.body)
+        self.assertNotIn("Hi Dora", message.body)
+
     def test_cleared_on_signing_in(self):
         self.invite("dora@example.net", message=MESSAGE)
         dora = User.objects.get(email="dora@example.net")
@@ -251,6 +276,34 @@ class FormTest(TestCase):
         self.assertEqual(len(mail.outbox), 2)
         for message in mail.outbox:
             self.assertIn("Ada Example wrote:\n\n> We're moving <here>.", message.body)
+
+    def test_the_new_projects_people_ticked(self):
+        """In their "added you" mail too (decided 2026-11-29 by the user,
+        verification round 10)"""
+        example = organization("Example Ltd", domains=["example.com"])
+        cleo = person("Cleo", client=True, organization=example)
+        data = {"name": "Camp", "is_all_access": "on", "color": ""}
+        response = self.post(
+            "/projects/new/",
+            {
+                **data,
+                "step": "people",
+                "organizations": [example.pk],
+                "people": [cleo.pk],
+                "staff": [self.bob.pk],
+                "message": "We're moving here.",
+                "invite-TOTAL_FORMS": "3",
+                "invite-INITIAL_FORMS": "0",
+            },
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(
+            sorted(message.to[0] for message in mail.outbox),
+            sorted([cleo.email, self.bob.email]),
+        )
+        for message in mail.outbox:
+            self.assertIn("added you", message.subject)
+            self.assertIn("Ada Example wrote:\n\n> We're moving here.", message.body)
 
     def test_the_new_projects_message_too_long(self):
         example = organization("Example Ltd", domains=["example.com"])
