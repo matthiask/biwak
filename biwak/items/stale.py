@@ -280,26 +280,29 @@ def warn(now):
     """Warns about stale to-dos not warned yet, at most
     ``WARNINGS_PER_PROJECT`` per project, the oldest first: sets
     ``stale_warned_at`` and writes a ``StaleWarning`` for each person to
-    tell"""
-    chosen = []
-    per_project = {}
+    tell. Each project in a transaction of its own under its lock, its
+    to-dos chosen under it (found 2026-11-29, verification round 10: chosen
+    before ``lock_everything()``, which held every project while it
+    computed the recipients)."""
+    count = 0
     candidates = stale_todos(now).filter(todo__stale_warned_at__isnull=True)
-    for item in candidates.select_related("project"):
-        taken = per_project.get(item.project_id, 0)
-        if taken >= WARNINGS_PER_PROJECT:
-            continue
-        per_project[item.project_id] = taken + 1
-        chosen.append(item)
-    with transaction.atomic():
-        # To-dos of many projects (``locks.lock_everything()``)
-        locks.lock_everything()
-        for item in chosen:
-            Todo.objects.filter(item=item).update(stale_warned_at=now)
-            StaleWarning.objects.bulk_create(
-                StaleWarning(user=user, item=item, created_at=now)
-                for user in recipients(item)
+    projects = set(candidates.values_list("project_id", flat=True))
+    for project_id in sorted(projects):
+        with transaction.atomic():
+            locks.lock_projects(project_id)
+            chosen = list(
+                stale_todos(now).filter(
+                    project_id=project_id, todo__stale_warned_at__isnull=True
+                )[:WARNINGS_PER_PROJECT]
             )
-    return len(chosen)
+            for item in chosen:
+                Todo.objects.filter(item=item).update(stale_warned_at=now)
+                StaleWarning.objects.bulk_create(
+                    StaleWarning(user=user, item=item, created_at=now)
+                    for user in recipients(item)
+                )
+            count += len(chosen)
+    return count
 
 
 def recipients(item):

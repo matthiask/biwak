@@ -649,7 +649,11 @@ def summarize_due(*, now=None):
         if summary_due_at(occurrence) > now:
             continue
         with transaction.atomic():
-            lock_projects_of(occurrence.question_id)
+            # Without waiting: a project somebody else holds is summarized
+            # at the next run (decided 2026-11-29 by the user, verification
+            # round 10, like ``ask_due()``)
+            if not items_ops.try_lock_project_of(occurrence.question_id):
+                continue
             locked = (
                 Occurrence.objects
                 .select_for_update(skip_locked=True, of=("self",))
@@ -683,7 +687,9 @@ def send_held_summaries(*, now=None):
     mail per person and question with its occurrences one after the other
     (decided 2026-11-28 by the user, verification round 2); those whose
     answers are all in the trash, the question's too, keep waiting
-    (``waits_in_the_trash()``). Returns how many mails."""
+    (``waits_in_the_trash()``). Under the question's project lock, taken
+    without waiting (held: the next run, like ``summarize_due()``).
+    Returns how many mails."""
     now = now or timezone.now()
     count = 0
     waiting = {}
@@ -697,6 +703,8 @@ def send_held_summaries(*, now=None):
         if mails_held(user, now):
             continue
         with transaction.atomic():
+            if not items_ops.try_lock_project_of(rows[0].occurrence.question_id):
+                continue
             # Those no other run is sending
             mine = set(
                 HeldSummary.objects

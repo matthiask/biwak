@@ -227,6 +227,20 @@ def locked_folder(folder, creator=None):
     return locked
 
 
+def try_lock_project_of(pk):
+    """For jobs (``send_mails``): whether the lock of the item's project
+    was taken without waiting (``locks.try_lock_projects()``), in the
+    job's transaction for the item. False when another transaction holds
+    it (an import, a merge, a long change), the item is gone, or it was
+    moved to another project meanwhile: the job skips it and gets it at
+    its next run (decided 2026-11-29 by the user, verification round 10:
+    ``send_mails`` waited, and the next minute's queued behind it)."""
+    project_id = Item.objects.filter(pk=pk).values_list("project_id", flat=True).first()
+    if project_id is None or not locks.try_lock_projects(project_id):
+        return False
+    return Item.objects.filter(pk=pk, project_id=project_id).exists()
+
+
 def refuse_moved_away(container, locked, creator):
     """``Gone`` when the list or folder to create something in (the
     request's instance ``container``, ``locked`` read again under its lock)
