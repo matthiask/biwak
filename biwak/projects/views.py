@@ -35,6 +35,7 @@ from biwak.projects import operations as project_ops, template_views
 from biwak.projects.models import Project
 from biwak.projects.overview import (
     ProjectOrder,
+    archived as archived_projects,
     discover as discover_projects,
     overview,
 )
@@ -53,18 +54,21 @@ def _list_context(request, *, archived=False, discover=False):
         order = ProjectOrder.ACTIVITY
     can_discover = request.user.sees_all_access
     discover = discover and can_discover and not archived
+    archived_to_discover = None
     if archived:
-        # A plain alphabetical list, without cards
-        projects = Project.objects.accessible_to(request.user).filter(
-            archived_at__isnull=False, is_template=False
-        )
+        # A plain alphabetical list, without cards; the others are to
+        # discover (decided 2026-11-29 by the user)
+        projects = archived_projects(request.user)
     elif discover:
-        # A plain alphabetical list too, with "Join" (decided 2026-11-29)
+        # A plain alphabetical list too, with "Join" (decided 2026-11-29),
+        # the archived ones below
         projects = discover_projects(request.user)
+        archived_to_discover = discover_projects(request.user, archived=True)
     else:
         projects = overview(request.user, order)
     return {
         "projects": projects,
+        "archived_to_discover": archived_to_discover,
         # Admins find every project there, limited ones to join too
         # (specs/handover.md)
         "all_projects": not archived and not discover and request.user.is_admin,
@@ -359,6 +363,8 @@ def project_join(request, pk):
         raise PermissionDenied
     project = get_object_or_404(project_ops.projects_to_join(request.user), pk=pk)
     project_ops.add_member(project, request.user, actor=request.user)
+    # Said, not only the marker gone (decided 2026-11-29 by the user)
+    messages.success(request, _("You joined %(name)s.") % {"name": project.name})
     return redirect(next_url(request) or project)
 
 

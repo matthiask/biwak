@@ -90,7 +90,8 @@ class DiscoverTest(JoiningBase):
             f'<form method="post" action="/projects/{self.other.pk}/join/">',
             count=1,
         )
-        self.assertContains(response, "/join/", count=1)
+        # And the archived one below
+        self.assertContains(response, "/join/", count=2)
         # Back to the active ones, no order, no "All projects"
         self.assertContains(response, ">Active projects</a>")
         self.assertNotContains(response, 'name="order"')
@@ -124,8 +125,53 @@ class DiscoverTest(JoiningBase):
                 )
                 self.assertNotContains(response, "Discover projects")
 
+    def test_archived_ones_below(self):
+        """Archived all-access projects one isn't in are to discover too, in
+        a part of their own (decided 2026-11-29 by the user)"""
+        response = self.page(self.ada, discover=1)
+        self.assertEqual(
+            [p.name for p in response.context["archived_to_discover"]], ["Old"]
+        )
+        self.assertContains(response, f"/projects/{self.archived.pk}/join/")
+
     def test_archived_wins(self):
-        self.assertEqual(self.names(self.ada, archived=1, discover=1), ["Old"])
+        self.assertEqual(self.names(self.ada, archived=1, discover=1), [])
+
+
+class ArchiveTest(JoiningBase):
+    def test_ones_own_and_bookmarked_archived_projects(self):
+        """The others are to discover (decided 2026-11-29 by the user)"""
+        self.assertEqual(self.names(self.ada, archived=1), [])
+        project_ops.add_member(self.archived, self.ada, actor=self.ada)
+        self.assertEqual(self.names(self.ada, archived=1), ["Old"])
+        gone = project("Gone")
+        Project.objects.filter(pk=gone.pk).update(archived_at="2026-11-01T10:00Z")
+        bookmarks.add_bookmark(self.ada, project=gone)
+        self.assertEqual(self.names(self.ada, archived=1), ["Gone", "Old"])
+
+
+class CardTest(JoiningBase):
+    def test_a_bookmarked_project_one_isnt_in_says_so(self):
+        response = self.page(self.ada)
+        self.assertContains(response, "Not a member", count=1)
+        project_ops.add_member(self.marked, self.ada, actor=self.ada)
+        self.assertNotContains(self.page(self.ada), "Not a member")
+
+    def test_home_too(self):
+        self.client.force_login(self.ada)
+        self.assertContains(self.client.get("/"), "Not a member", count=1)
+
+
+class HomeTest(JoiningBase):
+    def test_nothing_yet_points_to_discover(self):
+        self.client.force_login(person("Bob"))
+        response = self.client.get("/")
+        self.assertContains(response, "not in a project yet.")
+        self.assertContains(response, 'href="/projects/?discover=1"')
+
+    def test_not_for_clients(self):
+        self.client.force_login(person("Cara", client=True))
+        self.assertNotContains(self.client.get("/"), "?discover=1")
 
 
 class APITest(JoiningBase):
@@ -149,9 +195,12 @@ class APITest(JoiningBase):
             with self.subTest(user=user):
                 self.assertEqual(self.api(user, discover="true"), [])
 
-    def test_archived_ones_are_all_one_can_open(self):
-        self.assertEqual(self.api(self.ada, archived="true"), ["Old"])
+    def test_archived_ones_as_on_the_page(self):
+        self.assertEqual(self.api(self.ada, archived="true"), [])
         self.assertEqual(self.api(self.ada, archived="true", discover="true"), ["Old"])
+        project_ops.add_member(self.archived, self.ada, actor=self.ada)
+        self.assertEqual(self.api(self.ada, archived="true"), ["Old"])
+        self.assertEqual(self.api(self.ada, archived="true", discover="true"), [])
 
 
 class MarkerTest(JoiningBase):
@@ -237,11 +286,13 @@ class MarkerTest(JoiningBase):
         self.client.force_login(self.ada)
         url = self.todo.get_absolute_url()
         response = self.client.post(
-            reverse("project_join", args=[self.other.pk]), {"next": url}
+            reverse("project_join", args=[self.other.pk]), {"next": url}, follow=True
         )
         self.assertRedirects(response, url)
         self.assertTrue(self.other.is_member(self.ada))
-        self.assertEqual(self.markers(self.get(self.ada, url)), [])
+        self.assertEqual(self.markers(response), [])
+        # Said, not only the marker gone (decided 2026-11-29 by the user)
+        self.assertContains(response, "You joined Other.")
 
     def test_not_elsewhere(self):
         self.client.force_login(self.ada)

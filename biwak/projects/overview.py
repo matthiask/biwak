@@ -24,33 +24,55 @@ def activity_column(user):
     return "last_client_activity_at" if user.is_client else "last_activity_at"
 
 
-def _active(user):
-    return (
-        Project.objects
-        .accessible_to(user)
-        .active()
-        .annotate(
-            is_bookmarked=Exists(
-                Bookmark.objects.filter(user=user, project=OuterRef("pk"))
-            ),
-            activity=F(activity_column(user)),
-            user_is_member=Exists(
-                Membership.objects.filter(project=OuterRef("pk"), user=user)
-            ),
-        )
+def _annotated(user, projects):
+    return projects.annotate(
+        is_bookmarked=Exists(
+            Bookmark.objects.filter(user=user, project=OuterRef("pk"))
+        ),
+        activity=F(activity_column(user)),
+        user_is_member=Exists(
+            Membership.objects.filter(project=OuterRef("pk"), user=user)
+        ),
     )
 
 
-def discover(user):
-    """The active projects the person can open without being a member and
-    hasn't bookmarked, by name, with the annotations of ``overview()``'s
-    projects but the counts: the all-access projects to join (decided
-    2026-11-29 by the user). Only for people who see all-access projects;
-    clients and externals are members of everything they open."""
+def _active(user):
+    return _annotated(user, Project.objects.accessible_to(user).active())
+
+
+def _archived(user):
+    return _annotated(
+        user,
+        Project.objects.accessible_to(user).filter(
+            archived_at__isnull=False, is_template=False
+        ),
+    )
+
+
+def yours(projects):
+    """The projects the person is a member of or bookmarked (decided
+    2026-11-29 by the user: the others are to discover)"""
+    return projects.filter(Q(user_is_member=True) | Q(is_bookmarked=True))
+
+
+def archived(user):
+    """The archived projects the person is a member of or bookmarked, by
+    name, bookmarked ones first; the others are to discover too (decided
+    2026-11-29 by the user)"""
+    return yours(_archived(user)).order_by("-is_bookmarked", Lower("name"), "pk")
+
+
+def discover(user, *, archived=False):
+    """The active (``archived``: archived) projects the person can open
+    without being a member and hasn't bookmarked, by name, with the
+    annotations of ``overview()``'s projects but the counts: the all-access
+    projects to join (decided 2026-11-29 by the user). Only for people who
+    see all-access projects; clients and externals are members of
+    everything they open."""
     if not user.sees_all_access:
         return Project.objects.none()
     return (
-        _active(user)
+        (_archived(user) if archived else _active(user))
         .filter(user_is_member=False, is_bookmarked=False)
         .order_by(Lower("name"), "pk")
     )
@@ -64,7 +86,7 @@ def overview(user, order=None):
     ``open_count`` and ``overdue_count`` of to-dos, which are zero when
     there are none."""
     order = order or ProjectOrder.ACTIVITY
-    projects = _active(user).filter(Q(user_is_member=True) | Q(is_bookmarked=True))
+    projects = yours(_active(user))
     if user.is_client:
         has_clients = False
     else:

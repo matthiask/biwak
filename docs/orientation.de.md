@@ -44,7 +44,10 @@ Mitteilungen, Dokumente und Dateien, Check-ins, Mitglieder.
   Reihenfolge; deine Wahl wird gespeichert.
 - **Projekte entdecken** (Mitarbeitende) zeigt die anderen Projekte,
   die für alle Mitarbeitenden offen sind und die du öffnen kannst, ohne
-  Mitglied zu sein, mit „Beitreten“. Wer beitritt, steht bei den
+  Mitglied zu sein, mit „Beitreten“ (die archivierten darunter;
+  „Archiv“ zeigt deine eigenen). Ein Projekt mit Lesezeichen, dem du
+  nicht beigetreten bist, sagt „Nicht Mitglied“ auf seiner Karte. Wer
+  beitritt, steht bei den
   Mitgliedern, kann erwähnt werden und ist dabei, wenn jemand alle im
   Projekt benachrichtigt. Jede Seite eines Projekts, in dem du nicht
   Mitglied bist, sagt das, mit „Beitreten“, das dich auf dieselbe Seite

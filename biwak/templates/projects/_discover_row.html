@@ -1,0 +1,21 @@
+{% load biwak i18n %}
+{# A project to discover, with "Join" (projects/_page.html) #}
+<div class="list-group-item d-flex justify-content-between align-items-center gap-2">
+  <div class="flex-grow-1 min-w-0">
+    <a
+      class="text-decoration-none"
+      href="{{ project.get_absolute_url }}"
+    >{% project_dot project %}{{ project }}</a>
+    {% if project.description_first_line %}
+      <p class="small text-body-secondary text-truncate mb-0">
+        {{ project.description_first_line|excerpt:160 }}
+      </p>
+    {% endif %}
+  </div>
+  <form method="post" action="{% url 'project_join' project.pk %}">
+    {% csrf_token %}
+    <button type="submit" class="btn btn-sm btn-quiet">
+      {% icon "person-plus" %}<span>{% translate "Join" %}</span>
+    </button>
+  </form>
+</div>
