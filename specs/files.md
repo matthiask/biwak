@@ -499,6 +499,12 @@ versions.
   limit confirmed by the user 2026-11-29: "50 megapixels is a lot"; in
   `biwak/images.py`, shared with profile images, `people.md`), JPEGs decoded at
   the smallest scale still 400 pixels wide (Pillow's `draft()`).
+  pdfium isn't thread safe: a process renders one PDF at a time, and a
+  first page that renders slowly holds up the process's other PDF
+  previews, without a time limit (open question, after verification
+  round 6). Requests for a preview being made wait for it instead of
+  making it again (decided 2026-11-29, after verification round 6: a
+  slow PDF's requests rendered it once each, one after the other).
 
 ## Who may change what
 

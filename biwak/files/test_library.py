@@ -2,6 +2,7 @@ import html
 import io
 import json
 import re
+import threading
 from unittest.mock import patch
 from urllib.parse import parse_qs, quote, urlsplit
 
@@ -1575,6 +1576,42 @@ class PreviewTest(Fixture, TestCase):
             self.assertEqual(previews.preview_for(version), name)
         folder = name.rsplit("/", 1)[0]
         self.assertEqual(storage.listdir(folder)[1], ["preview.webp"])
+
+    def test_requests_waiting_for_a_slow_preview_do_not_render_it_again(self):
+        """A slow PDF's first requests at once (reloads, several people):
+        the others wait for the first one's preview instead of rendering
+        it again, one after the other, behind the process's PDF lock
+        (found 2026-11-29 after verification round 6)"""
+        item = self.upload("slow.pdf", content=pdf(), visible=True)
+        version = item.upload.versions.get()
+        name = preview_name(version.file.name)
+        real, calls = previews.render, []
+        started, release = threading.Event(), threading.Event()
+
+        def slow(version):
+            calls.append(version)
+            started.set()
+            release.wait(5)
+            return real(version)
+
+        results = []
+
+        def request():
+            results.append(previews.preview_for(version))
+
+        with patch.object(previews, "render", slow):
+            first = threading.Thread(target=request)
+            first.start()
+            self.assertTrue(started.wait(5))
+            second = threading.Thread(target=request)
+            second.start()
+            # (time to reach the render while the first one is rendering)
+            second.join(0.3)
+            release.set()
+            first.join(5)
+            second.join(5)
+        self.assertEqual(results, [name, name])
+        self.assertEqual(len(calls), 1)
 
     def test_a_failed_preview_is_not_rendered_again(self):
         item = self.upload("broken.png", content=b"not an image", visible=True)
