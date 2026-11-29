@@ -12,7 +12,6 @@ from django.utils.translation import gettext
 from biwak.activity.models import Action
 from biwak.activity.operations import record
 from biwak.items.models import SHAREABLE, Item, Status
-from biwak.projects.models import Project
 from biwak.public_links.models import DAYS, PublicLink
 
 
@@ -56,9 +55,15 @@ def create_public_link(item, *, days, actor):
     updates the project (``record()``), and trashing waits for it before
     ending the links (found 2026-11-29, verification round 7: a link made
     while its item was trashed came back with the restore); then the
-    project it's in now, without the key (a full lock blocked the events
-    of a move holding the item: a deadlock). Moved meanwhile to a project
+    project it's in now (``lock_projects()``, without the key: a full lock
+    blocked the events of a move holding the item, a deadlock). Not the
+    project first, as creates and moves to other projects lock it: moves
+    within a project and trashing lock the item and update the project
+    only with their event, and locking the project first deadlocked with
+    them (checked 2026-11-29). Moved meanwhile to a project
     the person can't open, it's refused too."""
+    from biwak.items.operations import lock_projects
+
     if days not in DAYS:
         raise ValueError(f"A public link lives {', '.join(map(str, DAYS))} days.")
     project_id = (
@@ -67,7 +72,7 @@ def create_public_link(item, *, days, actor):
         .values_list("project_id", flat=True)
         .get(pk=item.pk)
     )
-    list(Project.objects.select_for_update(no_key=True).filter(pk=project_id))
+    lock_projects(project_id)
     item = Item.objects.select_related("project", "parent").get(pk=item.pk)
     if (
         item.status == Status.TRASHED
