@@ -558,6 +558,9 @@ class Importer(Resolver):
         self._container_is_board = False
         self._container_project = None
         self._internal_lists = {}
+        # The twins made again after staff deleted them (``_twin()``): their
+        # groups are made again too (``_internal_group()``)
+        self._twins_made_again = set()
         # The records of the lists, card tables and top-level folders read
         # in this run, by (Basecamp type, ID): for their twins
         self._container_recs = {}
@@ -2273,7 +2276,10 @@ class Importer(Resolver):
         back with it (found 2026-11-28 in the verification's risks: an
         internal to-do went into an active twin; the twins follow their
         originals, ``importer.models.twins()``). Without ``make`` only
-        one made before, else None."""
+        one made before, else None. One deleted in Biwak is made again
+        when something goes into it (decided 2026-11-29 by the user, found
+        among verification round 8's risks: nothing moved, the report said
+        it went there); the dry run counts it as created."""
         original = self._find(original_type, container["id"])
         key = bc_type
         if where is not None and original is not None:
@@ -2281,8 +2287,14 @@ class Importer(Resolver):
             there = found.project_id if found is not None else original.project_id
             if there != where.pk:
                 key = f"{bc_type}::{where.pk}"
-        if not make and self._mapping(key, container["id"])[0] is None:
+        mapped, found = self._mapping(key, container["id"])
+        if not make and mapped is None:
             return None
+        made_again = make and mapped is not None and found is None
+        if made_again:
+            if not self.dry:
+                mapped.delete()
+            self._mappings[key, container["id"]] = None
 
         def made():
             item = create(where)
@@ -2297,7 +2309,10 @@ class Importer(Resolver):
                 )
             return item
 
-        return self._upsert(key, container, create=made)
+        twin = self._upsert(key, container, create=made)
+        if made_again and twin is not None:
+            self._twins_made_again.add(twin.pk)
+        return twin
 
     def _internal_group(self, item, group):
         """The twin of the group being imported in the internal list ``item``:
@@ -2313,7 +2328,11 @@ class Importer(Resolver):
             key = f"{key}::{item.project_id}"
             mapped, found = self._mapping(key, bc_id)
         if mapped is not None and found is None:
-            return None
+            if item.pk not in self._twins_made_again:
+                return None
+            # Deleted with its twin, made again with it (``_twin()``)
+            mapped.delete()
+            self._mappings[key, bc_id] = None
         if found is None:
             found = item.todolist.groups.filter(title=group.title).first()
             if found is None and not self.dry:
