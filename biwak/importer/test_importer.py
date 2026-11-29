@@ -2564,17 +2564,68 @@ class MovedOrLockedInBiwakTest(ImportCase):
         self.assertEqual(visibility.check(), [])
 
     def test_a_doc_of_a_folder_moved_away_moved_in_basecamp(self):
-        """Into a folder of the run's project: it stays in its project"""
+        """Into a folder of the run's project: it stays in its project; into
+        an internal one, in its folder's "(internal)" twin there (found
+        2026-11-29 in the risks checked again: it stayed visible to
+        clients)"""
         public = self.item("Public")
         ops.move_to_project(public, project=self.other, actor=self.ada)
         data = self.client_.data
-        data["/vaults/420/documents.json"].append(
+        data["/vaults/430/documents.json"].append(
             data["/vaults/410/documents.json"].pop(0)
-            | {"updated_at": self.LATER, "visible_to_clients": False}
+            | {
+                "updated_at": self.LATER,
+                "parent": {"id": 430, "type": "Vault", "title": "Mixed"},
+            }
         )
         self.run_import()
         doc = self.item("Public doc")
         self.assertEqual((doc.project, doc.parent), (self.other, public))
+        self.assertTrue(doc.is_client_visible)
+        rec = data["/vaults/430/documents.json"].pop()
+        data["/vaults/420/documents.json"].append(
+            rec
+            | {
+                "updated_at": "2026-03-02T08:00:00.000Z",
+                "visible_to_clients": False,
+                "parent": {"id": 420, "type": "Vault", "title": "Private"},
+            }
+        )
+        report = self.run_import()
+        doc.refresh_from_db()
+        self.assertEqual(
+            (doc.parent.title, doc.project, doc.is_client_visible),
+            ("Public (internal)", self.other, False),
+        )
+        self.assertIn(
+            "doc 4101 ('Public doc') into folder \"Public (internal)\"",
+            report.as_text(),
+        )
+        self.assertEqual(visibility.check(), [])
+
+    def test_a_todo_of_a_list_moved_away_moved_into_an_internal_one(self):
+        """The same for to-dos (found 2026-11-29 in the risks checked
+        again)"""
+        plan = self.item("Kitchen plan")
+        ops.move_to_project(plan, project=self.other, actor=self.ada)
+        food = self.item("Buy giraffe food")
+        self.assertTrue(food.is_client_visible)
+        data = self.client_.data
+        data["/todolists/302/todos.json"].append(
+            data["/todolists/301/todos.json"].pop(0)
+            | {
+                "parent": {"id": 302, "type": "Todolist", "title": "Budget"},
+                "visible_to_clients": False,
+                "updated_at": self.LATER,
+            }
+        )
+        self.run_import()
+        food.refresh_from_db()
+        self.assertEqual(
+            (food.parent.title, food.project, food.is_client_visible),
+            ("Kitchen plan (internal)", self.other, False),
+        )
+        self.assertEqual(visibility.check(), [])
 
     def test_a_todo_moved_away_made_internal_in_basecamp(self):
         """Into the "(internal)" twin in its project, made there (decided

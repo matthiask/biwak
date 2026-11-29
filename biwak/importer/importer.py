@@ -455,6 +455,9 @@ class Importer(Resolver):
         self._container_is_board = False
         self._container_project = None
         self._internal_lists = {}
+        # The records of the lists, card tables and top-level folders read
+        # in this run, by (Basecamp type, ID): for their twins
+        self._container_recs = {}
         # (Basecamp type, ID) of the group or column being imported, for its
         # twin in the internal list
         self._group_key = None
@@ -2418,6 +2421,7 @@ class Importer(Resolver):
     def _list_content(self, rec, item, visible, project):
         """Its to-dos and the groups with theirs"""
         self._container, self._container_is_board = rec, False
+        self._container_recs["Todolist", rec["id"]] = rec
         self._container_project = item.project if item is not None else project
         self._todos(rec["id"], item, None, visible, project)
         try:
@@ -2687,6 +2691,8 @@ class Importer(Resolver):
         and drops people, which a person decides)."""
         todo.refresh_from_db()
         if todo.project_id != todolist.project_id:
+            if not todolist.is_client_visible:
+                self._internal_where_it_is(todo, rec)
             return
         if now and todo.parent_id == todolist.pk:
             return
@@ -2706,6 +2712,8 @@ class Importer(Resolver):
         new place is. One in another project in Biwak (moved there, or its
         folder) stays there, as to-dos do (``_move_todo()``)."""
         if item.project_id != project.pk:
+            if parent is not None and not parent.is_client_visible:
+                self._internal_where_it_is(item, rec)
             return
         if (bc_type, rec["id"]) not in self._created and item.parent_id != (
             parent.pk if parent else None
@@ -2717,6 +2725,108 @@ class Importer(Resolver):
             item.refresh_from_db()
             self._out_of_trash(item, was_in, rec)
             self._in_trash(item)
+
+    def _internal_where_it_is(self, item, rec):
+        """Moved in Basecamp into an internal list or folder while its
+        visible list or folder was moved to another project in Biwak, where
+        the import leaves it: into the "(internal)" twin of that list or
+        top-level folder in its project, as one made internal there
+        (decided 2026-11-28; found 2026-11-29 in the risks checked again:
+        it stayed visible to clients). One without a switch only: a
+        top-level doc, file or folder gets Basecamp's switch. A list or
+        folder not imported from Basecamp has no twin: reported."""
+        item.refresh_from_db()
+        if not item.is_client_visible or item.parent_id is None:
+            return
+        label = {
+            "Todo": "to-do",
+            "Kanban::Card": "card",
+            "Vault": "folder",
+            "Document": "doc",
+            "Upload": "file",
+        }.get(rec.get("type"), "item")
+        if item.kind == Kind.TODO:
+            container = Item.objects.get(pk=item.parent_id)
+            types = ["Todolist", "Kanban::Board"]
+        else:
+            container = item.parent
+            while container.parent_id is not None:
+                container = container.parent
+            types = ["Vault"]
+        mapped = (
+            ImportedObject.objects
+            .filter(
+                basecamp_type__in=types,
+                content_type=ContentType.objects.get_for_model(Item),
+                object_id=container.pk,
+                deleted_at=None,
+            )
+            .order_by("pk")
+            .first()
+        )
+        if mapped is None:
+            self.problem(
+                f"{label.capitalize()} {rec.get('title', '')!r} ({rec['id']}) is"
+                f" internal in Basecamp and stays visible to clients in"
+                f" {item.project.name}: {container.title!r} wasn't imported"
+            )
+            return
+        original = self._container_recs.get((mapped.basecamp_type, mapped.basecamp_id))
+        if original is None:
+            # Not read in this run (another Basecamp project's)
+            original = {
+                "id": mapped.basecamp_id,
+                "title": container.title,
+                "created_at": container.created_at.isoformat(),
+                "updated_at": container.created_at.isoformat(),
+            }
+        if item.kind == Kind.TODO:
+            twin, group = self._twin_list_of(
+                item, original, mapped.basecamp_type == "Kanban::Board", container
+            )
+            kind = "list"
+        else:
+            internal = self._internal_folder(
+                original, container.project, container.creator
+            )
+            twin, group, kind = internal(item.project_id), None, "folder"
+        self._moved(label, rec, original, kind)
+        with self._changing(rec, item, [Action.MOVED]):
+            if item.kind == Kind.TODO:
+                ops.move_todo(item, todolist=twin, group=group, actor=None)
+            else:
+                ops.move_item(item, parent=twin, actor=None)
+        item.refresh_from_db()
+        self._in_trash(item)
+
+    def _twin_list_of(self, todo, original, board, todolist):
+        """The twin of the list or card table ``original`` (a Basecamp
+        record) in the to-do's project, and of its group there"""
+        saved = self._container, self._container_is_board, self._group_key
+        group = Todo.objects.get(item=todo).group
+        group_key = None
+        if group is not None:
+            group_key = (
+                ImportedObject.objects
+                .filter(
+                    basecamp_type__in=[GROUP, COLUMN],
+                    content_type=ContentType.objects.get_for_model(Group),
+                    object_id=group.pk,
+                )
+                .values_list("basecamp_type", "basecamp_id")
+                .first()
+            )
+        self._container, self._container_is_board = original, board
+        self._group_key = group_key
+        try:
+            return self._internal_list(
+                original,
+                group if group_key is not None else None,
+                todolist.creator,
+                todo.project,
+            )
+        finally:
+            self._container, self._container_is_board, self._group_key = saved
 
     def _trashed_at(self, pk):
         """The ``trashed_at`` of a container (``None`` for none)"""
@@ -2891,6 +3001,7 @@ class Importer(Resolver):
         if ("Kanban::Board", rec["id"]) in self._gone:
             return
         self._container, self._container_is_board = rec, True
+        self._container_recs["Kanban::Board", rec["id"]] = rec
         self._container_project = item.project if item is not None else project
         self._preload(COLUMN, rec.get("lists", []))
         for column in rec.get("lists", []):
@@ -3105,6 +3216,8 @@ class Importer(Resolver):
         creator = self._user(rec.get("creator"))
         if not nested and visible:
             internal = self._internal_folder(rec, project, creator)
+        if not nested:
+            self._container_recs["Vault", rec["id"]] = rec
 
         def create():
             with importing(at=parse_time(rec["created_at"])):

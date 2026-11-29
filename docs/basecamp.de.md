@@ -115,7 +115,9 @@ sie kennst.
   oder einem Ordner, die Kund:innen sehen, intern war, kommt in eine
   interne Liste oder einen internen Ordner daneben, „… (internal)“, auch
   wenn Basecamp die Liste oder den Ordner später Kund:innen zeigt (nicht,
-  was du hinausverschoben hast); sie
+  was du hinausverschoben hast), oder wenn Basecamp es in eine interne
+  Liste oder einen internen Ordner verschiebt, während du seine Liste
+  oder seinen Ordner in ein anderes Projekt verschoben hast (dort); sie
   kommen mit ihrer Liste oder ihrem Ordner in den Papierkorb und zurück.
   Ein Check-in mit internen Antworten bleibt intern. Kund:innen, die ein
   Check-in beantwortet haben, werden gefragt, sobald sie aktiviert sind. Der Verlauf eines

@@ -102,7 +102,9 @@ and public links all work much as you know them.
   what was deleted here isn't imported again. What was internal in a
   list or folder shown to clients goes into an internal one next to it,
   "… (internal)", also when Basecamp shows the list or folder to clients
-  later (not what you moved out of it); it goes into the trash and comes back with its list or folder.
+  later (not what you moved out of it), or when Basecamp moves it into
+  an internal list or folder while you moved its list or folder to
+  another project (there); it goes into the trash and comes back with its list or folder.
   A check-in with internal answers stays internal. Clients who answered
   a check-in are asked once they're activated. An imported
   item's History starts with its import ("Created" by the Basecamp

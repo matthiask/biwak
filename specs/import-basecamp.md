@@ -76,7 +76,15 @@ were written on what was imported before).
   its current project, made there when missing
   (`Importer._twin()`: mapped as "<type>::Internal::<project pk>", its
   groups the same), never across projects; the twin in the run's
-  project stays as it is. **A project's fields** (name, description,
+  project stays as it is. **Moved in Basecamp into an internal list or
+  folder** while its visible list or folder was moved to another project
+  in Biwak (found 2026-11-29 in the risks checked again: the move wasn't
+  made, so it stayed visible to clients), the same: into the twin of the
+  list (or the top-level folder) it is in, in that project
+  (`Importer._internal_where_it_is()`); a top-level doc, file or folder
+  there gets Basecamp's switch instead. One in a list or folder that
+  wasn't imported from Basecamp has no twin: it stays, and the report
+  names it as a problem. **A project's fields** (name, description,
   `is_all_access`; a template's name and description) are set only where
   Basecamp changed that field since the last run (decided 2026-11-28 by
   the user, verification round 3: a change of the project in Basecamp
