@@ -130,6 +130,14 @@ class TodosTest(Base):
         )
         self.assertNoErrors(race)
 
+    def test_obsolete_one_then_another_being_completed(self):
+        race = Race(
+            self.obsolete,
+            lambda: ops.complete(fresh(self.fire), actor=self.ada),
+            then=lambda: ops.mark_obsolete(fresh(self.fire), actor=self.ada),
+        )
+        self.assertNoErrors(race)
+
     # The API's todos/keep/ and todos/obsolete/: the first one's event held
     # the project's row, the next one waited for a dragged one's rows
 
