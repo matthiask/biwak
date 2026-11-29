@@ -445,6 +445,12 @@ class Importer(Resolver):
         # The IDs of the account's people (``/people.json``), read once
         self._account_people = None
         self._own_company_ids = set()
+        # The Basecamp IDs of companies with clients among the account's
+        # people: client organizations ("clients win")
+        self._client_company_ids = set()
+        # The kind of each organization the run creates (a dry run: would)
+        # for a company, by its Basecamp ID or else its name
+        self._new_organizations = {}
         # Basecamp person IDs already compared with the account's people
         self._looked_at = set()
         self._today = timezone.localdate()
@@ -855,16 +861,27 @@ class Importer(Resolver):
         )
         if by_domain is not None and by_domain.is_own and external:
             kind = "staff"
-        # The company's organization, if it exists: only of the kind they
-        # fit into (decided 2026-11-28), else none
+        # The company's organization, existing or new: only of the kind
+        # they fit into (decided 2026-11-28), else none; the dry run knows
+        # what the run would create (found 2026-11-29 in the risks checked
+        # again: it didn't report this)
         fits = True
+        new_kind = None
         if company and (client or external):
-            existing = self._existing_organization(person.get("company") or {})
-            if existing is not None and not existing.fits(is_client=client):
+            existing, new_kind = self._company_organization(
+                person.get("company") or {}, client=client
+            )
+            org_kind = existing.kind if existing is not None else new_kind
+            if org_kind in (OrgKind.CLIENT, OrgKind.EXTERNAL) and org_kind != (
+                OrgKind.CLIENT if client else OrgKind.EXTERNAL
+            ):
                 fits = False
+                org_name = (
+                    existing.name if existing is not None else normalize_name(company)
+                )
                 self.problem(
                     f"{name} <{email}> is {'a client' if client else 'external'}"
-                    f" and {existing.name} {'an external' if client else 'a client'}"
+                    f" and {org_name} {'an external' if client else 'a client'}"
                     " organization: imported without an organization"
                 )
         label = f"{name} <{email}> ({kind}{', active' if active else ''}"
@@ -878,7 +895,7 @@ class Importer(Resolver):
         elif (client or external) and fits:
             organization = self._organization(
                 person.get("company") or {},
-                kind=OrgKind.CLIENT if client else OrgKind.EXTERNAL,
+                kind=new_kind or (OrgKind.CLIENT if client else OrgKind.EXTERNAL),
             )
         elif client or external:
             organization = None
@@ -958,6 +975,11 @@ class Importer(Resolver):
             person["company"]["id"]
             for person in people
             if person.get("employee") and (person.get("company") or {}).get("id")
+        }
+        self._client_company_ids = {
+            person["company"]["id"]
+            for person in people
+            if person.get("client") and (person.get("company") or {}).get("id")
         }
 
     def _people_who_left(self):
@@ -1099,6 +1121,34 @@ class Importer(Resolver):
         if found is None and name:
             found = Organization.objects.named(name)
         return None if found is None or found.is_own else found
+
+    def _company_organization(self, company, *, client):
+        """(The organization Basecamp's company is, or None, the kind of the
+        one the run creates for it, or None): a client organization when
+        any of the account's people of the company is a client (decided
+        2026-11-29 by the user: "clients win"; its collaborators get none),
+        or the first person met of it in the run is, else an external one.
+        Remembered, so a dry run, which creates nothing, says what the run
+        will. None for the own organization, which isn't given."""
+        cid = company.get("id")
+        if cid is not None and cid in self._own_companies():
+            return None, None
+        existing = self._existing_organization(company)
+        if existing is not None:
+            return existing, None
+        name = normalize_name(company.get("name") or "")
+        if (cid is not None and self._find(COMPANY, cid) is not None) or (
+            name and Organization.objects.named(name) is not None
+        ):
+            # The own organization (``_existing_organization()``)
+            return None, None
+        key = cid if cid is not None else name
+        if key not in self._new_organizations:
+            clients = client or cid in self._client_company_ids
+            self._new_organizations[key] = (
+                OrgKind.CLIENT if clients else OrgKind.EXTERNAL
+            )
+        return None, self._new_organizations[key]
 
     def _organization(self, company, *, kind):
         """Basecamp's company as an organization: the one it was imported as

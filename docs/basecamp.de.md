@@ -95,8 +95,9 @@ sie kennst.
   Deutsch und Englisch, gewählt pro Person.
 - **Basecamp-Projekte lassen sich importieren**, durch Admins, mit
   ihren Personen, Kommentaren und Dateien. Personen bekommen die
-  Organisation ihrer Firma in Basecamp, ohne Firma die Organisation der
-  Domain ihrer Adresse. Erneut importiert übernimmt ein Projekt, was sich
+  Organisation ihrer Firma in Basecamp (eine Firma mit Kund:innen wird
+  eine Organisation von Kund:innen, ihre Externen bekommen keine),
+  ohne Firma die Organisation der Domain ihrer Adresse. Erneut importiert übernimmt ein Projekt, was sich
   in Basecamp seither geändert hat, auch Verschobenes (eine Gruppe mit
   ihren To-dos in eine andere Liste); was du in Biwak an etwas geändert
   hast, das in Basecamp gleich geblieben ist, bleibt, ebenso Name,

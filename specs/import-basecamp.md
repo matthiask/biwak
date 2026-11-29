@@ -556,7 +556,16 @@ same way.
   collaborator (the kind is stored, decided 2026-11-28,
   `organizations.md`). Somebody whose company is an organization of the
   other kind (a client of an external one, a collaborator of a client
-  one) gets none, and the report names them as a problem. **The account's own company** (its employees') never becomes
+  one) gets none, and the report names them as a problem. **A company
+  with clients and collaborators is a client organization** (decided
+  2026-11-29 by the user: "clients win"): a new one is a client
+  organization when any of the account's people of the company is a
+  client (`/people.json`, read once per run), also when a collaborator
+  comes first; its collaborators get none, reported. The run remembers
+  the kind of each organization it creates (`Importer._new_organizations`,
+  `_company_organization()`), so a dry run, which creates none, reports
+  the same people and problems (found 2026-11-29 in the risks checked
+  again: it didn't report the collaborator). **The account's own company** (its employees') never becomes
   an organization, whatever it or the own organization is called
   (decided 2026-11-22: renaming the own organization made every run
   create the company again); its collaborators are externals without

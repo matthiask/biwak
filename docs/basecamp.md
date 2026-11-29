@@ -88,8 +88,9 @@ and public links all work much as you know them.
   German, chosen per person.
 - **Basecamp projects can be imported** by an admin, with their
   people, comments and files. People get the organization of their
-  Basecamp company; without one, the organization of their address's
-  domain. Imported again, a project takes over what changed in
+  Basecamp company (a company with clients becomes a client
+  organization, its collaborators get none); without one, the
+  organization of their address's domain. Imported again, a project takes over what changed in
   Basecamp since, also what was moved (a group to another list with its
   to-dos); what you changed in Biwak on something unchanged
   in Basecamp stays, and so do a project's name, description and access

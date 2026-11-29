@@ -3689,6 +3689,38 @@ class PeopleTest(ImportCase):
         cleo = User.objects.get(email="cleo@example.org")
         self.assertEqual(cleo.organization.kind, "client")
 
+    def test_a_company_of_clients_and_collaborators(self):
+        """A client organization ("clients win", decided 2026-11-29 by the
+        user), also when a collaborator comes first; they get none,
+        reported, and the dry run says so too (found 2026-11-29 in the
+        risks checked again: it didn't)"""
+        dan = support.person(
+            5,
+            "Dan Example",
+            "dan@client.example",
+            company={"id": 10, "name": "Example Client Ltd"},
+        ) | {"employee": False}
+        data = self.client_.data
+        data[f"/projects/{support.PROJECT}/people.json"].insert(0, dan)
+        data["/people.json"].append(dan)
+        data["/people/5.json"] = dan
+        problem = (
+            "Dan Example <dan@client.example> is external and Example Client Ltd"
+            " a client organization: imported without an organization"
+        )
+        dry = self.run_import(dry_run=True)
+        self.assertIn(problem, dry.problems)
+        self.assertIn("Dan Example <dan@client.example> (external)", dry.people)
+        report = self.run_import()
+        self.assertEqual(report.problems, dry.problems)
+        self.assertEqual(report.people, dry.people)
+        cleo = User.objects.get(email="cleo@example.org")
+        self.assertEqual(
+            (cleo.organization.name, cleo.organization.kind),
+            ("Example Client Ltd", "client"),
+        )
+        self.assertIsNone(User.objects.get(email="dan@client.example").organization)
+
     def test_employees_in_the_own_organization_which_always_exists(self):
         self.run_import()
         bob = User.objects.get(email="bob@example.org")
