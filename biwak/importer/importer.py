@@ -517,6 +517,9 @@ class Importer(Resolver):
         self._created_items = set()  # their Biwak items' IDs
         # A dry run's matches of ``_match_next()``: (type, ID) to the item
         self._dry_matches = {}
+        # The IDs of the to-dos a dry run named as going into a twin with
+        # their group (``_group_moved()``), named once
+        self._dry_moved = set()
         # The IDs of Biwak's next to-dos matched to Basecamp's (in this run
         # or before, ``done["matched"]``): Biwak's own items
         self._matched_items = set()
@@ -2799,6 +2802,7 @@ class Importer(Resolver):
                     todo__group=group, is_client_visible=False
                 ).order_by("position", "pk"):
                     self._moved("to-do", self._todo_rec(todo), self._container, "list")
+                    self._dry_moved.add(todo.pk)
             return None
         rec_type, bc_id = self._group_key
         twin_type = rec_type + INTERNAL
@@ -2907,7 +2911,14 @@ class Importer(Resolver):
                 found.project if isinstance(found, Item) else None,
                 make=needed,
             )
-            if needed and self._not_in(found, item):
+            if (
+                needed
+                and self._not_in(found, item)
+                # Named with its group already, as the run moves it there
+                # first (found 2026-11-29 among verification round 8's
+                # risks: named twice)
+                and not (isinstance(found, Item) and found.pk in self._dry_moved)
+            ):
                 self._moved("to-do", rec, self._container, "list")
         if item is None and needed and not self.dry:
             # Its list was deleted in Biwak

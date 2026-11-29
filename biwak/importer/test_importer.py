@@ -2419,7 +2419,9 @@ class GroupMovedOutOfInternalTest(ImportCase):
 
     LATER = "2026-03-01T08:00:00.000Z"
 
-    def test_internal_group_into_visible_list(self):
+    def move_prices(self, **changes):
+        """ "Prices" with "Haggle" from Budget (internal) to Kitchen plan
+        (visible); ``changes`` to "Haggle" in Basecamp"""
         data = self.client_.data
         group = data["/todolists/301/groups.json"][0] | {
             "id": 3091,
@@ -2441,7 +2443,6 @@ class GroupMovedOutOfInternalTest(ImportCase):
         self.run_import()
         haggle = self.item("Haggle")
         self.assertFalse(haggle.is_client_visible)
-        # "Prices" from Budget (internal) to Kitchen plan (visible)
         data["/todolists/302/groups.json"] = []
         data["/todolists/301/groups.json"].append(
             group
@@ -2450,6 +2451,11 @@ class GroupMovedOutOfInternalTest(ImportCase):
                 "updated_at": self.LATER,
             }
         )
+        data["/todolists/3091/todos.json"][0] |= changes
+        return haggle
+
+    def test_internal_group_into_visible_list(self):
+        haggle = self.move_prices()
         # The dry run names it too, writing nothing (found 2026-11-29 in
         # verification round 7: it named none)
         dry = self.run_import(dry_run=True)
@@ -2479,6 +2485,18 @@ class GroupMovedOutOfInternalTest(ImportCase):
         haggle.refresh_from_db()
         self.assertEqual(haggle.parent, twin)
         self.assertEqual(report.internal, [])
+
+    def test_internal_group_into_visible_list_with_a_changed_todo(self):
+        """Changed in Basecamp too: the dry run names it once, as the run
+        (found 2026-11-29 among verification round 8's risks: twice)"""
+        self.move_prices(updated_at=self.LATER, title="Haggle hard")
+        dry = self.run_import(dry_run=True)
+        report = self.run_import()
+        self.assertEqual(
+            report.internal,
+            ["to-do 3092 ('Haggle') into list \"Kitchen plan (internal)\""],
+        )
+        self.assertEqual(dry.internal, report.internal)
 
 
 class NewInTrashedTest(ImportCase):
