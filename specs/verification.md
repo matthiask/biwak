@@ -1859,3 +1859,12 @@ websocket connect) take the exclusive project lock through `prepare()`;
 a failed live save is retried late; `specs/collaboration.md` says sync
 views run one at a time per worker under ASGI (only websockets share
 one thread: to correct).
+
+**Built** (2026-11-29, the product decisions): nothing new in archived
+projects (`archiving.md`); moves confirm their people plan by a key
+compared under the locks (`lists-across-projects.md`, `handover.md`;
+CLI 0.97.0 `--confirm KEY`); `send_mails`' jobs skip a held project
+and the stale to-dos' warnings choose under each project's lock
+(`access.md`); issue #5's follow-ups (`activation.md`); reactions check
+again that the person sees the item, and editing a list trashed
+meanwhile is refused (`Gone`).

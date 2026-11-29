@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Biwak\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-29 18:43+0100\n"
+"POT-Creation-Date: 2026-11-29 19:37+0100\n"
 "PO-Revision-Date: 2026-11-22 14:00+0100\n"
 "Last-Translator: Biwak\n"
 "Language-Team: German\n"
@@ -2579,8 +2579,9 @@ msgid "Only staff create these."
 msgstr "Nur Mitarbeitende erstellen solche Einträge."
 
 #: biwak/files/api.py
-msgid "Send “confirm”: true to move it anyway."
-msgstr "Sende „confirm“: true, um es trotzdem zu verschieben."
+#, python-format
+msgid "Send “confirm”: “%(key)s” to move it anyway."
+msgstr "Sende „confirm“: „%(key)s“, um es trotzdem zu verschieben."
 
 #: biwak/files/api.py
 msgid "You can only change docs you created."
@@ -3444,8 +3445,9 @@ msgid "Only staff move to-dos into other projects."
 msgstr "Nur Mitarbeitende verschieben To-dos in andere Projekte."
 
 #: biwak/items/api.py
-msgid "Send “confirm”: true to move them anyway."
-msgstr "Sende „confirm“: true, um sie trotzdem zu verschieben."
+#, python-format
+msgid "Send “confirm”: “%(key)s” to move them anyway."
+msgstr "Sende „confirm“: „%(key)s“, um sie trotzdem zu verschieben."
 
 #: biwak/items/api.py
 msgid "Completed to-dos can't be kept open."
@@ -4007,6 +4009,10 @@ msgstr "Dokumentversionen"
 msgid "comments"
 msgstr "Kommentare"
 
+#: biwak/items/operations.py
+msgid "Nothing can be added to an archived project."
+msgstr "In einem archivierten Projekt kommt nichts dazu."
+
 #: biwak/items/operations.py biwak/templates/base.html
 msgid "This isn’t here anymore: it was trashed, or you can’t see it anymore."
 msgstr "Das ist nicht mehr hier: Es wurde in den Papierkorb gelegt, oder du kannst es nicht mehr sehen."
@@ -4101,8 +4107,8 @@ msgid " (copy %(number)d)"
 msgstr " (Kopie %(number)d)"
 
 #: biwak/items/operations.py
-msgid "Nothing can be added to an archived project."
-msgstr "In einem archivierten Projekt kommt nichts dazu."
+msgid "Who this adds or drops changed meanwhile: nothing was moved. Check again."
+msgstr "Wer dabei hinzukommt oder wegfällt, hat sich inzwischen geändert: Es wurde nichts verschoben. Prüfe es nochmals."
 
 #: biwak/items/operations.py
 msgid "It's in this project already."
@@ -5864,6 +5870,10 @@ msgstr "Personen von %(organizations)s"
 #: biwak/projects/views.py
 msgid "You're a member anyway."
 msgstr "Du bist sowieso Mitglied."
+
+#: biwak/projects/views.py
+msgid "Optional, plain text: in the mails to everybody you add or invite here, quoted with your name. For example to say why you're adding them."
+msgstr "Optional, reiner Text: in den Mails an alle, die du hier hinzufügst oder einlädst, zitiert mit deinem Namen. Zum Beispiel, um zu sagen, warum du sie hinzufügst."
 
 #: biwak/projects/views.py
 msgid "By the address's domain"
@@ -9374,6 +9384,9 @@ msgstr "Öffentlich geteilt bis %(date)s"
 #, python-format
 msgid "Color: %(color)s"
 msgstr "Farbe: %(color)s"
+
+#~ msgid "Send “confirm”: true to move them anyway."
+#~ msgstr "Sende „confirm“: true, um sie trotzdem zu verschieben."
 
 #~ msgid "Restore what it was in first."
 #~ msgstr "Stelle zuerst wieder her, worin er war."
