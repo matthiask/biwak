@@ -59,7 +59,8 @@ project. Staff create lists with "New list" on the project's page.
   rules. Not completed to-dos, comments or subscribers. Assignees stay:
   staff who aren't in that project are added to it; clients who won't
   see the copy are left out. Deactivated people stay assigned where they
-  see the copy. The dialog names them first. The due dates stay, move by a number of days or go. The copy
+  see the copy. The dialog names them first (`biwak lists copy` needs
+  `--confirm` for them). The due dates stay, move by a number of days or go. The copy
   keeps the list's title, with "(copy)" if the project has a list of
   that name, and is internal unless you tick "Visible to clients"
   (which asks first).
@@ -114,8 +115,9 @@ somebody leaves and their to-dos go to someone else:
   for all the to-dos.
 - **Due date…** gives them all one due date ("Set a date"; start dates
   stay, so it can't be before one of them), moves their dates by a
-  number of days ("Move by", start dates and "repeats until" too; of
-  to-dos without a due date only "repeats until") or removes them ("Remove", the
+  number of days ("Move by", start dates and "repeats until" too, also
+  of a to-do postponed past its end; of to-dos without a due date only
+  "repeats until") or removes them ("Remove", the
   start dates too). Their subscribers are told once for all of them
   ("Ada changed the dates of 23 to-dos").
 
@@ -143,7 +145,9 @@ in its "More" menu (or the command palette) completes it without it
 counting as done. Whoever can complete a to-do can mark it obsolete;
 "Reopen" undoes it. It shows among the completed ones, struck through
 with "Obsolete", and its page says who marked it and when. A repeating
-to-do marked obsolete creates no next one: the series ends.
+to-do marked obsolete creates no next one: the series ends. Completing
+an obsolete to-do (the API, the CLI) makes it done, and a repeating one
+then creates its next one.
 
 The to-do's page shows its facts (assigned to, due on, starts on, repeats,
 when and by whom it was created) and notes. Click them, the title or "Edit" (<kbd>e</kbd>) to change them in
@@ -153,7 +157,10 @@ field: the list shows who matches, <kbd>↑</kbd>/<kbd>↓</kbd> and
 <kbd>←</kbd> at the start of the field reaches the names:
 <kbd>←</kbd>/<kbd>→</kbd>, <kbd>Home</kbd> and <kbd>End</kbd> move
 between them, <kbd>Delete</kbd> or <kbd>Backspace</kbd> removes the one
-you're on, and typing goes back to the field.
+you're on, and typing goes back to the field. Saving changes only
+what you changed: somebody assigning people or moving the date
+meanwhile keeps theirs. Was the to-do completed meanwhile, a changed
+repeat goes to the next one, which repeats now, and the page says so.
 
 - **Title and notes.** Notes are Markdown. A task list in them (lines
   starting with `- [ ]`) can be ticked in place, and the list's rows show

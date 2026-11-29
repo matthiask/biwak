@@ -1395,3 +1395,24 @@ class SelectionAPITest(APIFixture, TestCase):
         self.assertEqual(response.status_code, 400)
         response = self.call(self.ada, "post", trash, {"ids": [self.shared_message.pk]})
         self.assertEqual(response.status_code, 404)
+
+
+class NullTextAPITest(APIFixture, TestCase):
+    """``null`` for a text is a 400, not an empty text (decided 2026-11-29
+    by the user, verification round 5; like ``"archived": null``)"""
+
+    def test_null_texts_are_refused(self):
+        for path, field, _item, _text in [
+            (f"messages/{self.secret_message.pk}/", "content", self.secret_message,
+             "Internal"),
+            (f"docs/{self.secret_doc.pk}/", "content", self.secret_doc, "Hidden"),
+            (f"files/{self.secret_file.pk}/", "description", self.secret_file, ""),
+        ]:  # fmt: skip
+            with self.subTest(path=path):
+                response = self.call(self.ada, "patch", path, {field: None})
+                self.assertEqual(response.status_code, 400, response.content)
+                self.assertIn("instead of sending null", response.json()["detail"])
+        self.assertEqual(
+            Item.objects.get(pk=self.secret_message.pk).message.content, "Internal"
+        )
+        self.assertEqual(Item.objects.get(pk=self.secret_doc.pk).doc.content, "Hidden")

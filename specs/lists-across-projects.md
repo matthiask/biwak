@@ -153,6 +153,10 @@ Templates copy lists the same way (`templates.md`).
   /items/{id}/move/` with `project_id` (top-level items; a 400 with the
   sentences, people added or dropped and clients who'd see it, unless
   `confirm: true`, like merging organizations; decided 2026-11-22).
-  Copying doesn't ask: `visible_to_clients` is explicit, as when
-  creating a list. **CLI:** `biwak lists copy LIST --to PROJECT [--shift DAYS|--no-dates]
-  [--title] [--visible]`, `biwak items move ITEM --to PROJECT [--confirm]`.
+  Copying asks the same about people (decided 2026-11-29 by the user,
+  verification round 5: it added members without asking): a 400 naming
+  who's added as a member or left unassigned unless `confirm: true`;
+  not about clients who'd see it, `visible_to_clients` being explicit,
+  as when creating a list. **CLI:** `biwak lists copy LIST --to PROJECT
+  [--shift DAYS|--no-dates] [--title] [--visible] [--confirm]`, `biwak
+  items move ITEM --to PROJECT [--confirm]`.

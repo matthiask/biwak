@@ -1,3 +1,4 @@
+import json
 from urllib.parse import urlencode
 
 from django import forms
@@ -5,6 +6,7 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_not_required
 from django.core.exceptions import BadRequest, PermissionDenied
 from django.core.validators import MinValueValidator
+from django.db import transaction
 from django.db.models import Q
 from django.http import (
     Http404,
@@ -195,12 +197,14 @@ class TodoFieldsForm(RepeatForm):
                 ops.check_dates(data["starts_on"], data["due_on"])
             except ops.InvalidDates as exc:
                 self.add_error("starts_on", str(exc))
+        # Where the end is given (on the to-do's page: changed), as in
+        # ``update_todo()``
         if (
             data.get("recurrence")
             and "due_on" in data
             and "recurrence_ends_on" in data
             and "recurrence_count" in data
-            and self.recurrence_kwargs()
+            and "recurrence_ends_on" in self.recurrence_kwargs()
         ):
             try:
                 ops.check_repeats_until(data["recurrence_ends_on"], data["due_on"])
@@ -768,7 +772,8 @@ def todo_toggle(request, pk):
     done = request.POST.get("done")
     if done not in {"0", "1"}:
         return HttpResponse(status=400)
-    if done == "1" and not item.todo.is_completed:
+    if done == "1":
+        # Done already, nothing happens; an obsolete one becomes done
         ops.complete(item, actor=request.user)
     elif done == "0" and item.todo.is_completed:
         ops.reopen(item, actor=request.user)
@@ -787,11 +792,22 @@ def todo_obsolete(request, pk):
 class TodoDetailForm(TodoFieldsForm):
     field_order = ["title", "notes", "starts_on", "due_on", "assignees"]
 
-    # The rule, end and count the form showed when it opened: saved
-    # unchanged, they're left alone (decided 2026-11-29 by the user,
-    # verification round 4: a form opened before completing gave the
-    # completed to-do its rule back, which had moved on to the next one)
-    recurrence_shown = forms.CharField(required=False, widget=forms.HiddenInput)
+    # What the form showed when it opened (its dates, assignees and repeat,
+    # whether the to-do was open): saved, it applies only what differs from
+    # that, so "Assign…", "Due date…" or the API meanwhile stay (decided
+    # 2026-11-29 by the user, verification round 5; round 4 did it for the
+    # repeat alone). The title and notes have the version (``base``).
+    shown = forms.CharField(required=False, widget=forms.HiddenInput)
+
+    SHOWN = [
+        "starts_on",
+        "due_on",
+        "assignees",
+        "recurrence",
+        "recurrence_ends_on",
+        "recurrence_count",
+    ]
+    RULE = ["recurrence", "recurrence_ends_on", "recurrence_count"]
 
     def __init__(self, *args, item, user, **kwargs):
         super().__init__(*args, item=item, user=user, **kwargs)
@@ -799,28 +815,79 @@ class TodoDetailForm(TodoFieldsForm):
         # made internal) is offered too, so saving never drops anybody
         # silently: they stay unless taken out
         self.fields["assignees"].queryset = ops.assignable_or_assigned(item, user)
-        self.initial["recurrence_shown"] = self._recurrence_signature(self.initial)
+        self.initial["shown"] = json.dumps(
+            self._values(self.initial) | {"open": not item.todo.is_completed}
+        )
 
-    @staticmethod
-    def _recurrence_signature(values):
-        def text(value):
+    @classmethod
+    def _values(cls, values):
+        def text(name, value):
+            if name == "assignees":
+                return sorted(getattr(v, "pk", v) for v in value or ())
             if hasattr(value, "isoformat"):
                 return value.isoformat()
             return "" if value is None else str(value)
 
-        return "|".join(
-            text(values.get(name))
-            for name in ["recurrence", "recurrence_ends_on", "recurrence_count"]
-        )
+        return {name: text(name, values.get(name)) for name in cls.SHOWN}
+
+    def _shown(self):
+        """What the form showed, None for a form without it (it gives
+        everything, as before)"""
+        try:
+            shown = json.loads(self.data.get("shown") or "null")
+        except ValueError:
+            return None
+        return shown if isinstance(shown, dict) else None
+
+    def _changed(self):
+        """The names of the fields changed from what the form showed"""
+        shown = self._shown()
+        values = self._values(self.cleaned_data)
+        return {
+            name
+            for name in self.SHOWN
+            if shown is None or shown.get(name) != values[name]
+        }
 
     def recurrence_kwargs(self):
-        """Nothing when the repeat is as the form showed it: the stored one
-        stays, whatever happened meanwhile (a form without
-        ``recurrence_shown`` gives it, as before)"""
-        shown = self.data.get("recurrence_shown")
-        if shown is not None and shown == self._recurrence_signature(self.cleaned_data):
-            return {}
-        return super().recurrence_kwargs()
+        """The parts of the repeat changed in the form: what it showed
+        stays as stored, whatever happened meanwhile"""
+        changed = self._changed()
+        return {
+            name: value
+            for name, value in super().recurrence_kwargs().items()
+            if name in changed
+        }
+
+    def changes(self, todo):
+        """``update_todo()``'s arguments for the dates and the assignees
+        changed in the form; the assignees it added or took out, the
+        others as they are now"""
+        changed = self._changed()
+        data = self.cleaned_data
+        kwargs = {
+            name: data[name] for name in ["starts_on", "due_on"] if name in changed
+        }
+        if "assignees" in changed:
+            if self._shown() is None:
+                kwargs["assignees"] = list(data["assignees"])
+            else:
+                shown = set(self._shown().get("assignees") or ())
+                posted = {user.pk: user for user in data["assignees"]}
+                now = {user.pk: user for user in todo.assignees.all()}
+                kwargs["assignees"] = [
+                    user for pk, user in now.items() if pk in posted or pk not in shown
+                ] + [
+                    user
+                    for pk, user in posted.items()
+                    if pk not in now and pk not in shown
+                ]
+        return kwargs
+
+    def completed_meanwhile(self, todo):
+        """Open when the form showed it, completed now"""
+        shown = self._shown()
+        return bool(shown and shown.get("open")) and todo.is_completed
 
 
 class CommentForm(Form):
@@ -862,24 +929,42 @@ def todo(request, pk, *, edit=False):
     base = request.POST.get("base") or editing.version(item)
     if form.is_valid():
         data = form.cleaned_data
+        rule = form.recurrence_kwargs()
+        # Completed meanwhile, the rule moved on: a changed repeat goes to
+        # the to-do carrying the series, the rest stays here (decided
+        # 2026-11-29 by the user, verification round 5)
+        carrier = None
+        if rule and form.completed_meanwhile(todo):
+            carrier = ops.series_carrier(item, request.user)
         try:
-            ops.update_todo(
-                item,
-                actor=request.user,
-                title=data["title"],
-                notes=data["notes"],
-                due_on=data["due_on"],
-                starts_on=data["starts_on"],
-                assignees=data["assignees"],
-                base=request.POST.get("base"),
-                **form.recurrence_kwargs(),
-            )
+            with transaction.atomic():
+                ops.update_todo(
+                    item,
+                    actor=request.user,
+                    title=data["title"],
+                    notes=data["notes"],
+                    base=request.POST.get("base"),
+                    **form.changes(todo),
+                    **({} if carrier else rule),
+                )
+                if carrier:
+                    ops.update_todo(carrier, actor=request.user, **rule)
         except editing.StaleEdit as exc:
             form.add_error(
                 None,
                 editing.stale_message(request.user, item.project, exc.who, exc.when),
             )
+        except ops.InvalidDates as exc:
+            form.add_error(None, str(exc))
         else:
+            if carrier:
+                messages.info(
+                    request,
+                    _(
+                        "This to-do was completed meanwhile: the changed repeat"
+                        " was saved on the next one, which carries the series."
+                    ),
+                )
             return redirect(item)
     if edit:
         # Shown now: nobody ticks the text meanwhile (specs/editor.md)

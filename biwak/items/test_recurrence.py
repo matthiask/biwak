@@ -474,6 +474,20 @@ class OperationsTest(RecurrenceTestCase):
                 todo = Todo.objects.get(item__parent=copy)
                 self.assertEqual(todo.recurrence_anchor, anchor)
 
+    def test_shifting_one_postponed_past_its_end(self):
+        """Postponing past "repeats until" is allowed; moving it on with
+        the end doesn't check the end (decided 2026-11-29 by the user,
+        verification round 5: "Move by" refused the selection)"""
+        item = self.todo(
+            "FREQ=WEEKLY;BYDAY=TH", "2026-12-03", recurrence_ends_on=d("2026-12-10")
+        )
+        ops.update_todo(item, actor=self.ada, due_on=d("2026-12-14"))
+        ops.date_todos([item], actor=self.ada, dates=ops.Dates.SHIFT, days=7)
+        todo = Todo.objects.get(item=item)
+        self.assertEqual(
+            (todo.due_on, todo.recurrence_ends_on), (d("2026-12-21"), d("2026-12-17"))
+        )
+
     def test_update_and_validation(self):
         item = self.todo("")
         ops.update_todo(

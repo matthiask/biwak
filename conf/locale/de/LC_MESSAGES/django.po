@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Biwak\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-29 01:48+0100\n"
+"POT-Creation-Date: 2026-11-29 04:16+0100\n"
 "PO-Revision-Date: 2026-11-22 14:00+0100\n"
 "Last-Translator: Biwak\n"
 "Language-Team: German\n"
@@ -3287,6 +3287,10 @@ msgid "Send the days to move the due dates by."
 msgstr "Sende die Tage, um die die Fälligkeiten verschoben werden."
 
 #: biwak/items/api.py
+msgid "Send “confirm”: true to copy it anyway."
+msgstr "Sende „confirm“: true, um sie trotzdem zu kopieren."
+
+#: biwak/items/api.py
 msgid "Only staff can reorder lists."
 msgstr "Nur Mitarbeitende können Listen neu ordnen."
 
@@ -4079,6 +4083,10 @@ msgstr "Nicht alle dieser To-dos wurden gefunden."
 #: biwak/templates/checkins/question.html
 msgid "Comment"
 msgstr "Kommentieren"
+
+#: biwak/items/views.py
+msgid "This to-do was completed meanwhile: the changed repeat was saved on the next one, which carries the series."
+msgstr "Dieses To-do wurde inzwischen erledigt: Die geänderte Wiederholung wurde beim nächsten gespeichert, das die Serie weiterführt."
 
 #: biwak/items/views.py
 #, python-format

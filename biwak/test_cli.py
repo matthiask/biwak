@@ -22,7 +22,7 @@ from biwak.activity.models import Action, Event, LevelOverride
 from biwak.activity.operations import subscribe
 from biwak.files.models import Attachment
 from biwak.items import operations as ops
-from biwak.items.models import Comment, Item, Kind, Todo, TodoList
+from biwak.items.models import Comment, Item, Kind, Status as ItemStatus, Todo, TodoList
 from biwak.projects.models import Membership
 from biwak.test_utils import person, project
 
@@ -289,6 +289,24 @@ class CLICommandsTest(CLITest):
         self.assertNotIn("Marked", output)
         self.assertIn(f"#{done.pk} Tent was completed already.", output)
         self.assertFalse(Todo.objects.get(item=done).obsolete)
+
+    def test_obsolete_already(self):
+        """Not marked again, and says so (verification round 5)"""
+        todo = ops.create_todo(todolist=self.list, title="Tent", creator=self.ada)
+        ops.mark_obsolete(todo, actor=self.ada)
+        before = Todo.objects.get(item=todo).completed_at
+        output = self.biwak("todos", "obsolete", todo.pk).output
+        self.assertNotIn("Marked", output)
+        self.assertIn(f"#{todo.pk} Tent was obsolete already.", output)
+        self.assertEqual(Todo.objects.get(item=todo).completed_at, before)
+
+    def test_completing_an_obsolete_one_makes_it_done(self):
+        """Decided 2026-11-29 by the user, verification round 5"""
+        todo = ops.create_todo(todolist=self.list, title="Tent", creator=self.ada)
+        ops.mark_obsolete(todo, actor=self.ada)
+        output = self.biwak("todos", "complete", todo.pk).output
+        self.assertIn(f"Completed #{todo.pk} Tent.", output)
+        self.assertFalse(Todo.objects.get(item=todo).obsolete)
 
     def test_obsolete_and_keep_several_all_or_nothing(self):
         """One request (decided 2026-11-28 by the user, verification round
@@ -699,6 +717,18 @@ class CLICommandsTest(CLITest):
         self.biwak("logout")
         self.assertFalse(APIToken.objects.exists())
 
+    def test_an_old_cli_logs_out(self):
+        """Revoking the current token is exempt from ``MINIMUM`` (decided
+        2026-11-29 by the user, verification round 5: a 426, the token
+        stayed); everything else still refuses it"""
+        with patch.object(biwak_cli.core, "VERSION", "0.1.0"):
+            result = self.biwak("me")
+            self.assertIn("too old", result.output)
+            APIToken.objects.all().delete()
+            result = self.biwak("logout")
+        self.assertIn("Logged out from", result.output)
+        self.assertFalse(APIToken.objects.exists())
+
     def test_attach(self):
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
@@ -1015,6 +1045,35 @@ class CLIListsAndVisibilityTest(CLITest):
         result = self.biwak("items", "hide-from-clients", self.list.pk, user=self.cleo)
         self.assertEqual(result.exit_code, 1)
         self.assertIn("403: Only staff can change what clients see.", result.output)
+
+    def test_items_trash_and_restore(self):
+        """Decided 2026-11-29 by the user, verification round 5: the API
+        had them, the CLI didn't"""
+        internal = ops.create_list(
+            project=self.project, title="Internal", creator=self.ada
+        )
+        tent = ops.create_todo(todolist=internal, title="Tent", creator=self.ada)
+        output = self.biwak("items", "trash", tent.pk).output
+        self.assertEqual(output, f"Moved #{tent.pk} Tent to the trash.\n")
+        self.assertEqual(Item.objects.get(pk=tent.pk).status, ItemStatus.TRASHED)
+        # Clients only what they created
+        result = self.biwak("items", "trash", self.list.pk, user=self.cleo)
+        self.assertEqual(result.exit_code, 1)
+        self.assertIn("403: You can only trash what you created.", result.output)
+        # Restoring into a place clients see now asks first
+        ops.set_visibility(internal, visible=True, actor=self.ada)
+        result = self.biwak("items", "restore", tent.pk)
+        self.assertEqual(result.exit_code, 1)
+        self.assertIn("visible to 1 client", result.output)
+        self.assertIn("Add --show-to-clients to restore it anyway.", result.output)
+        self.assertEqual(Item.objects.get(pk=tent.pk).status, ItemStatus.TRASHED)
+        output = self.biwak("items", "restore", tent.pk, "--show-to-clients").output
+        self.assertEqual(output, f"Restored #{tent.pk} Tent. [clients]\n")
+        self.assertEqual(Item.objects.get(pk=tent.pk).status, ItemStatus.ACTIVE)
+        data = json.loads(self.biwak("items", "trash", tent.pk, "--json").stdout)
+        self.assertEqual(data["id"], tent.pk)
+        result = self.biwak("items", "restore", tent.pk, user=self.cleo)
+        self.assertIn("403: Only staff restore from the trash.", result.output)
 
 
 class CLITimesTest(CLITest):

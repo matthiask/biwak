@@ -75,6 +75,23 @@ class AcrossCLITest(test_cli.CLITest):
         )
         self.assertNotEqual(result.exit_code, 0)
 
+    def test_list_copy_asks_for_confirm(self):
+        """Like the moves (decided 2026-11-29 by the user, verification
+        round 5)"""
+        cleo = person("Cleo", client=True)
+        Membership.objects.create(project=self.project, user=cleo)
+        ops.assign(self.tent, [cleo], actor=self.ada)
+        result = self.biwak("lists", "copy", self.list.pk, "--to", self.shop.pk)
+        self.assertNotEqual(result.exit_code, 0)
+        self.assertIn("Cleo Example won't see the copy", result.output)
+        self.assertIn("Add --confirm to copy anyway.", result.output)
+        self.assertFalse(Item.objects.filter(project=self.shop).exists())
+        result = self.biwak(
+            "lists", "copy", self.list.pk, "--to", self.shop.pk, "--confirm"
+        )
+        self.assertEqual(result.exit_code, 0, result.output)
+        self.assertTrue(Item.objects.filter(project=self.shop).exists())
+
     def test_move(self):
         cleo = person("Cleo", client=True)
         Membership.objects.create(project=self.project, user=cleo)

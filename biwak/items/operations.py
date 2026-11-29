@@ -940,6 +940,7 @@ def update_todo(
     recurrence_count=_UNCHANGED,
     base=None,
     batch=None,
+    shifted=False,
 ):
     """Changes what's given (the to-do's page and the API); assignees are
     the complete new set. Removing the recurrence removes its end and
@@ -948,7 +949,9 @@ def update_todo(
     ``editing.version()`` the form carried, so ``editing.StaleEdit`` if
     somebody saved since. Saving ends one's editing. ``batch``: the to-dos
     of one "Due date…" share it on their events, told once
-    (specs/handover.md)."""
+    (specs/handover.md). ``shifted``: the dates and "repeats until" move
+    by the same days, so the end isn't checked (decided 2026-11-29 by the
+    user, verification round 5: one postponed past it was refused)."""
     Todo.objects.select_for_update().get(item=item)
     editing.check_base(item, base, actor=actor)
     editing.stop(item, actor)
@@ -979,7 +982,7 @@ def update_todo(
             for name, value in given.items()
         }
         fields_now = _recurrence_fields(*merged.values(), stored=todo.recurrence)
-        if recurrence_ends_on is not _UNCHANGED:
+        if recurrence_ends_on is not _UNCHANGED and not shifted:
             check_repeats_until(fields_now["recurrence_ends_on"], todo.due_on)
         for name, value in fields_now.items():
             if getattr(todo, name) != value:
@@ -1073,7 +1076,7 @@ def date_todos(items, *, actor, dates, due_on=None, days=0):
             if todo.recurrence_ends_on:
                 changes["recurrence_ends_on"] = todo.recurrence_ends_on + delta
             if changes:
-                update_todo(item, actor=actor, batch=batch, **changes)
+                update_todo(item, actor=actor, batch=batch, shifted=True, **changes)
             if todo.recurrence_anchor:
                 # The whole series moves (its end too)
                 Todo.objects.filter(item=item).update(
@@ -1083,13 +1086,17 @@ def date_todos(items, *, actor, dates, due_on=None, days=0):
 
 @transaction.atomic
 def complete(item, *, actor):
-    """Completes the to-do for all its assignees"""
+    """Completes the to-do for all its assignees; an obsolete one becomes
+    done (decided 2026-11-29 by the user, verification round 5), its
+    series going on as after reopening it. Done already, nothing
+    happens."""
     todo = Todo.objects.select_for_update().get(item=item)
-    if todo.is_completed:
+    if todo.is_completed and not todo.obsolete:
         return
     todo.completed_at = timezone.now()
     todo.completed_by = actor
-    todo.save(update_fields=["completed_at", "completed_by"])
+    todo.obsolete = False
+    todo.save(update_fields=["completed_at", "completed_by", "obsolete"])
     record(actor=actor, action=Action.COMPLETED, project=item.project, item=item)
     if todo.recurrence:
         _create_next(item, todo, actor=actor)
@@ -1228,6 +1235,20 @@ def _create_next(item, todo, *, actor):
         if not a.user.is_active and a.user_id in staying_ids
     ])
     return following
+
+
+def series_carrier(item, user):
+    """The open to-do now carrying the series ``item`` was part of,
+    following the next ones (``Todo.previous``) as far as ``user`` sees
+    them; None when there's none (the series ended, or ``item`` carries
+    it still)"""
+    current = item
+    visible = Item.objects.visible_to(user).filter(kind=Kind.TODO)
+    while following := visible.filter(todo__previous=current).order_by("-pk").first():
+        current = following
+    if current == item or Todo.objects.get(item=current).is_completed:
+        return None
+    return current
 
 
 @transaction.atomic

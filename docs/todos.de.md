@@ -74,7 +74,7 @@ auf der Seite des Projekts.
   Mitarbeitende, die nicht in diesem Projekt sind, werden hinzugefügt;
   Kund:innen, die die Kopie nicht sehen werden, fallen weg.
   Deaktivierte bleiben zugewiesen, wo sie die Kopie sehen. Der Dialog
-  nennt sie vorher. Die Fälligkeiten bleiben, verschieben sich um eine
+  nennt sie vorher (`biwak lists copy` braucht für sie `--confirm`). Die Fälligkeiten bleiben, verschieben sich um eine
   Anzahl Tage oder fallen weg. Die Kopie behält den Titel der Liste, mit
   „(Kopie)“, wenn das Projekt eine Liste mit diesem Namen hat, und ist
   intern, ausser du hakst „Für Kund:innen sichtbar“ an (was vorher
@@ -138,7 +138,8 @@ Beispiel, wenn jemand geht und die To-dos an jemand anderen gehen:
 - **Fälligkeit…** gibt allen dieselbe Fälligkeit („Ein Datum setzen“;
   Startdaten bleiben, also kann sie nicht vor einem davon liegen),
   verschiebt ihre Daten um eine Anzahl Tage („Verschieben um“, Startdaten
-  und „Wiederholt sich bis“ mit; bei To-dos ohne Fälligkeit nur
+  und „Wiederholt sich bis“ mit, auch bei einem über sein Ende hinaus
+  verschobenen To-do; bei To-dos ohne Fälligkeit nur
   „Wiederholt sich bis“) oder entfernt sie („Entfernen“, die Startdaten mit). Wer sie
   abonniert hat, erfährt es einmal für alle („Ada hat die Daten von 23
   To-dos geändert“).
@@ -171,7 +172,9 @@ erledigen kann, kann es auch als hinfällig markieren; „Wieder öffnen“
 macht es rückgängig. Es steht bei den erledigten, durchgestrichen und
 mit „Hinfällig“, und seine Seite sagt, wer es wann markiert hat. Ein
 wiederholtes To-do, das als hinfällig markiert wird, erzeugt kein
-nächstes: die Serie endet.
+nächstes: die Serie endet. Ein hinfälliges To-do zu erledigen (über die
+API, das CLI) macht es erledigt, und ein wiederholtes erzeugt dann sein
+nächstes.
 
 Die Seite des To-dos zeigt seine Angaben (zugewiesen an, fällig am,
 beginnt am, Wiederholung, wann und von wem es erstellt wurde) und
@@ -183,7 +186,11 @@ wählen, das × bei einem Namen entfernt ihn. Mit der Tastatur erreicht
 <kbd>←</kbd> am Anfang des Felds die Namen: <kbd>←</kbd>/<kbd>→</kbd>,
 <kbd>Home</kbd> und <kbd>End</kbd> bewegen zwischen ihnen,
 <kbd>Delete</kbd> oder <kbd>Backspace</kbd> entfernt den, auf dem du
-bist, und Tippen geht zurück ins Feld.
+bist, und Tippen geht zurück ins Feld. Speichern ändert nur, was
+du geändert hast: Hat jemand inzwischen Personen zugewiesen oder das
+Datum verschoben, bleibt das. Wurde das To-do inzwischen erledigt, geht
+eine geänderte Wiederholung an das nächste, das jetzt wiederholt, und
+die Seite sagt es.
 
 - **Titel und Notizen.** Notizen sind Markdown. Eine Checkliste darin
   (Zeilen, die mit `- [ ]` beginnen) lässt sich an Ort und Stelle

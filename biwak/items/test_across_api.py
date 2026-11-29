@@ -35,7 +35,7 @@ class APITest(Fixture, TestCase):
         )
 
     def test_copy(self):
-        response = self.copy(self.ada, dates="shift", days=2)
+        response = self.copy(self.ada, dates="shift", days=2, confirm=True)
         self.assertEqual(response.status_code, 201, response.content)
         data = response.json()
         self.assertEqual(data["title"], "Launch")
@@ -56,6 +56,29 @@ class APITest(Fixture, TestCase):
         self.assertTrue(data["visible_to_clients"])
         self.assertIsNone(Item.objects.get(parent=data["id"]).todo.due_on)
         self.assertEqual(self.copy(self.ada, dates="shift").status_code, 400)
+
+    def test_copy_asks_for_confirm(self):
+        """Like the moves: people added as members or left unassigned are
+        named first (decided 2026-11-29 by the user, verification round 5)"""
+        ops.assign(self.tent, [self.bob], actor=self.ada)
+        shop = project("Shop", members=[self.ada], all_access=False)
+        response = self.copy(self.ada, project_id=shop.pk)
+        self.assertEqual(response.status_code, 400)
+        data = response.json()
+        self.assertIn("Bob Example will be added to Shop.", data["detail"])
+        self.assertIn("Cleo Example won't see the copy", data["detail"])
+        self.assertIn("Send “confirm”: true to copy it anyway.", data["detail"])
+        self.assertEqual([s["field"] for s in data["send"]], ["confirm"])
+        self.assertFalse(Item.objects.filter(project=shop).exists())
+        self.assertFalse(shop.memberships.filter(user=self.bob).exists())
+        response = self.copy(self.ada, project_id=shop.pk, confirm=True)
+        self.assertEqual(response.status_code, 201, response.content)
+        self.assertTrue(shop.memberships.filter(user=self.bob).exists())
+        # Nobody added or left out: no question
+        response = self.copy(
+            self.ada, project_id=self.pitch.pk, visible_to_clients=True
+        )
+        self.assertEqual(response.status_code, 201, response.content)
 
     def test_copy_without_clients_is_internal(self):
         # The API refuses the switch where there are no clients

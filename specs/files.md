@@ -344,6 +344,10 @@ the content in a card (`card`, `card-body`, like the to-do's page, its
   typed it saves nothing and says "Nothing to save yet." (decided
   2026-11-29 by the user, verification round 4: it said "Saved as a
   version.").
+  `biwak docs update DOC --new-version` quitting the editor without
+  changes sends `new_version` alone, so it keeps the newest one too
+  ("Kept the newest version of #12."; decided 2026-11-29 by the user,
+  verification round 5: it said "No changes." and kept none).
   Its `edited` events go only to who changed something (decided
   2026-11-28 by the user, verification round 2: the saver got one, and
   was a co-author, for others' typing merged): with others' typing

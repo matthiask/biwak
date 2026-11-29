@@ -219,6 +219,8 @@ class ListCopyIn(Schema):
     # For "shift": how many days, negative for earlier
     days: int = Field(0, ge=-3650, le=3650)
     visible_to_clients: bool = False
+    # Copying adds people there as members or leaves them out: say so first
+    confirm: bool = False
 
 
 @router.post("lists/{list_id}/copy/", response={201: ListOut})
@@ -227,7 +229,12 @@ def list_copy(request, list_id: int, data: ListCopyIn):
     description, groups, open to-dos with notes, checklists, recurrence and
     the assignees who are members there; due dates kept, shifted by
     ``days`` or removed. Internal unless ``visible_to_clients``. Staff
-    only, like creating lists (specs/lists-across-projects.md)."""
+    only, like creating lists (specs/lists-across-projects.md). People
+    added there as members or left unassigned: without ``confirm`` a 400
+    saying who, like the moves (decided 2026-11-29 by the user,
+    verification round 5)."""
+    from biwak.items.across import copy_notes
+
     item = item_for(request, list_id, Kind.LIST)
     if not ops.can_create(request.user, Kind.LIST):
         raise HttpError(403, _("Only staff create lists."))
@@ -235,6 +242,11 @@ def list_copy(request, list_id: int, data: ListCopyIn):
     refuse_client_switch(project, data.visible_to_clients)
     if data.dates == "shift" and not data.days:
         bad_request(_("Send the days to move the due dates by."))
+    people = copy_notes(item, project, data.visible_to_clients, request.user)[0]
+    if people and not data.confirm:
+        raise Refused(
+            ask("confirm", people, _("Send “confirm”: true to copy it anyway."))
+        )
     try:
         copy = ops.copy_list(
             item,

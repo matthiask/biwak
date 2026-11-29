@@ -4,6 +4,7 @@ form comes in place of the text (htmx) or as the page's own form; the
 editing marker is set only while the form is shown; the assignee picker
 and the rule widget's end fields."""
 
+import datetime as dt
 import re
 
 from django.core.files.base import ContentFile
@@ -234,7 +235,7 @@ class RepeatEndsTest(ViewModeBase):
         todo = ops.update_todo(
             self.todo,
             actor=self.ada,
-            recurrence_ends_on="2027-06-01",
+            recurrence_ends_on=dt.date(2027, 6, 1),
             recurrence_count=4,
         )
         page = self.client.get(self.edit)
@@ -262,7 +263,7 @@ class RepeatEndsTest(ViewModeBase):
         ops.update_todo(
             self.todo,
             actor=self.ada,
-            recurrence_ends_on="2027-06-01",
+            recurrence_ends_on=dt.date(2027, 6, 1),
             recurrence_count=4,
         )
         page = self.client.get(self.url)

@@ -17,6 +17,7 @@ from biwak_cli.core import (
     names,
     need,
     paginate,
+    peek,
     request,
     table,
     terminate,
@@ -189,14 +190,21 @@ def group_delete(group_id):
 )
 @click.option("--no-dates", is_flag=True, help="Remove the due dates.")
 @click.option("--visible", is_flag=True, help="Visible to clients (staff).")
+@click.option(
+    "--confirm",
+    is_flag=True,
+    help="Copy even though people are added to the project or left unassigned.",
+)
 @json_option
-def list_copy(list_id, project, title, shift, no_dates, visible, as_json):
+def list_copy(list_id, project, title, shift, no_dates, visible, confirm, as_json):
     """Copy the open work of LIST into a project (the same or another):
-    groups, open to-dos with notes, the assignees who are members there.
-    The title gets " (copy)" if the project has a list of that name."""
+    groups, open to-dos with notes, the assignees who see it there (staff
+    and externals added as members, clients left out). The title gets " (copy)" if the project has a list
+    of that name. Adding people or leaving them unassigned is refused
+    first: the error says who, --confirm copies anyway."""
     if shift is not None and no_dates:
         raise click.UsageError("--shift and --no-dates don't go together.")
-    body = {"project_id": project, "visible_to_clients": visible}
+    body = {"project_id": project, "visible_to_clients": visible, "confirm": confirm}
     if title:
         body["title"] = title
     if shift is not None:
@@ -207,7 +215,7 @@ def list_copy(list_id, project, title, shift, no_dates, visible, as_json):
         "POST",
         f"lists/{list_id}/copy/",
         json=body,
-        options=VISIBLE,
+        options=VISIBLE | {"confirm": add("--confirm", "copy")},
         fields={"days": "--shift"},
     )
     if as_json:
@@ -772,12 +780,19 @@ def _at_once(action, todo_ids):
 def todo_obsolete(todo_ids, as_json):
     """Mark TODOs as obsolete: completed, but not done; reopen undoes it.
     Completed ones stay as they are. Several at once: all or nothing"""
+    # What they were, to say only what changed (verification round 5)
+    before = {
+        todo_id: (peek(f"todos/{todo_id}/") or {}).get("completed_at")
+        for todo_id in dict.fromkeys(todo_ids)
+    }
     done = _at_once("obsolete", todo_ids)
     if as_json:
         return echo_json(done)
     for data in done:
-        if data["obsolete"]:
+        if before.get(data["id"]) is None:
             click.echo(f"Marked #{data['id']} {data['title']} as obsolete.")
+        elif data["obsolete"]:
+            click.echo(f"#{data['id']} {data['title']} was obsolete already.")
         else:
             click.echo(f"#{data['id']} {data['title']} was completed already.")
     return None

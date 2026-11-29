@@ -87,7 +87,9 @@ Decided 2026-11-23: the unread lantern plus what's due soon.
   are assigned to others and overdue or due within 7 days) and **keep
   an eye on** (the rest of the unread entries), each with its link.
 - Marks entries read only when the user asks (`biwak lantern --read
-  ITEM`, `--all`).
+  ITEM`, `--all`), which needs a write token: the skill says so
+  (decided 2026-11-29 by the user, verification round 5: it said a read
+  token was enough for triage, and marking read was refused).
 
 ### `biwak-from-mail`: a mail into a to-do or a message
 

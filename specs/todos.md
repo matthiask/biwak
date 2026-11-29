@@ -37,6 +37,15 @@ groupings and "assigned by" 2026-11-21; filters on a list 2026-11-24).
   The API's `PATCH todos/{id}/` (and `biwak todos update --assign`) keeps
   them the same way: those assigned already may be sent back, not added
   elsewhere (decided 2026-11-28).
+- **A form left open** (decided 2026-11-29 by the user, verification
+  round 5: it undid "Assign…" and "Due date…" made meanwhile) applies
+  only what changed from what it showed: `TodoDetailForm` carries its
+  dates, assignees, repeat (rule, end, count each) and whether the to-do
+  was open (`shown`, JSON), and saves the fields that differ from it;
+  assignees as the ones it added and took out, the others as they are
+  now. The title and notes have the version (`editor.md`). A form
+  posted without `shown` saves everything, as before. "Repeats until"
+  is checked where it's changed, as in the API.
 - **Who assigned** (decided 2026-11-21): `Todo.assignees` goes through
   `Assignment` (todo, user, `assigned_by` nullable, `assigned_at`; the
   old table name `items_todo_assignees`, audited). `assign()` records its
@@ -237,7 +246,10 @@ groupings and "assigned by" 2026-11-21; filters on a list 2026-11-24).
   date was carried along, which gives the same dates); changing
   the due date alone or the end keeps it, removing the rule removes it
   (`ops._anchor()`). Shifting the dates ("Due date…" with "Move by",
-  copying a list with shifted dates) shifts it with "repeats until";
+  copying a list with shifted dates) shifts it with "repeats until",
+  which isn't checked against the due date then (both move by the same
+  days; decided 2026-11-29 by the user, verification round 5: a to-do
+  postponed past its end refused the whole selection);
   copying without dates drops it. The importer goes through the same
   operations (the due date, not Basecamp's `start_date`). Migration
   `items/0027_recurrence_anchor` backfilled existing rules from their
@@ -254,9 +266,15 @@ groupings and "assigned by" 2026-11-21; filters on a list 2026-11-24).
   silently). A form opened before the to-do was completed and saved
   afterwards doesn't give it the rule back (decided 2026-11-29 by the
   user, verification round 4: it did, two series once reopened and
-  completed): the to-do's form carries the rule, end and count it showed
-  (`recurrence_shown`), and leaves the repeat alone when they're posted
-  unchanged; the API and the CLI only change it when given.
+  completed): the to-do's form carries what it showed (`shown`, below),
+  and leaves the repeat alone when it's posted unchanged; the API and
+  the CLI only change it when given. **Saved with a changed repeat**
+  (decided 2026-11-29 by the user, verification round 5), its other
+  edits go on the completed to-do and the repeat on the open one now
+  carrying the series (the next ones followed, `ops.series_carrier()`),
+  and the page says so ("This to-do was completed meanwhile: …"); one
+  series. Without such a one (the series ended) it goes on the to-do
+  itself, as a repeat given by hand.
 - Comments and attachments stay with the completed to-do; the new one
   links to it ("Previous: completed on 3 March by Ada"). The new one's
   notes show the same files: attachments of its own (new keys, the notes
