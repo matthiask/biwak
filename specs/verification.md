@@ -8,8 +8,7 @@ decided 2026-11-28 by the user).
 **Status:** spec written (2026-11-28); rounds 1, 2 and 3 run on
 2026-11-28; round 2's questions were answered and built the same day,
 round 3's too; rounds 4 and 5 and a second check of the risks run,
-decided and built on 2026-11-29; round 6 run, decided and built on 2026-11-29; round 7 run and decided on 2026-11-29, being
-built. What's open now is under "Open now";
+decided and built on 2026-11-29; round 6 run, decided and built on 2026-11-29; round 7 run, decided and built on 2026-11-29. What's open now is under "Open now";
 the rounds below are the history (each open list says where it was
 settled).
 
@@ -1399,7 +1398,9 @@ what a request decided on that still isn't checked under the locks
 (the target's visibility, a group, the moved item's own status or
 switch, the target project's archiving).
 
-**To fix** (verified bugs):
+**Fixed** (verified bugs; built on 2026-11-29 with the decisions below,
+each in its part's spec, CLI 0.91.1, `MINIMUM` 0.87.0; choices made
+while building at the end):
 
 - **Visibility under the locks:** the switch on an old instance: a doc
   shown while it's moved into an internal folder is stored visible
@@ -1534,3 +1535,31 @@ organization look the same to clients; `_seen_pushes()` can push one
 mention twice with overlapping edit sessions; typing arriving between
 `save_typing()` and a commit; a folder of slow PDFs holds a worker 10
 seconds each.
+
+**Choices made while building** (agents', kept): each operation
+compares the instance it was given with the row it locked (no
+"expected" parameter); a move or restore is refused when it turned
+visible meanwhile (`ShownMeanwhile`), staff's goes ahead when it turned
+internal, a client's is refused; showing an item moved into a folder
+meanwhile: "the folder decides who sees it" (`SwitchMoved`); a move
+into a list moved to another project meanwhile is refused (round 6 let
+it through); "can't open" (decided 4) is "can't see that list or
+folder", checked only when the project changed meanwhile; project rows
+are locked `no_key` in pk order before items (`ops.lock_projects()`),
+except `create_public_link()`, which locks the item first (project
+first deadlocked with moves inside a project); `_trash()` ends links
+after locking what it trashes; a refused drag's reason is a message
+shown after the reload; a deleted group is "This group was deleted
+meanwhile."; mention labels: never an address, old ones read as the
+neutral name on pages and mails (the API's raw text of old texts keeps
+them); `Notification.push_skipped` for pushes claimed but not
+delivered; invitations' `name_given` (`set`, `kept`); the import's long
+titles cut at a word, the full title first in the text; a dry run
+doesn't report undoing an opposite nesting (it follows no moves).
+Still open: a to-do's link made while its list is archived can outlive
+it (the public page refuses it); `members/invite/`'s answer doesn't say
+whether a name was set; project and file names over Biwak's columns
+aren't cut by the import; `files.operations.tell()` now raises for
+somebody who can't see the doc any more (watch `tell_unanswered()`);
+`test_signing_out_ends_it_on_this_device` failed locally on a 400 from
+`/lantern/count/` after signing out (CI decides).
