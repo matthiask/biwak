@@ -11,7 +11,7 @@ from django.utils.translation import gettext, gettext_lazy as _, ngettext
 from biwak.accounts.models import User
 from biwak.forms import Confirming, Form, PeopleField, next_url
 from biwak.items import operations as ops
-from biwak.items.across import ProjectChoice, _names
+from biwak.items.across import ProjectChoice, _names, opening_note
 from biwak.items.models import Group, Item, Kind, Status
 from biwak.items.views import (
     MoveTodoForm,
@@ -231,13 +231,20 @@ def new_list_visible(todos, project):
 
 def move_notes(todos, project, visible, viewer):
     """Who moving the to-dos into a list of ``project`` adds there and who
-    it drops, as sentences (empty when nobody)"""
+    it drops, and all staff seeing those of a limited project in an
+    all-access one (``opening_note()``), as sentences (empty when
+    nothing)"""
     added, dropped = (
         list(people)
         for people in ops.todos_move_people(todos, project, visible=visible)
     )
     source = todos[0].project
-    notes = []
+    sources = {todo.project_id: todo.project for todo in todos}
+    notes = [
+        note
+        for pk, other in sorted(sources.items())
+        if pk != project.pk and (note := opening_note(other, project))
+    ]
     if added:
         notes.append(
             ngettext(

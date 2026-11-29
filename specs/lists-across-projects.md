@@ -80,6 +80,11 @@ Templates copy lists the same way (`templates.md`).
   before leave clients' sight (decided 2026-11-28 by the user,
   verification round 2, `access.md`), also to-dos moved into an internal
   list of another project.
+- **Out of a limited project into an all-access one** all staff see
+  it there: the modal says so first ("Pitch is limited: all staff will
+  see its items in Website."), the API's 400 too, also for to-dos moved
+  into a list of another project and for merging (decided 2026-11-29 by
+  the user, verification round 9: nothing said so; `opening_note()`).
 - **Mentions** of people not in the target stay as text, rendered as
   for non-members (`notifications.md`).
 - **Records** a `moved` event in both projects' terms ("moved Launch

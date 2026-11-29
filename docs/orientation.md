@@ -81,8 +81,9 @@ lists, messages, docs and files, check-ins, members.
 - **Merging:** two projects that turned out to be one become one with
   "Merge into…" in the "More" menu of the one that should go (staff).
   Choose the project to merge it into; the dialog then says what moves
-  there, who joins it (clients named), which clients will see what, and
-  who loses something, before "Merge" does it. Everything moves:
+  there, who joins it (clients and externals named), which clients and
+  externals will see what, whether all staff will see the items of a
+  limited project, and who loses something, before "Merge" does it. Everything moves:
   lists, messages, folders, docs, files and check-ins, the archived
   lists and what's in the trash too (still in the trash there). Lists
   of the same name stay side by side. All the project's people join

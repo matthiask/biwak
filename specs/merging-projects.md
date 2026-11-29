@@ -33,11 +33,16 @@ project": `move_to_project()`, `ops.staying()`, `people_plan()`),
   clients named on their own ("Cleo Example (client) will see
   Website's visible items."), the target's clients who will see the
   source's visible items ("Dora Example (client) will see Pitch's
-  visible items."), who loses what (`people_plan()`'s dropped, as for
+  visible items."), externals likewise, joining or the target's ("Pia
+  Example (external) will see Website's items.", internal ones too;
+  decided 2026-11-29 by the user, verification round 9: they were
+  among the staff added), who loses what (`people_plan()`'s dropped, as for
   moves: "Eve Example won't see Pitch's items in Website: they'll be
   unassigned and unsubscribed."; and, from an all-access project into a
   limited one, "Website is limited: staff who aren't members won't see
-  Pitch's items anymore."), and "Pitch will be archived, marked as
+  Pitch's items anymore."; from a limited project into an all-access
+  one, "Pitch is limited: all staff will see its items in Website.",
+  decided 2026-11-29 by the user, verification round 9), and "Pitch will be archived, marked as
   merged into Website." The first submit shows them with `confirmed`
   set (`Confirming`), the second merges; the button is "Merge",
   destructive (`btn-destructive`, `ui.md`: it can't be undone in one

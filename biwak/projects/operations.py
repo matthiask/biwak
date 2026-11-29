@@ -18,7 +18,7 @@ from django.utils import timezone, translation
 from django.utils.translation import gettext as _
 
 from biwak.accounts.languages import language_for, supported
-from biwak.accounts.models import Color, NotificationLevel, User
+from biwak.accounts.models import Color, NotificationLevel, User, own_staff
 from biwak.accounts.readers import reading_as
 from biwak.activity.mails import sender
 from biwak.activity.models import Action, LevelOverride, Subscription
@@ -832,9 +832,12 @@ class MergePlan:
     ``joining`` (the source's members who aren't the target's),
     ``added`` (staff assigned or asked there who are neither, added as
     for moves), ``seeing`` (the target's clients who'll see the source's
-    visible items), ``dropped`` (who won't see what they're assigned to
+    visible items), ``externals`` (the target's externals who'll see the
+    source's items), ``dropped`` (who won't see what they're assigned to
     or subscribed to there, as for moves), ``limited`` (staff who
-    aren't members won't see the items anymore) and ``shown`` (the IDs of
+    aren't members won't see the items anymore), ``opened`` (from a
+    limited project into an all-access one: all staff will see them) and
+    ``shown`` (the IDs of
     the items clients see, those whose parent they don't: what the
     target's clients will see, for the key). People as lists, by name."""
 
@@ -845,8 +848,10 @@ class MergePlan:
     joining: list
     added: list
     seeing: list
+    externals: list
     dropped: list
     limited: bool
+    opened: bool
     shown: list
 
     def key(self):
@@ -857,9 +862,16 @@ class MergePlan:
             self.trashed,
             *(
                 sorted(user.pk for user in people)
-                for people in (self.joining, self.added, self.seeing, self.dropped)
+                for people in (
+                    self.joining,
+                    self.added,
+                    self.seeing,
+                    self.externals,
+                    self.dropped,
+                )
             ),
             self.limited,
+            self.opened,
             # Which items clients see (found 2026-11-29, verification round
             # 9: one shown after confirming was shown to the target's
             # clients, the counts and people unchanged)
@@ -912,6 +924,16 @@ def merge_plan(source, target):
             .order_by(*order)
         )
 
+    externals = []
+    if items.exists():
+        externals = list(
+            User.objects
+            .filter(memberships__project=target, is_client=False, left_at=None)
+            .exclude(own_staff())
+            .exclude(memberships__project=source)
+            .order_by(*order)
+        )
+
     def by_name(people):
         return sorted(people.values(), key=lambda u: (u.full_name.lower(), u.email))
 
@@ -923,8 +945,10 @@ def merge_plan(source, target):
         joining=joining,
         added=by_name(added),
         seeing=seeing,
+        externals=externals,
         dropped=by_name(dropped),
         limited=source.is_all_access and not target.is_all_access,
+        opened=not source.is_all_access and target.is_all_access,
         shown=sorted(
             items
             .filter(is_client_visible=True)

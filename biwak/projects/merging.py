@@ -15,7 +15,7 @@ from django.utils.text import get_text_list
 from django.utils.translation import gettext, gettext_lazy as _, ngettext
 
 from biwak.forms import Confirming
-from biwak.items.across import ProjectChoice, _names
+from biwak.items.across import ProjectChoice, _names, opening_note
 from biwak.modals import form_response
 from biwak.projects import operations as project_ops
 from biwak.projects.models import Project
@@ -81,13 +81,35 @@ def _clients(people, project, viewer, sees):
     ) % {"names": get_text_list(names, gettext("and")), "project": sees}
 
 
+def _externals(people, project, viewer, sees):
+    """``people``, externals, named "(external)", who will see the items of
+    ``sees``, internal ones too (decided 2026-11-29 by the user,
+    verification round 9: named apart like clients)"""
+    known = project.people_known_to(viewer, people)
+    names = [gettext("%(name)s (external)") % {"name": user} for user in known]
+    if others := len(people) - len(known):
+        names.append(
+            ngettext("%(count)d other external", "%(count)d other externals", others)
+            % {"count": others}
+        )
+    return ngettext(
+        "%(names)s will see %(project)s's items.",
+        "%(names)s will see %(project)s's items.",
+        len(people),
+    ) % {"names": get_text_list(names, gettext("and")), "project": sees}
+
+
 def merge_notes(plan, viewer):
     """What merging does, before it does it (decided 2026-11-29 by the
     user): ``{"moves", "people", "clients", "warnings", "archived"}``,
-    sentences or lists of them"""
+    sentences or lists of them; clients and externals named apart
+    ("clients": who'll see what)"""
     source, target = plan.source, plan.target
-    staff = [user for user in plan.joining if not user.is_client] + plan.added
+    staff = [user for user in plan.joining if user.sees_all_access] + [
+        user for user in plan.added if user.sees_all_access
+    ]
     clients = [user for user in plan.joining if user.is_client]
+    externals = [user for user in plan.joining + plan.added if user.is_external]
     people = ""
     if staff:
         people = ngettext(
@@ -100,6 +122,10 @@ def merge_notes(plan, viewer):
         seeing.append(_clients(clients, source, viewer, target))
     if plan.seeing:
         seeing.append(_clients(plan.seeing, target, viewer, source))
+    if externals:
+        seeing.append(_externals(externals, source, viewer, target))
+    if plan.externals:
+        seeing.append(_externals(plan.externals, target, viewer, source))
     warnings = []
     if plan.dropped:
         warnings.append(
@@ -124,6 +150,8 @@ def merge_notes(plan, viewer):
             )
             % {"source": source, "target": target}
         )
+    if plan.opened:
+        warnings.append(opening_note(source, target))
     return {
         "moves": _moves(plan),
         "people": people,

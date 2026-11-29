@@ -74,13 +74,26 @@ def _added(added, item, project, viewer):
     ) % {"names": _names(added, item.project, viewer), "project": project}
 
 
+def opening_note(source, target):
+    """What moving or merging from ``source`` into ``target`` says when
+    ``source`` is limited and ``target`` all-access: all staff will see
+    it there (decided 2026-11-29 by the user, verification round 9)"""
+    if source.is_all_access or not target.is_all_access:
+        return ""
+    return _("%(source)s is limited: all staff will see its items in %(target)s.") % {
+        "source": source,
+        "target": target,
+    }
+
+
 def move_notes(item, project, viewer):
     """What moving the item to ``project`` does that the form doesn't
-    show: who is added there and who is dropped, and the clients who'd see
+    show: who is added there and who is dropped, all staff seeing it out
+    of a limited project (``opening_note()``), and the clients who'd see
     it (asking like "Show to clients…"): ``(who's added and dropped, who'd
     see it)``, each sentences or empty."""
     added, dropped = (list(people) for people in ops.move_people(item, project))
-    notes = [_added(added, item, project, viewer)]
+    notes = [opening_note(item.project, project), _added(added, item, project, viewer)]
     if dropped:
         notes.append(
             ngettext(

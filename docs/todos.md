@@ -69,7 +69,7 @@ project. Staff create lists with "New list" on the project's page.
   and public links. Assignees stay: staff who aren't in that project are
   added to it; clients and subscribers who won't see it there are
   dropped. The dialog names them first, and asks first if clients there
-  would see it. Its activity moves along to the new project; the old
+  would see it, or all staff, moving it out of a limited project. Its activity moves along to the new project; the old
   project's activity keeps one line, "moved Launch to Website". Single to-dos move
   between the lists of their project only.
 
@@ -107,7 +107,8 @@ somebody leaves and their to-dos go to someone else:
   from clients like with the switch. "Move to…" of one to-do does the
   same. Into another project, the form first says who will be added to it
   and who won't see the to-dos there (they're unassigned and
-  unsubscribed); their comments and history come along, and the
+  unsubscribed), and whether all staff will see them there (out of a
+  limited project); their comments and history come along, and the
   project they left shows one line in its activity ("moved 23 to-dos to
   Plans in Website"). Clients move within the project, and only to-dos
   of one project. Moving to another list or project tells only
