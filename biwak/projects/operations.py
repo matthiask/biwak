@@ -733,9 +733,12 @@ def offers_joining(user, project):
 @transaction.atomic
 def archive_project(project, *, actor):
     """Out of the lists and the feed; everything stays readable. Its
-    public links end for good (specs/public-links.md)."""
+    public links end for good (specs/public-links.md): its row locked
+    first, as ``create_public_link()`` locks it (found 2026-11-29, after
+    verification round 6)."""
     from biwak.public_links.operations import end_links
 
+    list(Project.objects.select_for_update().filter(pk=project.pk))
     end_links(project=project)
     project.archived_at = timezone.now()
     project.save(update_fields=["archived_at"])

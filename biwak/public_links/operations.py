@@ -10,7 +10,8 @@ from django.utils import timezone
 
 from biwak.activity.models import Action
 from biwak.activity.operations import record
-from biwak.items.models import Item
+from biwak.items.models import Item, Status
+from biwak.projects.models import Project
 from biwak.public_links.models import DAYS, PublicLink
 
 
@@ -24,11 +25,18 @@ def can_share(user, item):
 @transaction.atomic
 def create_public_link(item, *, days, actor):
     """A new link for ``days`` (one of ``DAYS``), replacing the live one;
-    the event tells nobody (``notify.SILENT``)"""
-    if not can_share(actor, item):
-        raise PermissionDenied
+    the event tells nobody (``notify.SILENT``). Decides on the item read
+    again under its project's lock, which archiving the project takes
+    first: archived (or the item trashed, its list archived) since the
+    request read it, refused like before (found 2026-11-29, after
+    verification round 6: the link outlived the archiving and came back
+    alive with the project)."""
     if days not in DAYS:
         raise ValueError(f"A public link lives {', '.join(map(str, DAYS))} days.")
+    list(Project.objects.select_for_update().filter(pk=item.project_id))
+    item = Item.objects.select_related("project", "parent").get(pk=item.pk)
+    if item.status == Status.TRASHED or not can_share(actor, item):
+        raise PermissionDenied
     PublicLink.objects.filter(item=item).delete()
     now = timezone.now()
     link = PublicLink.objects.create(

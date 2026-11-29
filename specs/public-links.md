@@ -23,7 +23,13 @@ operations, views, API).
   archived project or list can be shared." (decided 2026-11-29 by the
   user, verification: it said only to-dos, messages, docs and files can
   be shared); the pages don't offer "Share…" there. Drafts are a 404,
-  like everywhere.
+  like everywhere. `create_public_link()` decides on the item read again
+  under its project's row lock, which `archive_project()` takes first:
+  archived (or the item trashed, its list archived) since the request
+  read it, it's refused as an item read that way (`PermissionDenied`:
+  the page's and the API's 403) (decided 2026-11-29, after verification
+  round 6: the link outlived the archiving and came back with the
+  project).
 - **By staff, on any item they see** (internal or visible to clients):
   the second, destructive button is the safeguard. Clients can't create
   public links, like the visibility switches (`access.md`).

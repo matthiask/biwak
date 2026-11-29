@@ -4,7 +4,7 @@ other tests"""
 import datetime as dt
 
 from django.core.management import call_command
-from django.test import TestCase
+from django.test import TestCase, TransactionTestCase
 from django.utils import timezone
 
 from biwak.activity.models import Action, Event, Notification
@@ -142,6 +142,36 @@ class OperationsTest(Fixture, TestCase):
             # As a request reads it
             self.share(Item.objects.get(pk=self.todo.pk))
 
+    def test_the_project_archived_meanwhile(self):
+        """Decided on the instance's ``archived_at``: a link made after
+        archiving ended the others came back alive with the project (found
+        2026-11-29, after verification round 6)"""
+        from django.core.exceptions import PermissionDenied
+
+        stale = Item.objects.select_related("project").get(pk=self.todo.pk)
+        project_ops.archive_project(self.project, actor=self.ada)
+        with self.assertRaises(PermissionDenied):
+            self.share(stale)
+        project_ops.unarchive_project(self.project, actor=self.ada)
+        self.assertFalse(PublicLink.objects.exists())
+
+    def test_the_list_archived_or_the_item_trashed_meanwhile(self):
+        from django.core.exceptions import PermissionDenied
+
+        for name, close in [
+            ("archived", lambda: ops.archive(self.todolist, actor=self.ada)),
+            ("trashed", lambda: ops.trash(self.todo, actor=self.ada)),
+        ]:
+            with self.subTest(name):
+                stale = Item.objects.select_related("project", "parent").get(
+                    pk=self.todo.pk
+                )
+                close()
+                with self.assertRaises(PermissionDenied):
+                    self.share(stale)
+                self.assertFalse(PublicLink.objects.exists())
+            ops.unarchive(self.todolist, actor=self.ada)
+
     def test_archiving_the_list(self):
         """Ends its to-dos' links for good, and none can be made there
         (decided 2026-11-28 by the user, verification round 2), like an
@@ -204,3 +234,26 @@ class OperationsTest(Fixture, TestCase):
         )
         call_command("fairy_tasks")
         self.assertEqual(list(PublicLink.objects.all()), [live])
+
+
+class ArchivedAtTheSameMomentTest(TransactionTestCase):
+    def test_sharing_while_the_project_is_archived(self):
+        """The archiving ended the links, then the new one was made: it
+        outlived the archiving"""
+        from biwak.items.test_lock_order import Race
+
+        ada = person("Ada")
+        p = project(members=[ada])
+        message = ops.create_message(project=p, title="Plan", creator=ada)
+        race = Race(
+            lambda: project_ops.archive_project(p, actor=ada),
+            lambda: link_ops.create_public_link(
+                Item.objects.select_related("project").get(pk=message.pk),
+                days=7,
+                actor=ada,
+            ),
+            pause="biwak.projects.operations.record",
+        )
+        self.assertNotIn("first", race.errors)
+        self.assertEqual(type(race.errors.get("second")).__name__, "PermissionDenied")
+        self.assertFalse(PublicLink.objects.exists())
