@@ -238,6 +238,11 @@ class Report:
         # Basecamp's next to-dos of ones completed in both, mapped to
         # Biwak's next ones (dry: to map), "list "…": title"
         self.matched = []
+        # Titles longer than Biwak's columns: cut (``fit()``)
+        self.cut = []
+        # Folders Biwak moved into one Basecamp moved into them: moved out
+        # again first (``Importer._unnest()``), "project: "…" out of "…""
+        self.unnested = []
         # Files "downloaded", "cached" (from the cache), "not redirected"
         # (not cacheable): the client's counts
         self.files = Counter()
@@ -285,6 +290,11 @@ class Report:
                 self.too_large,
             ),
             ("Several tools of a kind, merged:", self.several),
+            ("Titles too long for Biwak, cut:", self.cut),
+            (
+                "Folders nested the other way in Basecamp, moved out again:",
+                self.unnested,
+            ),
             (
                 (
                     "Switched off in Basecamp, not imported (--include-disabled"
@@ -331,6 +341,67 @@ class Report:
                 lines.append(heading)
                 lines += [f"  {entry}" for entry in entries]
         return "\n".join(lines)
+
+
+# Biwak's columns for titles (decided 2026-11-29 by the user, verification
+# round 7: longer ones aborted the run)
+ITEM_TITLE = Item._meta.get_field("title").max_length
+GROUP_TITLE = Group._meta.get_field("title").max_length
+INTERNAL_SUFFIX = " (internal)"
+# What the report calls the recordings whose titles are cut (``fit()``)
+TITLED = {
+    "Todolist": "list",
+    "Todo": "to-do",
+    "Kanban::Board": "card table",
+    "Kanban::Card": "card",
+    GROUP: "group",
+    COLUMN: "column",
+    "Message": "message",
+    "Inbox::Forward": "email forward",
+    "Vault": "folder",
+    "Document": "doc",
+    "Question": "check-in question",
+}
+
+
+def title_of(rec):
+    """A recording's title as Basecamp has it (a message's subject)"""
+    return rec.get("subject") or rec.get("title") or ""
+
+
+def fit(title, limit=ITEM_TITLE):
+    """``title`` cut to at most ``limit`` characters, at a word boundary,
+    with "…" (decided 2026-11-29 by the user, verification round 7: a
+    longer one aborted the run)"""
+    if len(title) <= limit:
+        return title
+    cut = title[: limit - 1]
+    if not title[limit - 1].isspace() and " " in cut:
+        cut = cut.rsplit(" ", 1)[0]
+    return cut.rstrip() + "\N{HORIZONTAL ELLIPSIS}"
+
+
+def twin_title(title):
+    """The title of an "(internal)" twin, fitting"""
+    return fit(title, ITEM_TITLE - len(INTERNAL_SUFFIX)) + INTERNAL_SUFFIX
+
+
+MARKDOWN_SPECIAL = re.compile(r"([\\`*_\[\]<>#|~])")
+MARKDOWN_START = re.compile(r"^(\d+)([.)])|^([-+=])")
+
+
+def with_full_title(title, text):
+    """``text`` with the full ``title`` as its first paragraph, as plain
+    text, when ``fit()`` cuts it: nothing of it is lost (decided 2026-11-29
+    by the user, verification round 7). Built from Basecamp's text, so a
+    later run doesn't add it twice."""
+    if len(title) <= ITEM_TITLE:
+        return text
+    plain = MARKDOWN_START.sub(
+        lambda m: f"{m[1]}\\{m[2]}" if m[1] else f"\\{m[3]}",
+        MARKDOWN_SPECIAL.sub(r"\\\1", " ".join(title.split())),
+    )
+    return f"{plain}\n\n{text}".strip()
 
 
 def parse_time(value):
@@ -446,6 +517,9 @@ class Importer(Resolver):
         self._created_items = set()  # their Biwak items' IDs
         # A dry run's matches of ``_match_next()``: (type, ID) to the item
         self._dry_matches = {}
+        # The IDs of Biwak's next to-dos matched to Basecamp's (in this run
+        # or before, ``done["matched"]``): Biwak's own items
+        self._matched_items = set()
         # (Basecamp type, ID) of those deleted in Biwak: nothing in them is
         # imported either
         self._gone = set()
@@ -484,6 +558,9 @@ class Importer(Resolver):
         # The records of the lists, card tables and top-level folders read
         # in this run, by (Basecamp type, ID): for their twins
         self._container_recs = {}
+        # Folder item ID: the ID of its parent folder (None: the top) where
+        # this run read it in Basecamp (``_unnest()``)
+        self._read_in = {}
         # (Basecamp type, ID) of the group or column being imported, for its
         # twin in the internal list
         self._group_key = None
@@ -675,6 +752,7 @@ class Importer(Resolver):
             self._skipped.add((bc_type, rec["id"]))
             return found
         self._count(bc_type, "updated" if found else "created")
+        self._too_long(bc_type, rec)
         if self.dry:
             return found
         with transaction.atomic():
@@ -693,6 +771,19 @@ class Importer(Resolver):
                 if not follow:
                     self._settle(bc_type, rec)
         return found
+
+    def _too_long(self, bc_type, rec):
+        """Reports a title the run cuts (``fit()``), new or changed"""
+        if bc_type not in TITLED:
+            return
+        title = title_of(rec)
+        limit = GROUP_TITLE if bc_type in {GROUP, COLUMN} else ITEM_TITLE
+        if len(title) > limit:
+            self.report.cut.append(
+                f"{self._project_name}: {TITLED[bc_type]} {rec['id']},"
+                f" {len(title)} characters (at most {limit}):"
+                f" {title[:59] + chr(0x2026)!r}"
+            )
 
     def _in_bucket(self, mapped):
         """Notes that the recording is listed in the Basecamp project being
@@ -790,8 +881,11 @@ class Importer(Resolver):
         if subscriptions and item is not None:
             mapped = self._mappings.get((bc_type, rec["id"]))
             # Never read completely: new, or a run stopped before its
-            # subscribers (rows from before the state was stored too)
-            new = mapped is None or mapped.basecamp_updated_at is None
+            # subscribers (rows from before the state was stored too); not
+            # Biwak's next to-do matched to it (``_match_next()``)
+            new = mapped is None or (
+                mapped.basecamp_updated_at is None and not mapped.done.get("matched")
+            )
             self._subscriptions(rec, item, new=new)
         done = item is not None and complete
         if done and settle:
@@ -1909,7 +2003,7 @@ class Importer(Resolver):
                     with importing(at=parse_time(container["created_at"])):
                         item = ops.create_folder(
                             project=where,
-                            title=f"{container['title']} (internal)",
+                            title=twin_title(container["title"]),
                             creator=creator,
                             parent=None,
                             visible=False,
@@ -2112,7 +2206,7 @@ class Importer(Resolver):
                 with importing(at=parse_time(container["created_at"])):
                     item = ops.create_list(
                         project=where,
-                        title=f"{container['title']} (internal)",
+                        title=twin_title(container["title"]),
                         creator=creator,
                         visible=False,
                     )
@@ -2213,9 +2307,9 @@ class Importer(Resolver):
             if twin is None:
                 continue
             if isinstance(twin, Group):
-                ops.update_group(twin, title=rec["title"], **fields)
+                ops.update_group(twin, title=fit(rec["title"], GROUP_TITLE), **fields)
                 continue
-            title = f"{rec['title']} (internal)"
+            title = twin_title(rec["title"])
             with self._changing(rec, twin, [Action.EDITED]):
                 if twin.kind == Kind.FOLDER:
                     file_ops.update_folder(twin, actor=None, title=title)
@@ -2238,7 +2332,11 @@ class Importer(Resolver):
             self._stamp(item, rec)
 
     def _stamp(self, item, rec):
-        """The original times; the operations wrote now"""
+        """The original times; the operations wrote now. Not on Biwak's
+        next to-do matched to Basecamp's, which keeps its own (found
+        2026-11-29 in verification round 7: its creation was moved back)"""
+        if item.pk in self._matched_items:
+            return
         Item.objects.filter(pk=item.pk).update(
             created_at=parse_time(rec["created_at"]),
             updated_at=parse_time(rec.get("updated_at") or rec["created_at"]),
@@ -2470,13 +2568,16 @@ class Importer(Resolver):
             with importing(at=parse_time(rec["created_at"])):
                 return ops.create_list(
                     project=project,
-                    title=rec["title"],
+                    title=fit(rec["title"]),
                     creator=creator,
-                    description=self._md(
-                        rec.get("description"),
-                        rec.get("description_attachments"),
-                        project=project,
-                        author=creator,
+                    description=with_full_title(
+                        rec["title"],
+                        self._md(
+                            rec.get("description"),
+                            rec.get("description_attachments"),
+                            project=project,
+                            author=creator,
+                        ),
                     ),
                     visible=visible,
                 )
@@ -2489,8 +2590,11 @@ class Importer(Resolver):
                 author=item.creator,
                 item=item,
             )
+            text = with_full_title(rec["title"], text)
             with self._changing(rec, item, [Action.EDITED]):
-                ops.update_list(item, actor=None, title=rec["title"], description=text)
+                ops.update_list(
+                    item, actor=None, title=fit(rec["title"]), description=text
+                )
             self._link(item, text, item.creator)
             self._rename_twin("Todolist", rec)
 
@@ -2644,10 +2748,12 @@ class Importer(Resolver):
         color = group_color(rec.get("color"))
 
         def create():
-            return ops.create_group(todolist=todolist, title=rec["title"], color=color)
+            return ops.create_group(
+                todolist=todolist, title=fit(rec["title"], GROUP_TITLE), color=color
+            )
 
         def update(group):
-            ops.update_group(group, title=rec["title"], color=color)
+            ops.update_group(group, title=fit(rec["title"], GROUP_TITLE), color=color)
             self._rename_twin(rec_type, rec, color=color)
 
         group = self._upsert(rec_type, rec, create=create, update=update)
@@ -2676,8 +2782,17 @@ class Importer(Resolver):
         Basecamp's position among the list's groups. One whose list was
         moved to another project in Biwak stays there, as the import never
         moves across projects: the run's new to-dos of it come into the
-        list Basecamp has, ungrouped. A dry run only goes on without it."""
-        if self.dry or group.todolist.item.project_id != item.project_id:
+        list Basecamp has, ungrouped. A dry run only goes on without it,
+        naming the internal to-dos going into the new list's twin (found
+        2026-11-29 in verification round 7: it named none)."""
+        if group.todolist.item.project_id != item.project_id:
+            return None
+        if self.dry:
+            if item.is_client_visible:
+                for todo in Item.objects.filter(
+                    todo__group=group, is_client_visible=False
+                ).order_by("position", "pk"):
+                    self._moved("to-do", self._todo_rec(todo), self._container, "list")
             return None
         rec_type, bc_id = self._group_key
         twin_type = rec_type + INTERNAL
@@ -2795,7 +2910,7 @@ class Importer(Resolver):
             # Where the list is: it may have moved to another project in
             # Biwak (decided 2026-11-28: the import follows it)
             project = item.project
-        title = rec["title"]
+        title = fit(rec["title"])
 
         def notes(todo=None):
             text = self._md(
@@ -2809,7 +2924,8 @@ class Importer(Resolver):
                 f"- [{'x' if step.get('completed') else ' '}] {step['title']}"
                 for step in rec.get("steps", [])
             )
-            return f"{text}\n\n{steps}".strip()
+            # A title too long goes at the top in full (decided 2026-11-29)
+            return with_full_title(rec["title"], f"{text}\n\n{steps}".strip())
 
         def dates():
             """The due date and the start date (specs/start-dates.md); a
@@ -2871,9 +2987,16 @@ class Importer(Resolver):
                     self._sync_assignees(todo, rec.get("assignees", []), None)
             self._completion(todo, rec, new=bool(created))
             self._stamp(todo, rec)
-        elif twinned and todo is not None and not self.dry:
-            self._twin_of_visible(
-                bc_type, todo, item, rec, self._twin_key(), group=group
+        elif todo is not None:
+            self._untouched(
+                bc_type,
+                todo,
+                item,
+                rec,
+                project,
+                twinned=twinned,
+                container=self._twin_key(),
+                group=group,
             )
         self._follow(bc_type, rec, todo)
 
@@ -2891,6 +3014,10 @@ class Importer(Resolver):
         no query). Named in the report; a dry run, which maps nothing,
         counts it as the update it would be (``_dry_matches``, decided
         2026-11-29 by the user: easier to check)."""
+        known = self._mappings.get((bc_type, rec["id"]))
+        if known is not None and known.done.get("matched"):
+            # Matched before
+            self._matched_items.add(known.object_id)
         if not repeat or todolist is None or todolist.pk in self._created_items:
             return
         mapped, _found = self._mapping(bc_type, rec["id"])
@@ -2905,12 +3032,15 @@ class Importer(Resolver):
                 parent=todolist,
                 kind=Kind.TODO,
                 status=Status.ACTIVE,
-                title=rec["title"],
+                title=fit(rec["title"]),
                 todo__completed_at=None,
                 todo__previous__isnull=False,
             )
             .exclude(todo__recurrence="")
             .exclude(pk__in=imported)
+            # Nor one a dry run matched already, which maps nothing (a risk
+            # of verification round 7: matched twice)
+            .exclude(pk__in=[item.pk for item in self._dry_matches.values()])
             .select_related("todo")
             .order_by("pk")
         )
@@ -2925,7 +3055,14 @@ class Importer(Resolver):
             if self.dry:
                 self._dry_matches[bc_type, rec["id"]] = candidates[0]
             else:
-                self._remember(bc_type, rec["id"], candidates[0])
+                # Noted: Biwak's item, never taken for new (found
+                # 2026-11-29 in verification round 7: its subscriptions were
+                # replaced, ``_follow()``), its creation a change of every
+                # field (``_undoes_biwak()``)
+                self._remember(
+                    bc_type, rec["id"], candidates[0], done={"matched": True}
+                )
+                self._matched_items.add(candidates[0].pk)
             self.report.matched.append(f'list "{todolist.title}": {rec["title"]}')
 
     def _twin_of_visible(self, bc_type, item, twin, rec, container, *, group=None):
@@ -2942,6 +3079,28 @@ class Importer(Resolver):
         else:
             self._move_item(bc_type, item, twin, rec, twin.project, now=True)
 
+    def _untouched(
+        self, bc_type, found, place, rec, project, *, twinned, container, group=None
+    ):
+        """After ``_upsert()`` for what isn't written on (``_touch()``): an
+        internal child of a container the run made visible into the twin
+        (``_twin_of_visible()``); in a dry run, a changed recording's move
+        is followed only to report what the run puts into an "(internal)"
+        twin where it is (``_internal_where_it_is()``, found 2026-11-29 in
+        verification round 7: the dry run didn't list it), writing
+        nothing, not one going into its container's twin, which is
+        reported already"""
+        if not self.dry:
+            if twinned:
+                self._twin_of_visible(
+                    bc_type, found, place, rec, container, group=group
+                )
+        elif not twinned and (bc_type, rec["id"]) not in self._skipped:
+            if found.kind == Kind.TODO:
+                self._move_todo(found, place, group, rec)
+            else:
+                self._move_item(bc_type, found, place, rec, project)
+
     def _move_todo(self, todo, todolist, group, rec, *, now=False):
         """Moved in Basecamp to another list, group or card table column
         (decided 2026-11-28), with the new place's visibility. One moved to
@@ -2953,7 +3112,7 @@ class Importer(Resolver):
             if not todolist.is_client_visible:
                 self._internal_where_it_is(todo, rec)
             return
-        if now and todo.parent_id == todolist.pk:
+        if self.dry or (now and todo.parent_id == todolist.pk):
             return
         group_id = Todo.objects.get(item=todo).group_id
         if (todo.parent_id, group_id) != (todolist.pk, group.pk if group else None):
@@ -2981,9 +3140,13 @@ class Importer(Resolver):
             ):
                 self._internal_where_it_is(item, rec)
             return
+        if self.dry:
+            return
         if (bc_type, rec["id"]) not in self._created and item.parent_id != (
             parent.pk if parent else None
         ):
+            if parent is not None and item.kind == Kind.FOLDER:
+                self._unnest(item, parent)
             was_in = self._trashed_at(item.parent_id)
             changing = self._now() if now else self._changing(rec, item, [Action.MOVED])
             with changing:
@@ -2991,6 +3154,37 @@ class Importer(Resolver):
             item.refresh_from_db()
             self._out_of_trash(item, was_in, rec)
             self._in_trash(item)
+
+    def _unnest(self, folder, parent):
+        """Basecamp moved ``folder`` into ``parent``, which Biwak moved into
+        ``folder`` (or into a folder in it): Basecamp wins, Biwak's move is
+        undone first (decided 2026-11-29 by the user, verification round 7:
+        "A folder can't be moved into itself." aborted every later run).
+        The folder in ``folder`` holding ``parent`` goes where this run read
+        it in Basecamp, else where ``folder`` is, now, as the import's
+        change; reported."""
+        inside = Item.objects.descendants(folder)
+        if not inside.filter(pk=parent.pk).exists():
+            return
+        child = parent
+        while child.parent_id != folder.pk:
+            child = Item.objects.get(pk=child.parent_id)
+        where = self._read_in.get(child.pk, folder.parent_id)
+        if where is not None:
+            where = (
+                Item.objects
+                .filter(pk=where, project_id=folder.project_id)
+                .exclude(pk=folder.pk)
+                .exclude(pk__in=inside.values("pk"))
+                .first()
+            )
+            if where is None and folder.parent_id is not None:
+                where = Item.objects.get(pk=folder.parent_id)
+        with self._now():
+            ops.move_item(child, parent=where, actor=None)
+        self.report.unnested.append(
+            f'{folder.project.name}: "{child.title}" out of "{folder.title}"'
+        )
 
     def _internal_where_it_is(self, item, rec):
         """Moved in Basecamp into an internal list or folder while its
@@ -3046,17 +3240,20 @@ class Importer(Resolver):
                 "created_at": container.created_at.isoformat(),
                 "updated_at": container.created_at.isoformat(),
             }
+        kind = "list" if item.kind == Kind.TODO else "folder"
+        self._moved(label, rec, original, kind)
+        if self.dry:
+            # Only reported (found 2026-11-29 in verification round 7)
+            return
         if item.kind == Kind.TODO:
             twin, group = self._twin_list_of(
                 item, original, mapped.basecamp_type == "Kanban::Board", container
             )
-            kind = "list"
         else:
             internal = self._internal_folder(
                 original, container.project, container.creator
             )
-            twin, group, kind = internal(item.project_id), None, "folder"
-        self._moved(label, rec, original, kind)
+            twin, group = internal(item.project_id), None
         with self._changing(rec, item, [Action.MOVED]):
             if item.kind == Kind.TODO:
                 ops.move_todo(item, todolist=twin, group=group, actor=None)
@@ -3219,6 +3416,11 @@ class Importer(Resolver):
         (``_changing()``)"""
         events = Event.objects.all()
         if actions is not None:
+            if isinstance(target, Item) and target.pk in self._matched_items:
+                # Biwak's next to-do matched to Basecamp's: its creation set
+                # every field (found 2026-11-29 in verification round 7:
+                # Basecamp's change was dated before it existed)
+                actions = [*actions, Action.CREATED]
             events = events.filter(action__in=actions)
         if isinstance(target, Item):
             events = events.filter(item=target)
@@ -3242,7 +3444,7 @@ class Importer(Resolver):
             with importing(at=parse_time(rec["created_at"])):
                 item = ops.create_list(
                     project=project,
-                    title=rec["title"],
+                    title=fit(rec["title"]),
                     creator=creator,
                     visible=visible,
                 )
@@ -3251,7 +3453,7 @@ class Importer(Resolver):
 
         def update(item):
             with self._changing(rec, item, [Action.EDITED]):
-                ops.update_list(item, actor=None, title=rec["title"])
+                ops.update_list(item, actor=None, title=fit(rec["title"]))
             # Its twin is a list too
             self._rename_twin("Todolist", rec)
 
@@ -3330,19 +3532,22 @@ class Importer(Resolver):
         visible = bool(rec.get("visible_to_clients"))
 
         def content(item=None):
-            return self._md(
-                rec.get("content"),
-                rec.get("content_attachments"),
-                project=project,
-                author=creator,
-                item=item,
+            return with_full_title(
+                title_of(rec),
+                self._md(
+                    rec.get("content"),
+                    rec.get("content_attachments"),
+                    project=project,
+                    author=creator,
+                    item=item,
+                ),
             )
 
         def create():
             with importing(at=parse_time(rec["created_at"])):
                 return ops.create_message(
                     project=project,
-                    title=rec.get("subject") or rec["title"],
+                    title=fit(title_of(rec)),
                     creator=creator,
                     content=content(),
                     visible=visible,
@@ -3355,7 +3560,7 @@ class Importer(Resolver):
                 file_ops.update_message(
                     item,
                     actor=None,
-                    title=rec.get("subject") or rec["title"],
+                    title=fit(title_of(rec)),
                     content=text,
                     category=self._category(rec),
                 )
@@ -3401,7 +3606,7 @@ class Importer(Resolver):
             return
         creator = self._user(rec.get("creator"))
         created = parse_time(rec["created_at"])
-        title = rec.get("subject") or rec.get("title") or ""
+        title = fit(title_of(rec))
 
         def content(author, item=None):
             text = self._md(
@@ -3418,7 +3623,8 @@ class Importer(Resolver):
             )
             with translation.override(language_for(author)):
                 line = forwarded_line(mail)
-            return "\n\n".join(part for part in [line, text] if part)
+            text = "\n\n".join(part for part in [line, text] if part)
+            return with_full_title(title_of(rec), text)
 
         def create():
             with importing(at=created):
@@ -3495,7 +3701,7 @@ class Importer(Resolver):
             with importing(at=parse_time(rec["created_at"])):
                 return ops.create_folder(
                     project=project,
-                    title=rec["title"],
+                    title=fit(rec["title"]),
                     creator=creator,
                     parent=parent,
                     visible=visible,
@@ -3505,11 +3711,13 @@ class Importer(Resolver):
             # Renamed in Basecamp (found 2026-11-28: neither it nor its
             # internal twin followed)
             with self._changing(rec, item, [Action.EDITED]):
-                file_ops.update_folder(item, actor=None, title=rec["title"])
+                file_ops.update_folder(item, actor=None, title=fit(rec["title"]))
             if not nested:
                 self._rename_twin("Vault", rec)
 
         item = self._upsert("Vault", rec, create=create, update=update, follow=True)
+        if item is not None:
+            self._read_in[item.pk] = parent.pk if parent is not None else None
         basecamp = visible
         if not nested:
             visible = self._container_visible("Vault", rec, item, visible)
@@ -3517,9 +3725,15 @@ class Importer(Resolver):
             self._move_item("Vault", item, parent, rec, project)
             self._top_visibility("Vault", item, visible, rec, basecamp=basecamp)
             self._stamp(item, rec)
-        elif twinned and item is not None and not self.dry:
-            self._twin_of_visible(
-                "Vault", item, parent, rec, ("Vault", internal.container["id"])
+        elif item is not None:
+            self._untouched(
+                "Vault",
+                item,
+                parent,
+                rec,
+                project,
+                twinned=twinned,
+                container=internal and ("Vault", internal.container["id"]),
             )
         if ("Vault", rec["id"]) not in self._gone:
             self._vault(
@@ -3598,9 +3812,15 @@ class Importer(Resolver):
             # Basecamp's switch, always (decided 2026-11-29 by the user)
             self._top_visibility("Document", item, visible, rec)
             self._stamp(item, rec)
-        elif twinned and item is not None and not self.dry:
-            self._twin_of_visible(
-                "Document", item, parent, rec, ("Vault", internal.container["id"])
+        elif item is not None:
+            self._untouched(
+                "Document",
+                item,
+                parent,
+                rec,
+                project,
+                twinned=twinned,
+                container=internal and ("Vault", internal.container["id"]),
             )
         self._follow("Document", rec, item)
 
@@ -3668,9 +3888,15 @@ class Importer(Resolver):
             # Basecamp's switch, always (decided 2026-11-29 by the user)
             self._top_visibility("Upload", item, visible, rec)
             self._stamp(item, rec)
-        elif twinned and item is not None and not self.dry:
-            self._twin_of_visible(
-                "Upload", item, parent, rec, ("Vault", internal.container["id"])
+        elif item is not None:
+            self._untouched(
+                "Upload",
+                item,
+                parent,
+                rec,
+                project,
+                twinned=twinned,
+                container=internal and ("Vault", internal.container["id"]),
             )
         self._follow("Upload", rec, item)
 
@@ -3698,7 +3924,7 @@ class Importer(Resolver):
             with importing(at=parse_time(rec["created_at"])):
                 item = checkin_ops.create_question(
                     project=project,
-                    title=rec["title"],
+                    title=fit(rec["title"]),
                     creator=creator,
                     rule=rule,
                     starts_on=starts_on,
@@ -3714,7 +3940,7 @@ class Importer(Resolver):
                 checkin_ops.update_question(
                     item,
                     actor=None,
-                    title=rec["title"],
+                    title=fit(rec["title"]),
                     rule=rule,
                     starts_on=starts_on,
                     time_of_day=time_of_day,

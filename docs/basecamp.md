@@ -92,7 +92,8 @@ and public links all work much as you know them.
   organization, its collaborators get none); without one, the
   organization of their address's domain. Imported again, a project takes over what changed in
   Basecamp since, also what was moved (a group to another list with its
-  to-dos); what you changed in Biwak on something unchanged
+  to-dos; two folders you nested the other way round than Basecamp go
+  the way Basecamp has them); what you changed in Biwak on something unchanged
   in Basecamp stays, and so do a project's name, description and access
   where Basecamp didn't change that one, and whether clients see a
   list, folder or check-in, unless Basecamp switched that one (a
@@ -107,6 +108,9 @@ and public links all work much as you know them.
   later (not what you moved out of it), or when Basecamp moves it into
   an internal list or folder (or to the top level, internal) while you
   moved its list or folder to another project (there); it goes into the trash and comes back with its list or folder.
+  A title longer than Biwak allows (500 characters, a group's 200) is
+  cut with "…"; the full title is at the top of the to-do's notes, the
+  list's description or the message's text.
   A check-in with internal answers stays internal. Clients who answered
   a check-in are asked once they're activated. An imported
   item's History starts with its import ("Created" by the Basecamp
