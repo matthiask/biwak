@@ -16,6 +16,11 @@ SECRETS = {
     "accounts_pushsubscription": ["endpoint", "p256dh", "auth"],
     "mfa_authenticator": ["data"],
     "accounts_calendartoken": None,
+    # The provider's profile (verification round 7: checked here too)
+    "socialaccount_socialaccount": ["extra_data"],
+    "socialaccount_socialtoken": None,
+    "inbound_replytoken": None,
+    "public_links_publiclink": None,
 }
 
 
@@ -41,6 +46,9 @@ class SecretsTest(TestCase):
         hashes back (verification round 6's risk)"""
         tables = excluded_columns()
         self.assertIn("items_item", tables)
+        # The tables named exist (a typo would pass as not audited)
+        existing = set(connection.introspection.table_names())
+        self.assertLessEqual(set(SECRETS), existing)
         for table, secrets in SECRETS.items():
             with self.subTest(table=table):
                 if secrets is None:
