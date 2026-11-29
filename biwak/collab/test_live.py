@@ -550,7 +550,26 @@ class AuditNameTest(TestCase):
         self.type(self.bob, "Agenda by Bob")
         self.type(self.ada, "Agenda by Bob and Ada")
         operations.save_live(self.item.pk)
-        self.assertEqual(self.names(), {"Bob, Ada"})
+        self.assertEqual(self.names(), {f"users-{self.bob.pk},{self.ada.pk}"})
+
+    def test_several_typists_by_their_ids_in_the_history(self):
+        """Logged by their IDs, not short names (decided 2026-11-29 by the
+        user, verification round 4): a short name ``user-<id>-…`` named
+        that person, one without Latin letters vanished"""
+        from biwak.activity import history
+
+        self.bob.short_name = f"user-{self.cleo.pk}-x"
+        self.bob.save()
+        self.ada.short_name = "Ада"
+        self.ada.save()
+        self.type(self.bob, "Agenda by Bob")
+        self.type(self.ada, "Agenda by Bob and Ada")
+        operations.save_live(self.item.pk)
+        (change,) = [
+            c for c in history.history(self.item, self.ada) if c.field == "content"
+        ]
+        self.assertEqual(change.users, [self.bob, self.ada])
+        self.assertIsNone(change.user)
 
     def test_other_saves_name_who_typed_too(self):
         """ "Save as a version", a save through the API: what they merge is
@@ -568,8 +587,14 @@ class AuditNameTest(TestCase):
         LoggedAction.objects.all().delete()
         self.type(self.bob, "Agenda by Bob, more")
         operations.update_doc(self.item, actor=self.ada, content="Agenda by Ada")
-        self.assertEqual(len(self.names()), 1)
-        self.assertEqual(set(self.names().pop().split(", ")), {"Bob", "Ada"})
+        (name,) = self.names()
+        self.assertIn(
+            name,
+            {
+                f"users-{self.bob.pk},{self.ada.pk}",
+                f"users-{self.ada.pk},{self.bob.pk}",
+            },
+        )
 
     def test_the_job_keeps_its_name(self):
         set_user_name("Fairy tasks")

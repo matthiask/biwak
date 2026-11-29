@@ -111,6 +111,9 @@ class Change:
     new: str | None = None
     # ``[("+", line), ("-", line), (" ", line)]`` for texts
     diff: list | None = None
+    # Several people typing a doc (``user`` None, ``user_name`` their
+    # names; decided 2026-11-29 by the user, verification round 4)
+    users: list = dataclasses.field(default_factory=list)
 
 
 def diff_lines(old, new, context=1):
@@ -284,7 +287,7 @@ def history(item, viewer):
     people = {
         u.pk: u
         for u in User.objects.filter(
-            pk__in={r.user_id for r in rows if r.user_id} | _ids(rows, "user_id")
+            pk__in={pk for r in rows for pk in r.user_ids} | _ids(rows, "user_id")
         )
     }
     # Assigned and asked: named only if the viewer may know them (clients
@@ -296,10 +299,18 @@ def history(item, viewer):
         if row.event_id in stamping:
             continue
         user = people.get(row.user_id)
+        several = [] if user else [people[pk] for pk in row.user_ids if pk in people]
         who = {
             "when": row.created_at,
             "user": user,
-            "user_name": "" if user else (row.user_name or "🧚"),
+            "users": several,
+            "user_name": (
+                ""
+                if user
+                else ", ".join(str(u) for u in several)
+                if several
+                else (row.user_name or "🧚")
+            ),
         }
         if row.table_name in _people_tables():
             if row.action in {"I", "D"}:

@@ -43,7 +43,12 @@ forever.
   and forwarded mails run as the person. Saving what was typed live
   names who typed it, whoever caused the save (a pause, a viewer
   opening the page, `fairy_tasks`): one person as usual, several by
-  their short names ("Bob, Ada", decided 2026-11-28); the job's own name
+  their IDs (`users-5,7`, as many as fit in 63 bytes; the history names
+  each, `audit_user_ids()`; decided 2026-11-29 by the user, verification
+  round 4: by their short names, "Bob, Ada" since 2026-11-28, a short
+  name `user-<id>-…` named that person and one without Latin letters
+  vanished; rows from before stay text, only `user-<id>-…` at the start
+  is read as a person); the job's own name
   comes back afterwards (`user_name_kept()`; not in a transaction a
   database error aborted, whose rollback takes it back anyway: resetting
   there hid the error behind "current transaction is aborted", fixed

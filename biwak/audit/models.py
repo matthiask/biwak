@@ -12,8 +12,20 @@ IMPORT_USER_NAME = "Basecamp import"
 
 
 def audit_user_id(user_name):
+    """The person of ``user-<id>-<short name>``, else None"""
     match = re.search(r"^user-([0-9]+)-", user_name or "")
     return int(match.groups()[0]) if match else None
+
+
+def audit_user_ids(user_name):
+    """The people of a name: one (``audit_user_id()``) or several typists
+    (``users-5,7``, ``set_user_name()``); none for anything else (a job,
+    and the short names several typists were logged by before 2026-11-29,
+    which stay text)"""
+    if match := re.fullmatch(r"users-([0-9]+(?:,[0-9]+)*)", user_name or ""):
+        return [int(pk) for pk in match.groups()[0].split(",")]
+    pk = audit_user_id(user_name)
+    return [pk] if pk else []
 
 
 class LoggedAction(models.Model):
@@ -47,3 +59,7 @@ class LoggedAction(models.Model):
     @cached_property
     def user_id(self):
         return audit_user_id(self.user_name)
+
+    @cached_property
+    def user_ids(self):
+        return audit_user_ids(self.user_name)

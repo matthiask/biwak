@@ -224,8 +224,8 @@ def _save(item, doc, *, actor=None, new_version=False, name_authors=False):
     (specs/doc-titles.md). One ``edited`` event
     per person and editing session (merging into their last one), a
     version by the version rules. Returns whether anything changed.
-    The audit log names who typed it (one person, or several short
-    names), whoever caused the save (specs/auditing.md): always with
+    The audit log names who typed it (one person, or several by their
+    IDs), whoever caused the save (specs/auditing.md): always with
     ``name_authors`` (``save_live()``, which keeps the name set before
     itself), otherwise when somebody other than the actor typed some of
     it ("Save as a version", a save through the API, a restore; found
@@ -236,11 +236,7 @@ def _save(item, doc, *, actor=None, new_version=False, name_authors=False):
     if not authors or not (name_authors or any(a != actor for a in authors)):
         return _store(item, doc, merged, actor=actor, new_version=new_version)
     with nullcontext() if name_authors else user_name_kept():
-        set_user_name(
-            authors[0]
-            if len(authors) == 1
-            else ", ".join(a.get_short_name() for a in authors)
-        )
+        set_user_name(authors[0] if len(authors) == 1 else list(authors))
         return _store(item, doc, merged, actor=actor, new_version=new_version)
 
 
