@@ -1920,3 +1920,85 @@ again after the next pause, `access.md`),
 another project meanwhile was refused "no access" (`MovedAway`) even
 when the person sees it there: it follows the item now (decided
 2026-11-29 by the user, `notifications.md`).
+
+### Round 11 (2026-11-29): checking the project lock
+
+A short round on round 10's lock before deploying it, in three areas:
+write paths and refusals, operations across projects (access changes,
+jobs, the import), live docs and websockets. Every bug was shown with a
+throwaway test and run again before it was listed.
+
+**Live docs and websockets**
+
+1. Typing waits without a limit for the doc's row: `live.append()` and
+   `editing.start()` take no project lock and no lock timeout, but their
+   foreign keys wait for a doc or item row that a move, merge,
+   visibility switch or access change (`save_live()`) holds. Every
+   waiting typist holds a thread of the default executor; once they're
+   all taken, every websocket of the process stops. With an access
+   change to the typist (their row `FOR UPDATE`, then the doc's) it's a
+   deadlock.
+2. The doc's reading page and `doc_tell` save pending typing waiting for
+   the lock: a 503 after the lock timeout while the project is held.
+3. After one busy save, steady typing isn't saved until a pause of
+   `SAVE_AFTER`: "at least every 30 seconds" no longer holds.
+4. A live page (`/ws/live/?item=`) doesn't follow its item into another
+   project's group: closed only by the 60-second check.
+5. Two access checks at once after a move break `follow()`
+   (`groups_joined.remove()` raises; needs Redis's round trip).
+
+Risks: typing appended during an access change is dropped; a save in
+flight when the editor leaves retries every 3 seconds without a limit;
+a restart drops the saves after leaving.
+
+**Across projects, jobs and the import**
+
+1. Inviting somebody waiting to be activated (an inactive member of an
+   imported project) locks their projects after the invitation's: out
+   of order, a deadlock with a move.
+2. Moving staff without an organization into the own one locks the
+   all-access projects after their row: a deadlock with adding them.
+3. A Basecamp run racing a merge of its project creates new recordings
+   in the archived source (the target is read before the lock).
+4. Merging organizations into a target merged meanwhile: an
+   `IntegrityError` at the commit (a 500).
+5. Somebody deactivated while being added to a project is added and
+   mailed (`add_member()` checks `is_active` before its locks).
+6. `purge_trash()` and `delete_drafts()` stop at an item moved
+   meanwhile (`MovedAway`); the rest waits a day.
+7. Two admins activating the same person: a 500.
+8. With the cache down, `try_lock_projects(job=)` raises (the skip
+   counter): the jobs and every live save fail.
+
+Risks: the skip counter keeps an old start for 24 hours (a false
+"skipped for N minutes" later); `merge()` and `update_organization()`
+decide `is_own` and the kind on instances read before the locks; a
+`mark_own()` retry doesn't lock the organization marked own meanwhile;
+a person added in the admin doesn't lock their organization's row.
+
+**Write paths and refusals**
+
+1. An error answer to an in-place edit (503, 410, 404) removes the form
+   and the typed text without a message: htmx 4 swaps error responses,
+   and `hx-select="#live-text"` finds nothing in the refused page. The
+   same for reactions, the bookmark button, "Stop" on public links and
+   the share modal; a checklist tick answered 503 flips back silently.
+2. A modal form answered 503 or 410 goes to the form's page, empty and
+   without a message (`modal.js`).
+3. Editing a project link deleted meanwhile inserts it again.
+4. A reply by mail is posted on an item shown to clients meanwhile: the
+   "shown since" refusal is decided before the lock.
+5. Several files on the upload page: the second and later are stored
+   while holding the project lock (`ATOMIC_REQUESTS`).
+6. Pages catching `Gone` answer `MovedAway` with a 404 instead of the
+   spec's 410 (reactions, subscribing).
+
+Risk: the API answers a plan changed under the locks (`PlanChanged`)
+with a plain 400 without the new key.
+
+**Decided** (2026-11-29, the user): `send_mails` (every minute) saves
+the pending typing of docs nobody edits anymore, skipping busy projects
+without waiting; project links are refused in archived projects like
+everything else. Daily jobs skip an item moved meanwhile quietly (as
+`ask_due` does), and adding somebody deactivated meanwhile is refused
+(as for somebody read inactive): what the code already does elsewhere.
