@@ -21,7 +21,7 @@ from biwak.activity.operations import subscribe
 from biwak.collab.routing import websocket_urlpatterns
 from biwak.items import operations as ops
 from biwak.live import announce, consumers
-from biwak.projects import operations as project_ops
+from biwak.projects import locks, operations as project_ops
 from biwak.projects.models import Membership
 from biwak.reactions.operations import add_reaction, remove_reaction
 from biwak.test_utils import organization, person, project
@@ -341,6 +341,8 @@ class LiveConsumerTest(TransactionTestCase):
 
         def make_client():
             with transaction.atomic():
+                # As the admin does: everybody's access may change
+                locks.lock_everything()
                 self.bob.is_client = True
                 self.bob.save()
                 project_ops.add_member(self.project, self.bob, actor=self.ada)

@@ -41,7 +41,7 @@ from biwak.checkins.models import (
 from biwak.files import attachments
 from biwak.items import editing, operations as items_ops, visibility
 from biwak.items.models import Item, Kind, Status
-from biwak.projects.locks import lock_projects, lock_projects_of
+from biwak.projects.locks import lock_projects, lock_projects_of, try_lock_projects
 from biwak.projects.models import knows_people_of
 
 
@@ -516,7 +516,15 @@ def ask_due(*, now=None):
     created = []
     for pk in due:
         with transaction.atomic():
-            # Its project's lock first, as every change
+            # Its project's lock first, as every change; without waiting:
+            # held by another run (or a change), the question is skipped,
+            # the next run asks it (``skip_locked`` before the project lock)
+            project_id = (
+                Item.objects.filter(pk=pk).values_list("project", flat=True).first()
+            )
+            if project_id is None or not try_lock_projects(project_id):
+                continue
+            # Moved meanwhile: its new project's lock too
             lock_projects_of(pk)
             question = (
                 Question.objects

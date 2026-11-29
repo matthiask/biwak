@@ -409,7 +409,10 @@ on the hot path.
     user): uploading a file, a new version, filing a forwarded mail's
     files and the editor's attachments store the file first and take
     the lock to create the rows (`files.md`, "Uploading files").
-  - **Jobs** take them where they write, per transaction: asking
+  - **Jobs** take them where they write, per transaction (asking
+    check-ins without waiting, `try_lock_projects()`: a question whose
+    project another run or a change holds is skipped and asked by the
+    next run, a minute later, as `skip_locked` did before): asking
     check-ins, summarizing them, marking stale to-dos obsolete, telling
     about docs nobody told, deleting drafts and purging the trash, the
     importer through the operations.

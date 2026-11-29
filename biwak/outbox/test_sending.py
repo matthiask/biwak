@@ -351,12 +351,11 @@ class KindsTest(TestCase):
 
     def test_invitation_not_sent_on_rollback(self):
         ada = person("Ada")
+        website = project(members=[ada])
         with self.captureOnCommitCallbacks(execute=True):
             try:
                 with transaction.atomic():
-                    project_ops.invite(
-                        project(members=[ada]), email="new@example.org", actor=ada
-                    )
+                    project_ops.invite(website, email="new@example.org", actor=ada)
                     raise ValueError
             except ValueError:
                 pass

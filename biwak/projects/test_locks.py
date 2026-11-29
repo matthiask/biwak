@@ -102,6 +102,37 @@ class TransactionScopedTest(TransactionTestCase):
             self.assertFalse(free_elsewhere(locks.GLOBAL))
         self.assertTrue(free_elsewhere(locks.GLOBAL))
 
+    def test_trying_doesnt_wait(self):
+        """Jobs skip what another transaction holds"""
+        got = {}
+        locked, done = threading.Event(), threading.Event()
+
+        def other():
+            try:
+                with transaction.atomic():
+                    locks.lock_projects(41)
+                    locked.set()
+                    done.wait(10)
+            finally:
+                close_old_connections()
+                connection.close()
+
+        thread = threading.Thread(target=other)
+        thread.start()
+        locked.wait(10)
+        with transaction.atomic():
+            got["held"] = locks.try_lock_projects(41)
+        with transaction.atomic():
+            got["free"] = locks.try_lock_projects(42)
+            got["again"] = locks.try_lock_projects(42)
+        done.set()
+        thread.join(10)
+        with transaction.atomic():
+            got["after"] = locks.try_lock_projects(41)
+        self.assertEqual(
+            got, {"held": False, "free": True, "again": True, "after": True}
+        )
+
     def test_outside_a_transaction_nothing(self):
         locks.lock_projects(41)
         self.assertTrue(free_elsewhere(41))

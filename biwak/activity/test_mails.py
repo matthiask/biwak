@@ -19,6 +19,7 @@ from biwak.items import operations as ops
 from biwak.items.models import Item
 from biwak.outbox import sending as outbox
 from biwak.outbox.models import OutgoingMail
+from biwak.projects import locks
 from biwak.reactions.operations import add_reaction
 from biwak.test_utils import person, project
 
@@ -449,6 +450,8 @@ class MailsTest(MailsBase):
         with self.captureOnCommitCallbacks() as callbacks:
             send_mails(now=timezone.now() + dt.timedelta(minutes=11))
             self.assertEqual(mail.outbox, [])
+        # Not the project locks' marks (biwak/projects/locks.py)
+        callbacks = locks.without_marks(callbacks)
         self.assertEqual(len(callbacks), 1)
         callbacks[0]()
         self.assertEqual(len(mail.outbox), 1)
