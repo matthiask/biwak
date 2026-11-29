@@ -292,7 +292,10 @@ groupings and "assigned by" 2026-11-21; filters on a list 2026-11-24).
   edits go on the completed to-do and the repeat on the open one now
   carrying the series (the next ones followed, `ops.series_carrier()`),
   and the page says so ("This to-do was completed meanwhile: …"); one
-  series. Without such a one (the series ended) it goes on the to-do
+  series. Also when it was reopened since (decided 2026-11-29 by the
+  user, verification round 6: open again, the repeat on it made a second
+  series): the form showed a repeat, the to-do has none now
+  (`completed_meanwhile()`). Without such a one (the series ended) it goes on the to-do
   itself, as a repeat given by hand. The next ones are followed only as
   far as the editor sees them (accepted 2026-11-29, round 5's open
   point): a client, or staff outside a limited project, doesn't change a

@@ -188,9 +188,9 @@ wählen, das × bei einem Namen entfernt ihn. Mit der Tastatur erreicht
 <kbd>Delete</kbd> oder <kbd>Backspace</kbd> entfernt den, auf dem du
 bist, und Tippen geht zurück ins Feld. Speichern ändert nur, was
 du geändert hast: Hat jemand inzwischen Personen zugewiesen oder das
-Datum verschoben, bleibt das. Wurde das To-do inzwischen erledigt, geht
-eine geänderte Wiederholung an das nächste, das jetzt wiederholt, und
-die Seite sagt es.
+Datum verschoben, bleibt das. Wurde das To-do inzwischen erledigt (auch
+wenn es seither wieder geöffnet wurde), geht eine geänderte Wiederholung
+an das nächste, das jetzt wiederholt, und die Seite sagt es.
 
 - **Titel und Notizen.** Notizen sind Markdown. Eine Checkliste darin
   (Zeilen, die mit `- [ ]` beginnen) lässt sich an Ort und Stelle

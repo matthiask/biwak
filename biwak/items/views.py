@@ -885,9 +885,16 @@ class TodoDetailForm(TodoFieldsForm):
         return kwargs
 
     def completed_meanwhile(self, todo):
-        """Open when the form showed it, completed now"""
+        """Open when the form showed it, completed since: completed now, or
+        open again with the repeat it showed moved on to the next one
+        (decided 2026-11-29 by the user, verification round 6: a changed
+        repeat on the reopened one made two series)"""
         shown = self._shown()
-        return bool(shown and shown.get("open")) and todo.is_completed
+        if not (shown and shown.get("open")):
+            return False
+        return todo.is_completed or bool(
+            shown.get("recurrence") and not todo.recurrence
+        )
 
 
 class CommentForm(Form):

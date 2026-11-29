@@ -177,3 +177,20 @@ class OpenFormTest(TestCase):
         self.assertEqual(
             Todo.objects.get(item=following).recurrence, "FREQ=WEEKLY;BYDAY=TH"
         )
+
+    def test_completed_and_reopened_meanwhile_the_rule_goes_to_the_next_one(self):
+        """Decided 2026-11-29 by the user, verification round 6: open
+        again, the rule moved on all the same; a changed repeat on it made
+        a second series"""
+        ops.complete(self.item, actor=self.bob)
+        following = Item.objects.get(todo__previous=self.item)
+        ops.reopen(Item.objects.get(pk=self.item.pk), actor=self.bob)
+        response = self.client.post(
+            self.url, self.posted | {"recurrence_count": "4"}, follow=True
+        )
+        self.assertContains(response, "was completed meanwhile")
+        self.assertEqual(Todo.objects.get(item=self.item).recurrence, "")
+        self.assertEqual(Todo.objects.get(item=following).recurrence_count, 4)
+        # One series: completing the reopened one again makes no other
+        ops.complete(Item.objects.get(pk=self.item.pk), actor=self.ada)
+        self.assertEqual(Todo.objects.filter(previous=self.item).count(), 1)
