@@ -200,6 +200,28 @@ def check_repeats_until(ends_on, due_on):
         raise InvalidDates(gettext("The repeats can't end before the due date."))
 
 
+def lock_lists(*pks):
+    """Locks lists for changing their to-dos, returning their items read
+    again by pk. The one lock order for lists and to-dos (found 2026-11-29,
+    verification: completing a repeating to-do deadlocked with dragging it
+    to a column, "Add from text" with creating one): the lists' items
+    first (a list is at the top level, its own root, as a switch locks it,
+    ``visibility.locked_root()``), then their ``TodoList`` rows, each in pk
+    order, then ``Todo`` rows. A move locks the lists it leaves too, so a
+    switch of one of them waits and leaves the moved to-dos alone."""
+    pks = sorted(set(pks))
+    items = {
+        item.pk: item
+        for item in Item.objects
+        .select_for_update(of=("self",))
+        .select_related("project")
+        .filter(pk__in=pks)
+        .order_by("pk")
+    }
+    list(TodoList.objects.select_for_update().filter(item__in=pks).order_by("pk"))
+    return items
+
+
 def _todos_in(todolist_item, group):
     """The open to-dos of a list's group (or the ungrouped ones), in order;
     the list and the group as objects or IDs"""
@@ -255,8 +277,9 @@ def create_todo(
     check_dates(starts_on, due_on)
     if recurrence:
         check_repeats_until(recurrence_ends_on, due_on)
-    refuse_closed(todolist)
-    TodoList.objects.select_for_update().get(item=todolist)
+    # Checked on the locked row: a list trashed meanwhile takes none (found
+    # 2026-11-29, verification)
+    refuse_closed(lock_lists(todolist.pk)[todolist.pk])
     if group is not None and group.todolist_id != todolist.pk:
         raise ValueError("The group belongs to another list")
     item = create_item(
@@ -1142,7 +1165,7 @@ def complete(item, *, actor):
     done (decided 2026-11-29 by the user, verification round 5), its
     series going on as after reopening it. Done already, nothing
     happens."""
-    todo = Todo.objects.select_for_update().get(item=item)
+    todo = _locked_todo(item)
     if todo.is_completed and not todo.obsolete:
         return
     todo.completed_at = timezone.now()
@@ -1179,6 +1202,20 @@ def mark_obsolete(item, *, actor):
         read_by_acting(actor, item)
 
 
+def _locked_todo(item):
+    """The to-do's row locked after its list's (``lock_lists()``), for
+    changes which may add to the list: the list it's in now, read again
+    under the lock (a move locks the list it leaves)"""
+    while True:
+        list_id = Item.objects.values_list("parent_id", flat=True).get(pk=item.pk)
+        lock_lists(list_id)
+        todo = Todo.objects.select_for_update().get(item=item)
+        parent_id = Item.objects.values_list("parent_id", flat=True).get(pk=item.pk)
+        if parent_id == list_id:
+            item.parent_id = parent_id
+            return todo
+
+
 def _create_next(item, todo, *, actor):
     """The next to-do of a recurring one: same list and group, at the end,
     same title, notes, assignees and subscribers, the rule moved over to
@@ -1206,11 +1243,11 @@ def _create_next(item, todo, *, actor):
     starts_on = None
     if todo.starts_on and todo.due_on:
         starts_on = due_on - (todo.due_on - todo.starts_on)
-    todolist = item.parent
+    # Locked by ``_locked_todo()``, read again
+    todolist = Item.objects.select_related("project").get(pk=item.parent_id)
     if not takes_todos(todolist):
         # Nothing new in an archived list or project (specs/archiving.md)
         return None
-    TodoList.objects.select_for_update().get(item=todolist)
     following = create_item(
         project=item.project,
         parent=todolist,
@@ -1380,12 +1417,14 @@ def move_todos(
     if len({i.pk for i in items}) != len(items):
         raise ValueError("A to-do can't be moved twice at once")
     sources = {(i.parent_id, i.todo.group_id) for i in items}
-    lists = sorted({todolist.pk} | {list_id for list_id, _group in sources})
-    list(TodoList.objects.select_for_update().filter(item__in=lists).order_by("pk"))
+    # The lists they leave too: a switch of one waits (found 2026-11-29,
+    # verification: it stored a to-do that just left visible in an internal
+    # list); the target's status checked on the locked row
+    locked = lock_lists(todolist.pk, *(list_id for list_id, _group in sources))
     if group is not None and group.todolist_id != todolist.pk:
         raise ValueError("The group belongs to another list")
     if any(i.parent_id != todolist.pk for i in items):
-        refuse_closed(todolist)
+        refuse_closed(locked[todolist.pk])
     _from = _from or {}
     if any(i.project_id != todolist.project_id and i.pk not in _from for i in items):
         raise ValueError("Moving to-dos between projects isn't possible")
@@ -1473,7 +1512,8 @@ def move_todos(
 @transaction.atomic
 def move_group(group, *, index):
     """Moves a group with its to-dos as a block: only its position changes"""
-    todolist = TodoList.objects.select_for_update().get(pk=group.todolist_id)
+    lock_lists(group.todolist_id)
+    todolist = TodoList.objects.get(pk=group.todolist_id)
     live.changed(todolist.item, action="grouped")
     groups = [g for g in group.todolist.groups.all() if g.pk != group.pk]
     groups.insert(min(index, len(groups)), group)
@@ -1486,7 +1526,8 @@ def move_group(group, *, index):
 @transaction.atomic
 def delete_group(group):
     """Its to-dos stay, ungrouped at the end"""
-    todolist = TodoList.objects.select_for_update().get(pk=group.todolist_id)
+    lock_lists(group.todolist_id)
+    todolist = TodoList.objects.get(pk=group.todolist_id)
     todos = list(_todos_in(todolist.item, group))
     Todo.objects.filter(group=group).update(group=None)
     ungrouped = list(
@@ -1514,9 +1555,9 @@ def move_item(item, *, parent, actor):
         or Item.objects.descendants(item).filter(pk=parent.pk).exists()
     ):
         raise ValueError("A folder can't be moved into itself")
-    if parent is not None:
-        # Before the item, as a switch locks them
-        visibility.locked_root(parent)
+    # The roots it leaves and goes into, before the item, as a switch locks
+    # them
+    visibility.lock_roots(item, parent)
     _save_typing(item)
     # Locked and read again, saving only what the move changes: an instance
     # read before somebody else's change doesn't take it back (found
@@ -2288,13 +2329,21 @@ def move_todos_to(items, *, todolist, group=None, index=None, actor):
     ``moved`` event names both projects; each project they left keeps one
     line for all of them (an event without item, for its staff) pointing
     to the list. The target list's watchers are told (``move_todos()``'s
-    events, decided 2026-11-28), nobody else."""
+    events, decided 2026-11-28), nobody else. Into another project staff
+    only (``can_move_to_project()``)."""
     project = todolist.project
     foreign = [item for item in items if item.project_id != project.pk]
     if not foreign:
         return move_todos(
             items, todolist=todolist, group=group, index=index, actor=actor
         )
+    # Refused here too, not only by the callers, like ``move_to_project()``
+    # (found 2026-11-29, verification)
+    if not can_move_to_project(actor):
+        raise PermissionDenied
+    # Locked before anybody is added or dropped; the target's status read
+    # again (``lock_lists()``)
+    todolist = lock_lists(todolist.pk, *(item.parent_id for item in items))[todolist.pk]
     sources = {item.project_id: item.project for item in foreign}
     counts = Counter(item.project_id for item in foreign)
     if project.archived_at is not None or any(
@@ -2408,11 +2457,13 @@ def add_from_text(todolist, text, *, actor):
     if not may_add_to(actor, todolist):
         raise FromTextRefused(gettext("No to-dos can be added to this list."))
     # The switch read under the root's lock, as ``create_item()`` does: a
-    # switch meanwhile waits or is seen (verification round 4, 2026-11-29)
-    root = visibility.locked_root(todolist)
+    # switch meanwhile waits or is seen (verification round 4, 2026-11-29);
+    # its status too: trashed meanwhile, nothing is added (round 6)
+    root = lock_lists(todolist.pk)[todolist.pk]
+    if not takes_todos(root):
+        raise FromTextRefused(gettext("No to-dos can be added to this list."))
     visible = root.visible_to_clients and root.has_switch
     todolist.is_client_visible = visible
-    TodoList.objects.select_for_update().get(item=todolist)
     plan = text_plan(todolist, text, actor)
     if plan.problem:
         raise FromTextRefused(plan.problem)

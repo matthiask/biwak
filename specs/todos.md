@@ -161,6 +161,17 @@ groupings and "assigned by" 2026-11-21; filters on a list 2026-11-24).
   address in the bar (`hx-replace-url`), so reloading and live updates
   (which fetch the page's address) keep what was loaded. The API
   (`lists/{id}/todos/completed/`) has its cursor.
+- **One lock order** for lists and to-dos (`ops.lock_lists()`,
+  verification, 2026-11-29: completing a repeating to-do deadlocked with
+  dragging it to a column or deleting its group, "Add from text" with
+  creating a to-do): the lists' items (a list is its own root, as a
+  switch locks it), then their `TodoList` rows, each in pk order, then
+  `Todo` rows. Creating, "Add from text", moving (the lists left too),
+  completing (the list it's in now, read again under the lock) and
+  moving or deleting a group take it. Whether the list takes to-dos
+  (`refuse_closed()`) is checked on the locked row read again: a list
+  trashed at the same moment takes none (it was checked on the
+  request's instance).
 
 ## The to-do's page
 

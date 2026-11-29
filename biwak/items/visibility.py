@@ -26,9 +26,25 @@ def locked_root(item):
     root before what's in it, as a switch locks them."""
     pk = item.pk
     if item.parent_id is not None:
-        root = Item.objects.ancestors(item).filter(parent=None)
-        pk = root.values_list("pk", flat=True).get()
+        pk = root_pk(item)
     return Item.objects.select_for_update().get(pk=pk)
+
+
+def root_pk(item):
+    """The pk of the item's top-level ancestor (or its own) in the tree as
+    stored"""
+    root = Item.objects.ancestors(item, include_self=True).filter(parent=None)
+    return root.values_list("pk", flat=True).get()
+
+
+def lock_roots(*items):
+    """Locks the roots of the items (None: the top level, nothing) in pk
+    order, for a move: the root it leaves and the one it goes into, so a
+    switch of either waits for it or is seen (found 2026-11-29,
+    verification: a switch of the folder a doc just left stored it
+    visible)"""
+    pks = sorted({root_pk(item) for item in items if item is not None})
+    list(Item.objects.select_for_update().filter(pk__in=pks).order_by("pk"))
 
 
 def recompute(item):

@@ -49,3 +49,41 @@ class StaleProjectTest(TestCase):
         ops.update_todo(stale, actor=ada, title="Tarp")
         event = Event.objects.get(item=todo, action=Action.EDITED)
         self.assertEqual(event.project_id, second.pk)
+
+
+class StaleListTest(TestCase):
+    """A list trashed while a request adds to it (found 2026-11-29,
+    verification): checked on the locked row, nothing is added"""
+
+    def setUp(self):
+        self.ada = person("Ada")
+        self.project = project(members=[self.ada])
+        self.list = ops.create_list(
+            project=self.project, title="Launch", creator=self.ada
+        )
+        self.other = ops.create_list(
+            project=self.project, title="Other", creator=self.ada
+        )
+        self.stale = Item.objects.get(pk=self.list.pk)
+        ops.trash(Item.objects.get(pk=self.list.pk), actor=self.ada)
+
+    def test_creating_a_to_do(self):
+        with self.assertRaises(ValueError):
+            ops.create_todo(todolist=self.stale, title="Pegs", creator=self.ada)
+        self.assertFalse(Item.objects.filter(parent=self.list).exists())
+
+    def test_adding_from_text(self):
+        with self.assertRaises(ops.FromTextRefused):
+            ops.add_from_text(self.stale, "- [ ] Pegs\n- [ ] Poles", actor=self.ada)
+        self.assertFalse(Item.objects.filter(parent=self.list).exists())
+
+    def test_moving_a_to_do_into_it(self):
+        todo = ops.create_todo(todolist=self.other, title="Pegs", creator=self.ada)
+        with self.assertRaises(ValueError):
+            ops.move_todos(
+                [Item.objects.select_related("todo").get(pk=todo.pk)],
+                todolist=self.stale,
+                actor=self.ada,
+            )
+        todo.refresh_from_db()
+        self.assertEqual(todo.parent_id, self.other.pk)
