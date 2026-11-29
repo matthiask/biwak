@@ -379,7 +379,8 @@ def person_activate(request, pk):
         form,
         title=_("Activate %(name)s?") % {"name": who.display_name},
         intro=_(
-            "They can sign in again and get notifications. Nothing else"
+            "They can sign in again and get notifications, and they're"
+            " subscribed to the open to-dos assigned to them. Nothing else"
             " changes. If their address bounced, the mail isn't sent."
         ),
         cancel_url=back(request, who),

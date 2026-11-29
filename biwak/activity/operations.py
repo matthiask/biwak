@@ -4,7 +4,7 @@ from contextvars import ContextVar
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import Exists, OuterRef, Q
 from django.db.models.functions import Coalesce, Greatest
 from django.utils import timezone
 from django.utils.translation import gettext
@@ -14,6 +14,7 @@ from biwak.activity.models import (
     Action,
     Event,
     LevelOverride,
+    Notification,
     Subscription,
     Unsubscription,
 )
@@ -180,8 +181,14 @@ def record(*, actor, action, project, item=None, internal=False, **data):
         ).exclude(
             # Nor one mailed already (``mails.WAIT_AT_MOST``, the digest):
             # what follows is new, told and mailed again (decided
-            # 2026-11-28, verification round 3)
-            notifications__sent_at__isnull=False
+            # 2026-11-28, verification round 3). Marked sent without a mail
+            # isn't mailed (decided 2026-11-29 by the user, verification
+            # round 5: somebody unsubscribing split the edits)
+            Exists(
+                Notification.objects.filter(
+                    event=OuterRef("pk"), sent_at__isnull=False, skipped=False
+                )
+            )
         )
         if action == Action.EDITED:
             # A change of a check-in's people asked merges only with the
@@ -375,27 +382,47 @@ def unsubscribe(user, item):
 
 def _skip_waiting(user, item):
     """What waits to be mailed or pushed about the item isn't sent any
-    more, marked sent and pushed without a mail (still in the lantern),
-    like what comes after unsubscribing (decided 2026-11-29 by the user,
-    verification round 4); what tells them anyway still goes: mentions of
-    them, assigning them, reactions to theirs, sharing with them
-    (``notify.wanting()``)"""
-    from biwak.activity.models import Notification
-
-    waiting = Notification.objects.filter(user=user, event__item=item, sent_at=None)
+    more, marked sent and pushed without a mail (``Notification.skipped``,
+    still in the lantern), like what comes after unsubscribing (decided
+    2026-11-29 by the user, verification round 4); what tells them anyway
+    still goes: mentions of them, assigning them, reactions to theirs,
+    sharing with them (``notify.wanting()``). Also what waits about the
+    items in it they'd hear of only through it: a question's answers, a
+    list's new to-dos and column moves, a folder's new posts, unless
+    they're subscribed to that item themselves (decided 2026-11-29 by the
+    user, verification round 5)."""
+    inside = list(Item.objects.descendants(item).values_list("pk", flat=True))
+    waiting = list(
+        Notification.objects.filter(
+            Q(event__item=item)
+            | Q(event__item__in=inside)
+            | Q(event__data__to_id=item.pk),
+            user=user,
+            sent_at=None,
+        ).values_list("pk", "event__item", "event__action", "event__data")
+    )
+    subscribed = set(
+        Subscription.objects.filter(
+            user=user, item__in={pk for _n, pk, _a, _d in waiting} - {item.pk}
+        ).values_list("item", flat=True)
+    )
     skipped = [
         pk
-        for pk, action, data in waiting.values_list(
-            "pk", "event__action", "event__data"
+        for pk, item_id, action, data in waiting
+        # A move into the list tells only its watchers (``notify.moved_in()``)
+        if (
+            item_id == item.pk
+            or item_id not in subscribed
+            or data.get("to_id") == item.pk
         )
-        if action not in {Action.REACTED, Action.SHARED}
+        and action not in {Action.REACTED, Action.SHARED}
         and user.pk not in data.get("mentioned", ())
         and not (action == Action.ASSIGNED and user.pk in data.get("assignees", ()))
     ]
     if skipped:
         now = timezone.now()
         Notification.objects.filter(pk__in=skipped).update(
-            sent_at=now, pushed_at=Coalesce("pushed_at", now)
+            sent_at=now, skipped=True, pushed_at=Coalesce("pushed_at", now)
         )
 
 

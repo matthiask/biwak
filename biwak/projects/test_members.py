@@ -242,7 +242,9 @@ class MembersTest(TestCase):
 
 class LimitingTest(TestCase):
     """Making a project limited takes access from staff who aren't members:
-    their subscriptions go, as when they're removed (``update_project()``)"""
+    their subscriptions go and they're unassigned from its open to-dos, as
+    when they're removed (``update_project()``; unassigning decided
+    2026-11-29 by the user, verification round 5)"""
 
     def setUp(self):
         self.ada = person("Ada")
@@ -250,6 +252,22 @@ class LimitingTest(TestCase):
         self.project = project(members=[self.ada])
         self.list = ops.create_list(project=self.project, title="L", creator=self.ada)
         self.todo = ops.create_todo(todolist=self.list, title="T", creator=self.bob)
+        # Assigned without being a member (moved there before verification
+        # round 5); a completed one is history and keeps them
+        self.todo.todo.assignees.add(self.bob)
+        self.done = ops.create_todo(todolist=self.list, title="D", creator=self.ada)
+        self.done.todo.assignees.add(self.bob)
+        ops.complete(self.done, actor=self.ada)
+
+    def test_unassigned(self):
+        from biwak.projects import operations as project_ops
+
+        project_ops.update_project(self.project, actor=self.ada, is_all_access=False)
+        self.assertEqual(list(self.todo.todo.assignees.all()), [])
+        self.assertEqual(list(self.done.todo.assignees.all()), [self.bob])
+        self.assertTrue(
+            Event.objects.filter(item=self.todo, action=Action.UNASSIGNED).exists()
+        )
 
     def subscribers(self):
         return set(

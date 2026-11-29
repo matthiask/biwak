@@ -25,9 +25,12 @@ through every entry point (`AGENTS.md`).
     offers (`projects_to_join()`), not archived limited ones.
   - Losing access (removed from a limited project, an all-access project
     made limited, leaving the own organization) drops the person's
-    subscriptions in the project; all through operations
+    subscriptions in the project and unassigns them from its open to-dos
+    (unassigning beyond removing decided 2026-11-29 by the user,
+    verification round 5); all through operations
     (`remove_member()`, `update_project()`, `forget_lost_access()` in
-    `biwak/projects/operations.py`). Open pages and editors check their
+    `biwak/projects/operations.py`, `unassign_unseen()` in
+    `biwak/items/operations.py`). Open pages and editors check their
     access again.
   - Only own staff remove members, anybody including themselves;
     clients and externals can't leave (decided 2026-11-22: notifications
@@ -153,6 +156,11 @@ through every entry point (`AGENTS.md`).
     render as for a client.
 - **Turning visibility off** hides the content again, including comments
   clients wrote; the question says so.
+- **Reactions follow the item like comments** (decided 2026-11-29 by
+  the user, verification round 5): reactions made while it was internal
+  show when it's shown, like the comments written meanwhile; the
+  question doesn't count them ("12 to-dos and 34 comments", not
+  reactions), and they aren't asked about separately.
 - **Moving internal to-dos into a visible list** asks first, like the
   switch (decided by the user 2026-11-28, verification round 1; before,
   they and every comment written while internal were shown without a

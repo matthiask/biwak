@@ -12,6 +12,7 @@ from django.test import TestCase
 
 from biwak import test_cli
 from biwak.accounts.models import APIToken, User
+from biwak.activity.models import Action, Event
 from biwak.organizations import operations as org_ops
 from biwak.organizations.models import Organization
 from biwak.palette.test_actions import palette_data
@@ -360,6 +361,17 @@ class StaffMovedOutTest(TestCase):
             creator=self.root,
             assignees=[self.bob],
         )
+        # Assigned in an all-access project without being a member (moved
+        # there before verification round 5)
+        shop = project("Shop", members=[self.root])
+        self.blind = item_ops.create_todo(
+            todolist=item_ops.create_list(
+                project=shop, title="Plans", creator=self.root
+            ),
+            title="Prices",
+            creator=self.root,
+        )
+        self.blind.todo.assignees.add(self.bob)
 
     def assignees(self, item):
         return set(item.todo.assignees.all())
@@ -370,8 +382,16 @@ class StaffMovedOutTest(TestCase):
     def check(self):
         self.assertEqual(self.assignees(self.kickoff), {self.root})
         self.assertEqual(self.asked(self.question), {self.root})
-        # Their project's to-dos keep them (they're a member)
+        # Their project's to-dos keep them (they're a member); those they
+        # can't open any more don't (decided 2026-11-29 by the user,
+        # verification round 5)
         self.assertEqual(self.assignees(self.work), {self.bob})
+        self.assertEqual(self.assignees(self.blind), set())
+        self.assertTrue(
+            Event.objects.filter(
+                item=self.blind, action=Action.UNASSIGNED, data__assignees=[self.bob.pk]
+            ).exists()
+        )
         new = project_ops.create_from_template(
             self.template, name="Shop", actor=self.root
         )
@@ -388,6 +408,7 @@ class StaffMovedOutTest(TestCase):
     def test_another_own_organization_change_keeps_them(self):
         org_ops.set_organization(self.bob, self.own, actor=self.root)
         self.assertEqual(self.assignees(self.kickoff), {self.bob, self.root})
+        self.assertEqual(self.assignees(self.blind), {self.bob})
         self.assertEqual(self.asked(self.question), {self.bob, self.root})
 
     def test_marking_another_organization_as_the_own(self):

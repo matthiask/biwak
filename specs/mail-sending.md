@@ -95,8 +95,8 @@ coming in are `notifications.md`.
   keeps its state).
 - **What it stops:** notification mails, digests and check-in
   mails, also those waiting for a retry (above).
-  Their notifications stay in the lantern and are dropped (marked sent)
-  when the mark clears. Login codes, invitations and answers to refused
+  Their notifications stay in the lantern and are dropped (marked sent
+  without a mail, `skipped`) when the mark clears. Login codes, invitations and answers to refused
   replies still go out: someone asked for them.
 - **Clearing:** when `User.email` changes, by the admin, or the admin
   action "Mail to the selected people works again"; and by a later

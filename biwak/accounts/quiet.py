@@ -2,6 +2,8 @@
 notification mails and digests wait, and how being away is shown. One time
 zone, the installation's (``TIME_ZONE``, decided 2026-11-22)."""
 
+import datetime as dt
+
 from django.utils import timezone
 from django.utils.translation import gettext as _
 
@@ -25,6 +27,20 @@ def in_working_time(user, local):
         local.weekday() in (user.working_days or ())
         and user.working_from <= local.time() < user.working_until
     )
+
+
+def last_working_start(user, now):
+    """The start of the person's last working time up to ``now`` (aware),
+    within the last week; None without working days"""
+    local = timezone.localtime(now)
+    for days in range(8):
+        day = local.date() - dt.timedelta(days=days)
+        if day.weekday() not in (user.working_days or ()):
+            continue
+        start = timezone.make_aware(dt.datetime.combine(day, user.working_from))
+        if start <= now:
+            return start
+    return None
 
 
 def mails_held(user, now=None):

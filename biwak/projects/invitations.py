@@ -20,7 +20,11 @@ from biwak.accounts.models import User
 from biwak.forms import Form, next_url
 from biwak.modals import form_response
 from biwak.organizations import operations as org_ops
-from biwak.organizations.forms import OrganizationFieldMixin, organization_field
+from biwak.organizations.forms import (
+    NewOrganization,
+    OrganizationFieldMixin,
+    organization_field,
+)
 from biwak.projects import operations as project_ops
 from biwak.projects.models import Project
 from biwak.projects.views import notify_field, project_for
@@ -59,6 +63,27 @@ class InviteRow(OrganizationFieldMixin, Form):
 
 
 class BaseInviteRows(forms.BaseFormSet):
+    def clean(self):
+        """Rows giving one new organization both clients and staff
+        disagree: its kind follows the person going into it (decided
+        2026-11-29 by the user, verification round 5)"""
+        super().clean()
+        new = {}
+        for row in self.forms:
+            if not (row.has_changed() and hasattr(row, "cleaned_data")):
+                continue
+            org = row.cleaned_data.get("organization")
+            if isinstance(org, NewOrganization):
+                new.setdefault(str(org).lower(), []).append(row)
+        for rows in new.values():
+            kinds = {row.cleaned_data.get("is_client", True) for row in rows}
+            if len(kinds) > 1:
+                message = _("%(organization)s can't have both clients and staff.") % {
+                    "organization": rows[0].cleaned_data["organization"]
+                }
+                for row in rows:
+                    row.add_error(None, message)
+
     def person_rows(self):
         """The rows filled in, each with what ``invite_people()`` takes"""
         return [row for row in self.forms if row.has_changed() and row.is_valid()]

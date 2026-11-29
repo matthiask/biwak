@@ -409,6 +409,37 @@ class AwayTest(QuietBase):
         self.send("2026-11-24 07:00")
         self.assertEqual(len(self.to_bob()), 1)
 
+    def test_back_early_with_digests_and_quiet_hours(self):
+        """With quiet hours, what waited for a digest person goes at the
+        next start of the working time after "I'm back" (decided
+        2026-11-29 by the user, verification round 5)"""
+        self.bob.mail_delivery = MailDelivery.DIGEST
+        self.bob.quiet_hours = True  # Monday to Friday, 08:00 to 18:00
+        self.bob.save()
+        self.comment(f"{MONDAY} 09:00", content="One")
+        self.send("2026-11-24 08:00")
+        self.bob.away_until = None
+        self.bob.save()
+        self.send("2026-11-24 10:01")
+        self.send("2026-11-25 07:59")
+        self.assertEqual(self.to_bob(), [])
+        self.send("2026-11-25 08:00")
+        (message,) = self.to_bob()
+        self.assertIn("1 comment by Ada Example.", message.body)
+
+    def test_back_before_the_working_time_with_digests_and_quiet_hours(self):
+        self.bob.mail_delivery = MailDelivery.DIGEST
+        self.bob.quiet_hours = True
+        self.bob.save()
+        self.comment(f"{MONDAY} 09:00", content="One")
+        self.send("2026-11-24 07:00")
+        self.bob.away_until = None
+        self.bob.save()
+        self.send("2026-11-24 07:30")
+        self.assertEqual(self.to_bob(), [])
+        self.send("2026-11-24 08:00")
+        self.assertEqual(len(self.to_bob()), 1)
+
     def test_questions_arent_held_by_quiet_hours(self):
         """Check-in questions are asked at their own time; people away
         aren't asked at all (biwak/checkins/test_quiet_hours.py)"""

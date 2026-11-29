@@ -201,8 +201,10 @@ across projects, told once about dates, moving telling nobody.
   events and attachments (their project updated), completed ones too;
   `ops.todos_move_people()` is `people_plan()` over the assignees of
   the open ones and the subscribers of those from other projects, with
-  the target list's visibility: assignees who don't see them there are
-  added as members (staff, externals), clients dropped with their
+  the target list's visibility: assignees who aren't members there are
+  added as members (staff, externals; also own staff seeing an
+  all-access project: decided 2026-11-29 by the user, verification
+  round 5), clients who don't see them dropped with their
   assignments (recorded, telling nobody) and subscriptions, subscribers
   who don't see them dropped. Then `move_todos()` with `_from`: each
   to-do's `moved` event, in the target project, names both projects

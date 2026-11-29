@@ -99,10 +99,15 @@ def people_who_see(project, visible, *, active=True):
 
 
 def who_can_see(item):
-    """The people who can see the item now: ``can_see()`` for everybody"""
+    """The people who can see the item now: ``can_see()`` for everybody; a
+    draft only its creator, as ``visible_to(drafts=True)``: nobody else is
+    told of it (decided 2026-11-29 by the user, verification round 5)"""
     if item.status == Status.TRASHED:
         return User.objects.none()
-    return people_who_see(item.project, item.is_client_visible)
+    people = people_who_see(item.project, item.is_client_visible)
+    if item.is_draft:
+        people = people.filter(pk=item.creator_id)
+    return people
 
 
 def _paths(items):
@@ -318,7 +323,8 @@ def notify(event_pk):
     Never the actor, inactive people, people who can't see the item now or
     clients when the event is internal.
     A merged edit (``record()``) notifies again: unsent notifications move
-    forward, sent ones only get a new one for people mentioned since. The
+    forward (also those marked sent without a mail), mailed ones only get a
+    new one for people mentioned since. The
     same number of queries for any number of people."""
     event = Event.objects.select_related("item", "project").filter(pk=event_pk).first()
     if event is None or event.item is None:
@@ -344,20 +350,43 @@ def notify(event_pk):
 def _tell(people, event):
     """One unsent notification per person and event (a constraint, so two
     notify() at once can't tell anybody twice): an unsent one moves
-    forward; after a sent one, only a mention since tells again"""
+    forward, so does one marked sent without a mail; after a mailed one,
+    only a mention since tells again"""
     if not people:
         return []
     now = timezone.now()
     ids = [user.pk for user in people]
     existing = Notification.objects.filter(event=event, user__in=ids)
     unsent = set(existing.filter(sent_at=None).values_list("user", flat=True))
-    last_sent = dict(
+    # The last sent one per person: mailed, or marked sent without a mail
+    # (``skipped``), which this change brings back as waiting (decided
+    # 2026-11-29 by the user, verification round 5: it doesn't end the
+    # edit session either, ``operations.record()``)
+    last_sent = {}
+    revived = {}
+    for user, pk, skipped, created_at in (
         existing
         .filter(sent_at__isnull=False)
-        .values("user")
-        .annotate(last=models.Max("created_at"))
-        .values_list("user", "last")
-    )
+        .exclude(user__in=unsent)
+        .order_by("user", "-created_at", "-pk")
+        .distinct("user")
+        .values_list("user", "pk", "skipped", "created_at")
+    ):
+        if skipped:
+            revived[user] = pk
+        else:
+            last_sent[user] = created_at
+    if revived:
+        Notification.objects.filter(pk__in=revived.values()).update(
+            sent_at=None,
+            skipped=False,
+            created_at=now,
+            waiting_since=now,
+            read_at=None,
+            held_at=None,
+            pushed_at=None,
+            push_tried_at=None,
+        )
     mentioned_since = {
         user
         for user, created_at in Mention.objects.filter(
@@ -395,6 +424,7 @@ def _tell(people, event):
         user
         for user in people
         if user.pk not in unsent
+        and user.pk not in revived
         and (user.pk not in last_sent or user.pk in mentioned_since)
     ]
     Notification.objects.bulk_create(
@@ -404,7 +434,11 @@ def _tell(people, event):
         ],
         ignore_conflicts=True,
     )
-    told = [user for user in people if user.pk in unsent or user in new]
+    told = [
+        user
+        for user in people
+        if user.pk in unsent or user.pk in revived or user in new
+    ]
     live.lantern_changed(
         [user.pk for user in told], item=event.item, visible=event.is_client_visible
     )

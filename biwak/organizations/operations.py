@@ -43,21 +43,25 @@ def sight(people):
     return questions_seen(set(people) - {None})
 
 
-def access_changed(people, *, seen):
+def access_changed(people, *, seen, actor):
     """These people (IDs) may have stopped seeing all-access projects: their
-    subscriptions in projects they can't open anymore go (like
-    ``remove_member()``), and their open editors and pages check their
-    access again after the commit. Or started seeing them: the check-ins
-    they're asked and didn't see before (``seen``, ``sight()`` before the
-    change) are subscribed (``subscribe_asked()``). Call it after the
-    change."""
+    subscriptions in projects they can't open anymore go and they're
+    unassigned from the open to-dos there (like ``remove_member()``;
+    decided 2026-11-29 by the user, verification round 5:
+    ``items.operations.unassign_unseen()``), and their open editors and
+    pages check their access again after the commit. Or started seeing
+    them: the check-ins they're asked and didn't see before (``seen``,
+    ``sight()`` before the change) are subscribed (``subscribe_asked()``).
+    Call it after the change."""
     from biwak.accounts.models import User
     from biwak.checkins.operations import subscribe_asked
     from biwak.collab import live
+    from biwak.items.operations import unassign_unseen
     from biwak.projects.operations import forget_lost_access
 
     for user in User.objects.filter(pk__in=set(people) - {None}):
         forget_lost_access(user)
+        unassign_unseen(user, actor=actor)
         subscribe_asked(user, seen=seen)
         live.check_access(user=user.pk)
 
@@ -640,7 +644,7 @@ def merge(source, target, *, actor, confirmed=False):
         target.save(update_fields=["domains"])
     _relink_imported(source, target)
     source.delete()
-    access_changed(moved, seen=seen)
+    access_changed(moved, seen=seen, actor=actor)
     if target.requires_sso:
         from biwak.accounts import sso
 
@@ -689,7 +693,7 @@ def set_organization(user, org, *, actor):
     seen = sight([user.pk])
     user.organization = org
     user.save(update_fields=["organization"])
-    access_changed([user.pk], seen=seen)
+    access_changed([user.pk], seen=seen, actor=actor)
     if was_own_staff and not user.sees_all_access:
         left_own_staff(user, actor=actor)
     return user
@@ -719,11 +723,11 @@ def mark_own(org, *, actor):
         old.save(update_fields=["kind"])
     org.kind = Kind.OWN
     org.save(update_fields=["kind"])
-    access_changed(unmarked, seen=seen)
-    # Who stops being own staff leaves the templates as when moved to an
-    # external organization (decided 2026-11-28 by the user, verification);
-    # as the actor is now: their organization in memory has the old kind
+    # As the actor is now: their organization in memory has the old kind
     actor = User.objects.select_related("organization").get(pk=actor.pk)
+    access_changed(unmarked, seen=seen, actor=actor)
+    # Who stops being own staff leaves the templates as when moved to an
+    # external organization (decided 2026-11-28 by the user, verification)
     for user in (
         User.objects.filter(pk__in=own_before).exclude(own_staff()).order_by("pk")
     ):

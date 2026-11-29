@@ -21,7 +21,11 @@ Templates copy lists the same way (`templates.md`).
   events, subscribers, reactions, public links.
 - **Assignees stay** (decided 2026-11-22):
   those who see the copy in the target keep their assignments; own
-  staff and externals who don't are added to the target as members
+  staff and externals who aren't members are added to the target as
+  members, also own staff seeing an all-access target already (decided
+  2026-11-29 by the user, verification round 5: automatic membership
+  only for staff, as assigning does; else making the project limited
+  left them assigned to what they couldn't open)
   (with the default notification choice, as assigning a non-member
   does); clients who don't see the copy are left out. The modal says
   who first: "Dan Example will be added to Website.", "Cleo Example
@@ -56,7 +60,9 @@ Templates copy lists the same way (`templates.md`).
   2026-11-28; this line said they keep working).
 - **People** (decided 2026-11-22): assignees of open to-dos stay. Those who see the
   item in the target (members; own staff of an all-access project) just
-  stay, own staff and externals who don't are added as members (the
+  stay, own staff and externals who aren't members are added as members
+  (also own staff of an all-access project, decided 2026-11-29 by the
+  user, verification round 5) (the
   default notification choice), clients who don't are dropped with
   their assignments and subscriptions. Subscribers who won't see it
   there are dropped, not added. The modal lists both first ("Dan

@@ -45,7 +45,11 @@ Mitteilungen, Dokumente und Dateien, Check-ins, Mitglieder.
 - Ein Projekt ist offen für alle Mitarbeitenden oder auf seine
   Mitglieder eingeschränkt; Kund:innen sehen nur Projekte, in denen sie
   Mitglied sind, und darin nur, was ihnen gezeigt wird
-  ([Kund:innen](clients.de.md)).
+  ([Kund:innen](clients.de.md)). Wer ein Projekt nicht mehr öffnen kann
+  (entfernt, das Projekt eingeschränkt, in eine andere Organisation
+  verschoben), wird von seinen offenen To-dos entfernt. Mitarbeitende,
+  die einem To-do zugewiesen sind, auch einem dorthin verschobenen oder
+  kopierten, sind Mitglieder.
 - Die Seite des Projekts zeigt seine To-do-Listen, die neuesten
   Mitteilungen, Dokumente und Dateien, Check-ins, die auf dich warten,
   Links und die neueste Aktivität. Das Menü „Mehr“ hat die

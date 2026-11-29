@@ -41,7 +41,10 @@ lists, messages, docs and files, check-ins, members.
   "A–Z" switch the order; your choice is remembered.
 - A project is open to all staff or limited to its members; clients
   only see projects they are members of, and in them only what is shown
-  to them ([Clients](clients.md)).
+  to them ([Clients](clients.md)). Whoever can't open a project any
+  more (removed, the project limited, moved to another organization)
+  is unassigned from its open to-dos. Staff assigned to a to-do, also
+  one moved or copied there, are members.
 - The project's page shows its to-do lists, the latest messages, docs
   and files, check-ins waiting for you, links and the latest activity.
   The "More" menu has the project's notification level, archiving and

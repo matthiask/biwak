@@ -124,8 +124,8 @@ class UserAdmin(admin.ReadWriteModelAdmin):
         ``is_admin`` away locks the active admins first, so the last one
         stays (``activation.lock_with_admins()``). Another organization or
         becoming a client drops subscriptions in projects they can't open
-        anymore, like moving them on the pages
-        (``organizations.operations.access_changed()``); becoming a client
+        anymore and unassigns them from the open to-dos there, like moving
+        them on the pages (``organizations.operations.access_changed()``); becoming a client
         also unassigns them from what they can't see and takes them out of
         their teams (``made_client()``); leaving the own staff, as an
         external or a client, takes them off the templates' to-dos and
@@ -162,7 +162,7 @@ class UserAdmin(admin.ReadWriteModelAdmin):
             obj.organization_id,
             obj.is_client,
         ):
-            access_changed([obj.pk], seen=seen)
+            access_changed([obj.pk], seen=seen, actor=request.user)
         if before.is_client and not obj.is_client:
             made_staff(obj)
         if obj.is_client and not before.is_client:
