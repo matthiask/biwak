@@ -1367,6 +1367,7 @@ CLI naming a trashed answer still refused); only imported occurrences:
 the question isn't asked yet; the plain form without an answer posts
 `base=none`; the live upload checks the doc's write access only, in its
 current project; a new version alone is never a conflict (the server
-too); the CLI's `biwak versions --doc`, `versions restore`, `biwak trash
+too); the CLI's `biwak docs versions`, `docs restore-version` (nested in
+`docs` by the user), `biwak trash
 --project`. Discover projects (asked by the user meanwhile,
 `projects-overview.md`) was built the same day.

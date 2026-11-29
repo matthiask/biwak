@@ -583,17 +583,12 @@ def doc_edit(doc_id, new_version, as_json):
     return None
 
 
-@cli.group(invoke_without_command=True)
-@click.option("--doc", type=int, help="The doc's ID.")
+@docs.command("versions")
+@click.argument("doc_id", metavar="DOC", type=int)
 @json_option
-@click.pass_context
-def versions(ctx, doc, as_json):
-    """A doc's versions (staff); without a command those of --doc, newest
-    first. Restore one."""
-    if ctx.invoked_subcommand is not None:
-        return None
-    need(doc, "--doc")
-    data = request("GET", f"docs/{doc}/versions/")
+def docs_versions(doc_id, as_json):
+    """DOC's versions, newest first (staff)."""
+    data = request("GET", f"docs/{doc_id}/versions/")
     if as_json:
         return echo_json(data)
     t = table("ID", "Title", "Started", "By", "")
@@ -609,11 +604,11 @@ def versions(ctx, doc, as_json):
     return None
 
 
-@versions.command("restore")
+@docs.command("restore-version")
 @click.argument("doc_id", metavar="DOC", type=int)
 @click.argument("version_id", metavar="VERSION", type=int)
 @json_option
-def versions_restore(doc_id, version_id, as_json):
+def docs_restore_version(doc_id, version_id, as_json):
     """Restore VERSION of DOC: its text saved as a new version, exactly as
     it was (staff). What's typed in the doc and not saved yet is saved
     first, in the version before."""
