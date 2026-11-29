@@ -161,7 +161,8 @@ innerhalb von zehn Minuten in denselben Ordner hochgeladen werden,
 kommen dazu, und die Mail wartet, bis alle Dateien oben sind, höchstens
 eine Stunde.
 
-Die Seite einer Datei zeigt eine Vorschau für Bilder (bis 50 Megapixel)
+Die Seite einer Datei zeigt eine Vorschau für Bilder (PNG, WebP und
+andere bis 50 Megapixel, JPEGs auch grössere)
 und PDFs, ihre
 Beschreibung, Kommentare und „Herunterladen“. „Ersetzen“ (oder „Neue
 Version hochladen“) setzt eine neue Version an ihre Stelle: Der Link,

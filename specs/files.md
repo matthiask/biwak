@@ -484,7 +484,8 @@ versions.
   2026-11-29, verification round 6: a tiny PDF with a tall, thin page
   rendered a bitmap of gigabytes): at most 4000 pixels high too (a PDF
   page rendered at that scale, a tall image scaled to it); images with
-  more than 50 million pixels have none (checked before decoding; the
+  more than 50 million pixels have none (checked before decoding, a
+  JPEG's after the smaller scale it's decoded at, below; the
   limit confirmed by the user 2026-11-29: "50 megapixels is a lot"; in
   `biwak/images.py`, shared with profile images, `people.md`), JPEGs decoded at
   the smallest scale still 400 pixels wide (Pillow's `draft()`).
