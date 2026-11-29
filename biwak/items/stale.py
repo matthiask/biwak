@@ -339,11 +339,29 @@ def report(now=None, *, project=None):
 @transaction.atomic
 def keep(item, *, actor):
     """ "Keep open": an internal event telling nobody, which starts the
-    clock again; the warning goes"""
+    clock again; the warning goes. Its list and ``Todo`` row locked
+    first (``_locked_todo()``), the event last: it updates the project's
+    row (verification round 9, 2026-11-29)."""
+    from biwak.items import operations as ops
+
+    ops._locked_todo(item)
+    Todo.objects.filter(item=item).update(stale_warned_at=None)
     record(
         actor=actor, action=Action.KEPT, project=item.project, item=item, internal=True
     )
-    Todo.objects.filter(item=item).update(stale_warned_at=None)
+
+
+@transaction.atomic
+def keep_todos(items, *, actor):
+    """``keep()`` for several to-dos (the API's ``todos/keep/``): all their
+    lists locked first, in one order (``lock_todo_lists()``, as
+    ``ops.mark_obsolete_todos()``)"""
+    from biwak.items import operations as ops
+
+    items = list(items)
+    ops.lock_todo_lists(items)
+    for item in items:
+        keep(item, actor=actor)
 
 
 _SALT = "biwak.stale.keep"

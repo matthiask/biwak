@@ -1441,8 +1441,11 @@ def mark_obsolete(item, *, actor):
     """Completes the to-do as obsolete, not done (specs/stale-todos.md):
     whoever may complete it; ``actor`` None is Biwak marking a stale one,
     an internal event clients aren't told about. A recurring one's series
-    ends: no next one. Already completed, nothing happens."""
-    todo = Todo.objects.select_for_update().get(item=item)
+    ends: no next one. Already completed, nothing happens. Its list's lock
+    first (``_locked_todo()``, verification round 9, 2026-11-29: with the
+    ``Todo`` row alone, its event's key share waited for the to-do's item,
+    which a move or a merge held waiting for the ``Todo`` row)."""
+    todo = _locked_todo(item)
     if todo.is_completed:
         return
     todo.completed_at = timezone.now()
@@ -1458,6 +1461,19 @@ def mark_obsolete(item, *, actor):
     )
     if actor is not None:
         read_by_acting(actor, item)
+
+
+@transaction.atomic
+def mark_obsolete_todos(items, *, actor):
+    """``mark_obsolete()`` for several to-dos (the API's
+    ``todos/obsolete/``): all their lists locked first, in one order
+    (``lock_todo_lists()``, as "Due date…" does; verification round 9,
+    2026-11-29: the first one's event held the project's row while the
+    next one waited for a dragged to-do's rows)"""
+    items = list(items)
+    lock_todo_lists(items)
+    for item in items:
+        mark_obsolete(item, actor=actor)
 
 
 def _locked_todo(item):

@@ -946,8 +946,7 @@ def todos_obsolete(request, data: TodosIn):
     ``todos/{id}/obsolete/`` does (completed ones stay as they are). All or
     nothing: 400 for to-dos the person can't see. Returns the to-dos."""
     todos = _selected(request, data.ids)
-    for todo in todos:
-        ops.mark_obsolete(todo, actor=request.user)
+    ops.mark_obsolete_todos(todos, actor=request.user)
     return _todos_out(request, todos)
 
 
@@ -968,8 +967,7 @@ def todos_keep(request, data: TodosIn):
             )
             % {"count": completed}
         )
-    for todo in todos:
-        stale.keep(todo, actor=request.user)
+    stale.keep_todos(todos, actor=request.user)
     return _todos_out(request, todos)
 
 

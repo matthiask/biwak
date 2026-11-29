@@ -372,7 +372,18 @@ on the hot path.
   a doc moving between two of the projects). Trashing locks the
   parent's row, then the item, and reads it again: in the trash
   already, nothing happens (two trashings at once recorded two
-  events).
+  events). Marking a to-do obsolete and "Keep open" lock its list,
+  then its `Todo` row (`_locked_todo()`), as completing does
+  (verification round 9: with the `Todo` row alone, the event's key
+  share on the to-do's item waited for a move holding it).
+  **Bulk actions lock everything first** (decided 2026-11-29,
+  verification round 9): an action on several things in one
+  transaction runs its operation per thing, and the first one's event
+  holds the project's row, so the next one's rows are locked after it.
+  It locks the rows of all of them in the one order before changing
+  any: the to-dos' lists (`lock_todo_lists()`: "Assign…", "Due date…",
+  the API's `todos/keep/` and `todos/obsolete/`,
+  `ops.mark_obsolete_todos()`, `stale.keep_todos()`).
 - Comments, files attached to texts and events follow their item.
 - **Events store whether their item was visible when they happened**
   (`Event.is_client_visible`, after the visibility review): events keep

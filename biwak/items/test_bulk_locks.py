@@ -1,0 +1,112 @@
+"""Bulk actions lock everything first (decided 2026-11-29, verification
+round 9, specs/access.md "Decided under the locks"): an operation run per
+selected thing records an event for the first one, which holds its
+project's row, and then locked the next one's rows, against the one lock
+order (after a project's row, nothing locks an item). Who held those and
+waited for the project's row deadlocked with it."""
+
+from django.test import TransactionTestCase
+
+from biwak.collab import live, ytext
+from biwak.items import operations as ops, stale
+from biwak.items.models import Item
+from biwak.items.test_lock_order import Race
+from biwak.projects import operations as project_ops
+from biwak.projects.models import Project
+from biwak.test_utils import person, project
+
+
+RECORDING = "biwak.items.operations.record"
+
+
+def fresh(item):
+    return Item.objects.select_related("todo", "project", "parent").get(pk=item.pk)
+
+
+def typed(doc, user, text):
+    live.prepare(doc.pk)
+    live.append(doc.pk, ytext.edit(live.load(doc.pk), text), user)
+
+
+class Base(TransactionTestCase):
+    def setUp(self):
+        self.ada = person("Ada")
+        self.p = project("Pitch", members=[self.ada])
+        self.other = project("Website", members=[self.ada])
+
+    def assertNoErrors(self, race):
+        self.assertEqual({k: repr(v)[:200] for k, v in race.errors.items()}, {})
+
+
+class TodosTest(Base):
+    def setUp(self):
+        super().setUp()
+        self.list = ops.create_list(project=self.p, title="Tent", creator=self.ada)
+        self.two = ops.create_list(project=self.p, title="Other", creator=self.ada)
+        self.water = ops.create_todo(
+            todolist=self.list, title="Water", creator=self.ada
+        )
+        self.fire = ops.create_todo(todolist=self.list, title="Fire", creator=self.ada)
+
+    def obsolete(self):
+        ops.mark_obsolete(fresh(self.water), actor=self.ada)
+
+    def drag(self, item):
+        return lambda: ops.move_todos(
+            [fresh(item)], todolist=fresh(self.two), actor=self.ada
+        )
+
+    # Marking one obsolete locked only its Todo row, then its event's key
+    # share waited for the to-do's item, which these hold waiting for the
+    # Todo row
+
+    def test_obsolete_while_dragged_to_another_list(self):
+        self.assertNoErrors(Race(self.obsolete, self.drag(self.water), pause=RECORDING))
+        self.assertTrue(fresh(self.water).todo.obsolete)
+
+    def test_obsolete_while_its_list_moves_to_another_project(self):
+        race = Race(
+            self.obsolete,
+            lambda: ops.move_to_project(
+                fresh(self.list), project=self.other, actor=self.ada
+            ),
+            pause=RECORDING,
+        )
+        self.assertNoErrors(race)
+        self.assertEqual(fresh(self.water).project_id, self.other.pk)
+
+    def test_obsolete_while_its_project_is_merged(self):
+        race = Race(
+            self.obsolete,
+            lambda: project_ops.merge_project(
+                Project.objects.get(pk=self.p.pk),
+                into=Project.objects.get(pk=self.other.pk),
+                actor=self.ada,
+            ),
+            pause=RECORDING,
+        )
+        self.assertNoErrors(race)
+
+    # The API's todos/keep/ and todos/obsolete/: the first one's event held
+    # the project's row, the next one waited for a dragged one's rows
+
+    def test_keeping_several_while_one_is_dragged(self):
+        race = Race(
+            self.drag(self.fire),
+            lambda: stale.keep_todos(
+                [fresh(self.water), fresh(self.fire)], actor=self.ada
+            ),
+            pause=RECORDING,
+        )
+        self.assertNoErrors(race)
+
+    def test_obsolete_several_while_one_is_dragged(self):
+        race = Race(
+            self.drag(self.fire),
+            lambda: ops.mark_obsolete_todos(
+                [fresh(self.water), fresh(self.fire)], actor=self.ada
+            ),
+            pause=RECORDING,
+        )
+        self.assertNoErrors(race)
+        self.assertTrue(fresh(self.fire).todo.obsolete)
