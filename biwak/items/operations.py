@@ -2708,7 +2708,13 @@ def copy_list(
     # Locked and read again, as archiving locks it (verification round 7,
     # 2026-11-29: copied into a project archived meanwhile); the list
     # copied first, the project last (``lock_projects()``, round 8)
-    lock_lists(item.pk)
+    locked = lock_lists(item.pk)[item.pk]
+    # Trashed meanwhile, or moved to a project the copier can't open:
+    # refused like creating in it (verification round 9, 2026-11-29: it
+    # was copied all the same)
+    if locked.status == Status.TRASHED and not is_importing():
+        raise Gone
+    refuse_moved_away(item, locked, actor)
     project = lock_projects(project.pk)[project.pk]
     if project.archived_at is not None:
         raise ValueError(gettext("Nothing can be added to an archived project."))
@@ -3359,6 +3365,11 @@ def copy_template(template, project, *, actor):
     # The docs as their editors show them (found 2026-11-29, verification)
     from biwak.files.operations import save_typing
 
+    # Everything of the template locked in the one order first: saving
+    # the typing holds its project's row, and its lists were locked after
+    # it (verification round 9, 2026-11-29: deadlocked with completing a
+    # to-do of it)
+    lock_project_items(template)
     save_typing(project=template)
     project.files_ordering = template.files_ordering
     project.messages_order = template.messages_order

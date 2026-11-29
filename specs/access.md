@@ -391,6 +391,11 @@ on the hot path.
   their items, before the first move or trashing. The to-do's form
   saving a changed repeat on the to-do carrying the series
   (`todos.md`, `ops.update_todo_and_carrier()`) locks both lists first.
+  A new project from a template locks everything of the template
+  (`lock_project_items()`) before saving its typing and copying its
+  lists. Copying a list reads it again under its lock: trashed
+  meanwhile or moved to a project the copier can't open, it's refused
+  (`ops.Gone`, `refuse_moved_away()`).
 - Comments, files attached to texts and events follow their item.
 - **Events store whether their item was visible when they happened**
   (`Event.is_client_visible`, after the visibility review): events keep

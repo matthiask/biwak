@@ -5,7 +5,7 @@ project's row, and then locked the next one's rows, against the one lock
 order (after a project's row, nothing locks an item). Who held those and
 waited for the project's row deadlocked with it."""
 
-from django.test import TransactionTestCase
+from django.test import TestCase, TransactionTestCase
 
 from biwak.collab import live, ytext
 from biwak.files import operations as file_ops
@@ -205,3 +205,64 @@ class CarrierTest(Base):
         self.assertNoErrors(race)
         self.assertEqual(responses[0].status_code, 302)
         self.assertEqual(fresh(following).todo.recurrence_count, 4)
+
+
+class TemplateTest(Base):
+    """A new project from a template saved the template's typing (its
+    project's row) before locking its lists"""
+
+    def test_while_a_to_do_of_it_is_completed(self):
+        template = project_ops.create_template(name="Web project", actor=self.ada)
+        todolist = ops.create_list(
+            project=template, title="Onboarding", creator=self.ada
+        )
+        kickoff = ops.create_todo(todolist=todolist, title="Kick-off", creator=self.ada)
+        doc = ops.create_doc(
+            project=template, title="Brief", content="Text", creator=self.ada
+        )
+        typed(doc, self.ada, "# Brief\n\nText and more")
+        new = project("New", members=[self.ada])
+        race = Race(
+            lambda: ops.complete(fresh(kickoff), actor=self.ada),
+            lambda: project_ops.fill_from_template(
+                Project.objects.get(pk=new.pk),
+                Project.objects.get(pk=template.pk),
+                actor=self.ada,
+            ),
+            pause=RECORDING,
+        )
+        self.assertNoErrors(race)
+        self.assertTrue(Item.objects.filter(project=new, title="Onboarding").exists())
+
+
+class CopyListTest(TestCase):
+    """Copying reads the list again under its lock"""
+
+    def setUp(self):
+        self.ada = person("Ada")
+        self.bob = person("Bob")
+        self.p = project("Pitch", members=[self.ada, self.bob])
+        self.target = project("Website", members=[self.ada])
+        self.list = ops.create_list(project=self.p, title="Plan", creator=self.ada)
+        self.stale = fresh(self.list)
+
+    def copy(self):
+        return ops.copy_list(
+            self.stale, project=self.target, title="Plan", actor=self.ada
+        )
+
+    def test_trashed_meanwhile(self):
+        ops.trash(fresh(self.list), actor=self.bob)
+        with self.assertRaises(ops.Gone):
+            self.copy()
+
+    def test_moved_meanwhile_to_a_project_the_copier_cant_open(self):
+        hidden = project("Hidden", members=[self.bob], all_access=False)
+        ops.move_to_project(fresh(self.list), project=hidden, actor=self.bob)
+        with self.assertRaises(ops.Gone):
+            self.copy()
+
+    def test_moved_meanwhile_to_a_project_the_copier_sees(self):
+        seen = project("Seen", members=[self.ada, self.bob])
+        ops.move_to_project(fresh(self.list), project=seen, actor=self.bob)
+        self.assertEqual(self.copy().project_id, self.target.pk)
