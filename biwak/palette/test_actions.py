@@ -217,8 +217,8 @@ class ProjectActionsTest(ActionsBase):
             actions["New folder"]["url"],
             f"/projects/{self.camp.pk}/folders/new/?folder={folder.pk}",
         )
-        self.assertEqual(actions["Edit…"]["type"], "modal")
-        self.assertEqual(actions["Edit…"]["url"], f"/folders/{folder.pk}/edit/")
+        self.assertEqual(actions["Edit folder…"]["type"], "modal")
+        self.assertEqual(actions["Edit folder…"]["url"], f"/folders/{folder.pk}/edit/")
         self.assertEqual(actions["Order…"]["url"], f"/folders/{folder.pk}/order/")
         actions = self.actions(self.ada, f"/projects/{self.camp.pk}/files/")
         self.assertEqual(
@@ -245,7 +245,7 @@ class ProjectActionsTest(ActionsBase):
             project=self.camp, title="Maps", creator=self.ada, visible=True
         )
         actions = self.actions(self.cleo, folder.get_absolute_url())
-        self.assertNotIn("Edit…", actions)
+        self.assertNotIn("Edit folder…", actions)
         self.assertNotIn("New folder", actions)
         self.assertNotIn("Order…", actions)
         actions = self.actions(self.cleo, f"/projects/{self.camp.pk}/files/")
@@ -271,7 +271,9 @@ class ItemActionsTest(ActionsBase):
         actions = self.actions(self.ada, self.list.get_absolute_url())
         self.assertEqual(actions["New to-do"]["type"], "focus")
         self.assertIn("Board view", actions)
-        self.assertIn("Edit", actions)
+        # Named like the "More" menu's entry (specs/ui.md, "Menus")
+        self.assertEqual(actions["Edit list…"]["type"], "modal")
+        self.assertEqual(actions["Edit list…"]["shortcut"], "e")
         self.assertIn("History", actions)
         actions = self.actions(self.ada, self.list.get_absolute_url() + "?view=board")
         self.assertIn("List view", actions)
@@ -314,7 +316,7 @@ class ItemActionsTest(ActionsBase):
         self.assertIn("New to-do", actions)
         self.assertIn("Bookmark", actions)
         # Not theirs: no edit; no history for clients
-        self.assertNotIn("Edit", actions)
+        self.assertNotIn("Edit list…", actions)
         self.assertNotIn("History", actions)
         self.assertNotIn("New list", actions)
 

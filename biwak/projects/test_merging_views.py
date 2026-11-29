@@ -50,7 +50,7 @@ class ModalTest(Fixture, TestCase):
     def test_the_menu(self):
         response = self.client.get(self.pitch.get_absolute_url())
         self.assertContains(response, self.url)
-        self.assertContains(response, "Merge into…")
+        self.assertContains(response, "Merge into another project…")
         # Not on templates and archived projects
         for other in [self.template, self.old]:
             response = self.client.get(other.get_absolute_url())
@@ -58,7 +58,7 @@ class ModalTest(Fixture, TestCase):
 
     def test_the_modal_and_the_page(self):
         response = self.client.get(self.url, headers=MODAL)
-        assert_modal(self, response, title="Merge into…")
+        assert_modal(self, response, title="Merge into another project")
         self.assertContains(response, "data-combobox")
         self.assertContains(response, f'<option value="{self.website.pk}">Website')
         # Not itself, archived projects, templates or what Ada can't open
@@ -66,13 +66,13 @@ class ModalTest(Fixture, TestCase):
             self.assertNotContains(response, f">{name}</option>")
         self.assertNotContains(response, f'<option value="{self.pitch.pk}"')
         self.assertContains(response, "btn-destructive")
-        assert_page(self, self.client.get(self.url), title="Merge into…")
+        assert_page(self, self.client.get(self.url), title="Merge into another project")
 
     def test_says_first_what_it_does(self):
         response = self.client.post(
             self.url, {"project": self.website.pk}, headers=MODAL
         )
-        assert_modal(self, response, title="Merge into…")
+        assert_modal(self, response, title="Merge into another project")
         self.assertContains(response, "Moves 1 list and 1 message to Website.")
         # Externals named apart, like clients (decided 2026-11-29 by the
         # user, verification round 9)
@@ -140,7 +140,7 @@ class ModalTest(Fixture, TestCase):
         response = self.client.post(
             self.url, {"project": self.website.pk, "confirmed": key}, headers=MODAL
         )
-        assert_modal(self, response, title="Merge into…")
+        assert_modal(self, response, title="Merge into another project")
         self.assertContains(response, "Moves 2 lists and 1 message to Website.")
         self.assertTrue(Item.objects.filter(project=self.pitch).exists())
 
@@ -242,14 +242,14 @@ class PaletteTest(Fixture, TestCase):
         return {a["label"]: a for a in palette_data(response)["actions"]}
 
     def test_where_the_menu_has_it(self):
-        action = self.labels(self.ada)["Merge into…"]
+        action = self.labels(self.ada)["Merge into another project…"]
         self.assertEqual(action["url"], self.url)
         for user in [self.cleo, self.pia]:
             with self.subTest(user=user):
-                self.assertNotIn("Merge into…", self.labels(user))
+                self.assertNotIn("Merge into another project…", self.labels(user))
 
     def test_not_on_other_pages(self):
         self.client.force_login(self.ada)
         response = self.client.get(f"/projects/{self.pitch.pk}/people/")
         labels = {a["label"] for a in palette_data(response)["actions"]}
-        self.assertNotIn("Merge into…", labels)
+        self.assertNotIn("Merge into another project…", labels)

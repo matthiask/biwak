@@ -226,7 +226,7 @@ class TilesTest(E2ETestCase):
         expect(entries).to_be_visible()
         expect(entries.get_by_role("link")).to_have_text([
             "Subscribers…",
-            "Edit…",
+            "Edit folder…",
             "Order…",
             "Move to…",
             "Move to trash",
@@ -276,8 +276,8 @@ class TilesTest(E2ETestCase):
         self.wait_for_files(page)
         menu = self.menu(page, self.specs)
         menu.locator("summary").click()
-        menu.get_by_role("link", name="Edit…").click()
-        dialog = page.get_by_role("dialog", name="Edit…")
+        menu.get_by_role("link", name="Edit folder…").click()
+        dialog = page.get_by_role("dialog", name="Edit folder")
         dialog.get_by_label("Title").fill("Requirements")
         dialog.get_by_role("button", name="Save").click()
         # Back on the grid, with the new name

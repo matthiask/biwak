@@ -62,9 +62,11 @@ Mitteilungen, Dokumente und Dateien, Check-ins, Mitglieder.
   kopierten, sind Mitglieder.
 - Die Seite des Projekts zeigt seine To-do-Listen, die neuesten
   Mitteilungen, Dokumente und Dateien, Check-ins, die auf dich warten,
-  Links und die neueste Aktivität. Das Menü „Mehr“ hat die
-  Benachrichtigungsstufe des Projekts, das Archivieren, das
-  Zusammenführen und den Papierkorb; eine Liste wird über ihr eigenes Menü „Mehr“ archiviert.
+  Links und die neueste Aktivität. Das Menü „Mehr“ hat
+  „Benachrichtigungen…“ (die Stufe des Projekts), „Projekt
+  bearbeiten…“, „Mit einem anderen Projekt zusammenführen…“, „Projekt
+  archivieren“ und „Gelöschte Einträge“ (den Papierkorb des Projekts);
+  eine Liste wird über ihr eigenes Menü „Mehr“ archiviert.
 - Mitarbeitende fügen Links nach aussen hinzu (eine Design-Datei, die
   Live-Website) mit „Link hinzufügen“ auf der Seite des Projekts oder in
   der Befehlspalette.
@@ -94,7 +96,7 @@ Mitteilungen, Dokumente und Dateien, Check-ins, Mitglieder.
   früher gestellte Check-ins gehen weiterhin; die Fragen werden nicht
   mehr gestellt.
 - **Zusammenführen:** Zwei Projekte, die sich als eines herausstellen,
-  werden mit „Zusammenführen mit…“ im Menü „Mehr“ desjenigen, das
+  werden mit „Mit einem anderen Projekt zusammenführen…“ im Menü „Mehr“ desjenigen, das
   verschwinden soll, zu einem (Mitarbeitende). Wähle das Projekt, mit
   dem es zusammengeführt wird; der Dialog sagt dann, was dorthin
   verschoben wird, wer dazukommt (Kund:innen und Externe mit Namen),
@@ -453,7 +455,7 @@ Seite, die es noch nicht auf Deutsch gibt, steht auf Englisch.
 ## Papierkorb
 
 Ein Eintrag im Papierkorb (sein Menü „Mehr“, dann „In den Papierkorb
-legen“) kommt in den Papierkorb des Projekts, den du über das Menü
-„Mehr“ des Projekts erreichst. Einträge im Papierkorb werden nach 30
+legen“) kommt in den Papierkorb des Projekts: „Gelöschte Einträge“ im
+Menü „Mehr“ des Projekts. Einträge im Papierkorb werden nach 30
 Tagen endgültig gelöscht, mit allem darin; bis dann holt
 „Wiederherstellen“ sie zurück.

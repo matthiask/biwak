@@ -16,11 +16,11 @@ class ProjectsPageTest(E2ETestCase):
         page = self.page
         self.goto(page, reverse("projects"))
         # No archive buttons on the cards
-        expect(page.get_by_role("button", name="Archive the project")).to_have_count(0)
+        expect(page.get_by_role("button", name="Archive project")).to_have_count(0)
         # From the project's own menu, the projects page says so, with Undo
         self.goto(page, reverse("project", args=[self.camp.pk]))
         page.locator("summary", has_text="More").click()
-        page.get_by_role("button", name="Archive the project").click()
+        page.get_by_role("button", name="Archive project").click()
         expect(page.locator("h1")).to_have_text("Projects")
         status = page.locator(".alert", has_text="Archived Camp.")
         expect(status).to_be_visible()

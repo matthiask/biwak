@@ -286,7 +286,7 @@ def folder_edit(request, pk):
     return form_response(
         request,
         form,
-        title=_("Edit…"),
+        title=_("Edit folder"),
         item=item,
         parent=item.parent,
         cancel_url=next_url(request) or item.get_absolute_url(),

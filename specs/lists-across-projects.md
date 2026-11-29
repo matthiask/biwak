@@ -133,11 +133,12 @@ Templates copy lists the same way (`templates.md`).
   shown meanwhile, the move is refused (`access.md`, "Decided under the
   locks").
 - **Modals** (`biwak/items/across.py`, `items/across_form.html`):
-  "Copy…" (`list_copy`, staff) and "Move to…" of lists, messages and
-  check-ins (`item_move_project`), the project as a combobox; folders, docs and
+  "Copy…" (`list_copy`, staff) and "Move to another project…" of
+  lists, messages and check-ins (`item_move_project`; "Move to…" until
+  2026-11-29, `ui.md`, "Menus"), the project as a combobox; folders, docs and
   files at the top keep their "Move to…" (`files/library.item_move`),
   the select becoming a combobox with "This project" (its folders) and
-  "Other projects". The menu offers "Move to…" for lists, messages
+  "Other projects". The menu offers "Move to another project…" for lists, messages
   and check-ins only where there is another project to go to. **Asking** (decided
   2026-11-22): when people would be added or dropped or clients would
   see it, the dialog comes back with the sentences (who is added, who is

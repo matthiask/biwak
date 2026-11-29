@@ -1,15 +1,17 @@
 {% load biwak i18n %}
 {% comment %}
   The entries of an item's "More" menu (items/_more.html), also of a
-  tile's menu (files/_tile_menu.html): a list's notification level (other
+  tile's menu (files/_tile_menu.html), in the order of every menu
+  (specs/ui.md, "Menus"): about me (a list's notification level, other
   items have none: subscribing is the switch, specs/notifications.md,
-  "Levels"), its subscribers, editing and ordering (folders), moving
-  (to another project too), copying and adding from text (lists),
-  archiving (lists), the switch of the visibility to clients and sharing
-  publicly (staff), trashing (who may change it), and on an item's page
-  (not `tile`) its history (staff); each in a modal (frontend/modal.js)
-  which is also a page. `can_change` comes from the page; `next_query`
-  (`?next=…`) sends the modals back there.
+  "Levels"; its subscribers), changing it (editing lists and folders,
+  ordering folders, adding from text and copying lists, sharing publicly
+  and the switch of the visibility to clients, staff), where it lives
+  (moving, to another project too), looking back (on an item's page, not
+  `tile`, its history, staff), removing it (archiving lists, marking
+  to-dos obsolete, trashing, who may change it); each in a modal
+  (frontend/modal.js) which is also a page. `can_change` comes from the
+  page; `next_query` (`?next=…`) sends the modals back there.
 {% endcomment %}
 {% if item.kind == "list" %}
   <a
@@ -23,8 +25,15 @@
   href="{% url 'item_subscribers' item.pk %}{{ next_query }}"
   data-modal
 >{% translate "Subscribers…" %}</a>
+{% if can_change and item.kind == "list" %}
+  <a class="dropdown-item" href="{% url 'list_edit' item.pk %}" data-modal>{% translate "Edit list…" %}</a>
+{% endif %}
 {% if can_change and item.kind == "folder" %}
-  <a class="dropdown-item" href="{% url 'folder_edit' item.pk %}{{ next_query }}" data-modal>{% translate "Edit…" %}</a>
+  <a
+    class="dropdown-item"
+    href="{% url 'folder_edit' item.pk %}{{ next_query }}"
+    data-modal
+  >{% translate "Edit folder…" %}</a>
 {% endif %}
 {% if item.kind == "folder" and not request.user.is_client %}
   <a
@@ -32,6 +41,22 @@
     href="{% url 'folder_order' item.pk %}{{ next_query }}"
     data-modal
   >{% translate "Order…" %}</a>
+{% endif %}
+{% if item.kind == "list" and item.status == "active" and not item.project.archived_at %}
+  {# Whoever adds to-dos to the list (specs/todos-from-text.md) #}
+  <a class="dropdown-item" href="{% url 'list_from_text' item.pk %}" data-modal>{% translate "Add from text…" %}</a>
+{% endif %}
+{% if item.kind == "list" and not request.user.is_client %}
+  {# Copying makes a list: staff only (specs/lists-across-projects.md) #}
+  <a class="dropdown-item" href="{% url 'list_copy' item.pk %}" data-modal>{% translate "Copy…" %}</a>
+{% endif %}
+{% if item.is_shareable and not request.user.is_client %}
+  {# Public links, staff only (specs/public-links.md) #}
+  <a
+    class="dropdown-item"
+    href="{% url 'item_share' item.pk %}{{ next_query }}"
+    data-modal
+  >{% translate "Share…" %}</a>
 {% endif %}
 {% if item.has_switch and not request.user.is_client %}
   {# Showing asks first, hiding is one click (specs/access.md) #}
@@ -48,6 +73,25 @@
     >{% translate "Show to clients…" %}</a>
   {% endif %}
 {% endif %}
+{% move_url item as move %}
+{# To-dos move for everybody who sees them (their fields are open to all, specs/access.md) #}
+{% if move and can_change or move and item.kind == "todo" %}
+  {# Lists, messages and check-ins only move to another project; to-dos, folders, docs and files within it too #}
+  <a
+    class="dropdown-item"
+    href="{{ move }}{{ next_query }}"
+    data-modal
+  >{% if item.kind == "list" or item.kind == "message" or item.kind == "question" %}{% translate "Move to another project…" %}{% else %}{% translate "Move to…" %}{% endif %}</a>
+{% endif %}
+{% list_merge_url item as merge %}
+{% if merge %}
+  {# Staff, into another active list of its project (specs/merging-lists.md) #}
+  <a class="dropdown-item" href="{{ merge }}{{ next_query }}" data-modal>{% translate "Merge into another list…" %}</a>
+{% endif %}
+{% if not tile and not request.user.is_client %}
+  <a class="dropdown-item" href="{% url 'item_history' item.pk %}">{% translate "History" %}</a>
+{% endif %}
+{% if can_change and item.kind == "list" %}{% include "items/_archive_button.html" %}{% endif %}
 {% if item.kind == "todo" and not item.todo.is_completed %}
   {# Whoever completes it; reopening undoes it, so no question (specs/stale-todos.md) #}
   <form method="post" action="{% url 'todo_obsolete' item.pk %}{{ next_query }}">
@@ -55,36 +99,6 @@
     <button type="submit" class="dropdown-item">{% translate "Mark as obsolete" %}</button>
   </form>
 {% endif %}
-{% if not tile and not request.user.is_client %}
-  <a class="dropdown-item" href="{% url 'item_history' item.pk %}">{% translate "History" %}</a>
-{% endif %}
-{% if item.is_shareable and not request.user.is_client %}
-  {# Public links, staff only (specs/public-links.md) #}
-  <a
-    class="dropdown-item"
-    href="{% url 'item_share' item.pk %}{{ next_query }}"
-    data-modal
-  >{% translate "Share…" %}</a>
-{% endif %}
-{% move_url item as move %}
-{# To-dos move for everybody who sees them (their fields are open to all, specs/access.md) #}
-{% if move and can_change or move and item.kind == "todo" %}
-  <a class="dropdown-item" href="{{ move }}{{ next_query }}" data-modal>{% translate "Move to…" %}</a>
-{% endif %}
-{% list_merge_url item as merge %}
-{% if merge %}
-  {# Staff, into another active list of its project (specs/merging-lists.md) #}
-  <a class="dropdown-item" href="{{ merge }}{{ next_query }}" data-modal>{% translate "Merge into another list…" %}</a>
-{% endif %}
-{% if item.kind == "list" and not request.user.is_client %}
-  {# Copying makes a list: staff only (specs/lists-across-projects.md) #}
-  <a class="dropdown-item" href="{% url 'list_copy' item.pk %}" data-modal>{% translate "Copy…" %}</a>
-{% endif %}
-{% if item.kind == "list" and item.status == "active" and not item.project.archived_at %}
-  {# Whoever adds to-dos to the list (specs/todos-from-text.md) #}
-  <a class="dropdown-item" href="{% url 'list_from_text' item.pk %}" data-modal>{% translate "Add from text…" %}</a>
-{% endif %}
-{% if can_change and item.kind == "list" %}{% include "items/_archive_button.html" %}{% endif %}
 {% if can_change %}
   <a
     class="dropdown-item"

@@ -258,7 +258,7 @@ def on_item(request, item, context):
     if item.kind == Kind.LIST:
         actions += _on_list(user, item, context, url)
     if item.kind == Kind.FOLDER and ops.can_change(user, item):
-        actions.append(modal(_("Edit…"), reverse("folder_edit", args=[item.pk])))
+        actions.append(modal(_("Edit folder…"), reverse("folder_edit", args=[item.pk])))
     if item.kind == Kind.FOLDER and not user.is_client:
         actions.append(modal(_("Order…"), reverse("folder_order", args=[item.pk])))
     if item.is_commentable:
@@ -271,7 +271,8 @@ def on_item(request, item, context):
         if item.kind in {Kind.MESSAGE, Kind.FILE}:
             actions.append(click(_("Edit"), EDIT_OPEN, edit_url, "e"))
         elif item.kind == Kind.LIST:
-            actions.append(modal(_("Edit"), edit_url, "e"))
+            # Like the "More" menu (specs/ui.md, "Menus")
+            actions.append(modal(_("Edit list…"), edit_url, "e"))
         else:
             actions.append(link(_("Edit"), edit_url, "e"))
     elif item.kind == Kind.QUESTION and not user.is_client:
@@ -476,7 +477,10 @@ def for_page(request, context):
     ):
         # Where the project's "More" menu has it (specs/merging-projects.md)
         page.append(
-            modal(_("Merge into…"), reverse("project_merge", args=[project.pk]))
+            modal(
+                _("Merge into another project…"),
+                reverse("project_merge", args=[project.pk]),
+            )
         )
     if name == "project_files" and isinstance(project, Project) and not user.is_client:
         # The top level's order, the project's (specs/files.md, "Folders")

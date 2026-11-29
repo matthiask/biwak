@@ -191,19 +191,19 @@ class MoveListTest(Fixture, TestCase):
 
     def test_the_modal(self):
         response = self.client.get(self.url(), headers=MODAL)
-        assert_modal(self, response, title="Move to…")
+        assert_modal(self, response, title="Move to another project")
         self.assertContains(response, "data-combobox")
         self.assertContains(response, f'<option value="{self.website.pk}">Website')
         # Not its own project, not one the person can't open
         self.assertNotContains(response, f'<option value="{self.pitch.pk}"')
         self.assertNotContains(response, "Secret")
-        assert_page(self, self.client.get(self.url()), title="Move to…")
+        assert_page(self, self.client.get(self.url()), title="Move to another project")
 
     def test_asks_and_moves(self):
         response = self.client.post(
             self.url(), {"project": self.website.pk}, headers=MODAL
         )
-        assert_modal(self, response, title="Move to…")
+        assert_modal(self, response, title="Move to another project")
         self.assertContains(
             response,
             "Cleo Example won&#x27;t see it in Website: they&#x27;ll be"
@@ -246,7 +246,7 @@ class MoveListTest(Fixture, TestCase):
         self.client.force_login(self.bob)
         url = self.url(salaries)
         response = self.client.post(url, {"project": self.pitch.pk}, headers=MODAL)
-        assert_modal(self, response, title="Move to…")
+        assert_modal(self, response, title="Move to another project")
         self.assertContains(
             response, "Secret is limited: all staff will see its items in Pitch."
         )
@@ -298,7 +298,9 @@ class MoveListTest(Fixture, TestCase):
 
     def test_the_menu(self):
         page = self.client.get(self.list.get_absolute_url())
-        self.assertContains(page, f'href="{self.url()}" data-modal>Move to…</a>')
+        self.assertContains(
+            page, f'href="{self.url()}" data-modal>Move to another project…</a>'
+        )
         # Without another project to go to, nothing
         self.client.force_login(self.bob)
         lone = project("Lone", members=[self.bob], all_access=False)

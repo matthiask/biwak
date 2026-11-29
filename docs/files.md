@@ -34,12 +34,12 @@ in the folder's order; images show a preview, files their size, docs with a task
 how many are done, folders what they hold directly ("2 folders · 3 files"). Inside a folder the first tile, "..", leads to the
 folder above (or the project's top level); the path above the title
 does too. Staff create what is here: "New folder", "New doc", "Upload
-files". A folder's "More" menu has "Edit…" (its title and color); move things between
+files". A folder's "More" menu has "Edit folder…" (its title and color); move things between
 folders with "Move to…" in their "More" menu. What's at the top of the
 project (folders, docs and files) moves to another project there too,
 with everything in it; something inside a folder moves with its
-folder, or to the top first. Messages have "Move to…" for other
-projects as well. Assigned staff who aren't in the other project are
+folder, or to the top first. Messages have "Move to another
+project…". Assigned staff who aren't in the other project are
 added to it, clients and subscribers who won't see it there are
 dropped (the dialog names them first), and if clients there would see
 it, it asks first. Every tile has the same
@@ -50,7 +50,7 @@ top-level folders, docs and files to clients there ("Show to
 clients…"), or hide them again ("Hide from clients").
 
 **Folder colors:** a folder can have a color, chosen as a row of swatches
-in "New folder" and "Edit…" (staff; "None" is the default). Its tile and
+in "New folder" and "Edit folder…" (staff; "None" is the default). Its tile and
 the icon in its page's title take the color, so you find it at a glance;
 folders without a color are grey.
 Clients see the colors too.

@@ -23,7 +23,8 @@ feedback rounds (`ui-feedback.md`).
 - **Trashing asks:** "Move to the trash? It can be restored for 30
   days."
 - **Items' "More" menu** (`items/_more.html`, on every item's page,
-  check-ins too): Move to…, Trash, "Notifications…" on lists only
+  check-ins too, in the order of "Menus" below): "Move to…", "Move to
+  trash", "Notifications…" on lists only
   (`notifications.md`), and for staff the visibility switch on items
   that have one and History (decided 2026-11-22: neither is a button of
   its own on the page, `access.md`, `feed.md`). Check-ins have it too,
@@ -50,6 +51,42 @@ feedback rounds (`ui-feedback.md`).
   the live editor instead.
 - **Showing more without crowding:** small signals on many rows, short
   excerpts on few, full content on demand (`glance.md`).
+
+## Menus
+
+Decided 2026-11-29 by the user (GitHub issue #7: the project's and the
+list's "More" menus named and ordered things differently, and "Trash"
+read as a verb, binning the project).
+
+- **One order in every menu**, grouped: about me (Notifications…,
+  Subscribers…), changing it (Edit…, Order…, Add from text…, Copy…,
+  Share…, the visibility switch), where it lives (Move to…, Merge
+  into…), looking back (History), removing it (archiving, Mark as
+  obsolete, Move to trash). The menus have no dividers; the order is the
+  grouping.
+- **An entry that opens a dialog ends in "…"**; one that acts at once
+  (Archive, Hide from clients, Mark as obsolete) or opens a page
+  (History) doesn't.
+- **Entries say what they act on** where the menu alone doesn't make it
+  clear: "Edit project…" ("Edit template…"), "Archive project"
+  ("Archive template"), "Edit list…", "Edit folder…". "Move to another
+  project…" where that's the only way it moves (lists, messages,
+  check-ins); "Move to…" where it also moves within the project (to-dos,
+  folders, docs, files).
+- **Nouns for pages, verbs for actions:** the project's trash is
+  "Deleted items" (its page's title too); "Move to trash" and the trash
+  elsewhere stay.
+- **The project's menu:** Notifications…, Edit project…, Merge into
+  another project…, Archive project (or "Bring back from the archive"),
+  Deleted items; on phones "Check-ins" first ("Phones" below).
+- **An item's menu** (`items/_more_entries.html`, every kind):
+  Notifications… (lists), Subscribers…, Edit list… / Edit folder…,
+  Order… (folders), Add from text…, Copy… (lists), Share…, Show to
+  clients… / Hide from clients, Move to… / Move to another project…,
+  History, Archive (lists), Mark as obsolete (to-dos), Move to trash.
+  A list's "Edit list…" is there, not a button next to "More": the
+  list's header has only the view switch, the filters and "More".
+- **The palette names them the same** (`biwak/palette/actions.py`).
 
 ## Layout
 

@@ -1,10 +1,10 @@
 {% extends "base.html" %}
 {% load biwak i18n %}
-{% block title %}{% translate "Trash" %} – {{ project }} – Biwak{% endblock %}
+{% block title %}{% translate "Deleted items" %} – {{ project }} – Biwak{% endblock %}
 
 {% block content %}
   {% include "_breadcrumbs.html" %}
-  <h1 class="mb-2">{% translate "Trash" %}</h1>
+  <h1 class="mb-2">{% translate "Deleted items" %}</h1>
   <p class="text-body-secondary">
     {% blocktranslate %}Trashed items are deleted for good after {{ days }} days, with everything in them.{% endblocktranslate %}
   </p>

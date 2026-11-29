@@ -188,7 +188,7 @@ class MergeForm(Confirming):
 
 
 def project_merge(request, pk):
-    """ "Merge into…" of a project's "More" menu (a modal, also a page):
+    """ "Merge into another project…" of a project's "More" menu (a modal, also a page):
     own staff, not for templates or archived projects"""
     project = project_for(request, pk)
     if not project_ops.can_merge(request.user):
@@ -222,7 +222,7 @@ def project_merge(request, pk):
     return form_response(
         request,
         form,
-        title=_("Merge into…"),
+        title=_("Merge into another project"),
         project=project,
         cancel_url=project.get_absolute_url(),
         intro=_(

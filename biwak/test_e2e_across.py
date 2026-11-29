@@ -70,8 +70,8 @@ class AcrossTest(E2ETestCase):
         page = self.page
         self.goto(page, self.list.get_absolute_url())
         page.get_by_text("More", exact=True).click()
-        page.get_by_role("link", name="Move to…").click()
-        dialog = page.get_by_role("dialog", name="Move to…")
+        page.get_by_role("link", name="Move to another project…").click()
+        dialog = page.get_by_role("dialog", name="Move to another project")
         self.choose(dialog, "Project", "shop", "Shop")
         dialog.get_by_role("button", name="Move").click()
         expect(dialog.locator("[data-new-clients]")).to_contain_text(
