@@ -828,6 +828,9 @@ item moved alone to another project got its row in the old one). **Links to
   recording's comments (read completely, or a count of none) were
   trashed in Basecamp: only listed in the report ("Comments trashed in
   Basecamp, kept here:"), they stay (Biwak can't trash a comment).
+  A comment **without text** in Basecamp reads "(empty comment)" (Biwak's
+  can't be blank; stored in English like "(internal)"; found 2026-11-29
+  in an import, it aborted the run; a placeholder decided by the user).
   **Restored in Basecamp** after the import trashed it (decided
   2026-11-28 by the user, verification round 2: it stayed in the trash,
   was deleted after 30 days and never imported again): restored here, as

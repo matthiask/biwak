@@ -192,6 +192,11 @@ class ImportRefused(Exception):
     written"""
 
 
+# A comment without text in Basecamp: Biwak's can't be blank (decided
+# 2026-11-29 by the user, found in an import; stored, like "(internal)")
+EMPTY_COMMENT = "(empty comment)"
+
+
 class Report:
     """What a run did (or, in a dry run, would do)"""
 
@@ -2333,12 +2338,15 @@ class Importer(Resolver):
             when = parse_time(comment["created_at"])
 
             def create(comment=comment, author=author, when=when):
-                content = self._md(
-                    comment.get("content"),
-                    comment.get("content_attachments"),
-                    project=item.project,
-                    author=author,
-                    item=item,
+                content = (
+                    self._md(
+                        comment.get("content"),
+                        comment.get("content_attachments"),
+                        project=item.project,
+                        author=author,
+                        item=item,
+                    )
+                    or EMPTY_COMMENT
                 )
                 with importing(at=when):
                     created = ops.add_comment(item, author=author, content=content)
