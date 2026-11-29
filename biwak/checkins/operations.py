@@ -473,7 +473,11 @@ def _answered_ids(occurrence):
 
 def missing(occurrence):
     """Those asked who haven't answered, still asked and still
-    allowed to see the question"""
+    allowed to see the question; nobody for an imported occurrence
+    (decided 2026-11-29 by the user, verification round 6: Basecamp's
+    last one listed who answered there and had the answer trashed)"""
+    if occurrence.imported:
+        return []
     done = _answered_ids(occurrence)
     return [u for u in _recipients(occurrence.question, occurrence) if u.pk not in done]
 
@@ -682,10 +686,15 @@ def answers_of(occurrence):
 
 
 def latest_occurrence(item):
-    """The question's latest ``Occurrence`` (``schedule.latest_due()`` is
-    the date the rule asks)"""
+    """The question's latest ``Occurrence`` asked in Biwak, the default to
+    answer and the one missing people (``schedule.latest_due()`` is the
+    date the rule asks). Imported ones aren't (decided 2026-11-29 by the
+    user, verification round 6): with only those, None, as if never asked."""
     return (
-        Occurrence.objects.filter(question__item=item).order_by("-date", "-pk").first()
+        Occurrence.objects
+        .filter(question__item=item, imported=False)
+        .order_by("-date", "-pk")
+        .first()
     )
 
 

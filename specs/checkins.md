@@ -300,7 +300,20 @@ Traps the tests cover (`schedule.py`):
 - Staff create, edit, pause and resume questions; the person's open
   questions ("due") on the project page and Home. Imported occurrences
   are never due (decided 2026-11-29 by the user, verification round 6;
-  `import-basecamp.md`).
+  `import-basecamp.md`), **miss nobody and aren't the default to
+  answer** (decided 2026-11-29 by the user, verification round 6:
+  Basecamp's last one, months old and never summarized, was the target
+  of "Answer", and a trashed answer put its author under "hasn't
+  answered yet"): `missing()` is nobody for them (the page's "Hasn't
+  answered yet", the API's `missing`), `latest_occurrence()` the latest
+  asked in Biwak (the page's "Answer" at the top, the form without
+  `?occurrence=`, the API without `occurrence_id` and its
+  `latest_occurrence_id`, `biwak checkins answer` without
+  `--occurrence`). With only imported ones the question counts as not
+  asked yet, the smallest rule: no "Answer" at the top, the form without
+  `?occurrence=` a 404, the API (400) and the CLI "The question hasn't
+  been asked yet."; an imported occurrence is answered by choosing it
+  (its own "Answer", `?occurrence=`, `occurrence_id`, `--occurrence`).
 - API: questions, occurrences with answers (cursor-paginated), answering,
   the mail mode, `GET /api/v1/me/checkins/due/`. CLI: `biwak checkins
   --project PROJECT`, `biwak checkins show|answer|due|create|update|pause|resume|mail`

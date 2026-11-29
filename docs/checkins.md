@@ -50,7 +50,10 @@ keeps your text. A check-in waiting for
 you shows on Home and on the project's page.
 
 There are no reminders: the mail is the only time you are asked. Who
-hasn't answered yet is listed on the question's page. Somebody away
+hasn't answered yet is listed on the question's page. Rounds brought
+from Basecamp list nobody, and "Answer" (on the page, in the CLI)
+answers the latest round asked in Biwak; to answer an imported round,
+use its own "Answer". Somebody away
 (out of office, see [Notifications](notifications.md)) isn't asked that
 time and isn't missing.
 

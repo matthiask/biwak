@@ -61,7 +61,9 @@ Projekts.
 
 Es gibt keine Erinnerungen: Die Mail ist das einzige Mal, dass du
 gefragt wirst. Wer noch nicht geantwortet hat, steht auf der Seite der
-Frage. Wer abwesend ist (siehe
+Frage. Runden aus Basecamp nennen niemanden, und „Antworten“ (auf der
+Seite, im CLI) beantwortet die letzte Runde, die Biwak gefragt hat; eine
+importierte Runde beantwortest du mit ihrem eigenen „Antworten“. Wer abwesend ist (siehe
 [Benachrichtigungen](notifications.de.md)), wird dieses Mal nicht
 gefragt und fehlt nicht.
 

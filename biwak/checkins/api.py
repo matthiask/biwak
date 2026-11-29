@@ -103,7 +103,7 @@ def _question_context(request, items):
     pks = [item.pk for item in items]
     latest = dict(
         Occurrence.objects
-        .filter(question__in=pks)
+        .filter(question__in=pks, imported=False)  # ops.latest_occurrence()
         .order_by("question", "-date", "-pk")
         .distinct("question")
         .values_list("question", "pk")
