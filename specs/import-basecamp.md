@@ -302,6 +302,13 @@ were written on what was imported before).
   activity times (an UPDATE each): `recompute_activity()` sets them
   once per project, also when the import stops halfway (as far as it
   got), the same times as before.
+  What a new item can't have isn't asked (2026-11-29, verification
+  round 5's still open: the first run's count had crept over
+  `QueriesTest`'s limit): assignees and a completion of a new to-do,
+  archiving to undo where nothing changes, a new item's switch (as the
+  operation left it), and its state is stored with its mapping. Round
+  5's additions (`_trashed()`, `_still_inside()`, `_visibility()`) ask
+  once per project or only for what was imported before.
   `QueriesTest` keeps the first run's count from creeping back.
 - **Rates:** at most 50 requests per 10 seconds, 429 waited out
   (`Retry-After`); one request per recording for its comments and its

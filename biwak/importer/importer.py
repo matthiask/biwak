@@ -578,12 +578,15 @@ class Importer(Resolver):
                 mapped.save(update_fields=["deleted_at"])
         return mapped, target
 
-    def _remember(self, bc_type, bc_id, obj):
+    def _remember(self, bc_type, bc_id, obj, **state):
+        """``state``: the recording's (``_state()``), when it was read
+        completely with it, in the same query"""
         key = (bc_type, bc_id)
         fields = {
             "content_type": ContentType.objects.get_for_model(obj),
             "object_id": obj.pk,
             "imported_at": timezone.now(),
+            **state,
         }
         if bc_type not in REMADE:
             fields["basecamp_bucket"] = self._bucket
@@ -640,12 +643,15 @@ class Importer(Resolver):
                 if isinstance(found, Item):
                     self._created_items.add(found.pk)
                 self._in_trash(found)
-                self._remember(bc_type, rec["id"], found)
+                # Read completely with it unless the caller follows it
+                state = {} if follow else self._state(rec)
+                self._remember(bc_type, rec["id"], found, **state)
                 self._created.add((bc_type, rec["id"]))
-            elif update is not None:
-                update(found)
-            if not follow:
-                self._settle(bc_type, rec)
+            else:
+                if update is not None:
+                    update(found)
+                if not follow:
+                    self._settle(bc_type, rec)
         return found
 
     def _in_bucket(self, mapped):
@@ -688,14 +694,18 @@ class Importer(Resolver):
             and mapped.basecamp_comments_count == comment_count(rec)
         )
 
+    def _state(self, rec):
+        """What is stored of a recording read completely"""
+        return {
+            "basecamp_updated_at": parse_time(rec.get("updated_at")),
+            "basecamp_comments_count": comment_count(rec),
+        }
+
     def _settle(self, bc_type, rec):
         """Stores the state of the recording, read completely now"""
         if self.dry:
             return
-        state = {
-            "basecamp_updated_at": parse_time(rec.get("updated_at")),
-            "basecamp_comments_count": comment_count(rec),
-        }
+        state = self._state(rec)
         mapped = self._mappings.get((bc_type, rec["id"]))
         seen = self._visible_seen.pop((bc_type, rec["id"]), None)
         if (
@@ -2174,7 +2184,10 @@ class Importer(Resolver):
         (``_settle()``).
         Undoing a switch in Biwak (``--full``: switching doesn't change
         ``updated_at``) happens now (``_changing()``)."""
-        item.refresh_from_db()
+        if (bc_type, rec["id"]) not in self._created:
+            # Created in this run: as the operation left it (a query less
+            # per item on the first run)
+            item.refresh_from_db()
         if not item.has_switch:
             return
         if item.visible_to_clients != visible:
@@ -2196,11 +2209,15 @@ class Importer(Resolver):
     def _status(self, item, rec):
         """Lists stay archived (to-dos are completed, not archived)"""
         archived = rec.get("status") == "archived"
+        if archived and item.status == Status.ACTIVE:
+            change = ops.archive
+        elif not archived and item.status == Status.ARCHIVED:
+            change = ops.unarchive
+        else:
+            # Nothing to change: no query for what it would undo
+            return
         with self._changing(rec, item, [Action.ARCHIVED, Action.UNARCHIVED]):
-            if archived and item.status == Status.ACTIVE:
-                ops.archive(item, actor=None)
-            elif not archived and item.status == Status.ARCHIVED:
-                ops.unarchive(item, actor=None)
+            change(item, actor=None)
 
     def _comments(self, rec, item, *, path=None, bc_type="Comment"):
         """``path`` and ``bc_type``: an email forward's replies. Whether
@@ -2318,9 +2335,10 @@ class Importer(Resolver):
         item = Item.objects.get(pk=item.pk)
         return people_who_see(item.project, item.is_client_visible, active=False)
 
-    def _sync_assignees(self, item, people, actor):
+    def _sync_assignees(self, item, people, actor, *, new=False):
+        """``new``: a to-do just created has nobody assigned"""
         wanted = [u for u in (self._user(p) for p in people) if u]
-        current = set(item.todo.assignees.all())
+        current = set() if new else set(item.todo.assignees.all())
         for user in wanted:
             if user in current:
                 continue
@@ -2623,7 +2641,9 @@ class Importer(Resolver):
             # later: Basecamp doesn't say who assigned)
             if created:
                 with importing(at=parse_time(rec["created_at"])):
-                    self._sync_assignees(todo, rec.get("assignees", []), todo.creator)
+                    self._sync_assignees(
+                        todo, rec.get("assignees", []), todo.creator, new=True
+                    )
             else:
                 self._move_todo(todo, item, group, rec)
                 with self._changing(rec, todo, [Action.ASSIGNED, Action.UNASSIGNED]):
@@ -2779,7 +2799,7 @@ class Importer(Resolver):
         time Basecamp last changed them (the archiving), by nobody as
         Basecamp's change: the API doesn't say who archived (decided
         2026-11-28). A ``new`` to-do has nothing done in Biwak to undo."""
-        done = Todo.objects.get(item=todo).is_completed
+        done = not new and Todo.objects.get(item=todo).is_completed
         archived = rec.get("status") == "archived"
         if (rec.get("completed") or archived) and not done:
             completion = rec.get("completion") or {}

@@ -576,8 +576,11 @@ class QueriesTest(ImportCase):
         # originals' trash, one query each, imported occurrences counted
         # their answers' authors as asked, one query each, and the
         # project's questions and forwards were compared with Basecamp's
-        # listings, 2026-11-28)
-        self.assertLessEqual(len(queries.captured_queries), 1432)
+        # listings, 2026-11-28; 1,440 on 2026-11-29, over the limit, and
+        # 1,378 after the import stopped asking about what a new item
+        # can't have: assignees, a completion, archiving to undo, its
+        # switch, its state stored apart)
+        self.assertLessEqual(len(queries.captured_queries), 1380)
 
     def test_an_interrupted_run_leaves_the_activity_as_far_as_it_got(self):
         def fail(path):
