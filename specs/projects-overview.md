@@ -3,7 +3,44 @@
 `/projects/` (Home is `/`, `dashboard.md`): which projects matter to the
 person and where something is going on.
 
-**Status:** built (2026-11-20).
+**Status:** built (2026-11-20); one's own projects and "Discover
+projects" built 2026-11-29.
+
+## One's own projects, and the others to discover
+
+Decided 2026-11-29 by the user: own staff open every all-access project
+without being a member, and the page listed them all as cards, members
+or not, with nothing showing who is a member.
+
+- **The page lists the projects you're a member of plus the ones you
+  bookmarked without joining** (a bookmark is explicit interest;
+  `overview()` in `biwak/projects/overview.py`). The other active
+  all-access projects are to discover. Clients and externals are
+  members of every project they open, so nothing changes for them.
+- **"Discover projects"** (German "Projekte entdecken"),
+  `?discover=1`, switched to like the archive (the same htmx switch of
+  `projects/_page.html`, a link next to "Archive", back with "Active
+  projects"): the active all-access projects you aren't a member of and
+  haven't bookmarked (`discover()`), alphabetical, each with "Join",
+  which opens the project as the join button always did (and as "All
+  projects" does). Only for people who see all-access projects
+  (`User.sees_all_access`: own staff, admins too); clients and externals
+  get neither the link nor the list (`?discover=1` is the usual page for
+  them). Admins' "All projects" stays as it is, and stays off the
+  discover list.
+- **A plain list, like the archive, not cards:** the cards are for the
+  projects one works in (one's to-dos, the bookmark, the whole card a
+  link), and none of that fits a project one isn't in yet; a row with
+  the name, the description's first line and "Join" is a list to pick
+  from, as the archive is.
+- **Empty:** "No projects to discover." in the list (`ui.md`); the
+  projects page without a project says "You're not in a project yet."
+  (Home's words) with a link to discover for those who can, "No
+  projects yet." otherwise.
+- The command palette has "Discover projects" for them, like "All
+  projects" and "Go to templates".
+- Home stays as it was (`dashboard.md`): its cards are the bookmarked
+  projects, else the recent ones one is a member of, both on the page.
 
 ## Favorites are bookmarked projects
 
@@ -82,4 +119,6 @@ include. Each card, and nothing more:
 `GET /api/v1/projects/` takes `order` (`activity` or `name`) and
 `archived=true` (alphabetical), favorites first; every project carries
 `is_bookmarked` and `last_activity_at` (the person's column). `biwak
-projects [--order activity|name]` marks favorites with `*`.
+projects [--order activity|name]` marks favorites with `*`. Like the
+page (decided 2026-11-29), the active projects are those one is a
+member of or bookmarked.

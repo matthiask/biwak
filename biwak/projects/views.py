@@ -27,7 +27,11 @@ from biwak.organizations.people import (
 )
 from biwak.projects import operations as project_ops, template_views
 from biwak.projects.models import Project
-from biwak.projects.overview import ProjectOrder, overview
+from biwak.projects.overview import (
+    ProjectOrder,
+    discover as discover_projects,
+    overview,
+)
 from biwak.projects.template_views import clients_note, templates_for
 
 
@@ -37,23 +41,30 @@ def project_for(request, pk):
     return get_object_or_404(Project.objects.accessible_to(request.user), pk=pk)
 
 
-def _list_context(request, archived):
+def _list_context(request, *, archived=False, discover=False):
     order = request.GET.get("order")
     if order not in ProjectOrder.values:
         order = ProjectOrder.ACTIVITY
+    can_discover = request.user.sees_all_access
+    discover = discover and can_discover and not archived
     if archived:
         # A plain alphabetical list, without cards
         projects = Project.objects.accessible_to(request.user).filter(
             archived_at__isnull=False, is_template=False
         )
+    elif discover:
+        # A plain alphabetical list too, with "Join" (decided 2026-11-29)
+        projects = discover_projects(request.user)
     else:
         projects = overview(request.user, order)
     return {
         "projects": projects,
         # Admins find every project there, limited ones to join too
         # (specs/handover.md)
-        "all_projects": not archived and request.user.is_admin,
+        "all_projects": not archived and not discover and request.user.is_admin,
         "archived": archived,
+        "discover": discover,
+        "can_discover": can_discover,
         "can_create": project_ops.can_create_project(request.user),
         "can_use_templates": project_ops.can_use_templates(request.user),
         "order": order,
@@ -62,7 +73,11 @@ def _list_context(request, archived):
 
 
 def project_list(request):
-    context = _list_context(request, bool(request.GET.get("archived")))
+    context = _list_context(
+        request,
+        archived=bool(request.GET.get("archived")),
+        discover=bool(request.GET.get("discover")),
+    )
     # Archiving from a project's menu comes here, with the message and Undo
     pk = request.session.pop("archived_project", None)
     if pk:

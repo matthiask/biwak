@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Biwak\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-29 08:48+0100\n"
+"POT-Creation-Date: 2026-11-29 09:31+0100\n"
 "PO-Revision-Date: 2026-11-22 14:00+0100\n"
 "Last-Translator: Biwak\n"
 "Language-Team: German\n"
@@ -4996,6 +4996,10 @@ msgstr "Design wechseln"
 msgid "New project"
 msgstr "Neues Projekt"
 
+#: biwak/palette/actions.py biwak/templates/projects/_page.html
+msgid "Discover projects"
+msgstr "Projekte entdecken"
+
 #: biwak/palette/actions.py
 msgid "Go to templates"
 msgstr "Zu den Vorlagen"
@@ -8567,6 +8571,19 @@ msgstr "Rückgängig"
 msgid "No archived projects."
 msgstr "Keine archivierten Projekte."
 
+#: biwak/templates/projects/_page.html biwak/templates/projects/all.html
+#: biwak/templates/projects/project_detail.html
+msgid "Join"
+msgstr "Beitreten"
+
+#: biwak/templates/projects/_page.html
+msgid "No projects to discover."
+msgstr "Keine Projekte zu entdecken."
+
+#: biwak/templates/projects/_page.html biwak/templates/projects/home.html
+msgid "You're not in a project yet."
+msgstr "Du bist noch in keinem Projekt."
+
 #: biwak/templates/projects/_page.html
 msgid "No projects yet."
 msgstr "Noch keine Projekte."
@@ -8590,11 +8607,6 @@ msgstr "Von inaktiven Personen"
 #: biwak/templates/projects/all.html
 msgid "Last activity"
 msgstr "Letzte Aktivität"
-
-#: biwak/templates/projects/all.html
-#: biwak/templates/projects/project_detail.html
-msgid "Join"
-msgstr "Beitreten"
 
 #: biwak/templates/projects/all.html
 msgid "No projects."
@@ -8628,10 +8640,6 @@ msgstr "Neueste Änderungen"
 #: biwak/templates/projects/home.html
 msgid "Bookmark projects to keep them here."
 msgstr "Setze Lesezeichen auf Projekte, um sie hier zu behalten."
-
-#: biwak/templates/projects/home.html
-msgid "You're not in a project yet."
-msgstr "Du bist noch in keinem Projekt."
 
 #: biwak/templates/projects/home.html
 msgid "All bookmarks"

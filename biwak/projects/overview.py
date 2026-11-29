@@ -1,6 +1,7 @@
 """The projects page and the API's list (specs/projects-overview.md):
 active projects with favorites first, ordered by activity or name, in a
-fixed number of queries however many projects there are."""
+fixed number of queries however many projects there are; and the ones to
+discover."""
 
 from django.db import models
 from django.db.models import Count, Exists, F, OuterRef, Q
@@ -23,13 +24,8 @@ def activity_column(user):
     return "last_client_activity_at" if user.is_client else "last_activity_at"
 
 
-def overview(user, order=None):
-    """Active projects with ``is_bookmarked``, ``activity`` (the time
-    matching the person), ``has_clients`` (staff only; always false for
-    clients) and the person's ``open_count`` and ``overdue_count`` of
-    to-dos, which are zero when there are none."""
-    order = order or ProjectOrder.ACTIVITY
-    projects = (
+def _active(user):
+    return (
         Project.objects
         .accessible_to(user)
         .active()
@@ -43,6 +39,32 @@ def overview(user, order=None):
             ),
         )
     )
+
+
+def discover(user):
+    """The active projects the person can open without being a member and
+    hasn't bookmarked, by name, with the annotations of ``overview()``'s
+    projects but the counts: the all-access projects to join (decided
+    2026-11-29 by the user). Only for people who see all-access projects;
+    clients and externals are members of everything they open."""
+    if not user.sees_all_access:
+        return Project.objects.none()
+    return (
+        _active(user)
+        .filter(user_is_member=False, is_bookmarked=False)
+        .order_by(Lower("name"), "pk")
+    )
+
+
+def overview(user, order=None):
+    """Active projects the person is a member of or bookmarked (decided
+    2026-11-29 by the user: the others are to discover, ``discover()``)
+    with ``is_bookmarked``, ``activity`` (the time matching the person),
+    ``has_clients`` (staff only; always false for clients) and the person's
+    ``open_count`` and ``overdue_count`` of to-dos, which are zero when
+    there are none."""
+    order = order or ProjectOrder.ACTIVITY
+    projects = _active(user).filter(Q(user_is_member=True) | Q(is_bookmarked=True))
     if user.is_client:
         has_clients = False
     else:

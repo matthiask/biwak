@@ -13,7 +13,7 @@ from biwak.bookmarks import operations as bookmark_ops
 from biwak.checkins import operations as checkin_ops
 from biwak.checkins.support import MONDAY_9, at
 from biwak.items import operations as ops
-from biwak.test_utils import person, project
+from biwak.test_utils import external, person, project
 
 
 def palette_data(response):
@@ -104,6 +104,15 @@ class EverywhereTest(ActionsBase):
                     actions["Keyboard shortcuts"]["url"], "/help/keyboard/"
                 )
                 self.assertEqual(actions["Help"]["group"], "everywhere")
+
+    def test_discover_projects_is_for_who_sees_all_access_projects(self):
+        """Like the projects page's link (specs/projects-overview.md)"""
+        action = self.actions(self.ada, "/")["Discover projects"]
+        self.assertEqual(action["type"], "link")
+        self.assertEqual(action["url"], "/projects/?discover=1")
+        self.assertTrue(action["exact"])
+        self.assertNotIn("Discover projects", self.actions(self.cleo, "/"))
+        self.assertNotIn("Discover projects", self.actions(external(), "/"))
 
     def test_new_project_is_for_staff(self):
         self.assertEqual(self.actions(self.ada, "/")["New project"]["type"], "modal")
