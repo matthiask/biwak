@@ -31,6 +31,7 @@ from biwak.api_conventions import (
     ItemOut,
     PersonOut,
     Refused,
+    SomeoneOut,
     Title,
     ask,
     html,
@@ -39,6 +40,7 @@ from biwak.api_conventions import (
     paginated,
     person_out,
     refuse_client_switch,
+    someone_out,
 )
 from biwak.items import due, operations as ops, stale
 from biwak.items.filters import NO_GROUP, in_group
@@ -338,9 +340,11 @@ def group_delete(request, group_id: int):
 
 
 class AssigneeOut(PersonOut):
-    assigned_by: PersonOut | None = Field(
+    assigned_by: PersonOut | SomeoneOut | None = Field(
         description="Who assigned them; null for assignments from before it"
-        " was stored, imported ones and people who were deleted."
+        " was stored, imported ones and people who were deleted;"
+        ' {"id": null, "name": "Someone"} for somebody the reader may not'
+        " know (clients and externals: the project's members)."
     )
 
 
@@ -414,12 +418,22 @@ def todo_out(item, user):
 
 def _assignees_out(item, todo, user):
     """Those the reader may know (``people_known_to()``: clients and
-    externals don't learn about people removed from the project)"""
+    externals don't learn about people removed from the project), and who
+    assigned them, "Someone" if the reader may not know them (decided
+    2026-11-29 by the user, verification round 4)"""
     from biwak.projects.models import known_ids_for
 
     known = known_ids_for(user, item)
+
+    def assigner(assignment):
+        if assignment.assigned_by_id is None:
+            return None
+        if known is not None and assignment.assigned_by_id not in known:
+            return someone_out()
+        return person_out(assignment.assigned_by)
+
     return [
-        person_out(a.user) | {"assigned_by": person_out(a.assigned_by)}
+        person_out(a.user) | {"assigned_by": assigner(a)}
         for a in todo.assignment_set.all()
         if known is None or a.user_id in known
     ]

@@ -266,6 +266,22 @@ class APITest(AssignedByTestCase):
             self.assertIsNone(by_name["Cleo"]["assigned_by"])
             self.assertIn("name", by_name["Bob"])
 
+    def test_someone_for_people_the_reader_may_not_know(self):
+        """Clients and externals read "Someone" for an assigner they may
+        not know (decided 2026-11-29 by the user, verification round 4),
+        also for one who assigned while the to-do was internal"""
+        eve = person("Eve")  # Staff, no member: clients don't know her
+        item = self.todo("Pack", todolist=self.internal)
+        ops.assign(item, [self.bob], actor=eve)
+        ops.move_todo(item, todolist=self.shared, actor=self.ada)
+        data = self.get(self.cleo).json()["results"][0]
+        assigned_by = data["assignees"][0]["assigned_by"]
+        self.assertEqual(assigned_by, {"id": None, "name": "Someone"})
+        self.assertNotIn("Eve", str(data))
+        # Staff know her
+        data = self.get(self.ada).json()["results"][0]
+        self.assertEqual(data["assignees"][0]["assigned_by"]["id"], eve.pk)
+
     def test_the_single_to_do_and_a_list_have_it_too(self):
         item = self.todo("Pack", assignees=[self.bob])
         _token, secret = APIToken.create_for(user=self.ada, title="T", access="read")

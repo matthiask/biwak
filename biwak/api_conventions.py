@@ -15,6 +15,8 @@
 - Errors are ``{"detail": "..."}``, validation errors ninja's list (422);
   the model's ``ValidationError`` is a 400 (``biwak/api.py``). A refusal
   saying what to send to go ahead (``Refused``) adds ``send``.
+- People the reader may not know are ``{"id": null, "name": "Someone"}``
+  where a person names who did something to others (``SomeoneOut``).
 """
 
 import base64
@@ -130,6 +132,18 @@ class PersonOut(Schema):
     away_note: str = Field(
         "", description="The note of the person away, one line; empty otherwise."
     )
+
+
+class SomeoneOut(Schema):
+    """Somebody the reader may not know (``Project.known_ids()``,
+    specs/access.md): no ID, "Someone" in the reader's language"""
+
+    id: None = None
+    name: str
+
+
+def someone_out():
+    return {"id": None, "name": gettext("Someone")}
 
 
 def person_out(user):

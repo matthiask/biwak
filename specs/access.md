@@ -63,7 +63,10 @@ through every entry point (`AGENTS.md`).
     history, like the feed and the timeline, names who made a change
     also to externals who may not otherwise know them (acting counts,
     like clients seeing who completed a to-do); only the people a change
-    is about (assignees, people asked) read "someone" when unknown. The
+    is about (assignees, people asked) read "someone" when unknown, and
+    who assigned somebody (the API's `assigned_by`: "Someone", decided
+    2026-11-29 by the user, verification round 4; the pages don't show
+    it). The
     old title of a list moved
     out of sight shows in the feed only to own staff. Errors naming
     people by ID say nothing about who exists.

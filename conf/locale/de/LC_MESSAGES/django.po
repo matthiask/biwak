@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Biwak\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-29 01:46+0100\n"
+"POT-Creation-Date: 2026-11-29 01:48+0100\n"
 "PO-Revision-Date: 2026-11-22 14:00+0100\n"
 "Last-Translator: Biwak\n"
 "Language-Team: German\n"
@@ -2106,6 +2106,10 @@ msgstr "Dieses Projekt hat keine Kund:innen: Was darin erstellt wird, ist intern
 msgid "Leave out “visible_to_clients”, or show it to clients later (“items/{id}/visibility/”)."
 msgstr "Lass „visible_to_clients“ weg oder zeige es den Kund:innen später („items/{id}/visibility/“)."
 
+#: biwak/api_conventions.py biwak/items/editing.py
+msgid "Someone"
+msgstr "Jemand"
+
 #: biwak/api_conventions.py
 msgid "Invalid cursor."
 msgstr "Ungültiger Cursor."
@@ -3566,10 +3570,6 @@ msgstr "Du hast das %(when)s (anderswo) geändert, deshalb wurden deine Änderun
 #, python-format
 msgid "%(name)s changed this %(when)s, while you were editing, so your changes weren't saved. Copy your text, then reload the page."
 msgstr "%(name)s hat das %(when)s geändert, während du es bearbeitet hast, deshalb wurden deine Änderungen nicht gespeichert. Kopiere deinen Text und lade dann die Seite neu."
-
-#: biwak/items/editing.py
-msgid "Someone"
-msgstr "Jemand"
 
 #: biwak/items/filters.py
 msgid "Nobody active"
