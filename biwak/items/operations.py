@@ -2463,8 +2463,16 @@ def update_list(
     item, *, actor, title=_UNCHANGED, description=_UNCHANGED, view=_UNCHANGED
 ):
     """Changes what's given and differs; records an edit only then, like
-    ``update_todo()``"""
+    ``update_todo()``. ``Gone`` for a list trashed after the request read
+    it, read again under its project's lock (found 2026-11-29,
+    verification round 10: the edit was saved in the trash); not while
+    importing."""
     lock_projects_of(item)
+    if (
+        not is_importing()
+        and Item.objects.filter(pk=item.pk, status=Status.TRASHED).exists()
+    ):
+        raise Gone
     todolist = item.todolist
     edited = False
     if title is not _UNCHANGED and title != item.title:

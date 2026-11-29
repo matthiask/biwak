@@ -207,7 +207,11 @@ def list_update(request, list_id: int, data: ListPatch):
     ):
         bad_request(_("Leave out what doesn't change instead of sending null."))
     if changes:
-        ops.update_list(item, actor=request.user, **changes)
+        try:
+            ops.update_list(item, actor=request.user, **changes)
+        except ops.Gone as exc:
+            # Trashed meanwhile (verification round 10, 2026-11-29)
+            raise refusal(exc) from exc
     try:
         if data.archived:
             ops.archive(item, actor=request.user)
