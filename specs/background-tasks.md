@@ -4,6 +4,7 @@ Slow work out of the request: previews first, then what today waits for
 the next cron run or a night. Django's task framework (`django.tasks`,
 Django 6.1) with a durable backend: [Threadmill](https://github.com/codingjoe/threadmill)
 (Redis) or a database queue, [django-tasks-db](https://github.com/RealOrangeOne/django-tasks-db)
+or [django-dbtasks](https://github.com/imsweb/django-dbtasks)
 (PostgreSQL), see "The backend" (decided 2026-11-29 by the user: "we
 are using async and should move to tasks anyway"; Threadmill suggested
 by the user, a database queue as the alternative).
@@ -64,20 +65,24 @@ come first.
 Both are durable and keep `django.tasks`' interface, so the choice can
 change later without touching the tasks.
 
-| | Database queue (django-tasks-db) | Threadmill (Redis) |
-|---|---|---|
-| Runs on | PostgreSQL we already have (through PgBouncer: the worker claims rows in a transaction) | Redis 7+, persistent, **without eviction**: not the shared cache of `CACHE_URL` (may evict); its own Redis or database, `TASKS_REDIS_URL` |
-| Enqueuing | in the change's transaction (atomic) | after the commit |
-| Worker | `manage.py db_worker` (polls the table) | `manage.py threadmill worker` (processes and threads, `--max-tasks`, graceful shutdown) |
-| Retries | the framework's attempts; a retry with a delay is the task enqueuing itself again (`run_after`), to check when building | `retry=` callbacks, `ExponentialBackoff` |
-| A worker dying mid-task | to check when building (how the worker reclaims a claimed task) | the lease expires, the task runs again |
-| Old results | `prune_db_task_results` (in `fairy_tasks`) | `result_ttl` |
-| Throughput | ~1,800 tasks/s per worker (Threadmill's benchmark): far above ours | ~20,000 tasks/s |
-| Extras | admin for tasks | Sentry metrics, a TUI inspector, KEDA queue stats |
-| Audit | the tasks table left out of the audit log | nothing in PostgreSQL |
+| | django-tasks-db | django-dbtasks | Threadmill |
+|---|---|---|---|
+| By | the author of Django's task framework (0.13) | imsweb (0.5; license not stated on PyPI: to check) | codingjoe (0.11, BSD-2) |
+| Runs on | PostgreSQL we already have (the worker claims rows in a transaction: fine behind PgBouncer) | the same | Redis 7+, persistent, **without eviction**: not the shared cache of `CACHE_URL`; its own, `TASKS_REDIS_URL` |
+| Enqueuing | in the change's transaction (atomic) | the same | after the commit |
+| Worker | `manage.py db_worker` (polls) | `manage.py taskrunner` (workers; can run in a thread, `serve` with Granian for development) | `manage.py threadmill worker` (processes and threads, `--max-tasks`, graceful shutdown) |
+| **Periodic tasks** | no (cron stays) | **yes**: crontab strings in the settings (`periodic`), run by the runner: could replace the argocd cron jobs (`send_mails` each minute, `fairy_tasks` daily) | no (cron stays) |
+| Retries | the framework's attempts; a delayed retry is the task enqueuing itself (`run_after`), to check | to check | `retry=`, `ExponentialBackoff` |
+| A worker dying mid-task | to check | to check | the lease expires, the task runs again |
+| Old results | `prune_db_task_results` | `retain` | `result_ttl` |
+| Tests | the immediate backend | `RunnerTestCase`, or `immediate` | the immediate backend |
+| Extras | admin | signals (`task_enqueued`, …) | Sentry metrics, TUI inspector, KEDA queue stats |
 
-Recommendation: the **database queue** to start (no new service, atomic
-enqueuing, our volume is small); Threadmill when retries with backoff,
+Recommendation: a **database queue** to start (no new service, atomic
+enqueuing, our volume is small); between the two, **django-dbtasks** if
+its license fits and its handling of a dying worker holds up, for the
+periodic tasks (the cron jobs move into the code, tested and deployed
+with it), else django-tasks-db; Threadmill when retries with backoff,
 leases or scaling matter more than one service less. Decided by the
 user: see the questions.
 
@@ -111,14 +116,15 @@ user: see the questions.
   instead of the minute's cron run.
 - **The Basecamp import** as a task (started from the admin or the CLI,
   its report stored and mailed), so a run doesn't depend on a laptop.
-- **`fairy_tasks`' daily jobs** stay cron: they're periodic, not
-  triggered.
+- **The cron jobs** (`send_mails` every minute, `fairy_tasks` daily, in
+  the argocd repository) stay cron, unless the backend runs periodic
+  tasks (django-dbtasks): then they become periodic tasks in the code.
 
 ## Questions (for the user)
 
-1. **The backend:** the database queue (django-tasks-db) to start, or
-   Threadmill with a Redis of its own (persistent, no eviction; a
-   separate Redis or a second database on one reconfigured)?
+1. **The backend:** a database queue to start (django-dbtasks for its
+   periodic tasks if its license fits, else django-tasks-db), or
+   Threadmill with a Redis of its own (persistent, no eviction)?
 2. **A task's time limit for PDFs:** 60 seconds like the night now, or
    another?
 3. **Waiting previews on the page:** the icon until a reload, or the
