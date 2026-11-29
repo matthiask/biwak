@@ -90,3 +90,27 @@ class ThreeWayTest(TransactionTestCase):
         self.assertEqual(d.parent_id, b.pk)
         self.assertTrue(fresh(c).is_client_visible)
         self.assertFalse(d.is_client_visible)
+
+
+class PublicLinkWhileListArchivedTest(TransactionTestCase):
+    """Sharing a to-do locked it, its links and the project, not its list:
+    archiving the list ended its to-dos' links before the new one was
+    committed, and it lived on in the archived list"""
+
+    def test_the_link_ends_with_the_archiving(self):
+        from biwak.items.test_lock_order import Race
+        from biwak.public_links import operations as link_ops
+        from biwak.public_links.models import PublicLink
+
+        ada = person("Ada")
+        p = project(members=[ada])
+        todolist = ops.create_list(project=p, title="Chores", creator=ada)
+        todo = ops.create_todo(todolist=todolist, title="Tent", creator=ada)
+        race = Race(
+            lambda: link_ops.create_public_link(fresh(todo), days=7, actor=ada),
+            lambda: ops.archive(fresh(todolist), actor=ada),
+            pause="biwak.public_links.operations.record",
+        )
+        self.assertEqual({k: repr(e)[:200] for k, e in race.errors.items()}, {})
+        self.assertEqual(fresh(todolist).status, "archived")
+        self.assertFalse(PublicLink.objects.filter(item=todo).exists())

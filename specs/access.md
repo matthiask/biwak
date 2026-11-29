@@ -362,8 +362,10 @@ on the hot path.
   in it and its links, then both projects, and read `archived_at` under
   that lock (a project archived meanwhile still refuses them);
   archiving locks the project's links, then the project; posting a
-  message locks only the project; a share locks the item, its link,
-  then the project (archived meanwhile, still refused). Once an
+  message locks only the project; a share locks the item's parent (its
+  list or folder, as archiving and trashing lock it; verification round
+  9: a to-do shared while its list was archived kept its link), the
+  item, its link, then the project (archived meanwhile, still refused). Once an
   operation holds a project's row it locks no more items: it records
   its events after it holds what it changes. Saving the typing before
   taking access away (`files.operations.save_typing()`) locks all the
