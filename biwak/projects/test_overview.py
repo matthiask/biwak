@@ -459,6 +459,29 @@ class CardsTest(OverviewTestCase):
         self.assertContains(response, 'title="Bookmark"')
         self.assertContains(response, "wb-client-badge")
 
+    def test_starting_later_isnt_counted(self):
+        """Counted like "My to-dos": not those starting later (decided
+        2026-11-29 by the user, verification round 4)"""
+        with at("2026-11-20 08:00"):
+            ops.create_todo(
+                todolist=self.shared,
+                title="Now",
+                creator=self.ada,
+                assignees=[self.ada],
+                starts_on=dt.date(2026, 11, 20),
+                due_on=dt.date(2026, 11, 30),
+            )
+            ops.create_todo(
+                todolist=self.shared,
+                title="Later",
+                creator=self.ada,
+                assignees=[self.ada],
+                starts_on=dt.date(2026, 11, 25),
+                due_on=dt.date(2026, 11, 30),
+            )
+            _, response = self.names(self.ada)
+        self.assertEqual(response.context["projects"][0].open_count, 1)
+
     def test_no_counts_when_zero(self):
         _, response = self.names(self.ada)
         self.assertNotContains(response, " open")

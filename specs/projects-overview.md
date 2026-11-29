@@ -61,7 +61,9 @@ include. Each card, and nothing more:
 - open to-dos assigned to the person and the overdue ones among them
   (danger color), each only when not zero, counted with
   `biwak.items.due.todos(user, assignee="me")` in one query for all
-  cards (the page in a fixed number of queries with 200 projects).
+  cards (the page in a fixed number of queries with 200 projects);
+  like "My to-dos", not those starting later (`due.started()`, decided
+  2026-11-29 by the user, verification round 4).
 
 ## Archived projects
 

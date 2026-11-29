@@ -63,6 +63,9 @@ def overview(user, order=None):
         row["project_id"]: row
         for row in due
         .todos(user, assignee="me")
+        # Like "My to-dos": not those starting later (decided 2026-11-29 by
+        # the user, verification round 4)
+        .filter(due.started(schedules.today()))
         .order_by()
         .values("project_id")
         .annotate(
