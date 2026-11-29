@@ -391,7 +391,9 @@ on the hot path.
     deadlocked, with copies too (decided 2026-11-29 by the user,
     verification round 10, replacing the one exception to the order).
     Passed an id (the request read no project: a live save, an upload
-    into a doc, a list a to-do is created in), its project is read,
+    into a doc, a list a to-do is created in, a reply by mail, which
+    follows its item, decided 2026-11-29 by the user after verification
+    round 10, `notifications.md`), its project is read,
     locked and read again; moved meanwhile, the new one is locked too:
     waiting when it's higher than all the operation holds, else only
     without waiting (`Busy` if somebody holds it). The order check covers
@@ -420,7 +422,30 @@ on the hot path.
     grown, everything is rolled back to a savepoint taken before and
     taken again with both sets (taking the missing ones on top would wait
     for a project lock while holding the people's rows, which a
-    membership being added there waits for). Deactivating locks every
+    membership being added there waits for). A project made all-access
+    isn't in that set until it commits (not even read under the rows), so
+    making one all-access locks the rows of the people it decides on,
+    those asked on its check-ins (`checkins.asked_sight(lock=True)`, after
+    its lock): an access change of theirs waits for it and then finds the
+    project in its set, or it waits for the access change and reads them
+    as they are after it (found 2026-11-29 after verification round 10:
+    somebody moving to an external organization meanwhile was subscribed
+    again, somebody becoming own staff wasn't). Making one limited needs
+    nothing more: it's in the set of everybody seeing it, they meet at its
+    lock. An organization's people as a whole (merging it, marking the
+    own one, changing its kind, deleting it) are read after locking its
+    row (`FOR UPDATE`; `lock_access(organizations=)` after the people's
+    rows, then the people read again), and who moves into one (moved,
+    the admin's save, an invitation creating them) locks its row
+    `FOR KEY SHARE` after their own and reads it again
+    (`org_ops.lock_joined()`): merged or deleted meanwhile, "…was merged
+    into another one or deleted meanwhile."; made the own one or no
+    longer, `Busy` (the projects locked were chosen by it); another kind,
+    the fit is checked again (found 2026-11-29 after verification round
+    10: the foreign key is checked only at the commit, so a merge read
+    the people without somebody moving in at the same moment, and a
+    client moved into an organization made external, or by a staff
+    member into one marked the own). Deactivating locks every
     active admin's row in the same statement (the last admin). The jobs
     writing in many projects work per project, each in a transaction of
     its own: the stale to-dos' warnings (chosen under the lock),

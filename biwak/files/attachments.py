@@ -206,9 +206,16 @@ def _moved_from(item):
 @transaction.atomic
 def delete_unlinked(*, now=None):
     """Deletes attachments whose text was never saved, after a day; the
-    files go when the transaction commits (``models.delete_file``)"""
+    files go when the transaction commits (``models.delete_file``). Their
+    rows locked, skipping those a save is linking right now (``link()``
+    updates them): they were deleted by their id, linked meanwhile or not
+    (found 2026-11-29 after verification round 10). No project lock: the
+    rows are what's shared, and ``link()`` takes attachments from the
+    projects its item moved from too, under its item's project's lock."""
     cutoff = (now or timezone.now()) - dt.timedelta(days=UNLINKED_DAYS)
-    old = Attachment.objects.filter(item=None, created_at__lt=cutoff)
+    old = Attachment.objects.filter(item=None, created_at__lt=cutoff).select_for_update(
+        skip_locked=True
+    )
     count = 0
     for attachment in old:
         attachment.delete()

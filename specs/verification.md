@@ -1882,3 +1882,41 @@ and the stale to-dos' warnings choose under each project's lock
 (`access.md`); issue #5's follow-ups (`activation.md`); reactions check
 again that the person sees the item, and editing a list trashed
 meanwhile is refused (`Gone`).
+
+**Settled after round 10** (2026-11-29, branch `fix16-risks`): a
+project made all-access while somebody asked on its check-ins changed
+their access: the access change's set didn't have it (not committed,
+not even when read again under the people's rows), and making it
+all-access read them as they were before; subscribed as an external, or
+not subscribed again as own staff. Making a project all-access now
+locks those people's rows (`asked_sight(lock=True)`, `access.md`).
+Making one limited needs nothing: it's in the set of everybody seeing
+it.
+
+`organizations.merge()` no longer reads the people before its locks
+(`lock_access()` with a function, read again under them), but somebody
+moving into the organization at the same moment wasn't seen: the
+foreign key is checked only at the commit, so the merge went on without
+them (their access changed without their projects' locks) or the move
+failed at the commit (an `IntegrityError`, a 500); the same for marking
+the own organization and changing the kind (a client in an external
+organization). Now what reads an organization's people locks its row
+first and who moves in locks it too (`org_ops.lock_joined()`,
+`access.md`).
+
+`delete_unlinked()` deleted an attachment by its id while a save linked
+it (the race test shows it): now it locks the rows, skipping those being
+linked (`files.md`). It takes no project lock: the rows are what's
+shared, and `link()` takes attachments from the projects its item moved
+from too, under its item's project's lock only.
+
+The other risks are built: reactions and `update_list()` (checked again
+under the lock), `stale.warn()` (chooses under each project's lock),
+`send_held_summaries()` (`try_lock_project_of()`, rows `skip_locked`),
+`prepare()` (takes the lock only for a missing or changed state, without
+waiting), a failed live save (still due since the first typing, tried
+again after the next pause, `access.md`),
+`collaboration.md` (corrected). A reply by mail to an item moved to
+another project meanwhile was refused "no access" (`MovedAway`) even
+when the person sees it there: it follows the item now (decided
+2026-11-29 by the user, `notifications.md`).

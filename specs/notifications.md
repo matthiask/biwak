@@ -649,7 +649,14 @@ the webhook `/inbound/resend/`, `./manage.py receive_mail`.
   `Auto-Submitted: auto-replied`, no `Reply-To`.
 - **Access** means now: active, the item in `visible_to()` (not
   trashed), commentable; for check-ins `can_answer()`. A reply to a
-  visible item is visible. **Sent internal, visible now:** refused
+  visible item is visible. **Moved meanwhile** to another project, the
+  reply follows the item there (`_post_stored()` locks its project by
+  the item's id, `locks.lock_projects_of()`) and is posted where the
+  person sees it, "no access" where they don't (`add_comment()` and
+  `answer()` decide under the lock); the new project held by somebody
+  else, `Busy`: the webhook fails and Resend delivers it again (decided
+  2026-11-29 by the user, after verification round 10: refused "no
+  access" before, `MovedAway`). **Sent internal, visible now:** refused
   (decided 2026-11-28 by the user, verification round 2: the mail and
   the reply quoting it showed what was internal then).
   `ReplyToken.internal` stores whether the item was internal when the

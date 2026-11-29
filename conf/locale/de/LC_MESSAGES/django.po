@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Biwak\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-29 19:39+0100\n"
+"POT-Creation-Date: 2026-11-29 20:31+0100\n"
 "PO-Revision-Date: 2026-11-22 14:00+0100\n"
 "Last-Translator: Biwak\n"
 "Language-Team: German\n"
@@ -4517,6 +4517,11 @@ msgstr "%(name)s ist Kund:in und %(organization)s eine externe Organisation, zu 
 #, python-format
 msgid "%(name)s is staff and %(organization)s a client organization, which has only clients."
 msgstr "%(name)s gehört zu den Mitarbeitenden und %(organization)s ist eine Organisation von Kund:innen, zu der nur Kund:innen gehören."
+
+#: biwak/organizations/operations.py
+#, python-format
+msgid "%(organization)s was merged into another one or deleted meanwhile."
+msgstr "%(organization)s wurde inzwischen mit einer anderen Organisation zusammengeführt oder gelöscht."
 
 #: biwak/organizations/operations.py
 #, python-format

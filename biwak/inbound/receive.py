@@ -224,8 +224,8 @@ def _post(message, mail, token):
 def _post_content(message, token, text, files, skipped):
     """Posts it, the attachments stored first (``attachments.stored()``),
     outside the project's lock (decided 2026-11-29 by the user), their rows
-    saved under the lock of the project the item is in now (a question
-    moved meanwhile: there); a refused answer takes them back"""
+    saved under the lock of the project the item is in now; a refused
+    answer takes them back"""
     uploaded = [
         attachments.stored(
             project=token.item.project,
@@ -240,11 +240,19 @@ def _post_content(message, token, text, files, skipped):
 @transaction.atomic
 def _post_stored(message, token, text, uploaded, skipped):
     from biwak.checkins.operations import answer
-    from biwak.items.operations import add_comment
+    from biwak.items.models import Item
+    from biwak.items.operations import Gone, add_comment
 
-    user, item = token.user, token.item
-    lock_projects_of(item)
-    item.refresh_from_db(fields=["project"])
+    user = token.user
+    # By its id: moved to another project meanwhile, the reply follows it
+    # (the new project locked in id order, else ``Busy`` without waiting:
+    # the webhook fails and Resend delivers it again), and ``add_comment()``
+    # and ``answer()`` decide under the lock whether the person sees it
+    # there (decided 2026-11-29 by the user, after verification round 10:
+    # refused "no access" before, ``MovedAway``)
+    if not lock_projects_of(token.item_id):
+        raise Gone
+    item = Item.objects.select_related("project").get(pk=token.item_id)
     for upload in uploaded:
         upload.project = item.project
         upload.save()

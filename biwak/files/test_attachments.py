@@ -335,6 +335,9 @@ class SharedFilesTest(Fixture, TestCase):
         self.assertEqual(shared.file.name, plan.file.name)
 
         # The completed one deleted for good: the file stays for the next
+        # (read again: moved, the old instance is refused, ``MovedAway``)
+        item.refresh_from_db()
+        following.refresh_from_db()
         ops.trash(item, actor=self.ada)
         with self.captureOnCommitCallbacks(execute=True):
             ops.purge_trash(now=timezone.now() + dt.timedelta(days=31))
