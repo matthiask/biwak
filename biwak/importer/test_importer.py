@@ -2710,6 +2710,48 @@ class MovesTest(ImportCase):
                 item,
             )
 
+    def test_folders_nested_the_other_way_out_of_one_staying(self):
+        """The folder holding the target stays where it is (internal in a
+        visible folder, without its twin): this run didn't read where it
+        goes, so it goes where the moved folder is (verification round 8's
+        risk: to the top)"""
+        data = self.client_.data
+        mixed = {"id": 430, "type": "Vault", "title": "Mixed"}
+        data["/vaults/430/vaults.json"].append(
+            support.recording(
+                431,
+                "Vault",
+                "Box",
+                support.ADA,
+                "2026-02-03T08:00:00.000Z",
+                parent=mixed,
+                visible=False,
+                documents_count=0,
+                uploads_count=0,
+                vaults_count=0,
+                position=431,
+            )
+        )
+        for listing in ("vaults", "documents", "uploads"):
+            data[f"/vaults/431/{listing}.json"] = []
+        self.run_import()
+        public, private, box = (
+            self.item("Public"),
+            self.item("Private"),
+            self.item("Box"),
+        )
+        twin = self.item("Mixed (internal)")
+        self.assertEqual(box.parent, twin)
+        ops.move_item(public, parent=private, actor=self.ada)
+        ops.move_item(box, parent=public, actor=self.ada)
+        twin.delete()
+        self.move("/vaults/400/vaults.json", "/vaults/431/vaults.json")
+        self.run_import()
+        public.refresh_from_db()
+        box.refresh_from_db()
+        self.assertEqual((box.parent, public.parent), (private, box))
+        self.assertEqual(visibility.check(), [])
+
     def test_not_for_unchanged_ones_nor_in_a_dry_run(self):
         food = self.item("Buy giraffe food")
         self.move("/todolists/301/todos.json", "/todolists/302/todos.json")

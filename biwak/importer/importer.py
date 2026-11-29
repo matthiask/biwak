@@ -3762,7 +3762,9 @@ class Importer(Resolver):
                 self._rename_twin("Vault", rec)
 
         item = self._upsert("Vault", rec, create=create, update=update, follow=True)
-        if item is not None:
+        if item is not None and twinned is not None:
+            # Not one staying where it is (``_place()``): that's not where
+            # Basecamp has it (verification round 8's risk)
             self._read_in[item.pk] = parent.pk if parent is not None else None
         if item is not None and not nested:
             self._read_visible[item.pk] = visible
