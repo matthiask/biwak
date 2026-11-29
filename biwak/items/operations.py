@@ -1796,9 +1796,6 @@ def trash(item, *, actor):
 
 
 def _trash(item, *, actor, at):
-    # Its public links (and those of what's in it) end for good
-    # (specs/public-links.md)
-    end_links(item=item)
     item.archived_when_trashed = item.status == Status.ARCHIVED
     item.status = Status.TRASHED
     item.trashed_at = at
@@ -1807,6 +1804,11 @@ def _trash(item, *, actor, at):
         pk__in=list(Item.objects.descendants(item).values_list("pk", flat=True)),
         status=Status.ACTIVE,
     ).update(status=Status.TRASHED, trashed_at=item.trashed_at)
+    # Its public links (and those of what's in it) end for good
+    # (specs/public-links.md), after the rows are locked by the updates: a
+    # link being made at the same moment is waited for and ended, or sees
+    # the trash (found 2026-11-29, verification round 7)
+    end_links(item=item)
     record(actor=actor, action=Action.TRASHED, project=item.project, item=item)
 
 

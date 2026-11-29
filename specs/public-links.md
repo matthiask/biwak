@@ -29,7 +29,12 @@ operations, views, API).
   read it, it's refused as an item read that way (`PermissionDenied`:
   the page's and the API's 403) (decided 2026-11-29, after verification
   round 6: the link outlived the archiving and came back with the
-  project).
+  project). It locks the item's row first (without the key), as every
+  change does before its event updates the project, then the project
+  it's in now, without the key too: locking the project fully blocked
+  the event of a move holding the item, a deadlock (2026-11-29,
+  verification round 7). Moved meanwhile to a project the person can't
+  open, it's refused the same way.
 - **By staff, on any item they see** (internal or visible to clients):
   the second, destructive button is the safeguard. Clients can't create
   public links, like the visibility switches (`access.md`).
@@ -125,7 +130,13 @@ there (asked 2026-11-22), so nothing stays shared unnoticed.
   those operations delete the item's links (`end_links()`, called by
   `items.operations.trash()` and `projects.operations.archive_project()`),
   so restoring or unarchiving doesn't bring them back. The page checks
-  the item's status on every request too.
+  the item's status on every request too. `trash()` ends them after its
+  updates locked the item and what's in it, so a link being made at the
+  same moment is waited for and ended, or sees the trash (2026-11-29,
+  verification round 7: one made while its item or folder was trashed
+  came back alive with the restore). A to-do's link made at the moment
+  its list is archived can still outlive the archiving (`archive()`
+  doesn't lock the to-dos); the public page refuses it.
 - **Archiving a list** ends its to-dos' links the same way, and none
   can be made there (`Item.is_shareable`, the page checks it too;
   decided 2026-11-28 by the user, verification round 2): `archive()`

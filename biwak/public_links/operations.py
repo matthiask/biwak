@@ -30,12 +30,31 @@ def create_public_link(item, *, days, actor):
     first: archived (or the item trashed, its list archived) since the
     request read it, refused like before (found 2026-11-29, after
     verification round 6: the link outlived the archiving and came back
-    alive with the project)."""
+    alive with the project).
+
+    The item's row first, as every change locks its item before its event
+    updates the project (``record()``), and trashing waits for it before
+    ending the links (found 2026-11-29, verification round 7: a link made
+    while its item was trashed came back with the restore); then the
+    project it's in now, without the key (a full lock blocked the events
+    of a move holding the item: a deadlock). Moved meanwhile to a project
+    the person can't open, it's refused too."""
     if days not in DAYS:
         raise ValueError(f"A public link lives {', '.join(map(str, DAYS))} days.")
-    list(Project.objects.select_for_update().filter(pk=item.project_id))
+    project_id = (
+        Item.objects
+        .select_for_update(no_key=True)
+        .values_list("project_id", flat=True)
+        .get(pk=item.pk)
+    )
+    list(Project.objects.select_for_update(no_key=True).filter(pk=project_id))
     item = Item.objects.select_related("project", "parent").get(pk=item.pk)
-    if item.status == Status.TRASHED or not can_share(actor, item):
+    if (
+        item.status == Status.TRASHED
+        or not can_share(actor, item)
+        # Moved meanwhile to a project the person can't open
+        or not Item.objects.visible_to(actor).filter(pk=item.pk).exists()
+    ):
         raise PermissionDenied
     PublicLink.objects.filter(item=item).delete()
     now = timezone.now()

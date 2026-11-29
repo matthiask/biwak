@@ -257,3 +257,140 @@ class ArchivedAtTheSameMomentTest(TransactionTestCase):
         self.assertNotIn("first", race.errors)
         self.assertEqual(type(race.errors.get("second")).__name__, "PermissionDenied")
         self.assertFalse(PublicLink.objects.exists())
+
+
+class MovedOrTrashedAtTheSameMomentTest(TransactionTestCase):
+    """Found 2026-11-29, verification round 7"""
+
+    def setUp(self):
+        from biwak.items.test_lock_order import Race
+
+        self.Race = Race
+        self.ada = person("Ada")
+        self.p = project(members=[self.ada])
+        self.folder = ops.create_folder(project=self.p, title="Plans", creator=self.ada)
+        self.doc = ops.create_doc(
+            project=self.p, title="Plan", content="Text", creator=self.ada
+        )
+
+    def share(self, item=None):
+        return link_ops.create_public_link(
+            Item.objects.select_related("project").get(pk=(item or self.doc).pk),
+            days=7,
+            actor=self.ada,
+        )
+
+    def errors(self, race):
+        return {name: repr(error)[:120] for name, error in race.errors.items()}
+
+    def test_sharing_while_moving_into_a_folder(self):
+        """The share locked the project, which the move's event needs: a
+        deadlock"""
+        race = self.Race(
+            lambda: ops.move_item(
+                Item.objects.get(pk=self.doc.pk),
+                parent=Item.objects.get(pk=self.folder.pk),
+                actor=self.ada,
+            ),
+            self.share,
+            pause="biwak.items.operations.record",
+        )
+        self.assertEqual(self.errors(race), {})
+        self.assertEqual(Item.objects.get(pk=self.doc.pk).parent_id, self.folder.pk)
+        self.assertEqual(PublicLink.objects.count(), 1)
+
+    def test_sharing_while_moving_to_another_project(self):
+        """No deadlock; the link made after the move lives in the new
+        project"""
+        other = project("Other", members=[self.ada])
+        race = self.Race(
+            lambda: ops.move_to_project(
+                Item.objects.get(pk=self.doc.pk), project=other, actor=self.ada
+            ),
+            self.share,
+            pause="biwak.items.operations.record",
+        )
+        self.assertEqual(self.errors(race), {})
+        self.assertEqual(
+            list(PublicLink.objects.values_list("item__project", flat=True)),
+            [other.pk],
+        )
+
+    def test_shared_while_moving_to_another_project(self):
+        """The share first: the move ends the link"""
+        other = project("Other", members=[self.ada])
+        race = self.Race(
+            self.share,
+            lambda: ops.move_to_project(
+                Item.objects.get(pk=self.doc.pk), project=other, actor=self.ada
+            ),
+            pause="biwak.public_links.operations.record",
+        )
+        self.assertEqual(self.errors(race), {})
+        self.assertEqual(Item.objects.get(pk=self.doc.pk).project_id, other.pk)
+        self.assertFalse(PublicLink.objects.exists())
+
+    def test_sharing_while_the_project_is_archived(self):
+        """Still refused, with the reason"""
+        race = self.Race(
+            lambda: project_ops.archive_project(self.p, actor=self.ada),
+            self.share,
+            pause="biwak.projects.operations.record",
+        )
+        self.assertNotIn("first", race.errors)
+        self.assertEqual(type(race.errors.get("second")).__name__, "PermissionDenied")
+        self.assertFalse(PublicLink.objects.exists())
+
+    def assert_trashing_ends_it(self, trashed, shared):
+        # Trashing first, sharing at the same moment, and the other way round
+        for name, (first, second), pause in [
+            (
+                "trashing first",
+                (
+                    lambda: ops.trash(Item.objects.get(pk=trashed.pk), actor=self.ada),
+                    lambda: self.share(shared),
+                ),
+                "biwak.items.operations.record",
+            ),
+            (
+                "sharing first",
+                (
+                    lambda: self.share(shared),
+                    lambda: ops.trash(Item.objects.get(pk=trashed.pk), actor=self.ada),
+                ),
+                "biwak.public_links.operations.record",
+            ),
+        ]:
+            with self.subTest(name):
+                race = self.Race(first, second, pause=pause)
+                self.assertEqual(
+                    Item.objects.get(pk=shared.pk).status, "trashed", race.errors
+                )
+                ops.restore(Item.objects.get(pk=trashed.pk), actor=self.ada)
+                # "Trashing ends it for good: restoring doesn't bring it back"
+                self.assertFalse(PublicLink.objects.exists(), self.errors(race))
+
+    def test_trashed_at_the_same_moment(self):
+        """The share read the item active and made the link after the
+        trashing ended the others: it came back alive with the restore"""
+        self.assert_trashing_ends_it(self.doc, self.doc)
+
+    def test_its_folder_trashed_at_the_same_moment(self):
+        doc = ops.create_doc(
+            project=self.p,
+            parent=self.folder,
+            title="Inside",
+            content="Text",
+            creator=self.ada,
+        )
+        self.assert_trashing_ends_it(self.folder, doc)
+
+    def test_moved_meanwhile_to_a_project_one_cant_open(self):
+        from django.core.exceptions import PermissionDenied
+
+        bob = person("Bob")
+        other = project("Other", members=[bob], all_access=False)
+        stale = Item.objects.select_related("project").get(pk=self.doc.pk)
+        ops.move_to_project(Item.objects.get(pk=self.doc.pk), project=other, actor=bob)
+        with self.assertRaises(PermissionDenied):
+            link_ops.create_public_link(stale, days=7, actor=self.ada)
