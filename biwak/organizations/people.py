@@ -351,12 +351,17 @@ def person_activate(request, pk):
     form = ActivateForm(request.POST if request.method == "POST" else None)
     if form.is_valid():
         try:
-            [(_user, mailed)] = activation.activate(
+            done = activation.activate(
                 [who], actor=request.user, mail=form.cleaned_data["mail"]
             )
         except activation.ActivationError as exc:
             form.add_error("mail", str(exc))
         else:
+            if not done:
+                # Activated by somebody else meanwhile (found 2026-11-29,
+                # verification round 11: a 500): their page says so
+                return redirect(back(request, who))
+            [(_user, mailed)] = done
             messages.success(
                 request,
                 _("%(name)s has been activated.") % {"name": who.display_name}
