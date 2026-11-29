@@ -240,6 +240,25 @@ def _save(item, doc, *, actor=None, new_version=False, name_authors=False):
         return _store(item, doc, merged, actor=actor, new_version=new_version)
 
 
+def _publishing(item, doc, content):
+    """Whether the save makes a draft a doc, None while it stays a draft
+    (its text saved: no event, no version). The doc exists from its first
+    save with text (specs/files.md, "Docs"): created now, telling nobody
+    but who it mentions; saved with its title by ``_store()``, where its
+    history starts (``activity.history._published()``)."""
+    if not item.is_draft:
+        return False
+    if ops.is_blank(content):
+        # Still nobody's business
+        if content != doc.content:
+            doc.content = content
+            doc.save(update_fields=["content"])
+        return None
+    item.is_draft = False
+    item.created_at = _now()
+    return True
+
+
 def _store(item, doc, merged, *, actor, new_version):
     """``_save()`` once the audit log's name is set"""
     content, authors, typed, typists = merged
@@ -249,20 +268,9 @@ def _store(item, doc, merged, *, actor, new_version):
     editors = list(authors)
     if actor is not None and not authors:
         authors = [actor]
-    published = False
-    if item.is_draft:
-        if ops.is_blank(content):
-            # Still nobody's business: the text only, no event, no version
-            if content != doc.content:
-                doc.content = content
-                doc.save(update_fields=["content"])
-            return False
-        # The doc exists from its first save with text (specs/files.md,
-        # "Docs"): created now, telling nobody but who it mentions
-        published = True
-        item.is_draft = False
-        item.created_at = _now()
-        item.save(update_fields=["is_draft", "created_at"])
+    published = _publishing(item, doc, content)
+    if published is None:
+        return False
     title = doc_title(content) if content != doc.content else item.title
     renamed = title != item.title
     latest = doc.versions.first() if new_version else None
@@ -276,6 +284,8 @@ def _store(item, doc, merged, *, actor, new_version):
             latest.save(update_fields=["kept"])
         return False
     if not authors or not (renamed or content != doc.content or new_version):
+        if published:
+            item.save(update_fields=["is_draft", "created_at"])
         return False
     changed = renamed or content != doc.content
     # The text before: mentions in it were looked at when they were written
@@ -285,7 +295,13 @@ def _store(item, doc, merged, *, actor, new_version):
     # A new text is a change of the doc too ("latest docs and files" on the
     # project page)
     item.updated_at = _now()
-    item.save(update_fields=["title", "updated_at"])
+    item.save(
+        update_fields=[
+            "title",
+            "updated_at",
+            *(["is_draft", "created_at"] if published else []),
+        ]
+    )
     if content != doc.content:
         doc.content = content
         doc.save(update_fields=["content"])

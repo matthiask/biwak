@@ -374,6 +374,10 @@ the content in a card (`card`, `card-body`, like the to-do's page, its
   makes it a doc in `_save()`: `created_at` then, a quiet `created`
   event (the folder's subscribers aren't told, people mentioned in it
   are), and the browser replaces the address (`data-collab-draft`).
+  Its history starts there (decided 2026-11-29 by the user,
+  verification round 5: the draft's empty title and `# ` showed):
+  "Created" with the title it got, the draft's audit rows before and
+  its first text left out (`history._published()`).
   Empty drafts are deleted after a day (`delete_drafts` in
   `fairy_tasks`), each checked again with its rows locked (decided
   2026-11-21): one published meanwhile stays, so does one with typing
