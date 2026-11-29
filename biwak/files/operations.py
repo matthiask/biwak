@@ -402,6 +402,19 @@ def _store(item, doc, merged, *, actor, new_version):
     return True
 
 
+def _refuse_unwritable(item, actor):
+    """``ops.Gone`` unless ``actor`` still sees the doc (not in the trash)
+    and may change it, checked under the doc's lock: their edit would be
+    dropped by ``live.merge()`` while the request answered that it was
+    saved (found 2026-11-29, verification round 9: a tick after losing
+    access, a 200). Not while importing."""
+    if not is_importing() and not (
+        ops.can_change(actor, item)
+        and Item.objects.visible_to(actor, drafts=True).filter(pk=item.pk).exists()
+    ):
+        raise ops.Gone
+
+
 @transaction.atomic
 def update_doc(
     item,
@@ -427,8 +440,10 @@ def update_doc(
     alone is no whole-text save (found 2026-11-29, verification round 6).
     The Basecamp import writes on
     read-only docs too (``is_importing()``, decided 2026-11-28: Basecamp
-    wins); the doc stays read-only."""
+    wins); the doc stays read-only. ``ops.Gone`` when the actor can't see
+    it or change it anymore (``_refuse_unwritable()``, a 410 in the API)."""
     doc = _locked(item)
+    _refuse_unwritable(item, actor)
     if doc.read_only and not is_importing():
         raise DocReadOnly
     if base_version is not None and not _is_base(doc, base_version):
@@ -469,8 +484,11 @@ def tick_doc(item, *, actor, index, version, checked=None):
     the merged one: when the merge brought in more (others' typing), the
     page's next tick is refused and the page reloads, instead of ticking
     a box that moved (found 2026-11-28, verification round 2). When only
-    the tick was merged, the stored text (written the editor's way)."""
+    the tick was merged, the stored text (written the editor's way).
+    ``ops.Gone`` when the person can't see the doc or change it anymore
+    (``_refuse_unwritable()``)."""
     doc = _locked(item)
+    _refuse_unwritable(item, actor)
     if doc.read_only:
         raise DocReadOnly
     if checklists.text_hash(doc.content) == version:

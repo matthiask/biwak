@@ -133,8 +133,9 @@ def items():
 )
 @json_option
 def items_move(item, project, confirm, as_json):
-    """Move the list, message, folder, doc or file ITEM at the top of its
-    project to the top of another project, with everything in it.
+    """Move the list, message, check-in, folder, doc or file ITEM at the
+    top of its project to the top of another project, with everything in
+    it.
     Assignees and subscribers who aren't members there are dropped
     (staff)."""
     data = request(
@@ -637,6 +638,9 @@ def doc_tell(doc_id, also, note, as_json):
     if as_json:
         return echo_json(data)
     click.echo(f"Told about #{doc_id}.")
+    if left_out := data.get("left_out"):
+        names = ", ".join(person["short_name"] for person in left_out)
+        click.echo(f"Not told, they can't see it anymore: {names}.")
     return None
 
 
