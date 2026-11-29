@@ -48,7 +48,11 @@ forever.
   round 4: by their short names, "Bob, Ada" since 2026-11-28, a short
   name `user-<id>-…` named that person and one without Latin letters
   vanished; rows from before stay text, only `user-<id>-…` at the start
-  is read as a person); the job's own name
+  is read as a person, and not with ", " in it: an old row of several
+  typists whose first short name looked like `user-<id>-` named that
+  person, so single names are written without commas since, found
+  2026-11-29, verification round 4; a short name with ", " in rows from
+  before shows as text); the job's own name
   comes back afterwards (`user_name_kept()`; not in a transaction a
   database error aborted, whose rollback takes it back anyway: resetting
   there hid the error behind "current transaction is aborted", fixed
