@@ -24,7 +24,7 @@ from biwak.activity.operations import (
     is_subscribed,
     share,
     subscribable_people,
-    subscribe,
+    subscribe_oneself,
     unsubscribe,
 )
 from biwak.api_conventions import (
@@ -1434,7 +1434,7 @@ def subscription_detail(request, item_id: int):
 @router.put("items/{item_id}/subscription/", response=SubscriptionOut)
 def subscription_create(request, item_id: int):
     item = item_for(request, item_id)
-    subscribe(request.user, item)
+    subscribe_oneself(request.user, item)
     return {"item_id": item.pk, "subscribed": True}
 
 

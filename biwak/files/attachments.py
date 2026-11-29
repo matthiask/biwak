@@ -94,9 +94,20 @@ def upload(*, project, file, uploaded_by, item=None):
     referencing it is saved), or of ``item``, a doc edited live (linked at
     once, so the other editors load it); the caller checked that the
     person may open the project, and write in the doc. The file is stored
-    before the project's lock is taken (``stored()``), the row after."""
+    before the project's lock is taken (``stored()``), the row after: a
+    doc's in the project the doc is in under the lock (it may have moved
+    while the file was stored; found 2026-11-29, verification round 10:
+    saved in its old project), ``Gone`` when it's gone."""
     attachment = stored(project=project, file=file, uploaded_by=uploaded_by, item=item)
-    locks.lock_projects(project)
+    if item is None:
+        locks.lock_projects(project)
+    else:
+        from biwak.items.operations import Gone
+
+        # By id: the doc's project now, whatever the request read
+        if (project_id := locks.lock_projects_of(item.pk).get(item.pk)) is None:
+            raise Gone
+        attachment.project_id = project_id
     attachment.save()
     return attachment
 

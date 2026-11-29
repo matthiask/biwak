@@ -20,7 +20,7 @@ from biwak.activity.models import (
 )
 from biwak.items.models import Item, Kind, Todo
 from biwak.live import announce
-from biwak.projects.locks import lock_projects
+from biwak.projects.locks import lock_projects, lock_projects_of
 from biwak.projects.models import Project
 
 
@@ -326,6 +326,25 @@ def subscribe(user, item, *, added_by=None, explicit=True, even_inactive=False):
     return subscription
 
 
+def locked_seen(user, item):
+    """The item's project's lock (``lock_projects_of()``), and ``Gone``
+    when the person doesn't see the item anymore (decided 2026-11-29 by the
+    user, verification round 10: subscribed meanwhile without access)"""
+    lock_projects_of(item)
+    if not Item.objects.visible_to(user, drafts=True).filter(pk=item.pk).exists():
+        from biwak.items.operations import Gone
+
+        raise Gone
+
+
+@transaction.atomic
+def subscribe_oneself(user, item):
+    """The person's own "Subscribe" (the pages, the API): under the item's
+    project lock, ``Gone`` when they don't see it anymore"""
+    locked_seen(user, item)
+    return subscribe(user, item)
+
+
 class StillAssigned(ValueError):
     """Somebody assigned to a to-do can't unsubscribe from it"""
 
@@ -416,10 +435,14 @@ def share(item, people, *, actor, notify=False, note="", unattended=False):
     return people
 
 
+@transaction.atomic
 def unsubscribe(user, item):
     """The one check (decided 2026-11-21): ``StillAssigned`` while the
     person is assigned to the to-do; the pages, the mail link, the API and
-    the CLI all come through here"""
+    the CLI all come through here. Decided under the item's project lock,
+    which assigning takes (decided 2026-11-29 by the user, verification
+    round 10: assigned at the same moment, they were left unsubscribed)."""
+    lock_projects_of(item)
     if is_assigned(user, item):
         raise StillAssigned
     Subscription.objects.filter(user=user, item=item).delete()
@@ -569,6 +592,10 @@ def set_level_override(user, level, *, project=None, item=None):
         raise ValueError("A project or an item, not both")
     if item is not None and item.kind != Kind.LIST:
         raise ValueError("Only lists have a level")
+    if item is not None:
+        # Its "Everything" subscribes them: under its project's lock, seen
+        # (decided 2026-11-29 by the user, verification round 10)
+        locked_seen(user, item)
     target = {"project": project} if project is not None else {"item": item}
     if level is None:
         LevelOverride.objects.filter(user=user, **target).delete()

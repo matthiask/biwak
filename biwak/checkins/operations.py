@@ -1035,10 +1035,15 @@ def update_answer(answer, content, *, actor, base=None):
 
 
 @transaction.atomic
+@transaction.atomic
 def set_mail_mode(item, *, user, mode):
     """How the person hears about answers; choosing a mail subscribes
-    them"""
+    them: under the question's project lock, ``Gone`` when they don't see
+    it anymore (decided 2026-11-29 by the user, verification round 10)"""
+    from biwak.activity.operations import locked_seen
+
     mode = Mode(mode)
+    locked_seen(user, item)
     QuestionMail.objects.update_or_create(
         question=item.question, user=user, defaults={"mode": mode}
     )

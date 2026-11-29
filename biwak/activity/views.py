@@ -35,6 +35,7 @@ from biwak.activity.notify import (
 from biwak.activity.operations import (
     NOTE_LENGTH,
     STAFF_ONLY,
+    StillAssigned,
     is_assigned,
     set_level_override,
     share,
@@ -535,8 +536,13 @@ def unsubscribe(request, token):
     if request.method == "POST" and not assigned:
         # The audit log names the recipient, not who's signed in here
         set_user_name(user)
-        unsubscribe_from(user, item)
-        done = True
+        try:
+            unsubscribe_from(user, item)
+        except StillAssigned:
+            # Assigned at the same moment (decided under the lock)
+            assigned = True
+        else:
+            done = True
     title = ""
     # Only who may still see it learns the title, with the names the
     # mail's recipient may know (not who's logged in, if anybody)

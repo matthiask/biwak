@@ -7,9 +7,12 @@ upload is deleted again."""
 from unittest import mock
 
 from django.core.files.base import ContentFile
-from django.test import TransactionTestCase
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import TestCase, TransactionTestCase
 
 from biwak.files import attachments, operations as file_ops
+from biwak.files.models import Attachment
+from biwak.files.test_attachments import PNG
 from biwak.forwarding import operations as forwarding
 from biwak.forwarding.models import ForwardedFile
 from biwak.forwarding.support import sample
@@ -100,3 +103,47 @@ class StoredOutsideTheLockTest(TransactionTestCase):
         self.assertEqual(len(self.stored), 1)
         _held, storage, name = self.stored[0]
         self.assertFalse(storage.exists(name))
+
+
+class LiveDocUploadMovedMeanwhileTest(TestCase):
+    """The editor's attachment is saved in the project the doc is in under
+    the lock, not the one the request read (verification round 10)"""
+
+    def setUp(self):
+        self.ada = person("Ada")
+        self.p = project(members=[self.ada])
+        self.other = project("Other", members=[self.ada])
+        self.doc = ops.create_doc(project=self.p, title="Minutes", creator=self.ada)
+
+    def test_attachment_row_in_the_docs_project_under_its_lock(self):
+        real_stored, real_save = attachments.stored, Attachment.save
+        seen = {}
+
+        def stored(**kwargs):
+            # Another request moves the doc while the file is uploaded
+            with locks.meanwhile():
+                ops.move_to_project(
+                    Item.objects.get(pk=self.doc.pk), project=self.other, actor=self.ada
+                )
+            return real_stored(**kwargs)
+
+        def save(self_, *args, **kwargs):
+            seen["taken"] = locks.taken()
+            return real_save(self_, *args, **kwargs)
+
+        self.client.force_login(self.ada)
+        with (
+            mock.patch.object(attachments, "stored", stored),
+            mock.patch.object(Attachment, "save", save),
+        ):
+            response = self.client.post(
+                f"/projects/{self.p.pk}/attachments/?item={self.doc.pk}",
+                {"file": SimpleUploadedFile("photo.png", PNG)},
+            )
+        self.assertEqual(response.status_code, 201)
+        attachment = Attachment.objects.get(key=response.json()["key"])
+        self.assertEqual(Item.objects.get(pk=self.doc.pk).project_id, self.other.pk)
+        self.assertEqual(
+            (attachment.item_id, attachment.project_id, self.other.pk in seen["taken"]),
+            (self.doc.pk, self.other.pk, True),
+        )

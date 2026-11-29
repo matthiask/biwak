@@ -32,7 +32,7 @@ from biwak.activity.operations import (
     StillAssigned,
     is_assigned,
     is_subscribed,
-    subscribe,
+    subscribe_oneself,
     unsubscribe,
 )
 from biwak.forms import ColorSwatches, Confirming, Form, PeopleField, next_url
@@ -1160,7 +1160,11 @@ def subscription(request, pk):
         if is_assigned(request.user, item):
             ops.unassign(item, [request.user], actor=request.user)
     elif request.POST.get("subscribe"):
-        subscribe(request.user, item)
+        try:
+            subscribe_oneself(request.user, item)
+        except ops.Gone:
+            # Out of their sight meanwhile (verification round 10)
+            raise Http404 from None
     else:
         try:
             unsubscribe(request.user, item)
