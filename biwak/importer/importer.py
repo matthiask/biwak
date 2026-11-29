@@ -729,8 +729,11 @@ class Importer(Resolver):
         stores its state once they're done; otherwise it is stored here."""
         mapped, found = self._mapping(bc_type, rec["id"])
         if self.dry and (bc_type, rec["id"]) in self._dry_matches:
-            # Matched to Biwak's next to-do: an update (``_match_next()``)
+            # Matched to Biwak's next to-do: an update (``_match_next()``),
+            # its title cut as the run's (found 2026-11-29 in verification
+            # round 8: not reported)
             self._count(bc_type, "updated")
+            self._too_long(bc_type, rec)
             return self._dry_matches[bc_type, rec["id"]]
         if mapped is not None and found is None:
             self._count(bc_type, "deleted")

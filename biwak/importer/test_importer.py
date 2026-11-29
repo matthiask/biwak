@@ -5734,6 +5734,20 @@ class ScheduleMovedOnTest(ImportCase):
         self.assertEqual(dry.matched, real.matched)
         self.assertEqual(dry.counts["to-dos"], real.counts["to-dos"])
 
+    def test_completed_in_both_title_too_long_in_a_dry_run(self):
+        """The dry run reports the title it cuts on the match, as the run
+        does (found 2026-11-29 in verification round 8: it didn't)"""
+        long = "Buy giraffe food " + "and hay " * 70
+        self.client_.data["/todolists/301/todos.json"][0]["title"] = long
+        # Cut in Biwak
+        self.item = lambda title: Item.objects.get(title__startswith=title)
+        self.completed_in_both(title=long)
+        dry = self.run_import(dry_run=True)
+        real = self.run_import()
+        self.assertEqual(len(real.matched), 1)
+        self.assertEqual((dry.matched, dry.cut), (real.matched, real.cut))
+        self.assertTrue(any("to-do 3099," in cut for cut in dry.cut), dry.cut)
+
     def test_completed_in_both_biwaks_subscribers_stay(self):
         """The matched to-do is Biwak's: Basecamp's subscribers are only
         added, who unsubscribed in Biwak isn't subscribed again (found
