@@ -8,7 +8,8 @@ decided 2026-11-28 by the user).
 **Status:** spec written (2026-11-28); rounds 1, 2 and 3 run on
 2026-11-28; round 2's questions were answered and built the same day,
 round 3's too; rounds 4 and 5 and a second check of the risks run,
-decided and built on 2026-11-29. What's open now is under "Open now";
+decided and built on 2026-11-29; round 6 run on 2026-11-29, its
+questions open. What's open now is under "Open now";
 the rounds below are the history (each open list says where it was
 settled).
 
@@ -126,11 +127,8 @@ building; everything older is settled (see the rounds):
 - The import's first run is near its query budget (`QueriesTest`).
 - `TilesTest.test_the_trash_for_the_selection` failed once under heavy
   load: ignored unless it fails again (the user).
-- `biwak.test_e2e_push.SubscribingTest.test_signing_out_ends_it_on_this_device`
-  fails now and then in CI (2 of the last 10 runs, also before
-  2026-11-29): the sign-out form went without the browser's push
-  endpoint (and the test clears the device cookie), so the server had
-  nothing to remove. Not yet understood.
+- Round 6's bugs and questions (below; the flaky push sign-out test is
+  one of them: two scripts submit the sign-out form).
 
 **Accepted** (kept as they are, see the rounds): search paging may miss
 what's edited while reading; things missing from Basecamp's listings
@@ -1195,3 +1193,126 @@ visible (reported); a three-way race while completing a to-do moved
 meanwhile could still deadlock. `TilesTest.test_the_trash_for_the_selection`
 failed once under heavy load and didn't again: ignored unless it does
 (the user, 2026-11-29).
+
+### Round 6 (2026-11-29)
+
+All nine areas, an agent each, four at once, in the same worktrees and
+databases on new branches (`verify6-<area>` at `928cc584`); the briefs
+named no hypotheses and pointed at round 5's and the risks' fixes
+(`d51c77fd..928cc584`) as new code. Every bug below was shown by a
+throwaway test, run again in this session before it was listed (those
+read from the code are marked). Most are races of the kind the risks
+fixed for to-dos: an operation deciding on rows it read before its
+locks.
+
+**To fix** (verified bugs):
+
+- **Moves and projects:** `move_to_project()` collects what's inside
+  before locking (`items/operations.py:2231`): a to-do (doc, file)
+  created at the same moment stays in the old project inside a list of
+  the new one, and the old project's clients see it; the other order is
+  a 500 (`lock_lists()` drops the list whose project changed:
+  `KeyError` in `create_todo()` and "Add from text"). `check_visibility`
+  doesn't compare an item's project with its parent's (one-off query
+  for production's data). `move_todos()` never reads the to-dos again
+  under its locks: it locks the list they were in, so a client's drag
+  of a to-do staff just moved into an internal list brings it back into
+  a visible one with the internal comments (and staff's moves skip the
+  question). Completing a repeating to-do moved to another project
+  meanwhile is a 500 (`_create_next()` uses the old `item.project`).
+  `move_item()` doesn't check the target folder under the lock: moved
+  into a folder trashed meanwhile, a doc is active inside it and purged
+  with it after 30 days (creating in it likely too). `archive()` and
+  `unarchive()` decide on the instance: a list trashed meanwhile comes
+  out of the trash without its to-dos. The API's to-do create answers
+  500 when the list is trashed meanwhile (`create_todo()`'s `ValueError`
+  isn't caught, read from the code).
+- **Deadlocks** (new in `272eba26`): `move_item()` locks the roots'
+  `Item` rows before saving pending typing (`Doc`), every doc save the
+  other way round: moving a top-level doc while its typing is saved, and
+  switching a folder while it's moved (typing pending inside), deadlock.
+- **Import:** a group moved in Basecamp from an internal list into a
+  visible one takes its unchanged internal to-dos along, visible
+  (`_group_moved()`, only the twin's to-dos are handled). A doc moved
+  in Basecamp to the top level as internal stays visible when its folder
+  was moved to another project in Biwak (`_move_item()` returns early).
+  A moved group loses its `stale_after` and its position. Pending
+  typing in a doc inside a folder or list the import switches or moves
+  is saved as the import's change (Basecamp's time, "(Basecamp
+  import)", mentions never told; round 5 fixed only the doc's own
+  update). An imported occurrence of today makes `_ask()` ask nobody
+  that day once the question is resumed.
+- **Notifications:** a read (or revived) notification's `waiting_since`
+  moves, so a plain merged edit pushes its old mention again, also one
+  from before subscribing (round 5's fix assumed it doesn't move).
+  Signing out runs two submit scripts (`stored-docs.js` and `push.js`),
+  each submitting the form: when the first wins, the push endpoint isn't
+  sent and the logout is posted twice. That's why
+  `test_signing_out_ends_it_on_this_device` fails now and then
+  (reproduced by delaying `getRegistration()`).
+- **Docs:** the live editor's upload is a 404 after its doc moved to
+  another project (`_live_doc()` looks in the URL's project).
+  `biwak docs update --new-version` without changes sends `base_version`
+  and is refused when somebody typed meanwhile (read from the code).
+- **Check-ins:** the answer form saved after its answer was trashed
+  (another tab) is a 404 and the text is lost (the hidden `answer` since
+  `0755140b`).
+- **People:** people without a name are shown to clients by their
+  address (`User.__str__`; the people page, the API's `name`, the `@`
+  list; mails' senders), against "clients see only their own
+  organization's addresses".
+
+**Questions** (for the user):
+
+1. A person without a name, to readers who may not see the address:
+   what are they called? And should invitations require a name (the
+   CLI has no `--name`)?
+2. A repeating to-do completed both in Biwak and in Basecamp makes two
+   series: which one keeps it, Basecamp's next to-do or Biwak's?
+3. The answer form saved after its answer was trashed: answer anew
+   (client) or restore (staff) as before `0755140b`, or refuse with the
+   text kept?
+4. Imported occurrences: also left out of "hasn't answered yet" (API
+   `missing`) and of the default occurrence to answer (page, API, CLI),
+   which otherwise is Basecamp's old one, never summarized?
+5. The plain answer form opened without an answer, the person answering
+   by mail meanwhile, then saving: replace silently (now), or the stale
+   edit's refusal?
+6. An edit form opened while the to-do was open, the to-do completed
+   and reopened meanwhile, saved with a changed repeat: two series.
+   Treat like "completed meanwhile"?
+7. A bounce of a mail sent between the clearing mail and its delivery
+   report is ignored (`mail_cleared_at` is the report's time): use the
+   delivered mail's `sent_at`?
+8. Digests in quiet hours take the held part of a batch of files still
+   going up (the rest the next day): should a digest wait for the batch?
+9. The API's restore of the current version (the page hides it) drops
+   pending typing from the doc: a 400 or nothing?
+10. CLI: list and restore a doc's versions, list a project's trash?
+11. Activating without the mail brings an old invitation back under
+    "Invited" (with "Resend"): clear `invited_at`?
+12. Old audit rows emptied by the password scrub (updates with nothing
+    changed): delete them or keep them?
+
+**Small, to fix without asking** (consistency): the `@` list's
+addresses follow `shows_email()` like the rest of the API; `PATCH
+checkins/{id}/ {"paused": null}` a 400 like the other nulls; the
+version page's restore button hidden on read-only docs, its typing
+warning leaving out people who lost access; `people.md`'s 50 megapixels
+"after a JPEG's smaller scale".
+
+**Risks** (not tested): `move_todos_to()` takes the target's project
+before locking it; `reopen()` on an old instance positions it by the
+old list; `stale.mark_warned()` doesn't check again under the lock; a
+card table record without `lists` would trash all its cards; a group
+moved between Basecamp projects is trashed and restored by turns;
+a revived notification's `pushed_at` reset pushes a mention twice;
+`delete_drafts()` has the deadlock's lock order; a slow PDF holds the
+process's PDF lock (no time limit); a restored version loses its
+trailing line break; `peek()` doesn't renew tokens (`todos obsolete`'s
+message); two restores at once record two events; nothing makes a
+future `audit_tables("accounts_user")` keep the password excluded.
+
+**Accepted** (agents' checks): `MINIMUM` not raised for the list copy's
+`confirm` (as before); the feed's paging keying runs on `actor_id`
+(pages may be longer, never wrong).
