@@ -42,7 +42,12 @@ toolbar on every Markdown field; pasting rich text keeps the structure.
   doc are 409s, no such box a 400. CLI: `biwak checklists --item ITEM
   [--comment ID]`, `biwak checklists tick ITEM INDEX [--uncheck]
   [--comment ID] [--version V]` (without `--version` the text as it is
-  now).
+  now). A doc's tick answers the stored text when only the tick was
+  merged, so ticking one box after the other isn't refused when the
+  save wrote a list the editor's way (`[X]`, two spaces; decided
+  2026-11-29 by the user, verification round 5); with somebody else's
+  typing merged it answers the text the page showed with the tick, and
+  the next tick is refused (`files.operations.tick_doc()`).
 
 ## Ticking while someone edits
 

@@ -24,7 +24,7 @@ from biwak.activity.operations import (
     share,
     subscribable_people,
 )
-from biwak.collab import live
+from biwak.collab import live, ytext
 from biwak.files import attachments
 from biwak.files.titles import doc_title
 from biwak.items import editing, operations as ops
@@ -422,7 +422,8 @@ def tick_doc(item, *, actor, index, version, checked=None):
     if it's neither. Returns the text the page showed with the tick, not
     the merged one: when the merge brought in more (others' typing), the
     page's next tick is refused and the page reloads, instead of ticking
-    a box that moved (found 2026-11-28, verification round 2)."""
+    a box that moved (found 2026-11-28, verification round 2). When only
+    the tick was merged, the stored text (written the editor's way)."""
     doc = _locked(item)
     if doc.read_only:
         raise DocReadOnly
@@ -435,6 +436,11 @@ def tick_doc(item, *, actor, index, version, checked=None):
     else:
         raise ops.ChecklistConflict(*editing.last_change(item))
     _save(item, doc, actor=actor if changed else None)
+    # Only the tick merged (the text written the editor's way perhaps, a
+    # list re-serialized): the stored text, so the next tick isn't refused
+    # (decided 2026-11-29 by the user, verification round 5)
+    if ytext.means(live.load(doc.pk), ticked):
+        return doc.content
     return ticked
 
 
