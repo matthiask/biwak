@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Biwak\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-29 20:31+0100\n"
+"POT-Creation-Date: 2026-11-29 21:45+0100\n"
 "PO-Revision-Date: 2026-11-22 14:00+0100\n"
 "Last-Translator: Biwak\n"
 "Language-Team: German\n"
@@ -2563,6 +2563,11 @@ msgid "You can only trash what you created."
 msgstr "Du kannst nur in den Papierkorb legen, was du erstellt hast."
 
 #: biwak/files/api.py
+#, python-format
+msgid "Send “confirm”: “%(key)s” to move it anyway."
+msgstr "Sende „confirm“: „%(key)s“, um es trotzdem zu verschieben."
+
+#: biwak/files/api.py
 msgid "Only staff move things to another project."
 msgstr "Nur Mitarbeitende verschieben etwas in ein anderes Projekt."
 
@@ -2577,11 +2582,6 @@ msgstr "Nur was zuoberst im Projekt liegt, kann dorthin verschoben werden."
 #: biwak/files/api.py
 msgid "Only staff create these."
 msgstr "Nur Mitarbeitende erstellen solche Einträge."
-
-#: biwak/files/api.py
-#, python-format
-msgid "Send “confirm”: “%(key)s” to move it anyway."
-msgstr "Sende „confirm“: „%(key)s“, um es trotzdem zu verschieben."
 
 #: biwak/files/api.py
 msgid "You can only change docs you created."
@@ -5445,13 +5445,13 @@ msgid "%(field)s can't be empty."
 msgstr "%(field)s darf nicht leer sein."
 
 #: biwak/projects/api.py
-msgid "Only own staff merge projects."
-msgstr "Nur Mitarbeitende der eigenen Organisation führen Projekte zusammen."
-
-#: biwak/projects/api.py
 #, python-format
 msgid "Send “confirm”: “%(key)s” to merge them."
 msgstr "Sende „confirm“: „%(key)s“, um sie zusammenzuführen."
+
+#: biwak/projects/api.py
+msgid "Only own staff merge projects."
+msgstr "Nur Mitarbeitende der eigenen Organisation führen Projekte zusammen."
 
 #: biwak/projects/api.py
 #, python-format
@@ -5751,6 +5751,10 @@ msgid "memberships"
 msgstr "Mitgliedschaften"
 
 #: biwak/projects/operations.py
+msgid "This person has been deactivated: activate them first."
+msgstr "Diese Person wurde deaktiviert: Aktiviere sie zuerst."
+
+#: biwak/projects/operations.py
 #, python-format
 msgid "[%(project)s] %(actor)s added you"
 msgstr "[%(project)s] %(actor)s hat dich hinzugefügt"
@@ -5759,10 +5763,6 @@ msgstr "[%(project)s] %(actor)s hat dich hinzugefügt"
 #, python-format
 msgid "%(author)s wrote:"
 msgstr "%(author)s hat geschrieben:"
-
-#: biwak/projects/operations.py
-msgid "This person has been deactivated: activate them first."
-msgstr "Diese Person wurde deaktiviert: Aktiviere sie zuerst."
 
 #: biwak/projects/operations.py
 msgid "Only admins can invite staff."
@@ -6555,7 +6555,7 @@ msgstr "Diese Seite gibt es nicht, oder du kannst sie nicht sehen."
 msgid "Server error"
 msgstr "Serverfehler"
 
-#: biwak/templates/500.html
+#: biwak/templates/500.html biwak/templates/base.html
 msgid "Something went wrong. Please try again later."
 msgstr "Etwas ist schiefgelaufen. Bitte versuche es später noch einmal."
 

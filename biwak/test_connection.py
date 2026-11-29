@@ -352,14 +352,14 @@ class ConnectionTest(E2ETestCase):
         page.keyboard.type("Typed offline")
         # The server drops what the editor sends until we say otherwise
         dropping = [True]
-        original = live.append
+        original = live.store_typing
 
-        def append(pk, update, user):
+        def store_typing(pk, updates, user):
             if not dropping[0]:
-                return original(pk, update, user)
+                return original(pk, updates, user)
             return None
 
-        with mock.patch.object(live, "append", append):
+        with mock.patch.object(live, "store_typing", store_typing):
             self.go_online(page)
             expect(page.locator("[data-collab]")).to_have_attribute(
                 "data-collab-state", "connected"
