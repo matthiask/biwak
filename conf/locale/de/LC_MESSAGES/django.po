@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Biwak\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-29 04:16+0100\n"
+"POT-Creation-Date: 2026-11-29 04:35+0100\n"
 "PO-Revision-Date: 2026-11-22 14:00+0100\n"
 "Last-Translator: Biwak\n"
 "Language-Team: German\n"
@@ -2220,7 +2220,7 @@ msgstr "Nur Mitarbeitende können Check-ins ändern."
 msgid "Only people who can see the check-in can be asked."
 msgstr "Nur Personen, die den Check-in sehen, können gefragt werden."
 
-#: biwak/checkins/api.py biwak/items/api.py
+#: biwak/checkins/api.py biwak/files/api.py biwak/items/api.py
 msgid "Leave out what doesn't change instead of sending null."
 msgstr "Lass weg, was sich nicht ändert, statt null zu senden."
 
