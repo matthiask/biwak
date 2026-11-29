@@ -81,6 +81,18 @@ class NamelessTest(TestCase):
         response = self.client.get(f"/api/v1/projects/{self.project.pk}/members/")
         self.assertIn(ADDRESS, response.content.decode())
 
+    def test_the_api_with_a_token(self):
+        from biwak.accounts.models import APIToken
+
+        self.client.logout()
+        _token, secret = APIToken.create_for(user=self.cleo, title="T", access="read")
+        response = self.client.get(
+            f"/api/v1/projects/{self.project.pk}/members/",
+            headers={"authorization": f"Bearer {secret}"},
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertNotIn("olga.private", response.content.decode())
+
     def test_the_mention_list(self):
         self.client.force_login(self.cleo)
         response = self.client.get(f"/items/{self.todo.pk}/mentionable/?q=")
