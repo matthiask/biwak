@@ -905,6 +905,8 @@ class FakeClient:
         self.data = copy.deepcopy(made if data is None else data)
         self.files = made_files if files is None else files
         self.requests = []
+        # The listings asked with ``fresh``
+        self.fresh = []
         self.downloads = []
         self.file_counts = Counter()
         self.answer_counts = Counter()
@@ -940,8 +942,15 @@ class FakeClient:
     def get(self, path, **params):
         return self._lookup(path, params)
 
-    def paginate(self, path, *, newer_than=None, **params):
-        """``newer_than``: no cache here, every answer is fresh"""
+    def paginate(self, path, *, newer_than=None, fresh=False, **params):
+        """``newer_than``, ``fresh``: no cache here, every answer is fresh;
+        those asked ``fresh`` are noted"""
+        if fresh:
+            self.fresh.append(
+                path + ("?" + urllib.parse.urlencode(sorted(params.items())))
+                if params
+                else path
+            )
         found = self._lookup(path, params)
         # A collection without that variant is empty, not missing
         return iter(found)

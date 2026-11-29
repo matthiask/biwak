@@ -2422,6 +2422,10 @@ msgid "user"
 msgstr "Person"
 
 #: biwak/collab/models.py
+msgid "imported"
+msgstr "importiert"
+
+#: biwak/collab/models.py
 msgid "live update"
 msgstr "Live-Aktualisierung"
 

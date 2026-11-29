@@ -57,6 +57,11 @@ class LiveUpdate(models.Model):
         verbose_name=_("user"),
     )
     created_at = models.DateTimeField(_("created at"), default=timezone.now)
+    # The Basecamp import's change (``is_importing()``): merged whoever its
+    # person is (decided 2026-11-29 by the user, verification round 4: a
+    # doc's creator who can't see it any more had Basecamp's change dropped
+    # as lost typing)
+    imported = models.BooleanField(_("imported"), default=False)
 
     class Meta:
         ordering = ["pk"]

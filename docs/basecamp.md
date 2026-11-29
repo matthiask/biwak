@@ -93,13 +93,16 @@ and public links all work much as you know them.
   Basecamp since, also what was moved; what you changed in Biwak on something unchanged
   in Basecamp stays, and so do a project's name, description and access
   where Basecamp didn't change that one. What was put in Basecamp's trash goes into the
-  trash here (of a group, its to-dos: groups have no trash; a comment
-  stays and is listed in the import's report); what Basecamp moved out of a list or folder in Biwak's
+  trash here (of a group, its to-dos, not those you moved into it:
+  groups have no trash; a comment stays and is listed in the import's
+  report); what Basecamp moved out of a list or folder in Biwak's
   trash comes back out of the trash, unless you trashed it on its own;
   what was deleted here isn't imported again. What was internal in a
   list or folder shown to clients goes into an internal one next to it,
-  "… (internal)", which goes into the trash and comes back with its
-  list or folder. An imported
+  "… (internal)", also when Basecamp shows the list or folder to clients
+  later; it goes into the trash and comes back with its list or folder.
+  A check-in with internal answers stays internal. Clients who answered
+  a check-in are asked once they're activated. An imported
   item's History starts with its import ("Created" by the Basecamp
   import, at the time of the import) and the assignments it brought;
   the import's setting of Basecamp's times, completions and visibility

@@ -104,7 +104,11 @@ for or removes somebody else.
   means merged and deleted again, the deletion sent to the open editors
   (found 2026-11-28, verification of the risks: left out of the state,
   it came back through another editor's reconnect, as that person's
-  typing).
+  typing). Not the Basecamp import's changes (`LiveUpdate.imported`,
+  written inside `importing()`): they apply whoever the doc's creator,
+  in whose name they are, is (decided 2026-11-29 by the user,
+  verification round 4: a later run's change to a doc whose creator was
+  inactive or couldn't see it any more was dropped as lost typing).
 - **Storing writes Markdown** (`collab/ytext.py`): the document
   serialized like the browser's editor would, keeping `Doc.content`
   where the document is what it says and the source of unchanged blocks

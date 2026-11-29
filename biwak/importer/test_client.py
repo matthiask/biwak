@@ -433,6 +433,17 @@ class AnswerCacheTest(ClientCase):
         # and stored again
         self.assertEqual(self.make().get("/x.json"), [1, 2])
 
+    def test_a_fresh_listing_is_always_asked(self):
+        """``fresh``: listings which decide trashing (found 2026-11-29 in
+        verification round 4: another run's answer within the hour trashed
+        and restored again)"""
+        self.make(ok([1])).get("/x.json")
+        client = self.make(ok([1, 2]))
+        self.assertEqual(list(client.paginate("/x.json", fresh=True)), [1, 2])
+        self.assertEqual(client.answer_counts, {})
+        # and stored again
+        self.assertEqual(self.make().get("/x.json"), [1, 2])
+
     def test_after_a_page_fetched_again_the_next_ones_too(self):
         """Pages expire separately: page 1 fetched again with something
         new at the top and page 2 from the cache missed what moved onto

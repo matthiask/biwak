@@ -3,7 +3,7 @@
 For moving an existing team over: reads the Basecamp API and creates
 projects, people and items.
 
-**Status:** built (2026-11-21), the download cache 2026-11-22, fewer queries 2026-11-23, email forwards 2026-11-23, the answer cache 2026-11-23, organizations by domain 2026-11-23, renewing the token 2026-11-27, verification round 2's decisions (moved, read-only, restored, subscribers, undoing now, new in the trash) 2026-11-28, round 3's (moved into and out of the trash, subscribers who see the item, `--since` and restores, the project's fields) 2026-11-28, the verification's risks (questions' visibility, twins in the trash and in other projects, trashing dated now, shared files' projects, links to answers and columns, the answer cache's pages, people mapped meanwhile, occurrences' people asked, questions, forwards and groups missing from the listings) 2026-11-28. Not built: other people's bookmarks (the API
+**Status:** built (2026-11-21), the download cache 2026-11-22, fewer queries 2026-11-23, email forwards 2026-11-23, the answer cache 2026-11-23, organizations by domain 2026-11-23, renewing the token 2026-11-27, verification round 2's decisions (moved, read-only, restored, subscribers, undoing now, new in the trash) 2026-11-28, round 3's (moved into and out of the trash, subscribers who see the item, `--since` and restores, the project's fields) 2026-11-28, the verification's risks (questions' visibility, twins in the trash and in other projects, trashing dated now, shared files' projects, links to answers and columns, the answer cache's pages, people mapped meanwhile, occurrences' people asked, questions, forwards and groups missing from the listings) 2026-11-28, verification round 4's decisions (the Basecamp project on the mapping, groups' to-dos listed elsewhere, containers made visible, fresh listings for trashing, docs of creators who can't write, trashing dated now, inactive people asked) 2026-11-29. Not built: other people's bookmarks (the API
 only gives the token owner's). Dropped (decided 2026-11-23):
 `--lazy-files` (fetching old attachments when first opened: nothing to
 fetch once the Basecamp account is cancelled) and the import as a job in
@@ -108,7 +108,10 @@ were written on what was imported before).
   rename) happens now, noted as the import's. One helper decides,
   `Importer._changing()`: the item's (or project's) last event of the
   kind the change undoes, newer than Basecamp's time. A doc's edit stays
-  in its creator's name (its versions need an author), now and noted;
+  in its creator's name (its versions need an author), now and noted,
+  also when the creator is inactive or can't see the doc any more
+  (decided 2026-11-29 by the user, verification round 4: `live.merge()`
+  dropped it as their lost typing; `collaboration.md`);
   an import's edit never merges into a person's edit event, or the other
   way round (`activity.operations._mergeable()`).
   **Basecamp's changes name nobody** (decided 2026-11-28 by the user,
@@ -185,7 +188,12 @@ were written on what was imported before).
   `--full`; undoing a switch made in Biwak after Basecamp's `updated_at`
   happens now, noted as the import's, like reopening above. A check-in question asks those who answered since the last
   run; who answered before was asked then, and may have been taken off
-  in Biwak. An answer's state is stored once its author is asked, so a
+  in Biwak. Inactive people too, as if they were active (decided
+  2026-11-29 by the user, verification round 4: clients and externals,
+  imported inactive, were left out): they're asked once activated
+  (`checkins.md`; `set_people()` accepts them inside `importing()`), and
+  those asked before stay unless they couldn't see the question even if
+  active (removed from the project). An answer's state is stored once its author is asked, so a
   run stopped among the answers asks them the next time (round 2: they
   were never asked). `--since` skips older leaves before any of this.
 - **Several tools of a kind** (two to-do sets, several message boards
@@ -264,7 +272,15 @@ were written on what was imported before).
   (found 2026-11-28 in verification round 1). Comments are read again
   when the listing's `updated_at` is newer than the cached answer
   (`paginate(newer_than=)`) or the answer has another number of comments
-  than the listing says. Downloads still ask the API for the
+  than the listing says. **The listings which decide trashing** are
+  always asked (decided 2026-11-29 by the user, verification round 4: a
+  dry run's answer, or another person's run, within the hour could trash
+  what a run with `--no-cache` meanwhile restored, and the other way
+  round): the recordings' `status=trashed` listings, and the questions',
+  forwards' and groups' listings with their `status=archived` ones
+  (`paginate(fresh=True)`; the answers are still stored). Not the to-dos'
+  listings, which a missing group's to-dos are compared with: they are
+  most of the requests. Downloads still ask the API for the
   redirect (the signed location is short-lived). The report counts
   "Basecamp answers: N from the cache".
 - **Few queries** (decided 2026-11-23: the import may run locally
@@ -434,9 +450,23 @@ same way.
   same `trashed_at`, so one trashed on its own stays; an event each, by
   the same person). The importer registers `importer.models.twins()`
   (`ImporterConfig.ready()`): the twins in the original's project,
-  found by the mappings. Trashing the twin leaves the original alone. An internal answer to a visible
-  question can't move and is skipped and reported. A client's internal
-  message stays internal.
+  found by the mappings. Trashing the twin leaves the original alone.
+  **A list, card table or folder made visible in Basecamp** (decided
+  2026-11-29 by the user, verification round 4: its unchanged internal
+  children stayed in it, visible to clients, while the report said they
+  went into the twin): its internal children go into the twin also when
+  they're unchanged, now, as the import's change
+  (`Importer._twin_of_visible()`); one changed in Basecamp at its time,
+  as before. The report ("Internal inside containers visible to clients,
+  moved:") names only what goes there in that run: new ones, and those
+  not in the twin yet that are changed or in a container made visible
+  (it named every internal child at every run). An internal answer to a
+  visible question can't move and is skipped and reported. A question
+  made visible in Basecamp whose internal answers were imported stays
+  internal and the report names it as a problem (decided 2026-11-29 by
+  the user, verification round 4: its internal answers became visible to
+  clients); the answers go where the question is in Biwak. A client's
+  internal message stays internal.
 - **People** by address. Those without an account are created (never
   admins) as staff or client as in Basecamp. **Own staff active in
   Basecamp are active** (decided 2026-11-22: they work in Biwak from
@@ -632,10 +662,12 @@ item moved alone to another project got its row in the old one). **Links to
 - **Trashed and deleted** (decided 2026-11-28 by the user, found in
   verification round 1: both were ignored or came back): what is trashed
   in Basecamp after it was imported is trashed in Biwak, as Basecamp's
-  change (at its `updated_at`, by nobody; now when it was restored in
+  change (at its `updated_at`, by nobody; now when it was changed in
   Biwak after that, `_changing()`, found 2026-11-28 in the
   verification's risks: the timeline said "restored" of what was in the
-  trash), once: the mapping remembers it
+  trash; any change since decided 2026-11-29 by the user, verification
+  round 4: it sorted before a completion in Biwak, "completed" after
+  "trashed"), once: the mapping remembers it
   (`trashed_at`), so restoring it in Biwak sticks. Basecamp's listings
   leave trashed recordings out; `/projects/recordings.json?type=T&bucket=B&status=trashed`
   lists them (the Basecamp CLI's `recordings --status trashed`), a request
@@ -656,12 +688,26 @@ item moved alone to another project got its row in the old one). **Links to
   listings. Archived questions and groups aren't missing: their
   `status=archived` listing is asked when something is (one request).
   Archived forwards can't be told apart (the listing ignores
-  `status=archived`): one archived in Basecamp is trashed here too. A
-  forward moved to another project in Biwak isn't followed (its
-  project's listing is compared with its project's mappings). Biwak has
+  `status=archived`): one archived in Basecamp is trashed here too.
+  **Only the listing of the Basecamp project it came from** decides
+  (decided 2026-11-29 by the user, verification round 4: a forward moved
+  in Biwak into another imported project was trashed by that project's
+  runs and restored by its own's, back and forth): the mapping stores
+  the Basecamp project (`ImportedObject.basecamp_bucket`, set whenever a
+  listing of the project has it, so one Basecamp moves to another
+  project follows), and a run looks at the rows of its own, wherever the
+  item is in Biwak now. Rows from before were filled by `importer` 0006
+  from the project the item was in before its (or its top-level
+  ancestor's) first move to another project; rows it couldn't tell are
+  judged by what is in the project, as before, until a listing has them. Biwak has
   no trash for groups: a group's imported to-dos are trashed, those in
   its twin in the "(internal)" list too, the group stays; they come back
-  with their own mappings when the group is listed again. Not columns
+  with their own mappings when the group is listed again. **Only the
+  to-dos no listing of the run had elsewhere** (decided 2026-11-29 by the
+  user, verification round 4: a to-do moved in Biwak into a group trashed
+  in Basecamp was trashed with the group's own), and only the Basecamp
+  project's: they're trashed at the project's end, once every to-do
+  listing was read (`Importer._missing_groups_todos()`). Not columns
   (the card table's record lists them). **Comments** missing from a
   recording's comments (read completely, or a count of none) were
   trashed in Basecamp: only listed in the report ("Comments trashed in

@@ -2,11 +2,13 @@
 (specs/import-basecamp.md)"""
 
 import datetime as dt
+import importlib
 import io
 import re
 from unittest import mock
 from urllib.parse import unquote
 
+from django.apps import apps
 from django.contrib.contenttypes.models import ContentType
 from django.core import mail
 from django.core.management import CommandError, call_command
@@ -1389,6 +1391,27 @@ class BiwakChangesStayTest(ImportCase):
         self.run_import()
         self.assertEqual(set(item.question.people.all()), {self.ada, bob})
 
+    def test_inactive_people_who_answered_are_asked(self):
+        """Clients and externals are imported inactive: added all the same,
+        asked once activated (decided 2026-11-29 by the user, found in
+        verification round 4: they were left out)"""
+        answers = self.client_.data["/questions/5001/answers.json"]
+        answers.append(
+            answers[1]
+            | {
+                "id": 5104,
+                "creator": support.CLEO,
+                "group_on": "2026-02-16",
+                "created_at": "2026-02-16T17:00:00.000Z",
+                "updated_at": "2026-02-16T17:00:00.000Z",
+            }
+        )
+        self.run_import()
+        item = self.item("What did you cook today?", Kind.QUESTION)
+        cleo = User.objects.get(email="cleo@example.org")
+        self.assertFalse(cleo.is_active)
+        self.assertIn(cleo, item.question.people.all())
+
     def test_an_interrupted_run_asks_who_answered_all_the_same(self):
         """Stopped among a question's answers: the next run asks the
         authors of those imported already too (found 2026-11-28, round 2)"""
@@ -1587,6 +1610,21 @@ class TrashedTest(ImportCase):
         event = Event.objects.get(
             item=item, action=Action.TRASHED, data__imported="basecamp"
         )
+        self.assertEqual(event.actor, None)
+        self.assertGreaterEqual(event.created_at, before)
+
+    def test_now_after_any_later_change_in_biwak(self):
+        """Found 2026-11-29 in verification round 4: at Basecamp's older
+        time it sorted before a completion in Biwak ("completed" after
+        "trashed"); dated now after any later Biwak change (decided
+        2026-11-29 by the user)"""
+        self.run_import()
+        item = self.item("Raise the rate for Cleo")
+        ops.complete(item, actor=self.ada)
+        self.trash_in_basecamp("/todolists/301/todos.json", 1, "Todo")
+        before = timezone.now()
+        self.run_import()
+        event = Event.objects.get(item=item, action=Action.TRASHED)
         self.assertEqual(event.actor, None)
         self.assertGreaterEqual(event.created_at, before)
 
@@ -1809,6 +1847,58 @@ class MissingFromListingsTest(ImportCase):
         delivery.refresh_from_db()
         self.assertEqual(delivery.status, Status.ACTIVE)
 
+    def test_a_forward_moved_to_another_imported_project(self):
+        """Found 2026-11-29 in verification round 4: trashed by the other
+        project's runs and restored by its own's, back and forth. Only the
+        listing of the Basecamp project it came from decides (decided
+        2026-11-29 by the user)."""
+        data = self.client_.data
+        data["/projects/101.json"] = data[f"/projects/{support.PROJECT}.json"] | {
+            "id": 101,
+            "name": "Zoo",
+            "dock": [
+                {"id": 901, "title": "Forwards", "name": "inbox", "enabled": True}
+            ],
+        }
+        data["/projects/101/people.json"] = [support.ADA]
+        data["/buckets/101/inboxes/901/forwards.json"] = []
+        Importer(self.client_, actor=self.ada).run(101)
+        delivery = self.item("Delivery on Monday")
+        ops.move_to_project(
+            delivery, project=Project.objects.get(name="Zoo"), actor=self.ada
+        )
+        Importer(self.client_, actor=self.ada).run(101)
+        delivery.refresh_from_db()
+        self.assertEqual(delivery.status, Status.ACTIVE)
+        # Its own project's listing still decides
+        data[self.FORWARDS].pop(0)
+        before = timezone.now()
+        self.run_import()
+        self.assertTrashedNow(delivery, before)
+
+    def test_the_bucket_of_rows_from_before(self):
+        """Migration 0006 tells it from where the item was before it was
+        first moved to another project"""
+        migration = importlib.import_module(
+            "biwak.importer.migrations.0006_basecamp_bucket"
+        )
+        delivery = self.item("Delivery on Monday")
+        zoo = project_ops.create_project(name="Zoo", actor=self.ada)
+        ops.move_to_project(delivery, project=zoo, actor=self.ada)
+        ImportedObject.objects.update(basecamp_bucket=None)
+        migration.forwards(apps, None)
+        rows = ImportedObject.objects.filter(
+            basecamp_type__in=["Project", "Inbox::Forward", "Todolist::Group", "Todo"]
+        )
+        self.assertEqual(
+            set(rows.values_list("basecamp_bucket", flat=True)), {support.PROJECT}
+        )
+        self.assertFalse(
+            ImportedObject.objects.filter(
+                basecamp_type="Person", basecamp_bucket__isnull=False
+            ).exists()
+        )
+
     def test_an_archived_question_isnt_missing(self):
         data = self.client_.data
         data[f"{self.QUESTIONS}?status=archived"] = [
@@ -1857,6 +1947,20 @@ class MissingFromListingsTest(ImportCase):
                 item = self.item(title)
                 self.assertEqual(item.status, Status.ACTIVE)
                 self.assertEqual(item.todo.group.title, "Week 1")
+
+    def test_not_the_todos_listed_elsewhere(self):
+        """Found 2026-11-29 in verification round 4: a to-do moved in Biwak
+        into a group trashed in Basecamp was trashed with it. Only what no
+        listing of the run had elsewhere (decided 2026-11-29 by the user)."""
+        plan = self.item("Kitchen plan")
+        week = Group.objects.get(todolist=plan.todolist, title="Week 1")
+        food = self.item("Buy giraffe food")
+        ops.move_todo(food, todolist=plan, group=week, actor=self.ada)
+        self.client_.data["/todolists/301/groups.json"].pop(0)
+        self.run_import()
+        self.assertEqual(self.item("Peel potatoes").status, Status.TRASHED)
+        food.refresh_from_db()
+        self.assertEqual(food.status, Status.ACTIVE)
 
     def test_comments_are_only_listed(self):
         data = self.client_.data
@@ -2338,6 +2442,24 @@ class MovedOrLockedInBiwakTest(ImportCase):
         self.assertTrue(doc.doc.read_only)
 
 
+class DocCreatorTest(ImportCase):
+    LATER = "2026-03-01T08:00:00.000Z"
+
+    def test_a_doc_whose_creator_cant_write(self):
+        """Found 2026-11-29 in verification round 4: ``live.merge()`` dropped
+        the import's change as typing of somebody who lost access. The
+        import's doc changes apply whoever the author is (decided
+        2026-11-29 by the user)."""
+        documents = self.client_.data["/vaults/400/documents.json"]
+        documents[1]["creator"] = support.CLEO
+        self.run_import()
+        documents[1] |= {"updated_at": self.LATER, "content": "<div>New rules</div>"}
+        self.run_import()
+        doc = self.item("Camp rules")
+        self.assertFalse(doc.creator.is_active)
+        self.assertIn("New rules", doc.doc.content)
+
+
 class NewAttachmentsTest(ImportCase):
     """Files new in a text changed in Basecamp are linked to its item, so
     the cleanup of unlinked attachments leaves them (found 2026-11-28)"""
@@ -2516,6 +2638,34 @@ class CachedCommentsTest(ImportCase):
         self.run_import()
         self.assertEqual(self.comments(), 2)
         self.assertEqual(len(self.fresh), 1)
+
+
+class FreshListingsTest(ImportCase):
+    def test_listings_which_decide_trashing(self):
+        """Never from the hour's answer cache (decided 2026-11-29 by the
+        user, verification round 4: another person's run, or one with
+        ``--no-cache``, meanwhile trashed and restored again)"""
+        self.run_import()
+        self.client_.data["/questionnaires/500/questions.json"].pop(0)
+        self.client_.data["/todolists/301/groups.json"].pop(0)
+        self.client_.fresh.clear()
+        self.run_import()
+        trashed = {
+            f"/projects/recordings.json?bucket={support.PROJECT}&status=trashed"
+            f"&type={bc_type.replace(':', '%3A')}"
+            for bc_type in importer_module.TRASHED
+        }
+        self.assertLessEqual(
+            trashed
+            | {
+                "/questionnaires/500/questions.json",
+                "/questionnaires/500/questions.json?status=archived",
+                f"/buckets/{support.PROJECT}/inboxes/900/forwards.json",
+                "/todolists/301/groups.json",
+                "/todolists/301/groups.json?status=archived",
+            },
+            set(self.client_.fresh),
+        )
 
 
 class UnchangedTest(ImportCase):
@@ -3960,6 +4110,65 @@ class InternalInsideVisibleTest(ImportCase):
         self.assertEqual(pots.todo.group.todolist, internal.todolist)
         self.assertEqual(self.item("Peel potatoes").todo.group.title, "Week 1")
         self.assertEqual(internal.todolist.groups.count(), 1)
+
+
+class MadeVisibleTest(ImportCase):
+    """A container made visible in Basecamp: its internal children go into
+    the "(internal)" twin also when they're unchanged; an internal answer
+    keeps its question internal (decided 2026-11-29 by the user, found in
+    verification round 4: they stayed, visible to clients, while the report
+    said they went into the twin)"""
+
+    LATER = "2026-03-01T08:00:00.000Z"
+
+    def setUp(self):
+        super().setUp()
+        self.run_import()
+
+    def make_visible(self, listing, index, **changes):
+        self.client_.data[listing][index] |= {
+            "visible_to_clients": True,
+            "updated_at": self.LATER,
+            **changes,
+        }
+
+    def assertInternalIn(self, title, twin):
+        item = self.item(title)
+        self.assertEqual(item.parent, self.item(twin))
+        self.assertFalse(item.is_client_visible)
+
+    def test_a_folder(self):
+        self.make_visible("/vaults/400/vaults.json", 1, title="Secret")
+        report = self.run_import()
+        self.assertTrue(self.item("Secret").is_client_visible)
+        self.assertInternalIn("salaries.png", "Secret (internal)")
+        self.assertInternalIn("Deeper", "Secret (internal)")
+        self.assertFalse(self.item("Deep doc").is_client_visible)
+        self.assertIn(
+            "file 4201 ('salaries.png') into folder \"Secret (internal)\"",
+            report.as_text(),
+        )
+        self.assertEqual(visibility.check(), [])
+        # Said only of what was moved
+        report = self.run_import()
+        self.assertEqual(report.internal, [])
+
+    def test_a_list(self):
+        self.make_visible("/todosets/300/todolists.json", 0)
+        report = self.run_import()
+        self.assertTrue(self.item("Budget").is_client_visible)
+        self.assertInternalIn("Negotiate the price", "Budget (internal)")
+        self.assertEqual(len(report.internal), 1)
+        self.assertEqual(visibility.check(), [])
+
+    def test_a_question_with_an_internal_answer(self):
+        self.make_visible("/questionnaires/500/questions.json", 1)
+        report = self.run_import()
+        worries = self.item("Any worries?", Kind.QUESTION)
+        self.assertFalse(worries.is_client_visible)
+        stove = Answer.objects.get(content__contains="stove").item
+        self.assertFalse(stove.is_client_visible)
+        self.assertIn("Any worries?", "\n".join(report.problems))
 
 
 class InternalRenamedTest(ImportCase):

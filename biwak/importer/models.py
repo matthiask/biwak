@@ -30,6 +30,13 @@ class ImportedObject(models.Model):
     # Trashed in Basecamp and so trashed in Biwak, once: restoring it in
     # Biwak sticks
     trashed_at = models.DateTimeField(null=True, blank=True)
+    # The Basecamp project (bucket) the recording came from: only its
+    # listings decide whether it is missing there (decided 2026-11-29 by
+    # the user, verification round 4: an item moved in Biwak into another
+    # imported project was trashed by that one's runs). Empty for people,
+    # companies, files in texts, and rows from before it was stored which
+    # couldn't be told (migration 0006).
+    basecamp_bucket = models.BigIntegerField(null=True, blank=True)
     # A project's: what was done once and isn't done again, so that what
     # was undone in Biwak stays undone and a run stopped in between goes
     # on: ``members`` (Basecamp's people made members, ``members_complete``
