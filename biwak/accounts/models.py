@@ -273,9 +273,10 @@ class User(AbstractBaseUser):
         ),
     )
 
-    # When the mark was last cleared (an admin, a delivery, a new address):
-    # bounces of mails sent before it are ignored (decided 2026-11-29 by the
-    # user, verification; ``outbox.events.record()``)
+    # When the mark was last cleared (an admin, a delivery: its mail's
+    # ``sent_at``, a new address): bounces of mails sent before it are
+    # ignored (decided 2026-11-29 by the user, verification and round 6;
+    # ``outbox.events.record()``)
     mail_cleared_at = models.DateTimeField(
         _("mail undeliverable mark cleared at"), null=True, blank=True
     )
@@ -367,7 +368,11 @@ class User(AbstractBaseUser):
             and (fields is None or "mail_undeliverable_at" in fields)
         )
         if cleared:
-            self.mail_cleared_at = timezone.now()
+            # A delivery clears as of its mail's ``sent_at``
+            # (``outbox.events._clear()``), the rest now
+            self.mail_cleared_at = (
+                getattr(self, "mail_cleared_by", None) or timezone.now()
+            )
             if fields is not None:
                 fields = kwargs["update_fields"] = [*fields, "mail_cleared_at"]
         super().save(*args, **kwargs)

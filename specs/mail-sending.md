@@ -114,7 +114,10 @@ coming in are `notifications.md`.
   what piled up is dropped, and when is kept (`User.mail_cleared_at`):
   bounces and complaints of mails sent before it are ignored (decided
   2026-11-29 by the user, verification: one reported late marked the
-  address again right after an admin cleared it).
+  address again right after an admin cleared it). Cleared by a delivery,
+  that's the delivered mail's `sent_at`, not the report's time (decided
+  2026-11-29 by the user, verification round 6: a mail sent between the
+  clearing mail and its report that bounced was ignored).
 - **Shown** on the person's page (staff and the person), their
   settings page and the admin. **Not on the login page** (decided
   2026-11-21): it would tell whoever types an address that it has an
