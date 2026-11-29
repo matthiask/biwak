@@ -79,11 +79,14 @@ def create_item(
     visible=False,
     position=None,
     draft=False,
+    root=None,
 ):
     """The item of a new item with its stored visibility, for the
     ``create_*`` operations (of every app), which add the detail model and
     record the event (``created()``). ``position``: at the end of its
-    siblings of the same kind unless given."""
+    siblings of the same kind unless given. ``root``: the parent's root,
+    locked and read again by the caller already (``lock_lists()``), whose
+    switch it takes."""
     if position is None:
         siblings = Item.objects.filter(project=project, parent=parent, kind=kind)
         position = _next_position(siblings)
@@ -97,6 +100,11 @@ def create_item(
         visible_to_clients=visible,
         is_draft=draft,
     )
+    if root is not None:
+        # New, nothing in it yet: stored with it
+        item.is_client_visible = root.visible_to_clients and root.has_switch
+        item.save()
+        return item
     item.save()
     visibility.recompute(item)
     return item
@@ -279,10 +287,12 @@ def create_todo(
         check_repeats_until(recurrence_ends_on, due_on)
     # Checked on the locked row: a list trashed meanwhile takes none (found
     # 2026-11-29, verification)
-    refuse_closed(lock_lists(todolist.pk)[todolist.pk])
+    root = lock_lists(todolist.pk)[todolist.pk]
+    refuse_closed(root)
     if group is not None and group.todolist_id != todolist.pk:
         raise ValueError("The group belongs to another list")
     item = create_item(
+        root=root,
         project=todolist.project,
         parent=todolist,
         kind=Kind.TODO,
@@ -1206,14 +1216,19 @@ def _locked_todo(item):
     """The to-do's row locked after its list's (``lock_lists()``), for
     changes which may add to the list: the list it's in now, read again
     under the lock (a move locks the list it leaves)"""
+    list_id = item.parent_id
     while True:
-        list_id = Item.objects.values_list("parent_id", flat=True).get(pk=item.pk)
         lock_lists(list_id)
-        todo = Todo.objects.select_for_update().get(item=item)
-        parent_id = Item.objects.values_list("parent_id", flat=True).get(pk=item.pk)
-        if parent_id == list_id:
-            item.parent_id = parent_id
+        todo = (
+            Todo.objects
+            .select_for_update(of=("self",))
+            .select_related("item")
+            .get(item=item)
+        )
+        if todo.item.parent_id == list_id:
             return todo
+        # Moved since the instance was read: that list instead
+        list_id = item.parent_id = todo.item.parent_id
 
 
 def _create_next(item, todo, *, actor):
@@ -1249,6 +1264,7 @@ def _create_next(item, todo, *, actor):
         # Nothing new in an archived list or project (specs/archiving.md)
         return None
     following = create_item(
+        root=todolist,
         project=item.project,
         parent=todolist,
         kind=Kind.TODO,
