@@ -452,12 +452,14 @@ def send_sign_in_reset(user, removed, *, actor):
     from django.urls import reverse
     from django.utils import translation
 
+    from biwak.accounts.readers import reading_as
     from biwak.activity.mails import sender
     from biwak.api_conventions import absolute
     from biwak.outbox import sending as outbox
     from biwak.outbox.models import Kind
 
-    with translation.override(language_for(user)):
+    # For the recipient, like every mail (verification round 7)
+    with translation.override(language_for(user)), reading_as(user):
         message = EmailMessage(
             _("%(actor)s reset your sign-in to Biwak") % {"actor": actor},
             render_to_string(

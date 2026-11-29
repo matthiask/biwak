@@ -167,3 +167,53 @@ class MentionListAddressesTest(TestCase):
         }
         self.assertEqual(people[self.carl.pk], "carl@example.org")
         self.assertEqual(people[self.ada.pk], "")
+
+
+@override_settings(DEFAULT_FROM_EMAIL="biwak@example.org")
+class MailsFromNamelessStaffTest(TestCase):
+    """The invitation and the sign-in reset mail are rendered for their
+    recipient, like the other mails (verification round 7): a client
+    reads "Someone at …" for a nameless sender, never the address"""
+
+    def setUp(self):
+        self.sam = person("Sam", is_admin=True)
+        self.sam.full_name = ""
+        self.sam.email = "sam.private@agency.example"
+        self.sam.save()
+        self.cleo = person("Cleo", client=True)
+        self.project = project(members=[self.sam, self.cleo])
+
+    def assertWithoutAddress(self, message):
+        for text in [message.subject, message.from_email, message.body]:
+            self.assertNotIn("sam.private", text)
+        self.assertIn("Someone at", message.subject)
+
+    def test_the_invitation(self):
+        self.client.force_login(self.sam)
+        with self.captureOnCommitCallbacks(execute=True):
+            response = self.client.post(
+                f"/api/v1/projects/{self.project.pk}/members/invite/",
+                {"email": "nina@example.org", "name": "Nina Example"},
+                content_type="application/json",
+            )
+        self.assertEqual(response.status_code, 201, response.content)
+        (message,) = [m for m in mail.outbox if m.to == ["nina@example.org"]]
+        self.assertWithoutAddress(message)
+
+    def test_an_invitation_to_staff_names_the_address(self):
+        from biwak.projects import operations as project_ops
+
+        with self.captureOnCommitCallbacks(execute=True):
+            project_ops.send_invitation([self.project], person("Ada"), actor=self.sam)
+        (message,) = mail.outbox
+        self.assertIn("sam.private@agency.example", message.subject)
+
+    def test_the_sign_in_reset(self):
+        from biwak.accounts.models import APIToken
+
+        APIToken.create_for(user=self.cleo, title="T", access="read")
+        self.client.force_login(self.sam)
+        with self.captureOnCommitCallbacks(execute=True):
+            self.client.post(f"/people/{self.cleo.pk}/reset-sign-in/")
+        (message,) = [m for m in mail.outbox if m.to == [self.cleo.email]]
+        self.assertWithoutAddress(message)

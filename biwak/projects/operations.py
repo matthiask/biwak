@@ -17,6 +17,7 @@ from django.utils.translation import gettext as _
 
 from biwak.accounts.languages import language_for, supported
 from biwak.accounts.models import Color, NotificationLevel, User
+from biwak.accounts.readers import reading_as
 from biwak.activity.mails import sender
 from biwak.activity.models import Action, LevelOverride, Subscription
 from biwak.activity.notify import effective_level
@@ -504,7 +505,10 @@ def send_invitation(projects, user, *, actor):
     if not user.language:
         user.invitation_language = supported(translation.get_language())
         user.save(update_fields=["invitation_language"])
-    with translation.override(language_for(user)):
+    # Names as the invited person may see them, like every mail
+    # (verification round 7): a nameless inviter's address only to those
+    # who see it
+    with translation.override(language_for(user)), reading_as(user):
         if len(projects) == 1:
             subject = _("%(actor)s invited you to %(project)s") % {
                 "actor": actor,
