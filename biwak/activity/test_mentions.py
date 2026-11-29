@@ -236,6 +236,23 @@ class MentionsTest(TestCase):
         person("Adele", short_name="Ada")
         self.assertEqual(mentions.resolve(self.todo, "@Ada", author=self.ada), "@Ada")
 
+    def test_resolve_a_clients_address(self):
+        # Only addresses the client may see (``shows_email()``), else text
+        # (decided 2026-11-29 by the user, verification round 7)
+        carl = person("Carl", client=True)
+        self.project.memberships.create(user=carl)
+        self.assertEqual(
+            mentions.resolve(
+                self.todo, "@ada@example.org and @carl@example.org", author=self.cleo
+            ),
+            f"@ada@example.org and {mentions.syntax(carl)}",
+        )
+        # By name as before
+        self.assertEqual(
+            mentions.resolve(self.todo, "@Ada", author=self.cleo),
+            mentions.syntax(self.ada),
+        )
+
     def test_candidates(self):
         limited = project("Salaries", members=[self.ada, self.cleo], all_access=False)
         salaries = ops.create_list(project=limited, title="2027", creator=self.ada)

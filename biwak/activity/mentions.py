@@ -216,13 +216,19 @@ def candidates_for(project, visible, query, *, for_user):
 
 
 def resolve(item, text, *, author):
-    """Turns ``@ada@example.org`` and an unambiguous ``@Ada`` into the
-    syntax, for people who can see the item and whom the author may know;
+    """Turns ``@ada@example.org`` (an address the author sees) and an
+    unambiguous ``@Ada`` into the syntax, for people who can see the item
+    and whom the author may know;
     anything else stays as it is (the API, mail replies)"""
     if "@" not in (text or ""):
         return text
     people = list(known_to(mentionable_people(item), item.project, author))
-    by_email = {user.email.lower(): user for user in people}
+    # Only addresses the author may see: a client's ``@address`` of
+    # somebody else's stays text, telling nothing (decided 2026-11-29 by
+    # the user, verification round 7)
+    by_email = {
+        user.email.lower(): user for user in people if shows_email(author, user)
+    }
 
     def email(match):
         user = by_email.get(match[1].lower())

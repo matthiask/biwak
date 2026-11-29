@@ -203,7 +203,11 @@ outside changed nothing but fields the batch changed (decided
   unsubscribing unless the person is mentioned again.
 - **The API and mail replies** may write `@ada@example.org`, the syntax,
   or `@Ada` when exactly one person who can see the item matches. What
-  clients write resolves and notifies the project's members only.
+  clients write resolves and notifies the project's members only, and
+  `@address` only to people whose address they may see
+  (`shows_email()`), otherwise it stays text (decided 2026-11-29 by the
+  user, verification round 7: any member's address resolved, which let
+  clients test addresses).
 
 ## Levels
 
