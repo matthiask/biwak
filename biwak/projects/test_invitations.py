@@ -4,6 +4,7 @@ the marks, resending, the filter, withdrawing, the API"""
 
 import datetime as dt
 import json
+from unittest import mock
 
 from django.core import mail
 from django.test import TestCase
@@ -13,6 +14,7 @@ from biwak.accounts.models import APIToken, User
 from biwak.activity.models import Action, Event, LevelOverride
 from biwak.items import operations as ops
 from biwak.projects import operations as project_ops
+from biwak.projects.invitations import known_person
 from biwak.projects.models import Membership
 from biwak.test_utils import external, organization, person, project
 
@@ -552,6 +554,7 @@ class FilledInFromTheAddressTest(TestCase):
             {
                 "organization": {"id": client.pk, "name": "Example Client Ltd"},
                 "role": "client",
+                "name": None,
             },
         )
         self.assertEqual(
@@ -562,6 +565,7 @@ class FilledInFromTheAddressTest(TestCase):
                     "name": "Our organization",
                 },
                 "role": "staff",
+                "name": None,
             },
         )
         self.assertEqual(
@@ -572,16 +576,20 @@ class FilledInFromTheAddressTest(TestCase):
                     "name": "Example External Agency",
                 },
                 "role": "staff",
+                "name": None,
             },
         )
         # Free mail and unknown domains: no organization, a client
         for email in ["eve@gmail.com", "eve@unknown.example"]:
             self.assertEqual(
-                self.lookup(email), {"organization": None, "role": "client"}
+                self.lookup(email),
+                {"organization": None, "role": "client", "name": None},
             )
         # Not an address (yet): nothing
         for email in ["", "eve", "eve@"]:
-            self.assertEqual(self.lookup(email), {"organization": None, "role": None})
+            self.assertEqual(
+                self.lookup(email), {"organization": None, "role": None, "name": None}
+            )
 
     def test_staff_get_client_organizations_and_no_role(self):
         self.client.force_login(self.ada)
@@ -593,12 +601,15 @@ class FilledInFromTheAddressTest(TestCase):
                     "name": "Example Client Ltd",
                 },
                 "role": None,
+                "name": None,
             },
         )
         # Not the own or an external organization: they can't put people
         # there (org_ops.can_touch())
         for email in ["bob@ours.example", "paul@agency.example", "eve@gmail.com"]:
-            self.assertEqual(self.lookup(email), {"organization": None, "role": None})
+            self.assertEqual(
+                self.lookup(email), {"organization": None, "role": None, "name": None}
+            )
 
     def test_clients_and_externals_cant(self):
         cleo = person("Cleo", client=True)
@@ -610,6 +621,93 @@ class FilledInFromTheAddressTest(TestCase):
         self.client.logout()
         response = self.client.get(self.url, {"email": "dora@client.example"})
         self.assertNotEqual(response.status_code, 200)
+
+    def test_a_known_person_fills_in_name_and_organization(self):
+        """Somebody the inviter may know (decided 2026-11-29 by the user,
+        "Filled in from a person"): their name, their organization, not
+        the domain's; exact address, ignoring case"""
+        cleo = User.objects.create_user(
+            "cleo@other.example",
+            full_name="Cleo Example",
+            is_client=True,
+            organization=organization("Example Client Ltd"),
+        )
+        bob = person("Bob")
+        expected = {
+            "organization": {
+                "id": cleo.organization_id,
+                "name": "Example Client Ltd",
+            },
+            "role": None,
+            "name": "Cleo Example",
+        }
+        self.client.force_login(self.ada)
+        self.assertEqual(self.lookup("Cleo@Other.example"), expected)
+        # Their organization even where staff can't put people (they stay
+        # in it): own staff, externals
+        self.assertEqual(
+            self.lookup("bob@example.org"),
+            {
+                "organization": {
+                    "id": bob.organization_id,
+                    "name": bob.organization.name,
+                },
+                "role": None,
+                "name": "Bob Example",
+            },
+        )
+        self.assertEqual(self.lookup("pia@example.org")["name"], "Pia Example")
+        # Not a part of an address
+        self.assertEqual(self.lookup("leo@other.example")["name"], None)
+        self.assertEqual(self.lookup("cleo@other.exampl")["name"], None)
+        # Admins get their role
+        self.client.force_login(self.root)
+        self.assertEqual(
+            self.lookup("cleo@other.example"), {**expected, "role": "client"}
+        )
+        self.assertEqual(self.lookup("bob@example.org")["role"], "staff")
+        # Without a name: nothing to fill in but their organization
+        cleo.full_name = ""
+        cleo.save()
+        self.assertEqual(
+            self.lookup("cleo@other.example"),
+            {**expected, "role": "client", "name": None},
+        )
+        # Who may not invite learns nothing about them either
+        self.client.force_login(self.pia)
+        response = self.client.get(self.url, {"email": "cleo@other.example"})
+        self.assertEqual(response.status_code, 403)
+        self.assertNotContains(response, "Cleo", status_code=403)
+        self.assertNotContains(response, "Client Ltd", status_code=403)
+
+    def test_unknown_and_not_to_be_known_answer_the_same(self):
+        """Somebody the inviter may not know reads like an unknown address,
+        so the lookup can't probe addresses. Only own staff invite, who know
+        everybody: an external stands in (the rule, ``known_person()``)."""
+        User.objects.create_user(
+            "dora@client.example",
+            full_name="Dora Example",
+            is_client=True,
+            organization=organization("Example Client Ltd"),
+        )
+        self.assertEqual(known_person(self.pia, "dora@client.example"), None)
+        self.assertEqual(known_person(self.pia, "pia@example.org"), self.pia)
+        self.assertEqual(
+            known_person(self.ada, "dora@client.example").full_name, "Dora Example"
+        )
+        self.client.force_login(self.pia)
+        with mock.patch.object(project_ops, "can_manage_members", return_value=True):
+            hidden = self.lookup("dora@client.example")
+            unknown = self.lookup("nobody@client.example")
+        self.assertEqual(hidden, unknown)
+        self.assertEqual(hidden["name"], None)
+        # A client sees only the addresses of their own organization
+        # (``shows_email()``): a member of their project by name, not by
+        # address
+        cleo = person("Cleo", client=True, organization="Other Client Ltd")
+        project("Website", members=[cleo, self.ada])
+        self.assertEqual(known_person(cleo, "ada@example.org"), None)
+        self.assertEqual(known_person(cleo, "cleo@example.org"), cleo)
 
     def test_the_form_takes_the_domains_organization_when_empty(self):
         self.client.force_login(self.ada)

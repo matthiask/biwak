@@ -220,6 +220,75 @@ class InviteRowsTest(E2ETestCase):
         expect(orgs.nth(1)).to_have_value(other)
         self.assertEqual(self.errors, [])
 
+    def test_a_known_person_fills_in_name_and_organization(self):
+        """Somebody Ada may know fills in their name and organization
+        (specs/activation.md, "Filled in from a person"); a name typed
+        stays, the one filled in goes with another address"""
+        self.add_domain("Example Client Ltd", "client.example")
+        page = self.page
+        dialog = self.open_form(page)
+        emails = dialog.get_by_role("textbox", name="Email")
+        names = dialog.get_by_role("textbox", name="Name")
+        orgs = dialog.get_by_role("combobox", name="Organization")
+
+        emails.nth(0).fill("CLEO@example.org")
+        emails.nth(0).press("Tab")
+        expect(names.nth(0)).to_have_value("Cleo Example")
+        expect(orgs.nth(0)).to_have_value("Example Client Ltd")
+        # Somebody unknown: the name filled in goes again, the domain's
+        # organization follows
+        emails.nth(0).fill("dora@client.example")
+        emails.nth(0).press("Tab")
+        expect(names.nth(0)).to_have_value("")
+        expect(orgs.nth(0)).to_have_value("Example Client Ltd")
+        # A name typed first stays
+        names.nth(1).fill("Cleo E.")
+        emails.nth(1).fill("cleo@example.org")
+        emails.nth(1).press("Tab")
+        expect(orgs.nth(1)).to_have_value("Example Client Ltd")
+        expect(names.nth(1)).to_have_value("Cleo E.")
+        # A name filled in can be changed, and then stays
+        emails.nth(0).fill("bob@example.org")
+        emails.nth(0).press("Tab")
+        expect(names.nth(0)).to_have_value("Bob Example")
+        names.nth(0).fill("Robert Example")
+        emails.nth(0).fill("eve@client.example")
+        emails.nth(0).press("Tab")
+        expect(orgs.nth(0)).to_have_value("Example Client Ltd")
+        expect(names.nth(0)).to_have_value("Robert Example")
+
+        # Inviting Bob with what was filled in: added, his name kept
+        names.nth(1).fill("")
+        emails.nth(1).fill("")
+        orgs.nth(1).fill("")
+        emails.nth(0).fill("bob@example.org")
+        emails.nth(0).press("Tab")
+        names.nth(0).fill("Bob Example")
+        dialog.get_by_role("button", name="Invite").click()
+        expect(dialog).to_be_hidden()
+        self.assertTrue(self.project.memberships.filter(user=self.bob).exists())
+        self.assertEqual(self.errors, [])
+
+    def test_new_project_rows_fill_in_a_known_person(self):
+        self.add_domain("Example Client Ltd", "client.example")
+        dora = person("Dora", client=True)
+        page = self.page
+        self.goto(page, "/projects/")
+        page.get_by_role("link", name="New project").click()
+        dialog = page.get_by_role("dialog", name="New project")
+        dialog.locator("[name=name]").fill("Camp")
+        dialog.get_by_label("Example Client Ltd", exact=True).check()
+        dialog.get_by_role("button", name="Continue").click()
+        emails = dialog.get_by_role("textbox", name="Email")
+        # The project's name is a "Name" too
+        name = dialog.locator("[name=invite-0-full_name]")
+        orgs = dialog.get_by_role("combobox", name="Organization")
+        emails.nth(0).fill(dora.email)
+        emails.nth(0).press("Tab")
+        expect(name).to_have_value("Dora Example")
+        expect(orgs.nth(0)).to_have_value(str(dora.organization_id))
+        self.assertEqual(self.errors, [])
+
 
 class OrganizationFieldTest(E2ETestCase):
     """The organization field (biwak/organizations/forms.py): a text field

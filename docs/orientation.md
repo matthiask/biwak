@@ -266,7 +266,10 @@ address, name (required), organization (left empty:
 the one of the address's domain) and, for admins, staff or client. Leaving the address fills in
 the organization of its domain and, for admins, the role that fits it:
 staff for your own and external organizations, client otherwise, unless
-you changed those fields in that row. A new organization typed in a row
+you changed those fields in that row. The address of somebody who has
+an account fills in their name and organization instead (a name you
+typed stays; you can change what was filled in). The command line and
+the API fill in nothing: give the name there. A new organization typed in a row
 is a client organization for a client, an external one for staff. "Add another" adds a row. New
 people get one mail naming the projects; people who have an account are
 added to them and keep their organization (a new one typed in their row

@@ -230,6 +230,7 @@ class PagesTest(KindsTestCase):
             {
                 "organization": {"id": agency.pk, "name": "Empty Agency"},
                 "role": "staff",
+                "name": None,
             },
         )
 
