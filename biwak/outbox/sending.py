@@ -48,7 +48,10 @@ RETRY_BATCH = 200
 def send(message, kind, *, item=None, now=None):
     """Queues the message (a Django ``EmailMessage``) and sends it after the
     commit; returns the row. ``item``: the item it's about, if one, which
-    its recipients must still see for a retry (``_undeliverable()``)."""
+    its recipients must still see for a retry (``_undeliverable()``).
+    ``now``: when it was made (the notification mails' run), also the
+    first attempt's time."""
+    given = now
     now = now or timezone.now()
     kind = Kind(kind)
     expires_at = None
@@ -67,7 +70,7 @@ def send(message, kind, *, item=None, now=None):
         expires_at=expires_at,
         item=item,
     )
-    transaction.on_commit(partial(deliver, row.pk), robust=True)
+    transaction.on_commit(partial(deliver, row.pk, now=given), robust=True)
     return row
 
 
@@ -104,6 +107,7 @@ RATE_LIMITED = "rate-limited"
 GIVEN_UP = "given-up"
 EXPIRED = "expired"
 DROPPED = "dropped"
+HELD = "held"
 
 # The kinds an address marked undeliverable stops (specs/mail-sending.md),
 # and "No mails" (``MailDelivery.NONE``, decided 2026-11-28); what somebody
@@ -144,6 +148,72 @@ def _undeliverable(row):
     return ""
 
 
+def _mailed(row):
+    """``(person, notifications)`` of a notification mail or digest to one
+    person: those it tells about, claimed when it was made (their
+    ``sent_at`` is the row's ``created_at``, ``activity.mails._prepare()``);
+    ``(None, [])`` for other mails"""
+    from biwak.accounts.models import User
+    from biwak.activity.models import Notification
+
+    if row.kind not in {Kind.NOTIFICATION, Kind.DIGEST} or len(row.recipients) != 1:
+        return None, []
+    person = User.objects.filter(email__iexact=row.recipients[0]).first()
+    if person is None:
+        return None, []
+    return person, list(
+        Notification.objects.filter(
+            user=person, sent_at=row.created_at, skipped=False
+        ).order_by("pk")
+    )
+
+
+def _not_wanted(row):
+    """Why a notification mail's retry isn't wanted any more, or "" (decided
+    2026-11-29 by the user, verification round 9): its recipient read all
+    it tells about in Biwak meanwhile, or unsubscribed from its item
+    after the last change it tells about"""
+    from biwak.activity.models import Unsubscription
+
+    person, notifications = _mailed(row)
+    if not notifications:
+        return ""
+    if all(n.read_at for n in notifications):
+        return "Not sent: the recipient read it in Biwak."
+    if (
+        row.item_id
+        and Unsubscription.objects.filter(
+            user=person,
+            item=row.item_id,
+            created_at__gt=max(n.created_at for n in notifications),
+        ).exists()
+    ):
+        return "Not sent: the recipient unsubscribed."
+    return ""
+
+
+def _hold(row, now):
+    """A notification mail's or digest's retry while its recipient's mails
+    wait (quiet hours, away; ``quiet.mails_held()``) isn't sent: what it
+    tells about waits again, held, and goes with the mail at the start of
+    their working time or after their return, like what happened meanwhile
+    (``activity.mails.hold()``; decided 2026-11-29 by the user, verification
+    round 9). The row is given up quietly, saying so. Returns whether it
+    held."""
+    from biwak.accounts.quiet import mails_held
+    from biwak.activity.models import Notification
+
+    person, notifications = _mailed(row)
+    if not notifications or not mails_held(person, now):
+        return False
+    Notification.objects.filter(pk__in=[n.pk for n in notifications]).update(
+        sent_at=None, held_at=now
+    )
+    reason = "Not sent: the recipient's mails wait, it goes with the mail after."
+    _give_up(row, now, " ".join(part for part in [reason, row.last_error] if part))
+    return True
+
+
 def _seeing(item_id, addresses):
     """Whether one of the people at ``addresses`` can still see the item
     (``notify.who_can_see()``; none when it was deleted)"""
@@ -181,10 +251,12 @@ def attempt(row, *, now):
     # 429 undoes its attempt, its error stays (found 2026-11-28,
     # verification: the retry after it skipped the check)
     retrying = row.attempts or row.last_error
-    if retrying and (reason := _undeliverable(row)):
+    if retrying and (reason := _undeliverable(row) or _not_wanted(row)):
         # Quietly, like expired login codes: nothing for the admins to do
         _give_up(row, now, " ".join(part for part in [reason, row.last_error] if part))
         return DROPPED
+    if retrying and _hold(row, now):
+        return HELD
     message = row.email_message()
     # For the Resend backend (biwak.outbox.resend), ignored by the others
     message.outbox_kind = row.kind
