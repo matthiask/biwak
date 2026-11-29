@@ -49,7 +49,7 @@ rollback and the rollback to a savepoint, exactly when PostgreSQL
 releases the locks. A lock held already takes no query.
 
 Web requests wait at most ``settings.LOCK_TIMEOUT`` seconds for a lock
-(``waiting_at_most()``, set by ``busy_middleware()``: ``lock_timeout``
+(``waiting_at_most()``, set by ``RefusedMiddleware``: ``lock_timeout``
 set for the transaction only, in the same statement, so behind
 PgBouncer too); then they answer "busy, try again" (``Busy``, a 503).
 Jobs and the import wait as long as it takes, or skip with
