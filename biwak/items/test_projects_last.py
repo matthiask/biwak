@@ -167,6 +167,28 @@ class TodosTest(Base):
         self.assertIn(self.two.pk, {pk for pks in locked[:2] for pk in pks})
         self.assertIn(bo, fresh(self.water).todo.assignees.all())
 
+    def test_ticking_while_it_is_completed(self):
+        """``tick()`` locked the ``Todo`` row, then ``update_todo()`` its
+        list's: the other way round from ``complete()``"""
+        from biwak.richtext import checklists
+
+        notes = "- [ ] poles\n- [ ] pegs"
+        tent = ops.create_todo(
+            todolist=self.one, title="Tent", creator=self.ada, notes=notes
+        )
+        race = Race(
+            lambda: ops.tick(
+                fresh(tent),
+                actor=self.ada,
+                index=0,
+                version=checklists.text_hash(notes),
+            ),
+            self.complete(tent),
+            pause="biwak.items.operations.update_todo",
+        )
+        self.assertNoErrors(race)
+        self.assertIn("[x] poles", fresh(tent).todo.notes)
+
 
 class DocsTest(Base):
     def setUp(self):

@@ -169,7 +169,9 @@ groupings and "assigned by" 2026-11-21; filters on a list 2026-11-24).
   `Todo` rows; projects' rows last (`access.md`, verification round 8).
   "Due date…" and "Assign…" lock all the lists first, those the to-dos
   are in now (`ops.lock_todo_lists()`; round 8: "Due date…" locked them
-  in the selection's order and deadlocked with a drag). Creating, "Add from text", moving (the lists left too),
+  in the selection's order and deadlocked with a drag); ticking a
+  to-do's checkbox takes its list's lock before its `Todo` row (round 8:
+  it deadlocked with completing it). Creating, "Add from text", moving (the lists left too),
   completing and reopening (the list it's in now, read again under the
   lock; reopening a to-do moved meanwhile put it among the old list's,
   verification round 6) and moving or deleting a group take it. Whether

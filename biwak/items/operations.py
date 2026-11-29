@@ -779,9 +779,15 @@ def tick(item, *, actor, index, version, comment=None, checked=None):
         raise PermissionDenied
     if item.kind not in TEXT_FIELDS:
         raise checklists.NoCheckbox(index)
-    # Lock the detail row, so that two ticks can't both be based on one text
+    # Lock the detail row, so that two ticks can't both be based on one text;
+    # a to-do's after its list's, as every change of a to-do locks them
+    # (``_locked_todo()``; found 2026-11-29, verification round 8: the
+    # ``Todo`` row first deadlocked with completing it)
     name = TEXT_FIELDS[item.kind][0]
-    getattr(item, name).__class__.objects.select_for_update().get(item=item)
+    if item.kind == Kind.TODO:
+        _locked_todo(item)
+    else:
+        getattr(item, name).__class__.objects.select_for_update().get(item=item)
     item = Item.objects.select_related(name).get(pk=item.pk)
     if item.kind == Kind.DOC:
         # Docs are edited live: ticks go into the open editors
