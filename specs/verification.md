@@ -8,8 +8,8 @@ decided 2026-11-28 by the user).
 **Status:** spec written (2026-11-28); rounds 1, 2 and 3 run on
 2026-11-28; round 2's questions were answered and built the same day,
 round 3's too; rounds 4 and 5 and a second check of the risks run,
-decided and built on 2026-11-29; round 6 run, decided and built on 2026-11-29; round 7 run on 2026-11-29, its
-questions open. What's open now is under "Open now";
+decided and built on 2026-11-29; round 6 run, decided and built on 2026-11-29; round 7 run and decided on 2026-11-29, being
+built. What's open now is under "Open now";
 the rounds below are the history (each open list says where it was
 settled).
 
@@ -1491,6 +1491,22 @@ switch, the target project's archiving).
     occurrences: a 400?
 12. `MINIMUM` to 0.87.0: older CLIs and their skills no longer find
     all-access projects one isn't in (no `--discover`)?
+
+**Decided** (the user, 2026-11-29; to build, each in its part's spec):
+1. Basecamp wins: Biwak's move is undone first, then Basecamp's
+   nesting applied, noted in the report. 2. A title too long is cut
+   (with "…"), the full title put at the top of the to-do's notes (a
+   group's: reported). 3. Completed in the trash, no next to-do. 4.
+   Refused like moves, the text kept; created in the new project when
+   they can open it. 5. A push claimed but never delivered doesn't
+   count: pushed then. 6. Clients match what they read ("Someone at
+   <organization>") and their own organization's addresses. 7. A
+   client's `@address` resolves only to people whose address they may
+   see, otherwise stays text. 8. "You're already a member of Website."
+   9. An account without a name gets it, one with a name keeps it, the
+   CLI says "Kept <name>'s name." 10. Answering stays allowed in
+   archived projects, like comments. 11. A 400 ("The answer belongs to
+   another occurrence."). 12. `MINIMUM` 0.87.0.
 
 **Small, to fix without asking:** a failed PDF child that pdfium didn't
 refuse (killed for memory, an `OSError`) counted as broken: retried like
