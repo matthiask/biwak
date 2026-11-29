@@ -885,6 +885,23 @@ def hold(now):
     return {user.pk for user in held}
 
 
+def hold_before_release(user, now=None):
+    """What ``hold()`` does for the person, now, before a change that may
+    end the waiting ("I'm back", quiet hours turned off or the working
+    time changed): what waited goes at the next release after the change,
+    also when no ``send_mails`` run held it since the last one (found
+    2026-11-29, verification round 5: cron down, it went at once). Nothing
+    when their mails don't wait now."""
+    from biwak.accounts.quiet import mails_held
+
+    now = now or timezone.now()
+    if user.mail_delivery == MailDelivery.NONE or not mails_held(user, now):
+        return
+    # Held now, whatever the release was before the change: the one after
+    # it may be another (quiet hours off: 07:00, not the working time)
+    Notification.objects.filter(user=user, **MAILABLE).update(held_at=now)
+
+
 def _last_release(user, now):
     """When a digest person's held notifications last could have gone: the
     last start of their working time with quiet hours (decided 2026-11-29

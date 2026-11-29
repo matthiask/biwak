@@ -440,6 +440,60 @@ class AwayTest(QuietBase):
         self.send("2026-11-24 08:00")
         self.assertEqual(len(self.to_bob()), 1)
 
+    def back(self, when):
+        from biwak.accounts import operations as account_ops
+
+        with time_machine.travel(at(when), tick=False):
+            account_ops.end_away(self.bob, actor=self.bob)
+
+    def test_back_with_digests_without_a_run_since_seven(self):
+        """What waited goes with the next 07:00 after "I'm back" also when
+        no run held it since the last one (found 2026-11-29, verification
+        round 5: cron down, it went at once)"""
+        self.bob.mail_delivery = MailDelivery.DIGEST
+        self.bob.quiet_hours = False
+        self.bob.save()
+        self.comment(f"{MONDAY} 09:00", content="One")
+        self.send(f"{MONDAY} 20:00")
+        self.back("2026-11-24 10:00")
+        self.send("2026-11-24 10:01")
+        self.assertEqual(self.to_bob(), [])
+        self.send("2026-11-25 07:00")
+        self.assertEqual(len(self.to_bob()), 1)
+
+    def test_back_with_quiet_hours_without_a_run_since_the_start(self):
+        self.bob.mail_delivery = MailDelivery.DIGEST
+        self.bob.quiet_hours = True
+        self.bob.save()
+        self.comment(f"{MONDAY} 09:00", content="One")
+        self.send(f"{MONDAY} 20:00")
+        # Changed after the last run, never held by one
+        self.comment(f"{MONDAY} 21:00", self.other, content="Two")
+        self.back("2026-11-24 10:00")
+        self.send("2026-11-24 10:01")
+        self.assertEqual(self.to_bob(), [])
+        self.send("2026-11-25 08:00")
+        (message,) = self.to_bob()
+        self.assertIn("Order the tent", message.body)
+        self.assertIn("Pack", message.body)
+
+    def test_quiet_hours_off_without_a_run_since_seven(self):
+        """Turning quiet hours off is like "I'm back" (round 4)"""
+        from biwak.activity.operations import set_notification_settings
+
+        self.bob.away_until = None
+        self.bob.mail_delivery = MailDelivery.DIGEST
+        self.bob.quiet_hours = True
+        self.bob.save()
+        self.comment(f"{MONDAY} 19:00", content="One")
+        self.send(f"{MONDAY} 20:00")
+        with time_machine.travel(at("2026-11-24 07:30"), tick=False):
+            set_notification_settings(self.bob, quiet_hours=False)
+        self.send("2026-11-24 07:31")
+        self.assertEqual(self.to_bob(), [])
+        self.send("2026-11-25 07:00")
+        self.assertEqual(len(self.to_bob()), 1)
+
     def test_questions_arent_held_by_quiet_hours(self):
         """Check-in questions are asked at their own time; people away
         aren't asked at all (biwak/checkins/test_quiet_hours.py)"""

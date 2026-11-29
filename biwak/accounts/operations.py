@@ -104,8 +104,11 @@ def set_away(person, *, until, note="", actor):
 @transaction.atomic
 def end_away(person, *, actor):
     """ "I'm back": ends it early; what waited goes with the next mail"""
+    from biwak.activity.mails import hold_before_release
+
     if not can_set_away(actor, person):
         raise PermissionDenied
+    hold_before_release(person)
     person.away_until = None
     person.away_note = ""
     person.save(update_fields=["away_until", "away_note"])
