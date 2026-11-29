@@ -73,6 +73,13 @@ class SkillTest(SimpleTestCase):
                     checked += 1
         self.assertGreaterEqual(checked, 5 * len(NAMES))
 
+    def test_triage_says_marking_read_needs_a_write_token(self):
+        """`--read` is enough for triage, not for marking entries read
+        (verification round 5, 2026-11-29)"""
+        text = (SKILLS / "biwak-triage" / "SKILL.md").read_text()
+        marking = text[text.index("## 3. Mark read") :]
+        self.assertIn("biwak login URL --write", marking)
+
 
 class InstallTest(SimpleTestCase):
     """`biwak skills install` with a temporary home, and skills of its own

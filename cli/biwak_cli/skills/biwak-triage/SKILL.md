@@ -85,3 +85,6 @@ Only when the user asks, for the items they name, or all:
     biwak lantern --all
 
 `--read` marks an item's notifications read, its comments' too.
+Marking read changes something, so it needs a write token: with one
+logged in with `--read`, Biwak refuses it, and the user runs
+`biwak login URL --write` first.
