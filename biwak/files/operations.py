@@ -836,14 +836,20 @@ def set_messages_order(project, order, *, actor):
 
 
 @attachments.cleans_up_files
-@transaction.atomic
 def replace_upload(item, file, *, actor):
     """Uploads a new version: the URL, the comments and the earlier
     versions stay. Raises ``attachments.UploadError`` over the limit,
     ``ops.Gone`` for a file trashed meanwhile or moved to a project the
     uploader can't open (decided on its row locked and read again after
     the upload's; verification round 8, 2026-11-29: a new version on a
-    trashed file)."""
+    trashed file). The file is stored first, outside the project's lock
+    (``ops.stored_version()``), and deleted again when refused."""
+    version = ops.stored_version(file, project=item.project_id, uploaded_by=actor)
+    return _replace_upload(item, version, actor=actor)
+
+
+@transaction.atomic
+def _replace_upload(item, version, *, actor):
     lock_projects_of(item)
     upload = Upload.objects.select_for_update().get(item=item)
     item.refresh_from_db(
@@ -852,7 +858,8 @@ def replace_upload(item, file, *, actor):
     if item.status == Status.TRASHED:
         raise ops.Gone
     ops.refuse_unseen(item, actor)
-    version = ops.new_version(upload, file, uploaded_by=actor)
+    version.upload = upload
+    version.save()
     item.updated_at = _now()
     item.save(update_fields=["updated_at"])
     record(

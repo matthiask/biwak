@@ -165,6 +165,45 @@ def lock_projects(*projects, moved=False):
     _take(pks or {GLOBAL}, moved=moved)
 
 
+def try_lock_projects(*projects):
+    """``lock_projects()`` without waiting (``pg_try_advisory_xact_lock``):
+    False when another transaction holds one of them, and the caller ends
+    its transaction at once (what it got is held until then); for jobs
+    which skip what somebody else is changing and get it at their next
+    run"""
+    pks = {getattr(project, "pk", project) for project in projects}
+    pks.discard(None)
+    if not connection.in_atomic_block:
+        return True
+    marks = list(_marks(_scope() or WHOLE))
+    if any(mark.everything for mark in marks):
+        return True
+    taken = {pk for mark in marks for pk in mark.pks}
+    wanted = sorted(pks - taken)
+    if not wanted:
+        return True
+    if GLOBAL not in taken:
+        wanted = sorted({GLOBAL, *wanted})
+    _check(wanted, moved=False)
+    have = held()
+    calls, params = [], []
+    for pk in wanted:
+        if pk not in have:
+            shared = "_shared" if pk == GLOBAL else ""
+            calls.append(f"pg_try_advisory_xact_lock{shared}(%s, %s)")
+            params += [NAMESPACE, pk]
+    if calls:
+        with connection.cursor() as cursor:
+            cursor.execute(f"SELECT {', '.join(calls)}", params)
+            got = cursor.fetchone()
+        if not all(got):
+            # Those it got stay until the transaction ends (they can't be
+            # released before): the caller ends it at once
+            return False
+    connection.on_commit(_Mark(wanted))
+    return True
+
+
 def lock_projects_of(*items):
     """The locks of the projects ``items`` (instances or ids) are in now:
     the instances' projects locked, then read again under the locks, and
@@ -187,6 +226,12 @@ def lock_projects_of(*items):
         if not (missing := set(found.values()) - taken):
             return found
         lock_projects(*missing, moved=bool(taken - {GLOBAL}))
+
+
+def without_marks(callbacks):
+    """For tests counting ``on_commit`` callbacks: those which aren't the
+    locks' marks"""
+    return [callback for callback in callbacks if not isinstance(callback, _Mark)]
 
 
 @contextmanager

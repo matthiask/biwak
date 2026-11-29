@@ -319,6 +319,15 @@ the counts of the top level's folders, docs and files.
   on. Then the page reloads (dropped onto a folder tile: you stay).
   Without JavaScript it's a page (`files/upload_form.html`): the files go
   up at once, a too big one is a message.
+- **Stored before the project's lock** (decided 2026-11-29 by the user):
+  a new file, a new version of one, the files of a forwarded mail filed
+  and the editor's attachments are stored first, outside the project's
+  lock (`access.md`, "One lock per project"), which is taken only to
+  create the item, the version or the attachment's row: storing a large
+  file doesn't hold up everybody else's changes in the project. A file
+  stored for an upload that's refused then (a folder trashed meanwhile,
+  a file moved out of sight) is deleted again
+  (`attachments.cleans_up_files`).
 - **One notification for the batch** (decided 2026-11-21): "Ada uploaded
   5 files to Minutes", one lantern entry and one mail listing the files,
   not one per file. The batch is a random ID made with the form, stored

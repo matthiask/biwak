@@ -8,7 +8,7 @@ from django.test import TestCase
 from biwak.items import operations as ops
 from biwak.items.models import Item
 from biwak.palette.test_actions import palette_data
-from biwak.projects import operations as project_ops
+from biwak.projects import locks, operations as project_ops
 from biwak.projects.models import Membership, Project
 from biwak.test_utils import (
     MODAL,
@@ -153,9 +153,11 @@ class ModalTest(Fixture, TestCase):
         lock = item_ops.lock_projects
 
         def archiving(*pks):
-            Project.objects.filter(pk=self.website.pk).update(
-                archived_at=self.pitch.created_at
-            )
+            # Another request committing meanwhile
+            with locks.meanwhile():
+                Project.objects.filter(pk=self.website.pk).update(
+                    archived_at=self.pitch.created_at
+                )
             return lock(*pks)
 
         with mock.patch.object(item_ops, "lock_projects", side_effect=archiving):

@@ -224,20 +224,26 @@ def _post(message, mail, token):
 @attachments.cleans_up_files
 @transaction.atomic
 def _post_content(message, token, text, files, skipped):
-    """Posts it, the attachments uploaded first: a refused answer takes
-    them back"""
+    """Posts it, the attachments stored first (``attachments.stored()``),
+    their rows saved under the lock of the project the item is in now (a
+    question moved meanwhile: there); a refused answer takes them back"""
     from biwak.checkins.operations import answer
     from biwak.items.operations import add_comment
 
     user, item = token.user, token.item
     uploaded = [
-        attachments.upload(
+        attachments.stored(
             project=item.project,
             file=ContentFile(attachment.content, name=attachment.name),
             uploaded_by=user,
         )
         for attachment in files
     ]
+    lock_projects_of(item)
+    item.refresh_from_db(fields=["project"])
+    for upload in uploaded:
+        upload.project = item.project
+        upload.save()
     with translation.override(language_for(user)):
         too_large = [
             _("An attachment was too large and is not included: %(name)s")

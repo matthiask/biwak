@@ -72,6 +72,15 @@ PERSON, PROJECT, ATTACHMENT = "Person", "Project", "Attachment"
 INTERNAL = "::Internal"
 COMPANY = "Company"
 GROUP, COLUMN = "Todolist::Group", "Kanban::Column"
+# The types whose updates rename their internal twins (``_rename_twin()``),
+# by the twins' type: their projects are locked first too
+TWINNED = {
+    "Todolist": "Todolist",
+    "Kanban::Board": "Todolist",
+    "Vault": "Vault",
+    GROUP: GROUP,
+    COLUMN: COLUMN,
+}
 # Project templates and the to-do list library's bucket (specs/templates.md)
 TEMPLATE = "Template"
 # The library's name, whatever Basecamp names its bucket: one library
@@ -774,7 +783,14 @@ class Importer(Resolver):
         if self.dry:
             return found
         with transaction.atomic():
-            self._lock(found)
+            self._lock(
+                found,
+                *(
+                    self._twins(TWINNED[bc_type], rec)
+                    if found and bc_type in TWINNED
+                    else ()
+                ),
+            )
             if found is None:
                 found = create()
                 if isinstance(found, Item):
@@ -791,7 +807,7 @@ class Importer(Resolver):
                     self._settle(bc_type, rec)
         return found
 
-    def _lock(self, found=None):
+    def _lock(self, found=None, *twins):
         """The locks of the project imported into and of the one ``found``
         (what the recording was imported as) is in now, first in the
         transaction, in id order (specs/access.md, "One lock per
@@ -815,6 +831,15 @@ class Importer(Resolver):
                 pks.add(
                     Item.objects
                     .filter(pk=item)
+                    .values_list("project", flat=True)
+                    .first()
+                )
+        for twin in twins:
+            pks.add(getattr(twin, "project_id", None))
+            if isinstance(twin, Group):
+                pks.add(
+                    Item.objects
+                    .filter(pk=twin.todolist_id)
                     .values_list("project", flat=True)
                     .first()
                 )
@@ -2416,15 +2441,7 @@ class Importer(Resolver):
         group, column) renamed in Basecamp follow it (found 2026-11-28:
         they kept the old name), as Basecamp's change; those in other
         projects too"""
-        key = bc_type + INTERNAL
-        kinds = ImportedObject.objects.filter(
-            Q(basecamp_type=key) | Q(basecamp_type__startswith=f"{key}::"),
-            basecamp_id=rec["id"],
-        ).values_list("basecamp_type", flat=True)
-        for kind in kinds:
-            twin = self._find(kind, rec["id"])
-            if twin is None:
-                continue
+        for twin in self._twins(bc_type, rec):
             if isinstance(twin, Group):
                 ops.update_group(twin, title=fit(rec["title"], GROUP_TITLE), **fields)
                 continue
@@ -2434,6 +2451,17 @@ class Importer(Resolver):
                     file_ops.update_folder(twin, actor=None, title=title)
                 else:
                     ops.update_list(twin, actor=None, title=title)
+
+    def _twins(self, bc_type, rec):
+        """The internal twins of the recording, in any project"""
+        key = bc_type + INTERNAL
+        kinds = ImportedObject.objects.filter(
+            Q(basecamp_type=key) | Q(basecamp_type__startswith=f"{key}::"),
+            basecamp_id=rec["id"],
+        ).values_list("basecamp_type", flat=True)
+        return [
+            twin for kind in kinds if (twin := self._find(kind, rec["id"])) is not None
+        ]
 
     def _touch(self, bc_type, rec):
         """Whether what ``_upsert()`` returned for the recording may be
