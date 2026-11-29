@@ -2491,6 +2491,15 @@ class Importer(Resolver):
                     )
                     or EMPTY_COMMENT
                 )
+                updated = parse_time(comment.get("updated_at")) or when
+                if item.pk in self._matched_items and self._undoes_biwak(
+                    item, [Action.CREATED], when
+                ):
+                    # On Biwak's next to-do matched to Basecamp's, older
+                    # than the to-do: now, the import's time, still the
+                    # author's (decided 2026-11-29 by the user, verification
+                    # round 8: commented before the to-do existed)
+                    when = updated = timezone.now()
                 with importing(at=when):
                     created = ops.add_comment(item, author=author, content=content)
                 if not self._who_sees(item).filter(pk=author.pk).exists():
@@ -2498,8 +2507,7 @@ class Importer(Resolver):
                     # access in Biwak since
                     Subscription.objects.filter(item=item, user=author).delete()
                 Comment.objects.filter(pk=created.pk).update(
-                    created_at=when,
-                    updated_at=parse_time(comment.get("updated_at")) or when,
+                    created_at=when, updated_at=updated
                 )
                 return created
 
@@ -3195,7 +3203,10 @@ class Importer(Resolver):
             parent.pk if parent else None
         ):
             if parent is not None and item.kind == Kind.FOLDER:
-                self._unnest(item, parent)
+                # Basecamp's own move after undoing Biwak's is now too: at
+                # Basecamp's older time it sorted before the undoing
+                # (decided 2026-11-29 by the user, verification round 8)
+                now = self._unnest(item, parent) or now
             was_in = self._trashed_at(item.parent_id)
             changing = self._now() if now else self._changing(rec, item, [Action.MOVED])
             with changing:
@@ -3215,10 +3226,10 @@ class Importer(Resolver):
         Biwak's move had taken (found 2026-11-29 in verification round 8:
         it stayed internal for good); into a folder in Biwak's trash it is
         in the trash with it (``_in_trash()``, round 8: it stayed
-        active)."""
+        active). Whether it undid Biwak's move."""
         inside = Item.objects.descendants(folder)
         if not inside.filter(pk=parent.pk).exists():
-            return
+            return False
         child = parent
         while child.parent_id != folder.pk:
             child = Item.objects.get(pk=child.parent_id)
@@ -3247,6 +3258,7 @@ class Importer(Resolver):
         self.report.unnested.append(
             f'{folder.project.name}: "{child.title}" out of "{folder.title}"'
         )
+        return True
 
     def _basecamp_switch(self, folder):
         """Basecamp's switch of a top-level folder: as this run read it,

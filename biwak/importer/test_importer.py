@@ -2674,7 +2674,12 @@ class MovesTest(ImportCase):
         undone = Event.objects.filter(item=mixed, action=Action.MOVED).latest("pk")
         self.assertEqual((undone.actor, undone.data["imported"]), (None, "basecamp"))
         self.assertGreaterEqual(undone.created_at, before)
-        self.assertMoved(public)
+        # Basecamp's own move follows it, now too: at Basecamp's older time
+        # it sorted before the undoing (decided 2026-11-29 by the user,
+        # verification round 8)
+        moved = Event.objects.filter(item=public, action=Action.MOVED).get()
+        self.assertEqual((moved.actor, moved.data["imported"]), (None, "basecamp"))
+        self.assertGreaterEqual(moved.created_at, undone.created_at)
         self.assertEqual(visibility.check(), [])
         self.assertEqual(self.run_import().unnested, [])
 
@@ -2729,11 +2734,9 @@ class MovesTest(ImportCase):
                 item,
             )
 
-    def test_folders_nested_the_other_way_out_of_one_staying(self):
-        """The folder holding the target stays where it is (internal in a
-        visible folder, without its twin): this run didn't read where it
-        goes, so it goes where the moved folder is (verification round 8's
-        risk: to the top)"""
+    def add_box(self):
+        """An internal folder "Box" in the visible "Mixed", imported into
+        "Mixed (internal)" """
         data = self.client_.data
         mixed = {"id": 430, "type": "Vault", "title": "Mixed"}
         data["/vaults/430/vaults.json"].append(
@@ -2754,6 +2757,13 @@ class MovesTest(ImportCase):
         for listing in ("vaults", "documents", "uploads"):
             data[f"/vaults/431/{listing}.json"] = []
         self.run_import()
+
+    def test_folders_nested_the_other_way_out_of_one_staying(self):
+        """The folder holding the target stays where it is (internal in a
+        visible folder, without its twin): this run didn't read where it
+        goes, so it goes where the moved folder is (verification round 8's
+        risk: to the top)"""
+        self.add_box()
         public, private, box = (
             self.item("Public"),
             self.item("Private"),
@@ -2769,6 +2779,46 @@ class MovesTest(ImportCase):
         public.refresh_from_db()
         box.refresh_from_db()
         self.assertEqual((box.parent, public.parent), (private, box))
+        self.assertEqual(visibility.check(), [])
+
+    def test_into_an_internal_folder_staying_where_it_is(self):
+        """An internal folder in a visible one that stays where it is
+        (staff moved it out of its twin, which was deleted) isn't taken for
+        deleted: what Basecamp moves into it, or creates there, goes there
+        (verification round 8's risk; its children inherit its visibility
+        in ``_place()``, ``_parent_gone()`` is only asked about the folder
+        itself)"""
+        self.add_box()
+        box, twin = self.item("Box"), self.item("Mixed (internal)")
+        ops.move_item(box, parent=self.item("Mixed"), actor=self.ada)
+        twin.delete()
+        self.move(
+            "/vaults/410/documents.json",
+            "/vaults/431/documents.json",
+            visible_to_clients=False,
+        )
+        self.client_.data["/vaults/431/documents.json"].append(
+            support.recording(
+                4311,
+                "Document",
+                "Boxed doc",
+                support.ADA,
+                self.LATER,
+                parent={"id": 431, "type": "Vault", "title": "Box"},
+                content="<div>In the box</div>",
+                comments_count=0,
+            )
+        )
+        dry = self.run_import(dry_run=True)
+        self.assertEqual(
+            (dry.counts["docs"]["created"], dry.counts["docs"]["updated"]), (1, 1)
+        )
+        self.run_import()
+        self.assertEqual(
+            (self.item("Public doc").parent, self.item("Boxed doc").parent),
+            (box, box),
+        )
+        self.assertMoved(self.item("Public doc"))
         self.assertEqual(visibility.check(), [])
 
     def test_not_for_unchanged_ones_nor_in_a_dry_run(self):
@@ -5916,6 +5966,50 @@ class ScheduleMovedOnTest(ImportCase):
         item.refresh_from_db()
         self.assertEqual(
             (item.title, item.created_at), ("Buy more giraffe food", created_at)
+        )
+
+    def test_completed_in_both_older_comment_dated_now(self):
+        """A comment on Basecamp's next to-do older than Biwak's to-do is
+        dated now, as the import's time, in its author's name; a newer one
+        keeps its time (decided 2026-11-29 by the user, found in
+        verification round 8: commented before the to-do existed)"""
+        biwaks = self.completed_in_both("2026-11-20T08:00:00.000Z", comments_count=2)
+
+        def comment(pk, when, text):
+            return support.recording(
+                pk,
+                "Comment",
+                "Re: Buy giraffe food",
+                support.BOB,
+                when,
+                parent={"id": 3099, "type": "Todo", "title": "Buy giraffe food"},
+                content=f"<div>{text}</div>",
+                content_attachments=[],
+            )
+
+        later = biwaks.item.created_at + dt.timedelta(days=400)
+        self.client_.data["/recordings/3099/comments.json"] = [
+            comment(8999, "2026-11-21T08:00:00.000Z", "Older"),
+            comment(8998, later.isoformat(), "Newer"),
+        ]
+        before = timezone.now()
+        self.run_import()
+        created = Event.objects.get(item=biwaks.item, action=Action.CREATED)
+        older, newer = Event.objects.filter(
+            item=biwaks.item, action=Action.COMMENTED
+        ).order_by("created_at")
+        self.assertGreaterEqual(older.created_at, before)
+        self.assertGreater(older.created_at, created.created_at)
+        self.assertEqual(older.actor.get_full_name(), "Bob Example")
+        self.assertNotIn("imported", older.data)
+        self.assertEqual(newer.created_at, later)
+        stored = Comment.objects.filter(item=biwaks.item)
+        older_comment, newer_comment = stored.order_by("created_at")
+        self.assertEqual(older_comment.content, "Older")
+        self.assertGreaterEqual(older_comment.created_at, before)
+        self.assertGreaterEqual(older_comment.updated_at, older_comment.created_at)
+        self.assertEqual(
+            (newer_comment.content, newer_comment.created_at), ("Newer", later)
         )
 
 
