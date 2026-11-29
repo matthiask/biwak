@@ -9,12 +9,12 @@ from django.test import TransactionTestCase
 
 from biwak.collab import live, ytext
 from biwak.files import operations as file_ops
-from biwak.items import operations as ops, stale
+from biwak.items import editing, operations as ops, stale
 from biwak.items.models import Item, Status
 from biwak.items.test_lock_order import Race
 from biwak.projects import operations as project_ops
 from biwak.projects.models import Project
-from biwak.test_utils import person, project
+from biwak.test_utils import person, project, rule_post
 
 
 RECORDING = "biwak.items.operations.record"
@@ -153,3 +153,55 @@ class TodosTest(Base):
         )
         self.assertNoErrors(race)
         self.assertTrue(fresh(self.fire).todo.obsolete)
+
+
+class CarrierTest(Base):
+    """The to-do's form completed meanwhile: the changed repeat goes to the
+    next one, which is in another list, edited at the same moment"""
+
+    def test_saving_the_form(self):
+        import datetime as dt
+
+        from django.test import Client
+
+        chores = ops.create_list(project=self.p, title="Chores", creator=self.ada)
+        later = ops.create_list(project=self.p, title="Later", creator=self.ada)
+        item = ops.create_todo(
+            todolist=chores,
+            title="Water the plants",
+            creator=self.ada,
+            due_on=dt.date(2026, 12, 3),
+            recurrence="FREQ=WEEKLY;BYDAY=TH",
+        )
+        client = Client()
+        client.force_login(self.ada)
+        form = client.get(item.get_absolute_url() + "edit/").context["form"]
+        posted = {"form": "todo"}
+        for field in form:
+            value = field.value()
+            if value is None or field.name == "recurrence":
+                continue
+            if hasattr(value, "isoformat"):
+                value = value.isoformat()
+            if field.name == "assignees":
+                value = [str(getattr(v, "pk", v)) for v in value]
+            posted[field.name] = value
+        posted |= rule_post("FREQ=WEEKLY;BYDAY=TH")
+        posted["base"] = editing.version(fresh(item))
+        ops.complete(fresh(item), actor=self.ada)
+        following = Item.objects.get(todo__previous=item)
+        ops.move_todos([fresh(following)], todolist=fresh(later), actor=self.ada)
+        responses = []
+        race = Race(
+            lambda: ops.update_todo(fresh(following), actor=self.ada, title="Water"),
+            lambda: responses.append(
+                client.post(
+                    item.get_absolute_url(),
+                    posted | {"title": "Water the cactus", "recurrence_count": "4"},
+                )
+            ),
+            pause=RECORDING,
+        )
+        self.assertNoErrors(race)
+        self.assertEqual(responses[0].status_code, 302)
+        self.assertEqual(fresh(following).todo.recurrence_count, 4)

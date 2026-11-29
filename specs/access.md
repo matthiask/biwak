@@ -388,7 +388,9 @@ on the hot path.
   (`files.operations.move_items()`, `trash_items()`) lock the docs'
   rows of all of them and what's in them, the roots they leave and go
   into, the folder they go into (or their parents, trashing), then
-  their items, before the first move or trashing.
+  their items, before the first move or trashing. The to-do's form
+  saving a changed repeat on the to-do carrying the series
+  (`todos.md`, `ops.update_todo_and_carrier()`) locks both lists first.
 - Comments, files attached to texts and events follow their item.
 - **Events store whether their item was visible when they happened**
   (`Event.is_client_visible`, after the visibility review): events keep

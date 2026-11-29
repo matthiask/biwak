@@ -1374,6 +1374,22 @@ def update_todo(
 
 
 @transaction.atomic
+def update_todo_and_carrier(item, *, carrier, rule, actor, **changes):
+    """The to-do's form: ``update_todo()`` with ``changes``, and the
+    repeat ``rule`` on the to-do now carrying the series when the form's
+    was completed meanwhile (``carrier``, ``series_carrier()``; decided
+    2026-11-29 by the user, verification round 5), or on it. Both lists
+    first, in one order: the first save's event holds the project's row
+    (verification round 9, 2026-11-29: the carrier in another list was
+    locked after it, and deadlocked)."""
+    if carrier is None:
+        return update_todo(item, actor=actor, **changes, **rule)
+    lock_todo_lists([item, carrier])
+    update_todo(item, actor=actor, **changes)
+    return update_todo(carrier, actor=actor, **rule)
+
+
+@transaction.atomic
 def date_todos(items, *, actor, dates, due_on=None, days=0):
     """ "Due date…" for several to-dos (specs/handover.md), the choices of
     copying a list (``Dates``): ``KEEP`` sets ``due_on`` on all of them
