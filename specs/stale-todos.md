@@ -45,7 +45,9 @@ like GitHub's "Close as not planned").
   Several at once go through `POST /api/v1/todos/obsolete/` (`ids`), all
   or nothing like `todos/assign/`, and `biwak todos obsolete A B` uses it
   (decided 2026-11-28 by the user, verification round 3: a request per
-  to-do stopped halfway).
+  to-do stopped halfway). A completed to-do stays as it is; the CLI
+  says "#12 Tent was completed already." for it, not "Marked …"
+  (verification round 4, 2026-11-29).
 - **Shown:** completed rows and the to-do's page show "Obsolete" (muted
   and struck through like done ones, with the word as a badge) and
   "Marked as obsolete by Ada on 3 March", or "Marked as obsolete after

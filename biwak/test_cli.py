@@ -281,6 +281,15 @@ class CLICommandsTest(CLITest):
         self.assertEqual(result.exit_code, 1)
         self.assertIn("Completed to-dos can't be kept open.", result.output)
 
+    def test_obsolete_leaves_completed_ones(self):
+        """Says only what changed (verification round 4, 2026-11-29)"""
+        done = ops.create_todo(todolist=self.list, title="Tent", creator=self.ada)
+        ops.complete(done, actor=self.ada)
+        output = self.biwak("todos", "obsolete", done.pk).output
+        self.assertNotIn("Marked", output)
+        self.assertIn(f"#{done.pk} Tent was completed already.", output)
+        self.assertFalse(Todo.objects.get(item=done).obsolete)
+
     def test_obsolete_and_keep_several_all_or_nothing(self):
         """One request (decided 2026-11-28 by the user, verification round
         3: a request per to-do stopped halfway)"""

@@ -771,12 +771,15 @@ def _at_once(action, todo_ids):
 @json_option
 def todo_obsolete(todo_ids, as_json):
     """Mark TODOs as obsolete: completed, but not done; reopen undoes it.
-    Several at once: all or nothing"""
+    Completed ones stay as they are. Several at once: all or nothing"""
     done = _at_once("obsolete", todo_ids)
     if as_json:
         return echo_json(done)
     for data in done:
-        click.echo(f"Marked #{data['id']} {data['title']} as obsolete.")
+        if data["obsolete"]:
+            click.echo(f"Marked #{data['id']} {data['title']} as obsolete.")
+        else:
+            click.echo(f"#{data['id']} {data['title']} was completed already.")
     return None
 
 
