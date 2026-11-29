@@ -66,9 +66,11 @@ of what's needed:
   either). Questions in a template are never asked.
 - **Assignees and dates** are copied as they are (real templates have
   none; a template that has them means them). **Assignments are kept**
-  (decided 2026-11-22: unless there's a good reason not to): assignees
-  who wouldn't see the new project are added as members, as "Copy…"
-  does (`lists-across-projects.md`). Deactivated assignees and people
+  (decided 2026-11-22: unless there's a good reason not to): staff
+  assignees are added as members, also where they'd see an all-access
+  project, as "Copy…" does (`lists-across-projects.md`; decided
+  2026-11-29 by the user, verification round 5: "automatic membership
+  only for staff"; before, only who wouldn't see it). Deactivated assignees and people
   asked stay, as on the template, where they see the new project, not
   subscribed and never asked (only active people are, `checkins.md`);
   they aren't added as members (decided 2026-11-28, verification round
