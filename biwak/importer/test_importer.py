@@ -6296,6 +6296,26 @@ class MergedInBiwakTest(ImportCase):
         self.assertIn("  merged into Zoo in Biwak: imported there", self.lines)
         self.assertEqual(self.item("Wash the pots").project, zoo)
 
+    def test_merged_back(self):
+        """Camp brought back from the archive, Website merged into it: runs
+        import into Camp (found 2026-11-29 in verification round 9: into
+        Website, archived and empty)"""
+        project_ops.unarchive_project(self.camp, actor=self.ada)
+        project_ops.merge_project(
+            Project.objects.get(pk=self.website.pk),
+            into=Project.objects.get(pk=self.camp.pk),
+            actor=self.ada,
+        )
+        todos = self.client_.data["/todolists/301/todos.json"]
+        todos.append(todos[0] | {"id": 3099, "title": "Wash the pots"})
+        self.client_.data[f"/projects/{support.PROJECT}/people.json"].append(
+            support.EVE
+        )
+        self.run_import()
+        self.assertNotIn("  merged into Website in Biwak: imported there", self.lines)
+        self.assertEqual(self.item("Wash the pots").project, self.camp)
+        self.assertTrue(self.camp.is_member(User.objects.get(email="eve@example.org")))
+
     def test_the_merged_projects_fields(self):
         """A rename in Basecamp renames the merged project, not the target"""
         self.client_.data[f"/projects/{support.PROJECT}.json"] |= {

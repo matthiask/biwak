@@ -77,7 +77,22 @@ project": `move_to_project()`, `ops.staying()`, `people_plan()`),
   "merged into Website" in the row. Its own history (joined, added,
   archived, the merge) stays readable there. Bringing it back from the
   archive is possible, as for any archived project; it stays marked as
-  merged.
+  merged, with the merge's date (`Project.merged_at`, decided on the
+  way 2026-11-29, verification round 9: the page took it from
+  `archived_at`, empty once brought back). **Merging into a project
+  ends its own merge** (decided on the way 2026-11-29, verification
+  round 9: one brought back and merged into from its target made the
+  two point at each other, and the importer imported into the archived,
+  empty one): it holds everything again, so its `merged_into` and
+  `merged_at` are cleared and it's the end the importer follows. Of
+  the rules offered (clearing it when merging into, when bringing back
+  from the archive), the one which changes nothing for a project
+  brought back and not merged into. `merged_end()` follows to the first
+  active project of a loop made before. A project merged into isn't
+  deleted (`on_delete=PROTECT`, verification round 9's risk: deleting
+  the target emptied `merged_into`, and the merged project's Basecamp
+  runs imported into it, archived): nothing in Biwak deletes projects;
+  in the shell, the merged ones go first.
 - **A `merged` event in both projects** (project events, no item: own
   staff and externals with access see them, clients don't, like
   "joined"): "merged Pitch into Website", each project named only to

@@ -965,9 +965,15 @@ def merge_project(source, *, into, actor, key=None):
         add_member(target, user, actor=actor, inactive=True)
     for item in _merged_roots(source, roots):
         item_ops.move_to_project(item, project=target, actor=actor, trace=False)
-    source.merged_into = target
-    source.save(update_fields=["merged_into"])
+    if target.merged_into_id is not None:
+        # Brought back from the archive and merged into: it's the end again
+        # (found 2026-11-29 in verification round 9: the two pointed at
+        # each other, the importer went to the archived one)
+        target.merged_into, target.merged_at = None, None
+        target.save(update_fields=["merged_into", "merged_at"])
     archive_project(source, actor=actor)
+    source.merged_into, source.merged_at = target, source.archived_at
+    source.save(update_fields=["merged_into", "merged_at"])
     names = {
         "from_project": source.name,
         "from_project_id": source.pk,
@@ -994,12 +1000,18 @@ def _merged_roots(source, pks):
 def merged_end(project):
     """The project ``project`` was merged into, following later merges to
     the last one (the importer, specs/merging-projects.md); the project
-    itself when it wasn't"""
+    itself when it wasn't. Merging into a project ends its own merge
+    (``merge_project()``); in a loop of projects merged before that, the
+    first active one (verification round 9)."""
+    chain = [project]
     seen = {project.pk}
     while project.merged_into_id is not None and project.merged_into_id not in seen:
         seen.add(project.merged_into_id)
         project = Project.objects.get(pk=project.merged_into_id)
-    return project
+        chain.append(project)
+    if project.merged_into_id is None:
+        return project
+    return next((p for p in chain if p.archived_at is None), project)
 
 
 @transaction.atomic

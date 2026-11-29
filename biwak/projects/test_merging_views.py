@@ -1,6 +1,8 @@
 """Merging projects: the modal, the project's menu and page, the archive,
 the palette (specs/merging-projects.md)"""
 
+import datetime
+
 from django.test import TestCase
 
 from biwak.items import operations as ops
@@ -188,6 +190,17 @@ class MergedTest(Fixture, TestCase):
     def test_the_archive(self):
         response = self.client.get("/projects/?archived=1")
         self.assertContains(response, "merged into Website")
+
+    def test_brought_back_from_the_archive(self):
+        """It says when it was merged (found 2026-11-29 in verification
+        round 9: "Merged into Website ." took the date from archiving)"""
+        self.pitch.refresh_from_db()
+        project_ops.unarchive_project(self.pitch, actor=self.ada)
+        Project.objects.filter(pk=self.pitch.pk).update(
+            merged_at=datetime.datetime(2026, 3, 1, 12, tzinfo=datetime.UTC)
+        )
+        response = self.client.get(self.pitch.get_absolute_url())
+        self.assertContains(response, '<time datetime="2026-03-01T12:00:00+00:00"')
 
 
 class PaletteTest(Fixture, TestCase):
