@@ -540,11 +540,12 @@ def doc_edit(doc_id, new_version, as_json):
     if unchanged and not new_version:
         click.echo("No changes.")
         return None
-    changes = {"new_version": new_version, "base_version": doc["version_id"]}
+    changes = {"new_version": new_version}
     if not unchanged:
-        changes["content"] = text
+        changes |= {"content": text, "base_version": doc["version_id"]}
     # Without changes, --new-version keeps the newest version, as the
-    # page's "Save as a version" does (verification round 5)
+    # page's "Save as a version" does (verification round 5), sending
+    # ``new_version`` alone: never refused (verification round 6)
     data = request("PATCH", f"docs/{doc_id}/", json=changes)
     if as_json:
         return echo_json(data)

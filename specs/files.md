@@ -368,7 +368,10 @@ the content in a card (`card`, `card-body`, like the to-do's page, its
   `biwak docs update DOC --new-version` quitting the editor without
   changes sends `new_version` alone, so it keeps the newest one too
   ("Kept the newest version of #12."; decided 2026-11-29 by the user,
-  verification round 5: it said "No changes." and kept none).
+  verification round 5: it said "No changes." and kept none). It
+  sends no `base_version` then, and the API checks one only with
+  `content`, for a whole-text save (found 2026-11-29, verification round
+  6: refused with a 409 when somebody typed meanwhile, older CLIs too).
   Its `edited` events go only to who changed something (decided
   2026-11-28 by the user, verification round 2: the saver got one, and
   was a co-author, for others' typing merged): with others' typing

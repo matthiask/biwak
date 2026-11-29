@@ -410,15 +410,17 @@ def update_doc(
     versions, and ``DocConflict`` when it (the newest version
     when the text was read) isn't the newest anymore and somebody else
     typed in a newer one since (not when only the actor did, found
-    2026-11-28, verification round 2). The Basecamp import writes on
+    2026-11-28, verification round 2); only with ``content``: a version
+    alone is no whole-text save (found 2026-11-29, verification round 6).
+    The Basecamp import writes on
     read-only docs too (``is_importing()``, decided 2026-11-28: Basecamp
     wins); the doc stays read-only."""
     doc = _locked(item)
     if doc.read_only and not is_importing():
         raise DocReadOnly
-    if base_version is not None:
-        if not _is_base(doc, base_version):
-            raise UnknownBase
+    if base_version is not None and not _is_base(doc, base_version):
+        raise UnknownBase
+    if base_version is not None and content is not _UNCHANGED:
         # Also a version of the actor's with somebody else's typing merged
         # into it
         for newer in (

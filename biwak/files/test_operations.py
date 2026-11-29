@@ -356,6 +356,16 @@ class DocTest(Fixture, TestCase):
             base_version=self.versions()[0].pk,
         )
 
+    def test_a_new_version_alone_is_no_conflict(self):
+        """Only a whole-text save is refused (verification round 6: the
+        CLI's ``--new-version`` without changes was)"""
+        base = self.versions()[0].pk
+        operations.update_doc(self.doc, actor=self.bob, content="Bob's")
+        operations.update_doc(
+            self.doc, actor=self.ada, new_version=True, base_version=base
+        )
+        self.assertTrue(self.versions()[0].kept)
+
     def test_refusing_to_overwrite_a_version_changed_in_place_by_somebody_else(self):
         # Bob's second save within ten minutes changes his version
         operations.update_doc(self.doc, actor=self.bob, content="Bob's")
