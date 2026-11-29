@@ -670,7 +670,12 @@ item moved alone to another project got its row in the old one). **Links to
   judged by what is in the project, as before, until a listing has them. Biwak has
   no trash for groups: a group's imported to-dos are trashed, those in
   its twin in the "(internal)" list too, the group stays; they come back
-  with their own mappings when the group is listed again. Not columns
+  with their own mappings when the group is listed again. **Only the
+  to-dos no listing of the run had elsewhere** (decided 2026-11-29 by the
+  user, verification round 4: a to-do moved in Biwak into a group trashed
+  in Basecamp was trashed with the group's own), and only the Basecamp
+  project's: they're trashed at the project's end, once every to-do
+  listing was read (`Importer._missing_groups_todos()`). Not columns
   (the card table's record lists them). **Comments** missing from a
   recording's comments (read completely, or a count of none) were
   trashed in Basecamp: only listed in the report ("Comments trashed in

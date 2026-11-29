@@ -1912,6 +1912,20 @@ class MissingFromListingsTest(ImportCase):
                 self.assertEqual(item.status, Status.ACTIVE)
                 self.assertEqual(item.todo.group.title, "Week 1")
 
+    def test_not_the_todos_listed_elsewhere(self):
+        """Found 2026-11-29 in verification round 4: a to-do moved in Biwak
+        into a group trashed in Basecamp was trashed with it. Only what no
+        listing of the run had elsewhere (decided 2026-11-29 by the user)."""
+        plan = self.item("Kitchen plan")
+        week = Group.objects.get(todolist=plan.todolist, title="Week 1")
+        food = self.item("Buy giraffe food")
+        ops.move_todo(food, todolist=plan, group=week, actor=self.ada)
+        self.client_.data["/todolists/301/groups.json"].pop(0)
+        self.run_import()
+        self.assertEqual(self.item("Peel potatoes").status, Status.TRASHED)
+        food.refresh_from_db()
+        self.assertEqual(food.status, Status.ACTIVE)
+
     def test_comments_are_only_listed(self):
         data = self.client_.data
         data["/recordings/2001/comments.json"] = []

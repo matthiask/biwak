@@ -463,6 +463,11 @@ class Importer(Resolver):
         # their archived ones are listed
         self._listed = {}
         self._archived_listings = defaultdict(list)
+        # The groups missing from their listings whose to-dos are trashed
+        # at the end of the project (their pks, with their twins'), and the
+        # Basecamp IDs of the to-dos the project's listings had
+        self._groups_gone = []
+        self._todos_listed = set()
         # The Basecamp project (bucket) being imported: stored on the
         # mappings of its recordings (``ImportedObject.basecamp_bucket``)
         self._bucket = None
@@ -1319,6 +1324,7 @@ class Importer(Resolver):
     def _finish(self, bucket_id, project):
         """What follows a project's or template's tools"""
         self._trashed_recordings(bucket_id)
+        self._missing_groups_todos()
         self._missing(project)
         self._archived_recordings(bucket_id)
         if not self.dry:
@@ -2180,7 +2186,8 @@ class Importer(Resolver):
         completely, were trashed there with their to-dos (decided
         2026-11-28 by the user): Biwak has no trash for groups, so their
         imported to-dos are trashed (also those in the group's twin in the
-        "(internal)" list), now, by nobody, once each, the group stays; when
+        "(internal)" list) at the project's end, ``_missing_groups_todos()``,
+        now, by nobody, once each, the group stays; when
         it's listed again, its to-dos come back with their own mappings
         (``_restored()``). Archived groups aren't missing: their listing
         is asked when something is."""
@@ -2223,20 +2230,37 @@ class Importer(Resolver):
             if group is None:
                 continue
             self.report.trashed.append(f"{MISSING[GROUP]}: {group.title}")
-            todos = Item.objects.filter(todo__group__in=groups).values("pk")
-            for todo_mapped in ImportedObject.objects.filter(
-                basecamp_type="Todo",
-                content_type=ContentType.objects.get_for_model(Item),
-                object_id__in=todos,
-                deleted_at=None,
-                trashed_at=None,
-            ).order_by("pk"):
-                todo = Item.objects.get(pk=todo_mapped.object_id)
-                self._trash(todo_mapped, todo, None, self._now)
+            self._groups_gone.append(list(groups.values_list("pk", flat=True)))
             if not self.dry:
                 mapped.trashed_at = timezone.now()
                 mapped.save(update_fields=["trashed_at"])
                 self._mappings[GROUP, mapped.basecamp_id] = mapped
+
+    def _missing_groups_todos(self):
+        """The imported to-dos of the groups ``_missing_groups()`` found,
+        once every listing of the project was read: only those no listing
+        had elsewhere (decided 2026-11-29 by the user, verification round
+        4: one moved in Biwak into the group was trashed with it), and
+        only this Basecamp project's (``_missing()``)"""
+        groups, self._groups_gone = self._groups_gone, []
+        listed, self._todos_listed = self._todos_listed, set()
+        for pks in groups:
+            todos = Item.objects.filter(todo__group__in=pks).values("pk")
+            for todo_mapped in (
+                ImportedObject.objects
+                .filter(
+                    Q(basecamp_bucket=self._bucket) | Q(basecamp_bucket=None),
+                    basecamp_type="Todo",
+                    content_type=ContentType.objects.get_for_model(Item),
+                    object_id__in=todos,
+                    deleted_at=None,
+                    trashed_at=None,
+                )
+                .exclude(basecamp_id__in=listed)
+                .order_by("pk")
+            ):
+                todo = Item.objects.get(pk=todo_mapped.object_id)
+                self._trash(todo_mapped, todo, None, self._now)
 
     def _group(self, rec, item, visible, project, *, rec_type, cards=False):
         todolist = item.todolist if item is not None else None
@@ -2267,6 +2291,7 @@ class Importer(Resolver):
             except api.NotFound:
                 pass
         self._preload("Todo", found)
+        self._todos_listed |= {rec["id"] for rec in found}
         seen = set()
         for rec in found:
             if rec["id"] in seen:
