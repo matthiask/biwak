@@ -352,6 +352,15 @@ class QuestionsAPITest(APITestCase):
         self.assertEqual(response.status_code, 400)
         self.assertEqual(self.item.question.people.count(), 2)
 
+    def test_paused_null_is_refused(self):
+        """Like the other nulls (verification round 6: ignored)"""
+        response = self.patch(
+            self.ada, f"checkins/{self.item.pk}/", {"title": "New", "paused": None}
+        )
+        self.assertEqual(response.status_code, 400)
+        self.item.refresh_from_db()
+        self.assertEqual(self.item.title, "How are you?")
+
     def test_clients_get_404_before_403(self):
         """A client can't learn that a project or question exists"""
         other = project("Secret", members=[self.ada])
