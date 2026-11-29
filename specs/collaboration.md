@@ -148,7 +148,11 @@ for or removes somebody else.
   kept others' typing and lost typing in a block it removed). The
   version's page warns the person restoring when somebody else has
   typing not saved yet ("Bob is typing: what isn't saved yet is kept in
-  the version before the restored one."). The API's `GET items/{id}/checklist/` lists the boxes of
+  the version before the restored one."). The current version isn't
+  restored (`CurrentVersion`): the page has no button for it, a post
+  says "That's the doc's current version.", the API answers it with a
+  400 (decided 2026-11-29 by the user, verification round 6: it saved
+  the typing first and then undid it in the doc). The API's `GET items/{id}/checklist/` lists the boxes of
   the stored text, `Doc.content`, up to 30 seconds behind the typing
   (accepted 2026-11-28); ticking takes either text (`tick_doc()`).
 - **Line breaks are LF only** (`biwak/richtext/text.py`).

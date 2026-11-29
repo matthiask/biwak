@@ -980,6 +980,22 @@ class DocAPITest(APIFixture, TestCase):
             self.call(self.ada, "get", f"docs/{did}/versions/{other}/").status_code, 404
         )
 
+    def test_restoring_the_current_version(self):
+        """A 400, as the page has no button for it (decided 2026-11-29 by
+        the user, verification round 6: pending typing was dropped)"""
+        did = self.shared_doc.pk
+        live.apply_text(Item.objects.get(pk=did).doc, "One, typed live", user=self.bob)
+        current = self.shared_doc.doc.versions.first().pk
+        response = self.call(
+            self.ada, "post", f"docs/{did}/versions/{current}/restore/"
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.json()["detail"], "That's the doc's current version.")
+        self.assertEqual(self.shared_doc.doc.versions.count(), 1)
+        self.assertEqual(
+            live.live_text(Item.objects.get(pk=did).doc), "One, typed live"
+        )
+
 
 class FileAPITest(APIFixture, TestCase):
     def post_file(self, user, name="new.txt", content=b"New", **data):

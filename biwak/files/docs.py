@@ -314,4 +314,6 @@ def doc_version_restore(request, pk, version_pk):
         operations.restore_doc_version(item, version, actor=request.user)
     except operations.DocReadOnly:
         messages.error(request, _("The doc is read-only."))
+    except operations.CurrentVersion:
+        messages.error(request, _("That's the doc's current version."))
     return redirect(item)

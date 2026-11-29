@@ -379,7 +379,9 @@ the content in a card (`card`, `card-body`, like the to-do's page, its
   the version is the saver's and records no event. Unchanged saves do
   nothing. Restoring saves the old title and content as a new version,
   exactly; typing not saved yet is saved first, into the version before
-  (decided 2026-11-29 by the user, `collaboration.md`).
+  (decided 2026-11-29 by the user, `collaboration.md`); the current
+  version not at all, a 400 in the API (decided 2026-11-29 by the user,
+  verification round 6).
   A version that doesn't exist (anymore: the newest is made again with
   a new ID within its window) leads to the doc's versions, its page and
   its restore button alike; the API answers 404 (decided 2026-11-28).

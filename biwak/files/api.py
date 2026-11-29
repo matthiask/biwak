@@ -967,7 +967,7 @@ def doc_version(request, doc_id: int, version_id: int):
 
 @router.post("docs/{doc_id}/versions/{version_id}/restore/", response=DocOut)
 def doc_version_restore(request, doc_id: int, version_id: int):
-    """Saves the old content as a new version"""
+    """Saves the old content as a new version; the current one is a 400"""
     item = item_for(request, doc_id, Kind.DOC)
     _staff_only(request)
     version = get_object_or_404(item.doc.versions, pk=version_id)
@@ -975,6 +975,8 @@ def doc_version_restore(request, doc_id: int, version_id: int):
         operations.restore_doc_version(item, version, actor=request.user)
     except operations.DocReadOnly as exc:
         raise HttpError(409, _("The doc is read-only.")) from exc
+    except operations.CurrentVersion as exc:
+        raise HttpError(400, _("That's the doc's current version.")) from exc
     return doc_out(item_for(request, doc_id, Kind.DOC), request.user)
 
 

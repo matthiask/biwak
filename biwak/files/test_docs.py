@@ -1009,6 +1009,17 @@ class VersionsTest(Fixture, TestCase):
         self.shared.doc.refresh_from_db()
         self.assertEqual(self.shared.doc.content, "Three")
 
+    def test_restoring_the_current_version_is_refused(self):
+        """The page has no button for it; a post says so (decided
+        2026-11-29 by the user, verification round 6: the API's)"""
+        self.client.force_login(self.ada)
+        response = self.client.post(
+            self.url("doc_version_restore", self.shared, self.versions[0].pk),
+            follow=True,
+        )
+        self.assertContains(response, "the doc&#x27;s current version.")
+        self.assertEqual(len(self.shared.doc.versions.all()), len(self.versions))
+
     def test_internal_docs_versions_are_staff_only_and_404_for_clients(self):
         self.client.force_login(self.bob)
         self.assertEqual(

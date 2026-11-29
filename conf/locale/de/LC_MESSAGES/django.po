@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Biwak\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-29 08:48+0100\n"
+"POT-Creation-Date: 2026-11-29 09:58+0100\n"
 "PO-Revision-Date: 2026-11-22 14:00+0100\n"
 "Last-Translator: Biwak\n"
 "Language-Team: German\n"
@@ -2577,6 +2577,10 @@ msgstr "%(name)s hat eine neuere Version gespeichert."
 #: biwak/files/api.py
 msgid "Only staff see the versions."
 msgstr "Nur Mitarbeitende sehen die Versionen."
+
+#: biwak/files/api.py biwak/files/docs.py
+msgid "That's the doc's current version."
+msgstr "Das ist die aktuelle Version des Dokuments."
 
 #: biwak/files/api.py
 msgid "Only the doc's creator is asked."
