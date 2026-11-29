@@ -745,7 +745,9 @@ item moved alone to another project got its row in the old one). **Links to
   runs and restored by its own's, back and forth): the mapping stores
   the Basecamp project (`ImportedObject.basecamp_bucket`, set whenever a
   listing of the project has it, so one Basecamp moves to another
-  project follows), and a run looks at the rows of its own, wherever the
+  project follows; also what `--since` skips, decided 2026-11-29 by the
+  user: rows `importer` 0006 guessed wrong were fixed only at their next
+  change; no query unless it differs), and a run looks at the rows of its own, wherever the
   item is in Biwak now. Rows from before were filled by `importer` 0006
   from the project the item was in before its (or its top-level
   ancestor's) first move to another project; rows it couldn't tell are

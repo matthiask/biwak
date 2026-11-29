@@ -2060,6 +2060,23 @@ class MissingFromListingsTest(ImportCase):
             ).exists()
         )
 
+    def test_a_wrong_bucket_is_fixed_also_with_since(self):
+        """The migration's guess (or a move in Basecamp) is fixed by the
+        next listing, also of what ``--since`` skips (round 4 and 5 still
+        open, found 2026-11-29)"""
+        ImportedObject.objects.filter(
+            basecamp_type__in=["Todo", "Document", "Message"]
+        ).update(basecamp_bucket=4242)
+        self.run_import(since=at("2026-12-01T00:00:00+00:00"))
+        self.assertEqual(
+            set(
+                ImportedObject.objects.filter(
+                    basecamp_type__in=["Todo", "Document", "Message"]
+                ).values_list("basecamp_bucket", flat=True)
+            ),
+            {support.PROJECT},
+        )
+
     def test_an_archived_question_isnt_missing(self):
         data = self.client_.data
         data[f"{self.QUESTIONS}?status=archived"] = [

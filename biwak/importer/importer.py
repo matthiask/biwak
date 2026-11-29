@@ -749,7 +749,8 @@ class Importer(Resolver):
         return done
 
     def _skip(self, rec, bc_type=None):
-        """``--since``: what wasn't changed since isn't looked at again.
+        """``--since``: what wasn't changed since isn't looked at again
+        (only its Basecamp project noted, ``_in_bucket()``).
         Not what the import trashed (``bc_type``: its mapping's
         ``trashed_at``): restoring in Basecamp may keep ``updated_at``
         (found 2026-11-28 in verification round 3: it stayed in the trash
@@ -765,6 +766,12 @@ class Importer(Resolver):
                 basecamp_type=bc_type, basecamp_id=rec["id"]
             ).first()
         mapped = self._mappings[key]
+        if mapped is not None and mapped.deleted_at is None and not self.dry:
+            # Listed here all the same: a wrong one (``importer`` 0006's
+            # guess, or moved in Basecamp) is fixed without waiting for a
+            # change (found 2026-11-29 in verification round 4); a query
+            # only then
+            self._in_bucket(mapped)
         return mapped is None or mapped.trashed_at is None
 
     # People ------------------------------------------------------------------
