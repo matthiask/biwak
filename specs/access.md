@@ -430,7 +430,20 @@ on the hot path.
     somebody moving to an external organization meanwhile was subscribed
     again, somebody becoming own staff wasn't). Making one limited needs
     nothing more: it's in the set of everybody seeing it, they meet at its
-    lock. Deactivating locks every
+    lock. An organization's people as a whole (merging it, marking the
+    own one, changing its kind, deleting it) are read after locking its
+    row (`FOR UPDATE`; `lock_access(organizations=)` after the people's
+    rows, then the people read again), and who moves into one (moved,
+    the admin's save, an invitation creating them) locks its row
+    `FOR KEY SHARE` after their own and reads it again
+    (`org_ops.lock_joined()`): merged or deleted meanwhile, "…was merged
+    into another one or deleted meanwhile."; made the own one or no
+    longer, `Busy` (the projects locked were chosen by it); another kind,
+    the fit is checked again (found 2026-11-29 after verification round
+    10: the foreign key is checked only at the commit, so a merge read
+    the people without somebody moving in at the same moment, and a
+    client moved into an organization made external, or by a staff
+    member into one marked the own). Deactivating locks every
     active admin's row in the same statement (the last admin). The jobs
     writing in many projects work per project, each in a transaction of
     its own: the stale to-dos' warnings (chosen under the lock),

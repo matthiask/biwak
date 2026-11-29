@@ -398,7 +398,7 @@ class _Grown(Exception):
         self.projects = projects
 
 
-def lock_access(people, *, staff=False, admins=False):
+def lock_access(people, *, staff=False, admins=False, organizations=()):
     """The locks of the projects where the access of ``people`` (users or
     ids, or a function returning them, called again under the locks)
     changes, then their rows (``FOR UPDATE``, with ``admins`` every
@@ -408,7 +408,15 @@ def lock_access(people, *, staff=False, admins=False):
     ``staff`` (becoming own staff) every all-access project. Read before
     the locks and again under them, until nothing was added meanwhile
     (the scheme in the module's docstring). Call it first in the
-    operation, once."""
+    operation, once.
+
+    ``organizations`` whose people change as a whole (merging, marking
+    the own one) are locked after the people's rows (``FOR UPDATE``, in
+    id order), and the people read again: who moves into one locks it
+    ``FOR SHARE`` after their own row (``organizations.operations.
+    lock_joined()``), so nobody joins unseen until the commit; somebody
+    who joined before is added (rolled back and taken again: their row
+    comes before the organizations')."""
     from django.db.models import Q
 
     from biwak.accounts.models import User, own_staff
@@ -445,12 +453,29 @@ def lock_access(people, *, staff=False, admins=False):
             if user.pk in pks
         ]
 
+    def lock_organizations():
+        from biwak.organizations.models import Organization
+
+        pks = sorted({getattr(org, "pk", org) for org in organizations} - {None})
+        if pks:
+            list(
+                Organization.objects
+                .select_for_update()
+                .filter(pk__in=pks)
+                .order_by("pk")
+                .values_list("pk", flat=True)
+            )
+
     @transaction.atomic
     def attempt(wanted):
         # A savepoint: rolled back (``_Grown``), the locks go with it
         lock_projects(*wanted)
         pks = ids()
         users = rows(pks)
+        if organizations:
+            lock_organizations()
+            if not (joined := ids()) <= pks:
+                raise _Grown(affected(joined))
         if not (now := affected(pks)) <= taken():
             raise _Grown(now)
         return users

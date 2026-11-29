@@ -1892,3 +1892,14 @@ not subscribed again as own staff. Making a project all-access now
 locks those people's rows (`asked_sight(lock=True)`, `access.md`).
 Making one limited needs nothing: it's in the set of everybody seeing
 it.
+
+`organizations.merge()` no longer reads the people before its locks
+(`lock_access()` with a function, read again under them), but somebody
+moving into the organization at the same moment wasn't seen: the
+foreign key is checked only at the commit, so the merge went on without
+them (their access changed without their projects' locks) or the move
+failed at the commit (an `IntegrityError`, a 500); the same for marking
+the own organization and changing the kind (a client in an external
+organization). Now what reads an organization's people locks its row
+first and who moves in locks it too (`org_ops.lock_joined()`,
+`access.md`).

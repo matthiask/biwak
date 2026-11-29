@@ -134,7 +134,9 @@ class UserAdmin(admin.ReadWriteModelAdmin):
         from biwak.organizations import activation
         from biwak.organizations.operations import (
             access_changed,
+            check_fits,
             left_own_staff,
+            lock_joined,
             made_client,
             made_staff,
             sight,
@@ -148,6 +150,13 @@ class UserAdmin(admin.ReadWriteModelAdmin):
         # ones too as own staff now or after): those projects' locks, then
         # their row and the active admins' (``locks.lock_access()``)
         before = locks.lock_access([obj.pk], staff=obj.sees_all_access, admins=True)[0]
+        # Moving in at the same moment as it's merged, marked the own one
+        # or changes its kind (``org_ops.lock_joined()``)
+        if (
+            obj.organization_id != before.organization_id
+            and lock_joined(obj.organization) is not None
+        ):
+            check_fits(obj.organization, is_client=obj.is_client, name=obj)
         # What they typed while they could (specs/collaboration.md)
         save_typing(people=[obj.pk])
         seen = sight([obj.pk])

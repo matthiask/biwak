@@ -8,7 +8,7 @@ from biwak.checkins.support import MONDAY_9, at
 from biwak.items.test_lock_order import Race
 from biwak.organizations import operations as org_ops
 from biwak.organizations.models import Organization
-from biwak.projects import operations as project_ops
+from biwak.projects import locks, operations as project_ops
 from biwak.test_utils import organization, person, project
 
 
@@ -73,3 +73,84 @@ class OpenedWhileAccessChangesTest(TransactionTestCase):
         bob.refresh_from_db()
         self.assertTrue(bob.sees_all_access)
         self.assertTrue(Subscription.objects.filter(user=bob, item=question))
+
+
+class MovedInMeanwhileTest(TransactionTestCase):
+    """Somebody moved into an organization while it's merged, marked the
+    own one or changes its kind: what read its people did so without them
+    (their foreign key is checked only at the commit), now they wait for
+    each other (``org_ops.lock_joined()``)"""
+
+    def test_merged_while_moving_in(self):
+        ada = person("Ada", is_admin=True)
+        bob = person("Bob", organization="Bob's Agency")
+        source = organization("Agency", kind="external")
+        target = organization("Agency AG", kind="external")
+        race = Race(
+            lambda: org_ops.set_organization(bob, source, actor=ada),
+            lambda: org_ops.merge(
+                Organization.objects.get(pk=source.pk), target, actor=ada
+            ),
+            pause="biwak.organizations.operations.access_changed",
+        )
+        self.assertEqual(race.errors, {})
+        bob.refresh_from_db()
+        self.assertEqual(bob.organization, target)
+        self.assertFalse(Organization.objects.filter(pk=source.pk))
+
+    def test_moving_in_while_merged(self):
+        """The other way round: the person moved in after the merge read
+        the people, without their projects' locks, and the merge's delete
+        failed at the commit (the foreign key)"""
+        ada = person("Ada", is_admin=True)
+        bob = person("Bob", organization="Bob's Agency")
+        source = organization("Agency", kind="external")
+        target = organization("Agency AG", kind="external")
+        race = Race(
+            lambda: org_ops.merge(source, target, actor=ada),
+            lambda: org_ops.set_organization(bob, source, actor=ada),
+            # After its locks
+            pause="biwak.organizations.operations._check_touch",
+        )
+        self.assertEqual(set(race.errors), {"second"})
+        self.assertIn("merged into another one", str(race.errors["second"]))
+        bob.refresh_from_db()
+        self.assertEqual(bob.organization.name, "Bob's Agency")
+
+    def test_made_external_while_a_client_moves_in(self):
+        """Nobody fit the other kind when it was checked: a client in an
+        external organization"""
+        ada = person("Ada", is_admin=True)
+        cleo = person("Cleo", client=True, organization="Cleo's Shop")
+        org = organization("Agency")
+        race = Race(
+            lambda: org_ops.set_organization(cleo, org, actor=ada),
+            lambda: org_ops.update_organization(
+                Organization.objects.get(pk=org.pk), actor=ada, kind="external"
+            ),
+        )
+        self.assertEqual(set(race.errors), {"second"})
+        org.refresh_from_db()
+        self.assertEqual(org.kind, "client")
+
+    def test_moving_in_while_marked_the_own_one(self):
+        """Marking it read its people without them, and a staff member
+        moved a client into what became the own organization, which only
+        admins may (and somebody moving in as staff would be own staff
+        without the all-access projects' locks)"""
+        org = organization("Shop")
+        # Admins are always own staff: in the one about to be
+        ada = person("Ada", is_admin=True, organization=org)
+        max_ = person("Max")
+        bob = person("Bob", client=True, organization="Bob's Shop")
+        as_read = Organization.objects.get(pk=org.pk)
+        race = Race(
+            lambda: org_ops.mark_own(org, actor=ada),
+            lambda: org_ops.set_organization(bob, as_read, actor=max_),
+            # After its locks
+            pause="biwak.organizations.operations.unmarked_kind",
+        )
+        self.assertEqual(set(race.errors), {"second"})
+        self.assertIsInstance(race.errors["second"], locks.Busy)
+        bob.refresh_from_db()
+        self.assertEqual(bob.organization.name, "Bob's Shop")

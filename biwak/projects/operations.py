@@ -346,6 +346,13 @@ def _invitee(
         # Suggested by the domain only: not where they don't fit, nor for
         # others than admins into the own or an external organization
         organization = None
+    if org_ops.lock_joined(organization) is not None and (
+        message := org_ops.misfit_message(
+            organization, is_client=is_client, name=full_name.strip() or email
+        )
+    ):
+        # Changed meanwhile (``lock_joined()``)
+        raise InvitationError(message)
     user = User.objects.create_user(
         email,
         full_name=full_name.strip(),

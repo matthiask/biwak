@@ -12,7 +12,7 @@ which projects."""
 from dataclasses import dataclass, field
 
 from django.core.exceptions import ValidationError
-from django.db import transaction
+from django.db import connection, transaction
 from django.db.models import Q
 from django.db.models.functions import Lower
 from django.utils import timezone
@@ -193,6 +193,40 @@ def check_fits(org, *, is_client, name):
     """``ValidationError`` unless a client (or staff) fits into ``org``"""
     if message := misfit_message(org, is_client=is_client, name=name):
         raise ValidationError(message)
+
+
+def lock_joined(org):
+    """Who moves into ``org`` (a person moved, the admin's save, an
+    invitation creating one) locks its row ``FOR KEY SHARE``, after their
+    project locks and their own row, and reads it again: merging it,
+    marking the own organization, changing its kind and deleting it lock
+    it ``FOR UPDATE`` before reading its people
+    (``locks.lock_access(organizations=)``), so they either see who joined
+    or are waited for (found 2026-11-29 after verification round 10: the
+    foreign key is checked at the commit only, so a merge read the people
+    without somebody moving in at the same moment). Returns ``org`` as it
+    is now; ``ValidationError`` when it was merged or deleted meanwhile or
+    the person doesn't fit its kind anymore (checked by the caller),
+    ``locks.Busy`` when it became or stopped being the own organization
+    (which decided the projects locked)."""
+    if org is None:
+        return None
+    with connection.cursor() as cursor:
+        cursor.execute(
+            f"SELECT kind FROM {Organization._meta.db_table} WHERE id = %s"
+            " FOR KEY SHARE",
+            [org.pk],
+        )
+        row = cursor.fetchone()
+    if row is None:
+        raise ValidationError(
+            _("%(organization)s was merged into another one or deleted meanwhile.")
+            % {"organization": org}
+        )
+    if (row[0] == Kind.OWN) != org.is_own:
+        raise locks.Busy
+    org.kind = row[0]
+    return org
 
 
 def can_touch(user, *organizations, person=None):
@@ -513,6 +547,8 @@ def update_organization(org, *, actor, name=None, domains=None, kind=None, move=
                 _("There is always your own organization: mark another one instead.")
             )
         kind = clean_kind(kind)
+        # Who moves in at the same moment is waited for (``lock_joined()``)
+        Organization.objects.select_for_update().filter(pk=org.pk).exists()
         check_kind(org, kind)
         org.kind = kind
         fields.append("kind")
@@ -600,7 +636,9 @@ def merge(source, target, *, actor, confirmed=False):
     # every all-access one when they become own staff), read again under
     # them (``locks.lock_access()``)
     locks.lock_access(
-        lambda: source.people.values_list("pk", flat=True), staff=target.is_own
+        lambda: source.people.values_list("pk", flat=True),
+        staff=target.is_own,
+        organizations=[source, target],
     )
     _check_touch(actor, source, target)
     if source.is_own:
@@ -680,6 +718,8 @@ def delete_organization(org, *, actor):
         raise ValidationError(
             _("Your own organization always exists: rename it instead.")
         )
+    # Who moves in at the same moment is waited for (``lock_joined()``)
+    Organization.objects.select_for_update().filter(pk=org.pk).exists()
     if org.people.exists():
         raise ValidationError(
             _("People belong to %(organization)s: merge it instead.")
@@ -713,6 +753,8 @@ def set_organization(user, org, *, actor):
     # Their access changes: the locks of the projects they see, and every
     # all-access one when they become own staff (``locks.lock_access()``)
     locks.lock_access([user], staff=org is not None and org.is_own)
+    if lock_joined(org) is not None:
+        check_fits(org, is_client=user.is_client, name=user)
     was_own_staff = user.sees_all_access
     # What they typed while they could (specs/collaboration.md)
     save_typing(people=[user])
@@ -781,6 +823,10 @@ def lock_marking_own(org):
             .values_list("people", flat=True)
         ),
         staff=True,
+        organizations=[
+            org,
+            *Organization.objects.filter(kind=Kind.OWN).values_list("pk", flat=True),
+        ],
     )
 
 
