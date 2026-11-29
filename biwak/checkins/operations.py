@@ -522,7 +522,7 @@ def ask_due(*, now=None):
             project_id = (
                 Item.objects.filter(pk=pk).values_list("project", flat=True).first()
             )
-            if project_id is None or not try_lock_projects(project_id):
+            if project_id is None or not try_lock_projects(project_id, job="ask_due"):
                 continue
             # Moved meanwhile: its new project's lock too
             lock_projects_of(pk)

@@ -6,9 +6,11 @@ import threading
 import time
 from unittest import mock
 
+from django.core.cache import cache
 from django.db import close_old_connections, connection, transaction
 from django.test import TestCase, TransactionTestCase, override_settings
 
+from biwak.accounts.middleware import set_user_name
 from biwak.items import operations as ops
 from biwak.items.models import Item
 from biwak.items.test_lock_order import Race
@@ -22,14 +24,15 @@ class Holder:
     """Another transaction holding a project's lock (a long operation)
     until the block ends"""
 
-    def __init__(self, pk):
-        self.pk = pk
+    def __init__(self, pk, *, name="Fairy tasks"):
+        self.pk, self.name = pk, name
         self.taken, self.release = threading.Event(), threading.Event()
         self.thread = threading.Thread(target=self.run)
 
     def run(self):
         try:
             with transaction.atomic():
+                set_user_name(self.name)
                 locks.lock_projects(self.pk)
                 self.taken.set()
                 self.release.wait(30)
@@ -260,3 +263,119 @@ class TimeoutTest(TransactionTestCase):
             threading.Timer(1, holder.release.set).start()
             with transaction.atomic():
                 locks.lock_projects(self.p)
+
+
+LOGGER = "biwak.projects.locks"
+
+
+class LockLogTest(TransactionTestCase):
+    """What waited long, timed out, deadlocked or skipped goes to Sentry
+    (error level) with who held the lock (decided 2026-11-29 by the user,
+    specs/auditing.md "Errors and log lines")"""
+
+    def setUp(self):
+        self.ada = person("Ada")
+        self.p = project(members=[self.ada])
+        cache.clear()
+
+    @override_settings(LOCK_TIMEOUT=0.5)
+    def test_a_timeout(self):
+        todolist = ops.create_list(project=self.p, title="Chores", creator=self.ada)
+        self.client.force_login(self.ada)
+        with Holder(self.p.pk), self.assertLogs(LOGGER, "ERROR") as logs:
+            response = self.client.put(
+                f"/api/v1/items/{todolist.pk}/subscription/",
+                content_type="application/json",
+            )
+        self.assertEqual(response.status_code, 503)
+        (line,) = logs.output
+        self.assertIn("Lock timeout", line)
+        self.assertIn(f"PUT /api/v1/items/{todolist.pk}/subscription/", line)
+        self.assertIn(f"wanting [{self.p.pk}]", line)
+        self.assertIn(f"project {self.p.pk}: Fairy tasks, transaction running", line)
+        self.assertIn("waited 0.", line)
+
+    def test_a_deadlock(self):
+        other = project("Other")
+        low, high = sorted([self.p.pk, other.pk])
+        both = threading.Barrier(2)
+        errors = []
+
+        def raw():
+            # Out of order on purpose, around the helper
+            try:
+                with transaction.atomic(), connection.cursor() as cursor:
+                    cursor.execute(
+                        "SELECT pg_advisory_xact_lock(%s, %s)", [locks.NAMESPACE, high]
+                    )
+                    both.wait(5)
+                    cursor.execute(
+                        "SELECT pg_advisory_xact_lock(%s, %s)", [locks.NAMESPACE, low]
+                    )
+            except Exception as exc:  # noqa: BLE001
+                errors.append(exc)
+            finally:
+                close_old_connections()
+                connection.close()
+
+        with self.assertLogs(LOGGER, "ERROR") as logs:
+            thread = threading.Thread(target=raw)
+            thread.start()
+            try:
+                with transaction.atomic():
+                    locks.lock_projects(low)
+                    both.wait(5)
+                    locks.lock_projects(high)
+            except Exception as exc:  # noqa: BLE001
+                errors.append(exc)
+            thread.join(10)
+        self.assertEqual(len(errors), 1)
+        self.assertIn("deadlock detected", str(errors[0]))
+        self.assertTrue(any("Deadlock" in line for line in logs.output), logs.output)
+
+    def test_a_slow_wait(self):
+        holder = Holder(self.p.pk, name="user-1-Ada")
+        with (
+            mock.patch.multiple(locks, SLOW=0.2, SLOWER=10),
+            holder,
+            self.assertLogs(LOGGER, "WARNING") as logs,
+        ):
+            threading.Timer(0.5, holder.release.set).start()
+            with transaction.atomic():
+                locks.lock_projects(self.p)
+        (line,) = logs.output
+        self.assertTrue(line.startswith("WARNING:"), line)
+        self.assertIn("Slow project lock", line)
+        self.assertIn("user-1-Ada", line)
+
+    def test_a_slower_wait_is_an_error(self):
+        holder = Holder(self.p.pk)
+        with (
+            mock.patch.multiple(locks, SLOW=0.1, SLOWER=0.2),
+            holder,
+            self.assertLogs(LOGGER, "ERROR"),
+        ):
+            threading.Timer(0.5, holder.release.set).start()
+            with transaction.atomic():
+                locks.lock_projects(self.p)
+
+    def test_no_log_when_free(self):
+        with self.assertNoLogs(LOGGER), transaction.atomic():
+            locks.lock_projects(self.p)
+
+    def test_a_job_skipping_too_long(self):
+        with Holder(self.p.pk):
+            with self.assertNoLogs(LOGGER), transaction.atomic():
+                self.assertFalse(locks.try_lock_projects(self.p, job="ask_due"))
+            with (
+                mock.patch.object(locks, "_now", return_value=time.time() + 601),
+                self.assertLogs(LOGGER, "ERROR") as logs,
+                transaction.atomic(),
+            ):
+                self.assertFalse(locks.try_lock_projects(self.p, job="ask_due"))
+            (line,) = logs.output
+            self.assertIn(f"ask_due skipped project {self.p.pk} for 10 minutes", line)
+            self.assertIn("Fairy tasks", line)
+        with transaction.atomic():
+            self.assertTrue(locks.try_lock_projects(self.p, job="ask_due"))
+        self.assertIsNone(cache.get(f"biwak:lock-skipped:ask_due:{self.p.pk}"))

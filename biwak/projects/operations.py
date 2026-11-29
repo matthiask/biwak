@@ -1262,7 +1262,7 @@ def recompute_activity(project=None):
     changed = 0
     for pk in pks:
         with transaction.atomic(), connection.cursor() as cursor:
-            if not locks.try_lock_projects(pk):
+            if not locks.try_lock_projects(pk, job="recompute_activity"):
                 continue
             cursor.execute(f"{RECOMPUTE_ACTIVITY_SQL} AND p.id = %s", [pk])
             changed += cursor.rowcount

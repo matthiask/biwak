@@ -527,7 +527,7 @@ def save_live(pk, *, wait=True):
     user, verification round 10)."""
     if wait:
         lock_projects_of(pk)
-    elif locks.try_lock_projects_of(pk) is None:
+    elif locks.try_lock_projects_of(pk, job="save_live") is None:
         return None
     doc = (
         Doc.objects

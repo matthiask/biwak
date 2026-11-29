@@ -55,6 +55,17 @@ PgBouncer too); then they answer "busy, try again" (``Busy``, a 503).
 Jobs and the import wait as long as it takes, or skip with
 ``try_lock_projects()``; websockets never wait.
 
+What goes wrong is logged (specs/auditing.md, "Errors and log lines"):
+a lock timeout and a deadlock at error level (``_log_lock_errors()``, on
+every connection), a lock that took longer than ``SLOW`` seconds to get
+as a warning, longer than ``SLOWER`` as an error, a job skipping the same
+project for ``SKIPPING_TOO_LONG`` as an error; with what the transaction
+held and wanted, who took it (the request or the code) and who held the
+lock when the wait began (``holders()``: ``pg_locks`` with
+``pg_stat_activity``). Locks free at once cost one statement as before:
+they're tried first, in id order up to the first held one (a ``CASE``
+stops there), and only that one and the rest are waited for.
+
 Under ``settings.CHECK_LOCK_ORDER`` (tests) taking a project's lock after
 a row lock or a write in the same transaction, or a project's lock after
 a higher one's, is an error (``LockOrderError``): that's how deadlocks
@@ -63,7 +74,9 @@ atomic block outside the test case's own, as it would be in production.
 """
 
 import contextvars
+import logging
 import re
+import time
 import traceback
 from contextlib import contextmanager
 
@@ -216,32 +229,67 @@ def _take(pks, *, wait=True, ordered=True):
     have = held()
     missing = [pk for pk in wanted if pk not in have]
     if missing:
-        function = "pg_advisory_xact_lock" if wait else "pg_try_advisory_xact_lock"
-        calls = [f"{function}(%s, %s)"] * len(missing)
-        params = [value for pk in missing for value in (NAMESPACE, pk)]
-        if wait and (seconds := _waiting.get()) is not None:
-            # For the rest of the transaction (rolled back with a savepoint
-            # like the locks): set again with every lock, same statement
-            calls.insert(0, "set_config('lock_timeout', %s, true)")
-            params.insert(0, f"{int(seconds * 1000)}ms")
         if wait:
-            with connection.cursor() as cursor:
-                # One statement: PostgreSQL takes them left to right
-                cursor.execute(f"SELECT {', '.join(calls)}", params)
-        elif len(missing) == 1:
-            if not _try(calls, params):
-                return False
+            _wait_for(missing)
         else:
-            # Several: those it got are released again when one is held
-            # (a savepoint), not kept until the transaction ends
-            try:
-                with transaction.atomic():
-                    if not _try(calls, params):
-                        raise _NotAll
-            except _NotAll:
-                return False
+            calls = ["pg_try_advisory_xact_lock(%s, %s)"] * len(missing)
+            params = [value for pk in missing for value in (NAMESPACE, pk)]
+            if len(missing) == 1:
+                if not _try(calls, params):
+                    return False
+            else:
+                # Several: those it got are released again when one is
+                # held (a savepoint), not kept until the transaction ends
+                try:
+                    with transaction.atomic():
+                        if not _try(calls, params):
+                            raise _NotAll
+                except _NotAll:
+                    return False
     connection.on_commit(_Mark(wanted))
     return True
+
+
+def _wait_for(missing):
+    """Takes the locks of ``missing`` (ids, sorted), waiting: first those
+    free without waiting, in id order up to the first held one (one
+    statement, the common case), then, knowing who holds that one, the
+    rest, waiting (logged when it took long, ``SLOW``)"""
+    timeout = []
+    if (seconds := _waiting.get()) is not None:
+        # For the rest of the transaction, row locks too (rolled back with
+        # a savepoint like the locks: set again with every lock)
+        timeout = [f"{int(seconds * 1000)}ms"]
+    cases = " ".join(
+        f"WHEN NOT pg_try_advisory_xact_lock(%s, %s) THEN {index}"
+        for index in range(len(missing))
+    )
+    params = [*timeout, *(value for pk in missing for value in (NAMESPACE, pk))]
+    with connection.cursor() as cursor:
+        # CASE stops at the first held one: what it got is a prefix
+        cursor.execute(
+            "SELECT "
+            + ("set_config('lock_timeout', %s, true), " if timeout else "")
+            + f"CASE {cases} ELSE {len(missing)} END",
+            params,
+        )
+        got = cursor.fetchone()[-1]
+    if not (rest := missing[got:]):
+        return
+    start = time.monotonic()
+    token = _waiting_for.set({
+        "projects": rest,
+        "holders": holders(rest),
+        "since": start,
+    })
+    try:
+        _execute(
+            ["pg_advisory_xact_lock(%s, %s)"] * len(rest),
+            [value for pk in rest for value in (NAMESPACE, pk)],
+        )
+        _waited(time.monotonic() - start)
+    finally:
+        _waiting_for.reset(token)
 
 
 class _NotAll(Exception):
@@ -260,13 +308,19 @@ def lock_projects(*projects):
     _take(_ids(projects))
 
 
-def try_lock_projects(*projects):
+def try_lock_projects(*projects, job=None):
     """``lock_projects()`` without waiting (``pg_try_advisory_xact_lock``):
     False when another transaction holds one of them (holding none of
     them then); for jobs which skip what somebody else is changing and get
     it at their next run, and the live editors, which save at the next
-    pause. In any order: it never waits, so it can't deadlock."""
-    return _take(_ids(projects), wait=False, ordered=False)
+    pause. In any order: it never waits, so it can't deadlock. ``job``
+    names it for the log: skipping the same project for
+    ``SKIPPING_TOO_LONG`` is an error."""
+    pks = _ids(projects)
+    got = _take(pks, wait=False, ordered=False)
+    if job is not None:
+        _skipped(job, pks, got=got)
+    return got
 
 
 def _read_projects(pks):
@@ -320,14 +374,15 @@ def lock_projects_of(*items):
             raise Busy
 
 
-def try_lock_projects_of(*items):
+def try_lock_projects_of(*items, job=None):
     """``lock_projects_of()`` for ids, without waiting: their project ids
-    by item id, or None when another transaction holds one of them"""
+    by item id, or None when another transaction holds one of them
+    (``job``: as ``try_lock_projects()``)"""
     pks = {getattr(item, "pk", item) for item in items}
     pks.discard(None)
     found = _read_projects(pks)
     while True:
-        if not _take(set(found.values()), wait=False, ordered=False):
+        if not try_lock_projects(*found.values(), job=job):
             return None
         again = _read_projects(pks)
         if again == found or not connection.in_atomic_block:
@@ -500,6 +555,20 @@ def install_order_check():
         _install(None, each)
 
 
+def _install_logging(sender, connection, **kwargs):
+    if _log_lock_errors not in connection.execute_wrappers:
+        # Outermost: sees the error as raised
+        connection.execute_wrappers.insert(0, _log_lock_errors)
+
+
+def install_logging():
+    """Logs lock timeouts and deadlocks (``_log_lock_errors()``), on
+    every connection"""
+    connection_created.connect(_install_logging, dispatch_uid="biwak-lock-log")
+    for each in connections.all(initialized_only=True):
+        _install_logging(None, each)
+
+
 class RefusedMiddleware:
     """Web requests wait at most ``settings.LOCK_TIMEOUT`` seconds for a
     lock (``waiting_at_most()``); a request that waited longer, or found
@@ -512,8 +581,12 @@ class RefusedMiddleware:
         self.get_response = get_response
 
     def __call__(self, request):
-        with waiting_at_most(settings.LOCK_TIMEOUT):
-            return self.get_response(request)
+        token = _request.set(request)
+        try:
+            with waiting_at_most(settings.LOCK_TIMEOUT):
+                return self.get_response(request)
+        finally:
+            _request.reset(token)
 
     def process_exception(self, request, exception):
         from django.shortcuts import render
@@ -528,3 +601,143 @@ class RefusedMiddleware:
         else:
             return None
         return render(request, "refused.html", {"message": message}, status=status)
+
+
+# What's logged (specs/auditing.md, "Errors and log lines") -----------------
+
+logger = logging.getLogger(__name__)
+
+# A project lock that took longer to get than this is a warning, longer
+# than the second an error (seconds; decided 2026-11-29 by the user)
+SLOW = 2
+SLOWER = 5
+# A job skipping the same project this long in a row is an error (seconds)
+SKIPPING_TOO_LONG = 600
+
+# The web request being answered (``RefusedMiddleware``), for the log
+_request = contextvars.ContextVar("biwak_lock_request", default=None)
+# The lock being waited for: the projects and who held them then
+_waiting_for = contextvars.ContextVar("biwak_lock_waiting_for", default=None)
+
+DEADLOCK = "40P01"
+LOCK_NOT_AVAILABLE = "55P03"
+
+HOLDERS_SQL = """
+SELECT l.objid::bigint, a.application_name, now() - a.xact_start, a.query
+FROM pg_locks l JOIN pg_stat_activity a ON a.pid = l.pid
+WHERE l.locktype = 'advisory' AND l.granted AND l.objsubid = 2
+  AND l.classid::bigint = %s AND l.objid::bigint = ANY(%s)
+  AND l.pid <> pg_backend_pid()
+"""
+
+
+def holders(pks):
+    """Who holds the locks of ``pks``: ``[(project id, application_name,
+    how long their transaction ran, their query)]``; one query, best
+    effort (in a savepoint: a failure changes nothing)"""
+    try:
+        with transaction.atomic(), connection.cursor() as cursor:
+            cursor.execute(HOLDERS_SQL, [NAMESPACE, list(pks)])
+            return cursor.fetchall()
+    except Exception:  # noqa: BLE001, never fails the change
+        return None
+
+
+def _describe_holders(found):
+    if found is None:
+        return "unknown"
+    if not found:
+        return "nobody anymore"
+    return "; ".join(
+        f"project {pk}: {name or '?'}, transaction running"
+        f" {running.total_seconds():.1f} s, query: {(query or '')[:200]}"
+        for pk, name, running, query in found
+    )
+
+
+def _who():
+    """The request (method, path, view) or the code taking the lock"""
+    if (request := _request.get()) is not None:
+        match = getattr(request, "resolver_match", None)
+        view = match.view_name if match else "?"
+        return f"{request.method} {request.path} ({view})"
+    return _where() or "?"
+
+
+def _details(exc=None, *, seconds=None):
+    waiting = _waiting_for.get() or {}
+    parts = [
+        f"by {_who()}",
+        f"holding projects {sorted(held())}",
+    ]
+    if wanted := waiting.get("projects"):
+        parts.append(f"wanting {sorted(wanted)}")
+    if seconds is None and (since := waiting.get("since")) is not None:
+        seconds = time.monotonic() - since
+    if seconds is not None:
+        parts.append(f"waited {seconds:.1f} s")
+    if waiting:
+        parts.append(f"held by {_describe_holders(waiting.get('holders'))}")
+    if exc is not None and (
+        detail := getattr(getattr(exc, "diag", None), "message_detail", None)
+    ):
+        parts.append(detail)
+    return ", ".join(parts)
+
+
+def _log_lock_errors(execute, sql, params, many, context):
+    """A lock waited for too long, or a deadlock: logged at error level
+    (Sentry) with what was held, wanted and by whom, then raised as
+    before"""
+    try:
+        return execute(sql, params, many, context)
+    except OperationalError as exc:
+        state = getattr(exc.__cause__, "sqlstate", None)
+        if state in {DEADLOCK, LOCK_NOT_AVAILABLE}:
+            what = "Deadlock" if state == DEADLOCK else "Lock timeout"
+            logger.error(
+                "%s: %s; statement: %s",
+                what,
+                _details(exc.__cause__),
+                sql[:200],
+            )
+        raise
+
+
+def _waited(seconds):
+    if seconds > SLOW:
+        logger.log(
+            logging.ERROR if seconds > SLOWER else logging.WARNING,
+            "Slow project lock: %s",
+            _details(seconds=seconds),
+        )
+
+
+def _now():
+    """The time, for counting a job's skips (tests change it)"""
+    return time.time()
+
+
+def _skipped(job, pks, *, got):
+    """Counts a job's skips per project in the cache: the first skip's
+    time, cleared when it gets the lock; an error once it skipped the
+    same project for ``SKIPPING_TOO_LONG`` (once per stretch)"""
+    from django.core.cache import cache
+
+    now = _now()
+    for pk in pks:
+        key = f"biwak:lock-skipped:{job}:{pk}"
+        if got:
+            cache.delete(key)
+            continue
+        first, told = cache.get(key) or (now, False)
+        if not told and now - first >= SKIPPING_TOO_LONG:
+            logger.error(
+                "%s skipped project %s for %d minutes: held by %s",
+                job,
+                pk,
+                (now - first) // 60,
+                _describe_holders(holders([pk])),
+            )
+            told = True
+        cache.set(key, (first, told), timeout=86400)

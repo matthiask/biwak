@@ -9,6 +9,9 @@ class ProjectsConfig(AppConfig):
     def ready(self):
         from django.conf import settings
 
+        from biwak.projects.locks import install_logging
+
+        install_logging()
         if settings.CHECK_LOCK_ORDER:
             from biwak.projects.locks import install_order_check
 
