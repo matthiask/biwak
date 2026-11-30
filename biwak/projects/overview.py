@@ -78,6 +78,38 @@ def discover(user, *, archived=False):
     )
 
 
+def newest_bookmark_first(user, projects):
+    """Those of ``projects`` the person bookmarked, the newest bookmark
+    first (Home's cards, the bookmarks page)"""
+    marked = dict(
+        Bookmark.objects.filter(user=user, project__isnull=False).values_list(
+            "project", "created_at"
+        )
+    )
+    return sorted(
+        (p for p in projects if p.pk in marked),
+        key=lambda p: (marked[p.pk], p.pk),
+        reverse=True,
+    )
+
+
+def bookmarked(user):
+    """``(active, others)``: the projects the person bookmarked and may
+    open, the newest bookmark first (the bookmarks page). ``active`` are
+    ``overview()``'s, for cards; ``others`` the archived ones and templates,
+    with ``_annotated()``'s annotations, for rows like the archive's
+    (decided 2026-11-30 by the user)."""
+    active = newest_bookmark_first(user, overview(user))
+    others = _annotated(
+        user,
+        Project.objects
+        .accessible_to(user)
+        .filter(bookmarks__user=user)
+        .filter(Q(archived_at__isnull=False) | Q(is_template=True)),
+    )
+    return active, newest_bookmark_first(user, others)
+
+
 def overview(user, order=None):
     """Active projects the person is a member of or bookmarked (decided
     2026-11-29 by the user: the others are to discover, ``discover()``)

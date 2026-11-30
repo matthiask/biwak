@@ -184,9 +184,12 @@ Eintrag wird gelesen, wenn du ihn öffnest. Siehe
 ## Lesezeichen
 
 Das Lesezeichen-Symbol bei einem Projekt oder Eintrag behält ihn auf
-deiner Seite **Lesezeichen** (zuerst die Projekte, dann die Einträge
-nach Projekt), auf dem Start und in der Befehlspalette. Lesezeichen
-gehören dir; niemand sonst sieht sie.
+deiner Seite **Lesezeichen**, auf dem Start und in der Befehlspalette.
+Die Seite zeigt zuerst die Projekte, als dieselben Karten wie die
+Projektseite (archivierte als Liste darunter), dann die Einträge nach
+Projekt. Das gefüllte Lesezeichen-Symbol auf einer Karte oder Zeile
+entfernt das Lesezeichen. Lesezeichen gehören dir; niemand sonst sieht
+sie.
 
 ## Suche und die Palette
 

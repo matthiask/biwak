@@ -1,6 +1,6 @@
 # Activity feed, item history, bookmarks, links
 
-**Status:** built (2026-11-20; links on projects only since 2026-11-21).
+**Status:** built (2026-11-20; links on projects only since 2026-11-21; the bookmarks page with cards and Home's rows since 2026-11-30).
 The project page keeps its short list of the latest 20 events
 (`activity/_events.html`) with a link to the feed.
 
@@ -215,6 +215,22 @@ item; every item's page links to it in its "More" menu, for staff
   project, not by kind: one looks for "that thing in project X").
   Bookmarks of what the person can't see anymore are hidden, not deleted, and come back when they see it
   again.
+- **How it looks** (decided 2026-11-30 by the user: the page was "a bit
+  vanilla" next to Home and the projects page): the bookmarked projects
+  are the projects page's cards (`projects/_card.html`, `overview()`'s
+  annotations, in its grid, newest bookmark first: `bookmarked()` in
+  `biwak/projects/overview.py`); archived ones and templates, which have
+  no cards on the projects page either, are rows below them like the
+  archive's (`projects/_project_row.html`) saying "Archived" or
+  "Template". The items are Home's bookmark rows
+  (`bookmarks/_item_row.html`, one include for both): the kind's icon,
+  the title, the client badge, the lantern's unread mark, the kind; the
+  project's heading has its color's dot (`project-colors.md`). Every
+  card and row has the filled bookmark button removing it: the cards'
+  swaps itself as on the projects page, the rows' posts and comes back
+  to `/bookmarks/`, where the row is gone. Without JavaScript the cards'
+  comes back to the page it's on too (Home, the bookmarks page, the
+  projects page).
 - API: `GET /bookmarks/`, `PUT`/`DELETE` `items/{id}/bookmark/` and
   `projects/{id}/bookmark/`; CLI `biwak bookmarks`, `biwak bookmarks
   create|delete [--project] ID`.

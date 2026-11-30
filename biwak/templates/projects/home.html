@@ -83,25 +83,7 @@
           <h2 class="h5">{% translate "Bookmarks" %}</h2>
           <div class="list-group mb-2">
             {% for bookmark in bookmarks %}
-              {% with item=bookmark.item %}
-                <a
-                  class="list-group-item list-group-item-action"
-                  href="{{ item.get_absolute_url }}"
-                  {% if item.unread_notification %}
-                    data-lantern-read="{{ item.unread_notification.read_url }}"
-                  {% endif %}
-                >
-                  {% if item.unread_notification %}<span
-                      class="wb-lantern-unread"
-                      role="img"
-                      aria-label="{% translate 'Unread' %}"
-                    ></span>{% endif %}
-                  {% icon item.kind_icon %}
-                  {{ item|item_title }}
-                  {% client_badge item %}
-                  <div class="small text-body-secondary">{{ item.get_kind_display }} · {{ item.project }}</div>
-                </a>
-              {% endwith %}
+              {% include "bookmarks/_item_row.html" with item=bookmark.item with_project=True %}
             {% endfor %}
           </div>
           <a href="{% url 'bookmarks' %}">{% translate "All bookmarks" %}</a>

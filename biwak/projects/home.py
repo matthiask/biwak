@@ -20,7 +20,7 @@ from biwak.checkins import operations as checkin_ops
 from biwak.items import due, glance
 from biwak.items.models import Status
 from biwak.projects import operations as project_ops
-from biwak.projects.overview import overview
+from biwak.projects.overview import newest_bookmark_first, overview
 from biwak.search.views import KIND_ICONS
 
 
@@ -91,16 +91,7 @@ def project_cards(user):
     first) as ``overview()``'s, without bookmarks the most recently active
     ones the person is a member of, with the hint to bookmark"""
     projects = overview(user)
-    marked = dict(
-        Bookmark.objects.filter(user=user, project__isnull=False).values_list(
-            "project", "created_at"
-        )
-    )
-    bookmarked = sorted(
-        (p for p in projects if p.pk in marked),
-        key=lambda p: (marked[p.pk], p.pk),
-        reverse=True,
-    )
+    bookmarked = newest_bookmark_first(user, projects)
     if bookmarked:
         return bookmarked, False
     return [p for p in projects if p.user_is_member][:PROJECTS], True

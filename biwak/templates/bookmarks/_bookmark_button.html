@@ -6,9 +6,9 @@
 >
   {% csrf_token %}
   {% if card %}
-    {# A card of the projects page swaps itself #}
+    {# A project's card swaps itself; without JavaScript back to its page #}
     <input type="hidden" name="card" value="1">
-    <input type="hidden" name="next" value="{% url 'projects' %}">
+    <input type="hidden" name="next" value="{{ next|default:request.path }}">
   {% else %}
     <input type="hidden" name="next" value="{{ request.path }}">
   {% endif %}

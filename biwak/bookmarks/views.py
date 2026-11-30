@@ -12,28 +12,40 @@ from biwak.items import operations as item_ops
 from biwak.items.views import item_for
 from biwak.modals import form_response
 from biwak.permissions import staff_only
-from biwak.projects.views import project_for
+from biwak.projects.home import mark_unread
+from biwak.projects.overview import bookmarked
+from biwak.projects.views import merged_names, project_for
+from biwak.search.views import KIND_ICONS
 
 
 def bookmarks(request):
     """The person's bookmarks, newest first, with what they point at now;
     those they can't see any more are hidden, not deleted"""
-    found = Bookmark.objects.visible_to(request.user).select_related(
-        "item", "item__project", "item__answer", "project"
+    user = request.user
+    found = list(
+        Bookmark.objects
+        .visible_to(user)
+        .filter(item__isnull=False)
+        .select_related("item", "item__project", "item__answer")
     )
-    # Bookmarked projects first (places to go to), then the items grouped
-    # by project, the project with the newest bookmark first (decided
-    # 2026-11-21: by project, not by kind)
-    projects, groups = [], {}
+    # Bookmarked projects first (places to go to), as the projects page's
+    # cards, the archived ones and templates as rows (decided 2026-11-30 by
+    # the user); then the items grouped by project, the project with the
+    # newest bookmark first (decided 2026-11-21: by project, not by kind)
+    cards, others = bookmarked(user)
+    groups = {}
     for bookmark in found:
-        if bookmark.item_id is None:
-            projects.append(bookmark)
-        else:
-            groups.setdefault(bookmark.item.project, []).append(bookmark)
+        bookmark.item.kind_icon = KIND_ICONS[bookmark.item.kind]
+        groups.setdefault(bookmark.item.project, []).append(bookmark)
+    mark_unread(user, [bookmark.item for bookmark in found])
     return render(
         request,
         "bookmarks/bookmarks.html",
-        {"projects": projects, "groups": list(groups.items())},
+        {
+            "cards": cards,
+            "others": merged_names(others, user),
+            "groups": list(groups.items()),
+        },
     )
 
 
@@ -68,6 +80,7 @@ def project_bookmark(request, pk):
                 "target": project,
                 "card": True,
                 "is_bookmarked": ops.is_bookmarked(request.user, project=project),
+                "next": next_url(request),
             },
         )
     return _back(request, project.get_absolute_url())

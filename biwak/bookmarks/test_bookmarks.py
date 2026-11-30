@@ -3,10 +3,13 @@ from django.test import TestCase
 from django.test.utils import CaptureQueriesContext
 
 from biwak.accounts.models import APIToken
+from biwak.activity.models import Notification
+from biwak.activity.operations import subscribe
 from biwak.audit.models import LoggedAction
 from biwak.bookmarks import operations as ops
 from biwak.bookmarks.models import Bookmark
 from biwak.items import operations as ops_items
+from biwak.projects import operations as project_ops
 from biwak.test_utils import check_in_answers, person, project
 
 
@@ -98,8 +101,6 @@ class BookmarkTest(BookmarkBase):
         ops_items.trash(self.todo, actor=self.ada)
         self.assertNotContains(self.client.get("/bookmarks/"), "Open point")
         ops_items.restore(self.todo, actor=self.ada)
-        from biwak.projects import operations as project_ops
-
         project_ops.remove_member(self.project, self.cleo, actor=self.ada)
         self.assertNotContains(self.client.get("/bookmarks/"), "Website")
         # Not deleted: back when they see it again
@@ -179,3 +180,110 @@ class QueryCountTest(BookmarkBase):
     def api(self, user):
         _token, secret = APIToken.create_for(user=user, title="T", access="read")
         return {"authorization": f"Bearer {secret}"}
+
+
+class BookmarksPageTest(BookmarkBase):
+    """Projects as the projects page's cards, items as Home's rows, each
+    with the button removing the bookmark (decided 2026-11-30 by the user)"""
+
+    def setUp(self):
+        super().setUp()
+        self.project.color = "lake"
+        self.project.save()
+
+    def page(self, user):
+        self.client.force_login(user)
+        response = self.client.get("/bookmarks/")
+        self.assertEqual(response.status_code, 200)
+        return response
+
+    def test_projects_are_cards(self):
+        ops.add_bookmark(self.ada, project=self.project)
+        response = self.page(self.ada)
+        self.assertEqual(response.context["cards"], [self.project])
+        card = response.context["cards"][0]
+        self.assertTrue(card.is_bookmarked)
+        self.assertTrue(card.has_clients)
+        self.assertContains(response, "wb-project-grid")
+        self.assertContains(response, 'class="card wb-project-card"', count=1)
+        self.assertContains(response, 'data-project-color="lake"')
+        self.assertContains(response, "Remove the bookmark")
+        # Without JavaScript the card's button comes back here
+        self.assertContains(response, 'name="next" value="/bookmarks/"')
+
+    def test_removing_a_card_without_javascript_comes_back(self):
+        ops.add_bookmark(self.ada, project=self.project)
+        self.client.force_login(self.ada)
+        response = self.client.post(
+            f"/projects/{self.project.pk}/bookmark/",
+            {"card": "1", "next": "/bookmarks/"},
+        )
+        self.assertRedirects(response, "/bookmarks/")
+        self.assertEqual(self.page(self.ada).context["cards"], [])
+
+    def test_archived_projects_and_templates_are_rows(self):
+        old = project("Old brochure", members=[self.ada])
+        template = project_ops.create_template(name="Campaign", actor=self.ada)
+        for p in (self.project, old, template):
+            ops.add_bookmark(self.ada, project=p)
+        project_ops.archive_project(old, actor=self.ada)
+        response = self.page(self.ada)
+        self.assertEqual(response.context["cards"], [self.project])
+        self.assertEqual(response.context["others"], [template, old])
+        self.assertContains(response, ">Archived<")
+        self.assertContains(response, ">Template<")
+        self.assertContains(response, "Remove the bookmark", count=6)
+
+    def test_items_are_rows_under_their_project_with_its_color(self):
+        ops.add_bookmark(self.ada, item=self.todo)
+        response = self.page(self.ada)
+        self.assertContains(
+            response, 'class="wb-project-dot" data-project-color="lake"'
+        )
+        self.assertContains(response, "bi-check-circle")
+        self.assertContains(response, "Open point")
+        self.assertContains(response, "wb-client-badge")
+        self.assertContains(response, "To-do")
+        self.assertContains(
+            response, f'action="/items/{self.todo.pk}/bookmark/"', count=1
+        )
+        self.assertContains(response, 'name="next" value="/bookmarks/"')
+        self.assertNotContains(response, "wb-project-card")
+
+    def test_removing_an_item_comes_back(self):
+        ops.add_bookmark(self.ada, item=self.todo)
+        self.client.force_login(self.ada)
+        response = self.client.post(
+            f"/items/{self.todo.pk}/bookmark/", {"next": "/bookmarks/"}
+        )
+        self.assertRedirects(response, "/bookmarks/")
+        response = self.page(self.ada)
+        self.assertNotContains(response, "Open point")
+        self.assertContains(response, "Nothing bookmarked yet.")
+
+    def test_unread_items_are_marked(self):
+        ops.add_bookmark(self.ada, item=self.todo)
+        subscribe(self.ada, self.todo)
+        with self.captureOnCommitCallbacks(execute=True):
+            ops_items.add_comment(self.todo, author=self.bob, content="Done?")
+        notification = Notification.objects.get(
+            user=self.ada, event__item=self.todo, read_at__isnull=True
+        )
+        response = self.page(self.ada)
+        self.assertContains(response, "wb-lantern-unread")
+        self.assertContains(
+            response, f'data-lantern-read="/lantern/{notification.pk}/"'
+        )
+
+    def test_a_client_sees_cards_and_visible_items_only(self):
+        ops.add_bookmark(self.cleo, project=self.project)
+        ops.add_bookmark(self.cleo, item=self.todo)
+        # Bookmarked while it was visible: hidden, not deleted
+        Bookmark.objects.create(user=self.cleo, item=self.secret)
+        response = self.page(self.cleo)
+        self.assertEqual(response.context["cards"], [self.project])
+        self.assertFalse(response.context["cards"][0].has_clients)
+        self.assertContains(response, "Open point")
+        self.assertContains(response, 'class="wb-project-dot"')
+        self.assertNotContains(response, "Secret")
+        self.assertEqual(Bookmark.objects.filter(user=self.cleo).count(), 3)

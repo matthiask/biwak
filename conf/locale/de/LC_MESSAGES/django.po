@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Biwak\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-29 22:11+0100\n"
+"POT-Creation-Date: 2026-11-30 07:19+0100\n"
 "PO-Revision-Date: 2026-11-22 14:00+0100\n"
 "Last-Translator: Biwak\n"
 "Language-Team: German\n"
@@ -7515,8 +7515,8 @@ msgstr "Basecamp-Import"
 
 #: biwak/templates/activity/_lantern_groups.html
 #: biwak/templates/activity/_subject.html biwak/templates/activity/lantern.html
-#: biwak/templates/checkins/_due.html biwak/templates/items/_todo_title.html
-#: biwak/templates/projects/home.html
+#: biwak/templates/bookmarks/_item_row.html biwak/templates/checkins/_due.html
+#: biwak/templates/items/_todo_title.html
 msgid "Unread"
 msgstr "Ungelesen"
 
@@ -8948,8 +8948,8 @@ msgstr "Die Tastenkürzel anzeigen"
 msgid "Close dialogs and menus, clear the current row or the selection"
 msgstr "Dialoge und Menüs schliessen, die aktuelle Zeile oder die Auswahl aufheben"
 
-#: biwak/templates/projects/_card.html biwak/templates/projects/_page.html
-#: biwak/templates/projects/all.html
+#: biwak/templates/projects/_card.html
+#: biwak/templates/projects/_project_row.html biwak/templates/projects/all.html
 #: biwak/templates/projects/project_detail.html
 msgid "Limited: members only"
 msgstr "Eingeschränkt: nur Mitglieder"
@@ -9016,15 +9016,6 @@ msgid "Undo"
 msgstr "Rückgängig"
 
 #: biwak/templates/projects/_page.html
-#, python-format
-msgid "merged into %(target)s"
-msgstr "mit %(target)s zusammengeführt"
-
-#: biwak/templates/projects/_page.html
-msgid "merged into another project"
-msgstr "mit einem anderen Projekt zusammengeführt"
-
-#: biwak/templates/projects/_page.html
 msgid "No archived projects."
 msgstr "Keine archivierten Projekte."
 
@@ -9033,6 +9024,7 @@ msgid "No projects to discover."
 msgstr "Keine Projekte zu entdecken."
 
 #: biwak/templates/projects/_page.html
+#: biwak/templates/projects/_project_row.html
 msgctxt "projects"
 msgid "Archived"
 msgstr "Archivierte"
@@ -9053,6 +9045,21 @@ msgstr "jedes Projekt, auch die eingeschränkten, in denen du nicht Mitglied bis
 #, python-format
 msgid "Remove %(name)s from the project"
 msgstr "%(name)s aus dem Projekt entfernen"
+
+#: biwak/templates/projects/_project_row.html
+#: biwak/templates/projects/project_detail.html
+#: biwak/templates/search/search.html
+msgid "Template"
+msgstr "Vorlage"
+
+#: biwak/templates/projects/_project_row.html
+#, python-format
+msgid "merged into %(target)s"
+msgstr "mit %(target)s zusammengeführt"
+
+#: biwak/templates/projects/_project_row.html
+msgid "merged into another project"
+msgstr "mit einem anderen Projekt zusammengeführt"
 
 #: biwak/templates/projects/all.html
 msgid "Active staff"
@@ -9191,11 +9198,6 @@ msgstr "Eingeschränktes Projekt: Nur Mitglieder können es öffnen."
 #: biwak/templates/projects/people.html
 msgid "Clients only see what is visible to clients."
 msgstr "Kund:innen sehen nur, was für Kund:innen sichtbar ist."
-
-#: biwak/templates/projects/project_detail.html
-#: biwak/templates/search/search.html
-msgid "Template"
-msgstr "Vorlage"
 
 #: biwak/templates/projects/project_detail.html
 msgid "Edit template…"
