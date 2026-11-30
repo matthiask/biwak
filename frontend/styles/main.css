@@ -3377,6 +3377,24 @@ main:has([data-hide-title]) [data-edit-open] {
   white-space: nowrap;
 }
 
+/* The rows of the project's people: on a narrow screen a long name wraps
+   beside the mark, and the lines below it (address, invitation) start
+   where the name starts */
+.wb-member {
+  --wb-member-gap: 0.5rem;
+  min-width: 0;
+  padding-inline-start: calc(2rem + var(--wb-member-gap));
+}
+
+/* The mark hangs in the padding, linked or not (the space after it is
+   about a quarter em), and doesn't make the name's first line higher than
+   the next */
+.wb-member .wb-avatar:first-child {
+  margin-block: calc((1lh - 2rem) / 2);
+  margin-inline: calc(-2rem - var(--wb-member-gap))
+    calc(var(--wb-member-gap) - 0.25em);
+}
+
 /* Filter forms apply themselves: the button is for people without JavaScript
    (frontend/autosubmit.js) */
 .js [data-autosubmit] [data-autosubmit-button] {
