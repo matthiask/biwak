@@ -42,7 +42,7 @@ from biwak.activity.operations import (
     subscribable_people,
     unsubscribe as unsubscribe_from,
 )
-from biwak.forms import Form, PeopleField, PersonChoiceField, next_url
+from biwak.forms import Form, PeopleField, PersonChoiceField, TimeInput, next_url
 from biwak.items.models import Item, Kind
 from biwak.items.operations import Gone, MovedAway
 from biwak.items.views import item_for
@@ -263,12 +263,12 @@ class SettingsForm(Form):
     working_from = forms.TimeField(
         label=_("From"),
         required=False,
-        widget=forms.TimeInput(attrs={"type": "time"}, format="%H:%M"),
+        widget=TimeInput(),
     )
     working_until = forms.TimeField(
         label=_("Until"),
         required=False,
-        widget=forms.TimeInput(attrs={"type": "time"}, format="%H:%M"),
+        widget=TimeInput(),
     )
 
     def __init__(self, *args, user=None, **kwargs):

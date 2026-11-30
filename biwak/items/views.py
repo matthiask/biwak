@@ -35,7 +35,14 @@ from biwak.activity.operations import (
     subscribe_oneself,
     unsubscribe,
 )
-from biwak.forms import ColorSwatches, Confirming, Form, PeopleField, next_url
+from biwak.forms import (
+    ColorSwatches,
+    Confirming,
+    DateInput,
+    Form,
+    PeopleField,
+    next_url,
+)
 from biwak.items import due, editing, glance, operations as ops, stale, visibility
 from biwak.items.filters import (
     ANYBODY,
@@ -172,12 +179,12 @@ class TodoFieldsForm(RepeatForm):
     starts_on = forms.DateField(
         label=_("start"),
         required=False,
-        widget=forms.DateInput(attrs={"type": "date", "data-starts-on": ""}),
+        widget=DateInput(attrs={"data-starts-on": ""}),
     )
     due_on = forms.DateField(
         label=_("due"),
         required=False,
-        widget=forms.DateInput(attrs={"type": "date"}),
+        widget=DateInput(),
     )
     assignees = PeopleField(label=_("assignees"), queryset=User.objects.none())
 

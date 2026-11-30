@@ -9,7 +9,7 @@ from django.shortcuts import get_object_or_404, redirect
 from django.utils.translation import gettext, gettext_lazy as _, ngettext
 
 from biwak.accounts.models import User
-from biwak.forms import Confirming, Form, PeopleField, next_url
+from biwak.forms import Confirming, DateInput, Form, PeopleField, next_url
 from biwak.items import operations as ops
 from biwak.items.across import ProjectChoice, _names, opening_note
 from biwak.items.models import Group, Item, Kind, Status
@@ -396,7 +396,7 @@ class DatesForm(Form):
     due_on = forms.DateField(
         label=_("Due date"),
         required=False,
-        widget=forms.DateInput(attrs={"type": "date"}),
+        widget=DateInput(),
     )
     days = forms.IntegerField(
         label=_("Days"),

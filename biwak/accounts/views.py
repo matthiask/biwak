@@ -34,7 +34,7 @@ from biwak.accounts.quiet import NOTE_LENGTH, short_date
 from biwak.activity.models import LevelOverride
 from biwak.activity.operations import set_notification_settings
 from biwak.activity.views import SettingsForm
-from biwak.forms import Form
+from biwak.forms import DateInput, Form
 from biwak.items.models import Item
 from biwak.modals import form_response
 from biwak.projects.models import Project
@@ -373,7 +373,7 @@ class AwayForm(Form):
 
     away_until = forms.DateField(
         label=gettext_lazy("Away until"),
-        widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+        widget=DateInput(),
         help_text=gettext_lazy(
             "The last day away. Nothing is mailed meanwhile; the day after,"
             " one mail says what happened."

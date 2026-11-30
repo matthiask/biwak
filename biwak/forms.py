@@ -25,6 +25,25 @@ def next_url(request):
     return None
 
 
+class DateInput(forms.DateInput):
+    """``<input type="date">``, whose value is always ISO: the browser
+    doesn't read the language's format (07.02.2020)"""
+
+    input_type = "date"
+
+    def __init__(self, attrs=None):
+        super().__init__(attrs, format="%Y-%m-%d")
+
+
+class TimeInput(forms.TimeInput):
+    """``<input type="time">`` with an ISO value (hours and minutes)"""
+
+    input_type = "time"
+
+    def __init__(self, attrs=None):
+        super().__init__(attrs, format="%H:%M")
+
+
 class Renderer(TemplatesSetting):
     """Fields with Bootstrap's markup, see ``forms/field.html``"""
 

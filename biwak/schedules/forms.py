@@ -15,6 +15,7 @@ from django.utils.html import format_html
 from django.utils.translation import gettext, gettext_lazy as _
 
 from biwak import schedules
+from biwak.forms import DateInput
 
 
 class Keep:
@@ -148,11 +149,10 @@ class RuleWidget(forms.Widget):
         return f"{id_}_frequency" if id_ else id_
 
 
-class EndsOnInput(forms.DateInput):
+class EndsOnInput(DateInput):
     """The "until" date of a repeating to-do: a field of the form that the
     rule widget renders inside its fieldset"""
 
-    input_type = "date"
     in_rule = True
 
 

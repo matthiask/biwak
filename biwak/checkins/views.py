@@ -17,7 +17,7 @@ from biwak.activity.notify import people_who_see
 from biwak.activity.operations import is_subscribed
 from biwak.checkins import operations as ops
 from biwak.checkins.models import Answer, Mode, Occurrence, mail_mode
-from biwak.forms import Form, PeopleField, PeopleSelect
+from biwak.forms import DateInput, Form, PeopleField, PeopleSelect, TimeInput
 from biwak.items import editing, operations as item_ops
 from biwak.items.models import Comment, Item, Kind
 from biwak.items.views import CommentForm, item_for, restored_note
@@ -49,12 +49,10 @@ class QuestionForm(RuleFormMixin, Form):
     rule = RuleField(label=_("Asked"), allow_empty=False, default_frequency="weekly")
     starts_on = forms.DateField(
         label=_("First asked on"),
-        widget=forms.DateInput(attrs={"type": "date"}),
+        widget=DateInput(),
         help_text=_("Schedules every two weeks and more count from this date."),
     )
-    time_of_day = forms.TimeField(
-        label=_("Time of day"), widget=forms.TimeInput(attrs={"type": "time"})
-    )
+    time_of_day = forms.TimeField(label=_("Time of day"), widget=TimeInput())
     # The people picker with teams (decided 2026-11-22, specs/checkins.md)
     people = PeopleField(
         label=_("People asked"),

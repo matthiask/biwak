@@ -173,6 +173,11 @@ read as a verb, binning the project).
 
 ## Forms
 
+- **Dates and times are the browser's inputs with ISO values**
+  (found 2026-11-30: in German the to-do's dates rendered as
+  "07.02.2020", which `<input type="date">` doesn't read, so the fields
+  showed empty): `biwak.forms.DateInput` and `TimeInput`, never Django's
+  own; `biwak/test_date_inputs.py` checks every form.
 - **Long selects get a search field** (2026-11-21, from Workbench's):
   `data-combobox` (`ComboboxSelect`, `frontend/combobox.js`): "Add
   someone" (also finding the address), the feed's person filter; a
