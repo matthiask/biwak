@@ -15,7 +15,7 @@ from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils.html import conditional_escape, format_html
-from django.utils.translation import gettext as _, gettext_lazy
+from django.utils.translation import gettext as _, gettext_lazy, pgettext
 from django.views.decorators.http import require_POST
 
 from biwak.accounts import operations as accounts_ops
@@ -194,8 +194,8 @@ def kind_group(org):
     """The group of a client or an external organization, by its kind
     (stored, decided 2026-11-28)"""
     if org.is_external:
-        return Group(org, "external", _("External organization"))
-    return Group(org, "client", _("Client organization"))
+        return Group(org, "external", pgettext("organization kind", "External"))
+    return Group(org, "client", pgettext("organization kind", "Client"))
 
 
 def project_groups(project, rows, *, can_add, viewer):

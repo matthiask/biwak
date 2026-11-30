@@ -89,12 +89,11 @@ class OrganizationForm(Confirming):
     kind = forms.TypedChoiceField(
         label=gettext_lazy("Kind"),
         choices=[
-            (Kind.CLIENT, gettext_lazy("Client organization: only clients")),
+            (Kind.CLIENT, gettext_lazy("Client: only clients")),
             (
                 Kind.EXTERNAL,
                 gettext_lazy(
-                    "External organization: only staff, who see only the"
-                    " projects they're members of"
+                    "External: only staff, who see only the projects they're members of"
                 ),
             ),
         ],

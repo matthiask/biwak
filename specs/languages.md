@@ -39,8 +39,8 @@ a third language is a catalog, nothing else.
 | client, clients | Kund:in, Kund:innen |
 | staff | Team (the own people), Mitarbeitende |
 | external, externals (staff outside the own organization) | Externe ("die Externen", "eine externe Person", "Ada ist extern", badge "extern"; decided 2026-11-22: "Partner" is taken by Holacracy and the co-owners, so English says "external" too) |
-| client organization (the kind's label) | Kundschaft (in sentences "Organisation von Kund:innen"; decided 2026-11-30 by the user: the labels were too long) |
-| external organization (the kind's label) | Externe (in sentences "externe Organisation"; decided 2026-11-30) |
+| client organization (the kind's label "Client") | Kundschaft (in sentences "Organisation von Kund:innen"; decided 2026-11-30 by the user: the labels were too long, in English too, `pgettext("organization kind", …)` apart from the person's "Client") |
+| external organization (the kind's label "External") | Externe (in sentences "externe Organisation"; decided 2026-11-30) |
 | visible to clients | für Kund:innen sichtbar |
 | team (the named set) | Team |
 | lantern | Laterne |

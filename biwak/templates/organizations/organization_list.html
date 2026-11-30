@@ -20,9 +20,15 @@
         data-kb-open
       >
         {{ organization }}
-        {% if organization.is_own %}<span class="badge wb-tone-neutral">{% translate "Ours" %}</span>{% endif %}
+        {# The kind as a badge, clients' in the clients' color (decided 2026-11-30) #}
+        {% if organization.is_own %}
+          <span class="badge wb-tone-neutral">{% translate "Ours" %}</span>
+        {% elif organization.is_external %}
+          <span class="badge wb-tone-neutral">{{ organization.get_kind_display|capfirst }}</span>
+        {% else %}
+          <span class="badge wb-client-badge">{{ organization.get_kind_display|capfirst }}</span>
+        {% endif %}
         <div class="small text-body-secondary">
-          {% if not organization.is_own %}{{ organization.get_kind_display|capfirst }} ·{% endif %}
           {% blocktranslate count counter=organization.people_count %}{{ counter }} person{% plural %}{{ counter }} people{% endblocktranslate %}
           {% if organization.people_count %}:
             {% for user in organization.people.all|slice:":5" %}{{ user }}{% if not forloop.last %},

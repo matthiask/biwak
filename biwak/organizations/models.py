@@ -12,7 +12,7 @@ from django.db import models
 from django.db.models import Q
 from django.db.models.functions import Lower
 from django.utils import timezone
-from django.utils.translation import gettext_lazy as _
+from django.utils.translation import gettext_lazy as _, pgettext_lazy
 
 
 # Never used for matching addresses to organizations: anybody has one
@@ -118,8 +118,10 @@ class Kind(models.TextChoices):
     was derived from its people): who fits into it (``fits()``)"""
 
     OWN = "own", _("your own organization")
-    CLIENT = "client", _("client organization")
-    EXTERNAL = "external", _("external organization")
+    # Short labels (decided 2026-11-30 by the user), sentences say "client
+    # organization"
+    CLIENT = "client", pgettext_lazy("organization kind", "client")
+    EXTERNAL = "external", pgettext_lazy("organization kind", "external")
 
 
 class SignIn(models.TextChoices):

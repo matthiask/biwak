@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Biwak\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-30 07:26+0100\n"
+"POT-Creation-Date: 2026-11-30 07:40+0100\n"
 "PO-Revision-Date: 2026-11-22 14:00+0100\n"
 "Last-Translator: Biwak\n"
 "Language-Team: German\n"
@@ -4558,11 +4558,13 @@ msgid "your own organization"
 msgstr "eigene Organisation"
 
 #: biwak/organizations/models.py
-msgid "client organization"
+msgctxt "organization kind"
+msgid "client"
 msgstr "Kundschaft"
 
 #: biwak/organizations/models.py
-msgid "external organization"
+msgctxt "organization kind"
+msgid "external"
 msgstr "Externe"
 
 #: biwak/organizations/models.py
@@ -4843,11 +4845,13 @@ msgid "Without an organization"
 msgstr "Ohne Organisation"
 
 #: biwak/organizations/people.py
-msgid "External organization"
+msgctxt "organization kind"
+msgid "External"
 msgstr "Externe"
 
 #: biwak/organizations/people.py
-msgid "Client organization"
+msgctxt "organization kind"
+msgid "Client"
 msgstr "Kundschaft"
 
 #: biwak/organizations/people.py
@@ -4967,11 +4971,11 @@ msgid "Name"
 msgstr "Name"
 
 #: biwak/organizations/views.py
-msgid "Client organization: only clients"
+msgid "Client: only clients"
 msgstr "Kundschaft: nur Kund:innen"
 
 #: biwak/organizations/views.py
-msgid "External organization: only staff, who see only the projects they're members of"
+msgid "External: only staff, who see only the projects they're members of"
 msgstr "Externe: nur Mitarbeitende, die nur die Projekte sehen, in denen sie Mitglied sind"
 
 #: biwak/organizations/views.py
@@ -9549,6 +9553,18 @@ msgstr "Öffentlich geteilt bis %(date)s"
 #, python-format
 msgid "Color: %(color)s"
 msgstr "Farbe: %(color)s"
+
+#~ msgid "client organization"
+#~ msgstr "Kundschaft"
+
+#~ msgid "external organization"
+#~ msgstr "Externe"
+
+#~ msgid "External organization"
+#~ msgstr "Externe"
+
+#~ msgid "Client organization"
+#~ msgstr "Kundschaft"
 
 #~ msgid "Edit the list"
 #~ msgstr "Liste bearbeiten"

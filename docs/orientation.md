@@ -227,8 +227,8 @@ everybody's); `biwak people rename` does the same.
 Clients only see members of their projects; externals see the people of
 their projects, including staff who open them without being members.
 Staff manage organizations from the People page. Each one is of a kind:
-your own organization, a **client organization**, which has only
-clients, or an **external organization** (freelancers, other agencies),
+your own organization, a **client** organization, which has only
+clients, or an **external** one (freelancers, other agencies),
 which has only staff, the externals. Staff and admins create client and
 external organizations and change an organization's kind, as long as
 everybody in it fits the new kind (the form names who doesn't). An

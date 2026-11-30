@@ -62,8 +62,8 @@ class PeopleGroupsTest(TestCase):
                 ("none", ["Ivy Example"]),
             ],
         )
-        self.assertIn("Client organization", html)
-        self.assertIn("External organization", html)
+        self.assertIn('<span class="badge wb-tone-neutral">Client</span>', html)
+        self.assertIn('<span class="badge wb-tone-neutral">External</span>', html)
         self.assertIn("Without an organization", html)
         self.assertIn(f'href="{self.own.get_absolute_url()}"', html)
 

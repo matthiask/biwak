@@ -59,8 +59,12 @@ class PeoplePageTest(TestCase):
                 "Ivy Example",
             ],
         )
-        self.assertContains(response, "External organization")
-        self.assertContains(response, "Client organization")
+        self.assertContains(
+            response, '<span class="badge wb-tone-neutral">External</span>'
+        )
+        self.assertContains(
+            response, '<span class="badge wb-tone-neutral">Client</span>'
+        )
         self.assertNotContains(response, "Zed Example")
         self.assertContains(response, 'aria-current="page"\n      >Active</a>')
         self.assertNotContains(response, "Everybody")
@@ -130,8 +134,12 @@ class PeoplePageTest(TestCase):
                 response = self.client.get(f"/people/?{name}=1")
                 self.assertEqual(self.headings_and_names(response), expected)
         response = self.client.get("/people/?inactive=1")
-        self.assertContains(response, "Client organization")
-        self.assertContains(response, "External organization")
+        self.assertContains(
+            response, '<span class="badge wb-tone-neutral">Client</span>'
+        )
+        self.assertContains(
+            response, '<span class="badge wb-tone-neutral">External</span>'
+        )
 
     def test_an_external_sees_the_people_of_their_projects(self):
         response = self.page(self.pia)

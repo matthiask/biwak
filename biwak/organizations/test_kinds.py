@@ -162,7 +162,7 @@ class PagesTest(KindsTestCase):
         self.client.force_login(self.ada)
         response = self.client.get("/organizations/new/")
         self.assertContains(response, 'name="kind"')
-        self.assertContains(response, "External organization: only staff")
+        self.assertContains(response, "External: only staff")
         response = self.client.post(
             "/organizations/new/",
             {"name": "Other Agency", "kind": "external", "domains": ""},
@@ -171,8 +171,12 @@ class PagesTest(KindsTestCase):
         self.assertRedirects(response, agency.get_absolute_url())
         self.assertEqual(agency.kind, Kind.EXTERNAL)
         response = self.client.get("/organizations/")
-        self.assertContains(response, "External organization ·")
-        self.assertContains(response, "Client organization ·")
+        self.assertContains(
+            response, '<span class="badge wb-tone-neutral">External</span>'
+        )
+        self.assertContains(
+            response, '<span class="badge wb-client-badge">Client</span>'
+        )
         response = self.client.get(agency.get_absolute_url())
         self.assertContains(response, "An external organization: only staff")
 
@@ -242,7 +246,10 @@ class PagesTest(KindsTestCase):
         response = self.client.get("/people/")
         content = response.content.decode()
         heading = content.index("Example Agency")
-        self.assertIn("External organization", content[heading : heading + 600])
+        self.assertIn(
+            '<span class="badge wb-tone-neutral">External</span>',
+            content[heading : heading + 600],
+        )
 
 
 class DjangoAdminTest(KindsTestCase):
