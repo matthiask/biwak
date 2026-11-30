@@ -1,0 +1,13 @@
+{% extends "modal_form.html" %}
+{% load i18n %}
+{% comment %}
+  Editing an organization (biwak/organizations/views.py): an external
+  organization changed into a client one with staff in it says first who
+  becomes a client and what they lose (`conversion`, org_ops.conversion());
+  saving again changes it.
+{% endcomment %}
+{% block before_form %}
+  {% if conversion %}
+    <div class="alert alert-warning" role="note" data-conversion>{{ conversion.question }}</div>
+  {% endif %}
+{% endblock before_form %}

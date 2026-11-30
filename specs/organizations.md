@@ -14,7 +14,8 @@ the code, API and CLI too.
 
 **Status:** built (2026-11-21), `biwak/organizations/`; new domains
 moving people without an organization along 2026-11-23; the kind stored
-2026-11-28.
+2026-11-28; external into client making its staff clients after asking
+2026-11-30.
 
 ## The model (decided 2026-11-21)
 
@@ -39,12 +40,46 @@ moving people without an organization along 2026-11-23; the kind stored
   CLIs) and change an organization's kind (the edit modal, the API's
   `kind`, `biwak orgs update --kind`, the Django admin), refused for
   everybody while people in it (inactive people and people who left
-  too) don't fit the new kind, naming them (`check_kind()`). The own
+  too) don't fit the new kind, naming them (`check_kind()`), except
+  external into client (next). The own
   organization's kind isn't chosen: it's marked (below). The migration
   filled it from the old derivation: own where marked, external where
   staff belonged to it, client otherwise; people who didn't fit then
   (clients in an organization with staff) stay until somebody moves
   them.
+- **External into client makes its staff clients, after asking**
+  (decided by the user 2026-11-30: people who left were imported from
+  Basecamp as externals instead of clients, and editing the organization
+  should fix that; useful in general). Changing an external
+  organization's kind to client while staff belong to it doesn't refuse:
+  it names them and says what they lose (`org_ops.conversion()`,
+  `Conversion.question()`: "Pia Example is staff, and a client
+  organization has only clients. Changing the kind makes them a client:
+  they no longer see the internal items of their projects, lose their
+  assignments and subscriptions there and leave their teams."), and
+  confirming changes the kind and makes all of them clients, active and
+  inactive alike (people who left too), in one transaction under the
+  locks of the projects they see and the organization's row
+  (`locks.lock_access(organizations=)`, so nobody joins unseen). Each
+  one goes through what the Django admin does for staff made a client
+  (`org_ops.role_changed()`, shared with `UserAdmin.save_model()`:
+  `access_changed()`, `made_client()`, `left_own_staff()`). The
+  confirmation carries the plan's key (`Conversion.key()`: the
+  organization and the people), like the merges' (`ListMergePlan.key()`);
+  a key of other people (somebody moved in or out meanwhile) is refused
+  with "The people of Example Agency changed meanwhile: its kind wasn't
+  changed." and the question again. The edit modal (and its page) shows
+  the question above the form, the Save button destructive, and saves
+  on the second submit (`confirmed`); the API's PATCH answers a 400
+  naming them with the key in `send` until `confirm` is that key; the
+  CLI's `biwak orgs update ORG --kind client --confirm KEY` (CLI 0.99.0).
+  Staff and admins may do it, like changing the kind otherwise. An
+  admin left in an external organization from before is refused ("make
+  them no admin first"). **Client into external stays refused** with
+  "… move them first": making clients staff stays a deliberate step in
+  the Django admin. The Django admin's organization form refuses both
+  directions as before (`check_kind()`, "move them first"): it doesn't
+  convert anybody, so it's stricter, not a way around the question.
 - **Domains** (`example.org`): zero or more per organization, stored
   lowercase, unique across organizations. Inviting `someone@example.org`
   suggests "Example Ltd" (`for_new_person()`). Free-mail domains
@@ -347,7 +382,7 @@ audit log), delete only without people. Externals manage none
   setting; `move_ids` for people without an organization at its domains, asked
   whenever `domains` is sent,
   above; `kind`, "client" or "external", "client" when not sent, and
-  changed with PATCH while everybody fits, 400 naming who doesn't;
+  changed with PATCH while everybody fits, 400 naming who doesn't; external into client with `confirm`, the key its 400 sends, making the staff clients;
   organizations carry `kind` and, for older CLIs, `is_own` too), `POST /api/v1/organizations/{id}/merge/` (`into_id`,
   `confirm`, `sso.md`), `PUT /api/v1/people/{id}/organization/`
   (`organization_id`, null for none). People carry `organization` (the
@@ -356,7 +391,7 @@ audit log), delete only without people. Externals manage none
   first), else the address's domain decides.
 - **CLI:** `biwak orgs [show|create|update|merge|delete|move]` (`create`
   and `update` with `--move ID`, `--move-nobody` and `--kind
-  client|external`; the list and `show` say the kind), `biwak members
+  client|external`, `update --confirm KEY` making an external organization's staff clients; the list and `show` say the kind), `biwak members
   invite … --organization NAME | --organization-id ID`; `biwak members`
   shows the organization.
 - **The importer** (`biwak/importer/importer.py`): Basecamp's companies

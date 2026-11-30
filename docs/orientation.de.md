@@ -263,6 +263,13 @@ nur Kund:innen gehören, oder eine **externe Organisation**
 die Externen. Mitarbeitende und Admins erstellen Organisationen von
 Kund:innen und externe und ändern die Art einer Organisation, solange
 alle darin zur neuen Art passen (das Formular nennt, wer nicht passt).
+Eine externe Organisation mit Mitarbeitenden wird erst zu einer
+Organisation von Kund:innen, nachdem das Formular sie nennt und
+nachfragt: Dann werden alle zu Kund:innen (auch Inaktive und Ehemalige),
+sehen die internen Einträge ihrer Projekte nicht mehr, verlieren ihre
+Zuweisungen und Abonnements dort und verlassen ihre Teams. Eine Organisation
+von Kund:innen mit Kund:innen wird nicht zu einer externen: Kund:innen
+zu Mitarbeitenden machen Admins in der Administration.
 Jemanden in eine Organisation verschieben, zu der die Person nicht
 passt, sie mit der anderen Rolle dorthin einladen, jemanden in einer
 Organisation der anderen Art zu Kund:in oder Mitarbeitenden machen und

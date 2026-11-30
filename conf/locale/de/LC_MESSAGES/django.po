@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Biwak\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-29 22:11+0100\n"
+"POT-Creation-Date: 2026-11-30 07:24+0100\n"
 "PO-Revision-Date: 2026-11-22 14:00+0100\n"
 "Last-Translator: Biwak\n"
 "Language-Team: German\n"
@@ -4510,6 +4510,11 @@ msgid "%(people)s. Send the IDs of those who move along in move_ids ([] for nobo
 msgstr "%(people)s. Schick die IDs derer, die mitverschoben werden, in move_ids ([] für niemanden)."
 
 #: biwak/organizations/api.py
+#, python-format
+msgid "Send “confirm”: “%(key)s” to change it."
+msgstr "Sende „confirm“: „%(key)s“, um die Art zu ändern."
+
+#: biwak/organizations/api.py
 msgid "Send “confirm”: true to merge them anyway."
 msgstr "Sende „confirm“: true, um sie trotzdem zusammenzuführen."
 
@@ -4699,6 +4704,23 @@ msgid "%(names)s is a client, and an external organization has only staff: move 
 msgid_plural "%(names)s are clients, and an external organization has only staff: move them first."
 msgstr[0] "%(names)s ist Kund:in, und zu einer externen Organisation gehören nur Mitarbeitende: verschiebe die Person zuerst."
 msgstr[1] "%(names)s sind Kund:innen, und zu einer externen Organisation gehören nur Mitarbeitende: verschiebe sie zuerst."
+
+#: biwak/organizations/operations.py
+#, python-format
+msgid "%(names)s is staff, and a client organization has only clients. Changing the kind makes them a client: they no longer see the internal items of their projects, lose their assignments and subscriptions there and leave their teams."
+msgid_plural "%(names)s are staff, and a client organization has only clients. Changing the kind makes them clients: they no longer see the internal items of their projects, lose their assignments and subscriptions there and leave their teams."
+msgstr[0] "%(names)s gehört zu den Mitarbeitenden, und zu einer Organisation von Kund:innen gehören nur Kund:innen. Wenn du die Art änderst, wird die Person zu Kund:in, sieht die internen Einträge ihrer Projekte nicht mehr, verliert ihre Zuweisungen und Abonnements dort und verlässt ihre Teams."
+msgstr[1] "%(names)s gehören zu den Mitarbeitenden, und zu einer Organisation von Kund:innen gehören nur Kund:innen. Wenn du die Art änderst, werden sie zu Kund:innen, sehen die internen Einträge ihrer Projekte nicht mehr, verlieren ihre Zuweisungen und Abonnements dort und verlassen ihre Teams."
+
+#: biwak/organizations/operations.py
+#, python-format
+msgid "The people of %(organization)s changed meanwhile: its kind wasn't changed."
+msgstr "Wer zu %(organization)s gehört, hat sich inzwischen geändert: An der Art wurde nichts geändert."
+
+#: biwak/organizations/operations.py
+#, python-format
+msgid "A client can't be an admin: make %(names)s no admin first."
+msgstr "Kund:innen können keine Admins sein: Mach %(names)s zuerst zu Nicht-Admins."
 
 #: biwak/organizations/operations.py
 #, python-format

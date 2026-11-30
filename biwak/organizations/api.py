@@ -188,23 +188,57 @@ def organization_detail(request, organization_id: int):
 
 class OrganizationPatch(Schema):
     name: str | None = None
-    # Only while everybody in it fits (400 naming who doesn't)
+    # Only while everybody in it fits (400 naming who doesn't); an external
+    # organization with staff becomes a client one with ``confirm``
     kind: Kind | None = None
     # Replaces the domains
     domains: list[str] | None = None
     # As when creating: people without an organization at a new domain
     move_ids: list[int] | None = None
+    # Making the staff of an external organization clients: the key from
+    # the 400 naming them (its ``send``), like merging lists (decided
+    # 2026-11-30 by the user)
+    confirm: str = ""
+
+
+def _conversion_key(org, kind, confirm, *, changed=False):
+    """The key of ``org_ops.conversion()`` (None without one), ``Refused``
+    asking to send it as ``confirm`` unless it was, saying it changed
+    when another was sent (or ``changed``)"""
+    plan = org_ops.conversion(org, kind)
+    if plan is None:
+        return None
+    key = plan.key()
+    if changed or confirm != key:
+        reason = plan.question()
+        if changed or confirm:
+            reason = f"{org_ops.ConversionChanged(plan).message} {reason}"
+        raise Refused(
+            ask(
+                "confirm",
+                reason,
+                _("Send “confirm”: “%(key)s” to change it.") % {"key": key},
+                value=key,
+            )
+        )
+    return key
 
 
 @router.patch("organizations/{organization_id}/", response=OrganizationDetailOut)
 def organization_update(request, organization_id: int, data: OrganizationPatch):
     """Renames (once, for everybody), changes the kind and replaces the
     domains; people without an organization at a new domain move along with
-    ``move_ids``"""
+    ``move_ids``. An external organization with staff in it becomes a
+    client one making them all clients: without ``confirm`` a 400 naming
+    them and saying what they lose, with the key to send as ``confirm``;
+    with another key than the one now, the same 400 saying it changed."""
     org = organization_for(request, organization_id)
+    key = None
     if data.kind is not None and data.kind != org.kind and not org.is_own:
         # Before asking about anybody moving into it as of the new kind
-        org_ops.check_kind(org, data.kind)
+        key = _conversion_key(org, data.kind, data.confirm)
+        if key is None:
+            org_ops.check_kind(org, data.kind)
     move = people_to_move(
         request,
         data.move_ids,
@@ -213,15 +247,25 @@ def organization_update(request, organization_id: int, data: OrganizationPatch):
         org=org,
         kind=data.kind if data.kind is not None and not org.is_own else None,
     )
-    allowed(
-        org_ops.update_organization,
-        org,
-        name=data.name,
-        domains=data.domains,
-        kind=data.kind,
-        actor=request.user,
-        move=move,
-    )
+    try:
+        allowed(
+            org_ops.update_organization,
+            org,
+            name=data.name,
+            domains=data.domains,
+            kind=data.kind,
+            actor=request.user,
+            move=move,
+            confirm=key,
+        )
+    except ValidationError as exc:
+        if getattr(exc, "code", None) != "confirm":
+            raise
+        # Changed after the question above, under the locks: asked again
+        # with the new key
+        org.refresh_from_db()
+        _conversion_key(org, data.kind, data.confirm, changed=True)
+        raise
     return organization_out(org, people=True)
 
 
