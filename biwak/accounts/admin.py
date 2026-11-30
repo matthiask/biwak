@@ -133,12 +133,9 @@ class UserAdmin(admin.ReadWriteModelAdmin):
         from biwak.files.operations import save_typing
         from biwak.organizations import activation
         from biwak.organizations.operations import (
-            access_changed,
             check_fits,
-            left_own_staff,
             lock_joined,
-            made_client,
-            made_staff,
+            role_changed,
             sight,
         )
         from biwak.projects import locks
@@ -179,21 +176,7 @@ class UserAdmin(admin.ReadWriteModelAdmin):
             activation.activate([obj], actor=request.user)
         if deactivating or activating:
             obj.refresh_from_db(fields=["is_active", "left_at", "left_in_basecamp"])
-        if (before.organization_id, before.is_client) != (
-            obj.organization_id,
-            obj.is_client,
-        ):
-            access_changed([obj.pk], seen=seen, actor=request.user)
-        if before.is_client and not obj.is_client:
-            made_staff(obj)
-        if obj.is_client and not before.is_client:
-            made_client(obj, actor=request.user)
-        if before.sees_all_access and not obj.sees_all_access:
-            # Own staff moved to an external organization (decided
-            # 2026-11-28) or made a client (decided 2026-11-29 by the user,
-            # verification round 4: they stayed among the templates'
-            # people asked)
-            left_own_staff(obj, actor=request.user)
+        role_changed(obj, before, seen=seen, actor=request.user)
 
     @admin.action(description=_("Mail to the selected people works again"))
     def clear_undeliverable(self, request, queryset):

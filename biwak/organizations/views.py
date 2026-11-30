@@ -12,7 +12,7 @@ from django.urls import reverse
 from django.utils.translation import gettext as _, gettext_lazy
 
 from biwak.accounts.models import User
-from biwak.forms import Form
+from biwak.forms import Confirming, Form
 from biwak.modals import form_response
 from biwak.organizations import operations as org_ops
 from biwak.organizations.forms import OrganizationFieldMixin, organization_field
@@ -74,13 +74,16 @@ def organization_detail(request, pk):
     )
 
 
-class OrganizationForm(Form):
+class OrganizationForm(Confirming):
     """Its name, kind (client or external; the own one's is marked in the
     Django admin) and domains. Domains matching the addresses of people
     without an organization ask before saving whether they move along
     (decided 2026-11-23 for new domains, 2026-11-28 for all of them):
     ``asking`` after ``is_valid()``, ``question()`` is the form asking,
-    with them all ticked (``offered``, ``move``)."""
+    with them all ticked (``offered``, ``move``). An external organization
+    with staff changed into a client one asks before making them clients
+    (``confirmed``, the key of ``org_ops.conversion()``; decided
+    2026-11-30 by the user)."""
 
     name = forms.CharField(label=gettext_lazy("Name"), max_length=200)
     kind = forms.TypedChoiceField(
@@ -202,8 +205,13 @@ class OrganizationForm(Form):
         kind = self.cleaned_data["kind"]
         if kind is None:
             return self.instance.kind if self.instance is not None else Kind.CLIENT
-        if self.instance is not None and kind != self.instance.kind:
-            # Only while everybody in it fits (decided 2026-11-28)
+        if (
+            self.instance is not None
+            and kind != self.instance.kind
+            and org_ops.conversion(self.instance, kind) is None
+        ):
+            # Only while everybody in it fits (decided 2026-11-28); external
+            # into client asks (decided 2026-11-30)
             org_ops.check_kind(self.instance, kind)
         return kind
 
@@ -255,7 +263,9 @@ def organization_create(request):
         if form.asking:
             form = form.question()
         else:
-            org = org_ops.create_organization(actor=request.user, **form.cleaned_data)
+            data = {**form.cleaned_data}
+            data.pop("confirmed", None)
+            org = org_ops.create_organization(actor=request.user, **data)
             return redirect(org)
     return form_response(
         request,
@@ -269,24 +279,48 @@ def organization_create(request):
 def organization_edit(request, pk):
     org = organization_for(request, pk)
     form = OrganizationForm(request.POST or None, instance=org, user=request.user)
+    plan = None
     if form.is_valid():
         if form.asking:
             form = form.question()
         else:
-            try:
-                org_ops.update_organization(
-                    org, actor=request.user, **form.cleaned_data
-                )
-            except ValidationError as exc:
-                form.add_error("domains", exc)
+            data = {**form.cleaned_data}
+            confirmed = data.pop("confirmed", "")
+            plan = org_ops.conversion(org, data.get("kind"))
+            if plan is not None and not form.asked(plan.key()):
+                # Asks first, naming who becomes a client (decided
+                # 2026-11-30 by the user); a key of other people is stale
+                if confirmed:
+                    form.add_error(None, org_ops.ConversionChanged(plan))
             else:
-                return redirect(org)
+                try:
+                    org_ops.update_organization(
+                        org,
+                        actor=request.user,
+                        confirm=plan.key() if plan else None,
+                        **data,
+                    )
+                except ValidationError as exc:
+                    if getattr(exc, "code", None) == "confirm":
+                        # Changed under the locks: the plan as it is now
+                        org.refresh_from_db()
+                        plan = org_ops.conversion(org, data.get("kind"))
+                        if plan is not None:
+                            form.asked(plan.key())
+                        form.add_error(None, exc)
+                    else:
+                        form.add_error("domains", exc)
+                else:
+                    return redirect(org)
     return form_response(
         request,
         form,
         title=_("Edit %(organization)s") % {"organization": org},
         intro=_("A new name is shown everywhere, for everybody."),
         cancel_url=org.get_absolute_url(),
+        destructive=plan is not None,
+        template="organizations/organization_form.html",
+        extra={"conversion": plan},
     )
 
 

@@ -9,6 +9,9 @@ staff and externals and anything about who belongs to the own organization
 externals, staff the clients (decided 2026-11-21); it decides who sees
 which projects."""
 
+import copy
+import hashlib
+import json
 from dataclasses import dataclass, field
 
 from django.core.exceptions import ValidationError
@@ -105,6 +108,32 @@ def made_client(user, *, actor):
     for item in todos.select_related("todo", "project"):
         item_ops.unassign(item, [user], actor=actor)
     TeamMember.objects.filter(user=user).delete()
+
+
+def role_changed(user, before, *, seen, actor):
+    """After a person's organization or "is client" changed (``before``,
+    the person as they were; ``seen``, ``sight()`` before the change):
+    what they can't open any more goes (``access_changed()``), staff made
+    a client lose what a client can't see (``made_client()``), a client
+    made staff starts a period as staff (``made_staff()``), and who stops
+    being own staff leaves the templates (``left_own_staff()``). The
+    Django admin's save does it, and so does ``update_organization()``
+    making an external organization's people clients (decided 2026-11-30
+    by the user)."""
+    if (before.organization_id, before.is_client) != (
+        user.organization_id,
+        user.is_client,
+    ):
+        access_changed([user.pk], seen=seen, actor=actor)
+    if before.is_client and not user.is_client:
+        made_staff(user)
+    if user.is_client and not before.is_client:
+        made_client(user, actor=actor)
+    if before.sees_all_access and not user.sees_all_access:
+        # Own staff moved to an external organization (decided 2026-11-28)
+        # or made a client (decided 2026-11-29 by the user, verification
+        # round 4: they stayed among the templates' people asked)
+        left_own_staff(user, actor=actor)
 
 
 def made_staff(user):
@@ -496,6 +525,87 @@ def check_kind(org, kind):
         raise ValidationError(message % {"names": names})
 
 
+@dataclass
+class Conversion:
+    """Changing the external organization ``org`` into a client one while
+    staff (externals) belong to it (decided 2026-11-30 by the user): asked
+    first, then ``people`` become clients, active and inactive alike
+    (``conversion()``)"""
+
+    org: Organization
+    people: list
+
+    def key(self):
+        """What the person confirmed, for comparing it under the locks
+        (like ``items.operations.ListMergePlan.key()``)"""
+        data = [self.org.pk, sorted(user.pk for user in self.people)]
+        return hashlib.sha256(json.dumps(data).encode()).hexdigest()[:16]
+
+    def question(self):
+        """What the confirmation says"""
+        names = get_text_list([str(user) for user in self.people], _("and"))
+        return ngettext(
+            "%(names)s is staff, and a client organization has only clients."
+            " Changing the kind makes them a client: they no longer see the"
+            " internal items of their projects, lose their assignments and"
+            " subscriptions there and leave their teams.",
+            "%(names)s are staff, and a client organization has only clients."
+            " Changing the kind makes them clients: they no longer see the"
+            " internal items of their projects, lose their assignments and"
+            " subscriptions there and leave their teams.",
+            len(self.people),
+        ) % {"names": names}
+
+
+def conversion(org, kind):
+    """The ``Conversion`` of changing ``org`` into ``kind``, or None when
+    nobody becomes a client: only an external organization changed into a
+    client one with staff in it (client into external stays refused:
+    making clients staff is the Django admin's, decided 2026-11-30 by the
+    user)"""
+    if kind != Kind.CLIENT or org.kind != Kind.EXTERNAL:
+        return None
+    if people := misfits(org, kind):
+        return Conversion(org=org, people=people)
+    return None
+
+
+class ConversionChanged(ValidationError):
+    """The people of the organization changed after the confirmation"""
+
+    def __init__(self, plan):
+        super().__init__(
+            _(
+                "The people of %(organization)s changed meanwhile: its kind"
+                " wasn't changed."
+            )
+            % {"organization": plan.org},
+            code="confirm",
+        )
+
+
+def _make_clients(people, *, actor):
+    """Makes ``people`` (read under their locks) clients, as the Django
+    admin does (``role_changed()``)"""
+    from biwak.files.operations import save_typing
+
+    if admins := [user for user in people if user.is_admin]:
+        # A client can't be an admin (``User.clean()``)
+        raise ValidationError(
+            _("A client can't be an admin: make %(names)s no admin first.")
+            % {"names": get_text_list([str(user) for user in admins], _("and"))}
+        )
+    pks = [user.pk for user in people]
+    # What they typed while they could (specs/collaboration.md)
+    save_typing(people=pks)
+    seen = sight(pks)
+    for user in people:
+        before = copy.copy(user)
+        user.is_client = True
+        user.save(update_fields=["is_client"])
+        role_changed(user, before, seen=seen, actor=actor)
+
+
 @transaction.atomic
 def create_organization(*, name, domains=(), kind=Kind.CLIENT, actor, move=()):
     """A new client or external organization (staff and admins, decided
@@ -545,20 +655,40 @@ def _check_domains(actor, org, domains):
 
 
 @transaction.atomic
-def update_organization(org, *, actor, name=None, domains=None, kind=None, move=()):
+def update_organization(
+    org, *, actor, name=None, domains=None, kind=None, move=(), confirm=None
+):
     """Renames (once, for everybody), changes the kind (client or external,
     only while everybody in it fits) and replaces the domains, what's given;
     ``move`` are people without an organization at its domains who move
     into it (``newcomers()``; at any of them, also those it had: decided
-    2026-11-28 by the user)"""
+    2026-11-28 by the user). An external organization with staff in it
+    becomes a client one only with ``confirm``, the key of its
+    ``conversion()``, making them all clients (decided 2026-11-30 by the
+    user); without it a ``ValidationError`` with the code "confirm"
+    asking, with another key ``ConversionChanged``."""
     _check_manage(actor)
-    if move:
+    converting = (
+        kind == Kind.CLIENT
+        and Organization.objects.filter(pk=org.pk, kind=Kind.EXTERNAL).exists()
+    )
+    if move or converting:
         # Their access changes: the locks of the projects they see, and
         # every all-access one when they become own staff
         # (``locks.lock_access()``; found 2026-11-29, verification round
-        # 11: ``set_organization()`` took those after their rows)
-        locks.lock_access(move, staff=org.is_own)
+        # 11: ``set_organization()`` took those after their rows). Its
+        # people may become clients: theirs too, then the organization's
+        # row, and they're read again (nobody joins unseen)
+        moving = [getattr(user, "pk", user) for user in move]
+        locks.lock_access(
+            (lambda: [*moving, *org.people.values_list("pk", flat=True)])
+            if converting
+            else moving,
+            staff=org.is_own,
+            organizations=[org] if converting else (),
+        )
     fields = []
+    becoming = []
     if name is not None and normalize_name(name) != org.name:
         org.name = clean_name(name, instance=org)
         fields.append("name")
@@ -581,7 +711,14 @@ def update_organization(org, *, actor, name=None, domains=None, kind=None, move=
             raise ValidationError(
                 _("There is always your own organization: mark another one instead.")
             )
-        check_kind(org, kind)
+        if plan := conversion(org, kind):
+            if confirm is None:
+                raise ValidationError(plan.question(), code="confirm")
+            if confirm != plan.key():
+                raise ConversionChanged(plan)
+            becoming = plan.people
+        else:
+            check_kind(org, kind)
         org.kind = kind
         fields.append("kind")
     if domains is not None:
@@ -592,6 +729,8 @@ def update_organization(org, *, actor, name=None, domains=None, kind=None, move=
             fields.append("domains")
     if fields:
         org.save(update_fields=fields)
+    if becoming:
+        _make_clients(becoming, actor=actor)
     if "domains" in fields and org.requires_sso:
         # Sign-ins through domains it doesn't have anymore end
         from biwak.accounts import sso

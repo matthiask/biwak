@@ -231,7 +231,14 @@ your own organization, a **client organization**, which has only
 clients, or an **external organization** (freelancers, other agencies),
 which has only staff, the externals. Staff and admins create client and
 external organizations and change an organization's kind, as long as
-everybody in it fits the new kind (the form names who doesn't). Moving
+everybody in it fits the new kind (the form names who doesn't). An
+external organization with staff in it becomes a client organization
+only after the form names them and asks: they all become clients (also
+inactive people and people who left), no longer see the internal items
+of their projects, lose their assignments and subscriptions there and
+leave their teams. A client organization with clients doesn't become an
+external one: admins make clients staff, in the administration.
+Moving
 somebody into an organization they don't fit, inviting them into it in
 the other role, making somebody a client or staff in an organization of
 the other kind and merging organizations of different kinds are refused,

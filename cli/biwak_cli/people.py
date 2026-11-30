@@ -4,6 +4,7 @@ import click
 
 from biwak_cli.core import (
     add,
+    add_value,
     cli,
     console,
     echo_json,
@@ -438,7 +439,17 @@ def orgs_add(name, kind, domains, move, move_nobody, as_json):
 @click.option(
     "--kind",
     type=KIND_CHOICE,
-    help="Client or external, while everybody in it fits.",
+    help="Client or external, while everybody in it fits; an external"
+    " organization's staff become clients with --confirm.",
+)
+@click.option(
+    "--confirm",
+    "confirm",
+    metavar="KEY",
+    default="",
+    help="Make the staff of an external organization clients, as the"
+    " command said without it (the KEY it names); refused when its people"
+    " changed since.",
 )
 @click.option(
     "--domain",
@@ -449,22 +460,29 @@ def orgs_add(name, kind, domains, move, move_nobody, as_json):
 @click.option("--no-domains", is_flag=True, help="Remove all domains.")
 @move_options
 @json_option
-def orgs_edit(org, name, kind, domains, no_domains, move, move_nobody, as_json):
+def orgs_edit(
+    org, name, kind, confirm, domains, no_domains, move, move_nobody, as_json
+):
     """Rename the organization with ID ORG, change its kind or replace its
     domains. When people without an organization have addresses at a new
     domain, it asks first: repeat with --move ID for each who moves along,
-    or --move-nobody."""
+    or --move-nobody. An external organization with staff changed into a
+    client one asks first too: repeat with --confirm KEY to make them all
+    clients."""
     payload = {}
     if name is not None:
         payload["name"] = name
     if kind is not None:
         payload["kind"] = kind
+    if confirm:
+        payload["confirm"] = confirm
     if domains or no_domains:
         payload["domains"] = list(domains)
     data = request(
         "PATCH",
         f"organizations/{org}/",
         json=with_move(payload, move, move_nobody),
+        options={"confirm": add_value("--confirm", "change it")},
     )
     if as_json:
         return echo_json(data)
