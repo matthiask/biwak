@@ -4554,11 +4554,11 @@ msgstr "eigene Organisation"
 
 #: biwak/organizations/models.py
 msgid "client organization"
-msgstr "Organisation von Kund:innen"
+msgstr "Kundschaft"
 
 #: biwak/organizations/models.py
 msgid "external organization"
-msgstr "externe Organisation"
+msgstr "Externe"
 
 #: biwak/organizations/models.py
 msgid "Codes and passkeys"
@@ -4822,11 +4822,11 @@ msgstr "Ohne Organisation"
 
 #: biwak/organizations/people.py
 msgid "External organization"
-msgstr "Externe Organisation"
+msgstr "Externe"
 
 #: biwak/organizations/people.py
 msgid "Client organization"
-msgstr "Organisation von Kund:innen"
+msgstr "Kundschaft"
 
 #: biwak/organizations/people.py
 msgid "Send the invitation mail"
@@ -4946,11 +4946,11 @@ msgstr "Name"
 
 #: biwak/organizations/views.py
 msgid "Client organization: only clients"
-msgstr "Organisation von Kund:innen: nur Kund:innen"
+msgstr "Kundschaft: nur Kund:innen"
 
 #: biwak/organizations/views.py
 msgid "External organization: only staff, who see only the projects they're members of"
-msgstr "Externe Organisation: nur Mitarbeitende, die nur die Projekte sehen, in denen sie Mitglied sind"
+msgstr "Externe: nur Mitarbeitende, die nur die Projekte sehen, in denen sie Mitglied sind"
 
 #: biwak/organizations/views.py
 msgid "Email domains"

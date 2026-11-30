@@ -257,9 +257,9 @@ Namen von Kund:innen, Admins alle); `biwak people rename` tut dasselbe. Kund:inn
 ihrer Projekte; Externe sehen die Personen ihrer Projekte, auch
 Mitarbeitende, die sie öffnen, ohne Mitglied zu sein. Mitarbeitende
 verwalten Organisationen auf der Seite Personen. Jede ist von einer Art:
-die eigene Organisation, eine **Organisation von Kund:innen**, zu der
-nur Kund:innen gehören, oder eine **externe Organisation**
-(Freelancer:innen, andere Agenturen), zu der nur Mitarbeitende gehören,
+die eigene Organisation, eine **Kundschaft** (eine Organisation von
+Kund:innen), zu der nur Kund:innen gehören, oder **Externe** (eine externe
+Organisation: Freelancer:innen, andere Agenturen), zu der nur Mitarbeitende gehören,
 die Externen. Mitarbeitende und Admins erstellen Organisationen von
 Kund:innen und externe und ändern die Art einer Organisation, solange
 alle darin zur neuen Art passen (das Formular nennt, wer nicht passt).
