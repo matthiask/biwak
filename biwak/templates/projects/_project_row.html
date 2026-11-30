@@ -1,0 +1,36 @@
+{% load biwak i18n %}
+{% comment %}
+  A project's row in a plain list (the archived projects; the bookmarks
+  page's archived ones and templates): the color's dot, the name, the lock,
+  where it was merged into (`project.merged_into_name`, `merged_names()`).
+  `bookmark` adds what it is ("Archived", "Template") and the filled
+  bookmark button, which posts and comes back to the page.
+{% endcomment %}
+<div class="list-group-item d-flex justify-content-between align-items-center gap-2">
+  <a class="flex-grow-1 text-decoration-none" href="{{ project.get_absolute_url }}">
+    {% project_dot project %}{{ project }}
+    {% if not project.is_all_access %}<span
+        class="text-body-secondary ms-1"
+        title="{% translate 'Limited: members only' %}"
+      >{% icon "lock" %}</span>{% endif %}
+    {% if bookmark %}
+      {% if project.is_template %}
+        <span class="badge wb-tone-neutral ms-1">{% translate "Template" %}</span>
+      {% elif project.archived_at %}
+        <span class="badge wb-tone-neutral ms-1">{% translate "Archived" context "projects" %}</span>
+      {% endif %}
+    {% endif %}
+    {% if project.merged_into_id %}
+      <span class="text-body-secondary small ms-1" data-merged-into>
+        {% if project.merged_into_name %}
+          {% blocktranslate with target=project.merged_into_name %}merged into {{ target }}{% endblocktranslate %}
+        {% else %}
+          {% translate "merged into another project" %}
+        {% endif %}
+      </span>
+    {% endif %}
+  </a>
+  {% if bookmark %}
+    {% include "bookmarks/_bookmark_button.html" with target=project is_bookmarked=True %}
+  {% endif %}
+</div>
