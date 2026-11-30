@@ -83,24 +83,7 @@
   {% if archived %}
     <div class="list-group mb-4">
       {% for project in projects %}
-        <div class="list-group-item d-flex justify-content-between align-items-center gap-2">
-          <a class="flex-grow-1 text-decoration-none" href="{{ project.get_absolute_url }}">
-            {% project_dot project %}{{ project }}
-            {% if not project.is_all_access %}<span
-                class="text-body-secondary ms-1"
-                title="{% translate 'Limited: members only' %}"
-              >{% icon "lock" %}</span>{% endif %}
-            {% if project.merged_into_id %}
-              <span class="text-body-secondary small ms-1" data-merged-into>
-                {% if project.merged_into_name %}
-                  {% blocktranslate with target=project.merged_into_name %}merged into {{ target }}{% endblocktranslate %}
-                {% else %}
-                  {% translate "merged into another project" %}
-                {% endif %}
-              </span>
-            {% endif %}
-          </a>
-        </div>
+        {% include "projects/_project_row.html" %}
       {% empty %}
         <div class="list-group-item text-body-secondary">{% translate "No archived projects." %}</div>
       {% endfor %}

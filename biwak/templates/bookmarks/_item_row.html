@@ -1,0 +1,31 @@
+{% load biwak i18n %}
+{% comment %}
+  A bookmarked item's row in a list group (Home and the bookmarks page):
+  the lantern's unread mark, the kind's icon (`item.kind_icon`), the title,
+  the client badge and the kind, with the project's name when
+  `with_project`. The title's link covers the row (`wb-card-link`);
+  `remove` adds the filled bookmark button above it, which posts and comes
+  back to the page.
+{% endcomment %}
+<div class="list-group-item list-group-item-action wb-link-row d-flex align-items-start gap-2">
+  <div class="flex-grow-1 min-w-0">
+    {% if item.unread_notification %}<span
+        class="wb-lantern-unread"
+        role="img"
+        aria-label="{% translate 'Unread' %}"
+      ></span>{% endif %}
+    {% icon item.kind_icon %}
+    <a
+      class="text-reset text-decoration-none wb-card-link"
+      href="{{ item.get_absolute_url }}"
+      {% if item.unread_notification %}data-lantern-read="{{ item.unread_notification.read_url }}"{% endif %}
+    >{{ item|item_title }}</a>
+    {% client_badge item %}
+    <div class="small text-body-secondary">
+      {{ item.get_kind_display|capfirst }}{% if with_project %} · {{ item.project }}{% endif %}
+    </div>
+  </div>
+  {% if remove %}<div class="wb-above-card-link">
+      {% include "bookmarks/_bookmark_button.html" with target=item is_item=True is_bookmarked=True %}
+    </div>{% endif %}
+</div>

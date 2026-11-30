@@ -161,8 +161,11 @@ dot while something is unread. Opening an entry reads it. See
 ## Bookmarks
 
 The bookmark icon on a project or an item keeps it on your **Bookmarks**
-page (the projects first, then the items by project), on Home and in the
-command palette. Bookmarks are yours; nobody else sees them.
+page, on Home and in the command palette. The page shows the projects
+first, as the same cards as the projects page (archived ones as a list
+below them), then the items by project. The filled bookmark icon on a
+card or a row removes the bookmark. Bookmarks are yours; nobody else
+sees them.
 
 ## Search and the palette
 

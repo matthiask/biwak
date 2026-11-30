@@ -2257,6 +2257,14 @@ button.wb-signal:hover {
   z-index: 2;
 }
 
+/* A list group's row whose link covers it the same way (bookmarked
+   items, bookmarks/_item_row.html) */
+.wb-link-row:has(.wb-card-link:focus-visible) {
+  z-index: 3;
+  outline: 2px solid var(--wb-accent-ring);
+  outline-offset: -2px;
+}
+
 /* Project colors (specs/project-colors.md): the palette's fill, as a stripe
    on the card, a thin line under the project's header and a dot before the
    name ({% project_dot %}); the color's name is in the text next to it */

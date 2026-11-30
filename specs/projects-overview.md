@@ -115,8 +115,8 @@ button sits above it (`.wb-above-card-link`) and stays a button; Tab
 reaches the link, then the bookmark, and the focus outlines the whole
 card; hovering colors the card's border in the accent's ring color. The
 lock's and the "Clients" badge's titles don't show on hover (under the
-link; all confirmed by the user 2026-11-22). Home's cards are the same
-include. Each card, and nothing more:
+link; all confirmed by the user 2026-11-22). Home's and the bookmarks page's cards
+(decided 2026-11-30, `feed.md`) are the same include. Each card, and nothing more:
 
 - the name, the project's color as a stripe (`project-colors.md`), the
   lock icon for limited projects, the bookmark button;
