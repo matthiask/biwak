@@ -360,7 +360,13 @@ def person_name(request, person_id: int, data: NameIn):
         if not activation.can_change(request.user, user):
             raise HttpError(403, _("Only admins change the names of your own staff."))
     short_name = user.short_name if data.short_name is None else data.short_name
-    accounts_ops.set_name(user, full_name=data.full_name, short_name=short_name)
+    allowed(
+        accounts_ops.set_name,
+        user,
+        full_name=data.full_name,
+        short_name=short_name,
+        actor=request.user,
+    )
     return person_out(user)
 
 

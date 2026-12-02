@@ -254,7 +254,7 @@ saying why; everybody fits into your own organization, so others can be
 merged into it. Staff change who belongs to client and external
 organizations, move clients and externals and merge those organizations;
 your own organization and its people (who belongs to it, moving your own
-staff) are for admins.
+staff, its email domains) are for admins.
 An organization's email domains suggest it when somebody with such an
 address is invited. Whenever you save an organization with domains, the
 form asks before saving whether the people without an organization who
@@ -290,13 +290,15 @@ notified "Only when tagged" (the default) or about "Everything new", and fill a 
 address, name (required), organization (left empty:
 the one of the address's domain) and staff or client. Staff invited by
 somebody who isn't an admin are externals, in an external organization
-or none; only admins invite your own staff. Leaving the address fills in
+or none; only admins invite your own staff, and staff at an address of
+your own organization's domains, whatever organization you name. Leaving the address fills in
 the organization of its domain and the role that fits it:
 staff for your own and external organizations, client otherwise (your
 own organization only for admins), unless
 you changed those fields in that row. The address of somebody who has
 an account fills in their name, organization and role instead (a name you
-typed stays; you can change what was filled in). The command line and
+typed stays; you can change what was filled in); your own staff's role
+says "Staff". The command line and
 the API fill in nothing: give the name there. A new organization typed in a row
 is a client organization for a client, an external one for staff. "Add another" adds a row. New
 people get one mail naming the projects; people who have an account are

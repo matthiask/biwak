@@ -736,6 +736,10 @@ msgstr "Push-Abonnement"
 msgid "push subscriptions"
 msgstr "Push-Abonnements"
 
+#: biwak/accounts/operations.py biwak/organizations/api.py
+msgid "Only admins change the names of your own staff."
+msgstr "Nur Admins ändern die Namen der eigenen Mitarbeitenden."
+
 #: biwak/accounts/operations.py biwak/accounts/views.py
 msgid "Choose today or a later day."
 msgstr "Wähle heute oder einen späteren Tag."
@@ -4586,10 +4590,6 @@ msgid "Send “confirm”: true to merge them anyway."
 msgstr "Sende „confirm“: true, um sie trotzdem zusammenzuführen."
 
 #: biwak/organizations/api.py
-msgid "Only admins change the names of your own staff."
-msgstr "Nur Admins ändern die Namen der eigenen Mitarbeitenden."
-
-#: biwak/organizations/api.py
 msgid "Only staff activate and deactivate people."
 msgstr "Nur Mitarbeitende aktivieren und deaktivieren Personen."
 
@@ -4796,6 +4796,10 @@ msgid "A client can't be an admin: make %(names)s no admin first."
 msgstr "Kund:innen können keine Admins sein: Mach %(names)s zuerst zu Nicht-Admins."
 
 #: biwak/organizations/operations.py
+msgid "Only admins change the domains of your own organization."
+msgstr "Nur Admins ändern die Domains der eigenen Organisation."
+
+#: biwak/organizations/operations.py
 #, python-format
 msgid "Only admins change the domains of an organization signing in with %(provider)s."
 msgstr "Nur Admins ändern die Domains einer Organisation, die sich mit %(provider)s anmeldet."
@@ -4852,6 +4856,11 @@ msgstr "Die eigene Organisation gibt es immer: Benenne sie stattdessen um."
 #, python-format
 msgid "People belong to %(organization)s: merge it instead."
 msgstr "Zu %(organization)s gehören Personen: Führe sie stattdessen zusammen."
+
+#: biwak/organizations/operations.py
+#, python-format
+msgid "The account of %(name)s was deleted meanwhile."
+msgstr "Das Konto von %(name)s wurde inzwischen gelöscht."
 
 #: biwak/organizations/operations.py
 #, python-format
@@ -5056,6 +5065,10 @@ msgstr "Mail-Domains"
 #: biwak/organizations/views.py
 msgid "Separated by spaces or commas, e.g. example.org. Inviting an address of these domains suggests the organization; free-mail domains never do."
 msgstr "Getrennt durch Leerzeichen oder Kommas, z. B. example.org. Wer eine Adresse dieser Domains einlädt, bekommt die Organisation vorgeschlagen; Freemail-Domains nie."
+
+#: biwak/organizations/views.py
+msgid "Your own organization: only admins change its domains."
+msgstr "Die eigene Organisation: Nur Admins ändern ihre Domains."
 
 #: biwak/organizations/views.py
 #, python-format
@@ -5673,7 +5686,7 @@ msgstr "Niemand zum Einladen."
 msgid "Only staff manage invitations."
 msgstr "Nur Mitarbeitende verwalten Einladungen."
 
-#: biwak/projects/api.py
+#: biwak/projects/api.py biwak/projects/operations.py
 msgid "Only admins manage invitations of your own staff."
 msgstr "Nur Admins verwalten Einladungen der eigenen Mitarbeitenden."
 
@@ -5980,6 +5993,11 @@ msgstr "%(project)s wurde inzwischen archiviert."
 #: biwak/projects/operations.py
 msgid "This address is in another row too."
 msgstr "Diese Adresse steht auch in einer anderen Zeile."
+
+#: biwak/projects/operations.py
+#, python-format
+msgid "%(name)s isn't invited anymore: they signed in, or the invitation was withdrawn, meanwhile."
+msgstr "%(name)s ist nicht mehr eingeladen: Die Person hat sich inzwischen angemeldet, oder die Einladung wurde zurückgezogen."
 
 #: biwak/projects/operations.py
 #, python-format

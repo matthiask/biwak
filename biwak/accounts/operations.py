@@ -18,9 +18,21 @@ from biwak.images import MAX_PIXELS, TooLarge, open_image
 
 
 @transaction.atomic
-def set_name(user, *, full_name, short_name):
-    """The person's own name; the short name is optional (empty: the first
-    word of the full name, ``User.get_short_name()``)"""
+def set_name(user, *, full_name, short_name, actor=None):
+    """The person's name; the short name is optional (empty: the first
+    word of the full name, ``User.get_short_name()``). By somebody else
+    (``actor``): decided on the person read again under their row's lock
+    (found 2026-12-02, verification round 13), ``PermissionError`` unless
+    ``activation.can_change()``."""
+    if actor is not None and actor.pk != user.pk:
+        from biwak.accounts.models import User
+        from biwak.organizations import activation, operations as org_ops
+
+        org_ops.read_person_again(
+            user, list(User.objects.select_for_update().filter(pk=user.pk))
+        )
+        if not activation.can_change(actor, user):
+            raise PermissionError(_("Only admins change the names of your own staff."))
     user.full_name = full_name.strip()
     user.short_name = short_name.strip()
     user.save(update_fields=["full_name", "short_name"])

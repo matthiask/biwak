@@ -184,6 +184,23 @@ class InviteRowsTest(E2ETestCase):
         expect(orgs.nth(0)).to_have_value("")
         self.assertEqual(self.errors, [])
 
+    def test_a_known_colleague_says_staff(self):
+        """Not "Staff (external)", the choice of staff who aren't admins
+        (decided 2026-12-02 by the user, verification round 13)"""
+        external(organization_name="Example External Agency")
+        self.add_domain("Example External Agency", "agency.example")
+        dialog = self.open_form(self.page)
+        emails = dialog.get_by_role("textbox", name="Email")
+        roles = dialog.get_by_role("combobox", name="Staff or client")
+        selected = roles.nth(0).locator("option:checked")
+        emails.nth(0).fill("bob@example.org")
+        emails.nth(0).press("Tab")
+        expect(selected).to_have_text("Staff")
+        emails.nth(0).fill("paul@agency.example")
+        emails.nth(0).press("Tab")
+        expect(selected).to_have_text("Staff (external)")
+        self.assertEqual(self.errors, [])
+
     def test_new_project_rows_fill_in_too(self):
         """The new-project modal's rows: the domain's organization if it's
         one of those involved and Ada may put people there, no role"""

@@ -65,10 +65,13 @@ class InviteRow(OrganizationFieldMixin, Form):
         self.fields["organization"].widget.attrs["placeholder"] = _("Organization")
         if not actor.is_admin:
             # Their staff are externals: only admins add own staff (decided
-            # 2026-12-02 by the user, verification round 12)
+            # 2026-12-02 by the user, verification round 12); a known
+            # colleague's row says their role (``staff_label()``)
+            email = self.is_bound and str(self.data.get(self.add_prefix("email"), ""))
+            known = known_person(actor, email.strip()) if email else None
             self.fields["is_client"].choices = [
                 ("1", _("Client")),
-                ("", _("Staff (external)")),
+                ("", staff_label(known) or _("Staff (external)")),
             ]
 
 
@@ -278,6 +281,16 @@ def known_person(viewer, email):
     return person
 
 
+def staff_label(known):
+    """The staff choice's label for a person with an account: "Staff" for
+    own staff, whose role it is (decided 2026-12-02 by the user,
+    verification round 13: a colleague's row said "Staff (external)"),
+    else None, the form's own"""
+    if known and not known.is_client and known.sees_all_access:
+        return _("Staff")
+    return None
+
+
 def invite_address(request):
     """What a row fills in from its address (specs/activation.md, "Filled
     in from the address", invite.js): the domain's organization if the
@@ -300,6 +313,7 @@ def invite_address(request):
         return JsonResponse({
             "organization": {"id": org.pk, "name": org.name} if org else None,
             "role": "client" if known.is_client else "staff",
+            "staff_label": staff_label(known),
             "name": known.full_name or None,
         })
     org = org_ops.for_new_person(email)
@@ -380,7 +394,12 @@ def invitation_withdraw(request, pk):
         raise Http404
     withdrawn = project_ops.withdrawal(user, actor=request.user)
     if request.method == "POST":
-        withdrawn = project_ops.withdraw_invitation(user, actor=request.user)
+        try:
+            withdrawn = project_ops.withdraw_invitation(user, actor=request.user)
+        except project_ops.InvitationError as exc:
+            # Signed in meanwhile (verification round 13)
+            messages.error(request, str(exc))
+            return redirect(back(request, user))
         messages.success(
             request,
             _("The invitation of %(name)s has been withdrawn.")

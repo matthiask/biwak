@@ -291,7 +291,7 @@ mit ihr zusammenführen. Mitarbeitende ändern, wer zu Organisationen von
 Kund:innen und zu externen Organisationen gehört, verschieben Kund:innen
 und Externe und führen diese Organisationen zusammen; die eigene
 Organisation und ihre Personen (wer zu ihr gehört, die eigenen
-Mitarbeitenden verschieben) sind Sache der Admins. Die Mail-Domains
+Mitarbeitenden verschieben, ihre Mail-Domains) sind Sache der Admins. Die Mail-Domains
 einer Organisation schlagen sie vor, wenn jemand mit einer solchen
 Adresse eingeladen wird. Speicherst du eine Organisation mit Domains,
 fragt das Formular vorher, ob die Personen ohne Organisation mit einer
@@ -334,14 +334,16 @@ Wähle die Projekte, ob sie „Nur wenn markiert“ (der Standard) oder über
 Adresse) und Mitarbeitende oder Kund:in. Mitarbeitende, eingeladen von
 jemandem, der kein Admin ist, sind Externe, in einer externen
 Organisation oder in keiner; die eigenen Mitarbeitenden laden nur Admins
-ein. Verlässt du die Adresse, werden die
+ein, und Mitarbeitende mit einer Adresse bei den Domains der eigenen
+Organisation auch, welche Organisation du auch angibst. Verlässt du die Adresse, werden die
 Organisation ihrer Domain und die Rolle, die zu ihr passt,
 eingesetzt: Mitarbeitende für die eigene und externe Organisationen,
 sonst Kund:in (die eigene Organisation nur für Admins), ausser du hast
 diese Felder in der Zeile geändert. Die
 Adresse von jemandem mit einem Konto setzt stattdessen den Namen, die
 Organisation und die Rolle dieser Person ein (ein Name, den du eingegeben hast,
-bleibt; was eingesetzt wurde, kannst du ändern). Die Kommandozeile und
+bleibt; was eingesetzt wurde, kannst du ändern); bei den eigenen
+Mitarbeitenden steht als Rolle „Team“. Die Kommandozeile und
 die API setzen nichts ein: Gib dort den Namen an. Eine
 neue Organisation, die du in einer Zeile eingibst, ist für Kund:innen
 eine Organisation von Kund:innen, für Mitarbeitende eine externe. „Weitere hinzufügen“ fügt eine

@@ -871,6 +871,25 @@ class NameTest(TestCase):
             self.api_rename(self.root, self.bob, {"full_name": " "}).status_code, 422
         )
 
+    def test_made_own_staff_meanwhile(self):
+        """Decided on the person read again under their row's lock (found
+        2026-12-02, verification round 13: checked on the request's
+        reading)"""
+        from biwak.accounts import operations as accounts_ops
+        from biwak.organizations.models import Organization
+
+        pia = external("Pia")
+        stale = User.objects.get(pk=pia.pk)
+        with locks.meanwhile():
+            User.objects.filter(pk=pia.pk).update(
+                organization=Organization.objects.own()
+            )
+        with self.assertRaises(PermissionError):
+            accounts_ops.set_name(
+                stale, full_name="Someone Else", short_name="", actor=self.bob
+            )
+        self.assertEqual(User.objects.get(pk=pia.pk).full_name, "Pia Example")
+
     def test_the_api_keeps_the_short_name_left_out(self):
         """An empty one clears it, one left out stays (decided 2026-11-28
         by the user, verification round 3: ``biwak people rename`` cleared

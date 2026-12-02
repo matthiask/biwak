@@ -522,3 +522,140 @@ class StaffMovedOutTest(TestCase):
         self.assertEqual(response.status_code, 302)
         self.assertEqual(self.asked(self.question), {self.root})
         self.assertEqual(self.assignees(self.kickoff), {self.root})
+
+
+class OwnDomainsTest(ExternalOrgsTestCase):
+    """The own organization's domains are admins' only, with or without
+    single sign-on (decided 2026-12-02 by the user, verification round 13)"""
+
+    def setUp(self):
+        super().setUp()
+        # Without single sign-on (it's Google's by default)
+        Organization.objects.filter(pk=self.own.pk).update(
+            domains=["team.example"], signin="codes", idp=""
+        )
+        self.own.refresh_from_db()
+
+    def test_the_operation(self):
+        self.assertFalse(org_ops.can_change_domains(self.ada, self.own))
+        self.assertTrue(org_ops.can_change_domains(self.root, self.own))
+        with self.assertRaisesMessage(
+            PermissionError, "Only admins change the domains of your own organization."
+        ):
+            org_ops.update_organization(
+                self.own, domains=["team.example", "evil.example"], actor=self.ada
+            )
+        # Renaming stays staff's
+        org_ops.update_organization(self.own, name="Example Crew", actor=self.ada)
+        org_ops.update_organization(
+            self.own, domains=["team.example", "more.example"], actor=self.root
+        )
+        self.own.refresh_from_db()
+        self.assertEqual(self.own.domains, ["team.example", "more.example"])
+
+    def test_the_page(self):
+        self.client.force_login(self.ada)
+        url = f"/organizations/{self.own.pk}/edit/"
+        self.assertContains(
+            self.client.get(url),
+            "Your own organization: only admins change its domains.",
+        )
+        self.client.post(url, {"name": "Example Team", "domains": "evil.example"})
+        self.own.refresh_from_db()
+        self.assertEqual(self.own.domains, ["team.example"])
+        self.client.force_login(self.root)
+        self.assertNotContains(self.client.get(url), "only admins change its domains")
+
+    def test_the_api(self):
+        _token, secret = APIToken.create_for(user=self.ada, title="T", access="write")
+        response = self.client.patch(
+            f"/api/v1/organizations/{self.own.pk}/",
+            {"domains": ["evil.example"]},
+            content_type="application/json",
+            headers={"authorization": f"Bearer {secret}"},
+        )
+        self.assertEqual(response.status_code, 403, response.content)
+        self.own.refresh_from_db()
+        self.assertEqual(self.own.domains, ["team.example"])
+
+
+class InvitingAtTheOwnDomainTest(ExternalOrgsTestCase):
+    """Staff can't invite an address at the own organization's domains as
+    staff, whatever organization they name: "Only admins invite your own
+    staff." (decided 2026-12-02 by the user, verification round 13: naming
+    an external organization got around it)"""
+
+    def setUp(self):
+        super().setUp()
+        Organization.objects.filter(pk=self.own.pk).update(domains=["team.example"])
+
+    def invite(self, actor, named):
+        return project_ops.invite_people(
+            [self.project],
+            [
+                {
+                    "email": "sam@team.example",
+                    "full_name": "Sam Example",
+                    "organization": named,
+                    "is_client": False,
+                }
+            ],
+            actor=actor,
+        )
+
+    def test_the_operation(self):
+        for named in [self.agency, None]:
+            with (
+                self.subTest(organization=named),
+                self.assertRaisesMessage(
+                    project_ops.InvitationErrors, "Only admins invite your own staff."
+                ),
+                transaction.atomic(),
+            ):
+                self.invite(self.ada, named)
+        self.assertFalse(User.objects.filter(email="sam@team.example").exists())
+        # Admins may
+        self.invite(self.root, self.agency)
+        self.assertEqual(
+            User.objects.get(email="sam@team.example").organization, self.agency
+        )
+
+    def test_the_page(self):
+        self.client.force_login(self.ada)
+        response = self.client.post(
+            f"/projects/{self.project.pk}/people/invite/",
+            invite_data(
+                [self.project],
+                {
+                    "email": "sam@team.example",
+                    "organization": "Example Agency",
+                    "is_client": "",
+                },
+            ),
+        )
+        self.assertContains(response, "Only admins invite your own staff.")
+        self.assertFalse(User.objects.filter(email="sam@team.example").exists())
+
+    def test_the_api(self):
+        _token, secret = APIToken.create_for(user=self.ada, title="T", access="write")
+        response = self.client.post(
+            "/api/v1/invitations/",
+            {
+                "people": [
+                    {
+                        "email": "sam@team.example",
+                        "name": "Sam Example",
+                        "is_client": False,
+                        "organization_id": self.agency.pk,
+                    }
+                ],
+                "projects": [self.project.pk],
+            },
+            content_type="application/json",
+            headers={"authorization": f"Bearer {secret}"},
+        )
+        self.assertEqual(response.status_code, 400, response.content)
+        self.assertEqual(
+            response.json()["errors"],
+            [{"index": 0, "detail": "Only admins invite your own staff."}],
+        )

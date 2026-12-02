@@ -345,15 +345,18 @@ def _invitee(
         raise InvitationError(message)
     if organization is not None and not org_ops.can_touch(actor, organization):
         raise InvitationError(_("Only admins add people to your own organization."))
-    organization = org_ops.for_new_person(email, organization)
+    at_domain = org_ops.for_new_person(email)
+    organization = organization or at_domain
     if (
         not is_client
         and not actor.is_admin
-        and (organization is not None and organization.is_own)
+        and any(org is not None and org.is_own for org in [organization, at_domain])
     ):
         # Staff at the own organization's domain would be own staff, whom
         # only admins invite; own staff invite externals (decided
-        # 2026-12-02 by the user, verification round 12)
+        # 2026-12-02 by the user, verification round 12), not at its
+        # domains whatever organization they name (decided 2026-12-02 by
+        # the user, verification round 13)
         raise InvitationError(_("Only admins invite your own staff."))
     if organization is not None and (
         not organization.fits(is_client=is_client)
@@ -567,6 +570,29 @@ def can_resend_invitation(actor, user):
     return can_manage_invitation(actor, user) and invitation_projects(user).exists()
 
 
+def _invitation_again(user, *, actor):
+    """Takes the locks of the person's projects and their row
+    (``locks.lock_access()``) and reads them again: decided on as they are
+    now (found 2026-12-02, verification round 13: an account whose owner
+    signed in meanwhile was deleted). ``InvitationError`` when they signed
+    in, or the invitation was withdrawn, meanwhile, and when the actor may
+    not manage it anymore (made own staff meanwhile)."""
+    rows = locks.lock_access([user])
+    if rows:
+        org_ops.read_person_again(user, rows)
+    if not rows or not user.is_invited:
+        raise InvitationError(
+            _(
+                "%(name)s isn't invited anymore: they signed in, or the"
+                " invitation was withdrawn, meanwhile."
+            )
+            % {"name": user.display_name}
+        )
+    if not can_manage_invitation(actor, user):
+        raise InvitationError(_("Only admins manage invitations of your own staff."))
+
+
+@transaction.atomic
 def resend_invitation(user, *, actor):
     """The invitation mail again, naming the projects the person is in now
     (no limit in code, decided 2026-11-21); after the commit.
@@ -579,6 +605,8 @@ def resend_invitation(user, *, actor):
             "Only staff resend invitations of clients and externals not"
             " signed in, admins everybody's."
         )
+    # The projects the mail names: their locks (``locks.lock_access()``)
+    _invitation_again(user, actor=actor)
     if user.mail_undeliverable_at is not None:
         raise InvitationError(
             _("Mail to %(email)s bounced: no invitation mail was sent.")
@@ -693,7 +721,7 @@ def withdraw_invitation(user, *, actor):
         )
     # Out of every project they're in: those projects' locks
     # (``locks.lock_access()``)
-    locks.lock_access([user])
+    _invitation_again(user, actor=actor)
     projects = withdrawal(user, actor=actor).projects
     for project in projects:
         # Unassigns them from the open to-dos before deciding (decided

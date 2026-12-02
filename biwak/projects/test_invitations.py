@@ -4,6 +4,7 @@ the marks, resending, the filter, withdrawing, the API"""
 
 import datetime as dt
 import json
+import re
 from unittest import mock
 
 from django.core import mail
@@ -706,6 +707,7 @@ class FilledInFromTheAddressTest(TestCase):
                 "name": "Example Client Ltd",
             },
             "role": "client",
+            "staff_label": None,
             "name": "Cleo Example",
         }
         self.client.force_login(self.ada)
@@ -720,6 +722,7 @@ class FilledInFromTheAddressTest(TestCase):
                     "name": bob.organization.name,
                 },
                 "role": "staff",
+                "staff_label": "Staff",
                 "name": "Bob Example",
             },
         )
@@ -744,6 +747,45 @@ class FilledInFromTheAddressTest(TestCase):
         self.assertEqual(response.status_code, 403)
         self.assertNotContains(response, "Cleo", status_code=403)
         self.assertNotContains(response, "Client Ltd", status_code=403)
+
+    def test_a_known_colleague_says_staff(self):
+        """A known colleague's role is "Staff", not "Staff (external)",
+        which the form says for staff who aren't admins (decided 2026-12-02
+        by the user, verification round 13): ``staff_label``, the staff
+        choice's label for them, null where the form's own fits"""
+        person("Bob")
+        self.client.force_login(self.ada)
+        self.assertEqual(self.lookup("bob@example.org")["staff_label"], "Staff")
+        self.assertEqual(self.lookup("pia@example.org")["staff_label"], None)
+        self.assertNotIn("staff_label", self.lookup("paul@agency.example"))
+        # Sent back with an error in another row: the same
+        project_ = project("Website", members=[self.ada])
+        response = self.client.post(
+            reverse("invite_people"),
+            {
+                "projects": [project_.pk],
+                "notify": "default",
+                "person-TOTAL_FORMS": "2",
+                "person-INITIAL_FORMS": "0",
+                "person-MIN_NUM_FORMS": "1",
+                "person-MAX_NUM_FORMS": "50",
+                "person-0-email": "bob@example.org",
+                "person-0-full_name": "Bob Example",
+                "person-0-is_client": "",
+                "person-1-email": "not an address",
+                "person-1-full_name": "Eve Example",
+                "person-1-is_client": "1",
+            },
+        )
+        self.assertContains(response, "Enter a valid email address.")
+        [first, second] = re.findall(
+            r'<select name="person-[01]-is_client".*?</select>',
+            response.text,
+            re.DOTALL,
+        )
+        self.assertIn(">Staff</option>", first)
+        self.assertNotIn("Staff (external)", first)
+        self.assertIn("Staff (external)", second)
 
     def test_unknown_and_not_to_be_known_answer_the_same(self):
         """Somebody the inviter may not know reads like an unknown address,
@@ -1684,3 +1726,73 @@ class ResendBouncedTest(TestCase):
         self.assertEqual(response.status_code, 400)
         self.assertEqual(response.json()["detail"], self.bounced)
         self.assertEqual(len(mail.outbox), 0)
+
+
+class InvitationChangedMeanwhileTest(TestCase):
+    """Withdrawing and resending decide on the person read again under
+    their locks (found 2026-12-02, verification round 13: an account
+    whose owner signed in meanwhile was deleted)"""
+
+    def setUp(self):
+        self.ada = person("Ada")
+        self.website = project("Website", members=[self.ada])
+        with self.captureOnCommitCallbacks(execute=True):
+            project_ops.invite_people(
+                [self.website],
+                [{"email": "dora@example.net", "full_name": "Dora Example"}],
+                actor=self.ada,
+            )
+        self.stale = User.objects.get(email="dora@example.net")
+        mail.outbox = []
+
+    def _signs_in_meanwhile(self):
+        from django.utils import timezone
+
+        from biwak.projects import locks
+
+        with locks.meanwhile():
+            User.objects.filter(pk=self.stale.pk).update(last_login=timezone.now())
+
+    def test_withdrawing(self):
+        self._signs_in_meanwhile()
+        with self.assertRaisesMessage(
+            project_ops.InvitationError, "Dora Example isn't invited anymore"
+        ):
+            project_ops.withdraw_invitation(self.stale, actor=self.ada)
+        self.assertTrue(User.objects.filter(pk=self.stale.pk).exists())
+        self.assertTrue(self.website.is_member(self.stale))
+
+    def test_withdrawing_on_the_page(self):
+        self.client.force_login(self.ada)
+        url = reverse("invitation_withdraw", args=[self.stale.pk])
+        with mock.patch(
+            "biwak.projects.invitations.invitation_for", return_value=self.stale
+        ):
+            self._signs_in_meanwhile()
+            response = self.client.post(url, follow=True)
+        self.assertContains(response, "isn&#x27;t invited anymore")
+        self.assertTrue(User.objects.filter(pk=self.stale.pk).exists())
+
+    def test_resending(self):
+        self._signs_in_meanwhile()
+        with (
+            self.captureOnCommitCallbacks(execute=True),
+            self.assertRaisesMessage(
+                project_ops.InvitationError, "Dora Example isn't invited anymore"
+            ),
+        ):
+            project_ops.resend_invitation(self.stale, actor=self.ada)
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_made_own_staff_meanwhile(self):
+        from biwak.projects import locks
+
+        with locks.meanwhile():
+            User.objects.filter(pk=self.stale.pk).update(
+                is_client=False, organization=Organization.objects.own()
+            )
+        with self.assertRaisesMessage(
+            project_ops.InvitationError, "Only admins manage invitations"
+        ):
+            project_ops.withdraw_invitation(self.stale, actor=self.ada)
+        self.assertTrue(User.objects.filter(pk=self.stale.pk).exists())

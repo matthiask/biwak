@@ -56,7 +56,9 @@ The form is `biwak/projects/invitations.py` with `frontend/invite.js`;
   round 12: own staff invite staff as externals, into an external
   organization or none; staff at the own organization's domain or into
   it are admins', "Only admins invite your own staff." and "Only admins
-  add people to your own organization."; before, the choice was
+  add people to your own organization."; staff at the own
+  organization's domain also when naming another organization, decided
+  2026-12-02 by the user, verification round 13; before, the choice was
   admins'). **Filled in
   from the address** (decided 2026-11-22): on leaving the address field
   the row shows the domain's organization (`for_new_person()`, free-mail
@@ -96,7 +98,13 @@ The form is `biwak/projects/invitations.py` with `frontend/invite.js`;
   address, never a list, and isn't rate-limited: it tells the inviter
   nothing the People page doesn't. `invite_address()` answers `name`
   too (null for an unknown address or a person without a name, whose
-  name the row has to give). The name is filled in only into an empty
+  name the row has to give) and `staff_label`, the staff choice's label
+  for them: "Staff" for own staff, whose role it is, also where the
+  form says "Staff (external)" (staff who aren't admins), null
+  otherwise; the row sent back with an error in another row says it too
+  (`invitations.staff_label()`; decided 2026-12-02 by the user,
+  verification round 13: a colleague's row said "Staff (external)").
+  The name is filled in only into an empty
   field or one the script filled, so a typed name stays and another
   address takes the filled one away again; filled fields are ordinary
   fields, changed like typed ones. The account keeps its name and
@@ -222,7 +230,13 @@ project"); built the same day.
   and Withdraw follow the split above (`can_manage_invitation()`: staff
   for clients and externals, admins for everybody, decided 2026-11-21,
   externals 2026-12-02),
-  on the pages, the API and the CLI.
+  on the pages, the API and the CLI. Both decide on the person read
+  again under their locks (`_invitation_again()`; found 2026-12-02,
+  verification round 13: an account whose owner signed in meanwhile was
+  deleted): signed in or withdrawn meanwhile, "Dora Example isn't
+  invited anymore: they signed in, or the invitation was withdrawn,
+  meanwhile." (the page's error message, the API's 400), made own staff
+  meanwhile "Only admins manage invitations of your own staff.".
 - **Resend** sends the mail again from the person resending, naming the
   projects they're in now (not archived); "Sent again."; no limit
   (decided 2026-11-21); `invited_by` and `invited_at` stay. **Not to

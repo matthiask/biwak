@@ -91,7 +91,8 @@ moving people without an organization along 2026-11-23; the kind stored
   (`FREE_MAIL_DOMAINS` in `biwak/organizations/models.py`: gmail.com,
   outlook.com, … a small list) can't be added and never match. With
   single sign-on the domains also decide whose sign-ins count, and only
-  admins change them (`sso.md`).
+  admins change them (`sso.md`); the own organization's are admins'
+  either way (decided 2026-12-02).
 - **New domains ask about people without an organization** (decided by
   the user 2026-11-23: after adding `feinheit.ch` to an organization,
   many people who left with such addresses stayed without one, so own
@@ -212,7 +213,9 @@ modal and the palette's "Merge…" don't offer it to staff), inviting
 into it (the invitation form, the new-project rows, the API's
 `organization_id`; the domain's suggestion of the own organization is
 dropped for staff, and inviting staff at its domain is refused, "Only
-admins invite your own staff."). Who is admin, and making clients
+admins invite your own staff.", whatever organization they name: decided
+2026-12-02 by the user, verification round 13, naming an external one
+got around it). Who is admin, and making clients
 staff, stay in the Django admin, which only admins open. Own staff (not
 externals, who manage none) move externals between external
 organizations or to none, merge external organizations, change their
@@ -227,7 +230,10 @@ dropped: staff delete external organizations without people (nobody
 moves), change the domains of external organizations (only staff fit
 there, and the domains make nobody an external, they only suggest the
 organization when inviting; `can_change_domains()` keeps them admins'
-only with single sign-on), and create external organizations and change kinds. Inviting
+only with single sign-on, and the own organization's with or without it:
+decided 2026-12-02 by the user, verification round 13, "Your own
+organization: only admins change its domains." in the edit modal, a 403
+in the API), and create external organizations and change kinds. Inviting
 a client into an external organization is refused for not fitting,
 before asking who may. Renaming the own or an external organization
 stays all staff's (confirmed by the user 2026-11-22). Staff keep
@@ -243,7 +249,12 @@ audit log), delete only without people. Externals manage none
   only staff, …", not for the own one; and domains), merge (only into
   one of the same kind or the own one) ("Merge…": people and domains move, the other one is deleted),
   delete and move a person ("Change organization",
-  `/people/ID/organization/`, shown only where allowed).
+  `/people/ID/organization/`, shown only where allowed). Moving decides
+  on the person read again under their locks (`set_organization()`,
+  `read_person_again()`; found 2026-12-02, verification round 13: made
+  own staff or a client meanwhile, the request's reading decided, so
+  staff moved own staff and a client landed in an external
+  organization).
 - **Picking an organization** (`biwak/organizations/forms.py`): a text
   field completing existing names: the combobox's list (decided
   2026-11-28 by the user: "should use auto complete. Or a combo box"),
@@ -261,7 +272,9 @@ audit log), delete only without people. Externals manage none
 - **Inviting staff:** own staff invite staff as externals (decided
   2026-12-02 by the user, verification round 12: "staff manages
   externals"), admins own staff too: for staff who aren't admins the
-  choice says "Staff (external)" (decided 2026-12-02 by the user). An
+  choice says "Staff (external)" (decided 2026-12-02 by the user), a
+  known colleague's row "Staff", their role (decided 2026-12-02 by the
+  user, verification round 13, `invitations.staff_label()`). An
   organization left empty is the one of the address's domain, if any,
   as the page says under the rows; without one the person is an
   individual external. Admins can pick the own organization. ("Move to

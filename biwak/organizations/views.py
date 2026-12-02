@@ -134,11 +134,15 @@ class OrganizationForm(Confirming):
             # Marked in the Django admin (admins only)
             del self.fields["kind"]
         if instance is not None and not org_ops.can_change_domains(user, instance):
-            # They decide whose sign-ins count (specs/sso.md)
+            # They decide whose sign-ins count (specs/sso.md), and who is
+            # the own team (decided 2026-12-02)
             self.fields["domains"].disabled = True
-            self.fields["domains"].help_text = _(
-                "It signs in with %(provider)s: only admins change its domains."
-            ) % {"provider": instance.idp_name}
+            self.fields["domains"].help_text = (
+                _("Your own organization: only admins change its domains.")
+                if instance.is_own
+                else _("It signs in with %(provider)s: only admins change its domains.")
+                % {"provider": instance.idp_name}
+            )
         if newcomers is None and self._offered():
             # Asked before: the question again, from what was typed
             newcomers = org_ops.newcomers(
