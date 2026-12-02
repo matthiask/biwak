@@ -170,6 +170,13 @@ class CheckinCLITest(test_cli.CLITest):
         self.assertIn(
             "The first date can be at most a year in the past.", result.output
         )
+        # Within 20 years (verification round 13)
+        result = self.biwak(
+            "checkins", "create", self.project.pk, "Far", "--schedule", "weekly",
+            "--time", "09:00", "--from", "2047-03-20",
+        )  # fmt: skip
+        self.assertEqual(result.exit_code, 1)
+        self.assertIn("Dates must be within 20 years of today.", result.output)
 
         self.assertIn("Paused", self.biwak("checkins", "pause", self.item.pk).output)
         self.assertTrue(Question.objects.get(item=self.item).is_paused)

@@ -3860,15 +3860,25 @@ msgstr "%(source)s ist leer: Es wird nichts verschoben."
 
 #: biwak/items/list_merging.py biwak/items/views.py
 #, python-format
-msgid "Makes %(todos)s and %(comments)s visible to %(clients)s."
-msgstr "Macht %(todos)s und %(comments)s für %(clients)s sichtbar."
-
-#: biwak/items/list_merging.py biwak/items/views.py
-#, python-format
 msgid "%(count)d comment"
 msgid_plural "%(count)d comments"
 msgstr[0] "%(count)d Kommentar"
 msgstr[1] "%(count)d Kommentare"
+
+#: biwak/items/list_merging.py biwak/items/views.py
+#, python-format
+msgid "Makes %(todos)s and %(comments)s visible to %(clients)s."
+msgstr "Macht %(todos)s und %(comments)s für %(clients)s sichtbar."
+
+#: biwak/items/list_merging.py
+#, python-format
+msgid "Makes %(groups)s visible to %(clients)s."
+msgstr "Macht %(groups)s für %(clients)s sichtbar."
+
+#: biwak/items/list_merging.py
+#, python-format
+msgid "Makes %(todos)s, %(groups)s and %(comments)s visible to %(clients)s."
+msgstr "Macht %(todos)s, %(groups)s und %(comments)s für %(clients)s sichtbar."
 
 #: biwak/items/list_merging.py
 #, python-format

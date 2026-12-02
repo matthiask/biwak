@@ -222,6 +222,18 @@ class SettingsPageTest(QuietBase):
         self.assertEqual(response.status_code, 200)
         self.assertFalse(self.refresh(self.ada).is_away)
 
+    def test_away_within_20_years(self):
+        """Like due and start dates (decided 2026-12-02 by the user,
+        verification round 13)"""
+        self.client.force_login(self.ada)
+        response = self.client.post(
+            "/accounts/settings/away/", {"away_until": "2046-11-24"}
+        )
+        self.assertContains(response, "Dates must be within 20 years of today.")
+        self.assertFalse(self.refresh(self.ada).is_away)
+        self.client.post("/accounts/settings/away/", {"away_until": "2046-11-23"})
+        self.assertEqual(self.refresh(self.ada).away_until, dt.date(2046, 11, 23))
+
 
 class PersonPageTest(QuietBase):
     def test_says_so(self):
@@ -255,6 +267,10 @@ class PersonPageTest(QuietBase):
             fetch_redirect_response=False,
         )
         self.assertEqual(self.refresh(self.ada).away_note, "Sick")
+        # Within 20 years (verification round 13)
+        response = self.client.post(url, {"away_until": "2046-11-24"})
+        self.assertContains(response, "Dates must be within 20 years of today.")
+        self.assertEqual(self.refresh(self.ada).away_until, dt.date(2026, 11, 27))
         page = self.client.get(reverse("person", args=[self.ada.pk]))
         self.assertContains(page, "End away")
         self.client.post(reverse("person_back", args=[self.ada.pk]))
@@ -437,6 +453,13 @@ class APITest(QuietBase):
                 self.assertEqual((data["away_until"], data["away_note"]), (None, ""))
                 response = self.call("put", user, "me/away/", {"until": "2026-11-01"})
                 self.assertEqual(response.status_code, 400)
+                # Within 20 years (verification round 13)
+                response = self.call("put", user, "me/away/", {"until": "2046-11-24"})
+                self.assertEqual(response.status_code, 400)
+                self.assertEqual(
+                    response.json(),
+                    {"detail": "Dates must be within 20 years of today."},
+                )
                 response = self.call(
                     "put", user, "me/away/", {"until": "2026-12-01", "note": "x" * 201}
                 )
@@ -455,6 +478,8 @@ class APITest(QuietBase):
         path = f"people/{self.ada.pk}/away/"
         response = self.call("put", self.admin, path, {"until": "2026-11-24"})
         self.assertEqual(response.json()["away_until"], "2026-11-24")
+        response = self.call("put", self.admin, path, {"until": "2046-11-24"})
+        self.assertEqual(response.status_code, 400)
         response = self.call("delete", self.admin, path)
         self.assertIsNone(response.json()["away_until"])
         self.assertEqual(

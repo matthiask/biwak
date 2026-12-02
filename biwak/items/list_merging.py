@@ -62,22 +62,31 @@ def merge_notes(plan, viewer):
         moves = _("%(source)s is empty: nothing moves.") % {"source": source}
     clients = []
     if shown := plan.shown:
-        # The sentence of moving to-dos into a list clients see (shown_note())
-        clients.append(
-            _("Makes %(todos)s and %(comments)s visible to %(clients)s.")
-            % {
-                "todos": ngettext("%(count)d to-do", "%(count)d to-dos", shown["items"])
-                % {"count": shown["items"]},
-                "comments": ngettext(
-                    "%(count)d comment", "%(count)d comments", shown["comments"]
-                )
-                % {"count": shown["comments"]},
-                "clients": ngettext(
-                    "%(count)d client", "%(count)d clients", shown["clients"]
-                )
-                % {"count": shown["clients"]},
-            }
-        )
+        # The sentence of moving to-dos into a list clients see
+        # (shown_note()), with the groups (verification round 13)
+        values = {
+            "todos": ngettext("%(count)d to-do", "%(count)d to-dos", shown["items"])
+            % {"count": shown["items"]},
+            "groups": ngettext("%(count)d group", "%(count)d groups", shown["groups"])
+            % {"count": shown["groups"]},
+            "comments": ngettext(
+                "%(count)d comment", "%(count)d comments", shown["comments"]
+            )
+            % {"count": shown["comments"]},
+            "clients": ngettext(
+                "%(count)d client", "%(count)d clients", shown["clients"]
+            )
+            % {"count": shown["clients"]},
+        }
+        if not shown["groups"]:
+            sentence = _("Makes %(todos)s and %(comments)s visible to %(clients)s.")
+        elif not shown["items"]:
+            sentence = _("Makes %(groups)s visible to %(clients)s.")
+        else:
+            sentence = _(
+                "Makes %(todos)s, %(groups)s and %(comments)s visible to %(clients)s."
+            )
+        clients.append(sentence % values)
     warnings = []
     if plan.hidden:
         warnings.append(

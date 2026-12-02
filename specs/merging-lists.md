@@ -54,10 +54,13 @@ source, the event in its history says where it went.
   - **an internal list into one clients see:** the to-dos' visibility
     is the list's (to-dos have no switch), so they become visible, as
     when moving to-dos into a visible list today, which asks with
-    `shown_note()`: the same sentence in the client banner, "Makes 17
-    to-dos and 4 comments visible to 3 clients." (the to-dos not in
-    the trash, open and completed; restoring one from the trash later
-    asks as restores do, `visibility.shown_by_restoring()`);
+    `shown_note()`: the same sentence in the client banner, with the
+    groups it makes visible too (decided 2026-12-02 by the user,
+    verification round 13), "Makes 17 to-dos, 2 groups and 4 comments
+    visible to 3 clients." ("Makes 2 groups visible to 3 clients." for
+    a list without to-dos; the to-dos not in the trash, open and
+    completed; restoring one from the trash later asks as restores do,
+    `visibility.shown_by_restoring()`);
   - **a list clients see into an internal one** (consistency: moving
     to-dos into an internal list hides them, `unassign_hidden()` takes
     clients off the open ones; the switch asks nothing when hiding, but
@@ -65,7 +68,9 @@ source, the event in its history says where it went.
     clients won't see the to-dos of Launch tasks anymore." and, when
     clients are assigned to open ones, "Cleo Example will be
     unassigned." (names only where the reader may know them,
-    `_names()`);
+    `_names()`; their `unassigned` events are marked `merged`, not
+    activity for stale to-dos, decided 2026-12-02 by the user,
+    verification round 13);
   - "Then Launch tasks goes to the trash, empty."
 - **Groups** (the user: appended, order kept): the source's groups
   become the target's last groups, in their order, the same rows (their

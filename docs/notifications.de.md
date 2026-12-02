@@ -259,7 +259,8 @@ alles sofort.
   eine Mail sagt, was in der Zeit passiert ist, unter Beachtung der
   Ruhezeiten; „Ich bin zurück“ beendet sie früher. Mit der täglichen
   Zusammenfassung kommt, was in der Zeit passiert ist, mit der nächsten
-  um 07:00, mit Ruhezeiten zu Beginn deiner nächsten Arbeitszeit. Admins tragen jemanden
+  um 07:00, mit Ruhezeiten zu Beginn deiner nächsten Arbeitszeit. Der
+  Tag ist höchstens 20 Jahre von heute entfernt. Admins tragen jemanden
   auf der Seite der Person als abwesend ein („Abwesenheit eintragen…“),
   wenn es vergessen ging.
 - **Nichts überspringt das Warten:** Erwähnungen, „Jetzt

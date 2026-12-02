@@ -80,16 +80,30 @@ def one_line(note):
     return " ".join((note or "").split())
 
 
+def check_away_until(until):
+    """``ValidationError`` for a return further than the dates people enter
+    may be (``items.operations.check_reasonable()``: within 20 years of
+    today, decided 2026-12-02 by the user, verification round 13)"""
+    from biwak.items.operations import InvalidDates, check_reasonable
+
+    try:
+        check_reasonable(until)
+    except InvalidDates as exc:
+        raise ValidationError(str(exc)) from exc
+
+
 @transaction.atomic
 def set_away(person, *, until, note="", actor):
-    """Away up to and including ``until`` (today or later) with an optional
-    note of one line; raises ``PermissionDenied`` and ``ValidationError``"""
+    """Away up to and including ``until`` (today or later, within 20 years:
+    ``check_away_until()``) with an optional note of one line; raises
+    ``PermissionDenied`` and ``ValidationError``"""
     from biwak.accounts.quiet import NOTE_LENGTH
 
     if not can_set_away(actor, person):
         raise PermissionDenied
     if until < timezone.localdate():
         raise ValidationError(_("Choose today or a later day."))
+    check_away_until(until)
     note = one_line(note)
     if len(note) > NOTE_LENGTH:
         raise ValidationError(

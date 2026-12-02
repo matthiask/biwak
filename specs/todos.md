@@ -476,7 +476,10 @@ see, `/projects/<pk>/todos/` per project; "To-dos" in the top bar.
   calendar servers), `UID` `todo-ID@biwak`, not busy. `DTSTAMP` is
   when the to-do last changed, its latest event (fixed 2026-11-28,
   verification: `updated_at` stayed when only its dates changed, RFC 5545
-  wants the last revision).
+  wants the last revision). A to-do due 9999-12-31 (stored before dates
+  were bounded) has no day after it to end on: its event has a
+  `DURATION` instead of `DTEND` (fixed 2026-12-02, verification round
+  13: the whole feed was a 500).
 - The token is secret (`CalendarToken`, not in the audit log), shown on
   `/accounts/calendar/` with "Copy" and "Make a new link" (POST; the old
   one stops working). No login for the feed; it shows only what the

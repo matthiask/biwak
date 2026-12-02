@@ -109,7 +109,9 @@ def me_image_remove(request):
 
 
 class AwayIn(Schema):
-    until: Date = Field(description="The last day away, today or later.")
+    until: Date = Field(
+        description="The last day away, today or later, within 20 years of today."
+    )
     note: str = Field(
         "",
         max_length=200,

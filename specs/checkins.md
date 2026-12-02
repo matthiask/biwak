@@ -271,7 +271,10 @@ Traps the tests cover (`schedule.py`):
   `create_question()` and `update_question()`, so the form, the API and
   the CLI say "The first date can be at most a year in the past."; an
   existing question keeps its date when edited, the importer brings
-  Basecamp's. To-dos' due dates have no bound.
+  Basecamp's. **And at most 20 years ahead**, like due and start dates
+  (`reasonable_range()` in `biwak/items/operations.py`, from the same
+  day; decided 2026-12-02 by the user, verification round 13): "Dates
+  must be within 20 years of today.", the form's error or a 400.
 - **People** added are asked from the next occurrence; removing keeps
   their answers. **Changing them is an edit** (decided 2026-11-28 by the
   user, verification round 3: it recorded no event): `set_people()`

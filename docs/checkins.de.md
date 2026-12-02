@@ -12,7 +12,7 @@ Mitarbeitende öffnen **Check-ins** auf der Seite des Projekts und wählen
 - **Frage**: der Text, den die Personen sehen.
 - **Gefragt**: wie oft (täglich, wöchentlich, monatlich, jährlich, mit
   einem Abstand und Wochentagen), **Zum ersten Mal gefragt am**
-  (höchstens ein Jahr zurück) und **Uhrzeit**, in der Zeitzone der
+  (höchstens ein Jahr zurück, höchstens 20 Jahre voraus) und **Uhrzeit**, in der Zeitzone der
   Installation. 09:00 bleibt 09:00 auf
   der Uhr an der Wand, auch über die Umstellungen auf und von der
   Sommerzeit.

@@ -709,6 +709,24 @@ class FormsTest(ViewsTestCase):
             response, "The first date can be at most a year in the past."
         )
 
+    def test_the_first_date_within_20_years(self):
+        """Like due and start dates (decided 2026-12-02 by the user,
+        verification round 13); an existing one stays"""
+        url = reverse("question_new", args=[self.project.pk])
+        response = self.post(self.ada, url, self.data(starts_on="2047-03-20"))
+        self.assertContains(response, "Dates must be within 20 years of today.")
+        self.assertFalse(Item.objects.filter(title="What did you read?").exists())
+        response = self.post(self.ada, url, self.data(starts_on="2047-03-19"))
+        self.assertEqual(response.status_code, 302)
+        edit = self.url("question_edit", self.item)
+        response = self.post(self.ada, edit, self.data(starts_on="9999-12-31"))
+        self.assertContains(response, "Dates must be within 20 years of today.")
+        Question.objects.filter(item=self.item).update(starts_on=dt.date(9999, 12, 31))
+        response = self.post(
+            self.ada, edit, self.data(title="Kept", starts_on="9999-12-31")
+        )
+        self.assertRedirects(response, self.item.get_absolute_url())
+
     def test_clients_cant_create_or_edit(self):
         url = reverse("question_new", args=[self.project.pk])
         self.assertEqual(self.get(self.cleo, url).status_code, 403)

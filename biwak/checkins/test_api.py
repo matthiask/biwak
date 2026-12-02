@@ -232,6 +232,29 @@ class QuestionsAPITest(APITestCase):
         )
         self.assertEqual(response.status_code, 200, response.content)
 
+    def test_the_first_date_within_20_years(self):
+        """Like due and start dates (decided 2026-12-02 by the user,
+        verification round 13)"""
+        response = self.post(
+            self.ada,
+            f"projects/{self.project.pk}/checkins/",
+            {
+                "title": "Far",
+                "schedule": "weekly",
+                "starts_on": "2047-03-20",
+                "time_of_day": "09:00",
+            },
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(
+            response.json()["detail"], "Dates must be within 20 years of today."
+        )
+        response = self.patch(
+            self.ada, f"checkins/{self.item.pk}/", {"starts_on": "9999-12-31"}
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertFalse(Item.objects.filter(title="Far").exists())
+
     def test_the_importer_brings_basecamps_first_date(self):
         from biwak.activity.operations import importing
 

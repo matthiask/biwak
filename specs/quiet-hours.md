@@ -69,7 +69,11 @@ own time zone per question goes (`checkins.md`, decided 2026-11-22).
   admins for others (when someone forgot), and in the API (`PUT/DELETE
   /api/v1/me/away/` and `/api/v1/people/{id}/away/`, `away_until` and
   `away_note` on every person) and CLI (`biwak away`). Ends by itself
-  the day after the date; "I'm back" ends it early. `User.away_until`,
+  the day after the date; "I'm back" ends it early. The date is today or
+  later and within 20 years of today, like due and start dates
+  (`start-dates.md`; decided 2026-12-02 by the user, verification round
+  13): "Dates must be within 20 years of today." at the form's field, a
+  400 in the API. `User.away_until`,
   `User.away_note`; `set_away()`/`end_away()` in
   `biwak/accounts/operations.py`.
 - **Shown** (decided 2026-11-22): their mark gets a small away sign
