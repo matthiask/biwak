@@ -130,6 +130,14 @@ by editing built 2026-12-02.
   sent, the comment's other subscribers' notifications, mail replies
   and subscriptions stay as they were. The open pages of the item
   update (`announce.changed()`).
+- **A client mentioned by an edit is told when they see the item now**
+  (decided 2026-12-02, verification round 12): a comment posted while
+  its item was internal has an internal `commented` event, which never
+  tells clients; a client newly mentioned once the item is visible makes
+  it visible (with the item's title of now: the comment is theirs to see
+  already), so `notify(only=)` tells them. Mentions on items clients
+  don't see never tell them (they aren't mentions), and every other
+  event internal at the time still never tells clients (`access.md`).
 - **Pages:** the author's "…" menu on each comment (`items/_comment_menu.html`):
   "Edit comment…" (modal with the Markdown field and attachments,
   `comment_edit`) and "Delete comment…" (`comment_delete`). The palette

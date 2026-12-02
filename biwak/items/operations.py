@@ -849,7 +849,12 @@ def _comment_mentions(comment, content, *, actor, previous):
     and told after the commit, nobody else (``notify(only=)``; a mail
     about the comment sent already, a new one), and mentions removed
     before their mail send none (decided 2026-12-02 by the user). No new
-    event."""
+    event. A client newly mentioned (the item visible to clients now,
+    ``mentions.update()`` mentions only who sees it) is told even if the
+    comment was posted while the item was internal: its event becomes
+    visible, with the item's title of now (decided 2026-12-02 by the
+    user, verification round 12; the comment is theirs to see already).
+    Every other internal event still never tells clients."""
     from biwak.activity.notify import notify
 
     event = comment_event(comment)
@@ -861,6 +866,14 @@ def _comment_mentions(comment, content, *, actor, previous):
         event=event,
         previous=previous,
     )
+    if (
+        event is not None
+        and not event.is_client_visible
+        and any(user.is_client for user in newly)
+    ):
+        event.is_client_visible = True
+        event.data["title"] = comment.item.title
+        event.save(update_fields=["is_client_visible", "data"])
     if newly and event is not None:
         ids = [user.pk for user in newly]
         transaction.on_commit(lambda: notify(event.pk, only=ids), robust=True)

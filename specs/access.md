@@ -588,7 +588,10 @@ on the hot path.
   Notifications too: `notify()` leaves clients out of an internal event
   even if the item became visible before it ran, and `mails._deliverable()`
   (item mails and digests) drops a client's notification of an internal
-  event.
+  event. The one exception: a comment posted while its item was
+  internal, edited to mention a client once the item is visible, makes
+  its `commented` event visible to tell them (decided 2026-12-02,
+  verification round 12, `core.md`, "Comments").
 - **Drift** is the risk: tests compare the stored value with the one
   computed from the tree after every kind of change, and
   `check_visibility` does the same on real data, daily in `fairy_tasks`,

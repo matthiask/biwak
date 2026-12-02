@@ -489,6 +489,30 @@ class MentionsTest(Fixture):
         self.assertEqual(self.told(self.bob, event=ops.comment_event(mine)), 1)
         self.assertEqual(self.told(self.bob, event=ops.comment_event(comment)), 0)
 
+    def test_a_client_mentioned_on_an_item_visible_now(self):
+        """A comment posted while its item was internal: a client mentioned
+        by an edit once the item is visible is told (decided 2026-12-02,
+        verification round 12); its other clients still aren't"""
+        from biwak.activity import lantern
+
+        internal = self.secret.parent
+        comment = ops.add_comment(self.secret, author=self.ada, content="Budget")
+        eve = person("Eve", client=True)
+        self.project.memberships.create(user=eve)
+        ops.set_visibility(internal, visible=True, actor=self.ada)
+        self.edit(comment, f"Budget, {self.mention(eve)}?")
+        notification = Notification.objects.get(user=eve, event__item=self.secret)
+        self.assertEqual(notification.event, ops.comment_event(comment))
+        self.assertEqual(list(lantern.notifications_for(eve)), [notification])
+        # Cleo, subscribed to the to-do, isn't told of it
+        self.assertEqual(self.told(self.cleo, event__item=self.secret), 0)
+        # Hidden again and mentioned anew: nobody's told
+        self.edit(comment, "Budget")
+        self.assertEqual(self.told(eve), 0)
+        ops.set_visibility(internal, visible=False, actor=self.ada)
+        self.edit(comment, f"Budget, {self.mention(eve)}!")
+        self.assertEqual(self.told(eve), 0)
+
     def test_the_page(self):
         comment = self.post("Giraffe")
         self.client.force_login(self.ada)
