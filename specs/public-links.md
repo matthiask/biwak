@@ -155,7 +155,10 @@ there (asked 2026-11-22), so nothing stays shared unnoticed.
 - **Deactivating** the person who created a link keeps it, unlike their
   calendar link: the link is the item's, it expires within 30 days and
   shows on the page of all public links with their name (decided
-  2026-11-22).
+  2026-11-22). **Made a client** (the Django admin, an external
+  organization converted into a client one) the same: their links stay
+  (decided 2026-12-02 by the user, verification round 12; nothing in
+  `made_client()` ends them).
 
 ## Model and rules
 
