@@ -8,7 +8,7 @@ decided 2026-11-28 by the user).
 **Status:** spec written (2026-11-28); rounds 1, 2 and 3 run on
 2026-11-28; round 2's questions were answered and built the same day,
 round 3's too; rounds 4 and 5 and a second check of the risks run,
-decided and built on 2026-11-29; round 6 run, decided and built on 2026-11-29; round 7 run, decided and built on 2026-11-29; round 8 run, decided and built on 2026-11-29; round 9 run, decided and built on 2026-11-29. What's open now is under "Open now";
+decided and built on 2026-11-29; round 6 run, decided and built on 2026-11-29; round 7 run, decided and built on 2026-11-29; round 8 run, decided and built on 2026-11-29; round 9 run, decided and built on 2026-11-29; round 12 run and decided on 2026-12-02. What's open now is under "Open now";
 the rounds below are the history (each open list says where it was
 settled).
 
@@ -2061,3 +2061,91 @@ without waiting; project links are refused in archived projects like
 everything else. Daily jobs skip an item moved meanwhile quietly (as
 `ask_due` does), and adding somebody deactivated meanwhile is refused
 (as for somebody read inactive): what the code already does elsewhere.
+
+### Round 12 (2026-12-02): what was built since round 11
+
+Four areas, an agent each, read-only, each in its own worktree and
+database: comments and mentions (editing and deleting comments, mentions
+added or removed by edits), people, organizations and teams (converting
+external organizations, team filters), to-dos and lists (merging lists,
+the menus, date inputs, bookmarks), and the visibility of all of it.
+Nothing leaked to clients or externals. Every bug was shown with a
+throwaway test that failed, and checked against the code again.
+
+**To fix: comments and mentions**
+
+1. A client mentioned by editing a comment posted while its item was
+   internal, the item visible now, is never told: `notify(only=)` goes
+   through the comment's internal `commented` event.
+2. A file edited out of a comment survives deleting the comment, its
+   URL still serving it (`delete_comment()` drops only what the current
+   text references).
+3. Reacting to a comment deleted meanwhile succeeds: `can_react()` is
+   checked before the project lock (`reactions/operations.py`).
+4. Deleting a comment leaves its `reacted` events (feed, lantern), which
+   `remove_reaction()` deletes.
+5. A box ticked while the author has the comment's edit form open is
+   undone by saving: no editing marker or `base` on the comment form.
+6. A mention added by an edit and removed before the mail leaves a
+   notification about a comment the person was never told about
+   (`told_anyway()` compares with the mention's time, not the event's).
+7. Mailed before being mentioned, the event keeps "mentioning" the
+   person after the mention is removed.
+8. `biwak comments update` from stdin sends a trailing newline the API
+   doesn't strip: "edited" without a change.
+
+**To fix: to-dos and lists**
+
+9. Merging an imported list trashes its "(internal)" twin too
+   (`trash()` takes the `FOLLOWERS`); merging into the twin trashes
+   everything.
+10. Shifting due dates past 9999 is a 500 (`date_todos()`).
+11. The API takes `"due_on": 0` as 1970-01-01 and drops a date's
+    offset (pydantic's lax mode).
+
+**To fix: people and teams**
+
+12. The last team deleted: a remembered `?team=` makes the to-dos
+    across projects everybody's (`default_assignee()` reads the raw
+    query), without an error or "Reset filters".
+13. Converting an organization with an admin in it refuses only after
+    the destructive confirmation, the error under "Domains".
+
+**Decided** (2026-12-02, the user):
+
+- Comments: a client mentioned by an edit is told when they see the
+  item now (1); mentions on items clients don't see never tell them.
+  A mention already read, pushed or marked unread stays when removed:
+  only unread, unmailed notifications go. `unmentioned` leaves out only
+  people whose one reason to be told was the mention (assigned,
+  subscribing or commenting later brings them back). Deleted comments
+  don't count (comment counts, a message's last activity and last
+  commenter); the feed and pushes say "Deleted comment". The audit log
+  keeps edited and deleted texts; the question says "deleted", not
+  "for good". Editing a file out of a comment drops it, unless another
+  text of the item uses it.
+- Dates: what people enter is reasonable, not just technically
+  possible: due and start dates (and repeats' ends) within 20 years of
+  today, through the pages, the API and shifting; further is an editing
+  error, refused with the form's error or a 400.
+- Merging lists: the import follows a list merge into the target (as
+  `_follow_merge()` for projects); merged into or from its twin, the
+  twin's mapping goes to the list that stays. A merge isn't activity
+  for stale to-dos. Mentions in lists' descriptions tell and subscribe
+  like every other text.
+- People: staff (not only admins) manage externals, clients and their
+  organizations: converting, merging, moving people. The own team
+  (staff, admins, who is admin) stays with admins. "Assigned by me" with
+  an assignee and a team: assigned by me to the assignee, and one of the
+  team assigned. Public links of somebody made a client stay, as when
+  deactivated. A client's remembered `?team=` is dropped.
+
+**Accepted:** the "edited" time from an internal period shows once the
+item is visible; answers' comments have no palette entry; an edit racing
+`send_mails` may mail a text that no longer has the mention; the
+importer's report lists a comment deleted in Biwak with an empty text.
+
+**Risks** (not shown): a team edited while its member is converted can
+keep a client in it; a doc's unsaved typing may reference a deleted
+comment's attachment; `made_client()` may lock a project out of order
+for imported assignments outside the person's projects.
