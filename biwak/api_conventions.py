@@ -51,9 +51,10 @@ Title = Annotated[
 ]
 
 
-# A text edited again and again (a comment, an answer): stripped as the
-# pages' forms strip it, so the CLI's text from standard input, which ends
-# with a newline, isn't a change (found 2026-12-02, verification round 12)
+# A text (a comment, an answer, notes, a description): stripped as the
+# pages' forms strip it, so only whitespace is empty and the CLI's text from
+# standard input, which ends with a newline, isn't a change (verification
+# round 12, 2026-12-02)
 Text = Annotated[str, StringConstraints(strip_whitespace=True)]
 
 

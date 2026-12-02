@@ -42,6 +42,26 @@ class APITest(TestCase):
             f"/api/v1/{path}", data, content_type="application/json", headers=headers
         )
 
+    def test_texts_stripped_like_the_forms(self):
+        """Notes, descriptions and messages' texts are stripped as the
+        pages' forms strip them: only whitespace is empty (decided
+        2026-12-02 by the user, verification round 12)"""
+        headers = self.api(self.ada)
+        response = self.send(
+            "patch", f"todos/{self.todo.pk}/", headers, {"notes": "  Feed them\n"}
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["notes"], "Feed them")
+        response = self.send(
+            "patch", f"todos/{self.todo.pk}/", headers, {"notes": " \n"}
+        )
+        self.assertEqual(response.json()["notes"], "")
+        response = self.send(
+            "patch", f"lists/{self.shared.pk}/", headers, {"description": "\nZoo\n"}
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["description"], "Zoo")
+
     def test_authentication(self):
         self.assertEqual(self.client.get("/api/v1/me/").status_code, 401)
         bad = {"authorization": "Bearer biwak_nope"}

@@ -161,7 +161,7 @@ def list_list(request, project_id: int, *, archived: bool = False):
 
 class ListIn(Schema):
     title: Title
-    description: str = ""
+    description: Text = ""
     visible_to_clients: bool = False
 
 
@@ -197,7 +197,7 @@ def list_detail(request, list_id: int):
 
 class ListPatch(Schema):
     title: Title | None = None
-    description: str | None = None
+    description: Text | None = None
     view: Literal["list", "board"] | None = None
     archived: bool | None = None
 
@@ -690,7 +690,7 @@ def _assignees(request, item, ids, *, keep=False):
 
 class TodoIn(Schema):
     title: Title
-    notes: str = ""
+    notes: Text = ""
     due_on: Date | None = None
     starts_on: Date | None = None
     assignees: list[int] = []
@@ -1226,7 +1226,7 @@ def todo_detail(request, todo_id: int):
 
 class TodoPatch(Schema):
     title: Title | None = None
-    notes: str | None = None
+    notes: Text | None = None
     due_on: Date | None = None
     starts_on: Date | None = None
     assignees: list[int] | None = None

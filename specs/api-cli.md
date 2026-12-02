@@ -28,12 +28,13 @@ API first: everything the web interface does is possible through the API
   plus `*_html` out; cursor pagination for lists that grow, complete
   responses for short ones; absolute URLs.
 - Writes go through the same operations as the pages, so they create the
-  same events and notifications. Comments' and check-in answers' texts
-  are stripped as the forms strip them (`Text` in
-  `biwak/api_conventions.py`; found 2026-12-02, verification round 12:
-  `biwak comments update` from standard input sent a trailing newline,
-  "edited" without a change). Other texts aren't (yet): notes, messages,
-  docs and descriptions are changed with arguments, not standard input.
+  same events and notifications. Texts are stripped as the forms strip
+  them (`Text` in `biwak/api_conventions.py`): comments, answers, notes,
+  messages, docs, descriptions and invitations' messages, so only
+  whitespace is empty, as on the pages (found 2026-12-02, verification
+  round 12: `biwak comments update` from standard input sent a trailing
+  newline, "edited" without a change; all texts decided by the user the
+  same day). "Add from text" keeps its whitespace, as its form does.
 - Errors (decided 2026-11-21): `{"detail": ...}`; what the schema
   refuses is ninja's 422 list (titles: `Title` in
   `biwak/api_conventions.py`, stripped, 1 to 500 characters; dates:

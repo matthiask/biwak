@@ -16,6 +16,7 @@ from biwak.accounts.models import Color, User
 from biwak.api_conventions import (
     PersonOut,
     Refused,
+    Text,
     absolute,
     ask,
     html,
@@ -210,7 +211,7 @@ def project_all(
 
 class ProjectIn(Schema):
     name: str
-    description: str = ""
+    description: Text = ""
     is_all_access: bool = True
     # Left out: a suggested color no other active project has; "": none
     color: Color | Literal[""] | None = None
@@ -366,7 +367,7 @@ class InviteIn(Schema):
     organization_id: int | None = None
     organization: str = ""
     notify: Notify = "tagged"
-    message: str = Field(
+    message: Text = Field(
         "",
         description="An optional personal message, plain text (at most 2,000"
         " characters), quoted with the inviter's name in the invitation mail or"
@@ -496,7 +497,7 @@ def member_update(request, project_id: int, person_id: int, data: MemberPatch):
 
 class ProjectPatch(Schema):
     name: str | None = None
-    description: str | None = None
+    description: Text | None = None
     is_all_access: bool | None = None
     color: Color | Literal[""] | None = None
     archived: bool | None = None
@@ -616,7 +617,7 @@ class InvitationsIn(Schema):
     projects: list[int]
     # The choice for every project
     notify: Notify = "tagged"
-    message: str = Field(
+    message: Text = Field(
         "",
         description="An optional personal message for all of them, plain text"
         " (at most 2,000 characters), quoted with the inviter's name in the"

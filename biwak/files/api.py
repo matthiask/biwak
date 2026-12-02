@@ -23,6 +23,7 @@ from biwak.api_conventions import (
     ItemOut,
     PersonOut,
     Refused,
+    Text,
     absolute,
     ask,
     html,
@@ -355,7 +356,7 @@ def board_update(request, project_id: int, data: BoardIn):
 
 class MessageIn(Schema):
     title: str
-    content: str = ""
+    content: Text = ""
     category_id: int | None = None
     visible_to_clients: bool = False
     # The IDs of members to tell besides those told by default
@@ -411,7 +412,7 @@ def message_detail(request, message_id: int):
 
 class MessagePatch(Schema):
     title: str | None = None
-    content: str | None = None
+    content: Text | None = None
     # null removes the category
     category_id: int | None = None
 
@@ -836,7 +837,7 @@ def doc_out(item, user):
 class DocIn(Schema):
     # Becomes the text's first line, a heading before ``content``
     title: str
-    content: str = ""
+    content: Text = ""
     parent_id: int | None = None
     visible_to_clients: bool = False
     also: list[int] = []
@@ -887,7 +888,7 @@ class DocPatch(Schema):
     # Refused alone (400): the title is the first line of ``content``;
     # next to ``content`` it is ignored
     title: str | None = None
-    content: str | None = None
+    content: Text | None = None
     # Make a version now, even within ten minutes of the last one (with
     # nothing changed since it, it is kept instead of copied)
     new_version: bool = False
@@ -1156,7 +1157,7 @@ def file_out(item, user):
 
 
 class FileIn(Schema):
-    description: str = ""
+    description: Text = ""
     parent_id: int | None = None
     visible_to_clients: bool = False
     # IDs of members to tell besides those told by default, separated by
@@ -1210,7 +1211,7 @@ def file_detail(request, file_id: int):
 
 class FilePatch(Schema):
     title: str | None = None
-    description: str | None = None
+    description: Text | None = None
 
 
 @router.patch("files/{file_id}/", response=FileOut)
