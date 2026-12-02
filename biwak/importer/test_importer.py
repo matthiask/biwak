@@ -5773,6 +5773,49 @@ class NewTwinInTrashTest(ImportCase):
         self.assertTrashedWith(self.item("Secret doc"), public)
 
 
+class ListMergedTest(ImportCase):
+    """An imported list merged in Biwak (specs/merging-lists.md): only the
+    emptied source goes to the trash, not its "(internal)" twin (decided
+    2026-12-02, verification round 12)"""
+
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        cls.import_once()
+
+    def assertActive(self, *titles):
+        for title in titles:
+            with self.subTest(title):
+                self.assertEqual(self.item(title).status, Status.ACTIVE)
+
+    def test_the_twin_stays(self):
+        ops.merge_list(
+            self.item("Kitchen plan"), into=self.item("Budget"), actor=self.ada
+        )
+        self.assertEqual(self.item("Kitchen plan").status, Status.TRASHED)
+        self.assertActive("Kitchen plan (internal)", "Raise the rate for Cleo")
+
+    def test_into_its_twin(self):
+        ops.merge_list(
+            self.item("Kitchen plan"),
+            into=self.item("Kitchen plan (internal)"),
+            actor=self.ada,
+        )
+        self.assertEqual(self.item("Kitchen plan").status, Status.TRASHED)
+        self.assertActive(
+            "Kitchen plan (internal)", "Raise the rate for Cleo", "Buy giraffe food"
+        )
+
+    def test_its_twin_into_it(self):
+        ops.merge_list(
+            self.item("Kitchen plan (internal)"),
+            into=self.item("Kitchen plan"),
+            actor=self.ada,
+        )
+        self.assertEqual(self.item("Kitchen plan (internal)").status, Status.TRASHED)
+        self.assertActive("Kitchen plan", "Raise the rate for Cleo")
+
+
 class StartDatesTest(ImportCase):
     """Basecamp's ``starts_on`` (specs/start-dates.md)"""
 

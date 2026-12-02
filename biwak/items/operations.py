@@ -2406,11 +2406,13 @@ def _followers(item):
 
 
 @transaction.atomic
-def trash(item, *, actor):
+def trash(item, *, actor, followers=True):
     """Soft and recoverable; active descendants follow, and come back with
     it, those trashed earlier stay trashed. An archived item comes back
     archived, its public links don't. Its followers (``FOLLOWERS``) not in
-    the trash yet go with it, with its ``trashed_at``.
+    the trash yet go with it, with its ``trashed_at``, unless
+    ``followers`` is false (a merged list, which is empty: its twin, or
+    the target, stays; decided 2026-12-02, verification round 12).
 
     Decides on the row locked and read again, its parent's first, as
     ``restore()`` does (verification round 8, 2026-11-29: two trashings
@@ -2423,7 +2425,7 @@ def trash(item, *, actor):
     if item.status == Status.TRASHED:
         return
     _trash(item, actor=actor, at=timezone.now())
-    for follower in _followers(item):
+    for follower in _followers(item) if followers else ():
         if follower.status != Status.TRASHED:
             _trash(follower, actor=actor, at=item.trashed_at)
 
@@ -3723,7 +3725,10 @@ def merge_list(source, *, into, actor, key=None):
     record(
         actor=actor, action=Action.MERGED, project=target.project, item=target, **names
     )
-    trash(source, actor=actor)
+    # Only the source: its followers (an imported list's "(internal)" twin,
+    # which may be the target) stay (found 2026-12-02, verification round
+    # 12: merging into the twin trashed everything)
+    trash(source, actor=actor, followers=False)
     live.changed(target, action="reordered", actor=actor)
     return target
 

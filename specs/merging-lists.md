@@ -100,7 +100,11 @@ source, the event in its history says where it went.
   comments and no public links.
 - **The source goes to the trash** (the user), through `ops.trash()`,
   restorable like any trashed list: restored, it comes back empty (and
-  archived, if it was). No mark on the list (consistency with the
+  archived, if it was). Only the source: what follows a list into the
+  trash (`FOLLOWERS`, an imported list's "(internal)" twin) stays
+  (decided 2026-12-02, verification round 12: merging an imported list
+  trashed its twin too, and merging it into its twin trashed
+  everything; `trash(followers=False)`). No mark on the list (consistency with the
   trash; unlike projects, a list in the trash goes after 30 days, and
   the event says where it went).
 - **A `merged` event in both lists** (the user: "in both lists'

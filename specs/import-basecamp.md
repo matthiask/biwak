@@ -566,7 +566,9 @@ same way.
   same `trashed_at`, so one trashed on its own stays; an event each, by
   the same person). The importer registers `importer.models.twins()`
   (`ImporterConfig.ready()`): the twins in the original's project,
-  found by the mappings. Trashing the twin leaves the original alone.
+  found by the mappings. Trashing the twin leaves the original alone,
+  and so does merging a list (`merging-lists.md`): only the emptied
+  source goes to the trash (decided 2026-12-02, verification round 12).
   **A list, card table or folder made visible in Basecamp** (decided
   2026-11-29 by the user, verification round 4: its unchanged internal
   children stayed in it, visible to clients, while the report said they
