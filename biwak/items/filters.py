@@ -64,7 +64,7 @@ class ListFilterForm(Form):
 
     def __init__(self, data, *, user, todolist):
         super().__init__(data)
-        if choices := team_choices(user):
+        if choices := team_choices(user, data and data.get("team")):
             self.fields["team"].choices = choices
         else:
             del self.fields["team"]

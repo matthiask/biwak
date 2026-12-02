@@ -844,6 +844,25 @@ class FiltersTest(E2ETestCase):
         )
         self.assertEqual(self.errors, [])
 
+    def test_filters_without_a_field_are_dropped(self):
+        """A query parameter the page has no field for isn't remembered: a
+        client's team (they get no team filter; decided 2026-12-02,
+        verification round 12), staff's after the last team was deleted
+        (the field comes back with its error)"""
+        page = self.login(self.cleo)
+        self.goto(page, "/todos/?team=999999&state=completed")
+        expect(page.locator("#id_state")).to_have_value("completed")
+        self.assertEqual(
+            page.evaluate("localStorage.getItem('filters:/todos/')"), "state=completed"
+        )
+        self.goto(self.page, "/todos/?team=999999&state=completed")
+        expect(self.page.locator("#id_team")).to_have_attribute("aria-invalid", "true")
+        self.assertEqual(
+            self.page.evaluate("localStorage.getItem('filters:/todos/')"),
+            "state=completed",
+        )
+        self.assertEqual(self.errors, [])
+
     def test_search_is_not_remembered(self):
         page = self.page
         self.goto(page, "/search/?q=Plan")
