@@ -8,7 +8,7 @@ decided 2026-11-28 by the user).
 **Status:** spec written (2026-11-28); rounds 1, 2 and 3 run on
 2026-11-28; round 2's questions were answered and built the same day,
 round 3's too; rounds 4 and 5 and a second check of the risks run,
-decided and built on 2026-11-29; round 6 run, decided and built on 2026-11-29; round 7 run, decided and built on 2026-11-29; round 8 run, decided and built on 2026-11-29; round 9 run, decided and built on 2026-11-29; round 12 run and decided on 2026-12-02. What's open now is under "Open now";
+decided and built on 2026-11-29; round 6 run, decided and built on 2026-11-29; round 7 run, decided and built on 2026-11-29; round 8 run, decided and built on 2026-11-29; round 9 run, decided and built on 2026-11-29; round 12 run, decided and built on 2026-12-02. What's open now is under "Open now";
 the rounds below are the history (each open list says where it was
 settled).
 
@@ -2139,6 +2139,17 @@ throwaway test that failed, and checked against the code again.
   an assignee and a team: assigned by me to the assignee, and one of the
   team assigned. Public links of somebody made a client stay, as when
   deactivated. A client's remembered `?team=` is dropped.
+
+Built (2026-12-02, `fix18-comments`, `fix18-lists`, `fix18-people`,
+`fix18-externals`): all thirteen findings and the decisions above, each
+in its part's spec. Also decided while building: admins manage staff,
+staff manage externals and clients, their accounts too (inviting,
+activating, renaming, signing in again; `access.md`, "Who manages
+people"); the import doesn't change a merged list's own fields any
+more, nor brings anything into a restored merged source; dates stored
+earlier outside the 20 years stay and move with a shift, only past
+9999 refused; a client newly mentioned in a comment from the item's
+internal time makes that comment's event visible.
 
 **Accepted:** the "edited" time from an internal period shows once the
 item is visible; answers' comments have no palette entry; an edit racing
