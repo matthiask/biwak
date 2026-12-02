@@ -319,6 +319,33 @@ class WhatPushesTest(PushBase):
         self.assertEqual(Notification.objects.filter(user=self.bob).count(), 1)
         self.assertEqual(push.send_due(self.start + dt.timedelta(minutes=15)), 1)
 
+    def test_a_mention_added_to_a_comment_is_pushed(self):
+        """Editing a comment to mention Bob, who read it: the mention is
+        new, pushed (decided 2026-12-02, ``notify.event_mentions()``)"""
+        self.act(lambda: ops.add_comment(self.todo, author=self.ada, content="Poles?"))
+        comment = self.todo.comments.get()
+        lantern.read(self.bob, item=self.todo)
+        with time_machine.travel(self.later(1)):
+            self.act(
+                lambda: ops.edit_comment(
+                    comment,
+                    actor=self.ada,
+                    content=f"Poles, {mentions.syntax(self.bob)}?",
+                )
+            )
+        # Still one, unread again
+        self.assertEqual(Notification.objects.filter(user=self.bob).count(), 1)
+        self.assertEqual(push.send_due(self.later(12)), 1)
+
+    def test_a_mention_removed_before_its_push(self):
+        """Bob, subscribed before, keeps the notification, no longer as
+        mentioned: nothing pushed (decided 2026-12-02)"""
+        self.mention(self.bob)
+        comment = self.todo.comments.get()
+        self.act(lambda: ops.edit_comment(comment, actor=self.ada, content="Poles?"))
+        self.assertEqual(Notification.objects.filter(user=self.bob).count(), 1)
+        self.assertEqual(push.send_due(self.later()), 0)
+
     def test_a_revived_mention_isnt_pushed_twice(self):
         """Pushed, then marked sent without a mail and told again by a
         merged edit: the mention was pushed already (verification round

@@ -1464,8 +1464,9 @@ def changeable_comment(request, comment_id):
 
 @router.patch("comments/{comment_id}/", response=CommentOut)
 def comment_update(request, comment_id: int, data: CommentIn):
-    """Edits one's own comment, no time limit; it shows "edited". Tells
-    nobody: no event, mentions and notifications stay as they were."""
+    """Edits one's own comment, no time limit; it shows "edited". No
+    event: only people it newly mentions are told, a mention removed
+    before its mail sends none (decided 2026-12-02)."""
     comment = changeable_comment(request, comment_id)
     if not data.content.strip():
         bad_request(_("The comment is empty."))
@@ -1481,8 +1482,9 @@ def comment_update(request, comment_id: int, data: CommentIn):
 
 @router.delete("comments/{comment_id}/", response=CommentOut)
 def comment_delete(request, comment_id: int):
-    """Deletes one's own comment: its text, reactions and attachments go,
-    the comment stays with its author and date as "Deleted comment"."""
+    """Deletes one's own comment: its text, reactions, attachments and
+    mentions go (those not mailed yet send nothing), the comment stays
+    with its author and date as "Deleted comment"."""
     comment = ops.delete_comment(
         changeable_comment(request, comment_id), actor=request.user
     )

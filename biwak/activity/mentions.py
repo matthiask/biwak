@@ -22,8 +22,8 @@ from django.utils.translation import gettext as _
 from biwak.accounts.models import User, shows_email
 from biwak.accounts.quiet import away_detail, away_notice
 from biwak.accounts.readers import reader, reading_as  # noqa: F401
-from biwak.activity.models import Mention
-from biwak.activity.notify import people_who_see
+from biwak.activity.models import Mention, Notification
+from biwak.activity.notify import forget_mentions, people_who_see
 from biwak.activity.operations import is_importing, subscribe
 from biwak.organizations.names import (
     display_name,
@@ -364,18 +364,26 @@ def update(item, text, *, comment=None, actor, event=None, previous="", credit=N
     also the rejected ones; those newly mentioned are subscribed (even
     after unsubscribing) and added to ``event.data["mentioned"]``, so
     ``notify()`` tells them. People no longer mentioned are forgotten:
-    mentioning them again counts as new. ``credit`` gives others than
-    ``actor`` and ``event`` the mentions they typed: ``{mentioned person's
-    ID: (actor, event)}`` (docs edited live by several people). Returns
+    mentioning them again counts as new, and what waits to tell them of the
+    mention goes (``notify.forget_mentions()``, decided 2026-12-02).
+    ``credit`` gives others than ``actor`` and ``event`` the mentions they
+    typed: ``{mentioned person's ID: (actor, event)}`` (docs edited live by
+    several people). Returns
     those newly mentioned. Nothing in a template (specs/templates.md):
     mentions there tell nobody and subscribe nobody."""
     if item.project.is_template:
         return []
     ids = mentioned_ids(text)
-    mentions = Mention.objects.filter(item=item, comment=comment)
-    mentions.exclude(user__in=ids).delete()
-    known = set(mentions.values_list("user", flat=True)) | mentioned_ids(previous)
     credit = credit or {}
+    events = [event, *(e for _by, e in credit.values())]
+    mentions = Mention.objects.filter(item=item, comment=comment)
+    # Who and since when, read before the rows of those removed go
+    stored = dict(mentions.values_list("user", "created_at"))
+    removed = {user: at for user, at in stored.items() if user not in ids}
+    if removed:
+        forget_mentions(item, removed, comment=comment, events=events)
+        mentions.filter(user__in=removed).delete()
+    known = (set(stored) - set(removed)) | mentioned_ids(previous)
     known_ids = {}
 
     def known_by(by, user):
@@ -403,11 +411,7 @@ def update(item, text, *, comment=None, actor, event=None, previous="", credit=N
     newly = []
     # Event ID: (event, IDs of those it newly mentions); every event of
     # this save, also those mentioning nobody new
-    told = {
-        e.pk: (e, set())
-        for e in [event, *(e for _by, e in credit.values())]
-        if e is not None
-    }
+    told = {e.pk: (e, set()) for e in events if e is not None}
     # Being mentioned subscribes (specs/notifications.md, "Subscriptions")
     for user, by, by_event in people:
         if user == by:
@@ -417,17 +421,37 @@ def update(item, text, *, comment=None, actor, event=None, previous="", credit=N
         if by_event is not None:
             told.setdefault(by_event.pk, (by_event, set()))[1].add(user.pk)
     for told_event, told_ids in told.values():
-        # A merged edit (``record()``): only who the text mentions after its
-        # last change; somebody mentioned in an earlier part and removed
-        # again doesn't count (told already, they stay told; consistent,
-        # 2026-11-28)
-        before = told_event.data.get("mentioned", [])
-        mentioned = sorted((set(before) & ids) | told_ids)
-        if mentioned == before:
-            continue
-        if mentioned:
-            told_event.data["mentioned"] = mentioned
-        else:
-            del told_event.data["mentioned"]
-        told_event.save(update_fields=["data"])
+        _follow_text(told_event, ids, told_ids)
     return newly
+
+
+def _follow_text(told_event, ids, told_ids):
+    """The event's ``mentioned`` after a save of the text mentioning
+    ``ids``, ``told_ids`` newly (``update()``)"""
+    # A merged edit (``record()``): only who the text mentions after its
+    # last change; somebody mentioned in an earlier part and removed
+    # again doesn't count (consistent, 2026-11-28; not told either,
+    # ``forget_mentions()``, decided 2026-12-02), unless mailed about it
+    # (an edited comment's event)
+    before = told_event.data.get("mentioned", [])
+    mailed = set()
+    if dropped := set(before) - ids:
+        mailed = set(
+            Notification.objects.filter(
+                event=told_event,
+                user__in=dropped,
+                sent_at__isnull=False,
+                skipped=False,
+            ).values_list("user", flat=True)
+        )
+    mentioned = sorted((set(before) & (ids | mailed)) | told_ids)
+    unmentioned = told_event.data.get("unmentioned", [])
+    again = sorted(set(unmentioned) - told_ids)
+    if mentioned == before and again == unmentioned:
+        return
+    for key, value in [("mentioned", mentioned), ("unmentioned", again)]:
+        if value:
+            told_event.data[key] = value
+        else:
+            told_event.data.pop(key, None)
+    told_event.save(update_fields=["data"])

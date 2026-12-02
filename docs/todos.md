@@ -223,10 +223,12 @@ whenever you like; the comment then says "edited" next to its date
 text, reactions and attached files for good; "Deleted comment" stays
 in its place with your name and the date, so the replies after it
 still make sense. Nobody can edit or delete someone else's comment.
-Editing or deleting tells nobody: mails and notifications that went out
-stay as they were, and a mention you add by editing doesn't notify the
-person. The same goes for comments on messages, docs, files and
-check-in answers.
+Editing or deleting doesn't tell the people following the item, and
+mails that went out stay as they were. A mention you add by editing
+notifies the person and subscribes them, as in a new comment; a mention
+you remove (or a comment you delete) before its mail went out sends no
+mail. The same goes for comments on messages, docs, files and check-in
+answers.
 
 Between the comments, quiet lines say what happened to the to-do, oldest
 first, with who did it and when (hover for the exact time): completed

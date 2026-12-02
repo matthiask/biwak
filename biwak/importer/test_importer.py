@@ -3544,7 +3544,11 @@ class PendingTypingTest(ImportCase):
         ).exclude(data__has_key="imported")
         self.assertEqual(len(typed), 1)
         self.assertGreaterEqual(typed[0].created_at, before)
-        self.assertTrue(
+        # Her mention counted (it subscribed Dora); the import's text
+        # removed it before its mail, so it tells her nothing (decided
+        # 2026-12-02, specs/notifications.md, "Removed mentions")
+        self.assertTrue(Subscription.objects.filter(user=dora, item=item).exists())
+        self.assertFalse(
             Notification.objects.filter(user=dora, event__item=item).exists()
         )
         self.assertIn(

@@ -178,7 +178,9 @@ In this order, each step with its tests:
   started waiting (`waiting_since`; verification, 2026-11-29: compared
   with `created_at`, which a merged edit moves, a mention from before
   turning pushes on was pushed with the edit merged into it). A merged
-  edit telling a notification again pushes only a mention new since its
+  edit (or an edited comment, decided 2026-12-02: the comment's
+  mentions, `notify.event_mentions()`) telling a notification again
+  pushes only a mention new since its
   last push or since it was read in the lantern, and made after the
   person's first device subscribed (`notify._seen_pushes()` sets
   `pushed_at` otherwise; verification round 6, 2026-11-29: reading, or

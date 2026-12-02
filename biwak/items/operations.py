@@ -557,8 +557,10 @@ def create_message(
         item=item, content=content, category=category, last_activity_at=item.created_at
     )
     event = created(item, creator)
-    mentions.update(item, f"{title}\n\n{content}", actor=creator, event=event)
+    # Those told anyway subscribed before the mentions: a mention removed
+    # before the mail keeps their notification (``notify.told_anyway()``)
     notify_people(item, actor=creator, also=also)
+    mentions.update(item, f"{title}\n\n{content}", actor=creator, event=event)
     return item
 
 
@@ -617,8 +619,10 @@ def create_doc(
         doc_id=item.pk, title=title, content=content, created_by=creator
     )
     event = created(item, creator)
-    mentions.update(item, f"{title}\n\n{content}", actor=creator, event=event)
+    # Those told anyway subscribed before the mentions: a mention removed
+    # before the mail keeps their notification (``notify.told_anyway()``)
     notify_people(item, actor=creator, also=also)
+    mentions.update(item, f"{title}\n\n{content}", actor=creator, event=event)
     return item
 
 
@@ -744,8 +748,10 @@ def _create_upload(
     if batch and more:
         data["more"] = True
     event = created(item, creator, **data)
-    mentions.update(item, f"{item.title}\n\n{description}", actor=creator, event=event)
+    # Those told anyway subscribed before the mentions: a mention removed
+    # before the mail keeps their notification (``notify.told_anyway()``)
     notify_people(item, actor=creator, also=also)
+    mentions.update(item, f"{item.title}\n\n{description}", actor=creator, event=event)
     return item
 
 
@@ -825,20 +831,58 @@ def _locked_comment(comment, actor):
     return comment
 
 
+def comment_event(comment):
+    """The ``commented`` event of posting the comment (``data["comment"]``),
+    None for comments without one"""
+    return (
+        Event.objects
+        .select_related("item")
+        .filter(item=comment.item_id, action=Action.COMMENTED, data__comment=comment.pk)
+        .order_by("pk")
+        .first()
+    )
+
+
+def _comment_mentions(comment, content, *, actor, previous):
+    """The mentions of the comment's new text (``mentions.update()``),
+    through the event of posting it: those it newly mentions are subscribed
+    and told after the commit, nobody else (``notify(only=)``; a mail
+    about the comment sent already, a new one), and mentions removed
+    before their mail send none (decided 2026-12-02 by the user). No new
+    event."""
+    from biwak.activity.notify import notify
+
+    event = comment_event(comment)
+    newly = mentions.update(
+        comment.item,
+        content,
+        comment=comment,
+        actor=actor,
+        event=event,
+        previous=previous,
+    )
+    if newly and event is not None:
+        ids = [user.pk for user in newly]
+        transaction.on_commit(lambda: notify(event.pk, only=ids), robust=True)
+
+
 @transaction.atomic
 def edit_comment(comment, *, actor, content):
     """Its author's new text, no time limit; ``edited_at`` says when
-    (shown as "edited"). Like ticking a box: no event, nobody told and
-    nobody subscribed; mentions, notifications and mails stay as they
-    were (decided 2026-12-02, GitHub issue #12). The pages showing the item
-    update. Returns the comment."""
+    (shown as "edited"). No event, the comment's subscribers aren't told;
+    people newly mentioned are subscribed and told through the comment's
+    event, a mention removed before its mail sends none
+    (``_comment_mentions()``, decided 2026-12-02 by the user, GitHub issue
+    #12). The pages showing the item update. Returns the comment."""
     comment = _locked_comment(comment, actor)
     item = comment.item
     content = attachments.link(item, content, actor=actor)
     if content != comment.content:
+        previous = comment.content
         comment.content = content
         comment.edited_at = comment.updated_at = timezone.now()
         comment.save(update_fields=["content", "edited_at", "updated_at"])
+        _comment_mentions(comment, content, actor=actor, previous=previous)
         live.changed(item, action="comment_edited", actor=actor)
     read_by_acting(actor, item)
     return comment
@@ -849,8 +893,10 @@ def delete_comment(comment, *, actor):
     """Its author deletes it: not removed, which would be confusing (the
     replies after it), but emptied, ``deleted_at`` set, its reactions and
     attachments gone; the row stays with author and date, saying "Deleted
-    comment". Mentions, notifications and mails stay as they were (decided
-    2026-12-02, GitHub issue #12). Returns the comment."""
+    comment" (decided 2026-12-02, GitHub issue #12). Its mentions are
+    removed: those not mailed yet send nothing (``_comment_mentions()``,
+    decided 2026-12-02 by the user); the other notifications and mails
+    about it stay as they were. Returns the comment."""
     from biwak.reactions.models import Reaction
 
     comment = _locked_comment(comment, actor)
@@ -865,6 +911,7 @@ def delete_comment(comment, *, actor):
         )
     attachments.drop(item, comment.content, keep=others)
     Reaction.objects.filter(comment=comment).delete()
+    _comment_mentions(comment, "", actor=actor, previous=comment.content)
     comment.content = ""
     comment.deleted_at = comment.updated_at = timezone.now()
     comment.save(update_fields=["content", "deleted_at", "updated_at"])

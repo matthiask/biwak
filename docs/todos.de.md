@@ -262,11 +262,14 @@ Deine eigenen Kommentare haben ein Menü „…“: **Kommentar bearbeiten…**
 Reaktionen und angehängten Dateien endgültig; an seiner Stelle bleibt
 „Gelöschter Kommentar“ mit deinem Namen und dem Datum, damit die
 Antworten danach verständlich bleiben. Die Kommentare anderer kann
-niemand bearbeiten oder löschen. Bearbeiten und Löschen sagt niemandem
-etwas: Mails und Benachrichtigungen, die schon verschickt sind, bleiben,
-wie sie waren, und eine Erwähnung, die du beim Bearbeiten hinzufügst,
-benachrichtigt die Person nicht. Dasselbe gilt für Kommentare zu
-Mitteilungen, Dokumenten, Dateien und Antworten auf Check-ins.
+niemand bearbeiten oder löschen. Bearbeiten und Löschen sagt denen, die
+dem Eintrag folgen, nichts, und Mails, die schon verschickt sind,
+bleiben, wie sie waren. Eine Erwähnung, die du beim Bearbeiten
+hinzufügst, benachrichtigt die Person und abonniert sie, wie in einem
+neuen Kommentar; eine Erwähnung, die du entfernst (oder ein Kommentar,
+den du löschst), bevor ihre Mail verschickt ist, verschickt keine Mail.
+Dasselbe gilt für Kommentare zu Mitteilungen, Dokumenten, Dateien und
+Antworten auf Check-ins.
 
 Zwischen den Kommentaren sagen leise Zeilen, was mit dem To-do passiert
 ist, das Älteste zuerst, mit wer und wann (mit der Maus darüber die
