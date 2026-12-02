@@ -372,6 +372,10 @@ def reasonable_range(today=None):
 
 
 def is_reasonable(value):
+    """Whether a date (or its ISO string, which operations take as the
+    model's fields do) is within ``REASONABLE_YEARS`` of today"""
+    if isinstance(value, str):
+        value = dt.date.fromisoformat(value)
     earliest, latest = reasonable_range()
     return earliest <= value <= latest
 
