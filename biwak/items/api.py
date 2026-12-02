@@ -16,7 +16,7 @@ from pydantic import StringConstraints
 
 from biwak import schedules
 from biwak.accounts.models import Color
-from biwak.activity.mentions import resolve as resolve_mentions
+from biwak.activity.mentions import resolve as resolve_mentions, resolve_for_new
 from biwak.activity.models import Action, Event
 from biwak.activity.operations import (
     NOTE_LENGTH,
@@ -174,7 +174,12 @@ def list_create(request, project_id: int, data: ListIn):
         item = ops.create_list(
             project=project,
             title=data.title,
-            description=data.description,
+            description=resolve_for_new(
+                project,
+                data.visible_to_clients,
+                data.description,
+                author=request.user,
+            ),
             creator=request.user,
             visible=data.visible_to_clients,
         )
@@ -208,6 +213,13 @@ def list_update(request, list_id: int, data: ListPatch):
         "archived" in given and data.archived is None
     ):
         bad_request(_("Leave out what doesn't change instead of sending null."))
+    if "description" in changes:
+        changes["description"] = resolve_mentions(
+            item,
+            changes["description"],
+            author=request.user,
+            previous=item.todolist.description,
+        )
     if changes:
         try:
             ops.update_list(item, actor=request.user, **changes)

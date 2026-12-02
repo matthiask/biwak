@@ -289,6 +289,105 @@ class MentionsTest(TestCase):
         )
 
 
+class ListDescriptionMentionsTest(TestCase):
+    """A list's description mentions like every other text: tells and
+    subscribes (decided 2026-12-02, verification round 12)"""
+
+    def setUp(self):
+        self.ada = person("Ada")
+        self.bob = person("Bob")
+        self.cleo = person("Cleo", client=True)
+        self.project = project(members=[self.ada, self.cleo])
+
+    def assertMentioned(self, item, *users):
+        self.assertEqual(
+            set(Mention.objects.filter(item=item).values_list("user", flat=True)),
+            {user.pk for user in users},
+        )
+        for user in users:
+            self.assertTrue(Subscription.objects.filter(user=user, item=item).exists())
+        event = Event.objects.get(item=item, action=Action.CREATED)
+        self.assertEqual(
+            sorted(event.data.get("mentioned", [])), sorted(u.pk for u in users)
+        )
+
+    def test_operations(self):
+        shared = ops.create_list(
+            project=self.project,
+            title="Shared",
+            creator=self.ada,
+            visible=True,
+            description=f"Ask {mentions.syntax(self.bob)}",
+        )
+        self.assertMentioned(shared, self.bob)
+        ops.update_list(
+            shared,
+            actor=self.ada,
+            description=f"Ask {mentions.syntax(self.bob)} and {mentions.syntax(self.cleo)}",
+        )
+        self.assertEqual(
+            set(Mention.objects.filter(item=shared).values_list("user", flat=True)),
+            {self.bob.pk, self.cleo.pk},
+        )
+        self.assertTrue(
+            Subscription.objects.filter(user=self.cleo, item=shared).exists()
+        )
+        # Only who is new is told
+        event = Event.objects.filter(item=shared, action=Action.EDITED).latest("pk")
+        self.assertEqual(event.data["mentioned"], [self.cleo.pk])
+        # Removed: forgotten
+        ops.update_list(shared, actor=self.ada, description="Nobody")
+        self.assertFalse(Mention.objects.filter(item=shared).exists())
+
+    def test_internal_lists_dont_mention_clients(self):
+        internal = ops.create_list(
+            project=self.project,
+            title="Internal",
+            creator=self.ada,
+            description=mentions.syntax(self.cleo),
+        )
+        self.assertFalse(Mention.objects.filter(item=internal).exists())
+
+    def test_mails(self):
+        with self.captureOnCommitCallbacks(execute=True):
+            ops.create_list(
+                project=self.project,
+                title="Shared",
+                creator=self.ada,
+                visible=True,
+                description=f"Ask {mentions.syntax(self.bob)}",
+            )
+        mail.outbox.clear()
+        with self.captureOnCommitCallbacks(execute=True):
+            send_mails(now=timezone.now() + dt.timedelta(minutes=11))
+        self.assertEqual([message.to for message in mail.outbox], [[self.bob.email]])
+
+    def test_api(self):
+        _token, secret = APIToken.create_for(user=self.ada, title="T", access="write")
+        headers = {"authorization": f"Bearer {secret}"}
+        response = self.client.post(
+            f"/api/v1/projects/{self.project.pk}/lists/",
+            # Resolved as in the other texts (``mentions.resolve()``)
+            {"title": "Shared", "description": "Ask @Bob"},
+            content_type="application/json",
+            headers=headers,
+        )
+        self.assertEqual(response.status_code, 201, response.content)
+        item = Item.objects.get(pk=response.json()["id"])
+        self.assertMentioned(item, self.bob)
+        response = self.client.patch(
+            f"/api/v1/lists/{item.pk}/",
+            {"description": "Ask @Bob and @ada@example.org"},
+            content_type="application/json",
+            headers=headers,
+        )
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(
+            set(Mention.objects.filter(item=item).values_list("user", flat=True)),
+            {self.bob.pk, self.ada.pk},
+        )
+
+
 class NewItemMentionsTest(TestCase):
     """The @ list of the new message, doc and file forms: who will see the
     item that doesn't exist yet"""

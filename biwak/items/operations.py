@@ -277,7 +277,9 @@ def create_list(
     )
     description = attachments.link(item, description, actor=creator)
     TodoList.objects.create(item=item, description=description, view=view)
-    created(item, creator)
+    event = created(item, creator)
+    # Like every other text (decided 2026-12-02, verification round 12)
+    mentions.update(item, f"{title}\n\n{description}", actor=creator, event=event)
     return item
 
 
@@ -2632,6 +2634,7 @@ def update_list(
     ):
         raise Gone
     todolist = item.todolist
+    previous = f"{item.title}\n\n{todolist.description}"
     edited = False
     if title is not _UNCHANGED and title != item.title:
         item.title = title
@@ -2650,7 +2653,16 @@ def update_list(
     if fields:
         todolist.save(update_fields=fields)
     if edited or fields:
-        record(actor=actor, action=Action.EDITED, project=item.project, item=item)
+        event = record(
+            actor=actor, action=Action.EDITED, project=item.project, item=item
+        )
+        mentions.update(
+            item,
+            f"{item.title}\n\n{todolist.description}",
+            actor=actor,
+            event=event,
+            previous=previous,
+        )
         read_by_acting(actor, item)
     return item
 
