@@ -14,6 +14,7 @@ from biwak.accounts.models import APIToken
 from biwak.activity.models import Event, Mention, Notification, Subscription
 from biwak.activity.notify import notify
 from biwak.activity.operations import subscribe
+from biwak.collab import live, ytext
 from biwak.files.models import Attachment
 from biwak.files.test_attachments import upload
 from biwak.items import editing, operations as ops
@@ -23,7 +24,7 @@ from biwak.reactions import operations as reaction_ops
 from biwak.reactions.models import Reaction
 from biwak.richtext import checklists
 from biwak.search import queries
-from biwak.test_utils import MODAL, assert_modal, person, project
+from biwak.test_utils import MODAL, assert_modal, bare_doc, person, project
 
 
 class Fixture(TestCase):
@@ -196,6 +197,24 @@ class OperationsTest(Fixture):
         self.assertEqual(
             list(Attachment.objects.values_list("name", flat=True)), ["shared.png"]
         )
+
+    def test_a_docs_typing_keeps_attachments(self):
+        """A comment's file copied into a doc's live editor stays when the
+        comment goes before the typing is saved (found 2026-12-02,
+        verification of the risks: deleted, the doc saved with a dead
+        reference)"""
+        doc = bare_doc(project=self.project, title="Minutes", creator=self.ada)
+        image = upload(self.project, self.ada, "image.png")
+        edited = upload(self.project, self.ada, "edited.png")
+        comment = ops.add_comment(
+            doc, author=self.ada, content=f"{image.markdown} {edited.markdown}"
+        )
+        live.prepare(doc.pk)
+        text = f"Minutes\n\n{image.markdown} {edited.markdown}"
+        live.append(doc.pk, ytext.edit(live.load(doc.pk), text), self.bob)
+        ops.edit_comment(comment, actor=self.ada, content=image.markdown)
+        ops.delete_comment(comment, actor=self.ada)
+        self.assertEqual(Attachment.objects.filter(item=doc).count(), 2)
 
     def test_ticking_isnt_editing(self):
         """Ticking a box of a comment changes it, but it's no "edited" """

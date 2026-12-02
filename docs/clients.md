@@ -106,7 +106,8 @@ palette.
   account open that one and never need a public link.
 - A public link expires after **1, 3, 7 or 30 days** (7 unless you
   choose otherwise). Anybody with it can read the title, the text, its
-  attachments and the file, without signing in; no comments, no project,
+  attachments and the file, without signing in; no comments (nor their
+attachments), no project,
   nobody else. Links to other items in the text still need an account.
 - An item has one public link at a time: creating a new one replaces
   it. **Stop sharing** ends it at once. While it's live, staff see a

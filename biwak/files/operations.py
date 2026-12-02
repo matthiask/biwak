@@ -28,6 +28,7 @@ from biwak.activity.operations import (
 )
 from biwak.collab import live, ytext
 from biwak.files import attachments
+from biwak.files.models import Attachment
 from biwak.files.titles import doc_title
 from biwak.items import editing, operations as ops
 from biwak.items.models import (
@@ -118,6 +119,7 @@ def update_message(
         item.save(update_fields=["title", "updated_at"])
         edited.append("title")
     fields = []
+    content_was = message.content
     if content is not _UNCHANGED and content != message.content:
         message.content = attachments.link(item, content, actor=actor)
         fields.append("content")
@@ -126,6 +128,8 @@ def update_message(
         fields.append("category")
     if fields:
         message.save(update_fields=fields)
+    if "content" in fields:
+        ops.drop_unused(item, content_was)
     if edited or fields:
         # What changed, for the timeline (specs/timeline.md)
         event = record(
@@ -208,12 +212,7 @@ def _save_version(doc, *, title, content, authors, force=False):
     ``saves`` notes who typed when (``_typed_since()``). Returns the
     version."""
     latest = doc.versions.first()
-    if (
-        force
-        or latest is None
-        or latest.kept
-        or latest.created_at < _now() - VERSION_WINDOW
-    ):
+    if _starts_version(latest, force=force):
         version = DocVersion.objects.create(
             doc=doc, title=title, content=content, created_by=authors[0], kept=force
         )
@@ -239,6 +238,34 @@ def _save_version(doc, *, title, content, authors, force=False):
     )
     version.coauthors.set(coauthors)
     return _saved_by(version, authors, saves)
+
+
+def _starts_version(latest, *, force=False):
+    """Whether a save starts a new version after ``latest``, the doc's
+    newest one (``_save_version()``)"""
+    return (
+        force
+        or latest is None
+        or latest.kept
+        or latest.created_at < _now() - VERSION_WINDOW
+    )
+
+
+def _drop_unused(item):
+    """When a save starts a new version: the doc's attachments none of its
+    texts uses (``ops.texts_of()``: its content, every version, the typing
+    not saved yet, its comments) and older than a version's window are
+    deleted, a file with its last row (decided 2026-12-02 by the user,
+    verification of the risks: like a file edited out of other texts). Not
+    at every save: the window's version is replaced while it lasts, and
+    undo or moving an image (cut, a pause, paste) brings it back; a
+    younger one may be an upload whose typing isn't stored yet. What a
+    version holds stays as long as the version, so restoring it shows
+    it."""
+    keys = Attachment.objects.filter(
+        item=item, created_at__lt=_now() - VERSION_WINDOW
+    ).values_list("key", flat=True)
+    attachments.drop_keys(item, list(keys), keep=ops.texts_of(item))
 
 
 def _typed_since(version, base):
@@ -399,9 +426,12 @@ def _store(item, doc, merged, *, actor, new_version):
             previous=previous,
             credit={pk: (author, by_author[author]) for pk, author in typed.items()},
         )
+    starts = _starts_version(doc.versions.first(), force=new_version)
     _save_version(
         doc, title=item.title, content=content, authors=authors, force=new_version
     )
+    if starts:
+        _drop_unused(item)
     if changed:
         # Whoever typed it edited the doc (specs/lantern.md)
         for author in editors:
@@ -930,8 +960,10 @@ def update_upload(item, *, actor, title=_UNCHANGED, description=_UNCHANGED, base
         item.save(update_fields=["title", "updated_at"])
         edited.append("title")
     if description is not _UNCHANGED and description != upload.description:
+        description_was = upload.description
         upload.description = attachments.link(item, description, actor=actor)
         upload.save(update_fields=["description"])
+        ops.drop_unused(item, description_was)
         edited.append("description")
     if edited:
         # What changed, for the timeline (specs/timeline.md)

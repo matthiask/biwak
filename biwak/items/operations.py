@@ -895,7 +895,12 @@ def _locked_comment(comment, actor):
     """The comment read again under its item's root's lock (as a switch
     locks it) and its own: ``Gone`` when the person can't see its item
     anymore, ``PermissionDenied`` unless they wrote it, ``CommentDeleted``
-    once deleted"""
+    once deleted. A doc's row before the root, as a doc's save locks it:
+    the typing waits, so what it uses stays (``drop_unused()``; found
+    2026-12-02, verification of the risks: a file copied into the live
+    editor was deleted with its comment)."""
+    if comment.item.kind == Kind.DOC:
+        _lock_docs(comment.item)
     visibility.lock_roots(comment.item)
     comment = (
         Comment.objects
@@ -959,20 +964,40 @@ def _comment_mentions(comment, content, *, actor, previous):
         transaction.on_commit(lambda: notify(event.pk, only=ids), robust=True)
 
 
-def _other_texts(comment):
-    """The item's texts but the comment, whose attachments stay when the
-    comment drops them (``attachments.drop()``): its own text, its other
-    comments, a doc's versions"""
-    item = comment.item
-    others = [
-        text_of(item),
-        *item.comments.exclude(pk=comment.pk).values_list("content", flat=True),
-    ]
+def texts_of(item):
+    """Every text of ``item`` that may reference its attachments, as stored
+    now: its own (``text_of()``, a list's description), its comments, a
+    doc's versions and what's typed in it and not saved yet (read with the
+    doc's row locked, ``_lock_docs()``: typing waits for it)"""
+    from biwak.collab import live as collab_live
+
+    texts = list(Comment.objects.filter(item=item).values_list("content", flat=True))
+    if item.kind == Kind.LIST:
+        texts += TodoList.objects.filter(item=item).values_list(
+            "description", flat=True
+        )
+    elif item.kind in TEXT_FIELDS:
+        name, field = TEXT_FIELDS[item.kind]
+        model = Item._meta.get_field(name).related_model
+        texts += model.objects.filter(item=item).values_list(field, flat=True)
     if item.kind == Kind.DOC:
-        others += DocVersion.objects.filter(doc=item.pk).values_list(
+        texts += DocVersion.objects.filter(doc=item.pk).values_list(
             "content", flat=True
         )
-    return others
+        texts.append(collab_live.current_text(Doc.objects.get(item=item)))
+    return texts
+
+
+def drop_unused(item, previous):
+    """Deletes the attachments of ``item`` that ``previous``, one of its
+    texts before an edit or a deleted comment's, referenced and none of
+    its texts uses now (``texts_of()``): a file edited out of a text or a
+    comment, a deleted comment's, goes unless another text of the item
+    still shows it (decided 2026-12-02 by the user, round 12 and the
+    risks after round 13). Call it once the new text is stored. Docs typed
+    live drop theirs when a version starts (``files.operations``)."""
+    if REFERENCE.search(previous or ""):
+        attachments.drop(item, previous, keep=texts_of(item))
 
 
 @transaction.atomic
@@ -994,12 +1019,12 @@ def edit_comment(comment, *, actor, content, base=None):
     content = attachments.link(item, content, actor=actor)
     if content != comment.content:
         previous = comment.content
-        # Files edited out go, unless another text of the item uses them
-        # (decided 2026-12-02, verification round 12)
-        attachments.drop(item, previous, keep=[content, *_other_texts(comment)])
         comment.content = content
         comment.edited_at = comment.updated_at = timezone.now()
         comment.save(update_fields=["content", "edited_at", "updated_at"])
+        # Files edited out go, unless another text of the item uses them
+        # (decided 2026-12-02, verification round 12)
+        drop_unused(item, previous)
         _comment_mentions(comment, content, actor=actor, previous=previous)
         live.changed(item, action="comment_edited", actor=actor)
     read_by_acting(actor, item)
@@ -1019,12 +1044,13 @@ def delete_comment(comment, *, actor):
 
     comment = _locked_comment(comment, actor)
     item = comment.item
-    attachments.drop(item, comment.content, keep=_other_texts(comment))
     drop_comment_reactions(comment)
-    _comment_mentions(comment, "", actor=actor, previous=comment.content)
+    previous = comment.content
+    _comment_mentions(comment, "", actor=actor, previous=previous)
     comment.content = ""
     comment.deleted_at = comment.updated_at = timezone.now()
     comment.save(update_fields=["content", "deleted_at", "updated_at"])
+    drop_unused(item, previous)
     if item.kind == Kind.MESSAGE:
         refresh_message_activity(item)
     live.changed(item, action="comment_deleted", actor=actor)
@@ -1625,6 +1651,7 @@ def update_todo(
         item.save(update_fields=["title", "updated_at"])
         edited = True
     fields = []
+    notes_was = todo.notes
     if notes is not _UNCHANGED and notes != todo.notes:
         todo.notes = attachments.link(item, notes, actor=actor)
         fields.append("notes")
@@ -1649,6 +1676,8 @@ def update_todo(
     anchor = _anchor(todo, renewed="recurrence" in fields)
     if fields or anchor:
         todo.save(update_fields=fields + anchor)
+    # Files edited out of the notes
+    drop_unused(item, notes_was if "notes" in fields else "")
     if edited or fields:
         # Edits merge into one event per editing session (record()); what
         # changed and the new title and due date, for the timeline
@@ -2793,10 +2822,13 @@ def update_list(
     ]
     if "description" in fields:
         description = attachments.link(item, description, actor=actor)
+    description_was = todolist.description
     for name in fields:
         setattr(todolist, name, description if name == "description" else view)
     if fields:
         todolist.save(update_fields=fields)
+    if "description" in fields:
+        drop_unused(item, description_was)
     if edited or fields:
         event = record(
             actor=actor, action=Action.EDITED, project=item.project, item=item

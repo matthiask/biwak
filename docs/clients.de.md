@@ -124,7 +124,7 @@ teilen: **Teilen…** im Menü „Mehr“ des Eintrags oder in der Palette.
 - Ein öffentlicher Link läuft nach **1, 3, 7 oder 30 Tagen** ab (7, wenn
   du nichts anderes wählst). Alle, die ihn haben, können den Titel, den
   Text, seine Anhänge und die Datei lesen, ohne sich anzumelden; keine
-  Kommentare, kein Projekt, niemand sonst. Links zu anderen Einträgen im
+  Kommentare (auch nicht deren Anhänge), kein Projekt, niemand sonst. Links zu anderen Einträgen im
   Text brauchen weiterhin ein Konto.
 - Ein Eintrag hat jeweils einen öffentlichen Link: Ein neuer ersetzt den
   alten. **Nicht mehr teilen** beendet ihn sofort. Solange er gilt, sehen

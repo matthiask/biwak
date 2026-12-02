@@ -401,6 +401,21 @@ class PublicPageTest(Fixture, TestCase):
         link_ops.stop_public_link(self.todo, actor=self.ada)
         self.assertEqual(self.client.get(url).status_code, 404)
 
+    def test_only_attachments_of_the_items_own_text(self):
+        """Not a comment's, not one edited out of the text (found
+        2026-12-02, verification of the risks: every attachment of the
+        item was served)"""
+        commented = upload(self.project, self.ada, name="commented.png")
+        ops.add_comment(self.todo, author=self.ada, content=commented.markdown)
+        own = upload(self.project, self.ada)
+        ops.update_todo(self.todo, actor=self.ada, notes=own.markdown)
+        link = self.share()
+        url = f"/p/{link.token}/attachments/{{}}/x.png"
+        self.assertEqual(self.client.get(url.format(own.key)).status_code, 200)
+        self.assertEqual(self.client.get(url.format(commented.key)).status_code, 404)
+        ops.update_todo(self.todo, actor=self.ada, notes="Nothing")
+        self.assertEqual(self.client.get(url.format(own.key)).status_code, 404)
+
     def test_file_download_and_preview(self):
         item = ops.create_upload(
             project=self.project,

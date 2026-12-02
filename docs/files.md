@@ -168,7 +168,10 @@ who can see the item. In a doc, an image shows at once in everybody's
 editor. An image or file copied from another item into a text (a doc,
 a to-do's notes, a message, a comment, an answer) becomes that text's
 own when it's saved, if you can see the item it came from; otherwise it
-shows as "attachment".
+shows as "attachment". A file you take out of a text is deleted once
+it's saved, unless another text of the item (its comments, say) still
+shows it. A doc keeps its files as long as one of its versions shows
+them, so restoring a version brings them back.
 
 ## Visibility
 
