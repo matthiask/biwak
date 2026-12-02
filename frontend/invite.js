@@ -9,7 +9,9 @@
 // The address of somebody the inviter may know fills in their name too
 // ("Filled in from a person"): only into an empty name field or one this
 // script filled, so a name typed (or sent back with the form's errors)
-// stays; another address takes the name it filled away again.
+// stays; another address takes the name it filled away again. A known
+// colleague's row says "Staff", their role, also where the form says
+// "Staff (external)" (staff_label).
 
 function show(root) {
   for (const button of root.querySelectorAll?.("[data-invite-add]") ?? [])
@@ -71,7 +73,12 @@ document.addEventListener("change", async (event) => {
   latest.set(row, lookup)
   const response = await fetch(url, { headers: { Accept: "application/json" } })
   if (!response.ok || latest.get(row) !== lookup) return
-  const { organization, role, name } = await response.json()
+  const {
+    organization,
+    role,
+    name,
+    staff_label: staffLabel,
+  } = await response.json()
   if (latest.get(row) !== lookup) return
   const fullName = row.querySelector("[name$=-full_name]")
   if (
@@ -91,6 +98,13 @@ document.addEventListener("change", async (event) => {
     org.value = organizationValue(org, fits ? organization : null)
   if (isClient && role && !touched.has(isClient))
     isClient.value = role === "staff" ? "" : "1"
+  // A known colleague's role says "Staff", not the form's "Staff
+  // (external)" (staff_label); other addresses get the form's label back
+  const staff = isClient?.querySelector('option[value=""]')
+  if (staff) {
+    staff.dataset.label ??= staff.textContent
+    staff.textContent = staffLabel ?? staff.dataset.label
+  }
 })
 
 show(document)

@@ -272,7 +272,9 @@ audit log), delete only without people. Externals manage none
 - **Inviting staff:** own staff invite staff as externals (decided
   2026-12-02 by the user, verification round 12: "staff manages
   externals"), admins own staff too: for staff who aren't admins the
-  choice says "Staff (external)" (decided 2026-12-02 by the user). An
+  choice says "Staff (external)" (decided 2026-12-02 by the user), a
+  known colleague's row "Staff", their role (decided 2026-12-02 by the
+  user, verification round 13, `invitations.staff_label()`). An
   organization left empty is the one of the address's domain, if any,
   as the page says under the rows; without one the person is an
   individual external. Admins can pick the own organization. ("Move to

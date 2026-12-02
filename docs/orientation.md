@@ -297,7 +297,8 @@ staff for your own and external organizations, client otherwise (your
 own organization only for admins), unless
 you changed those fields in that row. The address of somebody who has
 an account fills in their name, organization and role instead (a name you
-typed stays; you can change what was filled in). The command line and
+typed stays; you can change what was filled in); your own staff's role
+says "Staff". The command line and
 the API fill in nothing: give the name there. A new organization typed in a row
 is a client organization for a client, an external one for staff. "Add another" adds a row. New
 people get one mail naming the projects; people who have an account are

@@ -98,7 +98,13 @@ The form is `biwak/projects/invitations.py` with `frontend/invite.js`;
   address, never a list, and isn't rate-limited: it tells the inviter
   nothing the People page doesn't. `invite_address()` answers `name`
   too (null for an unknown address or a person without a name, whose
-  name the row has to give). The name is filled in only into an empty
+  name the row has to give) and `staff_label`, the staff choice's label
+  for them: "Staff" for own staff, whose role it is, also where the
+  form says "Staff (external)" (staff who aren't admins), null
+  otherwise; the row sent back with an error in another row says it too
+  (`invitations.staff_label()`; decided 2026-12-02 by the user,
+  verification round 13: a colleague's row said "Staff (external)").
+  The name is filled in only into an empty
   field or one the script filled, so a typed name stays and another
   address takes the filled one away again; filled fields are ordinary
   fields, changed like typed ones. The account keeps its name and

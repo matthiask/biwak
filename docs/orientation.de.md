@@ -342,7 +342,8 @@ sonst Kund:in (die eigene Organisation nur für Admins), ausser du hast
 diese Felder in der Zeile geändert. Die
 Adresse von jemandem mit einem Konto setzt stattdessen den Namen, die
 Organisation und die Rolle dieser Person ein (ein Name, den du eingegeben hast,
-bleibt; was eingesetzt wurde, kannst du ändern). Die Kommandozeile und
+bleibt; was eingesetzt wurde, kannst du ändern); bei den eigenen
+Mitarbeitenden steht als Rolle „Team“. Die Kommandozeile und
 die API setzen nichts ein: Gib dort den Namen an. Eine
 neue Organisation, die du in einer Zeile eingibst, ist für Kund:innen
 eine Organisation von Kund:innen, für Mitarbeitende eine externe. „Weitere hinzufügen“ fügt eine
