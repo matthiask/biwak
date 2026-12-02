@@ -478,7 +478,15 @@ project. Waiting for Basecamp's account export to confirm the plan.
   goes to the list that stays: merged into the twin, everything of the
   Basecamp list goes there and it stays internal; the twin merged into
   its original, later runs put the internal to-dos into the original,
-  visible, as the merge did with the twin's (no new twin is made).
+  visible, as the merge did with the twin's (no new twin is made). **The
+  twin merged into another visible list** (decided 2026-12-02 by the
+  user, verification round 13: later runs put Basecamp's new and changed
+  internal to-dos there, visible to clients): they go into a new
+  "<target> (internal)" twin of the target, in its project, made by the
+  import now (`Importer._shown_by_merge()`); the twin's mapping moves
+  there, still noted `merged_from`, so it keeps the target's name. What
+  the merge brought into the target stays there until Basecamp changes
+  it. Nothing internal becomes visible through the import.
   Basecamp's changes of the list itself (title, description, visibility,
   archiving, trashing and restoring) don't change the target
   (`Importer._merged_list()`): it's another list, which may be imported

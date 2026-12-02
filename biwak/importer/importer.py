@@ -2361,11 +2361,11 @@ class Importer(Resolver):
             key = where.pk if where is not None else None
             if key not in found:
 
-                def create(where, creating):
+                def create(where, creating, title=None):
                     with creating():
                         return ops.create_folder(
                             project=where,
-                            title=twin_title(container["title"]),
+                            title=title or twin_title(container["title"]),
                             creator=creator,
                             parent=None,
                             visible=False,
@@ -2571,11 +2571,11 @@ class Importer(Resolver):
         key = (bc_type, container["id"], where.pk if where is not None else None)
         if key not in self._internal_lists:
 
-            def create(where, creating):
+            def create(where, creating, title=None):
                 with creating():
                     item = ops.create_list(
                         project=where,
-                        title=twin_title(container["title"]),
+                        title=title or twin_title(container["title"]),
                         creator=creator,
                         visible=False,
                     )
@@ -2613,7 +2613,10 @@ class Importer(Resolver):
         import's reaction to Biwak's change: now, by nobody (verification
         round 9: it was dated at the container's creation in Basecamp, by
         the creator of what went into it), and noted on its mapping
-        (``done["made_again"]``) for its groups (``_internal_group()``)."""
+        (``done["made_again"]``) for its groups (``_internal_group()``).
+        One merged in Biwak into a visible list other than its original is
+        replaced by a new twin of that list, in its project
+        (``_shown_by_merge()``)."""
         original = self._find(original_type, container["id"])
         key = bc_type
         if where is not None and original is not None:
@@ -2625,13 +2628,21 @@ class Importer(Resolver):
         if not make and mapped is None:
             return None
         made_again = make and mapped is not None and found is None
-        if made_again:
+        target = (
+            found if make and self._shown_by_merge(mapped, found, original) else None
+        )
+        if made_again or target is not None:
             if not self.dry:
                 mapped.delete()
             self._mappings[key, container["id"]] = None
+        if target is not None:
+            where = target.project
 
         def made():
-            if made_again:
+            if target is not None:
+                item = create(where, self._now, title=twin_title(target.title))
+                Event.objects.filter(item=item).update(actor=None)
+            elif made_again:
                 item = create(where, self._now)
                 Event.objects.filter(item=item).update(actor=None)
             else:
@@ -2653,10 +2664,30 @@ class Importer(Resolver):
         twin = self._upsert(key, container, create=made, into=where, texts=False)
         if made_again and twin is not None:
             self._note(key, container, made_again=timezone.now().isoformat())
+        if target is not None and twin is not None:
+            # Still the merge's: named after the target, not its original
+            # (``_twins()``), nor following it into the trash (``twins()``)
+            self._note(key, container, **{MERGED_FROM: mapped.done[MERGED_FROM]})
         when = self._noted(key, container).get("made_again")
         if twin is not None and when:
             self._twins_made_again[twin.pk] = dt.datetime.fromisoformat(when)
         return twin
+
+    def _shown_by_merge(self, mapped, found, original):
+        """Whether the twin (``mapped``, ``found``) was merged in Biwak into
+        a list visible to clients other than its original's: what is
+        internal in Basecamp goes into a new "(internal)" twin of that
+        list, by the import (decided 2026-12-02 by the user, verification
+        round 13: it went into the visible list); the twin merged into its
+        original (or into the list the original was merged into) brings
+        it there, as the merge did (round 12)"""
+        return (
+            mapped is not None
+            and MERGED_FROM in mapped.done
+            and isinstance(found, Item)
+            and found.is_client_visible
+            and (original is None or found.pk != original.pk)
+        )
 
     def _internal_group(self, item, group):
         """The twin of the group being imported in the internal list ``item``:

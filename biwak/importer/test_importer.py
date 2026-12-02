@@ -5984,6 +5984,56 @@ class ListMergedLaterTest(ImportCase):
         self.run_import()
         self.assertActive("Cooking plan")
 
+    def test_its_twin_into_another_visible_list(self):
+        """The twin merged into a visible list other than its original:
+        Basecamp's new and changed internal to-dos go into a new
+        "(internal)" twin of the target, not visible to clients there
+        (decided 2026-12-02, verification round 13)"""
+        menu = ops.create_list(
+            project=self.project, title="Menu", creator=self.ada, visible=True
+        )
+        self.merge("Kitchen plan (internal)", "Menu")
+        self.change(
+            "/todolists/301/todos.json", 1, title="Raise the rate for Cleo again"
+        )
+        self.add(
+            "/todolists/301/todos.json",
+            1,
+            3093,
+            "Hide the receipts",
+            visible_to_clients=False,
+        )
+        report = self.run_import()
+        self.assertEqual(report.trashed, [])
+        twin = self.item("Menu (internal)")
+        self.assertFalse(twin.is_client_visible)
+        self.assertEqual(twin.project, menu.project)
+        self.assertIn_("Raise the rate for Cleo again", twin)
+        self.assertIn_("Hide the receipts", twin)
+        self.assertIn_("Buy giraffe food", self.item("Kitchen plan"))
+        self.assertEqual(visibility.check(), [])
+        # A later run goes on there, no other twin is made
+        self.add(
+            "/todolists/301/todos.json",
+            1,
+            3094,
+            "Shred the receipts",
+            visible_to_clients=False,
+        )
+        # Named after the target: Basecamp's rename of the original doesn't
+        # rename it
+        self.client_.data["/todosets/300/todolists.json"][1] |= {
+            "title": "Cooking plan",
+            "updated_at": self.LATER,
+        }
+        self.run_import()
+        self.assertIn_("Shred the receipts", twin)
+        self.assertEqual(
+            Item.objects.filter(title__endswith="(internal)", kind=Kind.LIST).count(),
+            2,
+        )
+        self.assertActive("Menu (internal)", "Cooking plan")
+
     def test_after_the_source_is_purged(self):
         """The trashed source deleted for good after 30 days: still followed"""
         self.merge("Kitchen plan", "Budget")
