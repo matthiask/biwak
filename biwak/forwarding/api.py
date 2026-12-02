@@ -13,6 +13,7 @@ from ninja import Router, Schema, Status
 from ninja.errors import HttpError
 
 from biwak.api_conventions import (
+    Date,
     ItemOut,
     Title,
     absolute,
@@ -48,7 +49,7 @@ class ForwardedOut(Schema):
     id: int
     subject: str
     sender: SenderOut
-    sent_on: dt.date | None
+    sent_on: Date | None
     to: str
     cc: str
     received_at: dt.datetime

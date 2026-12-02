@@ -18,6 +18,7 @@ from biwak.accounts.models import User
 from biwak.activity.mentions import resolve as resolve_mentions
 from biwak.activity.notify import people_who_see
 from biwak.api_conventions import (
+    Date,
     ItemOut,
     PersonOut,
     Refused,
@@ -88,7 +89,7 @@ class AskedOut(PersonOut):
 class QuestionOut(ItemOut):
     rule: str
     schedule_description: str
-    starts_on: dt.date
+    starts_on: Date
     time_of_day: dt.time
     people: list[AskedOut]
     paused: bool
@@ -207,7 +208,7 @@ class QuestionIn(Schema):
     title: Title
     schedule: str
     time_of_day: dt.time
-    starts_on: dt.date | None = None
+    starts_on: Date | None = None
     people: list[int] = []
     visible_to_clients: bool = False
 
@@ -257,7 +258,7 @@ def question_detail(request, question_id: int):
 class QuestionPatch(Schema):
     title: Title | None = None
     schedule: str | None = None
-    starts_on: dt.date | None = None
+    starts_on: Date | None = None
     time_of_day: dt.time | None = None
     people: list[int] | None = None
     paused: bool | None = None
@@ -328,7 +329,7 @@ def answer_out(answer, user):
 class OccurrenceOut(Schema):
     id: int
     question_id: int
-    date: dt.date
+    date: Date
     asked_at: dt.datetime
     answers: list[AnswerOut]
     # Those asked who haven't answered; only for the latest
@@ -511,7 +512,7 @@ class DueOut(Schema):
     project_id: int
     project_name: str
     occurrence_id: int
-    date: dt.date
+    date: Date
     asked_at: dt.datetime
     url: str
     visible_to_clients: bool

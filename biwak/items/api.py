@@ -28,6 +28,7 @@ from biwak.activity.operations import (
     unsubscribe,
 )
 from biwak.api_conventions import (
+    Date,
     ItemOut,
     PersonOut,
     Refused,
@@ -453,8 +454,8 @@ class TodoOut(ItemOut):
     # The task list in the notes (specs/editor.md)
     checklist_done: int
     checklist_total: int
-    starts_on: dt.date | None
-    due_on: dt.date | None
+    starts_on: Date | None
+    due_on: Date | None
     completed_at: dt.datetime | None
     completed_by: PersonOut | None
     stale_warned_at: dt.datetime | None = Field(
@@ -470,7 +471,7 @@ class TodoOut(ItemOut):
     assignees: list[AssigneeOut]
     recurrence: str
     recurrence_description: str
-    recurrence_ends_on: dt.date | None
+    recurrence_ends_on: Date | None
     recurrence_count: int | None
     previous_id: int | None
     reactions: list[ReactionOut]
@@ -689,12 +690,12 @@ def _assignees(request, item, ids, *, keep=False):
 class TodoIn(Schema):
     title: Title
     notes: str = ""
-    due_on: dt.date | None = None
-    starts_on: dt.date | None = None
+    due_on: Date | None = None
+    starts_on: Date | None = None
     assignees: list[int] = []
     group_id: int | None = None
     recurrence: str = ""
-    recurrence_ends_on: dt.date | None = None
+    recurrence_ends_on: Date | None = None
     recurrence_count: int | None = None
 
 
@@ -977,7 +978,7 @@ def todos_assign(request, data: AssignManyIn):
 class DatesManyIn(Schema):
     ids: list[int]
     dates: Literal["set", "shift", "remove"]
-    due_on: dt.date | None = None
+    due_on: Date | None = None
     days: int = Field(0, ge=-3650, le=3650)
 
 
@@ -1225,11 +1226,11 @@ def todo_detail(request, todo_id: int):
 class TodoPatch(Schema):
     title: Title | None = None
     notes: str | None = None
-    due_on: dt.date | None = None
-    starts_on: dt.date | None = None
+    due_on: Date | None = None
+    starts_on: Date | None = None
     assignees: list[int] | None = None
     recurrence: str | None = None
-    recurrence_ends_on: dt.date | None = None
+    recurrence_ends_on: Date | None = None
     recurrence_count: int | None = None
 
 

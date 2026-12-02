@@ -16,7 +16,14 @@ from biwak.accounts.models import MailDelivery, NotificationLevel
 from biwak.activity import feed, history, lantern, mentions
 from biwak.activity.models import Action, LevelOverride
 from biwak.activity.operations import set_level_override, set_notification_settings
-from biwak.api_conventions import PersonOut, absolute, page_of, paginated, person_out
+from biwak.api_conventions import (
+    Date,
+    PersonOut,
+    absolute,
+    page_of,
+    paginated,
+    person_out,
+)
 from biwak.items.api import item_for
 from biwak.items.models import Kind
 from biwak.projects.api import project_for
@@ -204,7 +211,7 @@ def feed_list(
     kind: Kind | None = None,
     action: Action | None = None,
     visible_to_clients: bool = False,
-    since: dt.date | None = None,
+    since: Date | None = None,
     cursor: str | None = None,
     page_size: int | None = None,
 ):
@@ -241,7 +248,7 @@ def project_feed(
     kind: Kind | None = None,
     action: Action | None = None,
     visible_to_clients: bool = False,
-    since: dt.date | None = None,
+    since: Date | None = None,
     cursor: str | None = None,
     page_size: int | None = None,
 ):
@@ -275,7 +282,7 @@ def person_feed(
     kind: Kind | None = None,
     action: Action | None = None,
     visible_to_clients: bool = False,
-    since: dt.date | None = None,
+    since: Date | None = None,
     cursor: str | None = None,
     page_size: int | None = None,
 ):
@@ -504,7 +511,7 @@ class MentionableOut(Schema):
     email: str
     available: bool
     reason: str
-    away_until: dt.date | None = Field(
+    away_until: Date | None = Field(
         description="The last day the person is away (they can still be"
         " mentioned); null when not away (specs/quiet-hours.md)."
     )

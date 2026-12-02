@@ -14,7 +14,7 @@ from biwak.accounts import operations
 from biwak.accounts.api_auth import user_auth
 from biwak.accounts.marks import MARKS
 from biwak.accounts.models import Accent, APIToken, Theme
-from biwak.api_conventions import PersonOut, person_out
+from biwak.api_conventions import Date, PersonOut, person_out
 
 
 router = Router(tags=["accounts"])
@@ -109,7 +109,7 @@ def me_image_remove(request):
 
 
 class AwayIn(Schema):
-    until: dt.date = Field(description="The last day away, today or later.")
+    until: Date = Field(description="The last day away, today or later.")
     note: str = Field(
         "",
         max_length=200,
