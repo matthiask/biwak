@@ -164,9 +164,10 @@ def _mailed(row):
     if person is None:
         return None, []
     return person, list(
-        Notification.objects.filter(
-            user=person, sent_at=row.created_at, skipped=False
-        ).order_by("pk")
+        Notification.objects
+        .filter(user=person, sent_at=row.created_at, skipped=False)
+        .select_related("event")
+        .order_by("pk")
     )
 
 
@@ -174,7 +175,9 @@ def _not_wanted(row):
     """Why a notification mail's retry isn't wanted any more, or "" (decided
     2026-11-29 by the user, verification round 9): its recipient read all
     it tells about in Biwak meanwhile, or unsubscribed from its item
-    after the last change it tells about"""
+    after the last change it tells about. Or all it tells about are
+    comments deleted or edited since it was built (decided 2026-12-02 by
+    the user, verification rounds 12 and 13: the mail has the old text)."""
     from biwak.activity.models import Unsubscription
 
     person, notifications = _mailed(row)
@@ -182,6 +185,8 @@ def _not_wanted(row):
         return ""
     if all(n.read_at for n in notifications):
         return "Not sent: the recipient read it in Biwak."
+    if _comments_changed(notifications, row.created_at):
+        return "Not sent: the comment was deleted or edited since."
     if (
         row.item_id
         and Unsubscription.objects.filter(
@@ -192,6 +197,28 @@ def _not_wanted(row):
     ):
         return "Not sent: the recipient unsubscribed."
     return ""
+
+
+def _comments_changed(notifications, built_at):
+    """Whether every notification tells of a comment (``commented``) which
+    was deleted or edited after ``built_at``, or is gone"""
+    from django.db.models import Q
+
+    from biwak.activity.models import Action
+    from biwak.items.models import Comment
+
+    comments = {
+        n.event.data.get("comment") if n.event.action == Action.COMMENTED else None
+        for n in notifications
+    }
+    if None in comments:
+        return False
+    unchanged = Comment.objects.filter(
+        Q(edited_at=None) | Q(edited_at__lte=built_at),
+        pk__in=comments,
+        deleted_at=None,
+    )
+    return not unchanged.exists()
 
 
 def _hold(row, now):

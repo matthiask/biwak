@@ -275,6 +275,9 @@ bleiben, wie sie waren. Eine Erwähnung, die du beim Bearbeiten
 hinzufügst, benachrichtigt die Person und abonniert sie, wie in einem
 neuen Kommentar; eine Erwähnung, die du entfernst (oder ein Kommentar,
 den du löschst), bevor ihre Mail verschickt ist, verschickt keine Mail.
+Eine Mail, die noch nicht zugestellt werden konnte und auf einen neuen
+Versuch wartet, geht nicht mehr raus, sobald jeder Kommentar darin
+bearbeitet oder gelöscht ist.
 Dasselbe gilt für Kommentare zu Mitteilungen, Dokumenten, Dateien und
 Antworten auf Check-ins.
 

@@ -66,7 +66,13 @@ coming in are `notifications.md`.
   during quiet hours) is also given up when its recipient read
   everything it tells about meanwhile ("Not sent: the recipient read it
   in Biwak.") or unsubscribed from its item after the last change it
-  tells about ("Not sent: the recipient unsubscribed."); while the
+  tells about ("Not sent: the recipient unsubscribed."), or when every
+  comment it tells about was deleted, or edited after the mail was
+  built, meanwhile ("Not sent: the comment was deleted or edited
+  since.", decided 2026-12-02 by the user, verification rounds 12 and
+  13: the mail has the old text). Like "read", it takes all of it: a
+  mail with another change, or a comment left as it was, still goes,
+  the old text of the changed comment with it; while the
   recipient's mails wait (quiet hours, away, `quiet.mails_held()`) it
   isn't sent: what it tells about waits again, held, and goes with the
   mail at the start of the working time or after the return (result

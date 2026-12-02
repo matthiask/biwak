@@ -231,7 +231,8 @@ Editing or deleting doesn't tell the people following the item, and
 mails that went out stay as they were. A mention you add by editing
 notifies the person and subscribes them, as in a new comment; a mention
 you remove (or a comment you delete) before its mail went out sends no
-mail. The same goes for comments on messages, docs, files and check-in
+mail. A mail that couldn't be delivered yet and waits for another try
+isn't sent anymore once every comment in it was edited or deleted. The same goes for comments on messages, docs, files and check-in
 answers.
 
 Between the comments, quiet lines say what happened to the to-do, oldest
