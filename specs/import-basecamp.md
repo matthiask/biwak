@@ -503,7 +503,12 @@ project. Waiting for Basecamp's account export to confirm the plan.
   `merged_from` keeps the list a mapping was on before its first merge,
   and a mapping landing back on it loses the note, so Basecamp's renames
   of A are followed again (decided 2026-12-02 by the user, verification
-  round 13); B's mapping is the merge's. The source restored from the trash stays empty and
+  round 13); B's mapping is the merge's. A to-do of a merged list
+  moved by Basecamp into an internal list while the target was moved to
+  another project in Biwak goes into the twin of the target's own
+  Basecamp list there, not of the list merged into it (found 2026-12-02
+  among verification round 13's risks: the lowest mapping was taken,
+  `Importer._internal_where_it_is()`). The source restored from the trash stays empty and
   isn't imported into (consistency: a merged project stays archived).
 - **Archived projects** depend on the export: if it makes a browsable
   archive easily, archived projects may not be imported at all;

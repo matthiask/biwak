@@ -3781,17 +3781,16 @@ class Importer(Resolver):
             while container.parent_id is not None:
                 container = container.parent
             types = ["Vault"]
-        mapped = (
-            ImportedObject.objects
-            .filter(
-                basecamp_type__in=types,
-                content_type=ContentType.objects.get_for_model(Item),
-                object_id=container.pk,
-                deleted_at=None,
-            )
-            .order_by("pk")
-            .first()
-        )
+        mappings = ImportedObject.objects.filter(
+            basecamp_type__in=types,
+            content_type=ContentType.objects.get_for_model(Item),
+            object_id=container.pk,
+            deleted_at=None,
+        ).order_by("pk")
+        # A list merged into it in Biwak is the merge's: its own first
+        # (found 2026-12-02 among verification round 13's risks: the twin of
+        # the merged list was taken)
+        mapped = mappings.exclude(done__has_key=MERGED_FROM).first() or mappings.first()
         if mapped is None:
             self.problem(
                 f"{label.capitalize()} {rec.get('title', '')!r} ({rec['id']}) is"

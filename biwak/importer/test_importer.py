@@ -5987,6 +5987,39 @@ class ListMergedLaterTest(ImportCase):
         # The twin follows its original's name as before
         self.assertActive("Cooking plan (internal)")
 
+    def test_made_internal_in_a_merged_list_moved_away(self):
+        """A to-do of two imported lists merged, the target moved to another
+        project in Biwak, moved by Basecamp into an internal list: into the
+        twin of the target's own Basecamp list there, not of the merged one
+        (found 2026-12-02 among verification round 13's risks)"""
+        zoo = project_ops.create_project(name="Zoo", actor=self.ada)
+        budget = self.item("Budget")
+        ops.set_visibility(budget, visible=True, actor=self.ada)
+        self.merge("Kitchen plan", "Budget")
+        ops.move_to_project(self.item("Budget"), project=zoo, actor=self.ada)
+        food = self.item("Buy giraffe food")
+        self.assertEqual((food.project, food.is_client_visible), (zoo, True))
+        data = self.client_.data
+        data["/todolists/303/todos.json"] = [
+            data["/todolists/301/todos.json"].pop(0)
+            | {
+                "parent": {"id": 303, "type": "Todolist", "title": "Old ideas"},
+                "visible_to_clients": False,
+                "updated_at": self.LATER,
+            }
+        ]
+        report = self.run_import()
+        food.refresh_from_db()
+        self.assertEqual(
+            (food.parent.title, food.project, food.is_client_visible),
+            ("Budget (internal)", zoo, False),
+        )
+        self.assertIn(
+            "to-do 3011 ('Buy giraffe food') into list \"Budget (internal)\"",
+            report.as_text(),
+        )
+        self.assertEqual(visibility.check(), [])
+
     def test_merged_back(self):
         """Merged back into its own list (restored from the trash), the
         list's mapping is its own again: Basecamp's renames are followed
