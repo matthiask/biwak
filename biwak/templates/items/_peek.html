@@ -6,9 +6,13 @@
   {% for comment in comments %}
     <div class="wb-peek-comment">
       <div class="small text-body-secondary">
-        <strong>{% short_name comment.author %}</strong> · {{ comment.created_at|moment }}
+        <strong>{% short_name comment.author %}</strong> · {{ comment.created_at|moment }}{% edited comment %}
       </div>
-      <div class="wb-markdown">{{ comment.content|markdown:item }}</div>
+      {% if comment.deleted_at %}
+        <p class="wb-comment-deleted">{% translate "Deleted comment" %}</p>
+      {% else %}
+        <div class="wb-markdown">{{ comment.content|markdown:item }}</div>
+      {% endif %}
     </div>
   {% endfor %}
   {% if comment_count > comments|length %}

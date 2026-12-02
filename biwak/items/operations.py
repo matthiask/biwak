@@ -789,6 +789,90 @@ def add_comment(item, *, author, content):
     return comment
 
 
+def can_change_comment(user, comment):
+    """Only its author changes a comment, edits or deletes it, as long as
+    it isn't deleted: staff neither change others' comments (decided
+    2026-12-02, GitHub issue #12, specs/core.md, "Comments"). Seeing its
+    item is the caller's (``comment_for()``)."""
+    return comment.author_id == user.pk and comment.deleted_at is None
+
+
+class CommentDeleted(Gone):
+    """Deleted meanwhile: nothing to edit or delete anymore (410 in the
+    API)"""
+
+    def __init__(self):
+        super().__init__(gettext("The comment was deleted."))
+
+
+def _locked_comment(comment, actor):
+    """The comment read again under its item's root's lock (as a switch
+    locks it) and its own: ``Gone`` when the person can't see its item
+    anymore, ``PermissionDenied`` unless they wrote it, ``CommentDeleted``
+    once deleted"""
+    visibility.lock_roots(comment.item)
+    comment = (
+        Comment.objects
+        .select_for_update(of=("self",))
+        .select_related("item__project")
+        .get(pk=comment.pk)
+    )
+    refuse_unseen(comment.item, actor)
+    if comment.author_id != actor.pk:
+        raise PermissionDenied
+    if comment.deleted_at is not None:
+        raise CommentDeleted
+    return comment
+
+
+@transaction.atomic
+def edit_comment(comment, *, actor, content):
+    """Its author's new text, no time limit; ``edited_at`` says when
+    (shown as "edited"). Like ticking a box: no event, nobody told and
+    nobody subscribed; mentions, notifications and mails stay as they
+    were (decided 2026-12-02, GitHub issue #12). The pages showing the item
+    update. Returns the comment."""
+    comment = _locked_comment(comment, actor)
+    item = comment.item
+    content = attachments.link(item, content, actor=actor)
+    if content != comment.content:
+        comment.content = content
+        comment.edited_at = comment.updated_at = timezone.now()
+        comment.save(update_fields=["content", "edited_at", "updated_at"])
+        live.changed(item, action="comment_edited", actor=actor)
+    read_by_acting(actor, item)
+    return comment
+
+
+@transaction.atomic
+def delete_comment(comment, *, actor):
+    """Its author deletes it: not removed, which would be confusing (the
+    replies after it), but emptied, ``deleted_at`` set, its reactions and
+    attachments gone; the row stays with author and date, saying "Deleted
+    comment". Mentions, notifications and mails stay as they were (decided
+    2026-12-02, GitHub issue #12). Returns the comment."""
+    from biwak.reactions.models import Reaction
+
+    comment = _locked_comment(comment, actor)
+    item = comment.item
+    others = [
+        text_of(item),
+        *item.comments.exclude(pk=comment.pk).values_list("content", flat=True),
+    ]
+    if item.kind == Kind.DOC:
+        others += DocVersion.objects.filter(doc=item.pk).values_list(
+            "content", flat=True
+        )
+    attachments.drop(item, comment.content, keep=others)
+    Reaction.objects.filter(comment=comment).delete()
+    comment.content = ""
+    comment.deleted_at = comment.updated_at = timezone.now()
+    comment.save(update_fields=["content", "deleted_at", "updated_at"])
+    live.changed(item, action="comment_deleted", actor=actor)
+    read_by_acting(actor, item)
+    return comment
+
+
 # The later of posting and the latest comment of messages, and who wrote
 # that comment (specs/files.md, "The order"); editing doesn't count. For one
 # message (``refresh_message_activity()``) and, without the condition, all

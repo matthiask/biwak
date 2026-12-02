@@ -678,9 +678,17 @@ class Comment(models.Model):
         related_name="+",
         verbose_name=_("author"),
     )
-    content = models.TextField(_("content"))
+    # Empty once deleted (``deleted_at``)
+    content = models.TextField(_("content"), blank=True)
     created_at = models.DateTimeField(_("created at"), default=timezone.now)
+    # Every change of the text, ticking a box too
     updated_at = models.DateTimeField(_("updated at"), default=timezone.now)
+    # The author's last edit ("edited" on the page), not ticking boxes
+    # (decided 2026-12-02, GitHub issue #12, specs/core.md)
+    edited_at = models.DateTimeField(_("edited at"), null=True, blank=True)
+    # Deleted by its author: the row stays, the text, reactions and
+    # attachments go (decided 2026-12-02)
+    deleted_at = models.DateTimeField(_("deleted at"), null=True, blank=True)
 
     class Meta:
         ordering = ["created_at", "pk"]

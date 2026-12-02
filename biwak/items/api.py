@@ -59,6 +59,7 @@ from biwak.items.models import (
 from biwak.items.views import (
     changeable_group,
     changeable_list,
+    comment_for,
     item_for,
     restored_note,
     show_texts,
@@ -1363,6 +1364,15 @@ class CommentOut(Schema):
     content: str
     content_html: str
     created_at: dt.datetime
+    edited_at: dt.datetime | None = Field(
+        description="When its author last edited it (“edited” on the page);"
+        " null if never."
+    )
+    deleted: bool = Field(
+        description="Deleted by its author: content and reactions are empty,"
+        " the comment stays with its author and date (“Deleted comment”)."
+    )
+    deleted_at: dt.datetime | None = Field(description="When it was deleted.")
     visible_to_clients: bool
     reactions: list[ReactionOut]
 
@@ -1392,6 +1402,9 @@ def comment_out(comment, item, user):
         "content": comment.content,
         "content_html": html(comment.content, item),
         "created_at": comment.created_at,
+        "edited_at": comment.edited_at,
+        "deleted": comment.deleted_at is not None,
+        "deleted_at": comment.deleted_at,
         "visible_to_clients": item.is_client_visible,
         "reactions": reactions_out(item, comment, user),
     }
@@ -1417,6 +1430,44 @@ def comment_create(request, item_id: int, data: CommentIn):
     # not "visible to clients" (found 2026-11-29, verification round 9);
     # trashed or out of sight meanwhile ``Gone``, a 410
     return Status(201, comment_out(comment, comment.item, request.user))
+
+
+def changeable_comment(request, comment_id):
+    """The comment if the person sees its item (else 404), theirs (else
+    403) and not deleted (else 410; decided 2026-12-02, GitHub issue #12)"""
+    comment = comment_for(request, comment_id)
+    if comment.author_id != request.user.pk:
+        raise HttpError(403, _("You can only change your own comments."))
+    if comment.deleted_at is not None:
+        raise ops.CommentDeleted
+    return comment
+
+
+@router.patch("comments/{comment_id}/", response=CommentOut)
+def comment_update(request, comment_id: int, data: CommentIn):
+    """Edits one's own comment, no time limit; it shows "edited". Tells
+    nobody: no event, mentions and notifications stay as they were."""
+    comment = changeable_comment(request, comment_id)
+    if not data.content.strip():
+        bad_request(_("The comment is empty."))
+    comment = ops.edit_comment(
+        comment,
+        actor=request.user,
+        content=resolve_mentions(
+            comment.item, data.content, author=request.user, previous=comment.content
+        ),
+    )
+    return comment_out(comment, comment.item, request.user)
+
+
+@router.delete("comments/{comment_id}/", response=CommentOut)
+def comment_delete(request, comment_id: int):
+    """Deletes one's own comment: its text, reactions and attachments go,
+    the comment stays with its author and date as "Deleted comment"."""
+    comment = ops.delete_comment(
+        changeable_comment(request, comment_id), actor=request.user
+    )
+    return comment_out(comment, comment.item, request.user)
 
 
 class SubscriptionOut(Schema):

@@ -119,12 +119,12 @@
                   {% reactions answer.item %}
                   {% for comment in comments %}
                     <div class="border-top mt-2 pt-2" id="comment-{{ comment.pk }}">
+                      {% include "items/_comment_menu.html" %}
                       <div class="small text-body-secondary">
                         <strong>{% person_link comment.author name=comment.author.display_name %}</strong> ·
-                        {{ comment.created_at|moment }}
+                        {{ comment.created_at|moment }}{% edited comment %}
                       </div>
-                      <div class="wb-markdown">{% checklist_markdown comment.content answer.item comment %}</div>
-                      {% reactions answer.item comment %}
+                      {% include "items/_comment_text.html" with item=answer.item %}
                     </div>
                   {% endfor %}
                   <details class="mt-2">

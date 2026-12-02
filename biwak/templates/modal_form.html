@@ -30,6 +30,7 @@
       method="post"
       action="{{ request.get_full_path }}"
       {% if multipart %}enctype="multipart/form-data"{% endif %}
+      {% block form_attrs %}{% endblock %}
       {% if modal %}
         hx-post="{{ request.get_full_path }}"
         hx-target="#modal"

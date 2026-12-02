@@ -1,0 +1,8 @@
+{% load biwak i18n reactions %}
+{# A comment's text and reactions, or "Deleted comment" (GitHub issue #12); `item` is the comment's #}
+{% if comment.deleted_at %}
+  <p class="wb-comment-deleted">{% translate "Deleted comment" %}</p>
+{% else %}
+  <div class="wb-markdown">{% checklist_markdown comment.content item comment %}</div>
+  {% reactions item comment %}
+{% endif %}

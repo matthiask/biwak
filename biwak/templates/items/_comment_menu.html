@@ -1,0 +1,25 @@
+{% load biwak i18n %}
+{% comment %}
+  A comment's "…" menu, for its author while it isn't deleted (decided
+  2026-12-02, GitHub issue #12): editing and deleting it, each in a modal
+  which is also a page (frontend/modal.js), coming back to the comment.
+{% endcomment %}
+{% if comment|can_change_comment:request.user %}
+  <details class="dropdown wb-menu wb-comment-menu">
+    <summary
+      class="btn btn-sm btn-quiet"
+      title="{% translate 'Edit or delete the comment' %}"
+      aria-label="{% translate 'Edit or delete the comment' %}"
+    >
+      {% icon "three-dots" %}
+    </summary>
+    <div class="dropdown-menu dropdown-menu-end">
+      <a class="dropdown-item" href="{% url 'comment_edit' comment.pk %}" data-modal>{% translate "Edit comment…" %}</a>
+      <a
+        class="dropdown-item"
+        href="{% url 'comment_delete' comment.pk %}"
+        data-modal
+      >{% translate "Delete comment…" %}</a>
+    </div>
+  </details>
+{% endif %}

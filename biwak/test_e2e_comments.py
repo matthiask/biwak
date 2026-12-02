@@ -1,4 +1,5 @@
-"""Comments in the browser: posting lands on the comment"""
+"""Comments in the browser: posting and editing land on the comment
+(specs/core.md, "Comments")"""
 
 from biwak.items import operations as ops
 from biwak.items.models import Comment
@@ -29,4 +30,41 @@ class CommentsTest(E2ETestCase):
         expect(card).to_contain_text("The new one")
         page.wait_for_url(f"**#comment-{comment.pk}")
         self.wait_for_editors(page)
+        expect(card).to_be_in_viewport()
+
+    def test_editing_lands_on_the_comment(self):
+        """Saving the modal loads the page again at the comment, also when
+        the page is at that comment already (the redirect is the same
+        address with the comment's anchor)"""
+        comment = Comment.objects.filter(item=self.todo).order_by("pk")[3]
+        page = self.page
+        for start in ["", f"#comment-{comment.pk}"]:
+            self.goto(page, self.todo.get_absolute_url() + start)
+            card = page.locator(f"#comment-{comment.pk}")
+            card.locator(".wb-comment-menu > summary").click()
+            card.get_by_role("link", name="Edit comment…").click()
+            dialog = page.get_by_role("dialog", name="Edit comment")
+            expect(dialog).to_be_visible()
+            text = f"Changed from {start or 'the top'}"
+            self.set_markdown(dialog.locator("textarea[name=content]"), text)
+            dialog.get_by_role("button", name="Save").click()
+            expect(card).to_contain_text(text)
+            expect(card.locator(".wb-edited")).to_have_text("edited")
+            expect(dialog).to_be_hidden()
+            page.wait_for_url(f"**#comment-{comment.pk}")
+            self.wait_for_editors(page)
+            expect(card).to_be_in_viewport()
+
+    def test_deleting(self):
+        comment = Comment.objects.filter(item=self.todo).order_by("pk")[3]
+        page = self.page
+        self.goto(page, self.todo)
+        card = page.locator(f"#comment-{comment.pk}")
+        card.locator(".wb-comment-menu > summary").click()
+        card.get_by_role("link", name="Delete comment…").click()
+        dialog = page.get_by_role("dialog", name="Delete comment")
+        dialog.get_by_role("button", name="Delete comment").click()
+        expect(card).to_contain_text("Deleted comment")
+        expect(card.locator(".wb-comment-menu > summary")).to_have_count(0)
+        page.wait_for_url(f"**#comment-{comment.pk}")
         expect(card).to_be_in_viewport()

@@ -155,6 +155,25 @@ def link(item, text, *, actor):
     return text
 
 
+def drop(item, text, *, keep=()):
+    """Deletes the attachments of ``item`` that ``text`` references and
+    none of the texts in ``keep`` (the item's others) do: a deleted
+    comment's (decided 2026-12-02, GitHub issue #12). A file goes with its
+    last row, after the commit (``models.delete_file``)."""
+    keys = set(REFERENCE.findall(text or ""))
+    for other in keep:
+        keys -= set(REFERENCE.findall(other or ""))
+    if not keys:
+        return 0
+    count = 0
+    for attachment in Attachment.objects.filter(
+        item=item, key__in=keys
+    ).select_for_update():
+        attachment.delete()
+        count += 1
+    return count
+
+
 def share_seen(item, text, *, people):
     """``text`` of ``item`` referencing rows of its own for the attachments
     of other items it references that one of ``people`` (who typed it)

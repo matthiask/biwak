@@ -21,9 +21,14 @@ REACTABLE = {Kind.TODO, Kind.MESSAGE, Kind.DOC, Kind.FILE, Kind.ANSWER}
 
 def can_react(item, comment=None, event=None):
     """Whether the thing can be reacted to: a comment on any commentable
-    item, a to-do's completing, or an item of a reactable kind"""
+    item (not a deleted one, GitHub issue #12), a to-do's completing, or
+    an item of a reactable kind"""
     if comment is not None:
-        return comment.item_id == item.pk and item.is_commentable
+        return (
+            comment.item_id == item.pk
+            and item.is_commentable
+            and comment.deleted_at is None
+        )
     if event is not None:
         return (
             event.item_id == item.pk

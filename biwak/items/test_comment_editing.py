@@ -1,0 +1,383 @@
+"""Editing and deleting comments, by their author only (decided 2026-12-02,
+GitHub issue #12, specs/core.md, "Comments"): the operations, the pages,
+the API, search and what stays as it was"""
+
+from unittest.mock import patch
+
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.test import TestCase
+from django.urls import reverse
+
+from biwak.accounts.models import APIToken
+from biwak.activity.models import Event, Mention, Notification
+from biwak.files.models import Attachment
+from biwak.files.test_attachments import upload
+from biwak.items import operations as ops
+from biwak.items.models import Comment
+from biwak.palette.test_actions import palette_data
+from biwak.reactions import operations as reaction_ops
+from biwak.reactions.models import Reaction
+from biwak.richtext import checklists
+from biwak.search import queries
+from biwak.test_utils import MODAL, assert_modal, person, project
+
+
+class Fixture(TestCase):
+    """Ada and Bob are staff, Cleo a client; "Launch" is visible to Cleo,
+    "Internal" isn't"""
+
+    def setUp(self):
+        self.ada = person("Ada")
+        self.bob = person("Bob")
+        self.cleo = person("Cleo", client=True)
+        self.project = project(members=[self.ada, self.bob, self.cleo])
+        shared = ops.create_list(
+            project=self.project, title="Launch", creator=self.ada, visible=True
+        )
+        internal = ops.create_list(
+            project=self.project, title="Internal", creator=self.ada, visible=True
+        )
+        self.todo = ops.create_todo(todolist=shared, title="Tent", creator=self.ada)
+        self.secret = ops.create_todo(
+            todolist=internal, title="Budget", creator=self.ada
+        )
+        self.comment = ops.add_comment(self.todo, author=self.ada, content="Giraffe")
+        self.clients = ops.add_comment(self.todo, author=self.cleo, content="Thanks")
+        # Cleo's comment on a list hidden from clients since
+        self.internal = ops.add_comment(self.secret, author=self.cleo, content="Zebra")
+        ops.set_visibility(internal, visible=False, actor=self.ada)
+
+    def fresh(self, comment):
+        return Comment.objects.get(pk=comment.pk)
+
+
+class OperationsTest(Fixture):
+    def test_editing(self):
+        events, notifications = Event.objects.count(), Notification.objects.count()
+        with patch.object(ops.live, "changed") as changed:
+            ops.edit_comment(self.comment, actor=self.ada, content="Elephant")
+        comment = self.fresh(self.comment)
+        self.assertEqual(comment.content, "Elephant")
+        self.assertIsNotNone(comment.edited_at)
+        self.assertIsNone(comment.deleted_at)
+        # Nobody told, no event: the pages showing it update
+        self.assertEqual(Event.objects.count(), events)
+        self.assertEqual(Notification.objects.count(), notifications)
+        changed.assert_called_once()
+
+    def test_the_same_text_is_no_edit(self):
+        ops.edit_comment(self.comment, actor=self.ada, content="Giraffe")
+        self.assertIsNone(self.fresh(self.comment).edited_at)
+
+    def test_only_the_author(self):
+        for comment, user in [
+            (self.comment, self.bob),
+            (self.comment, self.cleo),
+            (self.clients, self.ada),
+        ]:
+            with self.assertRaises(PermissionDenied):
+                ops.edit_comment(comment, actor=user, content="x")
+            with self.assertRaises(PermissionDenied):
+                ops.delete_comment(comment, actor=user)
+        self.assertEqual(self.fresh(self.comment).content, "Giraffe")
+        self.assertEqual(self.fresh(self.clients).content, "Thanks")
+
+    def test_a_client_edits_their_own(self):
+        ops.edit_comment(self.clients, actor=self.cleo, content="Thank you")
+        self.assertEqual(self.fresh(self.clients).content, "Thank you")
+
+    def test_out_of_sight(self):
+        """A client's comment on an item hidden from them since"""
+        with self.assertRaises(ops.Gone):
+            ops.edit_comment(self.internal, actor=self.cleo, content="x")
+        with self.assertRaises(ops.Gone):
+            ops.delete_comment(self.internal, actor=self.cleo)
+
+    def test_deleting(self):
+        reaction_ops.toggle_reaction(self.bob, "👍", comment=self.comment)
+        reaction_ops.toggle_reaction(self.cleo, "👍", item=self.todo)
+        events = Event.objects.count()
+        ops.delete_comment(self.comment, actor=self.ada)
+        comment = self.fresh(self.comment)
+        self.assertEqual(comment.content, "")
+        self.assertIsNotNone(comment.deleted_at)
+        # Its reactions go, the item's stay; the events stay as they were
+        self.assertEqual(
+            list(Reaction.objects.values_list("comment", flat=True)), [None]
+        )
+        self.assertEqual(Event.objects.count(), events)
+        # Neither edited nor deleted again
+        with self.assertRaises(ops.CommentDeleted):
+            ops.edit_comment(comment, actor=self.ada, content="Back")
+        with self.assertRaises(ops.CommentDeleted):
+            ops.delete_comment(comment, actor=self.ada)
+        # Nobody reacts to it anymore
+        with self.assertRaises(ValidationError):
+            reaction_ops.add_reaction(self.bob, "👍", comment=comment)
+
+    def test_deleting_drops_its_attachments(self):
+        """Those only the comment references; one the to-do's notes
+        reference too stays"""
+        only = upload(self.project, self.ada, "only.png")
+        shared = upload(self.project, self.ada, "shared.png")
+        ops.update_todo(
+            self.todo, actor=self.ada, notes=f"![shared](attachment:{shared.key})"
+        )
+        comment = ops.add_comment(
+            self.todo,
+            author=self.ada,
+            content=(
+                f"![only](attachment:{only.key}) ![shared](attachment:{shared.key})"
+            ),
+        )
+        self.assertEqual(Attachment.objects.filter(item=self.todo).count(), 2)
+        ops.delete_comment(comment, actor=self.ada)
+        self.assertEqual(
+            list(Attachment.objects.values_list("name", flat=True)), ["shared.png"]
+        )
+
+    def test_mentions_stay_as_they_were(self):
+        """Editing tells nobody, also not about a mention it adds; the
+        mentions of the comment stay (decided 2026-12-02)"""
+        comment = ops.add_comment(
+            self.todo, author=self.ada, content=f"[@Bob](person:{self.bob.pk})"
+        )
+        self.assertEqual(Mention.objects.filter(comment=comment).count(), 1)
+        notifications = Notification.objects.count()
+        ops.edit_comment(
+            comment, actor=self.ada, content=f"[@Cleo](person:{self.cleo.pk}) instead"
+        )
+        ops.delete_comment(comment, actor=self.ada)
+        self.assertEqual(
+            list(
+                Mention.objects.filter(comment=comment).values_list("user", flat=True)
+            ),
+            [self.bob.pk],
+        )
+        self.assertEqual(Notification.objects.count(), notifications)
+
+    def test_ticking_isnt_editing(self):
+        """Ticking a box of a comment changes it, but it's no "edited" """
+        comment = ops.add_comment(self.todo, author=self.ada, content="- [ ] Pegs")
+        ops.tick(
+            self.todo,
+            actor=self.bob,
+            index=0,
+            version=checklists.text_hash("- [ ] Pegs"),
+            comment=comment,
+        )
+        comment = self.fresh(comment)
+        self.assertEqual(comment.content, "- [x] Pegs")
+        self.assertIsNone(comment.edited_at)
+
+    def test_search(self):
+        """Edited comments are found by their new text, deleted ones not at
+        all"""
+
+        def found(word):
+            return list(queries.search(self.ada, word))
+
+        self.assertEqual(found("giraffe"), [self.todo])
+        ops.edit_comment(self.comment, actor=self.ada, content="Elephant")
+        self.assertEqual(found("giraffe"), [])
+        self.assertEqual(found("elephant"), [self.todo])
+        ops.delete_comment(self.comment, actor=self.ada)
+        self.assertEqual(found("elephant"), [])
+
+
+class PagesTest(Fixture):
+    def edit_url(self, comment):
+        return reverse("comment_edit", args=[comment.pk])
+
+    def delete_url(self, comment):
+        return reverse("comment_delete", args=[comment.pk])
+
+    def test_editing_in_a_modal(self):
+        self.client.force_login(self.ada)
+        response = self.client.get(self.edit_url(self.comment), headers=MODAL)
+        assert_modal(self, response, title="Edit comment")
+        self.assertContains(response, "Giraffe")
+        self.assertContains(response, "data-attachments=")
+        response = self.client.post(
+            self.edit_url(self.comment), {"content": "Elephant"}, headers=MODAL
+        )
+        # Back on the page, at the comment
+        self.assertEqual(
+            response["HX-Redirect"],
+            f"{self.todo.get_absolute_url()}#comment-{self.comment.pk}",
+        )
+        self.assertEqual(self.fresh(self.comment).content, "Elephant")
+        # An empty text is the form's error
+        response = self.client.post(self.edit_url(self.comment), {"content": " "})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(self.fresh(self.comment).content, "Elephant")
+
+    def test_the_page_shows_edited_and_the_menu(self):
+        ops.edit_comment(self.comment, actor=self.ada, content="Elephant")
+        self.client.force_login(self.ada)
+        html = self.client.get(self.todo.get_absolute_url()).content.decode()
+        self.assertIn('class="wb-edited"', html)
+        self.assertIn('title="Edited ', html)
+        # Ada's comment has the menu, Cleo's doesn't (for Ada)
+        self.assertIn(self.edit_url(self.comment), html)
+        self.assertIn(self.delete_url(self.comment), html)
+        self.assertNotIn(self.edit_url(self.clients), html)
+        self.client.force_login(self.bob)
+        html = self.client.get(self.todo.get_absolute_url()).content.decode()
+        self.assertNotIn(self.edit_url(self.comment), html)
+        self.assertIn("Elephant", html)
+
+    def test_others_get_403(self):
+        """Staff too: only the author changes a comment"""
+        for user, comment in [
+            (self.bob, self.comment),
+            (self.cleo, self.comment),
+            (self.ada, self.clients),
+        ]:
+            self.client.force_login(user)
+            for url in [self.edit_url(comment), self.delete_url(comment)]:
+                self.assertEqual(self.client.get(url).status_code, 403)
+                self.assertEqual(
+                    self.client.post(url, {"content": "x"}).status_code, 403
+                )
+        self.assertEqual(self.fresh(self.comment).content, "Giraffe")
+        self.assertIsNone(self.fresh(self.clients).deleted_at)
+
+    def test_a_client(self):
+        """Edits and deletes their own; their comment on an internal item
+        is a 404"""
+        self.client.force_login(self.cleo)
+        self.assertEqual(self.client.get(self.edit_url(self.clients)).status_code, 200)
+        self.client.post(self.edit_url(self.clients), {"content": "Thank you"})
+        self.assertEqual(self.fresh(self.clients).content, "Thank you")
+        for url in [self.edit_url(self.internal), self.delete_url(self.internal)]:
+            self.assertEqual(self.client.get(url).status_code, 404)
+            self.assertEqual(self.client.post(url, {"content": "x"}).status_code, 404)
+        self.assertEqual(self.fresh(self.internal).content, "Zebra")
+        response = self.client.post(self.delete_url(self.clients), headers=MODAL)
+        self.assertEqual(
+            response["HX-Redirect"],
+            f"{self.todo.get_absolute_url()}#comment-{self.clients.pk}",
+        )
+        self.assertIsNotNone(self.fresh(self.clients).deleted_at)
+
+    def test_deleting_asks_first(self):
+        self.client.force_login(self.ada)
+        response = self.client.get(self.delete_url(self.comment), headers=MODAL)
+        assert_modal(self, response, title="Delete comment")
+        self.assertContains(response, "btn-destructive")
+        self.assertIsNone(self.fresh(self.comment).deleted_at)
+        self.client.post(self.delete_url(self.comment))
+        self.assertIsNotNone(self.fresh(self.comment).deleted_at)
+
+    def test_a_deleted_comment(self):
+        """Its author and date with "Deleted comment", no menu, no
+        reactions; editing or deleting it again is a 410"""
+        reaction_ops.toggle_reaction(self.bob, "Nice", comment=self.comment)
+        ops.delete_comment(self.comment, actor=self.ada)
+        self.client.force_login(self.ada)
+        html = self.client.get(self.todo.get_absolute_url()).content.decode()
+        self.assertIn(f'id="comment-{self.comment.pk}"', html)
+        self.assertIn("Deleted comment", html)
+        self.assertNotIn("Giraffe", html)
+        self.assertNotIn(self.edit_url(self.comment), html)
+        self.assertNotIn(reverse("comment_reactions", args=[self.comment.pk]), html)
+        for url in [self.edit_url(self.comment), self.delete_url(self.comment)]:
+            self.assertEqual(self.client.get(url).status_code, 410)
+            self.assertEqual(self.client.post(url, {"content": "x"}).status_code, 410)
+
+    def test_comments_on_answers(self):
+        """On the question's page, at the answer's occurrence"""
+        from biwak.test_utils import check_in_answers
+
+        answer = check_in_answers(self.project, [self.ada])[0]
+        comment = ops.add_comment(answer, author=self.ada, content="Giraffe")
+        self.client.force_login(self.ada)
+        response = self.client.post(self.edit_url(comment), {"content": "Elephant"})
+        self.assertRedirects(
+            response,
+            answer.get_absolute_url().split("#")[0] + f"#comment-{comment.pk}",
+        )
+        html = self.client.get(answer.get_absolute_url()).content.decode()
+        self.assertIn("Elephant", html)
+        self.assertIn('class="wb-edited"', html)
+        self.assertIn(self.delete_url(comment), html)
+        ops.delete_comment(comment, actor=self.ada)
+        html = self.client.get(answer.get_absolute_url()).content.decode()
+        self.assertIn("Deleted comment", html)
+        self.assertNotIn(self.edit_url(comment), html)
+
+    def test_the_palette(self):
+        """One's latest comment, not a deleted one, nobody else's"""
+        self.client.force_login(self.ada)
+        later = ops.add_comment(self.todo, author=self.ada, content="Later")
+
+        def edits():
+            response = self.client.get(self.todo.get_absolute_url())
+            return [
+                a["url"]
+                for a in palette_data(response)["actions"]
+                if a["label"] == "Edit my latest comment…"
+            ]
+
+        self.assertEqual(edits(), [self.edit_url(later)])
+        ops.delete_comment(later, actor=self.ada)
+        self.assertEqual(edits(), [self.edit_url(self.comment)])
+        self.client.force_login(self.bob)
+        self.assertEqual(edits(), [])
+
+
+class APITest(Fixture):
+    def api(self, method, comment, user, data=None):
+        _token, secret = APIToken.create_for(user=user, title="T", access="write")
+        return getattr(self.client, method)(
+            f"/api/v1/comments/{comment.pk}/",
+            data,
+            content_type="application/json",
+            headers={"authorization": f"Bearer {secret}"},
+        )
+
+    def test_editing_and_deleting(self):
+        response = self.api("patch", self.comment, self.ada, {"content": "Elephant"})
+        self.assertEqual(response.status_code, 200)
+        data = response.json()
+        self.assertEqual(data["content"], "Elephant")
+        self.assertIsNotNone(data["edited_at"])
+        self.assertFalse(data["deleted"])
+        self.assertIsNone(data["deleted_at"])
+        self.assertTrue(data["visible_to_clients"])
+        response = self.api("patch", self.comment, self.ada, {"content": " "})
+        self.assertEqual(response.status_code, 400)
+        response = self.api("delete", self.comment, self.ada)
+        self.assertEqual(response.status_code, 200)
+        data = response.json()
+        self.assertTrue(data["deleted"])
+        self.assertEqual(data["content"], "")
+        self.assertEqual(data["content_html"], "")
+        # Again: 410
+        for method in ["patch", "delete"]:
+            response = self.api(method, self.comment, self.ada, {"content": "x"})
+            self.assertEqual(response.status_code, 410)
+        # In the list of the item's comments
+        _token, secret = APIToken.create_for(user=self.bob, title="T", access="read")
+        listed = self.client.get(
+            f"/api/v1/items/{self.todo.pk}/comments/",
+            headers={"authorization": f"Bearer {secret}"},
+        ).json()["results"]
+        self.assertEqual(
+            [(c["id"], c["deleted"]) for c in listed],
+            [(self.comment.pk, True), (self.clients.pk, False)],
+        )
+
+    def test_others_and_clients(self):
+        for user, comment in [(self.bob, self.comment), (self.ada, self.clients)]:
+            for method in ["patch", "delete"]:
+                response = self.api(method, comment, user, {"content": "x"})
+                self.assertEqual(response.status_code, 403)
+        response = self.api("patch", self.clients, self.cleo, {"content": "Merci"})
+        self.assertEqual(response.status_code, 200)
+        for method in ["patch", "delete"]:
+            response = self.api(method, self.internal, self.cleo, {"content": "x"})
+            self.assertEqual(response.status_code, 404)
+        self.assertEqual(self.fresh(self.comment).content, "Giraffe")
+        self.assertEqual(self.fresh(self.internal).content, "Zebra")

@@ -305,11 +305,18 @@ def _entries(notifications, user):
     for notification in sorted(notifications, key=lambda n: n.event.created_at):
         event = notification.event
         comment = comments.get(event.data.get("comment"))
+        if comment is None:
+            text = ""
+        elif comment.deleted_at:
+            # Deleted before the mail went (GitHub issue #12)
+            text = _("Deleted comment")
+        else:
+            text = plain_text(comment.content, event.item)
         entries.append({
             "event": event,
             "line": describe(event, user),
             "comment": comment,
-            "comment_text": plain_text(comment.content, event.item) if comment else "",
+            "comment_text": text,
         })
     return entries + _reactions(reacted, user)
 
