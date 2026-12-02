@@ -21,8 +21,9 @@ inside pages, like GitHub's.
   "Go home", "Go to projects", "Go to the activity", "Go to to-dos",
   "To-dos I assigned", "Go to bookmarks", "Go to people", "Settings",
   "Search", "Help", "Keyboard shortcuts", "Switch the theme"; in a project "New message",
-  "New doc" and so on; on a to-do "Complete", "Comment", "Edit",
-  "Bookmark", "Subscribe", "Copy the link".
+  "New doc" and so on; on a to-do "Complete", "Comment", "Edit my latest
+  comment…" (once you wrote one), "Edit", "Bookmark", "Subscribe", "Copy
+  the link".
 
 Inside a text field <kbd>Ctrl</kbd>+<kbd>K</kbd> makes a
 link instead. Press <kbd>Esc</kbd> first or click outside the field to

@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Biwak\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-02 07:41+0100\n"
+"POT-Creation-Date: 2026-12-02 07:56+0100\n"
 "PO-Revision-Date: 2026-11-22 14:00+0100\n"
 "Last-Translator: Biwak\n"
 "Language-Team: German\n"
@@ -1048,10 +1048,9 @@ msgstr "Gerät umbenennen"
 msgid "Rename"
 msgstr "Umbenennen"
 
-#: biwak/activity/api.py biwak/files/api.py biwak/organizations/api.py
-#: biwak/projects/api.py biwak/teams/api.py
-msgid "Not found."
-msgstr "Nicht gefunden."
+#: biwak/activity/api.py biwak/items/api.py
+msgid "team_id is the ID of a team."
+msgstr "team_id ist die ID eines Teams."
 
 #: biwak/activity/api.py
 msgid "The history is for staff only."
@@ -1523,6 +1522,11 @@ msgstr "Reaktionen darauf, dass du es erledigt hast:"
 #: biwak/activity/mails.py
 msgid "Reactions:"
 msgstr "Reaktionen:"
+
+#: biwak/activity/mails.py biwak/templates/items/_comment_text.html
+#: biwak/templates/items/_peek.html
+msgid "Deleted comment"
+msgstr "Gelöschter Kommentar"
 
 #: biwak/activity/mails.py biwak/organizations/activation.py
 #: biwak/projects/operations.py
@@ -2512,6 +2516,11 @@ msgstr "Kund:innen sehen es nicht."
 msgid "Give people's IDs separated by commas."
 msgstr "Gib die IDs der Personen durch Kommas getrennt an."
 
+#: biwak/files/api.py biwak/organizations/api.py biwak/projects/api.py
+#: biwak/teams/api.py
+msgid "Not found."
+msgstr "Nicht gefunden."
+
 #: biwak/files/api.py
 msgid "Only staff create folders, docs and files."
 msgstr "Nur Mitarbeitende erstellen Ordner, Dokumente und Dateien."
@@ -3421,10 +3430,6 @@ msgid "group is none or the ID of one of the list's groups."
 msgstr "group ist none oder die ID einer der Gruppen der Liste."
 
 #: biwak/items/api.py
-msgid "team_id is the ID of a team."
-msgstr "team_id ist die ID eines Teams."
-
-#: biwak/items/api.py
 msgid "Only people who can see the to-do can be assigned."
 msgstr "Nur Personen, die das To-do sehen, können zugewiesen werden."
 
@@ -3491,6 +3496,10 @@ msgstr "Listen und Ordner haben keine Kommentare."
 #: biwak/items/api.py
 msgid "The comment is empty."
 msgstr "Der Kommentar ist leer."
+
+#: biwak/items/api.py
+msgid "You can only change your own comments."
+msgstr "Du kannst nur deine eigenen Kommentare ändern."
 
 #: biwak/items/api.py
 msgid "There's no such checkbox."
@@ -4126,6 +4135,14 @@ msgid "doc versions"
 msgstr "Dokumentversionen"
 
 #: biwak/items/models.py
+msgid "edited at"
+msgstr "bearbeitet am"
+
+#: biwak/items/models.py
+msgid "deleted at"
+msgstr "gelöscht am"
+
+#: biwak/items/models.py
 msgid "comments"
 msgstr "Kommentare"
 
@@ -4156,6 +4173,10 @@ msgstr "Das Startdatum kann nicht nach der Fälligkeit liegen."
 #: biwak/items/operations.py
 msgid "The repeats can't end before the due date."
 msgstr "Die Wiederholungen können nicht vor der Fälligkeit enden."
+
+#: biwak/items/operations.py
+msgid "The comment was deleted."
+msgstr "Der Kommentar wurde gelöscht."
 
 #: biwak/items/operations.py
 #, python-format
@@ -4365,6 +4386,18 @@ msgstr "Nicht alle dieser To-dos wurden gefunden."
 #: biwak/templates/checkins/question.html
 msgid "Comment"
 msgstr "Kommentieren"
+
+#: biwak/items/views.py
+msgid "Edit comment"
+msgstr "Kommentar bearbeiten"
+
+#: biwak/items/views.py
+msgid "Delete comment"
+msgstr "Kommentar löschen"
+
+#: biwak/items/views.py
+msgid "Its text, reactions and attached files are deleted for good; “Deleted comment” stays in its place."
+msgstr "Sein Text, seine Reaktionen und angehängten Dateien werden endgültig gelöscht; an seiner Stelle bleibt „Gelöschter Kommentar“."
 
 #: biwak/items/views.py
 msgid "This to-do was completed meanwhile: the changed repeat was saved on the next one, which carries the series."
@@ -5339,6 +5372,10 @@ msgstr "Als hinfällig markieren"
 #: biwak/palette/actions.py biwak/templates/items/_more_entries.html
 msgid "Edit folder…"
 msgstr "Ordner bearbeiten…"
+
+#: biwak/palette/actions.py
+msgid "Edit my latest comment…"
+msgstr "Meinen letzten Kommentar bearbeiten…"
 
 #: biwak/palette/actions.py biwak/templates/bookmarks/_links.html
 #: biwak/templates/checkins/question.html biwak/templates/files/doc.html
@@ -8421,6 +8458,18 @@ msgstr "Archivierte Listen"
 msgid "%(done)s of %(total)s done"
 msgstr "%(done)s von %(total)s erledigt"
 
+#: biwak/templates/items/_comment_menu.html
+msgid "Edit or delete the comment"
+msgstr "Kommentar bearbeiten oder löschen"
+
+#: biwak/templates/items/_comment_menu.html
+msgid "Edit comment…"
+msgstr "Kommentar bearbeiten…"
+
+#: biwak/templates/items/_comment_menu.html
+msgid "Delete comment…"
+msgstr "Kommentar löschen…"
+
 #: biwak/templates/items/_comments.html
 msgid "Comments"
 msgstr "Kommentare"
@@ -9560,6 +9609,15 @@ msgstr "Kund:innen können das sehen"
 #, python-format
 msgid "Shared publicly until %(date)s"
 msgstr "Öffentlich geteilt bis %(date)s"
+
+#: biwak/templatetags/biwak.py
+#, python-format
+msgid "Edited %(when)s"
+msgstr "Bearbeitet %(when)s"
+
+#: biwak/templatetags/biwak.py
+msgid "edited"
+msgstr "bearbeitet"
 
 #: biwak/templatetags/biwak.py
 #, python-format

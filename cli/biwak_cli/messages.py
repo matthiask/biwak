@@ -9,6 +9,7 @@ from biwak_cli.core import (
     cli,
     clients,
     console,
+    echo_comments,
     echo_json,
     echo_linked,
     json_option,
@@ -116,9 +117,7 @@ def message_show(message_id, comments, as_json):
     if as_json:
         return echo_json(data)
     show_message(data)
-    for comment in data.get("comments", []):
-        click.echo(f"\n{comment['author']['name']}, {when(comment['created_at'])}:")
-        click.echo(comment["content"])
+    echo_comments(data.get("comments", []))
     return None
 
 

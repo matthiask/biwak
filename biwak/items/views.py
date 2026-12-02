@@ -943,6 +943,71 @@ class CommentForm(Form):
         self.fields["content"].hide_label = True
 
 
+class CommentEditForm(Form):
+    content = forms.CharField(
+        label=_("Comment"), widget=forms.Textarea(attrs={"rows": 6})
+    )
+
+
+def changeable_comment(request, pk):
+    """The comment if the person sees its item (else 404) and may change it:
+    its author only (else 403), not once deleted (410, the refusal; decided
+    2026-12-02, GitHub issue #12)"""
+    comment = comment_for(request, pk)
+    if comment.author_id != request.user.pk:
+        raise PermissionDenied
+    if comment.deleted_at is not None:
+        raise ops.CommentDeleted
+    return comment
+
+
+def comment_edit(request, pk):
+    """Editing one's comment: a modal on the item's page (its "…" menu),
+    also a page; saving goes back to the page at the comment"""
+    comment = changeable_comment(request, pk)
+    item = comment.item
+    form = CommentEditForm(request.POST or None, initial={"content": comment.content})
+    form.mentions(item, "content")
+    if form.is_valid():
+        # Gone or deleted meanwhile: the refusal, a 410 the modal shows
+        # above what was typed (``locks.RefusedMiddleware``)
+        ops.edit_comment(
+            comment, actor=request.user, content=form.cleaned_data["content"]
+        )
+        return redirect(comment.get_absolute_url())
+    return form_response(
+        request,
+        form,
+        title=_("Edit comment"),
+        item=item,
+        cancel_url=comment.get_absolute_url(),
+        submit_label=_("Save"),
+        template="items/comment_form.html",
+    )
+
+
+def comment_delete(request, pk):
+    """Deleting one's comment: asks first (a modal, also a page), the POST
+    empties it (``ops.delete_comment()``)"""
+    comment = changeable_comment(request, pk)
+    if request.method != "POST":
+        return form_response(
+            request,
+            None,
+            title=_("Delete comment"),
+            intro=_(
+                "Its text, reactions and attached files are deleted for good;"
+                " “Deleted comment” stays in its place."
+            ),
+            item=comment.item,
+            cancel_url=comment.get_absolute_url(),
+            submit_label=_("Delete comment"),
+            destructive=True,
+        )
+    ops.delete_comment(comment, actor=request.user)
+    return redirect(comment.get_absolute_url())
+
+
 def todo(request, pk, *, edit=False):
     """The to-do's page: the to-do to read, or with ``edit`` (its own URL,
     also a posted form) the form in place of the text; the page's htmx
@@ -1017,7 +1082,7 @@ def todo(request, pk, *, edit=False):
     comment_form.mentions(item, "content")
     if comment_form.is_valid():
         try:
-            ops.add_comment(
+            comment = ops.add_comment(
                 item, author=request.user, content=comment_form.cleaned_data["content"]
             )
         except ops.Gone as exc:
@@ -1025,7 +1090,8 @@ def todo(request, pk, *, edit=False):
             # 2026-11-29): the text stays in the form
             comment_form.add_error(None, str(exc))
         else:
-            return redirect(f"{item.get_absolute_url()}#comments")
+            # At the comment (GitHub issue #12)
+            return redirect(comment.get_absolute_url())
     return render(
         request,
         "items/todo.html",

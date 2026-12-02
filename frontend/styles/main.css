@@ -4050,3 +4050,27 @@ a.is-drop-target,
   outline: 2px solid var(--bs-body-color);
   outline-offset: 2px;
 }
+
+/* A comment's "…" menu, for its author (items/_comment_menu.html): in the
+   top-right corner of the comment, beside its author and date; "edited"
+   after the date and "Deleted comment" in place of the text, quiet
+   (decided 2026-12-02, GitHub issue #12) */
+.wb-comment-menu {
+  float: inline-end;
+  margin: -0.25rem -0.5rem 0 0.5rem;
+}
+
+.wb-comment-menu > summary {
+  padding: 0 0.375rem;
+  line-height: 1.5;
+}
+
+.wb-edited {
+  color: var(--bs-secondary-color);
+}
+
+.wb-comment-deleted {
+  margin: 0;
+  color: var(--bs-secondary-color);
+  font-style: italic;
+}

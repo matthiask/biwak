@@ -361,8 +361,11 @@ class MessageTest(Fixture, TestCase):
         response = self.client.post(
             self.url(self.shared), {"form": "comment", "content": "Thanks"}
         )
+        comment = self.shared.comments.get()
         self.assertRedirects(
-            response, self.url(self.shared) + "#comments", fetch_redirect_response=False
+            response,
+            self.url(self.shared) + f"#comment-{comment.pk}",
+            fetch_redirect_response=False,
         )
         self.assertContains(self.client.get(self.url(self.shared)), "Thanks")
 

@@ -41,7 +41,9 @@ What's open, by due date:
     biwak todos --project <project> --by-due --json
 
 Read the messages, to-dos and docs that had comments or are new this
-week, for what was decided:
+week, for what was decided (a comment with `"deleted": true` was deleted
+by its author and has no text; one with `edited_at` was changed since it
+was posted):
 
     biwak messages show <message> --comments --json
     biwak todos show <todo> --comments --json

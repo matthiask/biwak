@@ -56,6 +56,9 @@ biwak todos --list LIST --mine
 biwak todos --list LIST --group none
 biwak todos assign 12 13 14 --to 7 --replace
 biwak todos comment TODO "Der Plan" --attach plan.pdf
+biwak comments --item TODO
+biwak comments update COMMENT "Der neue Text"
+biwak comments delete COMMENT
 biwak checkins due
 biwak checkins answer QUESTION "Mit dem Launch beschäftigt"
 biwak checkins update QUESTION --time 08:30 --people 3 --people 7

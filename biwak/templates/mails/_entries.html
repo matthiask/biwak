@@ -3,7 +3,11 @@
   <p style="margin: 12px 0 4px"><strong>{{ entry.line }}</strong></p>
   {% if entry.comment %}
     <div style="margin-left: 8px; padding-left: 8px; border-left: 3px solid #ddd">
-      {{ entry.comment.content|mail_markdown:item_obj }}
+      {% if entry.comment.deleted_at %}
+        <p style="color: #666; font-style: italic">{{ entry.comment_text }}</p>
+      {% else %}
+        {{ entry.comment.content|mail_markdown:item_obj }}
+      {% endif %}
     </div>
   {% endif %}
   {% if entry.reactions %}<p style="margin: 4px 0 12px 8px">{{ entry.reactions }}</p>{% endif %}

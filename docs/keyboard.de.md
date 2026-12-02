@@ -23,7 +23,8 @@ oder <kbd>/</kbd> öffnet sie. Der Suchknopf in der Leiste tut dasselbe.
   To-dos“, „Von mir zugewiesene To-dos“, „Zu den Lesezeichen“, „Zu den
   Personen“, „Einstellungen“, „Suche“, „Hilfe“, „Tastenkürzel“, „Design
   wechseln“; in einem Projekt „Neue Mitteilung“, „Neues Dokument“ und so
-  weiter; bei einem To-do „Erledigen“, „Kommentieren“, „Bearbeiten“,
+  weiter; bei einem To-do „Erledigen“, „Kommentieren“, „Meinen letzten
+  Kommentar bearbeiten…“ (wenn du einen geschrieben hast), „Bearbeiten“,
   „Als Lesezeichen speichern“, „Abonnieren“, „Link kopieren“.
 
 In einem Textfeld macht <kbd>Ctrl</kbd>+<kbd>K</kbd> stattdessen einen

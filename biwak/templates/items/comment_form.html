@@ -1,0 +1,9 @@
+{% extends "modal_form.html" %}
+{% load attachments %}
+{# Editing a comment (items.views.comment_edit): files attach as in the comment form #}
+{% block form_attrs %}{% attachments_attrs item.project %}{% endblock %}
+
+{% block fields %}
+  {% include "files/_attach_button.html" %}
+  {{ block.super }}
+{% endblock fields %}

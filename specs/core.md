@@ -86,6 +86,56 @@ other sites open in a new tab). Mentions have a Markdown syntax of their
 own (`notifications.md`); checklists, the toolbar and pasting are
 `editor.md`.
 
+## Comments
+
+On to-dos, messages, docs, files and check-in answers (`SPEC.md`), a
+`Comment` row each (item, author, Markdown `content`, `created_at`),
+visible wherever its item is (`access.md`).
+
+**Editing and deleting** (decided 2026-12-02 with the user, GitHub
+issue #12). **Status:** built (2026-12-02).
+
+- **Only the author** edits or deletes a comment, with no time limit;
+  clients their own too. Staff can't change others' comments (403 on
+  the pages and in the API, 404 for a comment whose item the person
+  can't see). `ops.can_change_comment()`, `ops.edit_comment()`,
+  `ops.delete_comment()`, under the item's root's lock and the
+  comment's.
+- **Editing** stores `edited_at`; the comment shows a quiet, muted
+  "edited" after its date, the time of the last edit on hover
+  (`{% edited comment %}`). Ticking a box of a comment isn't editing
+  (it changes `updated_at` only). Saving the same text changes nothing.
+- **Deleting** doesn't remove the row, which would be confusing: the
+  text is emptied, `deleted_at` stored, its reactions deleted and its
+  attachments (those no other text of the item references,
+  `attachments.drop()`). The row stays with its author and date and a
+  muted "Deleted comment" instead of the text, everywhere comments show
+  (pages, the peek, mails not yet sent). No reactions, no editing and
+  no deleting once deleted (410). Deleting asks first (a question
+  modal, `destructive`, like the trash).
+- **Nothing else changes** on editing or deleting: no event, nobody
+  told, nobody subscribed; mentions, notifications and mails already
+  sent, mail replies and subscriptions stay as they were. The open
+  pages of the item update (`announce.changed()`). Unlike edits of
+  items' texts, which tell people newly mentioned through their
+  "edited" event, a mention added by editing a comment tells nobody
+  (there's no event to carry it).
+- **Pages:** the author's "…" menu on each comment (`items/_comment_menu.html`):
+  "Edit comment…" (modal with the Markdown field and attachments,
+  `comment_edit`) and "Delete comment…" (`comment_delete`). The palette
+  offers "Edit my latest comment…" on the item's page. Posting, editing
+  and deleting go back to the item's page at the comment
+  (`Comment.get_absolute_url()`, `#comment-<id>`); a modal's redirect to
+  the page it's on, at an anchor, reloads it there (`frontend/modal.js`:
+  setting the address would only scroll).
+- **Search** finds edited comments by their new text, deleted ones not
+  at all (the expression index on `content`).
+- **API:** `PATCH comments/{id}/` (`content`) and `DELETE comments/{id}/`
+  (answering the comment, `deleted: true`); comments carry `edited_at`,
+  `deleted` and `deleted_at`. **CLI** (0.100.0): `biwak comments --item
+  ITEM`, `comments update COMMENT [TEXT]`, `comments delete COMMENT`;
+  `show --comments` prints each comment's ID, "edited" and "(deleted)".
+
 ## Lists, groups and ordering
 
 - **Groups** are a small model of their own (list, title, position), not

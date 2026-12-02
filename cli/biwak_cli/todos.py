@@ -11,6 +11,7 @@ from biwak_cli.core import (
     cli,
     clients,
     console,
+    echo_comments,
     echo_json,
     echo_linked,
     json_option,
@@ -531,11 +532,7 @@ def todo_show(todo_id, comments, as_json):
     if as_json:
         return echo_json(data)
     show_todo(data)
-    for comment in data.get("comments", []):
-        click.echo(f"\n{comment['author']['name']}, {when(comment['created_at'])}:")
-        click.echo(comment["content"])
-        if comment.get("reactions"):
-            click.echo(f"Reactions: {show_reactions(comment['reactions'])}")
+    echo_comments(data.get("comments", []), show_reactions)
     return None
 
 
@@ -951,6 +948,54 @@ def checklists_tick(item_id, index, uncheck, comment_id, version, as_json):
         f"{done} {index} of #{item_id}: {data['checklist_done']} of"
         f" {data['checklist_total']} done."
     )
+    return None
+
+
+@cli.group(invoke_without_command=True)
+@click.option("--item", "item_id", type=int, help="The item's ID.")
+@json_option
+@click.pass_context
+def comments(ctx, item_id, as_json):
+    """Comments; without a command those of --item, oldest first. Edit and
+    delete your own."""
+    if ctx.invoked_subcommand is not None:
+        return None
+    need(item_id, "--item")
+    data = paginate(f"items/{item_id}/comments/")
+    if as_json:
+        return echo_json(data)
+    if data and data[0]["visible_to_clients"]:
+        click.echo("[clients]")
+    echo_comments(data, show_reactions)
+    return None
+
+
+@comments.command("update")
+@click.argument("comment_id", metavar="COMMENT", type=int)
+@click.argument("text", required=False)
+@json_option
+def comment_update(comment_id, text, as_json):
+    """Edit your COMMENT: its new TEXT (Markdown) or standard input. It
+    shows "edited"; nobody is told."""
+    if text is None:
+        text = click.get_text_stream("stdin").read()
+    data = request("PATCH", f"comments/{comment_id}/", json={"content": text})
+    if as_json:
+        return echo_json(data)
+    click.echo(f"Edited comment {comment_id}.")
+    return None
+
+
+@comments.command("delete")
+@click.argument("comment_id", metavar="COMMENT", type=int)
+@json_option
+def comment_delete(comment_id, as_json):
+    """Delete your COMMENT: its text, reactions and attached files go, it
+    stays as "Deleted comment" with its author and date"""
+    data = request("DELETE", f"comments/{comment_id}/")
+    if as_json:
+        return echo_json(data)
+    click.echo(f"Deleted comment {comment_id}.")
     return None
 
 

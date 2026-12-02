@@ -263,6 +263,21 @@ def on_item(request, item, context):
         actions.append(modal(_("Order…"), reverse("folder_order", args=[item.pk])))
     if item.is_commentable:
         actions.append(focus(_("Comment"), COMMENT_FORM, shortcut="c"))
+        # One's latest comment, as its "…" menu offers it (GitHub issue
+        # #12): only the author edits a comment, not once it's deleted
+        latest = (
+            item.comments
+            .filter(author=user, deleted_at__isnull=True)
+            .order_by("-created_at", "-pk")
+            .first()
+        )
+        if latest is not None:
+            actions.append(
+                modal(
+                    _("Edit my latest comment…"),
+                    reverse("comment_edit", args=[latest.pk]),
+                )
+            )
     if item.kind == Kind.TODO:
         edit_url = reverse("todo_edit", args=[item.pk])
         actions.append(click(_("Edit"), EDIT_OPEN, edit_url, "e"))

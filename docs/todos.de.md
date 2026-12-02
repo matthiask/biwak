@@ -252,7 +252,21 @@ benachrichtigt und abonniert
 ([Benachrichtigungen](notifications.de.md)). Liegt das To-do inzwischen im
 Papierkorb oder kannst du es nicht mehr sehen, wenn du einen Kommentar
 (oder eine Änderung) sendest, wird nichts gespeichert und das Formular
-behält deinen Text.
+behält deinen Text. Nach dem Senden öffnet sich die Seite bei deinem
+Kommentar.
+
+Deine eigenen Kommentare haben ein Menü „…“: **Kommentar bearbeiten…**
+ändert den Text, wann immer du willst; der Kommentar zeigt dann
+„bearbeitet“ neben seinem Datum (mit der Maus darüber siehst du, wann).
+**Kommentar löschen…** fragt zuerst und entfernt dann seinen Text, seine
+Reaktionen und angehängten Dateien endgültig; an seiner Stelle bleibt
+„Gelöschter Kommentar“ mit deinem Namen und dem Datum, damit die
+Antworten danach verständlich bleiben. Die Kommentare anderer kann
+niemand bearbeiten oder löschen. Bearbeiten und Löschen sagt niemandem
+etwas: Mails und Benachrichtigungen, die schon verschickt sind, bleiben,
+wie sie waren, und eine Erwähnung, die du beim Bearbeiten hinzufügst,
+benachrichtigt die Person nicht. Dasselbe gilt für Kommentare zu
+Mitteilungen, Dokumenten, Dateien und Antworten auf Check-ins.
 
 Zwischen den Kommentaren sagen leise Zeilen, was mit dem To-do passiert
 ist, das Älteste zuerst, mit wer und wann (mit der Maus darüber die

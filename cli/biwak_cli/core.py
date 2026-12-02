@@ -325,6 +325,22 @@ def when(value, *, date=False):
     return moment.strftime("%Y-%m-%d" if date else "%Y-%m-%d %H:%M")
 
 
+def echo_comments(comments, reactions=None):
+    """Comments as ``show --comments`` and ``comments --item`` print them:
+    who wrote it when (with "edited" and its ID, for ``comments update``),
+    then the text, or "(deleted)" (GitHub issue #12); ``reactions`` shows
+    a comment's reactions"""
+    for comment in comments:
+        edited = ", edited" if comment.get("edited_at") else ""
+        click.echo(
+            f"\n{comment['author']['name']}, {when(comment['created_at'])}{edited}"
+            f" (comment {comment['id']}):"
+        )
+        click.echo("(deleted)" if comment.get("deleted") else comment["content"])
+        if reactions and comment.get("reactions"):
+            click.echo(f"Reactions: {reactions(comment['reactions'])}")
+
+
 # The API's largest page (biwak/api_conventions.py)
 MAX_PAGE_SIZE = 200
 

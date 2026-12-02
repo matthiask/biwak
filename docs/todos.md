@@ -214,7 +214,19 @@ short text) and attachments ([Messages, docs and files](files.md)).
 Type `@` to mention a person; they are told and subscribed
 ([Notifications](notifications.md)). If the to-do was trashed or you
 can't see it anymore by the time you send a comment (or a change),
-nothing is saved and the form keeps your text.
+nothing is saved and the form keeps your text. After sending, the page
+opens at your comment.
+
+Your own comments have a "…" menu: **Edit comment…** changes the text
+whenever you like; the comment then says "edited" next to its date
+(hover for when). **Delete comment…** asks first, then removes its
+text, reactions and attached files for good; "Deleted comment" stays
+in its place with your name and the date, so the replies after it
+still make sense. Nobody can edit or delete someone else's comment.
+Editing or deleting tells nobody: mails and notifications that went out
+stay as they were, and a mention you add by editing doesn't notify the
+person. The same goes for comments on messages, docs, files and
+check-in answers.
 
 Between the comments, quiet lines say what happened to the to-do, oldest
 first, with who did it and when (hover for the exact time): completed

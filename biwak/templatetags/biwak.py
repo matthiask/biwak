@@ -717,6 +717,37 @@ def moment(when, on=None):
 
 
 @register.simple_tag
+def edited(comment):
+    """A quiet "edited" after a comment's date, when its author edited it,
+    the time of the last edit on hover (decided 2026-12-02, GitHub issue
+    #12)"""
+    from biwak.formats import format_date
+
+    if not comment.edited_at or comment.deleted_at:
+        return ""
+    return format_html(
+        ' · <time class="wb-edited" datetime="{}" title="{}">{}</time>',
+        comment.edited_at.isoformat(),
+        gettext("Edited %(when)s")
+        % {
+            "when": format_date(
+                localtime(comment.edited_at), "SHORT_WEEKDAY_DATETIME_FORMAT"
+            )
+        },
+        gettext("edited"),
+    )
+
+
+@register.filter
+def can_change_comment(comment, user):
+    """Whether ``user`` may edit and delete the comment: its author, until
+    it's deleted (``ops.can_change_comment()``)"""
+    from biwak.items.operations import can_change_comment
+
+    return can_change_comment(user, comment)
+
+
+@register.simple_tag
 def project_dot(project):
     """The project's color as a dot before its name (specs/project-colors.md);
     nothing without a color. The color's name is there for screen readers: a

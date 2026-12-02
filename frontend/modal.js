@@ -121,6 +121,40 @@ document.addEventListener("htmx:after:swap", (event) => {
   }
 })
 
+// Saving loads the page the view redirects to (HX-Redirect). This page at
+// an anchor (editing a comment goes back to it, GitHub issue #12) would
+// only scroll there, showing what was before: it's loaded again, at the
+// anchor rather than where it was scrolled to.
+const samePage = (url) =>
+  url.origin === location.origin &&
+  url.pathname === location.pathname &&
+  url.search === location.search
+
+document.addEventListener("htmx:after:request", (event) => {
+  const redirect = event.detail.ctx.hx?.redirect
+  if (!isModal(event) || !redirect) return
+  const url = new URL(redirect, location.href)
+  if (!url.hash || !samePage(url)) return
+  event.preventDefault()
+  history.replaceState(history.state, "", url)
+  // Not where it was scrolled to: the reloaded page goes to the anchor
+  history.scrollRestoration = "manual"
+  location.reload()
+})
+// The reloaded page (the browser scrolls a reload to where it was, or with
+// "manual" not at all): at the anchor, then back to the browser's way
+if (history.scrollRestoration === "manual") {
+  window.addEventListener(
+    "load",
+    () => {
+      const id = decodeURIComponent(location.hash.slice(1))
+      if (id) document.getElementById(id)?.scrollIntoView()
+      history.scrollRestoration = "auto"
+    },
+    { once: true },
+  )
+}
+
 // Refusals of an open form ("busy, try again", 503; gone or moved
 // meanwhile, 410; verification round 11, 2026-11-29: the form's page
 // opened, empty and without a word) keep the dialog with what was typed and

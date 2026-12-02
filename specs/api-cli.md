@@ -162,13 +162,15 @@ decided 2026-11-22 (`cli-style.md`):
   `biwak messages`, `biwak docs`, `biwak files`, `biwak folders`,
   `biwak checkins`, `biwak links`, `biwak members`, `biwak projects`,
   `biwak people`, `biwak teams`, `biwak bookmarks`, `biwak invitations`,
-  `biwak checklists` (an item's boxes, `editor.md`),
+  `biwak checklists` (an item's boxes, `editor.md`), `biwak comments`
+  (an item's; editing and deleting one's own, `core.md`),
   `biwak public-links`, `biwak forwarded`, `biwak orgs`, `biwak devices`
   (push notifications', `web-push.md`).
 - **The group alone lists** (`invoke_without_command`, as `gov
   proposals`); what it lists by is an option, needed only for listing:
   `biwak todos --mine --due overdue`, `biwak todos --list LIST`, `biwak
-  lists --project ID`, `biwak subscriptions --item ID`. Groups with
+  lists --project ID`, `biwak subscriptions --item ID`, `biwak comments
+  --item ID`. Groups with
   nothing to list without an item (`docs`, `folders`, `reactions`,
   `items`) show their help.
 - **Subcommands are verbs**, the same words across groups: `show`,
