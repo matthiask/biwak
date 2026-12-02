@@ -8,7 +8,7 @@ decided 2026-11-28 by the user).
 **Status:** spec written (2026-11-28); rounds 1, 2 and 3 run on
 2026-11-28; round 2's questions were answered and built the same day,
 round 3's too; rounds 4 and 5 and a second check of the risks run,
-decided and built on 2026-11-29; round 6 run, decided and built on 2026-11-29; round 7 run, decided and built on 2026-11-29; round 8 run, decided and built on 2026-11-29; round 9 run, decided and built on 2026-11-29; round 12 run, decided and built on 2026-12-02; round 13 run, decided and built on 2026-12-02, its and round 12's risks checked the same day. What's open now is under "Open now";
+decided and built on 2026-11-29; round 6 run, decided and built on 2026-11-29; round 7 run, decided and built on 2026-11-29; round 8 run, decided and built on 2026-11-29; round 9 run, decided and built on 2026-11-29; round 12 run, decided and built on 2026-12-02; round 13 run, decided and built on 2026-12-02, its and round 12's risks checked, decided and built the same day. What's open now is under "Open now";
 the rounds below are the history (each open list says where it was
 settled).
 
@@ -2300,3 +2300,18 @@ doesn't touch the live editor's uploads (linked at once); `page_size` is
 clamped to 1–200 on every endpoint (`paginated()`); `_merge_subscribers`
 copies overrides only to people who see the target (round 13's risk line
 was wrong).
+
+Built (2026-12-02, `fix20-notify`, `fix20-people`, `fix20-files`): all
+five findings and the decisions above, each in its part's spec. Also
+decided while building: a retry is given up only when every comment
+its mail is about was deleted or edited since (as "everything read"); a
+merged mail with another change still goes. A comment's files stay
+while a doc's unsaved typing uses them (kept, not saved first); a doc
+drops files no text uses (its versions, typing, comments) when a new
+version starts, only those older than the version window; a file held
+by a version stays with it. `lock_access()` takes the projects of the
+person's open to-dos too. Reopening by the import unassigns too.
+
+**Left:** a mail only about reactions to a comment deleted since is
+still retried (the reactions' notifications go with the comment);
+files edited out before this change stay until their item's next edit.
