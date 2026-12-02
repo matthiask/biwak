@@ -186,7 +186,8 @@ through every entry point (`AGENTS.md`).
   trashed ones too, through `unassign()` (an "unassigned" event each by
   whoever hid or moved them, nobody told; `ops.unassign_hidden()` in
   `set_visibility()` and `move_todos()`). Completed to-dos keep them, as
-  everywhere. Showing the list again doesn't bring the assignments back.
+  everywhere, until they're reopened (`reopen()` unassigns the same way,
+  decided 2026-12-02 by the user, `todos.md`). Showing the list again doesn't bring the assignments back.
   Inactive clients are judged as if active. No data migration for
   clients assigned in internal lists before (decided 2026-11-29 by the
   user). Assigning takes the list's lock first (`assign()` through

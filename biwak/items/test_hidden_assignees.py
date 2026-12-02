@@ -6,13 +6,18 @@ unassigned from open to-dos they can't open any more", specs/access.md).
 Through ``unassign()``: an event, nobody told. Showing the list again
 doesn't bring them back."""
 
+import json
+
 from django.core import mail
 from django.test import TestCase
 
+from biwak import test_cli
 from biwak.accounts.models import APIToken
 from biwak.activity.models import Action, Event
 from biwak.items import operations as ops
-from biwak.test_utils import person, project
+from biwak.projects import operations as project_ops
+from biwak.projects.models import Membership
+from biwak.test_utils import external, person, project
 
 
 class HiddenAssigneesTest(TestCase):
@@ -121,3 +126,99 @@ class HiddenAssigneesTest(TestCase):
         self.cleo.save()
         ops.set_visibility(self.shared, visible=False, actor=self.ada)
         self.assertEqual(self.assignees(self.open), {self.ada})
+
+
+class ReopenedTest(TestCase):
+    """Reopening a to-do unassigns those who can't open it any more
+    (decided 2026-12-02 by the user, the risks of verification rounds 12
+    and 13): removed from the project, clients after its list went
+    internal, as hiding and moving do for open to-dos. Through every entry
+    point: the operation, the page, the API, the CLI (below), the
+    importer (``biwak/importer/test_importer.py``)."""
+
+    def setUp(self):
+        self.ada = person("Ada")
+        self.cleo = person("Cleo", client=True)
+        self.pia = external("Pia")
+        self.project = project(members=[self.ada, self.cleo, self.pia])
+        self.shared = ops.create_list(
+            project=self.project, title="Shared", creator=self.ada, visible=True
+        )
+        self.todo = ops.create_todo(
+            todolist=self.shared,
+            title="Copy",
+            creator=self.ada,
+            assignees=[self.ada, self.cleo, self.pia],
+        )
+        ops.complete(self.todo, actor=self.ada)
+        # Completed to-dos keep them, as everywhere
+        ops.set_visibility(self.shared, visible=False, actor=self.ada)
+        project_ops.remove_member(self.project, self.pia, actor=self.ada)
+        self.assertEqual(
+            set(self.todo.todo.assignees.all()), {self.ada, self.cleo, self.pia}
+        )
+        mail.outbox = []
+
+    def assertUnassigned(self):
+        self.todo.refresh_from_db()
+        self.assertFalse(self.todo.todo.is_completed)
+        self.assertEqual(set(self.todo.todo.assignees.all()), {self.ada})
+        reopened, unassigned = Event.objects.filter(
+            item=self.todo, action__in=[Action.REOPENED, Action.UNASSIGNED]
+        ).order_by("pk")
+        self.assertEqual(reopened.action, Action.REOPENED)
+        self.assertEqual(unassigned.action, Action.UNASSIGNED)
+        self.assertEqual(unassigned.actor, self.ada)
+        self.assertEqual(
+            sorted(unassigned.data["assignees"]), sorted([self.cleo.pk, self.pia.pk])
+        )
+        self.assertEqual(mail.outbox, [])
+
+    def test_the_operation(self):
+        with self.captureOnCommitCallbacks(execute=True):
+            ops.reopen(self.todo, actor=self.ada)
+        self.assertUnassigned()
+
+    def test_the_page(self):
+        self.client.force_login(self.ada)
+        with self.captureOnCommitCallbacks(execute=True):
+            response = self.client.post(f"/todos/{self.todo.pk}/toggle/", {"done": "0"})
+        self.assertEqual(response.status_code, 302)
+        self.assertUnassigned()
+
+    def test_the_api(self):
+        _token, secret = APIToken.create_for(user=self.ada, title="T", access="write")
+        with self.captureOnCommitCallbacks(execute=True):
+            response = self.client.post(
+                f"/api/v1/todos/{self.todo.pk}/reopen/",
+                headers={"authorization": f"Bearer {secret}"},
+            )
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual([a["id"] for a in response.json()["assignees"]], [self.ada.pk])
+        self.assertUnassigned()
+
+    def test_those_who_see_it_keep_it(self):
+        ops.set_visibility(self.shared, visible=True, actor=self.ada)
+        project_ops.add_member(self.project, self.pia, actor=self.ada)
+        ops.reopen(self.todo, actor=self.ada)
+        self.assertEqual(
+            set(self.todo.todo.assignees.all()), {self.ada, self.cleo, self.pia}
+        )
+        self.assertFalse(
+            Event.objects.filter(item=self.todo, action=Action.UNASSIGNED).exists()
+        )
+
+
+class ReopenedCLITest(test_cli.CLITest):
+    def test_reopen(self):
+        cleo = person("Cleo", client=True)
+        Membership.objects.create(project=self.project, user=cleo)
+        todo = ops.create_todo(
+            todolist=self.list, title="Copy", creator=self.ada, assignees=[cleo]
+        )
+        ops.complete(todo, actor=self.ada)
+        ops.set_visibility(self.list, visible=False, actor=self.ada)
+        result = self.biwak("todos", "reopen", todo.pk, "--json")
+        self.assertEqual(result.exit_code, 0, result.output)
+        self.assertEqual(json.loads(result.stdout)["assignees"], [])
+        self.assertFalse(todo.todo.assignees.exists())

@@ -1996,7 +1996,10 @@ def series_carrier(item, user):
 def reopen(item, *, actor):
     """Back at the end of its group, in the list it's in now, locked
     (``_locked_todo()``; verification round 6, 2026-11-29: a stale
-    instance put it among the old list's to-dos)"""
+    instance put it among the old list's to-dos). Open again, it loses the
+    assignees who can't open it any more (``unassign_hidden()``: removed
+    from the project, clients after it went internal; decided 2026-12-02
+    by the user), as hiding and moving do for open to-dos."""
     todo = _locked_todo(item, actor)
     if not todo.is_completed:
         return
@@ -2007,6 +2010,7 @@ def reopen(item, *, actor):
     todo.obsolete = False
     todo.save(update_fields=["completed_at", "completed_by", "obsolete"])
     record(actor=actor, action=Action.REOPENED, project=item.project, item=item)
+    unassign_hidden([item.pk], actor=actor)
     read_by_acting(actor, item)
 
 

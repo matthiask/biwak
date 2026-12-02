@@ -231,7 +231,7 @@ an das nächste, das jetzt wiederholt, und die Seite sagt es.
   ihre offenen To-dos darin; ebenso, wenn sie ein To-do sonst nicht mehr
   sehen kann, etwa weil seine Liste vor Kund:innen verborgen oder es in
   eine interne Liste verschoben wird (wieder zeigen weist sie nicht
-  wieder zu). Der Verlauf zeigt es, niemand wird benachrichtigt. Erledigte To-dos behalten sie. Deaktivierte Personen
+  wieder zu). Der Verlauf zeigt es, niemand wird benachrichtigt. Erledigte To-dos behalten sie, bis sie wieder geöffnet werden: Dann verliert die Zuweisung, wer sie nicht mehr sieht. Deaktivierte Personen
   bleiben zugewiesen, bis jemand ihre To-dos übergibt; ihr Profilbild
   ist ausgegraut und „(inaktiv)“ folgt ihrem Namen. Für neue Zuweisungen
   werden sie nicht angeboten, bleiben aber, wenn du die anderen änderst.
