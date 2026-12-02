@@ -631,23 +631,29 @@ def create_organization(*, name, domains=(), kind=Kind.CLIENT, actor, move=()):
 def can_change_domains(user, org):
     """The domains of an organization with single sign-on decide whose
     sign-ins count (Google's Workspace domains, the addresses Microsoft's
-    tenant speaks for, specs/sso.md), so only admins change them. Those of
-    an external organization no longer make anybody an external (only
+    tenant speaks for, specs/sso.md), so only admins change them; the own
+    organization's too, with or without single sign-on (decided 2026-12-02
+    by the user, verification round 13: the own team is admins'). Those
+    of an external organization no longer make anybody an external (only
     staff fit into it, decided 2026-11-28), so they're staff's too."""
-    return can_manage(user) and (user.is_admin or not org.sso)
+    return can_manage(user) and (user.is_admin or not (org.sso or org.is_own))
+
+
+def domains_refusal(org):
+    """Why others than admins don't change the domains of ``org``"""
+    if org.is_own:
+        return _("Only admins change the domains of your own organization.")
+    return _(
+        "Only admins change the domains of an organization signing in"
+        " with %(provider)s."
+    ) % {"provider": org.idp_name}
 
 
 def _check_domains(actor, org, domains):
-    """Admins only for organizations with single sign-on, and never none
-    with single sign-on"""
+    """Admins only for the own organization and organizations with single
+    sign-on, and never none with single sign-on"""
     if not can_change_domains(actor, org):
-        raise PermissionError(
-            _(
-                "Only admins change the domains of an organization signing in"
-                " with %(provider)s."
-            )
-            % {"provider": org.idp_name}
-        )
+        raise PermissionError(domains_refusal(org))
     if org.sso and not domains:
         raise ValidationError(
             _(

@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Biwak\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-02 11:31+0100\n"
+"POT-Creation-Date: 2026-12-02 11:33+0100\n"
 "PO-Revision-Date: 2026-11-22 14:00+0100\n"
 "Last-Translator: Biwak\n"
 "Language-Team: German\n"
@@ -4782,6 +4782,10 @@ msgid "A client can't be an admin: make %(names)s no admin first."
 msgstr "Kund:innen können keine Admins sein: Mach %(names)s zuerst zu Nicht-Admins."
 
 #: biwak/organizations/operations.py
+msgid "Only admins change the domains of your own organization."
+msgstr "Nur Admins ändern die Domains der eigenen Organisation."
+
+#: biwak/organizations/operations.py
 #, python-format
 msgid "Only admins change the domains of an organization signing in with %(provider)s."
 msgstr "Nur Admins ändern die Domains einer Organisation, die sich mit %(provider)s anmeldet."
@@ -5047,6 +5051,10 @@ msgstr "Mail-Domains"
 #: biwak/organizations/views.py
 msgid "Separated by spaces or commas, e.g. example.org. Inviting an address of these domains suggests the organization; free-mail domains never do."
 msgstr "Getrennt durch Leerzeichen oder Kommas, z. B. example.org. Wer eine Adresse dieser Domains einlädt, bekommt die Organisation vorgeschlagen; Freemail-Domains nie."
+
+#: biwak/organizations/views.py
+msgid "Your own organization: only admins change its domains."
+msgstr "Die eigene Organisation: Nur Admins ändern ihre Domains."
 
 #: biwak/organizations/views.py
 #, python-format

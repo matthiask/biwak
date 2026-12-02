@@ -91,7 +91,8 @@ moving people without an organization along 2026-11-23; the kind stored
   (`FREE_MAIL_DOMAINS` in `biwak/organizations/models.py`: gmail.com,
   outlook.com, … a small list) can't be added and never match. With
   single sign-on the domains also decide whose sign-ins count, and only
-  admins change them (`sso.md`).
+  admins change them (`sso.md`); the own organization's are admins'
+  either way (decided 2026-12-02).
 - **New domains ask about people without an organization** (decided by
   the user 2026-11-23: after adding `feinheit.ch` to an organization,
   many people who left with such addresses stayed without one, so own
@@ -227,7 +228,10 @@ dropped: staff delete external organizations without people (nobody
 moves), change the domains of external organizations (only staff fit
 there, and the domains make nobody an external, they only suggest the
 organization when inviting; `can_change_domains()` keeps them admins'
-only with single sign-on), and create external organizations and change kinds. Inviting
+only with single sign-on, and the own organization's with or without it:
+decided 2026-12-02 by the user, verification round 13, "Your own
+organization: only admins change its domains." in the edit modal, a 403
+in the API), and create external organizations and change kinds. Inviting
 a client into an external organization is refused for not fitting,
 before asking who may. Renaming the own or an external organization
 stays all staff's (confirmed by the user 2026-11-22). Staff keep

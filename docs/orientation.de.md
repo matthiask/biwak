@@ -291,7 +291,7 @@ mit ihr zusammenführen. Mitarbeitende ändern, wer zu Organisationen von
 Kund:innen und zu externen Organisationen gehört, verschieben Kund:innen
 und Externe und führen diese Organisationen zusammen; die eigene
 Organisation und ihre Personen (wer zu ihr gehört, die eigenen
-Mitarbeitenden verschieben) sind Sache der Admins. Die Mail-Domains
+Mitarbeitenden verschieben, ihre Mail-Domains) sind Sache der Admins. Die Mail-Domains
 einer Organisation schlagen sie vor, wenn jemand mit einer solchen
 Adresse eingeladen wird. Speicherst du eine Organisation mit Domains,
 fragt das Formular vorher, ob die Personen ohne Organisation mit einer

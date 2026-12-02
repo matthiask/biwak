@@ -254,7 +254,7 @@ saying why; everybody fits into your own organization, so others can be
 merged into it. Staff change who belongs to client and external
 organizations, move clients and externals and merge those organizations;
 your own organization and its people (who belongs to it, moving your own
-staff) are for admins.
+staff, its email domains) are for admins.
 An organization's email domains suggest it when somebody with such an
 address is invited. Whenever you save an organization with domains, the
 form asks before saving whether the people without an organization who
