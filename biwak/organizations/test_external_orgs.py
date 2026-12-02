@@ -468,6 +468,30 @@ class StaffMovedOutTest(TestCase):
         org_ops.set_organization(self.bob, None, actor=self.root)
         self.check()
 
+    def test_assigned_in_a_limited_project_without_being_a_member(self):
+        """Its project's lock is taken with the others at the start
+        (``locks.lock_access()``; found 2026-12-02, the risks of
+        verification rounds 12 and 13: unassigning took it after the rows'
+        locks, a ``LockOrderError``)"""
+        from biwak.items import operations as item_ops
+
+        intranet = project("Intranet", members=[self.root], all_access=False)
+        hidden = item_ops.create_todo(
+            todolist=item_ops.create_list(
+                project=intranet, title="Ops", creator=self.root
+            ),
+            title="Lion feed",
+            creator=self.root,
+        )
+        hidden.todo.assignees.add(self.bob)
+        org_ops.set_organization(self.bob, self.agency, actor=self.root)
+        self.assertEqual(self.assignees(hidden), set())
+        self.assertTrue(
+            Event.objects.filter(
+                item=hidden, action=Action.UNASSIGNED, data__assignees=[self.bob.pk]
+            ).exists()
+        )
+
     def test_another_own_organization_change_keeps_them(self):
         org_ops.set_organization(self.bob, self.own, actor=self.root)
         self.assertEqual(self.assignees(self.kickoff), {self.bob, self.root})

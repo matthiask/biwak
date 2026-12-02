@@ -137,6 +137,31 @@ class OperationTest(ConversionTestCase):
             )
 
 
+class AssignedElsewhereTest(ConversionTestCase):
+    def test_in_a_project_they_arent_a_member_of(self):
+        """Unassigned from an open to-do in a limited project they aren't a
+        member of, its project's lock taken with the others at the start
+        (``locks.lock_access()``; found 2026-12-02, the risks of
+        verification rounds 12 and 13: taken after the rows' locks, a
+        ``LockOrderError``)"""
+        from biwak.activity.models import Action, Event
+
+        other = project("Intranet", members=[self.ada], all_access=False)
+        todos = ops.create_list(project=other, title="Ops", creator=self.ada)
+        todo = ops.create_todo(todolist=todos, title="Lion feed", creator=self.ada)
+        todo.todo.assignees.add(self.pia)
+        plan = org_ops.conversion(self.agency, Kind.CLIENT)
+        org_ops.update_organization(
+            self.agency, kind="client", actor=self.ada, confirm=plan.key()
+        )
+        self.assertFalse(todo.todo.assignees.exists())
+        self.assertTrue(
+            Event.objects.filter(
+                item=todo, action=Action.UNASSIGNED, data__assignees=[self.pia.pk]
+            ).exists()
+        )
+
+
 class VisibilityTest(ConversionTestCase):
     """A converted person no longer sees internal items: the pages, the
     feed, search and the API"""

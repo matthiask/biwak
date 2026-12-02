@@ -423,7 +423,11 @@ on the hot path.
     their typing before, inviting somebody waiting to be activated)
     changes it in every project they see: these
     lock those projects in id order (`lock_access()`): their
-    memberships' projects, the docs they typed in and didn't save, and
+    memberships' projects, the docs they typed in and didn't save, the
+    projects of the open to-dos assigned to them (unassigning takes them
+    off those they can't open any more, members or not: found 2026-12-02,
+    the risks of verification rounds 12 and 13, a `LockOrderError` after
+    the rows' locks), and
     every all-access project when own staff are involved (now, or
     becoming it); with the operation's own projects in the same order at
     the start (`lock_access(projects=)`: inviting takes the invitation's
