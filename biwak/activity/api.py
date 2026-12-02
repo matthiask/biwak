@@ -184,13 +184,13 @@ def _feed(
 
 
 def _team(request, team_id):
-    """The team of ``team_id`` (specs/teams.md, "Filtering by a team"), a
-    404 like an unknown person: clients never find one"""
+    """The team of ``team_id`` (specs/teams.md, "Filtering by a team"), else
+    400 as for the to-dos: clients never find one"""
     if not team_id:
         return None
     team = find_team(request.user, team_id)
     if team is None:
-        raise HttpError(404, _("Not found."))
+        raise HttpError(400, _("team_id is the ID of a team."))
     return team
 
 

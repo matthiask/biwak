@@ -108,8 +108,10 @@ subteam instead of everybody. **Status:** built (2026-12-02).
   project's members in a project's activity: former members' events
   there are the members' too. The entries stay those the viewer sees.
 - **API:** `team_id` on `feed/`, `projects/{id}/feed/` and
-  `people/{id}/feed/`; an unknown team, and any for clients, is a 404
-  like an unknown `person_id`. **CLI:** `biwak feed --team ID` (0.100.0).
+  `people/{id}/feed/`; an unknown team, and any for clients, is a 400
+  as on the to-dos (decided by the user 2026-12-02: a well-formed ID
+  naming no team, so not ninja's 422; teams' existence needn't be
+  hidden). **CLI:** `biwak feed --team ID` (0.100.0).
 - **To-dos** (the to-dos page across projects and a project's, a list
   and its board): "team" after "assigned to" (`?team=<id>`, "All teams"
   the empty default), the to-dos with **at least one assignee among the

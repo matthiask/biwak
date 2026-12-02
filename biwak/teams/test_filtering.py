@@ -123,7 +123,7 @@ class FeedTest(TeamBase):
         )
         for path in ["feed/", f"projects/{self.project.pk}/feed/"]:
             response = self.api(self.cleo, path, team_id=self.team.pk)
-            self.assertEqual(response.status_code, 404)
+            self.assertEqual(response.status_code, 400)
             self.assertNotIn("Design", response.text)
 
     def test_no_teams_no_field(self):
@@ -146,7 +146,7 @@ class FeedTest(TeamBase):
         )
         self.assertEqual(len(response.json()["results"]), 1)
         # Unknown teams are a 404, like unknown people
-        self.assertEqual(self.api(self.ada, "feed/", team_id=999999).status_code, 404)
+        self.assertEqual(self.api(self.ada, "feed/", team_id=999999).status_code, 400)
 
 
 class FeedCLITest(test_cli.CLITest):
