@@ -294,7 +294,9 @@ Traps the tests cover (`schedule.py`):
   question's subscribers (`notify.people_asked_changed()`); somebody
   added and removed again in one session isn't told, what waited for
   them is deleted (found 2026-11-29, verification round 4: it stayed
-  unsent for good). It reads by acting, as edits do. The history
+  unsent for good), also when it was marked sent without a mail
+  (`skipped`, e.g. unsubscribed in between: found 2026-12-02,
+  verification round 13, it stayed unread in the lantern). It reads by acting, as edits do. The history
   shows it from the audit log ("Asked", "No longer asked") as before.
   Not when the question is created, nor the importer's adding who
   answered in Basecamp (the question's events keep Basecamp's times).

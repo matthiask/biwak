@@ -287,6 +287,12 @@ outside changed nothing but fields the batch changed (decided
   2026-12-02: undoing it would need new stored data, since an explicit
   subscription also deletes an earlier unsubscription), so the person
   hears about later changes as a subscriber.
+- **A mail whose comment changed before it went out** (decided
+  2026-12-02 by the user, verification rounds 12 and 13): a mail built
+  but not sent yet (the outbox retrying it) whose comments were all
+  deleted, or edited after it was built, is given up quietly
+  (`mail-sending.md`, "Retries to people who can't get them any
+  more"); the notification stays in the lantern.
 - **The API and mail replies** may write `@ada@example.org`, the syntax,
   or `@Ada` when exactly one person who can see the item matches. What
   clients write resolves and notifies the project's members only, and

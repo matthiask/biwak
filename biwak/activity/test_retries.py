@@ -9,7 +9,7 @@ import time_machine
 from django.core import mail
 from django.utils import timezone
 
-from biwak.activity import lantern
+from biwak.activity import lantern, mentions
 from biwak.activity.models import Notification
 from biwak.activity.operations import unsubscribe
 from biwak.activity.test_mails import MailsBase
@@ -53,6 +53,78 @@ class RetryTest(MailsBase):
         result = outbox.retry(now=later + dt.timedelta(minutes=2))
         self.assertEqual(result, {outbox.SENT: 1})
         self.assertEqual([m.to for m in mail.outbox], [[self.bob.email]])
+
+    def comment_failing(self, at, content="Secret giraffe plan, {bob}"):
+        comment = None
+
+        def post():
+            nonlocal comment
+            comment = ops.add_comment(
+                self.todo,
+                author=self.ada,
+                content=content.format(bob=mentions.syntax(self.bob)),
+            )
+
+        self.act(post)
+        with failing(), self.assertLogs("biwak.outbox.sending", "WARNING"):
+            self.assertEqual(self.send(at), 1)
+        mail.outbox.clear()
+        return comment
+
+    def test_comment_deleted(self):
+        """Given up quietly (decided 2026-12-02 by the user, verification
+        rounds 12 and 13)"""
+        later = timezone.now() + dt.timedelta(minutes=11)
+        comment = self.comment_failing(later)
+        self.act(lambda: ops.delete_comment(comment, actor=self.ada))
+        result = outbox.retry(now=later + dt.timedelta(hours=3))
+        self.assertEqual(result, {outbox.DROPPED: 1})
+        self.assertEqual(mail.outbox, [])
+        row = OutgoingMail.objects.get()
+        self.assertEqual(
+            row.last_error,
+            "Not sent: the comment was deleted or edited since. OSError: down",
+        )
+
+    def test_comment_edited_after_the_mail_was_built(self):
+        later = timezone.now() + dt.timedelta(minutes=11)
+        comment = self.comment_failing(later)
+        with time_machine.travel(later + dt.timedelta(minutes=1), tick=False):
+            self.act(
+                lambda: ops.edit_comment(
+                    comment, actor=self.ada, content="A plan, nothing secret"
+                )
+            )
+        result = outbox.retry(now=later + dt.timedelta(hours=3))
+        self.assertEqual(result, {outbox.DROPPED: 1})
+        self.assertEqual(mail.outbox, [])
+
+    def test_comment_edited_before_the_mail_was_built(self):
+        """The mail has the edited text"""
+        later = timezone.now() + dt.timedelta(minutes=11)
+        comment = None
+
+        def post():
+            nonlocal comment
+            comment = ops.add_comment(self.todo, author=self.ada, content="Draft")
+
+        self.act(post)
+        self.act(lambda: ops.edit_comment(comment, actor=self.ada, content="Final"))
+        with failing(), self.assertLogs("biwak.outbox.sending", "WARNING"):
+            self.assertEqual(self.send(later), 1)
+        result = outbox.retry(now=later + dt.timedelta(minutes=2))
+        self.assertEqual(result, {outbox.SENT: 1})
+        self.assertIn("Final", mail.outbox[0].body)
+
+    def test_one_of_two_comments_deleted(self):
+        """Given up only when every comment it tells about changed, as
+        it is only when everything in it was read (``_not_wanted()``)"""
+        self.act(lambda: ops.add_comment(self.todo, author=self.ada, content="One"))
+        later = timezone.now() + dt.timedelta(minutes=11)
+        comment = self.comment_failing(later, content="Two")
+        self.act(lambda: ops.delete_comment(comment, actor=self.ada))
+        result = outbox.retry(now=later + dt.timedelta(minutes=2))
+        self.assertEqual(result, {outbox.SENT: 1})
 
     def test_in_quiet_hours(self):
         """Changed at 17:45, failing at 17:56, retried at 19:00: it waits
