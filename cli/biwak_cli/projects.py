@@ -410,7 +410,11 @@ def member_add(project, person, notify_about_everything, as_json):
     " one of the address's domain.",
 )
 @click.option("--organization-id", type=int, help="The same by ID.")
-@click.option("--staff", is_flag=True, help="Staff instead of a client (admins).")
+@click.option(
+    "--staff",
+    is_flag=True,
+    help="Staff instead of a client: an external, your own staff for admins.",
+)
 @message_option
 @notify_option
 @json_option

@@ -61,11 +61,14 @@ Decided 2026-11-21:
 
 `/people/<id>/` (`organizations.people.person`), for whoever may know
 the person, else 404: the large mark, name, role, organization, the
-projects both people are in, admins' "Remove image", and "Change
-organization" where the viewer may move them (own staff for clients and
-externals, admins for everybody; decided 2026-12-02 by the user,
-verification round 12, `organizations.md`, "Managing"). The notice that mail to them bounces, for staff and the
-person (`mail-sending.md`). No "All people" link at the bottom (decided
+projects both people are in, admins' "Remove image", and where the
+viewer may manage them "Change organization", "Edit the name…",
+"Activate…" or "Deactivate…" and "Reset sign-in…": admins manage staff,
+staff manages externals, and staff manages clients (decided 2026-12-02
+by the user, verification round 12: own staff for clients and
+externals, admins for everybody; `access.md`, "Who manages people",
+`organizations.md`, "Managing", `activation.md`). The notice that mail
+to them bounces, for staff and the person (`mail-sending.md`). No "All people" link at the bottom (decided
 2026-11-22: the navigation has the People page).
 
 **Their recent activity** (decided 2026-11-22): their last 5 entries ("Recent activity"), rendered and
@@ -98,7 +101,8 @@ people only).
 - **Changing a name** (decided 2026-11-21): one's own full and short name
   in the settings ("Name"); others' through "Edit the name…" on the
   person's page, with the split of `activation.md` (staff correct
-  clients' names, admins everybody's), e.g. somebody who signed up as
+  clients' and externals' names, admins everybody's: decided 2026-12-02
+  by the user, verification round 12), e.g. somebody who signed up as
   "NACHNAME VORNAME". The audit log has it. Not oneself there:
   `/people/<own id>/name/` leads to the settings. Also in the palette
   where the button is. The API: `PUT people/{id}/name/` with

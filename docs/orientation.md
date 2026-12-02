@@ -223,10 +223,17 @@ things they did that you can see, with "All activity" for the rest.
 Names in the activity, a to-do's timeline and elsewhere open the
 person's page.
 Your own name is in Settings; "Edit the name…" on a person's page
-corrects somebody else's (staff correct clients' names, admins
-everybody's); `biwak people rename` does the same.
+corrects somebody else's (staff correct clients' and externals'
+names, admins everybody's); `biwak people rename` does the same.
 Clients only see members of their projects; externals see the people of
 their projects, including staff who open them without being members.
+
+**Who manages whom:** admins manage staff, staff manages externals, and
+staff manages clients. Your own staff invite, activate, deactivate and
+rename externals and clients, reset their sign-in and resend or withdraw
+their invitations; admins do the same for your own staff and admins too.
+Externals and clients manage nobody.
+
 Staff manage organizations from the People page. Each one is of a kind:
 your own organization, a **client** organization, which has only
 clients, or an **external** one (freelancers, other agencies),
@@ -281,11 +288,14 @@ email" on a project's people page (with that project chosen), opens one
 form for several people at once. Choose the projects, whether they are
 notified "Only when tagged" (the default) or about "Everything new", and fill a row per person:
 address, name (required), organization (left empty:
-the one of the address's domain) and, for admins, staff or client. Leaving the address fills in
-the organization of its domain and, for admins, the role that fits it:
-staff for your own and external organizations, client otherwise, unless
+the one of the address's domain) and staff or client. Staff invited by
+somebody who isn't an admin are externals, in an external organization
+or none; only admins invite your own staff. Leaving the address fills in
+the organization of its domain and the role that fits it:
+staff for your own and external organizations, client otherwise (your
+own organization only for admins), unless
 you changed those fields in that row. The address of somebody who has
-an account fills in their name and organization instead (a name you
+an account fills in their name, organization and role instead (a name you
 typed stays; you can change what was filled in). The command line and
 the API fill in nothing: give the name there. A new organization typed in a row
 is a client organization for a client, an external one for staff. "Add another" adds a row. New
@@ -293,13 +303,13 @@ people get one mail naming the projects; people who have an account are
 added to them and keep their organization (a new one typed in their row
 isn't created; the page says so) and their name: the name in their row
 is filled in only for somebody who has none and whose name you may
-edit, else the page says "Kept … 's name." (or, for staff without a
-name invited by somebody who isn't an admin, "Only admins name staff: …
-stays without a name.") People the import created who are waiting to be
-activated are activated and get the invitation, naming all their
-projects. If a row can't be invited (somebody who left, who needs
-activating first, staff invited by somebody who isn't an admin), nobody
-is, and the form says which row is wrong.
+edit, else the page says "Kept … 's name." (or, for your own staff
+without a name invited by somebody who isn't an admin, "Only admins name
+your own staff: … stays without a name.") People the import created who
+are waiting to be activated are activated and get the invitation, naming
+all their projects. If a row can't be invited (somebody who left, who
+needs activating first, your own staff invited by somebody who isn't an
+admin), nobody is, and the form says which row is wrong.
 
 **A personal message:** below the rows (on the invitation form and
 among a new project's invite rows) you can add a few lines for
@@ -320,8 +330,8 @@ to-dos and deletes the account if nothing else refers to it (no
 comments, no completed to-dos); if something does, the account stays but is deactivated. People the
 import created and who were activated with the invitation mail show as
 invited too, but their invitation can't be withdrawn: "Deactivate…"
-is offered instead. Staff resend and withdraw clients' invitations,
-admins everybody's. "Invited" on the People page lists
+is offered instead. Staff resend and withdraw clients' and externals'
+invitations, admins everybody's. "Invited" on the People page lists
 everybody who hasn't signed in yet, the oldest invitation first.
 
 **Activating and deactivating:** people the import created can't sign in
@@ -342,8 +352,9 @@ deactivated too ("Deactivate…" under "Inactive" or on their page): they
 move to "People who left" without ever being activated. The question before deactivating says how many open to-dos they
 have (the link lists them on the to-dos page, where "Assign…" hands
 them over) and which projects they're the only active staff member of,
-counting only projects you can open; it never stops you. Staff change clients, admins also staff and
-externals; you can't deactivate yourself or the last active admin.
+counting only projects you can open; it never stops you. Staff change
+clients and externals, admins also your own staff; you can't deactivate
+yourself or the last active admin.
 `biwak people activate` and `deactivate` do the same for several people at
 once, all or nothing.
 

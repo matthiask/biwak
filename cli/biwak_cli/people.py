@@ -67,7 +67,7 @@ def people(ctx, inactive, left, as_json):
 @json_option
 def people_activate(ids, mail, as_json):
     """Activate the people with these IDs, all or nothing: staff activate
-    clients, admins also staff and externals"""
+    clients and externals, admins also your own staff"""
     data = request("POST", "people/activate/", json={"ids": list(ids), "mail": mail})
     if as_json:
         return echo_json(data)
@@ -101,8 +101,8 @@ def people_deactivate(ids, as_json):
 )
 @json_option
 def people_rename(person_id, name, short_name, as_json):
-    """Set the name of PERSON: staff correct clients' names, admins
-    everybody's; everybody their own"""
+    """Set the name of PERSON: staff correct clients' and externals'
+    names, admins everybody's; everybody their own"""
     data = request(
         "PUT",
         f"people/{person_id}/name/",
@@ -123,8 +123,8 @@ def people_reset_sign_in(person_id, as_json):
     """Remove the person's authenticator app, passkeys, API tokens and push
     devices, sign them out everywhere and mail them what was removed; for a
     lost device or when someone else may have had access. Staff reset
-    clients, admins also staff and externals, not yourself (change your own
-    in the settings)"""
+    clients and externals, admins also your own staff, not yourself (change
+    your own in the settings)"""
     data = request("POST", f"people/{person_id}/reset-sign-in/")
     if as_json:
         return echo_json(data)
@@ -218,7 +218,11 @@ def invitations(ctx, as_json):
     help="The person's full name, one per address in the same order;"
     " somebody with an account gets it if they have none.",
 )
-@click.option("--staff", is_flag=True, help="Staff instead of clients (admins).")
+@click.option(
+    "--staff",
+    is_flag=True,
+    help="Staff instead of clients: externals, your own staff for admins.",
+)
 @message_option
 @notify_option
 @json_option
@@ -285,7 +289,7 @@ def invitations_resend(person, as_json):
 def invitations_withdraw(person, as_json):
     """Withdraw the invitation of PERSON: removed from all their projects,
     the account deleted if nothing else refers to it, else deactivated
-    (staff for clients, admins for everybody)"""
+    (staff for clients and externals, admins for everybody)"""
     data = request("DELETE", f"invitations/{person}/")
     if as_json:
         return echo_json(data)

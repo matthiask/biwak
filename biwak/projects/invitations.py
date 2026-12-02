@@ -59,10 +59,10 @@ class InviteRow(OrganizationFieldMixin, Form):
 
     def __init__(self, *args, actor, **kwargs):
         super().__init__(*args, **kwargs)
+        # Staff for everybody inviting: own staff invite externals, admins
+        # own staff too (decided 2026-12-02 by the user, verification round
+        # 12; the operation refuses own staff to others than admins)
         self.fields["organization"].widget.attrs["placeholder"] = _("Organization")
-        if not actor.is_admin:
-            # Only admins create staff (specs/access.md)
-            del self.fields["is_client"]
 
 
 class BaseInviteRows(forms.BaseFormSet):
@@ -130,8 +130,10 @@ class InvitePeopleForm(Form):
 
 def refused_name(user):
     """Why a row's name wasn't given (``Invited.name_given`` "refused"):
-    only admins name staff (``activation.can_change()``)"""
-    return _("Only admins name staff: %(name)s stays without a name.") % {"name": user}
+    only admins name own staff (``activation.can_change()``)"""
+    return _("Only admins name your own staff: %(name)s stays without a name.") % {
+        "name": user
+    }
 
 
 def invite_people(request, project=None):
@@ -272,11 +274,13 @@ def known_person(viewer, email):
 def invite_address(request):
     """What a row fills in from its address (specs/activation.md, "Filled
     in from the address", invite.js): the domain's organization if the
-    inviter may put people into it, and for admins the role, which follows
-    the organization's kind: staff for the own and external organizations.
-    An address of somebody the inviter may know (``known_person()``) fills
-    in their name, organization and, for admins, role instead (their
-    account keeps them). For those who may open the form."""
+    inviter may put people into it, and the role, which follows the
+    organization's kind: staff for the own and external organizations (the
+    own one's only for admins, who alone invite own staff; decided
+    2026-12-02 by the user, verification round 12). An address of somebody
+    the inviter may know (``known_person()``) fills in their name,
+    organization and role instead (their account keeps them). For those
+    who may open the form."""
     if not project_ops.can_manage_members(request.user):
         raise PermissionDenied
     email = request.GET.get("email", "").strip()
@@ -288,23 +292,16 @@ def invite_address(request):
         org = known.organization
         return JsonResponse({
             "organization": {"id": org.pk, "name": org.name} if org else None,
-            "role": ("client" if known.is_client else "staff")
-            if request.user.is_admin
-            else None,
+            "role": "client" if known.is_client else "staff",
             "name": known.full_name or None,
         })
     org = org_ops.for_new_person(email)
-    role = None
-    if request.user.is_admin:
-        staff = org is not None and (org.is_own or org.is_external)
-        role = "staff" if staff else "client"
-    if org is not None and (
-        not org_ops.can_touch(request.user, org)
-        # Others than admins invite clients only, who don't fit an external
-        # organization
-        or (role is None and not org.fits(is_client=True))
-    ):
-        org = None
+    staff = org is not None and (org.is_own or org.is_external)
+    role = "staff" if staff else "client"
+    if org is not None and not org_ops.can_touch(request.user, org):
+        # The own organization: admins' (its staff are own staff), nothing
+        # suggested to others
+        org = role = None
     return JsonResponse({
         "organization": {"id": org.pk, "name": org.name} if org else None,
         "role": role,

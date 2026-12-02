@@ -533,4 +533,6 @@ def name_given(person, given):
     if given == "kept":
         click.echo(f"Kept {person['name']}'s name.")
     elif given == "refused":
-        click.echo(f"Only admins name staff: {person['name']} stays without a name.")
+        click.echo(
+            f"Only admins name your own staff: {person['name']} stays without a name."
+        )

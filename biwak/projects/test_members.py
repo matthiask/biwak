@@ -6,6 +6,7 @@ from django.test import TestCase
 from biwak.accounts.models import APIToken, User
 from biwak.activity.models import Action, Event, Subscription
 from biwak.items import operations as ops
+from biwak.organizations.models import Organization
 from biwak.outbox.models import OutgoingMail
 from biwak.projects import locks, operations as project_ops
 from biwak.projects.models import Membership
@@ -86,12 +87,24 @@ class MembersTest(TestCase):
             User.objects.filter(email__iexact="dora@example.org").count(), 1
         )
 
-    def test_only_admins_invite_staff(self):
+    def test_only_admins_invite_own_staff(self):
+        # Staff choose too and invite externals; own staff are admins'
+        # (decided 2026-12-02 by the user, verification round 12)
+        own = Organization.objects.own()
         self.client.force_login(self.ada)
-        # Staff can't even choose: the field isn't there, new people are clients
-        self.assertNotContains(
+        self.assertContains(
             self.client.get(self.invite_url), 'name="person-0-is_client"'
         )
+        response = self.client.post(
+            self.invite_url,
+            invite_data(
+                [self.project],
+                {"email": "gus@example.org", "is_client": "", "organization": own.name},
+                notify="default",
+            ),
+        )
+        self.assertContains(response, "Only admins add people to your own")
+        self.assertFalse(User.objects.filter(email="gus@example.org").exists())
         self.client.post(
             self.invite_url,
             invite_data(
@@ -100,18 +113,24 @@ class MembersTest(TestCase):
                 notify="default",
             ),
         )
-        self.assertTrue(User.objects.get(email="eve@example.org").is_client)
+        eve = User.objects.get(email="eve@example.org")
+        self.assertTrue(eve.is_external)
 
         self.client.force_login(self.root)
         self.client.post(
             self.invite_url,
             invite_data(
                 [self.project],
-                {"email": "finn@example.org", "is_client": ""},
+                {
+                    "email": "finn@example.org",
+                    "is_client": "",
+                    "organization": own.name,
+                },
                 notify="default",
             ),
         )
-        self.assertFalse(User.objects.get(email="finn@example.org").is_client)
+        finn = User.objects.get(email="finn@example.org")
+        self.assertTrue(finn.sees_all_access)
 
     def test_clients_dont_manage(self):
         self.client.force_login(self.cleo)

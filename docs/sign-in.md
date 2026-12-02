@@ -36,8 +36,8 @@ notifications, signs you out everywhere and
 mails you what was removed and by whom. You sign in with a code or
 through your organization's sign-in then and set things up again; where
 your organization requires a second factor, Biwak leads you to adding
-one first. Staff reset clients, admins reset everybody else; nobody
-resets themselves. The CLI: `biwak people reset-sign-in ID`.
+one first. Staff reset clients and externals, admins everybody else;
+nobody resets themselves. The CLI: `biwak people reset-sign-in ID`.
 
 Adding or removing a passkey and turning the app on or off sends you a
 mail saying what changed and when: if it wasn't you, tell an admin.

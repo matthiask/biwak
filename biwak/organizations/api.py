@@ -347,7 +347,7 @@ class NameIn(Schema):
 @router.put("people/{person_id}/name/", response=PersonOut)
 def person_name(request, person_id: int, data: NameIn):
     """Sets the person's name as "Edit the name…" does: staff correct
-    clients' names, admins everybody's; everybody their own, as in the
+    clients' and externals' names, admins everybody's; everybody their own, as in the
     settings"""
     from biwak.accounts import operations as accounts_ops
     from biwak.organizations.people import known_people
@@ -359,14 +359,14 @@ def person_name(request, person_id: int, data: NameIn):
             raise HttpError(404, _("Not found."))
         user = get_object_or_404(known_people(request.user), pk=person_id)
         if not activation.can_change(request.user, user):
-            raise HttpError(403, _("Only admins change the names of staff."))
+            raise HttpError(403, _("Only admins change the names of your own staff."))
     short_name = user.short_name if data.short_name is None else data.short_name
     accounts_ops.set_name(user, full_name=data.full_name, short_name=short_name)
     return person_out(user)
 
 
 # Activating and deactivating (specs/activation.md): own staff change
-# clients, admins everybody; several at once are all or nothing
+# clients and externals, admins everybody; several at once are all or nothing
 
 
 class AccessOut(PersonOut):

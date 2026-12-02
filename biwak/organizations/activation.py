@@ -1,8 +1,9 @@
 """Activating and deactivating people (specs/activation.md): the importer
 creates people without an account inactive on purpose; deactivating ends
-the access of somebody who left. Own staff change clients, admins also own
-staff and externals (decided 2026-11-21); clients never. Both are all or
-nothing for several people."""
+the access of somebody who left. Admins manage staff, staff manages
+externals, and staff manages clients (decided 2026-12-02 by the user,
+verification round 12; admins alone changed externals from 2026-11-21);
+clients and externals never. Both are all or nothing for several people."""
 
 from typing import NamedTuple
 
@@ -23,11 +24,14 @@ class ActivationError(ValueError):
 
 
 def can_change(actor, user):
-    """Whether the actor may activate or deactivate this person: own staff
-    clients, admins everybody; the same split as inviting"""
+    """Whether the actor may activate, deactivate, rename or reset this
+    person: own staff clients and externals, admins everybody, own staff
+    and admins too (decided 2026-12-02 by the user, verification round 12:
+    "Admins manage staff, staff manages externals, and staff manages
+    clients"); the same split as inviting"""
     if not actor.is_authenticated or not project_ops.can_manage_members(actor):
         return False
-    return actor.is_admin or user.is_client
+    return actor.is_admin or not (user.is_admin or user.sees_all_access)
 
 
 def deactivatable(user):
@@ -47,7 +51,7 @@ def _check(actor, users):
     refused = [user for user in users if not can_change(actor, user)]
     if refused:
         raise PermissionError(
-            _("You may not change %(names)s: only admins change staff.")
+            _("You may not change %(names)s: only admins change your own staff.")
             % {"names": ", ".join(sorted(str(user) for user in refused))}
         )
 

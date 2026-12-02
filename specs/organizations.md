@@ -197,10 +197,13 @@ moving people without an organization along 2026-11-23; the kind stored
 
 ## Managing (decided 2026-11-21)
 
-**Admins manage the own team, own staff everything else** (decided by
-the user 2026-12-02, verification round 12: "I think staff members
-should be able to manage people and organizations. I don't want to have
-to do all of that."; from 2026-11-21 admins managed externals too):
+**Admins manage staff, staff manages externals, and staff manages
+clients** (decided by the user 2026-12-02, verification round 12: "I
+think staff members should be able to manage people and organizations.
+I don't want to have to do all of that."; from 2026-11-21 admins
+managed externals too; `access.md`, "Who manages people"). "Staff" here
+is own staff; admins manage the own team (own staff, admins, who is
+admin), externals and clients manage nobody.
 `org_ops.can_touch(user, *organizations, person=)` refuses others than
 admins for the own team, which decides who sees all-access projects:
 moving people in or out of the own organization, moving own staff and
@@ -208,21 +211,23 @@ admins anywhere (pages, API, CLI), merging into or out of it (the merge
 modal and the palette's "Merge…" don't offer it to staff), inviting
 into it (the invitation form, the new-project rows, the API's
 `organization_id`; the domain's suggestion of the own organization is
-dropped for staff, and of an external one too, since staff invite only
-clients). Who is admin, and making clients staff, stay in the Django
-admin, which only admins open. Own staff (not externals, who manage
-none) move externals between external organizations or to none, merge
-external organizations, change their kind (also external into client,
-making their staff clients) and take people without an organization at
-their domains along, as for clients. Inviting, activating, deactivating,
-renaming and resetting externals keep their split (`activation.md`:
-admins). With the kind stored (decided
+dropped for staff, and inviting staff at its domain is refused, "Only
+admins invite your own staff."). Who is admin, and making clients
+staff, stay in the Django admin, which only admins open. Own staff (not
+externals, who manage none) move externals between external
+organizations or to none, merge external organizations, change their
+kind (also external into client, making their staff clients) and take
+people without an organization at their domains along, as for clients;
+they invite externals into external organizations or none (the domain's
+external organization suggested again, decided 2026-12-02) and
+activate, deactivate, rename and reset them (`activation.md`, "Who
+may"). With the kind stored (decided
 2026-11-28) what existed only because moving staff decided the kind is
 dropped: staff delete external organizations without people (nobody
 moves), change the domains of external organizations (only staff fit
-there, whom only admins invite and move, so the domains make nobody an
-external; `can_change_domains()` keeps them admins' only with single
-sign-on), and create external organizations and change kinds. Inviting
+there, and the domains make nobody an external, they only suggest the
+organization when inviting; `can_change_domains()` keeps them admins'
+only with single sign-on), and create external organizations and change kinds. Inviting
 a client into an external organization is refused for not fitting,
 before asking who may. Renaming the own or an external organization
 stays all staff's (confirmed by the user 2026-11-22). Staff keep
@@ -250,12 +255,15 @@ audit log), delete only without people. Externals manage none
   client organization for a client, an external one for staff
   (`org_ops.kind_for()`, decided 2026-11-28). Inviting
   leaves an empty field to the address's domain; a domain of the own
-  organization is suggested for admins only. People who exist keep their
-  organization.
-- **Inviting staff:** without an organization the person is an
-  individual external, and the form says so ("No organization: staff see
-  only the projects they're added to"); admins can pick the own
-  organization.
+  organization is suggested for admins only, an external one's to own
+  staff too (decided 2026-12-02 by the user, verification round 12).
+  People who exist keep their organization.
+- **Inviting staff:** own staff invite staff as externals (decided
+  2026-12-02 by the user, verification round 12: "staff manages
+  externals"), admins own staff too. Without an organization the person
+  is an individual external, and the form says so ("No organization:
+  staff see only the projects they're added to"); admins can pick the
+  own organization.
   Made-up staff in the tests (`biwak/test_utils.py`) belong to the own
   organization.
 - **The Django admin:** organizations with their people count, the own

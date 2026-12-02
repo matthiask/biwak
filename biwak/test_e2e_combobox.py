@@ -158,16 +158,26 @@ class InviteRowsTest(E2ETestCase):
         expect(orgs.nth(3)).to_have_value("Example Client Ltd")
         self.assertEqual(self.errors, [])
 
-    def test_staff_get_no_role_and_only_client_organizations(self):
+    def test_staff_get_the_role_but_not_the_own_organization(self):
+        # Staff invite externals too, own staff are admins' (decided
+        # 2026-12-02 by the user, verification round 12)
         organization("Our organization", is_own=True, domains=["ours.example"])
         self.add_domain("Example Client Ltd", "client.example")
+        external(organization_name="Example External Agency")
+        self.add_domain("Example External Agency", "agency.example")
         dialog = self.open_form(self.page)
         emails = dialog.get_by_role("textbox", name="Email")
         orgs = dialog.get_by_role("combobox", name="Organization")
-        expect(dialog.get_by_role("combobox", name="Staff or client")).to_have_count(0)
+        roles = dialog.get_by_role("combobox", name="Staff or client")
+        expect(roles.nth(0)).to_have_value("1")
+        emails.nth(0).fill("paul@agency.example")
+        emails.nth(0).press("Tab")
+        expect(orgs.nth(0)).to_have_value("Example External Agency")
+        expect(roles.nth(0)).to_have_value("")
         emails.nth(0).fill("dora@client.example")
         emails.nth(0).press("Tab")
         expect(orgs.nth(0)).to_have_value("Example Client Ltd")
+        expect(roles.nth(0)).to_have_value("1")
         # Not the own organization: staff can't invite into it
         emails.nth(0).fill("bob@ours.example")
         emails.nth(0).press("Tab")
@@ -204,8 +214,8 @@ class InviteRowsTest(E2ETestCase):
         emails.nth(0).fill("dora@client.example")
         emails.nth(0).press("Tab")
         expect(orgs.nth(0)).to_have_value(client)
-        # Not involved, an external organization (staff can't put people
-        # there), free mail: by the address's domain
+        # Not involved, an external organization (the rows invite
+        # clients, who don't fit it), free mail: by the address's domain
         for email in ["eve@third.example", "paul@agency.example", "eve@gmail.com"]:
             emails.nth(0).fill(email)
             emails.nth(0).press("Tab")

@@ -256,10 +256,19 @@ für den Rest. Namen in der Aktivität, im Verlauf eines To-dos und
 anderswo öffnen die Seite der Person. Deinen eigenen Namen änderst du
 in den Einstellungen; „Namen bearbeiten…“ auf der Seite einer Person
 korrigiert den Namen von jemand anderem (Mitarbeitende korrigieren die
-Namen von Kund:innen, Admins alle); `biwak people rename` tut dasselbe. Kund:innen sehen nur Mitglieder
+Namen von Kund:innen und Externen, Admins alle); `biwak people rename` tut dasselbe. Kund:innen sehen nur Mitglieder
 ihrer Projekte; Externe sehen die Personen ihrer Projekte, auch
-Mitarbeitende, die sie öffnen, ohne Mitglied zu sein. Mitarbeitende
-verwalten Organisationen auf der Seite Personen. Jede ist von einer Art:
+Mitarbeitende, die sie öffnen, ohne Mitglied zu sein.
+
+**Wer wen verwaltet:** Admins verwalten Mitarbeitende, Mitarbeitende
+verwalten Externe, und Mitarbeitende verwalten Kund:innen. Die eigenen
+Mitarbeitenden laden Externe und Kund:innen ein, aktivieren,
+deaktivieren und benennen sie, setzen ihre Anmeldung zurück und senden
+oder ziehen ihre Einladungen zurück; Admins tun dasselbe auch für die
+eigenen Mitarbeitenden und Admins. Externe und Kund:innen verwalten
+niemanden.
+
+Mitarbeitende verwalten Organisationen auf der Seite Personen. Jede ist von einer Art:
 die eigene Organisation, eine **Kundschaft** (eine Organisation von
 Kund:innen), zu der nur Kund:innen gehören, oder **Externe** (eine externe
 Organisation: Freelancer:innen, andere Agenturen), zu der nur Mitarbeitende gehören,
@@ -322,13 +331,16 @@ Projekt gewählt) öffnet ein Formular für mehrere Personen auf einmal.
 Wähle die Projekte, ob sie „Nur wenn markiert“ (der Standard) oder über
 „Alles Neue“ benachrichtigt werden, und fülle eine Zeile pro Person aus: Adresse, Name
 (nötig), Organisation (leer: die der Domain der
-Adresse) und, für Admins,
-Mitarbeitende oder Kund:in. Verlässt du die Adresse, werden die
-Organisation ihrer Domain und, für Admins, die Rolle, die zu ihr passt,
+Adresse) und Mitarbeitende oder Kund:in. Mitarbeitende, eingeladen von
+jemandem, der kein Admin ist, sind Externe, in einer externen
+Organisation oder in keiner; die eigenen Mitarbeitenden laden nur Admins
+ein. Verlässt du die Adresse, werden die
+Organisation ihrer Domain und die Rolle, die zu ihr passt,
 eingesetzt: Mitarbeitende für die eigene und externe Organisationen,
-sonst Kund:in, ausser du hast diese Felder in der Zeile geändert. Die
-Adresse von jemandem mit einem Konto setzt stattdessen den Namen und die
-Organisation dieser Person ein (ein Name, den du eingegeben hast,
+sonst Kund:in (die eigene Organisation nur für Admins), ausser du hast
+diese Felder in der Zeile geändert. Die
+Adresse von jemandem mit einem Konto setzt stattdessen den Namen, die
+Organisation und die Rolle dieser Person ein (ein Name, den du eingegeben hast,
 bleibt; was eingesetzt wurde, kannst du ändern). Die Kommandozeile und
 die API setzen nichts ein: Gib dort den Namen an. Eine
 neue Organisation, die du in einer Zeile eingibst, ist für Kund:innen
@@ -338,13 +350,15 @@ Personen mit einem Konto werden ihnen hinzugefügt und behalten ihre
 Organisation (eine neue, in ihrer Zeile eingegebene wird nicht angelegt;
 die Seite sagt es) und ihren Namen: Der Name in ihrer Zeile wird nur
 für jemanden ohne Namen eingesetzt, dessen Namen du bearbeiten darfst,
-sonst sagt die Seite „Name von … behalten.“ (oder, für Mitarbeitende ohne
-Namen, eingeladen von jemandem, der kein Admin ist, „Nur Admins geben
-Mitarbeitenden einen Namen: … bleibt ohne Namen.“) Vom Import angelegte
+sonst sagt die Seite „Name von … behalten.“ (oder, für eigene
+Mitarbeitende ohne Namen, eingeladen von jemandem, der kein Admin ist,
+„Nur Admins geben den eigenen Mitarbeitenden einen Namen: … bleibt ohne
+Namen.“) Vom Import angelegte
 Personen, die auf die Aktivierung warten, werden aktiviert und bekommen
 die Einladung, die alle ihre Projekte nennt. Lässt sich eine Zeile nicht
 einladen (jemand, der nicht mehr dabei ist und zuerst aktiviert werden
-muss, Mitarbeitende, eingeladen von jemandem, der kein Admin ist), wird
+muss, eigene Mitarbeitende, eingeladen von jemandem, der kein Admin
+ist), wird
 niemand eingeladen, und das Formular sagt, welche Zeile falsch ist.
 
 **Eine persönliche Notiz:** Unter den Zeilen (im Einladungsformular und
@@ -371,8 +385,8 @@ verweist etwas darauf, bleibt das Konto, wird aber deaktiviert. Wen der
 Import angelegt hat und wer mit der Einladungsmail aktiviert wurde, gilt
 auch als eingeladen, aber diese Einladung lässt sich nicht zurückziehen:
 Angeboten wird stattdessen „Deaktivieren…“.
-Mitarbeitende senden und ziehen Einladungen von Kund:innen zurück,
-Admins die von allen. „Eingeladen“ auf der Seite Personen zeigt alle,
+Mitarbeitende senden und ziehen Einladungen von Kund:innen und
+Externen zurück, Admins die von allen. „Eingeladen“ auf der Seite Personen zeigt alle,
 die sich noch nicht angemeldet haben, die älteste Einladung zuerst.
 
 **Aktivieren und deaktivieren:** Personen, die der Import erstellt hat,
@@ -398,8 +412,8 @@ Die Frage vor dem Deaktivieren sagt, wie viele offene To-dos sie hat
 (der Link zeigt sie auf der To-do-Seite, wo „Zuweisen…“ sie übergibt)
 und in welchen Projekten sie die einzige aktive Mitarbeiterin oder der
 einzige aktive Mitarbeiter ist, gezählt nur in Projekten, die du öffnen
-kannst; aufhalten tut sie dich nie. Mitarbeitende ändern Kund:innen,
-Admins auch Mitarbeitende und Externe; dich selbst und den letzten
+kannst; aufhalten tut sie dich nie. Mitarbeitende ändern Kund:innen
+und Externe, Admins auch die eigenen Mitarbeitenden; dich selbst und den letzten
 aktiven Admin kannst du nicht deaktivieren. `biwak people activate` und
 `deactivate` tun dasselbe für mehrere Personen auf einmal, alle oder
 keine.
