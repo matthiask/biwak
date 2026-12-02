@@ -121,9 +121,7 @@ class FilesCLITest(test_cli.CLITest):
             input="From stdin\n",
         )
         self.assertIn("Posted #", result.output)
-        self.assertEqual(
-            Item.objects.get(title="Piped").message.content, "From stdin\n"
-        )
+        self.assertEqual(Item.objects.get(title="Piped").message.content, "From stdin")
 
     def test_post_tells_who_wants_and_also(self):
         """Those who want to hear, ``--also`` those added (decided
