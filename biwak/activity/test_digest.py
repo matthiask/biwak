@@ -246,6 +246,38 @@ class ShorterTest(DigestBase):
         self.assertIn("2 comments by Ada Example and Cleo Example.", html)
         self.assertNotIn("Second", html)
 
+    def test_deleted_comments_arent_counted(self):
+        """As everywhere since round 12 (decided 2026-12-02 by the user,
+        verification round 13)"""
+        self.comment("2026-11-22 10:00", content="First")
+        with time_machine.travel(at("2026-11-22 11:00"), tick=False):
+            self.act(
+                lambda: ops.add_comment(self.todo, author=self.cleo, content="Second")
+            )
+            self.act(lambda: ops.complete(self.todo, actor=self.ada))
+        second = self.todo.comments.get(content="Second")
+        self.act(lambda: ops.delete_comment(second, actor=self.cleo))
+        self.send(f"{MONDAY} 07:00")
+        (message,) = self.to_bob()
+        self.assertIn(
+            "  Ada Example completed it. 1 comment by Ada Example.\n", message.body
+        )
+
+    def test_nothing_but_deleted_comments(self):
+        """Says what a mail per change says"""
+        self.comment("2026-11-22 10:00", content="First")
+        self.comment("2026-11-22 11:00", content="Second")
+        for comment in self.todo.comments.all():
+            self.act(
+                lambda comment=comment: ops.delete_comment(comment, actor=self.ada)
+            )
+        self.send(f"{MONDAY} 07:00")
+        (message,) = self.to_bob()
+        self.assertIn(
+            "- Order the tent [Visible to clients]\n  Deleted comment\n", message.body
+        )
+        self.assertNotIn("comments by", message.body)
+
     def test_changes_in_one_line(self):
         self.comment("2026-11-22 10:00")
         with time_machine.travel(at("2026-11-22 11:00"), tick=False):

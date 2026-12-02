@@ -180,7 +180,8 @@ Kund:innen den Eintrag sehen können.
 
 Dann, was passiert ist: was dich erwähnt oder dir ein To-do zuweist
 zuerst, „Für dich“, vollständig; der Rest eine Zeile pro Eintrag, nach
-Projekt („Ada hat es geändert. 3 Kommentare von Ada und Bob.“), mit
+Projekt („Ada hat es geändert. 3 Kommentare von Ada und Bob.“;
+gelöschte Kommentare zählen nicht), mit
 einem Link zum Eintrag. Ohne
 Benachrichtigungen gibt es keine Zusammenfassung.
 

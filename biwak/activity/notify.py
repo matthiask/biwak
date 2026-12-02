@@ -6,7 +6,7 @@ mails, merged per item or as a daily digest.
 """
 
 from django.db import models, transaction
-from django.db.models import Case, When
+from django.db.models import Case, Q, When
 from django.utils import timezone
 from django.utils.text import get_text_list
 from django.utils.translation import gettext, ngettext
@@ -435,7 +435,9 @@ def forget_mentions(item, removed, *, comment=None, events=()):
     since the mention (mailed, pushed, read or marked unread in the
     lantern: it stays, and so does "mentioned"; decided 2026-12-02 by the
     user, verification round 12), they're no longer "mentioned", and their
-    unsent notification is deleted unless the event tells them anyway
+    unmailed notification (unsent, or marked sent without a mail:
+    ``skipped``, verification round 13) is deleted unless the event tells
+    them anyway
     (``told_anyway()``); then the event leaves them out from then on
     (``unmentioned``: a merged edit tells its subscribers again, until
     ``operations.bring_back()``). Mailed before the mention, the
@@ -478,12 +480,14 @@ def forget_mentions(item, removed, *, comment=None, events=()):
             if not told_anyway(event, user_id, removed[user_id])
         }
         gone = mailed_before | unmentioned
-        deleted = set(
-            notifications.filter(user__in=gone, sent_at=None).values_list(
-                "user", flat=True
-            )
+        # Not mailed: unsent, or marked sent without a mail (``skipped``:
+        # the item trashed or hidden from them at the time; found
+        # 2026-12-02, verification round 13)
+        unmailed = notifications.filter(
+            Q(sent_at=None) | Q(skipped=True), user__in=gone
         )
-        notifications.filter(user__in=gone, sent_at=None).delete()
+        deleted = set(unmailed.values_list("user", flat=True))
+        unmailed.delete()
         mentioned = sorted(set(event.data["mentioned"]) - (ids - seen))
         if mentioned:
             event.data["mentioned"] = mentioned
@@ -539,6 +543,7 @@ def _tell(people, event):
             pushed_at=None,
             push_tried_at=None,
             push_skipped=False,
+            push_dropped=False,
         )
     mentioned_since = {
         user
@@ -580,11 +585,14 @@ def _tell(people, event):
             # A mention new since: its own 12 hours of trying, as when
             # marked unread
             Notification.objects.filter(pk=pk).update(
-                pushed_at=None, push_tried_at=None, push_skipped=False
+                pushed_at=None,
+                push_tried_at=None,
+                push_skipped=False,
+                push_dropped=False,
             )
         else:
             Notification.objects.filter(pk=pk).update(
-                pushed_at=seen_at, push_skipped=False
+                pushed_at=seen_at, push_skipped=False, push_dropped=False
             )
     new = [
         user
@@ -622,11 +630,16 @@ def _seen_pushes(event, notifications):
     one twice). The event's mentions (``event_mentions()``): the item's
     own texts', or its comment's (edited, decided 2026-12-02). A push
     claimed but never delivered (``push_skipped``) wasn't one: pushed now
-    (decided 2026-11-29 by the user, verification round 7)."""
+    (decided 2026-11-29 by the user, verification round 7). One dropped
+    while the person was away (``push_dropped``) is no push either, but
+    isn't pushed later (the lantern has it): it stays as it is unless
+    read or mentioned anew since (verification round 13)."""
     from biwak.accounts.models import PushSubscription
 
     rows = list(
-        notifications.values_list("pk", "user", "pushed_at", "read_at", "push_skipped")
+        notifications.values_list(
+            "pk", "user", "pushed_at", "read_at", "push_skipped", "push_dropped"
+        )
     )
     users = {row[1] for row in rows}
     mentioned = dict(
@@ -641,8 +654,9 @@ def _seen_pushes(event, notifications):
     )
     now = timezone.now()
     result = {}
-    for pk, user, pushed_at, read_at, push_skipped in rows:
-        pushed = None if push_skipped else pushed_at
+    for pk, user, pushed_at, read_at, push_skipped, dropped in rows:
+        undelivered = push_skipped and not dropped
+        pushed = None if undelivered else pushed_at
         seen_at = max((at for at in [pushed, read_at] if at), default=None)
         mention_at = mentioned.get(user)
         if mention_at is not None and (
@@ -654,8 +668,11 @@ def _seen_pushes(event, notifications):
             result[pk] = None
         elif seen_at:
             result[pk] = seen_at
-        elif push_skipped and mention_at is not None:
+        elif undelivered and mention_at is not None:
             result[pk] = None
+        if dropped and pk in result and result[pk] == pushed_at:
+            # Still dropped
+            del result[pk]
     return result
 
 

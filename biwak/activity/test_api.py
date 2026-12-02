@@ -308,3 +308,33 @@ class NewEventDataTest(FeedBase):
                 self.assertTrue(
                     any(self.bob.pk in e["data"].get("people", []) for e in results)
                 )
+
+    def test_unmentioned_is_left_out(self):
+        """``unmentioned`` is ``notify()``'s bookkeeping, people by ID:
+        neither the feed nor the lantern shows it to anybody (found
+        2026-12-02, verification round 13: clients read it)"""
+        from biwak.activity import mentions
+
+        dan = person("Dan")
+        with self.captureOnCommitCallbacks(execute=True):
+            comment = ops.add_comment(
+                self.todo,
+                author=self.ada,
+                content=f"{mentions.syntax(dan)} {mentions.syntax(self.bob)}",
+            )
+        with self.captureOnCommitCallbacks(execute=True):
+            ops.edit_comment(
+                comment, actor=self.ada, content=f"{mentions.syntax(self.bob)}"
+            )
+        self.assertEqual(ops.comment_event(comment).data["unmentioned"], [dan.pk])
+        for user in [self.ada, self.cleo]:
+            (event,) = [e for e in self.get(user) if e["action"] == "commented"]
+            with self.subTest(user=user):
+                self.assertNotIn("unmentioned", event["data"])
+        _token, secret = APIToken.create_for(user=self.bob, title="T", access="read")
+        response = self.client.get(
+            "/api/v1/lantern/", headers={"authorization": f"Bearer {secret}"}
+        )
+        (notification,) = response.json()["results"]
+        self.assertEqual(notification["event"]["data"]["mentioned"], [self.bob.pk])
+        self.assertNotIn("unmentioned", notification["event"]["data"])

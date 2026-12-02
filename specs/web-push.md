@@ -120,7 +120,11 @@ In this order, each step with its tests:
    not pushed, `wanted`, for people with subscriptions and not
    `quiet.mails_held(user, now)` (quiet hours, away:
    `biwak/accounts/quiet.py`); those due while away are marked pushed
-   without a push (nothing later), those outside the working time wait
+   without a push (nothing later), as dropped (`push_skipped` and
+   `push_dropped`: no push, so a mention removed since goes and isn't
+   mailed; found 2026-12-02, verification round 13: it counted as
+   pushed, seen; a merged edit after the return doesn't push it either,
+   only a mention new since), those outside the working time wait
    for its start (decided 2026-11-28, above). One push per item and person (several
    notifications of one item: the latest line), `pywebpush.webpush()`
    with the VAPID settings, `TTL` 12 hours; 404/410 delete the

@@ -105,7 +105,7 @@ def send_due(now=None):
     ``MERGE_AFTER`` old, or the oldest ``WAIT_AT_MOST``); returns how many pushes went
     to at least one device. Judged when they'd go (specs/web-push.md,
     decided 2026-11-28): those due while the person is away are marked
-    pushed without a push, those outside their working time wait for its
+    pushed without a push (dropped, ``push_dropped``), those outside their working time wait for its
     start."""
     from biwak.accounts.quiet import is_away, mails_held
 
@@ -129,7 +129,12 @@ def send_due(now=None):
         for pk in pks
     ]
     if dropped:
-        Notification.objects.filter(pk__in=dropped).update(pushed_at=now)
+        # Not pushed (``push_skipped``: a mention removed since goes,
+        # found 2026-12-02, verification round 13), nor later
+        # (``push_dropped``)
+        Notification.objects.filter(pk__in=dropped).update(
+            pushed_at=now, push_skipped=True, push_dropped=True
+        )
     due = [
         (user_id, kind, pks)
         for user_id, kind, pks in due

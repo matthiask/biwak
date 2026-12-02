@@ -257,8 +257,10 @@ outside changed nothing but fields the batch changed (decided
   `notify.forget_mentions()`, from `mentions.update()` before the
   `Mention` rows go: of the events telling of the mention (a comment's
   `commented` event; an item's other events but assignments) the person
-  is no longer `mentioned`, and their unsent notification is deleted,
-  unless the event tells them anyway (`notify.told_anyway()`):
+  is no longer `mentioned`, and their unmailed notification is deleted
+  (unsent, or marked sent without a mail, `skipped`: the item trashed
+  or hidden from them when the mail was due; found 2026-12-02,
+  verification round 13: it stayed unread in the lantern), unless the event tells them anyway (`notify.told_anyway()`):
   subscribed to the item no later than the mention (the subscription's
   `created_at` against the mention's; posting subscribes those told by
   default before the mentions for this; for a comment's mention added
@@ -604,7 +606,10 @@ text and HTML, in `language_for(recipient)`.
 4. **The rest, one line per item**, by project: the item linked and
    what happened in the mails' words, each line once ("Ada changed it.
    Ada completed it."), then "3 comments by Ada and Bob." and "2
-   reactions by Carl." (`digest.summary()`); a batch is its line ("Ada
+   reactions by Carl." (`digest.summary()`; deleted comments aren't
+   counted, as everywhere since round 12, and an item with nothing but
+   deleted comments says "Deleted comment", as a mail per change does:
+   decided 2026-12-02 by the user, verification round 13); a batch is its line ("Ada
    uploaded 5 files to Minutes."). No unsubscribe link per line (the
    settings link at the end; the item's page has the subscribers box);
    the "For you" items keep theirs. Only the digest changes: mails per

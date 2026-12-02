@@ -15,6 +15,7 @@ from biwak.activity.models import Action
 from biwak.api_conventions import absolute
 from biwak.formats import format_range
 from biwak.items import due
+from biwak.items.models import Comment
 
 
 def todo_row(item, user, today, *, others=False):
@@ -101,10 +102,26 @@ def _people(events):
 def summary(notifications, user):
     """One line for an item's notifications (the rest of the digest):
     what happened, in the mails' words (``describe()``), each line once,
-    then "3 comments by Ada and Bob.", "2 reactions by Carl." """
+    then "3 comments by Ada and Bob.", "2 reactions by Carl.". Deleted
+    comments aren't counted, as everywhere (decided 2026-12-02 by the
+    user, verification round 13); with nothing else, "Deleted comment", as
+    in a mail per change (``mails._entries()``)."""
     from biwak.activity.mails import describe
 
     events = sorted((n.event for n in notifications), key=lambda e: e.created_at)
+    deleted = set(
+        Comment.objects.filter(
+            pk__in=[
+                e.data.get("comment") for e in events if e.action == Action.COMMENTED
+            ],
+            deleted_at__isnull=False,
+        ).values_list("pk", flat=True)
+    )
+    events = [
+        e
+        for e in events
+        if not (e.action == Action.COMMENTED and e.data.get("comment") in deleted)
+    ]
     comments = [e for e in events if e.action == Action.COMMENTED]
     reactions = [e for e in events if e.action == Action.REACTED]
     lines = dict.fromkeys(
@@ -131,4 +148,6 @@ def summary(notifications, user):
             )
             % {"count": len(reactions), "people": _people(reactions)}
         )
+    if deleted and not parts:
+        parts.append(_("Deleted comment"))
     return " ".join(parts)

@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Biwak\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-02 10:14+0100\n"
+"POT-Creation-Date: 2026-12-02 11:35+0100\n"
 "PO-Revision-Date: 2026-11-22 14:00+0100\n"
 "Last-Translator: Biwak\n"
 "Language-Team: German\n"
@@ -1103,15 +1103,15 @@ msgid_plural "%(count)d reactions by %(people)s."
 msgstr[0] "%(count)d Reaktion von %(people)s."
 msgstr[1] "%(count)d Reaktionen von %(people)s."
 
+#: biwak/activity/digest.py biwak/activity/feed.py biwak/activity/mails.py
+#: biwak/templates/items/_comment_text.html biwak/templates/items/_peek.html
+msgid "Deleted comment"
+msgstr "Gelöschter Kommentar"
+
 #: biwak/activity/feed.py biwak/forms.py biwak/templatetags/biwak.py
 #, python-format
 msgid "%(name)s (inactive)"
 msgstr "%(name)s (inaktiv)"
-
-#: biwak/activity/feed.py biwak/activity/mails.py
-#: biwak/templates/items/_comment_text.html biwak/templates/items/_peek.html
-msgid "Deleted comment"
-msgstr "Gelöschter Kommentar"
 
 #: biwak/activity/feed.py biwak/items/across.py biwak/items/list_merging.py
 #: biwak/items/views.py biwak/projects/template_views.py
@@ -1821,6 +1821,10 @@ msgstr "Push zuerst versucht am"
 #: biwak/activity/models.py
 msgid "push skipped"
 msgstr "Push übersprungen"
+
+#: biwak/activity/models.py
+msgid "push dropped"
+msgstr "Push verworfen"
 
 #: biwak/activity/models.py biwak/outbox/models.py
 msgid "notification"
