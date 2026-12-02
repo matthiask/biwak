@@ -108,6 +108,11 @@ and public links all work much as you know them.
   later (not what you moved out of it), or when Basecamp moves it into
   an internal list or folder (or to the top level, internal) while you
   moved its list or folder to another project (there); it goes into the trash and comes back with its list or folder.
+  A list you merged into another one stays merged: later imports put
+  its to-dos, new ones too, into the list it was merged into, which
+  keeps its own title and visibility. Merged into its "… (internal)"
+  list, everything goes there; that one merged into it, its internal
+  to-dos go into the list that stays.
   A title longer than Biwak allows (500 characters, a group's 200) is
   cut with "…"; the full title is at the top of the to-do's notes, the
   list's description or the message's text.

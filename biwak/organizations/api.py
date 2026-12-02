@@ -1,7 +1,6 @@
 """Organizations (biwak orgs, specs/organizations.md): for the installation's
 own staff, like the pages; the same operations"""
 
-import datetime as dt
 from typing import Annotated, Literal
 
 from django.core.exceptions import ValidationError
@@ -14,7 +13,7 @@ from ninja.errors import HttpError
 from pydantic import StringConstraints
 
 from biwak.accounts.models import User
-from biwak.api_conventions import PersonOut, Refused, absolute, ask, person_out
+from biwak.api_conventions import Date, PersonOut, Refused, absolute, ask, person_out
 from biwak.organizations import activation, operations as org_ops
 from biwak.organizations.models import Organization, normalize_name
 from biwak.projects import operations as project_ops
@@ -372,7 +371,7 @@ class AccessOut(PersonOut):
     is_active: bool
     # The day they left (deactivated, or gone from Basecamp when imported);
     # null for everybody else (specs/activation.md, "People who left")
-    left_at: dt.date | None = None
+    left_at: Date | None = None
     # Activated with the invitation mail, and it was sent: not to an
     # address that bounced
     mailed: bool = False

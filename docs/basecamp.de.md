@@ -124,6 +124,12 @@ sie kennst.
   Liste oder einen internen Ordner (oder intern zuoberst) verschiebt, während du seine Liste
   oder seinen Ordner in ein anderes Projekt verschoben hast (dort); sie
   kommen mit ihrer Liste oder ihrem Ordner in den Papierkorb und zurück.
+  Eine Liste, die du mit einer anderen zusammengeführt hast, bleibt
+  zusammengeführt: Spätere Importe bringen ihre To-dos, auch neue, in
+  die Liste, in die sie zusammengeführt wurde; diese behält ihren Titel
+  und ihre Sichtbarkeit. Mit ihrer Liste „… (internal)“ zusammengeführt,
+  kommt alles dorthin; diese mit ihr zusammengeführt, kommen ihre
+  internen To-dos in die Liste, die bleibt.
   Ein Titel, der länger ist, als Biwak erlaubt (500 Zeichen, bei einer
   Gruppe 200), wird mit „…“ gekürzt; der ganze Titel steht zuoberst in
   den Notizen des To-dos, der Beschreibung der Liste oder dem Text der

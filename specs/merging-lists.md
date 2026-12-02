@@ -85,7 +85,8 @@ source, the event in its history says where it went.
   "Move…"), its data marked `merged`, which tells nobody (consistency:
   project merges notify nobody, the merge's event says it; moving
   to-dos one by one tells the target list's watchers,
-  `notify.moved_in()`).
+  `notify.moved_in()`). They aren't activity for stale to-dos (decided
+  2026-12-02 by the user, verification round 12, `stale-todos.md`).
 - **The list's own subscribers** (consistency: a project merge's
   members join the target with their notification choice): those of
   the source who see the target are subscribed to it (automatically,
@@ -100,7 +101,11 @@ source, the event in its history says where it went.
   comments and no public links.
 - **The source goes to the trash** (the user), through `ops.trash()`,
   restorable like any trashed list: restored, it comes back empty (and
-  archived, if it was). No mark on the list (consistency with the
+  archived, if it was). Only the source: what follows a list into the
+  trash (`FOLLOWERS`, an imported list's "(internal)" twin) stays
+  (decided 2026-12-02, verification round 12: merging an imported list
+  trashed its twin too, and merging it into its twin trashed
+  everything; `trash(followers=False)`). No mark on the list (consistency with the
   trash; unlike projects, a list in the trash goes after 30 days, and
   the event says where it went).
 - **A `merged` event in both lists** (the user: "in both lists'
@@ -132,6 +137,14 @@ Refused under them, rolling back whole (the form's error, the API's
   the new plan. A to-do created or moved into the source at the same
   moment waits for the lists' lock: it's in the plan read under it, or
   is refused afterwards (the source is in the trash).
+
+## Imported lists
+
+The Basecamp import follows a merged list into the target, its
+"(internal)" twin's too when merged into or from it (decided 2026-12-02
+by the user, verification round 12; `import-basecamp.md`, "Lists merged
+in Biwak"): `merge_list()` calls `LISTS_MERGED`, where the importer
+moves the source's mappings to the target.
 
 ## API and CLI
 

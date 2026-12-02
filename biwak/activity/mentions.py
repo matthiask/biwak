@@ -15,6 +15,7 @@ tokens) or of the mail (``reading_as()``); nobody set reads like a client.
 """
 
 import re
+from types import SimpleNamespace
 
 from django.db import models
 from django.utils.translation import gettext as _
@@ -284,6 +285,13 @@ def candidates_for(project, visible, query, *, for_user):
         }
         for user in people[:LIMIT]
     ]
+
+
+def resolve_for_new(project, visible, text, *, author):
+    """Resolves ``@ada@example.org`` and ``@Ada`` in the text of an item
+    which doesn't exist yet, for those who will see it"""
+    stand_in = SimpleNamespace(project=project, is_client_visible=bool(visible))
+    return resolve(stand_in, text, author=author)
 
 
 def resolve(item, text, *, author, previous=""):

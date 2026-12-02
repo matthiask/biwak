@@ -28,6 +28,7 @@ import base64
 import binascii
 import datetime as dt
 import json
+import re
 from typing import Annotated
 from urllib.parse import parse_qs, urlencode, urlsplit, urlunsplit
 
@@ -38,7 +39,8 @@ from django.db.models import Q
 from django.utils.translation import gettext
 from ninja import Field, Schema
 from ninja.errors import HttpError
-from pydantic import StringConstraints
+from pydantic import BeforeValidator, StringConstraints
+from pydantic_core import PydanticCustomError
 
 from biwak.templatetags.biwak import render_markdown
 
@@ -53,6 +55,26 @@ Title = Annotated[
 # pages' forms strip it, so the CLI's text from standard input, which ends
 # with a newline, isn't a change (found 2026-12-02, verification round 12)
 Text = Annotated[str, StringConstraints(strip_whitespace=True)]
+
+
+def _date_string(value):
+    """Only "2026-12-02": not a number, nor a time or an offset, which
+    pydantic's lax mode takes (``0`` as 1970-01-01, an offset dropped;
+    decided 2026-12-02, verification round 12); a ``date`` as the API's
+    own answers have it"""
+    if isinstance(value, dt.date) and not isinstance(value, dt.datetime):
+        return value
+    if not isinstance(value, str) or not DATE.fullmatch(value):
+        raise PydanticCustomError(
+            "date_type", "Input should be a valid date in the format YYYY-MM-DD"
+        )
+    return value
+
+
+DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
+# Every date the API takes, in bodies and queries (specs/api-cli.md); a
+# wrong one is ninja's 422 like every other wrong type
+Date = Annotated[dt.date, BeforeValidator(_date_string)]
 
 
 class Refused(HttpError):
@@ -144,7 +166,7 @@ class PersonOut(Schema):
         " of a drawing, e.g. ibex; specs/people.md), in white on a color"
         " chosen from the id."
     )
-    away_until: dt.date | None = Field(
+    away_until: Date | None = Field(
         None,
         description="Away up to and including this day (out of office,"
         " specs/quiet-hours.md); null when not away.",

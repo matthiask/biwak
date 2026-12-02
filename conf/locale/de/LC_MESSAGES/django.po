@@ -4171,6 +4171,13 @@ msgid "The start date can't be after the due date."
 msgstr "Das Startdatum kann nicht nach der Fälligkeit liegen."
 
 #: biwak/items/operations.py
+#, python-format
+msgid "Dates must be within %(years)d year of today."
+msgid_plural "Dates must be within %(years)d years of today."
+msgstr[0] "Ein Datum darf höchstens %(years)d Jahr von heute entfernt sein."
+msgstr[1] "Ein Datum darf höchstens %(years)d Jahre von heute entfernt sein."
+
+#: biwak/items/operations.py
 msgid "The repeats can't end before the due date."
 msgstr "Die Wiederholungen können nicht vor der Fälligkeit enden."
 

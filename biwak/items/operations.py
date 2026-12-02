@@ -278,7 +278,9 @@ def create_list(
     )
     description = attachments.link(item, description, actor=creator)
     TodoList.objects.create(item=item, description=description, view=view)
-    created(item, creator)
+    event = created(item, creator)
+    # Like every other text (decided 2026-12-02, verification round 12)
+    mentions.update(item, f"{title}\n\n{description}", actor=creator, event=event)
     return item
 
 
@@ -343,6 +345,75 @@ def check_dates(starts_on, due_on):
         raise InvalidDates(gettext("A start date needs a due date."))
     if starts_on > due_on:
         raise InvalidDates(gettext("The start date can't be after the due date."))
+
+
+# What people enter is within this many years of today, before and after:
+# further is an editing error (decided 2026-12-02 by the user, verification
+# round 12: shifting past 9999 was a 500), not just a possible date
+REASONABLE_YEARS = 20
+
+
+def _years_from(day, years):
+    try:
+        return day.replace(year=day.year + years)
+    except ValueError:
+        # 29 February
+        return day.replace(year=day.year + years, day=28)
+
+
+def reasonable_range(today=None):
+    """(earliest, latest): the dates people may enter, ``REASONABLE_YEARS``
+    around today"""
+    today = today or timezone.localdate()
+    return (
+        _years_from(today, -REASONABLE_YEARS),
+        _years_from(today, REASONABLE_YEARS),
+    )
+
+
+def is_reasonable(value):
+    earliest, latest = reasonable_range()
+    return earliest <= value <= latest
+
+
+def too_far():
+    return InvalidDates(
+        ngettext(
+            "Dates must be within %(years)d year of today.",
+            "Dates must be within %(years)d years of today.",
+            REASONABLE_YEARS,
+        )
+        % {"years": REASONABLE_YEARS}
+    )
+
+
+def check_reasonable(*values):
+    """``InvalidDates`` for a date somebody enters (a due or start date, a
+    "repeats until") further than ``REASONABLE_YEARS`` from today: the one
+    rule for the forms, the API and the operations, for what's given and
+    changes (dates stored before stay). Not while importing: Basecamp's
+    dates are brought as they are."""
+    if is_importing():
+        return
+    for value in values:
+        if value is not None and not is_reasonable(value):
+            raise too_far()
+
+
+def shift_date(value, delta):
+    """The date moved by ``delta`` ("Move by", copying a list with shifted
+    dates): within the range if it was; one outside it from before (or the
+    import) moves along, but past what a date can be is refused too
+    (``InvalidDates``, verification round 12: an ``OverflowError``)"""
+    if value is None:
+        return None
+    try:
+        moved = value + delta
+    except OverflowError as exc:
+        raise too_far() from exc
+    if is_reasonable(value):
+        check_reasonable(moved)
+    return moved
 
 
 def check_repeats_until(ends_on, due_on):
@@ -475,10 +546,13 @@ def create_todo(
 ):
     """``todolist`` is the list's item; ``InvalidDates`` for a start date
     without a due date or after it, ``ValueError`` for an archived list or
-    one in an archived project (``refuse_closed()``). A rule counts from
-    the due date (``recurrence_anchor``)."""
+    one in an archived project (``refuse_closed()``), and for dates too far
+    (``check_reasonable()``). A rule counts from the due date
+    (``recurrence_anchor``)."""
     check_dates(starts_on, due_on)
+    check_reasonable(starts_on, due_on)
     if recurrence:
+        check_reasonable(recurrence_ends_on)
         check_repeats_until(recurrence_ends_on, due_on)
     # Checked on the locked row: a list trashed meanwhile takes none (found
     # 2026-11-29, verification)
@@ -1455,10 +1529,12 @@ def unassign_hidden(pks, *, actor):
 _UNCHANGED = object()
 
 
-def _set_dates(todo, due_on, starts_on):
+def _set_dates(todo, due_on, starts_on, *, shifted=False):
     """Sets the dates given (``_UNCHANGED`` keeps one; no due date, no
     start date), the fields changed; ``InvalidDates`` (in the transaction
-    of the change, so nothing is saved)"""
+    of the change, so nothing is saved), also for a date changed to one
+    too far (``check_reasonable()``; ``shifted``: checked by
+    ``shift_date()``)"""
     due_on = todo.due_on if due_on is _UNCHANGED else due_on
     if starts_on is _UNCHANGED:
         starts_on = todo.starts_on if due_on is not None else None
@@ -1466,6 +1542,8 @@ def _set_dates(todo, due_on, starts_on):
     changed = []
     for name, value in [("due_on", due_on), ("starts_on", starts_on)]:
         if getattr(todo, name) != value:
+            if not shifted:
+                check_reasonable(value)
             setattr(todo, name, value)
             changed.append(name)
     return changed
@@ -1487,6 +1565,14 @@ def _anchor(todo, *, renewed):
         return []
     todo.recurrence_anchor = anchor
     return ["recurrence_anchor"]
+
+
+def _check_repeats_end(ends_on, todo):
+    """A "repeats until" given: not too far when changed
+    (``check_reasonable()``), not before the due date"""
+    if ends_on != todo.recurrence_ends_on:
+        check_reasonable(ends_on)
+    check_repeats_until(ends_on, todo.due_on)
 
 
 @transaction.atomic
@@ -1534,7 +1620,7 @@ def update_todo(
     if notes is not _UNCHANGED and notes != todo.notes:
         todo.notes = attachments.link(item, notes, actor=actor)
         fields.append("notes")
-    fields += _set_dates(todo, due_on, starts_on)
+    fields += _set_dates(todo, due_on, starts_on, shifted=shifted)
     given = {
         "recurrence": recurrence,
         "recurrence_ends_on": recurrence_ends_on,
@@ -1547,7 +1633,7 @@ def update_todo(
         }
         fields_now = _recurrence_fields(*merged.values(), stored=todo.recurrence)
         if recurrence_ends_on is not _UNCHANGED and not shifted:
-            check_repeats_until(fields_now["recurrence_ends_on"], todo.due_on)
+            _check_repeats_end(fields_now["recurrence_ends_on"], todo)
         for name, value in fields_now.items():
             if getattr(todo, name) != value:
                 setattr(todo, name, value)
@@ -1634,8 +1720,13 @@ def date_todos(items, *, actor, dates, due_on=None, days=0):
     ``REMOVE``
     removes due and start dates. Through ``update_todo()`` per to-do, so
     an event each, sharing a ``batch`` (one entry in the lantern, one mail).
-    All or nothing: ``InvalidDates`` changes nothing."""
-    delta = dt.timedelta(days=days)
+    All or nothing: ``InvalidDates`` changes nothing, also for a date set
+    or shifted too far (``check_reasonable()``, ``shift_date()``: one outside
+    the range from before moves along)."""
+    try:
+        delta = dt.timedelta(days=days)
+    except OverflowError as exc:
+        raise too_far() from exc
     batch = uuid.uuid4().hex if len(items) > 1 else None
     # All their projects' locks first (``lock_todo_lists()``), the dates
     # read under them (verification round 8, 2026-11-29)
@@ -1653,18 +1744,20 @@ def date_todos(items, *, actor, dates, due_on=None, days=0):
             changes = {}
             if todo.due_on is not None:
                 changes = {
-                    "due_on": todo.due_on + delta,
-                    "starts_on": todo.starts_on and todo.starts_on + delta,
+                    "due_on": shift_date(todo.due_on, delta),
+                    "starts_on": shift_date(todo.starts_on, delta),
                 }
             # Also without a due date, as copying does (decided 2026-11-28)
             if todo.recurrence_ends_on:
-                changes["recurrence_ends_on"] = todo.recurrence_ends_on + delta
+                changes["recurrence_ends_on"] = shift_date(
+                    todo.recurrence_ends_on, delta
+                )
             if changes:
                 update_todo(item, actor=actor, batch=batch, shifted=True, **changes)
             if todo.recurrence_anchor:
                 # The whole series moves (its end too)
                 Todo.objects.filter(item=item).update(
-                    recurrence_anchor=todo.recurrence_anchor + delta
+                    recurrence_anchor=shift_date(todo.recurrence_anchor, delta)
                 )
 
 
@@ -2442,17 +2535,24 @@ def set_visibility(item, *, visible, actor):
 # specs/import-basecamp.md).
 FOLLOWERS = []
 
+# Called with the source and the target of a list merged into another one
+# (``merge_list()``), under its locks: the importer moves its mappings to
+# the target (decided 2026-12-02, specs/import-basecamp.md)
+LISTS_MERGED = []
+
 
 def _followers(item):
     return [found for follow in FOLLOWERS for found in follow(item)]
 
 
 @transaction.atomic
-def trash(item, *, actor):
+def trash(item, *, actor, followers=True):
     """Soft and recoverable; active descendants follow, and come back with
     it, those trashed earlier stay trashed. An archived item comes back
     archived, its public links don't. Its followers (``FOLLOWERS``) not in
-    the trash yet go with it, with its ``trashed_at``.
+    the trash yet go with it, with its ``trashed_at``, unless
+    ``followers`` is false (a merged list, which is empty: its twin, or
+    the target, stays; decided 2026-12-02, verification round 12).
 
     Decides on the row locked and read again, its parent's first, as
     ``restore()`` does (verification round 8, 2026-11-29: two trashings
@@ -2465,7 +2565,7 @@ def trash(item, *, actor):
     if item.status == Status.TRASHED:
         return
     _trash(item, actor=actor, at=timezone.now())
-    for follower in _followers(item):
+    for follower in _followers(item) if followers else ():
         if follower.status != Status.TRASHED:
             _trash(follower, actor=actor, at=item.trashed_at)
 
@@ -2667,6 +2767,7 @@ def update_list(
     ):
         raise Gone
     todolist = item.todolist
+    previous = f"{item.title}\n\n{todolist.description}"
     edited = False
     if title is not _UNCHANGED and title != item.title:
         item.title = title
@@ -2685,7 +2786,16 @@ def update_list(
     if fields:
         todolist.save(update_fields=fields)
     if edited or fields:
-        record(actor=actor, action=Action.EDITED, project=item.project, item=item)
+        event = record(
+            actor=actor, action=Action.EDITED, project=item.project, item=item
+        )
+        mentions.update(
+            item,
+            f"{item.title}\n\n{todolist.description}",
+            actor=actor,
+            event=event,
+            previous=previous,
+        )
         read_by_acting(actor, item)
     return item
 
@@ -3101,11 +3211,12 @@ def copy_list(
         ends_on = todo.recurrence_ends_on
         anchor = todo.recurrence_anchor
         if dates == Dates.SHIFT:
+            # As "Move by" (``date_todos()``): too far is refused
             delta = dt.timedelta(days=days)
-            due_on = due_on and due_on + delta
-            starts_on = starts_on and starts_on + delta
-            ends_on = ends_on and ends_on + delta
-            anchor = anchor and anchor + delta
+            due_on = shift_date(due_on, delta)
+            starts_on = shift_date(starts_on, delta)
+            ends_on = shift_date(ends_on, delta)
+            anchor = shift_date(anchor, delta)
         elif dates == Dates.REMOVE:
             # A start date needs a due date (start-dates.md); the series
             # counts from the first one given
@@ -3765,7 +3876,12 @@ def merge_list(source, *, into, actor, key=None):
     record(
         actor=actor, action=Action.MERGED, project=target.project, item=target, **names
     )
-    trash(source, actor=actor)
+    for merged in LISTS_MERGED:
+        merged(source, target)
+    # Only the source: its followers (an imported list's "(internal)" twin,
+    # which may be the target) stay (found 2026-12-02, verification round
+    # 12: merging into the twin trashed everything)
+    trash(source, actor=actor, followers=False)
     live.changed(target, action="reordered", actor=actor)
     return target
 

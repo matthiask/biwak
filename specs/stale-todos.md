@@ -103,7 +103,11 @@ verification round 5): deleting a group kept for a year (its to-dos
 are ungrouped, 90 days from their last activity, so some are warned at
 the next daily run) and moving a list to another project (an event on
 the list, none on its to-dos). Neither is an event of the to-dos, so
-their clock goes on as before.
+their clock goes on as before. Nor is **merging a list** into another
+one (decided 2026-12-02 by the user, verification round 12): its
+to-dos' `moved` events, marked `merged` (`merging-lists.md`), don't
+count (`stale._activity()`), so a merge doesn't start their clock
+again.
 
 One query a day (`fairy_tasks`), events by item and time: an index on
 `Event(item, created_at)` if the plan needs one.

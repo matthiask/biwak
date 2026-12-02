@@ -4,7 +4,6 @@ interface, and the same visibility: everything through
 ``Item.objects.visible_to()``."""
 
 import datetime as dt
-from types import SimpleNamespace
 from typing import Annotated, Literal
 
 from django import forms
@@ -18,7 +17,7 @@ from ninja.errors import HttpError
 from pydantic import StringConstraints
 
 from biwak.accounts.models import Color, User
-from biwak.activity.mentions import resolve as resolve_mentions
+from biwak.activity.mentions import resolve as resolve_mentions, resolve_for_new
 from biwak.activity.operations import NOTE_LENGTH
 from biwak.api_conventions import (
     ItemOut,
@@ -214,13 +213,6 @@ def visible_in(folder, switch):
     """Whether a new doc or file is visible to clients: in a folder it
     follows the folder, at the top level the switch (``create_doc()``)"""
     return folder.is_client_visible if folder else bool(switch)
-
-
-def resolve_for_new(project, visible, text, *, author):
-    """Resolves ``@ada@example.org`` and ``@Ada`` in the text of an item
-    which doesn't exist yet, for those who will see it"""
-    stand_in = SimpleNamespace(project=project, is_client_visible=bool(visible))
-    return resolve_mentions(stand_in, text, author=author)
 
 
 # Messages ---------------------------------------------------------------

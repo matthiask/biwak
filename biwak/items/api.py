@@ -16,7 +16,7 @@ from pydantic import StringConstraints
 
 from biwak import schedules
 from biwak.accounts.models import Color
-from biwak.activity.mentions import resolve as resolve_mentions
+from biwak.activity.mentions import resolve as resolve_mentions, resolve_for_new
 from biwak.activity.models import Action, Event
 from biwak.activity.operations import (
     NOTE_LENGTH,
@@ -28,6 +28,7 @@ from biwak.activity.operations import (
     unsubscribe,
 )
 from biwak.api_conventions import (
+    Date,
     ItemOut,
     PersonOut,
     Refused,
@@ -175,7 +176,12 @@ def list_create(request, project_id: int, data: ListIn):
         item = ops.create_list(
             project=project,
             title=data.title,
-            description=data.description,
+            description=resolve_for_new(
+                project,
+                data.visible_to_clients,
+                data.description,
+                author=request.user,
+            ),
             creator=request.user,
             visible=data.visible_to_clients,
         )
@@ -209,6 +215,13 @@ def list_update(request, list_id: int, data: ListPatch):
         "archived" in given and data.archived is None
     ):
         bad_request(_("Leave out what doesn't change instead of sending null."))
+    if "description" in changes:
+        changes["description"] = resolve_mentions(
+            item,
+            changes["description"],
+            author=request.user,
+            previous=item.todolist.description,
+        )
     if changes:
         try:
             ops.update_list(item, actor=request.user, **changes)
@@ -442,8 +455,8 @@ class TodoOut(ItemOut):
     # The task list in the notes (specs/editor.md)
     checklist_done: int
     checklist_total: int
-    starts_on: dt.date | None
-    due_on: dt.date | None
+    starts_on: Date | None
+    due_on: Date | None
     completed_at: dt.datetime | None
     completed_by: PersonOut | None
     stale_warned_at: dt.datetime | None = Field(
@@ -459,7 +472,7 @@ class TodoOut(ItemOut):
     assignees: list[AssigneeOut]
     recurrence: str
     recurrence_description: str
-    recurrence_ends_on: dt.date | None
+    recurrence_ends_on: Date | None
     recurrence_count: int | None
     previous_id: int | None
     reactions: list[ReactionOut]
@@ -678,12 +691,12 @@ def _assignees(request, item, ids, *, keep=False):
 class TodoIn(Schema):
     title: Title
     notes: str = ""
-    due_on: dt.date | None = None
-    starts_on: dt.date | None = None
+    due_on: Date | None = None
+    starts_on: Date | None = None
     assignees: list[int] = []
     group_id: int | None = None
     recurrence: str = ""
-    recurrence_ends_on: dt.date | None = None
+    recurrence_ends_on: Date | None = None
     recurrence_count: int | None = None
 
 
@@ -966,7 +979,7 @@ def todos_assign(request, data: AssignManyIn):
 class DatesManyIn(Schema):
     ids: list[int]
     dates: Literal["set", "shift", "remove"]
-    due_on: dt.date | None = None
+    due_on: Date | None = None
     days: int = Field(0, ge=-3650, le=3650)
 
 
@@ -1214,11 +1227,11 @@ def todo_detail(request, todo_id: int):
 class TodoPatch(Schema):
     title: Title | None = None
     notes: str | None = None
-    due_on: dt.date | None = None
-    starts_on: dt.date | None = None
+    due_on: Date | None = None
+    starts_on: Date | None = None
     assignees: list[int] | None = None
     recurrence: str | None = None
-    recurrence_ends_on: dt.date | None = None
+    recurrence_ends_on: Date | None = None
     recurrence_count: int | None = None
 
 

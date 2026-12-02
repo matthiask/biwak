@@ -233,7 +233,11 @@ outside changed nothing but fields the batch changed (decided
   like the API: staff's `@localpart` of a person without a name didn't
   resolve, found then), the labels in their language.
 - **Saving** (`mentions.update(item, text, comment=None, actor,
-  event=None)`, called by the operations saving texts): ignores people
+  event=None)`, called by the operations saving texts: to-dos' titles and
+  notes, messages, docs, files' descriptions, lists' titles and
+  descriptions (`create_list()`, `update_list()`; decided 2026-12-02 by
+  the user, verification round 12: they told nobody), check-in answers,
+  comments; the API resolves `@Ada` in them as in the others): ignores people
   who can't see the item (a hand-typed mention of them stays plain text)
   and returns those **newly** mentioned into `event.data["mentioned"]`.
   Only mentions a save adds count (`previous`, decided 2026-11-21: a
@@ -248,8 +252,8 @@ outside changed nothing but fields the batch changed (decided
   nobody else (decided 2026-12-02 by the user, `core.md`, "Comments").
 - **Removed mentions** (decided 2026-12-02 by the user): a mention
   removed before its mail went out sends no mail, in every text
-  `mentions.update()` saves (to-dos, messages, docs, files, answers,
-  comments; deleting a comment removes all its mentions).
+  `mentions.update()` saves (to-dos, lists, messages, docs, files,
+  answers, comments; deleting a comment removes all its mentions).
   `notify.forget_mentions()`, from `mentions.update()` before the
   `Mention` rows go: of the events telling of the mention (a comment's
   `commented` event; an item's other events but assignments) the person

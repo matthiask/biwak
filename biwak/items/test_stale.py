@@ -140,6 +140,26 @@ class BeingStaleTest(StaleBase):
         )
         self.assertEqual(self.stale(), set())
 
+    def test_a_list_merge_doesnt_count(self):
+        """Its ``moved`` events aren't activity, as moving a list to another
+        project isn't (decided 2026-12-02, verification round 12)"""
+        other = self.at(
+            days_ago(400),
+            lambda: ops.create_list(
+                project=self.project, title="Other", creator=self.ada, visible=True
+            ),
+        )
+        self.make("Merged", age=100, todolist=other)
+        self.at(
+            days_ago(5),
+            lambda: ops.merge_list(other, into=self.list, actor=self.ada),
+        )
+        self.assertEqual(self.stale(), {"Merged"})
+        self.assertEqual(
+            stale.touched(Item.objects.get(title="Merged")),
+            (days_ago(100).date(), "activity"),
+        )
+
     def test_added_from_text(self):
         self.at(
             days_ago(100),

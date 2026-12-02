@@ -65,6 +65,29 @@ class ImportedObject(models.Model):
 # another project than the original's (``Importer._twin()``)
 ORIGINALS = ("Todolist", "Kanban::Board", "Vault")
 TWINS = ("Todolist::Internal", "Vault::Internal")
+# Noted on the mappings of a list merged into another one in Biwak, which
+# point at that one now (``list_merged()``): the list it was
+MERGED_FROM = "merged_from"
+
+
+def list_merged(source, target):
+    """A list merged into another one in Biwak (``items.operations
+    .LISTS_MERGED``): the mappings of the source (a list, card table or
+    "(internal)" twin imported from Basecamp) go to the target, so later
+    runs put what Basecamp has in the source there, as they follow a merged
+    project; the source in the trash or deleted for good doesn't matter.
+    Noted (``MERGED_FROM``): Basecamp's changes of the list itself don't
+    change the target (``Importer._merged_list()``), nor does the target
+    follow the source's original into the trash (``twins()``). Decided
+    2026-12-02 by the user, verification round 12."""
+    from biwak.items.models import Item
+
+    for mapped in ImportedObject.objects.filter(
+        content_type=ContentType.objects.get_for_model(Item), object_id=source.pk
+    ).select_for_update():
+        mapped.object_id = target.pk
+        mapped.done = mapped.done | {MERGED_FROM: source.pk}
+        mapped.save(update_fields=["object_id", "done"])
 
 
 def twins(item):
@@ -75,17 +98,25 @@ def twins(item):
 
     if item.kind not in {Kind.LIST, Kind.FOLDER} or item.parent_id is not None:
         return []
-    originals = ImportedObject.objects.filter(
-        content_type=ContentType.objects.get_for_model(Item),
-        object_id=item.pk,
-        basecamp_type__in=ORIGINALS,
-    ).values("basecamp_id")
+    originals = (
+        ImportedObject.objects
+        .filter(
+            content_type=ContentType.objects.get_for_model(Item),
+            object_id=item.pk,
+            basecamp_type__in=ORIGINALS,
+        )
+        .exclude(done__has_key=MERGED_FROM)
+        .values("basecamp_id")
+    )
     kinds = Q()
     for twin in TWINS:
         kinds |= Q(basecamp_type=twin) | Q(basecamp_type__startswith=f"{twin}::")
-    found = ImportedObject.objects.filter(
-        kinds, basecamp_id__in=originals, deleted_at=None
-    ).values("object_id")
+    found = (
+        ImportedObject.objects
+        .filter(kinds, basecamp_id__in=originals, deleted_at=None)
+        .exclude(done__has_key=MERGED_FROM)
+        .values("object_id")
+    )
     return list(
         Item.objects.filter(pk__in=found, project_id=item.project_id).exclude(
             pk=item.pk
