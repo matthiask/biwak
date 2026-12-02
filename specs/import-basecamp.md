@@ -462,6 +462,30 @@ project. Waiting for Basecamp's account export to confirm the plan.
   `merged_into` to the end): recordings updated where they are, new
   people and recordings there; the merged project stays archived and
   keeps the mapping and Basecamp's field changes.
+- **Lists merged in Biwak** (decided 2026-12-02 by the user,
+  verification round 12, `merging-lists.md`: a later run moved the
+  merged to-dos back into the trashed source, and Basecamp's new to-dos
+  of it landed in the trash): the import follows the merge into the
+  target. Merging moves the source's mappings (a list's, card table's
+  or "(internal)" twin's) to the target, noted `merged_from`
+  (`importer.models.list_merged()`, registered in
+  `items.operations.LISTS_MERGED`), so it holds also after the source
+  is deleted for good from the trash: the list's to-dos and groups,
+  unchanged, changed and new ones, go into the target and stay there,
+  internal ones too when the target is internal (they take its
+  visibility; into a visible target they go into the list's "(internal)"
+  twin as before). **Merged into or from its twin**, the twin's mapping
+  goes to the list that stays: merged into the twin, everything of the
+  Basecamp list goes there and it stays internal; the twin merged into
+  its original, later runs put the internal to-dos into the original,
+  visible, as the merge did with the twin's (no new twin is made).
+  Basecamp's changes of the list itself (title, description, visibility,
+  archiving, trashing and restoring) don't change the target
+  (`Importer._merged_list()`): it's another list, which may be imported
+  itself; a twin's name follows only its own original. The target
+  doesn't take the source's twins into the trash (`twins()` leaves out
+  merged mappings). The source restored from the trash stays empty and
+  isn't imported into (consistency: a merged project stays archived).
 - **Archived projects** depend on the export: if it makes a browsable
   archive easily, archived projects may not be imported at all;
   otherwise a cutoff by `updated_at` (open).

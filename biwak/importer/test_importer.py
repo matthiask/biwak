@@ -5816,6 +5816,183 @@ class ListMergedTest(ImportCase):
         self.assertActive("Kitchen plan", "Raise the rate for Cleo")
 
 
+class ListMergedLaterTest(ImportCase):
+    """A later run follows a list merged in Biwak into the target, as it
+    follows a merged project (decided 2026-12-02, verification round 12:
+    it moved the merged to-dos back into the trashed source, and new ones
+    landed in the trash)"""
+
+    LATER = "2026-03-01T08:00:00.000Z"
+
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        cls.import_once()
+
+    def merge(self, source, target):
+        ops.merge_list(self.item(source), into=self.item(target), actor=self.ada)
+
+    def assertIn_(self, title, todolist, *, group=None):
+        item = self.item(title)
+        self.assertEqual(
+            (item.parent, item.status, item.is_client_visible),
+            (todolist, Status.ACTIVE, todolist.is_client_visible),
+        )
+        self.assertEqual(
+            item.todo.group.title if item.todo.group else None, group, title
+        )
+
+    def change(self, listing, index, **fields):
+        self.client_.data[listing][index] |= {"updated_at": self.LATER, **fields}
+
+    def add(self, listing, index, bc_id, title, **fields):
+        todos = self.client_.data[listing]
+        todos.append(
+            todos[index]
+            | {"id": bc_id, "title": title, "updated_at": self.LATER, **fields}
+        )
+
+    def test_unchanged(self):
+        self.merge("Kitchen plan", "Budget")
+        budget = self.item("Budget")
+        report = self.run_import()
+        self.assertEqual(report.trashed, [])
+        self.assertIn_("Buy giraffe food", budget)
+        self.assertIn_("Peel potatoes", budget, group="Week 1")
+        self.assertIn_("Pick a camp date", budget)
+        # The twin stays as it was
+        self.assertIn_("Raise the rate for Cleo", self.item("Kitchen plan (internal)"))
+        self.assertEqual(self.item("Kitchen plan").status, Status.TRASHED)
+        self.assertEqual(visibility.check(), [])
+
+    def test_changed_and_new(self):
+        self.merge("Kitchen plan", "Budget")
+        budget = self.item("Budget")
+        self.change("/todolists/301/todos.json", 0, title="Buy more giraffe food")
+        self.change("/todolists/3014/todos.json", 0, title="Peel more potatoes")
+        self.add("/todolists/301/todos.json", 0, 3091, "Wash the pots")
+        self.add("/todolists/3014/todos.json", 0, 3092, "Dry the pots")
+        # Internal in Basecamp: the target is internal, so it goes there
+        self.add(
+            "/todolists/301/todos.json",
+            1,
+            3093,
+            "Hide the receipts",
+            visible_to_clients=False,
+        )
+        report = self.run_import()
+        self.assertEqual(report.trashed, [])
+        self.assertIn_("Buy more giraffe food", budget)
+        self.assertIn_("Peel more potatoes", budget, group="Week 1")
+        self.assertIn_("Wash the pots", budget)
+        self.assertIn_("Dry the pots", budget, group="Week 1")
+        self.assertIn_("Hide the receipts", budget)
+        self.assertEqual(self.item("Kitchen plan").status, Status.TRASHED)
+        self.assertFalse(Item.objects.filter(parent=self.item("Kitchen plan")).exists())
+        self.assertEqual(visibility.check(), [])
+
+    def test_basecamp_changes_the_list(self):
+        """The list's own fields stay the target's: renamed, made visible,
+        archived or trashed in Basecamp, the target isn't"""
+        self.merge("Kitchen plan", "Budget")
+        lists = self.client_.data["/todosets/300/todolists.json"]
+        lists[0] |= {"title": "Spending", "updated_at": self.LATER}
+        plan = lists.pop(1)
+        plan |= {"status": "trashed", "updated_at": self.LATER}
+        key = (
+            f"/projects/recordings.json?bucket={support.PROJECT}"
+            "&status=trashed&type=Todolist"
+        )
+        self.client_.data.setdefault(key, []).append(plan)
+        self.run_import()
+        budget = self.item("Spending")
+        self.assertEqual(budget.status, Status.ACTIVE)
+        self.assertFalse(budget.is_client_visible)
+        self.assertIn_("Buy giraffe food", budget)
+        self.assertIn_("Peel potatoes", budget, group="Week 1")
+
+    def test_renamed_in_basecamp(self):
+        self.merge("Kitchen plan", "Budget")
+        self.client_.data["/todosets/300/todolists.json"][1] |= {
+            "title": "Cooking plan",
+            "updated_at": self.LATER,
+        }
+        self.run_import()
+        self.assertEqual(self.item("Budget").status, Status.ACTIVE)
+        # The twin follows its original's name as before
+        self.assertActive("Cooking plan (internal)")
+
+    def assertActive(self, *titles):
+        for title in titles:
+            self.assertEqual(self.item(title).status, Status.ACTIVE, title)
+
+    def test_into_its_twin(self):
+        """Everything of the list goes into the twin, which stays internal"""
+        self.merge("Kitchen plan", "Kitchen plan (internal)")
+        twin = self.item("Kitchen plan (internal)")
+        self.change("/todolists/3014/todos.json", 0, title="Peel more potatoes")
+        self.add("/todolists/301/todos.json", 0, 3091, "Wash the pots")
+        self.add(
+            "/todolists/301/todos.json",
+            1,
+            3093,
+            "Hide the receipts",
+            visible_to_clients=False,
+        )
+        report = self.run_import()
+        self.assertEqual(report.trashed, [])
+        self.assertFalse(twin.is_client_visible)
+        for title in ("Buy giraffe food", "Wash the pots", "Hide the receipts"):
+            self.assertIn_(title, twin)
+        self.assertIn_("Raise the rate for Cleo", twin)
+        self.assertIn_("Peel more potatoes", twin, group="Week 1")
+        self.assertEqual(
+            Item.objects.filter(title__startswith="Kitchen plan").count(), 2
+        )
+        self.assertEqual(visibility.check(), [])
+
+    def test_its_twin_into_it(self):
+        """The twin's mapping goes to the list that stays: internal to-dos
+        go there, no new twin is made"""
+        self.merge("Kitchen plan (internal)", "Kitchen plan")
+        plan = self.item("Kitchen plan")
+        self.change(
+            "/todolists/301/todos.json", 1, title="Raise the rate for Cleo again"
+        )
+        self.add(
+            "/todolists/301/todos.json",
+            1,
+            3093,
+            "Hide the receipts",
+            visible_to_clients=False,
+        )
+        report = self.run_import()
+        self.assertEqual(report.trashed, [])
+        self.assertTrue(plan.is_client_visible)
+        self.assertIn_("Raise the rate for Cleo again", plan)
+        self.assertIn_("Hide the receipts", plan)
+        self.assertIn_("Buy giraffe food", plan)
+        self.assertEqual(self.item("Kitchen plan (internal)").status, Status.TRASHED)
+        self.assertEqual(
+            Item.objects.filter(title__startswith="Kitchen plan").count(), 2
+        )
+        # Renamed in Basecamp: the list that stays isn't called "(internal)"
+        self.client_.data["/todosets/300/todolists.json"][1] |= {
+            "title": "Cooking plan",
+            "updated_at": "2026-03-02T08:00:00.000Z",
+        }
+        self.run_import()
+        self.assertActive("Cooking plan")
+
+    def test_after_the_source_is_purged(self):
+        """The trashed source deleted for good after 30 days: still followed"""
+        self.merge("Kitchen plan", "Budget")
+        self.item("Kitchen plan").delete()
+        self.add("/todolists/301/todos.json", 0, 3091, "Wash the pots")
+        self.run_import()
+        self.assertIn_("Wash the pots", self.item("Budget"))
+
+
 class StartDatesTest(ImportCase):
     """Basecamp's ``starts_on`` (specs/start-dates.md)"""
 

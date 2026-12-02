@@ -2400,6 +2400,11 @@ def set_visibility(item, *, visible, actor):
 # specs/import-basecamp.md).
 FOLLOWERS = []
 
+# Called with the source and the target of a list merged into another one
+# (``merge_list()``), under its locks: the importer moves its mappings to
+# the target (decided 2026-12-02, specs/import-basecamp.md)
+LISTS_MERGED = []
+
 
 def _followers(item):
     return [found for follow in FOLLOWERS for found in follow(item)]
@@ -3725,6 +3730,8 @@ def merge_list(source, *, into, actor, key=None):
     record(
         actor=actor, action=Action.MERGED, project=target.project, item=target, **names
     )
+    for merged in LISTS_MERGED:
+        merged(source, target)
     # Only the source: its followers (an imported list's "(internal)" twin,
     # which may be the target) stay (found 2026-12-02, verification round
     # 12: merging into the twin trashed everything)

@@ -53,7 +53,7 @@ from biwak.importer.convert import (
     to_markdown,
 )
 from biwak.importer.images import looks_generated
-from biwak.importer.models import ImportedObject
+from biwak.importer.models import MERGED_FROM, ImportedObject
 from biwak.items import operations as ops
 from biwak.items.models import (
     Comment,
@@ -2053,7 +2053,9 @@ class Importer(Resolver):
         the context), once: the mapping remembers it (``trashed_at``), so
         restoring it in Biwak sticks. ``label``: for the report, None to
         leave it out."""
-        trash = item.status != Status.TRASHED
+        # A list merged into another one in Biwak: that one stays
+        # (``_merged_list()``)
+        trash = item.status != Status.TRASHED and MERGED_FROM not in mapped.done
         if trash and label:
             self.report.trashed.append(f"{label}: {item.title}")
         if self.dry:
@@ -2136,6 +2138,13 @@ class Importer(Resolver):
         is followed. A group (not an item) only forgets it: its to-dos
         come back with their own mappings (``_missing_groups()``)."""
         label = TRASHED.get(bc_type) or MISSING.get(bc_type, bc_type)
+        if MERGED_FROM in mapped.done:
+            # A list merged into another one in Biwak: that one stays as it
+            # is (``_merged_list()``, ``_trash()``)
+            if not self.dry:
+                mapped.trashed_at = None
+                mapped.save(update_fields=["trashed_at"])
+            return
         if not isinstance(item, Item):
             self.report.restored.append(f"{label}: {item.title}")
             if not self.dry:
@@ -2701,15 +2710,34 @@ class Importer(Resolver):
                     ops.update_list(twin, actor=None, title=title)
 
     def _twins(self, bc_type, rec):
-        """The internal twins of the recording, in any project"""
+        """The internal twins of the recording, in any project; not one
+        merged in Biwak into another list, whose mapping is that list's now
+        (``_merged_list()``)"""
         key = bc_type + INTERNAL
-        kinds = ImportedObject.objects.filter(
-            Q(basecamp_type=key) | Q(basecamp_type__startswith=f"{key}::"),
-            basecamp_id=rec["id"],
-        ).values_list("basecamp_type", flat=True)
+        kinds = (
+            ImportedObject.objects
+            .filter(
+                Q(basecamp_type=key) | Q(basecamp_type__startswith=f"{key}::"),
+                basecamp_id=rec["id"],
+            )
+            .exclude(done__has_key=MERGED_FROM)
+            .values_list("basecamp_type", flat=True)
+        )
         return [
             twin for kind in kinds if (twin := self._find(kind, rec["id"])) is not None
         ]
+
+    def _merged_list(self, bc_type, rec):
+        """Whether the list (card table, "(internal)" twin) was merged in
+        Biwak into the list its mapping points at now
+        (``importer.models.list_merged()``): its to-dos, groups and twins'
+        go there, new ones too, as for a merged project (``_merged()``),
+        but Basecamp's changes of the list itself (its title, description,
+        visibility, archiving, trashing) don't change that list (decided
+        2026-12-02, verification round 12: a later run moved the merged
+        to-dos back into the trashed source)"""
+        mapped = self._mappings.get((bc_type, rec["id"]))
+        return mapped is not None and MERGED_FROM in mapped.done
 
     def _touch(self, bc_type, rec):
         """Whether what ``_upsert()`` returned for the recording may be
@@ -2988,6 +3016,9 @@ class Importer(Resolver):
                 )
 
         def update(item):
+            self._rename_twin("Todolist", rec)
+            if self._merged_list("Todolist", rec):
+                return
             text = self._md(
                 rec.get("description"),
                 rec.get("description_attachments"),
@@ -3001,14 +3032,16 @@ class Importer(Resolver):
                     item, actor=None, title=fit(rec["title"]), description=text
                 )
             self._link(item, text, item.creator)
-            self._rename_twin("Todolist", rec)
 
         item = self._upsert("Todolist", rec, create=create, update=update, follow=True)
         basecamp, visible = (
             visible,
             self._container_visible("Todolist", rec, item, visible),
         )
-        if item is not None and self._touch("Todolist", rec):
+        if item is not None and self._merged_list("Todolist", rec):
+            # The list it was merged into keeps its own
+            visible = item.visible_to_clients
+        elif item is not None and self._touch("Todolist", rec):
             self._top_visibility("Todolist", item, visible, rec, basecamp=basecamp)
             self._status(item, rec)
             self._stamp(item, rec)
@@ -3928,10 +3961,12 @@ class Importer(Resolver):
             return item
 
         def update(item):
-            with self._changing(rec, item, [Action.EDITED]):
-                ops.update_list(item, actor=None, title=fit(rec["title"]))
             # Its twin is a list too
             self._rename_twin("Todolist", rec)
+            if self._merged_list("Kanban::Board", rec):
+                return
+            with self._changing(rec, item, [Action.EDITED]):
+                ops.update_list(item, actor=None, title=fit(rec["title"]))
 
         item = self._upsert(
             "Kanban::Board", rec, create=create, update=update, follow=True
@@ -3940,7 +3975,10 @@ class Importer(Resolver):
             visible,
             self._container_visible("Kanban::Board", rec, item, visible),
         )
-        if item is not None and self._touch("Kanban::Board", rec):
+        if item is not None and self._merged_list("Kanban::Board", rec):
+            # The list it was merged into keeps its own
+            visible = item.visible_to_clients
+        elif item is not None and self._touch("Kanban::Board", rec):
             self._top_visibility("Kanban::Board", item, visible, rec, basecamp=basecamp)
             self._stamp(item, rec)
         if ("Kanban::Board", rec["id"]) in self._gone:

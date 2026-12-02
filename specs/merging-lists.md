@@ -137,6 +137,14 @@ Refused under them, rolling back whole (the form's error, the API's
   moment waits for the lists' lock: it's in the plan read under it, or
   is refused afterwards (the source is in the trash).
 
+## Imported lists
+
+The Basecamp import follows a merged list into the target, its
+"(internal)" twin's too when merged into or from it (decided 2026-12-02
+by the user, verification round 12; `import-basecamp.md`, "Lists merged
+in Biwak"): `merge_list()` calls `LISTS_MERGED`, where the importer
+moves the source's mappings to the target.
+
 ## API and CLI
 
 - `POST /api/v1/lists/{id}/merge/ {"into_id": TARGET, "confirm": KEY}`
