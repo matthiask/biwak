@@ -4,7 +4,8 @@
 and one line per item built 2026-11-23; the weekly to-dos built
 2026-11-23 and removed 2026-11-26 (`stale-todos.md`); watching a list (new to-dos, moves between its groups)
 built 2026-11-26; to-dos moved into a list tell its watchers, built
-2026-11-28; removed mentions built 2026-12-02.
+2026-11-28; mentions added by editing comments and removed mentions
+built 2026-12-02.
 
 `biwak/activity/` (`operations.record()`, `mentions.py`,
 `notify.py`, `mails.py`, `./manage.py send_mails`, the settings pages,
@@ -242,7 +243,9 @@ outside changed nothing but fields the batch changed (decided
 - **A new mention** notifies and subscribes the person (`explicit=True`)
   on every level (decided 2026-11-22: a mention is someone deliberately
   asking for you). A mention doesn't come back after
-  unsubscribing unless the person is mentioned again.
+  unsubscribing unless the person is mentioned again. Also one added by
+  editing a comment, through the comment's `commented` event, telling
+  nobody else (decided 2026-12-02 by the user, `core.md`, "Comments").
 - **Removed mentions** (decided 2026-12-02 by the user): a mention
   removed before its mail went out sends no mail, in every text
   `mentions.update()` saves (to-dos, messages, docs, files, answers,

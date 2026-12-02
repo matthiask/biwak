@@ -976,7 +976,7 @@ def comments(ctx, item_id, as_json):
 @json_option
 def comment_update(comment_id, text, as_json):
     """Edit your COMMENT: its new TEXT (Markdown) or standard input. It
-    shows "edited"; nobody is told."""
+    shows "edited"; only people it newly mentions are told."""
     if text is None:
         text = click.get_text_stream("stdin").read()
     data = request("PATCH", f"comments/{comment_id}/", json={"content": text})

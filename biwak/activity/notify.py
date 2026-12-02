@@ -330,13 +330,15 @@ def candidates(event):
     return User.objects.active().filter(pk__in=ids)
 
 
-def notify(event_pk):
+def notify(event_pk, *, only=None):
     """Writes the notifications of an event; returns the people told.
     Never the actor, inactive people, people who can't see the item now or
     clients when the event is internal.
     A merged edit (``record()``) notifies again: unsent notifications move
     forward (also those marked sent without a mail), mailed ones only get a
-    new one for people mentioned since. The
+    new one for people mentioned since. ``only``: these people (IDs) and
+    nobody else, those an edited comment newly mentions
+    (``items.operations.edit_comment()``, decided 2026-12-02). The
     same number of queries for any number of people."""
     event = Event.objects.select_related("item", "project").filter(pk=event_pk).first()
     if event is None or event.item is None:
@@ -359,10 +361,20 @@ def notify(event_pk):
         # The event happened while the item was internal: clients never
         # hear of it, whatever the item's visibility is now (specs/access.md)
         seeing = seeing.filter(is_client=False)
-    people = list(candidates(event).filter(pk__in=seeing.values("pk")))
+    people = candidates(event).filter(pk__in=seeing.values("pk"))
+    if only is not None:
+        people = people.filter(pk__in=only)
+    people = list(people)
     if not people:
         return []
     return _tell(wanting(people, event), event)
+
+
+def event_mentions(event):
+    """The mentions an event tells of: its comment's for ``commented``
+    (``data["comment"]``, its ID), the item's own texts' for the others"""
+    comment = event.data.get("comment") if event.action == Action.COMMENTED else None
+    return Mention.objects.filter(item=event.item_id, comment=comment)
 
 
 def told_anyway(event, user_id, since):
@@ -510,9 +522,9 @@ def _tell(people, event):
         )
     mentioned_since = {
         user
-        for user, created_at in Mention.objects.filter(
-            item=event.item, comment=None, user__in=last_sent
-        ).values_list("user", "created_at")
+        for user, created_at in event_mentions(event)
+        .filter(user__in=last_sent)
+        .values_list("user", "created_at")
         if created_at > last_sent[user]
     }
     # Sent meanwhile (send_mails claimed it): that mail has the change
@@ -533,9 +545,9 @@ def _tell(people, event):
     if marked:
         mentioned_after_marking = {
             user
-            for user, created_at in Mention.objects.filter(
-                item=event.item, comment=None, user__in=marked
-            ).values_list("user", "created_at")
+            for user, created_at in event_mentions(event)
+            .filter(user__in=marked)
+            .values_list("user", "created_at")
             if created_at > marked[user]
         }
         # Its own 12 hours of trying, as when revived (found 2026-11-29,
@@ -587,10 +599,10 @@ def _seen_pushes(event, notifications):
     device subscribed (found 2026-11-29, verification round 6: reading,
     or being marked sent without a mail, made the edit push the old
     mention again, also one from before subscribing, and pushed a revived
-    one twice). Mentions of the item's own texts, the only ones an edit
-    merges. A push claimed but never delivered (``push_skipped``) wasn't
-    one: pushed now (decided 2026-11-29 by the user, verification round
-    7)."""
+    one twice). The event's mentions (``event_mentions()``): the item's
+    own texts', or its comment's (edited, decided 2026-12-02). A push
+    claimed but never delivered (``push_skipped``) wasn't one: pushed now
+    (decided 2026-11-29 by the user, verification round 7)."""
     from biwak.accounts.models import PushSubscription
 
     rows = list(
@@ -598,9 +610,7 @@ def _seen_pushes(event, notifications):
     )
     users = {row[1] for row in rows}
     mentioned = dict(
-        Mention.objects.filter(
-            item=event.item, comment=None, user__in=users
-        ).values_list("user", "created_at")
+        event_mentions(event).filter(user__in=users).values_list("user", "created_at")
     )
     devices = dict(
         PushSubscription.objects

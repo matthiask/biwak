@@ -93,7 +93,8 @@ On to-dos, messages, docs, files and check-in answers (`SPEC.md`), a
 visible wherever its item is (`access.md`).
 
 **Editing and deleting** (decided 2026-12-02 with the user, GitHub
-issue #12). **Status:** built (2026-12-02).
+issue #12). **Status:** built (2026-12-02); mentions added and removed
+by editing built 2026-12-02.
 
 - **Only the author** edits or deletes a comment, with no time limit;
   clients their own too. Staff can't change others' comments (403 on
@@ -113,13 +114,22 @@ issue #12). **Status:** built (2026-12-02).
   (pages, the peek, mails not yet sent). No reactions, no editing and
   no deleting once deleted (410). Deleting asks first (a question
   modal, `destructive`, like the trash).
-- **Nothing else changes** on editing or deleting: no event, nobody
-  told, nobody subscribed; mentions, notifications and mails already
-  sent, mail replies and subscriptions stay as they were. The open
-  pages of the item update (`announce.changed()`). Unlike edits of
-  items' texts, which tell people newly mentioned through their
-  "edited" event, a mention added by editing a comment tells nobody
-  (there's no event to carry it).
+- **Mentions** (decided 2026-12-02 by the user, it was "nothing
+  changes"): editing records no event and the comment's subscribers
+  aren't told, but a mention it adds tells and subscribes the person,
+  like an edit of an item's text: through the comment's own
+  `commented` event (`data["comment"]`, `ops.comment_event()`),
+  `mentions.update(previous=)` adding them to its `mentioned`, then
+  `notify(event, only=)` after the commit for them alone. Someone mailed
+  about the comment already gets a new notification ("mentioned since",
+  `notify.event_mentions()`: the comment's mentions, also for pushes and
+  "marked unread"). A mention removed before its mail went out sends
+  none (`notify.forget_mentions()`, as for items' texts,
+  `notifications.md`); deleting a comment removes all its mentions. The
+  subscription a mention made stays. Notifications and mails already
+  sent, the comment's other subscribers' notifications, mail replies
+  and subscriptions stay as they were. The open pages of the item
+  update (`announce.changed()`).
 - **Pages:** the author's "…" menu on each comment (`items/_comment_menu.html`):
   "Edit comment…" (modal with the Markdown field and attachments,
   `comment_edit`) and "Delete comment…" (`comment_delete`). The palette

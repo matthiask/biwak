@@ -7,9 +7,12 @@ from unittest.mock import patch
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.test import TestCase
 from django.urls import reverse
+from django.utils import timezone
 
 from biwak.accounts.models import APIToken
-from biwak.activity.models import Event, Mention, Notification
+from biwak.activity.models import Event, Mention, Notification, Subscription
+from biwak.activity.notify import notify
+from biwak.activity.operations import subscribe
 from biwak.files.models import Attachment
 from biwak.files.test_attachments import upload
 from biwak.items import operations as ops
@@ -135,26 +138,6 @@ class OperationsTest(Fixture):
         self.assertEqual(
             list(Attachment.objects.values_list("name", flat=True)), ["shared.png"]
         )
-
-    def test_mentions_stay_as_they_were(self):
-        """Editing tells nobody, also not about a mention it adds; the
-        mentions of the comment stay (decided 2026-12-02)"""
-        comment = ops.add_comment(
-            self.todo, author=self.ada, content=f"[@Bob](person:{self.bob.pk})"
-        )
-        self.assertEqual(Mention.objects.filter(comment=comment).count(), 1)
-        notifications = Notification.objects.count()
-        ops.edit_comment(
-            comment, actor=self.ada, content=f"[@Cleo](person:{self.cleo.pk}) instead"
-        )
-        ops.delete_comment(comment, actor=self.ada)
-        self.assertEqual(
-            list(
-                Mention.objects.filter(comment=comment).values_list("user", flat=True)
-            ),
-            [self.bob.pk],
-        )
-        self.assertEqual(Notification.objects.count(), notifications)
 
     def test_ticking_isnt_editing(self):
         """Ticking a box of a comment changes it, but it's no "edited" """
@@ -381,3 +364,163 @@ class APITest(Fixture):
             self.assertEqual(response.status_code, 404)
         self.assertEqual(self.fresh(self.comment).content, "Giraffe")
         self.assertEqual(self.fresh(self.internal).content, "Zebra")
+
+
+class MentionsTest(Fixture):
+    """Mentions added by editing a comment tell and subscribe the person
+    through the comment's event, removed before their mail they send none,
+    deleting removes them all (decided 2026-12-02 by the user,
+    specs/core.md, "Comments")"""
+
+    def mention(self, user):
+        return f"[@{user.short_name or user.full_name}](person:{user.pk})"
+
+    def post(self, content, author=None):
+        with self.captureOnCommitCallbacks(execute=True):
+            return ops.add_comment(
+                self.todo, author=author or self.ada, content=content
+            )
+
+    def edit(self, comment, content, actor=None):
+        with self.captureOnCommitCallbacks(execute=True):
+            return ops.edit_comment(comment, actor=actor or self.ada, content=content)
+
+    def told(self, user, **kwargs):
+        return Notification.objects.filter(user=user, **kwargs).count()
+
+    def test_a_mention_added_by_editing_tells_and_subscribes(self):
+        comment = self.post("Giraffe")
+        self.assertEqual(self.told(self.cleo), 1)
+        events = Event.objects.count()
+        self.edit(comment, f"Giraffe, {self.mention(self.bob)}?")
+        event = ops.comment_event(comment)
+        notification = Notification.objects.get(user=self.bob)
+        self.assertEqual(notification.event, event)
+        self.assertEqual(event.data["mentioned"], [self.bob.pk])
+        self.assertTrue(Subscription.objects.filter(user=self.bob, item=self.todo))
+        self.assertEqual(
+            list(
+                Mention.objects.filter(comment=comment).values_list("user", flat=True)
+            ),
+            [self.bob.pk],
+        )
+        # No new event; Cleo, subscribed, isn't told about the edit
+        self.assertEqual(Event.objects.count(), events)
+        self.assertEqual(self.told(self.cleo), 1)
+        # Editing again, the mention kept: nobody told twice
+        self.edit(comment, f"Giraffe, {self.mention(self.bob)}? Please.")
+        self.edit(comment, f"Giraffe, {self.mention(self.bob)}? Please.")
+        self.assertEqual(self.told(self.bob), 1)
+        self.assertEqual(self.told(self.cleo), 1)
+
+    def test_a_mention_after_the_mail_tells_again(self):
+        subscribe(self.bob, self.todo)
+        comment = self.post("Giraffe")
+        Notification.objects.update(sent_at=timezone.now())
+        self.edit(comment, f"Giraffe, {self.mention(self.bob)}?")
+        self.assertEqual(self.told(self.bob), 2)
+        self.assertEqual(self.told(self.bob, sent_at=None), 1)
+        # Cleo, mailed, isn't told again
+        self.assertEqual(self.told(self.cleo, sent_at=None), 0)
+        # Removed again before its mail: that one goes, the mail stays
+        self.edit(comment, "Giraffe")
+        self.assertEqual(self.told(self.bob), 1)
+        self.assertEqual(self.told(self.bob, sent_at=None), 0)
+
+    def test_a_mention_removed_before_the_mail(self):
+        comment = self.post(f"Giraffe, {self.mention(self.bob)}?")
+        self.assertEqual(self.told(self.bob), 1)
+        self.edit(comment, "Giraffe")
+        self.assertEqual(self.told(self.bob), 0)
+        self.assertFalse(Mention.objects.filter(comment=comment))
+        event = ops.comment_event(comment)
+        self.assertNotIn("mentioned", event.data)
+        # Cleo's notification stays; the subscription the mention made too
+        self.assertEqual(self.told(self.cleo), 1)
+        self.assertTrue(Subscription.objects.filter(user=self.bob, item=self.todo))
+        # The event doesn't tell Bob again
+        with self.captureOnCommitCallbacks(execute=True):
+            notify(event.pk)
+        self.assertEqual(self.told(self.bob), 0)
+        # Mentioned again: told again
+        self.edit(comment, f"Giraffe, {self.mention(self.bob)}!")
+        self.assertEqual(self.told(self.bob), 1)
+        self.assertEqual(ops.comment_event(comment).data["mentioned"], [self.bob.pk])
+
+    def test_a_mention_removed_when_subscribed_before(self):
+        subscribe(self.bob, self.todo)
+        comment = self.post(f"Giraffe, {self.mention(self.bob)}?")
+        self.edit(comment, "Giraffe")
+        # Told about the comment anyway, not as mentioned
+        self.assertEqual(self.told(self.bob, sent_at=None), 1)
+        self.assertNotIn("mentioned", ops.comment_event(comment).data)
+
+    def test_a_mention_removed_after_the_mail(self):
+        comment = self.post(f"Giraffe, {self.mention(self.bob)}?")
+        Notification.objects.update(sent_at=timezone.now())
+        self.edit(comment, "Giraffe")
+        self.assertEqual(self.told(self.bob, sent_at__isnull=False), 1)
+        self.assertEqual(self.told(self.bob), 1)
+        self.assertEqual(ops.comment_event(comment).data["mentioned"], [self.bob.pk])
+
+    def test_deleting_drops_the_unsent_mentions(self):
+        dan = person("Dan")
+        comment = self.post(f"{self.mention(self.bob)} and {self.mention(dan)}, look")
+        self.assertEqual(self.told(dan), 1)
+        Notification.objects.filter(user=dan).update(sent_at=timezone.now())
+        with self.captureOnCommitCallbacks(execute=True):
+            ops.delete_comment(comment, actor=self.ada)
+        self.assertEqual(self.told(self.bob), 0)
+        self.assertFalse(Mention.objects.filter(comment=comment))
+        # Mailed: stays; the comment's other subscribers' too
+        self.assertEqual(self.told(dan), 1)
+        self.assertEqual(self.told(self.cleo, sent_at=None), 1)
+
+    def test_clients(self):
+        """Only people who see the item are mentioned, as when posting"""
+        comment = self.post("Budget")
+        secret = ops.add_comment(self.secret, author=self.ada, content="Budget")
+        self.edit(secret, f"Budget, {self.mention(self.cleo)}?")
+        self.assertFalse(Mention.objects.filter(comment=secret))
+        self.assertEqual(self.told(self.cleo, event__item=self.secret), 0)
+        # A client mentions a member
+        mine = self.post("Thanks", author=self.cleo)
+        self.edit(mine, f"Thanks, {self.mention(self.bob)}", actor=self.cleo)
+        self.assertEqual(self.told(self.bob, event=ops.comment_event(mine)), 1)
+        self.assertEqual(self.told(self.bob, event=ops.comment_event(comment)), 0)
+
+    def test_the_page(self):
+        comment = self.post("Giraffe")
+        self.client.force_login(self.ada)
+        with self.captureOnCommitCallbacks(execute=True):
+            response = self.client.post(
+                reverse("comment_edit", args=[comment.pk]),
+                {"content": f"Giraffe, {self.mention(self.bob)}?"},
+            )
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(self.told(self.bob), 1)
+        with self.captureOnCommitCallbacks(execute=True):
+            self.client.post(reverse("comment_delete", args=[comment.pk]))
+        self.assertEqual(self.told(self.bob), 0)
+
+    def test_the_api(self):
+        comment = self.post("Giraffe")
+        _token, secret = APIToken.create_for(user=self.ada, title="T", access="write")
+        headers = {"authorization": f"Bearer {secret}"}
+        with self.captureOnCommitCallbacks(execute=True):
+            response = self.client.patch(
+                f"/api/v1/comments/{comment.pk}/",
+                {"content": f"Giraffe, @{self.bob.email}?"},
+                content_type="application/json",
+                headers=headers,
+            )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(self.told(self.bob), 1)
+        with self.captureOnCommitCallbacks(execute=True):
+            response = self.client.patch(
+                f"/api/v1/comments/{comment.pk}/",
+                {"content": "Giraffe"},
+                content_type="application/json",
+                headers=headers,
+            )
+        self.assertEqual(self.told(self.bob), 0)
