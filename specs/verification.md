@@ -8,7 +8,7 @@ decided 2026-11-28 by the user).
 **Status:** spec written (2026-11-28); rounds 1, 2 and 3 run on
 2026-11-28; round 2's questions were answered and built the same day,
 round 3's too; rounds 4 and 5 and a second check of the risks run,
-decided and built on 2026-11-29; round 6 run, decided and built on 2026-11-29; round 7 run, decided and built on 2026-11-29; round 8 run, decided and built on 2026-11-29; round 9 run, decided and built on 2026-11-29; round 12 run, decided and built on 2026-12-02; round 13 run and decided on 2026-12-02. What's open now is under "Open now";
+decided and built on 2026-11-29; round 6 run, decided and built on 2026-11-29; round 7 run, decided and built on 2026-11-29; round 8 run, decided and built on 2026-11-29; round 9 run, decided and built on 2026-11-29; round 12 run, decided and built on 2026-12-02; round 13 run, decided and built on 2026-12-02. What's open now is under "Open now";
 the rounds below are the history (each open list says where it was
 settled).
 
@@ -2229,6 +2229,22 @@ Every bug was shown with a throwaway test, run again in this session.
   original, and restoring it brings it back (a test); a mapping back on
   its own original list (merging back) loses `merged_from`, its renames
   followed again.
+
+Built (2026-12-02, `fix19-notifications`, `fix19-todos`,
+`fix19-import`, `fix19-people`): all seven findings and the decisions
+above, each in its part's spec. Also on the way: a push dropped while
+away is `push_dropped` (not only `push_skipped`, which would push the
+old mention after coming back); an internal list with only groups
+merged into a visible one now says so; resending invitations and
+renaming somebody else read the person again under the lock too; the
+risk `_internal_where_it_is()` was a bug (a merged list's to-do into the
+twin of the wrong Basecamp list), fixed. The import's new twin of a
+merged twin's target is named after the target.
+
+**Risks left:** `notify()`'s people added and removed in one merged
+change leaves skipped notifications (finding 1's pattern, not shown);
+resetting the sign-in refused after its lock is a 500 on the page;
+pushes dropped while away before `push_dropped` still look pushed.
 
 **Risks** (not shown): an outbox retry mails a comment's text as built,
 hours old; finding 1 for mentions in items' own texts (same line);
