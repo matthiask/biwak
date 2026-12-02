@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Biwak\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-02 10:14+0100\n"
+"POT-Creation-Date: 2026-12-02 11:31+0100\n"
 "PO-Revision-Date: 2026-11-22 14:00+0100\n"
 "Last-Translator: Biwak\n"
 "Language-Team: German\n"
@@ -1821,6 +1821,10 @@ msgstr "Push zuerst versucht am"
 #: biwak/activity/models.py
 msgid "push skipped"
 msgstr "Push übersprungen"
+
+#: biwak/activity/models.py
+msgid "push dropped"
+msgstr "Push verworfen"
 
 #: biwak/activity/models.py biwak/outbox/models.py
 msgid "notification"

@@ -536,6 +536,48 @@ class QuietTest(PushBase):
         self.assertEqual(self.pushed(), [])
         self.assertIsNotNone(Notification.objects.get(user=self.bob).pushed_at)
 
+    def test_dropped_while_away_isnt_pushed(self):
+        """Dropped while away, the notification wasn't pushed: a mention
+        removed meanwhile isn't mailed afterwards (found 2026-12-02,
+        verification round 13: it counted as pushed, so seen)"""
+        from biwak.accounts.models import User
+        from biwak.test_utils import person
+
+        dan = person("Dan")
+        self.project.memberships.create(user=dan)
+        subscribe_device(dan, created_at=self.start)
+        dan.away_until = timezone.localdate() + dt.timedelta(days=2)
+        dan.save()
+        self.mention(dan)
+        self.assertEqual(push.send_due(self.later()), 0)
+        comment = self.todo.comments.get()
+        self.act(
+            lambda: ops.edit_comment(comment, actor=self.ada, content="The poles?")
+        )
+        User.objects.filter(pk=dan.pk).update(away_until=None)
+        self.send(self.later(60))
+        self.assertFalse(Notification.objects.filter(user=dan))
+
+    def test_dropped_while_away_isnt_pushed_later(self):
+        """Back again, an edit merged into it doesn't push the mention
+        dropped while away (nothing later, the lantern has it)"""
+        self.bob.away_until = timezone.localdate() + dt.timedelta(days=2)
+        self.bob.save()
+        self.edit_notes(f"Two poles, {mentions.syntax(self.bob)}?", 1)
+        self.assertEqual(push.send_due(self.start + dt.timedelta(minutes=11)), 0)
+        self.bob.away_until = None
+        self.bob.save()
+        self.edit_notes(f"Three poles, {mentions.syntax(self.bob)}?", 11)
+        self.assertEqual(Notification.objects.filter(user=self.bob).count(), 1)
+        self.assertEqual(push.send_due(self.start + dt.timedelta(minutes=22)), 0)
+        self.assertEqual(self.pushed(), [])
+
+    def edit_notes(self, notes, at_minute):
+        with time_machine.travel(
+            self.start + dt.timedelta(minutes=at_minute), tick=False
+        ):
+            self.act(lambda: ops.update_todo(self.todo, actor=self.ada, notes=notes))
+
     def test_held_by_the_working_time_into_being_away(self):
         """Judged when it would go: away by then, nothing later"""
         self.quiet_mention("2026-11-20 18:30")

@@ -349,6 +349,11 @@ class Notification(models.Model):
     # telling it again pushes it (decided 2026-11-29 by the user,
     # verification round 7)
     push_skipped = models.BooleanField(_("push skipped"), default=False)
+    # Dropped while the person was away (``push.send_due()``): skipped, not
+    # a push, so a mention removed since goes (found 2026-12-02,
+    # verification round 13), but not pushed later either (the lantern
+    # has it), not even by a merged edit (``notify._seen_pushes()``)
+    push_dropped = models.BooleanField(_("push dropped"), default=False)
 
     class Meta:
         ordering = ["created_at", "pk"]
