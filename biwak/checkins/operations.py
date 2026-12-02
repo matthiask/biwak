@@ -138,13 +138,17 @@ NO_ANSWER = "none"
 
 def check_starts_on(starts_on, *, was=None, now=None):
     """``ValueError`` for a first date more than a year before ``now``'s
-    day, when it's set or changed: existing questions keep theirs, and the
-    importer brings Basecamp's"""
+    day, or further ahead than the dates people enter may be
+    (``items.operations.reasonable_range()``: 20 years, decided 2026-12-02
+    by the user, verification round 13), when it's set or changed:
+    existing questions keep theirs, and the importer brings Basecamp's"""
     if starts_on == was or is_importing():
         return
     today = timezone.localdate(now) if now else schedules.today()
     if starts_on < today - STARTS_AT_MOST:
         raise ValueError(gettext("The first date can be at most a year in the past."))
+    if starts_on > items_ops.reasonable_range(today)[1]:
+        raise items_ops.too_far()
 
 
 @transaction.atomic
