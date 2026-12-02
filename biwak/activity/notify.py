@@ -353,10 +353,12 @@ def notify(event_pk, *, only=None):
     if people_asked_changed(event):
         # Added and removed again in one session (a merged change): what
         # waited for them goes, it no longer concerns them (found
-        # 2026-11-29, verification round 4: it was never sent)
-        Notification.objects.filter(event=event, sent_at=None).exclude(
-            user__in=candidates(event)
-        ).delete()
+        # 2026-11-29, verification round 4: it was never sent), also when
+        # marked sent without a mail (``skipped``: unread in the lantern
+        # otherwise; found 2026-12-02, verification round 13)
+        Notification.objects.filter(
+            Q(sent_at=None) | Q(skipped=True), event=event
+        ).exclude(user__in=candidates(event)).delete()
     seeing = who_can_see(event.item)
     if not event.is_client_visible:
         # The event happened while the item was internal: clients never

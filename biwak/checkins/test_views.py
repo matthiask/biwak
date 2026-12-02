@@ -491,6 +491,23 @@ class PagesTest(ViewsTestCase):
             ops.update_question(self.shared, actor=self.ada, people=[self.ada])
         self.assertTrue(told.filter(user=self.cleo, sent_at=None).exists())
 
+    def test_added_and_removed_again_after_its_mail_was_skipped(self):
+        """Marked sent without a mail (unsubscribed in between) goes too:
+        it would stay unread in the lantern (found 2026-12-02, verification
+        rounds 12 and 13)"""
+        from biwak.activity import lantern
+        from biwak.activity.operations import unsubscribe
+
+        dora = person("Dora")
+        Membership.objects.create(project=self.project, user=dora)
+        with self.captureOnCommitCallbacks(execute=True):
+            ops.set_people(self.item, [self.ada, self.bob, dora], actor=self.ada)
+        with self.captureOnCommitCallbacks(execute=True):
+            unsubscribe(dora, self.item)
+        with self.captureOnCommitCallbacks(execute=True):
+            ops.set_people(self.item, [self.ada, self.bob], actor=self.ada)
+        self.assertEqual(list(lantern.notifications_for(dora, unread=True)), [])
+
 
 @on_the_checkins_day
 class FormsTest(ViewsTestCase):
