@@ -148,7 +148,8 @@ with an "All messages" link (`queries.front_messages()`).
 
 - **The order** (decided 2026-11-22, like Basecamp's): "Latest update"
   (the default: the later of posting and the latest comment; editing
-  doesn't count) or "Newest posts". A setting of the project's message
+  doesn't count, nor do deleted comments, decided 2026-12-02,
+  verification round 12) or "Newest posts". A setting of the project's message
   board, for everybody, changed by staff with a small choice on the
   board (like a list's view, `todos.md`), `?order=` to look the other
   way for a moment; pinned messages stay on top either way. The project

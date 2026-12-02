@@ -223,7 +223,7 @@ whenever you like; the comment then says "edited" next to its date
 to-do's notes or another comment still show it. **Delete comment…** asks first, then removes its
 text, reactions and attached files for good; "Deleted comment" stays
 in its place with your name and the date, so the replies after it
-still make sense. Nobody can edit or delete someone else's comment.
+still make sense; it doesn't count among the comments anymore. Nobody can edit or delete someone else's comment.
 Editing or deleting doesn't tell the people following the item, and
 mails that went out stay as they were. A mention you add by editing
 notifies the person and subscribes them, as in a new comment; a mention

@@ -1215,14 +1215,17 @@ def todo_peek(request, pk):
     """The notes in full and the latest comments below a row, without
     leaving the list (htmx, specs/glance.md); no forms"""
     item = item_for(request, pk, Kind.TODO)
+    comments = glance.peek_comments(item)
     return render(
         request,
         "items/_peek.html",
         {
             "item": item,
             "todo": item.todo,
-            "comments": glance.peek_comments(item),
-            "comment_count": item.comments.count(),
+            "comments": comments,
+            # Deleted comments show, but don't count (decided 2026-12-02)
+            "comment_count": item.comments.filter(deleted_at=None).count(),
+            "shown_count": sum(comment.deleted_at is None for comment in comments),
         },
     )
 

@@ -263,7 +263,8 @@ To-dos oder ein anderer Kommentar zeigen sie noch.
 **Kommentar löschen…** fragt zuerst und entfernt dann seinen Text, seine
 Reaktionen und angehängten Dateien endgültig; an seiner Stelle bleibt
 „Gelöschter Kommentar“ mit deinem Namen und dem Datum, damit die
-Antworten danach verständlich bleiben. Die Kommentare anderer kann
+Antworten danach verständlich bleiben; er zählt nicht mehr zu den
+Kommentaren. Die Kommentare anderer kann
 niemand bearbeiten oder löschen. Bearbeiten und Löschen sagt denen, die
 dem Eintrag folgen, nichts, und Mails, die schon verschickt sind,
 bleiben, wie sie waren. Eine Erwähnung, die du beim Bearbeiten

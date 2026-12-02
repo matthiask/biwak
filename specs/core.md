@@ -116,7 +116,12 @@ by editing built 2026-12-02.
   attachments (those no other text of the item references,
   `attachments.drop()`). The row stays with its author and date and a
   muted "Deleted comment" instead of the text, everywhere comments show
-  (pages, the peek, mails not yet sent). No reactions, no editing and
+  (pages, the peek, mails not yet sent, the feed's and pushes' excerpt).
+  **Deleted comments don't count** (decided 2026-12-02, verification
+  round 12): not in comment counts (to-dos' signals, message rows and
+  the API's `comment_count`, the peek's "latest N of M", the switch's
+  question), nor for a message's last activity and last commenter
+  (`refresh_message_activity()`, again when one is deleted). No reactions, no editing and
   no deleting once deleted (410). Deleting asks first (a question
   modal, `destructive`, like the trash).
 - **Mentions** (decided 2026-12-02 by the user, it was "nothing

@@ -15,9 +15,10 @@
       {% endif %}
     </div>
   {% endfor %}
-  {% if comment_count > comments|length %}
+  {# Deleted comments show, but don't count (decided 2026-12-02) #}
+  {% if comment_count > shown_count %}
     <div class="small text-body-secondary">
-      {% blocktranslate with shown=comments|length total=comment_count %}The latest {{ shown }} of {{ total }} comments{% endblocktranslate %}
+      {% blocktranslate with shown=shown_count total=comment_count %}The latest {{ shown }} of {{ total }} comments{% endblocktranslate %}
     </div>
   {% endif %}
   <a class="small" href="{{ item.get_absolute_url }}">{% translate "Open" %}</a>

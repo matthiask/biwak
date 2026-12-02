@@ -12,10 +12,13 @@ CHECKLIST_DETAILS = ["todo", "message", "doc", "upload"]
 
 
 def with_signals(todos):
-    """To-dos annotated with ``comment_count`` and ``attachment_count``:
-    one query for all rows, never one per row"""
+    """To-dos annotated with ``comment_count`` (deleted comments don't
+    count, decided 2026-12-02) and ``attachment_count``: one query for all
+    rows, never one per row"""
     return todos.annotate(
-        comment_count=Count("comments", distinct=True),
+        comment_count=Count(
+            "comments", filter=Q(comments__deleted_at=None), distinct=True
+        ),
         attachment_count=Count("attachments", distinct=True),
     )
 

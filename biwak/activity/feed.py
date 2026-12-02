@@ -230,7 +230,9 @@ def add_excerpts(events):
     events of comments (the comment's) and for every other event of a
     message (the message's: created, edited, archived and so on; decided
     2026-11-20), two queries at most for all events;
-    empty if the comment is gone. The events are the viewer's, so the items are
+    empty if the comment is gone, "Deleted comment" once deleted (decided
+    2026-12-02, verification round 12; pushes show it too). The events
+    are the viewer's, so the items are
     visible to them."""
     from biwak.templatetags.biwak import excerpt
 
@@ -248,6 +250,9 @@ def add_excerpts(events):
             comment = comments.get(event.data.get("comment"))
             # Only a comment of the event's own item
             if comment is not None and comment.item_id == event.item_id:
+                if comment.deleted_at is not None:
+                    event.excerpt = gettext("Deleted comment")
+                    continue
                 text = comment.content
         elif _is_message_text(event):
             text = messages.get(event.item_id, "")

@@ -947,23 +947,28 @@ def delete_comment(comment, *, actor):
     comment.content = ""
     comment.deleted_at = comment.updated_at = timezone.now()
     comment.save(update_fields=["content", "deleted_at", "updated_at"])
+    if item.kind == Kind.MESSAGE:
+        refresh_message_activity(item)
     live.changed(item, action="comment_deleted", actor=actor)
     read_by_acting(actor, item)
     return comment
 
 
 # The later of posting and the latest comment of messages, and who wrote
-# that comment (specs/files.md, "The order"); editing doesn't count. For one
+# that comment (specs/files.md, "The order"); editing doesn't count, nor do
+# deleted comments (decided 2026-12-02, verification round 12). For one
 # message (``refresh_message_activity()``) and, without the condition, all
 # of them (the data migration).
 MESSAGE_ACTIVITY_SQL = """
 UPDATE items_message m SET
   last_activity_at = GREATEST(
     i.created_at,
-    (SELECT max(c.created_at) FROM items_comment c WHERE c.item_id = m.item_id)
+    (SELECT max(c.created_at) FROM items_comment c
+     WHERE c.item_id = m.item_id AND c.deleted_at IS NULL)
   ),
   last_commenter_id = (
-    SELECT c.author_id FROM items_comment c WHERE c.item_id = m.item_id
+    SELECT c.author_id FROM items_comment c
+    WHERE c.item_id = m.item_id AND c.deleted_at IS NULL
     ORDER BY c.created_at DESC, c.id DESC LIMIT 1
   )
 FROM items_item i

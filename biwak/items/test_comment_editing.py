@@ -2,6 +2,7 @@
 GitHub issue #12, specs/core.md, "Comments"): the operations, the pages,
 the API, search and what stays as it was"""
 
+import datetime as dt
 from unittest.mock import patch
 
 from django.core.exceptions import PermissionDenied, ValidationError
@@ -16,7 +17,7 @@ from biwak.activity.operations import subscribe
 from biwak.files.models import Attachment
 from biwak.files.test_attachments import upload
 from biwak.items import editing, operations as ops
-from biwak.items.models import Comment
+from biwak.items.models import Comment, Item
 from biwak.palette.test_actions import palette_data
 from biwak.reactions import operations as reaction_ops
 from biwak.reactions.models import Reaction
@@ -365,6 +366,54 @@ class PagesTest(Fixture):
         self.assertEqual(edits(), [self.edit_url(self.comment)])
         self.client.force_login(self.bob)
         self.assertEqual(edits(), [])
+
+
+class DeletedDontCountTest(Fixture):
+    """Deleted comments don't count: comment counts, a message's last
+    activity and last commenter; the feed and pushes say "Deleted
+    comment" (decided 2026-12-02, verification round 12)"""
+
+    def test_counts(self):
+        from biwak.files import queries
+        from biwak.items import glance, visibility
+
+        ops.delete_comment(self.clients, actor=self.cleo)
+        todo = glance.with_signals(Item.objects.filter(pk=self.todo.pk)).get()
+        self.assertEqual(todo.comment_count, 1)
+        # Nor in the switch's question of what clients would see
+        self.assertEqual(visibility.affected(self.todo.parent)["comments"], 1)
+        self.client.force_login(self.ada)
+        response = self.client.get(reverse("todo_peek", args=[self.todo.pk]))
+        self.assertEqual(response.context["comment_count"], 1)
+        self.assertEqual(response.context["shown_count"], 1)
+        self.assertNotContains(response, "The latest")
+        message = ops.create_message(
+            project=self.project, title="Plan", creator=self.ada, visible=True
+        )
+        first = ops.add_comment(message, author=self.bob, content="Yes")
+        last = ops.add_comment(message, author=self.cleo, content="No")
+        Item.objects.filter(pk=message.pk).update(
+            created_at=timezone.now() - dt.timedelta(hours=2)
+        )
+        Comment.objects.filter(pk=first.pk).update(
+            created_at=timezone.now() - dt.timedelta(hours=1)
+        )
+        ops.refresh_message_activity(message)
+        ops.delete_comment(last, actor=self.cleo)
+        row = queries.board(self.project, self.ada).get(pk=message.pk)
+        self.assertEqual(row.comment_count, 1)
+        self.assertEqual(row.message.last_commenter, self.bob)
+        self.assertEqual(
+            row.message.last_activity_at, Comment.objects.get(pk=first.pk).created_at
+        )
+
+    def test_the_feed_and_pushes(self):
+        from biwak.activity import feed
+
+        ops.delete_comment(self.comment, actor=self.ada)
+        event = ops.comment_event(self.comment)
+        feed.add_excerpts([event])
+        self.assertEqual(event.excerpt, "Deleted comment")
 
 
 class TickingWhileEditingTest(Fixture):
