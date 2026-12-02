@@ -2054,18 +2054,43 @@ class Importer(Resolver):
         restoring it in Biwak sticks. ``label``: for the report, None to
         leave it out."""
         # A list merged into another one in Biwak: that one stays
-        # (``_merged_list()``)
-        trash = item.status != Status.TRASHED and MERGED_FROM not in mapped.done
+        # (``_merged_list()``), its twin goes (``_merged_twins()``)
+        merged = MERGED_FROM in mapped.done
+        trash = item.status != Status.TRASHED and not merged
         if trash and label:
             self.report.trashed.append(f"{label}: {item.title}")
+        twins = [
+            twin
+            for twin in (self._merged_twins(mapped) if merged else ())
+            if twin.status != Status.TRASHED
+        ]
+        for twin in twins:
+            self.report.trashed.append(f"{label}: {twin.title}")
         if self.dry:
             return
         with transaction.atomic():
             if trash:
                 with changing():
                     ops.trash(item, actor=None)
+            for twin in twins:
+                with changing():
+                    ops.trash(twin, actor=None)
             mapped.trashed_at = timezone.now()
             mapped.save(update_fields=["trashed_at"])
+
+    def _merged_twins(self, mapped):
+        """The "(internal)" twin of a list or card table merged in Biwak
+        into another one (``mapped``: its mapping), made with it in its
+        project: it wasn't merged, so it follows Basecamp's trashing and
+        restoring of that list as it follows its original otherwise
+        (``importer.models.twins()``; decided 2026-12-02 by the user,
+        verification round 13: it stayed)"""
+        if mapped.basecamp_type not in {"Todolist", "Kanban::Board"}:
+            return []
+        twin_mapped, twin = self._mapping("Todolist" + INTERNAL, mapped.basecamp_id)
+        if not isinstance(twin, Item) or MERGED_FROM in twin_mapped.done:
+            return []
+        return [twin]
 
     def _listing(self, bc_type, records):
         """Notes a listing of ``MISSING``'s ``bc_type`` read completely
@@ -2140,7 +2165,9 @@ class Importer(Resolver):
         label = TRASHED.get(bc_type) or MISSING.get(bc_type, bc_type)
         if MERGED_FROM in mapped.done:
             # A list merged into another one in Biwak: that one stays as it
-            # is (``_merged_list()``, ``_trash()``)
+            # is (``_merged_list()``, ``_trash()``), its twin comes back
+            for twin in self._merged_twins(mapped):
+                self._bring_back(label, twin, rec)
             if not self.dry:
                 mapped.trashed_at = None
                 mapped.save(update_fields=["trashed_at"])
@@ -2151,6 +2178,11 @@ class Importer(Resolver):
                 mapped.trashed_at = None
                 mapped.save(update_fields=["trashed_at"])
             return
+        self._bring_back(label, item, rec, mapped)
+
+    def _bring_back(self, label, item, rec, mapped=None):
+        """``_restored()``'s item out of the trash, when the import put it
+        there; ``mapped``: its mapping, which forgets the trashing"""
         last = (
             Event.objects
             .filter(item=item, action=Action.TRASHED)
@@ -2174,8 +2206,9 @@ class Importer(Resolver):
             elif restore:
                 with self._changing(rec, item, [Action.TRASHED]):
                     ops.restore(item, actor=None)
-            mapped.trashed_at = None
-            mapped.save(update_fields=["trashed_at"])
+            if mapped is not None:
+                mapped.trashed_at = None
+                mapped.save(update_fields=["trashed_at"])
 
     def _archived_recordings(self, project_id):
         """Archived messages, docs, files and questions aren't imported

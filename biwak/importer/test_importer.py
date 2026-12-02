@@ -5911,6 +5911,44 @@ class ListMergedLaterTest(ImportCase):
         self.assertIn_("Buy giraffe food", budget)
         self.assertIn_("Peel potatoes", budget, group="Week 1")
 
+    def trash_in_basecamp(self, index):
+        lists = self.client_.data["/todosets/300/todolists.json"]
+        rec = lists.pop(index)
+        rec |= {"status": "trashed", "updated_at": self.LATER}
+        key = (
+            f"/projects/recordings.json?bucket={support.PROJECT}"
+            "&status=trashed&type=Todolist"
+        )
+        self.client_.data.setdefault(key, []).append(rec)
+        return rec
+
+    def test_trashed_in_basecamp_takes_its_twin(self):
+        """The twin wasn't merged: it follows Basecamp's trashing and
+        restoring of its original all the same, the merged to-dos stay in
+        the target (decided 2026-12-02, verification round 13)"""
+        self.merge("Kitchen plan", "Budget")
+        budget = self.item("Budget")
+        rec = self.trash_in_basecamp(1)
+        report = self.run_import()
+        self.assertEqual(report.trashed, ["list: Kitchen plan (internal)"])
+        self.assertEqual(self.item("Kitchen plan (internal)").status, Status.TRASHED)
+        self.assertEqual(self.item("Raise the rate for Cleo").status, Status.TRASHED)
+        self.assertActive("Budget")
+        self.assertIn_("Buy giraffe food", budget)
+        self.assertEqual(visibility.check(), [])
+        # Restored in Basecamp: it comes back
+        trashed = self.client_.data[
+            f"/projects/recordings.json?bucket={support.PROJECT}"
+            "&status=trashed&type=Todolist"
+        ]
+        trashed.remove(rec)
+        rec |= {"status": "active", "updated_at": "2026-03-02T08:00:00.000Z"}
+        self.client_.data["/todosets/300/todolists.json"].append(rec)
+        report = self.run_import()
+        self.assertEqual(report.restored, ["list: Kitchen plan (internal)"])
+        self.assertActive("Kitchen plan (internal)", "Raise the rate for Cleo")
+        self.assertEqual(self.item("Kitchen plan").status, Status.TRASHED)
+
     def test_renamed_in_basecamp(self):
         self.merge("Kitchen plan", "Budget")
         self.client_.data["/todosets/300/todolists.json"][1] |= {

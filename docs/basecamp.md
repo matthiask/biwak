@@ -112,7 +112,9 @@ and public links all work much as you know them.
   its to-dos, new ones too, into the list it was merged into, which
   keeps its own title and visibility. Merged into its "… (internal)"
   list, everything goes there; that one merged into it, its internal
-  to-dos go into the list that stays. The "… (internal)" list merged
+  to-dos go into the list that stays. Its "… (internal)" list, not
+  merged, still goes into the trash and comes back with the list in
+  Basecamp. The "… (internal)" list merged
   into another list shown to clients: what's internal in Basecamp goes
   into a new internal list next to that one, "… (internal)" with its
   title.

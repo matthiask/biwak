@@ -492,7 +492,11 @@ project. Waiting for Basecamp's account export to confirm the plan.
   (`Importer._merged_list()`): it's another list, which may be imported
   itself; a twin's name follows only its own original. The target
   doesn't take the source's twins into the trash (`twins()` leaves out
-  merged mappings). The source restored from the trash stays empty and
+  merged mappings). The source's twin, not merged, still follows
+  Basecamp's trashing and restoring of that list (decided 2026-12-02 by
+  the user, verification round 13: it stayed; `Importer._merged_twins()`,
+  the one made with the list in its project); the merged to-dos in the
+  target stay. The source restored from the trash stays empty and
   isn't imported into (consistency: a merged project stays archived).
 - **Archived projects** depend on the export: if it makes a browsable
   archive easily, archived projects may not be imported at all;
