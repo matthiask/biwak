@@ -107,7 +107,7 @@ oder als Board erscheint.
   gefolgt ist, folgt der anderen. Der Dialog sagt vorher, was verschoben
   wird und was sich für Kund:innen ändert: Eine interne Liste, die mit
   einer für Kund:innen sichtbaren zusammengeführt wird, zeigt ihnen ihre
-  To-dos; umgekehrt sehen sie sie nicht mehr und ihre Zuweisungen werden
+  Gruppen und To-dos; umgekehrt sehen sie sie nicht mehr und ihre Zuweisungen werden
   entfernt. Ändert sich das, bevor du bestätigst, passiert nichts und er
   sagt, was er jetzt tut. Die Aktivität beider Listen sagt „hat Launch
   tasks mit Launch zusammengeführt“; niemand wird benachrichtigt. Eine

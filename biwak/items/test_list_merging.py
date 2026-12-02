@@ -328,8 +328,12 @@ class PlanTest(Fixture, TestCase):
         self.assertEqual(
             (plan.open, plan.completed, plan.groups, plan.trashed), (2, 1, 2, 1)
         )
-        # Internal into visible: Tent, Water and Food, Tent's comment, Cleo
-        self.assertEqual(plan.shown, {"items": 3, "comments": 1, "clients": 1})
+        # Internal into visible: Tent, Water and Food, Tent's comment, the
+        # groups Now and Later (decided 2026-12-02 by the user, verification
+        # round 13), Cleo
+        self.assertEqual(
+            plan.shown, {"items": 3, "groups": 2, "comments": 1, "clients": 1}
+        )
         self.assertFalse(plan.hidden)
 
     def test_the_notes(self):
@@ -339,9 +343,30 @@ class PlanTest(Fixture, TestCase):
         self.assertEqual(
             merge_text(plan, self.ada),
             "Moves 2 open to-dos, 1 completed to-do, 2 groups and 1 to-do in the"
-            " trash to Launch. Makes 3 to-dos and 1 comment visible to 1 client."
-            " Then Launch tasks goes to the trash, empty.",
+            " trash to Launch. Makes 3 to-dos, 2 groups and 1 comment visible to"
+            " 1 client. Then Launch tasks goes to the trash, empty.",
         )
+
+    def test_only_groups_shown(self):
+        """An internal list with groups but no to-dos still shows its
+        groups' titles to clients (verification round 13)"""
+        from biwak.items.list_merging import merge_text
+
+        empty = ops.create_list(project=self.camp, title="Ideas", creator=self.ada)
+        ops.create_group(todolist=empty.todolist, title="Someday")
+        plan = ops.list_merge_plan(self.fresh(empty), self.fresh(self.target))
+        self.assertEqual(
+            plan.shown, {"items": 0, "groups": 1, "comments": 0, "clients": 1}
+        )
+        self.assertEqual(
+            merge_text(plan, self.ada),
+            "Moves 1 group to Launch. Makes 1 group visible to 1 client."
+            " Then Ideas goes to the trash, empty.",
+        )
+        # Into an internal list, nothing is shown
+        inner = ops.create_list(project=self.camp, title="Inner", creator=self.ada)
+        plan = ops.list_merge_plan(self.fresh(empty), self.fresh(inner))
+        self.assertIsNone(plan.shown)
 
 
 class LockOrderTest(TransactionTestCase):
@@ -471,7 +496,7 @@ class PagesTest(Fixture, TestCase):
         assert_modal(self, response, title="Merge into another list…")
         self.assertContains(response, "Moves 2 open to-dos")
         self.assertContains(
-            response, "Makes 3 to-dos and 1 comment visible to 1 client."
+            response, "Makes 3 to-dos, 2 groups and 1 comment visible to 1 client."
         )
         self.assertContains(response, "Then Launch tasks goes to the trash, empty.")
         self.assertContains(response, f'value="{self.form_key()}"')

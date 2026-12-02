@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Biwak\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-02 10:14+0100\n"
+"POT-Creation-Date: 2026-12-02 11:30+0100\n"
 "PO-Revision-Date: 2026-11-22 14:00+0100\n"
 "Last-Translator: Biwak\n"
 "Language-Team: German\n"
@@ -3856,15 +3856,25 @@ msgstr "%(source)s ist leer: Es wird nichts verschoben."
 
 #: biwak/items/list_merging.py biwak/items/views.py
 #, python-format
-msgid "Makes %(todos)s and %(comments)s visible to %(clients)s."
-msgstr "Macht %(todos)s und %(comments)s für %(clients)s sichtbar."
-
-#: biwak/items/list_merging.py biwak/items/views.py
-#, python-format
 msgid "%(count)d comment"
 msgid_plural "%(count)d comments"
 msgstr[0] "%(count)d Kommentar"
 msgstr[1] "%(count)d Kommentare"
+
+#: biwak/items/list_merging.py biwak/items/views.py
+#, python-format
+msgid "Makes %(todos)s and %(comments)s visible to %(clients)s."
+msgstr "Macht %(todos)s und %(comments)s für %(clients)s sichtbar."
+
+#: biwak/items/list_merging.py
+#, python-format
+msgid "Makes %(groups)s visible to %(clients)s."
+msgstr "Macht %(groups)s für %(clients)s sichtbar."
+
+#: biwak/items/list_merging.py
+#, python-format
+msgid "Makes %(todos)s, %(groups)s and %(comments)s visible to %(clients)s."
+msgstr "Macht %(todos)s, %(groups)s und %(comments)s für %(clients)s sichtbar."
 
 #: biwak/items/list_merging.py
 #, python-format

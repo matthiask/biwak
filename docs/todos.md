@@ -86,7 +86,7 @@ title, a description, and whether it's shown as a list or a board.
   subscribers, dates and repeat rule. Who followed the list follows the
   other one. The dialog says first what moves and what changes for
   clients: an internal list merged into one clients see shows them its
-  to-dos; the other way round they no longer see them and are
+  groups and to-dos; the other way round they no longer see them and are
   unassigned. If that changes before you confirm, nothing happens and it
   says what it does now. Both lists' activity says "merged Launch tasks
   into Launch"; nobody is notified. A list of another project isn't

@@ -3682,7 +3682,9 @@ class ListMergePlan:
     (``list_merge_plan()``): the to-dos counted (``open`` and
     ``completed`` not in the trash, ``trashed``), the ``groups``,
     ``shown`` (``visibility.shown_by_moving_into()``: what clients newly
-    see, None if nothing) with ``shown_ids`` (those to-dos), ``hidden``
+    see, None if nothing, with the ``groups`` an internal list's merge into
+    a visible one shows, decided 2026-12-02 by the user, verification
+    round 13) with ``shown_ids`` (those to-dos), ``hidden``
     (a list clients see into an internal one) and ``unassigned`` (the
     clients taken off its open to-dos then)."""
 
@@ -3722,6 +3724,19 @@ def list_merge_plan(source, target):
     shown = visibility.shown_by_moving_into(
         present, target.project, visible=target.is_client_visible
     )
+    groups = Group.objects.filter(todolist_id=source.pk).count()
+    # Its groups' titles too, into a list clients see
+    shown_groups = (
+        groups if target.is_client_visible and not source.is_client_visible else 0
+    )
+    if shown_groups and shown is None:
+        shown = {
+            "items": 0,
+            "comments": 0,
+            "clients": visibility.clients_of(target.project),
+        }
+    if shown is not None:
+        shown["groups"] = shown_groups
     hidden = source.is_client_visible and not target.is_client_visible
     unassigned = []
     if hidden:
@@ -3742,7 +3757,7 @@ def list_merge_plan(source, target):
         target=target,
         open=len(present) - completed,
         completed=completed,
-        groups=Group.objects.filter(todolist_id=source.pk).count(),
+        groups=groups,
         trashed=todos.filter(status=Status.TRASHED).count(),
         shown=shown,
         shown_ids=sorted(t.pk for t in present if not t.is_client_visible)
