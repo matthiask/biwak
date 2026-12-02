@@ -75,7 +75,12 @@ moving people without an organization along 2026-11-23; the kind stored
   CLI's `biwak orgs update ORG --kind client --confirm KEY` (CLI 0.99.0).
   Staff and admins may do it, like changing the kind otherwise. An
   admin left in an external organization from before is refused ("make
-  them no admin first"). **Client into external stays refused** with
+  them no admin first"), before asking, as `check_kind()` refuses
+  (`check_conversion()`; found 2026-12-02, verification round 12: refused
+  only after the destructive confirmation, the error under "Domains"):
+  on the kind field in the edit modal, a 400 without `send` in the API.
+  The edit modal's other errors from saving are the form's, not the
+  domains'. **Client into external stays refused** with
   "… move them first": making clients staff stays a deliberate step in
   the Django admin. The Django admin's organization form refuses both
   directions as before (`check_kind()`, "move them first"): it doesn't

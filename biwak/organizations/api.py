@@ -208,6 +208,8 @@ def _conversion_key(org, kind, confirm, *, changed=False):
     plan = org_ops.conversion(org, kind)
     if plan is None:
         return None
+    # Refused before asking when it can't be done (verification round 12)
+    org_ops.check_conversion(plan)
     key = plan.key()
     if changed or confirm != key:
         reason = plan.question()

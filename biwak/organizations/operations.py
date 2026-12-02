@@ -584,17 +584,24 @@ class ConversionChanged(ValidationError):
         )
 
 
-def _make_clients(people, *, actor):
-    """Makes ``people`` (read under their locks) clients, as the Django
-    admin does (``role_changed()``)"""
-    from biwak.files.operations import save_typing
-
-    if admins := [user for user in people if user.is_admin]:
-        # A client can't be an admin (``User.clean()``)
+def check_conversion(plan):
+    """``ValidationError`` when the ``Conversion`` can't be done whatever
+    the answer: an admin in it (left from before; a client can't be an
+    admin, ``User.clean()``). Checked before asking, as ``check_kind()``
+    refuses before anything is asked (found 2026-12-02, verification round
+    12: refused only after the destructive confirmation)."""
+    if admins := [user for user in plan.people if user.is_admin]:
         raise ValidationError(
             _("A client can't be an admin: make %(names)s no admin first.")
             % {"names": get_text_list([str(user) for user in admins], _("and"))}
         )
+
+
+def _make_clients(people, *, actor):
+    """Makes ``people`` (read under their locks, ``check_conversion()``
+    passed) clients, as the Django admin does (``role_changed()``)"""
+    from biwak.files.operations import save_typing
+
     pks = [user.pk for user in people]
     # What they typed while they could (specs/collaboration.md)
     save_typing(people=pks)
@@ -712,6 +719,7 @@ def update_organization(
                 _("There is always your own organization: mark another one instead.")
             )
         if plan := conversion(org, kind):
+            check_conversion(plan)
             if confirm is None:
                 raise ValidationError(plan.question(), code="confirm")
             if confirm != plan.key():
