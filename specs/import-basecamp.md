@@ -498,7 +498,12 @@ project. Waiting for Basecamp's account export to confirm the plan.
   the one made with the list in its project); the merged to-dos in the
   target stay. A list merged into a twin is trashed with the twin's
   original, as the twin follows it (`FOLLOWERS`), and comes back with it
-  (decided 2026-12-02 by the user, verification round 13, a test). The source restored from the trash stays empty and
+  (decided 2026-12-02 by the user, verification round 13, a test).
+  **Merged back** (A into B, A restored from the trash, B into A):
+  `merged_from` keeps the list a mapping was on before its first merge,
+  and a mapping landing back on it loses the note, so Basecamp's renames
+  of A are followed again (decided 2026-12-02 by the user, verification
+  round 13); B's mapping is the merge's. The source restored from the trash stays empty and
   isn't imported into (consistency: a merged project stays archived).
 - **Archived projects** depend on the export: if it makes a browsable
   archive easily, archived projects may not be imported at all;

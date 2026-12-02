@@ -114,8 +114,9 @@ and public links all work much as you know them.
   list, everything goes there; that one merged into it, its internal
   to-dos go into the list that stays. Its "… (internal)" list, not
   merged, still goes into the trash and comes back with the list in
-  Basecamp. The "… (internal)" list merged
-  into another list shown to clients: what's internal in Basecamp goes
+  Basecamp. Restored from the trash, with the other list merged back
+  into it, the list follows Basecamp's changes again. The "… (internal)"
+  list merged into another list shown to clients: what's internal in Basecamp goes
   into a new internal list next to that one, "… (internal)" with its
   title.
   A title longer than Biwak allows (500 characters, a group's 200) is

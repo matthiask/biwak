@@ -66,7 +66,7 @@ class ImportedObject(models.Model):
 ORIGINALS = ("Todolist", "Kanban::Board", "Vault")
 TWINS = ("Todolist::Internal", "Vault::Internal")
 # Noted on the mappings of a list merged into another one in Biwak, which
-# point at that one now (``list_merged()``): the list it was
+# point at that one now (``list_merged()``): the list it was on first
 MERGED_FROM = "merged_from"
 
 
@@ -79,14 +79,23 @@ def list_merged(source, target):
     Noted (``MERGED_FROM``): Basecamp's changes of the list itself don't
     change the target (``Importer._merged_list()``), nor does the target
     follow the source's original into the trash (``twins()``). Decided
-    2026-12-02 by the user, verification round 12."""
+    2026-12-02 by the user, verification round 12. ``MERGED_FROM`` keeps
+    the list the mapping was on before its first merge: merged back there
+    (restored from the trash), the mapping is that list's own again and
+    forgets it, so Basecamp's renames are followed again (decided
+    2026-12-02 by the user, verification round 13)."""
     from biwak.items.models import Item
 
     for mapped in ImportedObject.objects.filter(
         content_type=ContentType.objects.get_for_model(Item), object_id=source.pk
     ).select_for_update():
         mapped.object_id = target.pk
-        mapped.done = mapped.done | {MERGED_FROM: source.pk}
+        own = mapped.done.get(MERGED_FROM, source.pk)
+        mapped.done = {
+            name: value for name, value in mapped.done.items() if name != MERGED_FROM
+        }
+        if own != target.pk:
+            mapped.done[MERGED_FROM] = own
         mapped.save(update_fields=["object_id", "done"])
 
 

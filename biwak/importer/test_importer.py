@@ -5987,6 +5987,28 @@ class ListMergedLaterTest(ImportCase):
         # The twin follows its original's name as before
         self.assertActive("Cooking plan (internal)")
 
+    def test_merged_back(self):
+        """Merged back into its own list (restored from the trash), the
+        list's mapping is its own again: Basecamp's renames are followed
+        (decided 2026-12-02, verification round 13)"""
+        self.merge("Kitchen plan", "Budget")
+        ops.restore(self.item("Kitchen plan"), actor=self.ada)
+        self.merge("Budget", "Kitchen plan")
+        mapped = ImportedObject.objects.get(basecamp_type="Todolist", basecamp_id=301)
+        self.assertNotIn("merged_from", mapped.done)
+        # Budget's mapping is the merge's
+        self.assertIn(
+            "merged_from",
+            ImportedObject.objects.get(basecamp_type="Todolist", basecamp_id=302).done,
+        )
+        self.client_.data["/todosets/300/todolists.json"][1] |= {
+            "title": "Cooking plan",
+            "updated_at": self.LATER,
+        }
+        self.run_import()
+        self.assertActive("Cooking plan", "Cooking plan (internal)")
+        self.assertIn_("Buy giraffe food", self.item("Cooking plan"))
+
     def assertActive(self, *titles):
         for title in titles:
             self.assertEqual(self.item(title).status, Status.ACTIVE, title)
