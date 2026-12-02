@@ -443,7 +443,11 @@ def person_name(request, pk):
         initial={"full_name": who.full_name, "short_name": who.short_name},
     )
     if form.is_valid():
-        accounts_ops.set_name(who, **form.cleaned_data)
+        try:
+            accounts_ops.set_name(who, **form.cleaned_data, actor=request.user)
+        except PermissionError as exc:
+            # Made own staff meanwhile (verification round 13)
+            raise PermissionDenied from exc
         messages.success(request, _("The name has been saved."))
         return redirect(back(request, who))
     return form_response(

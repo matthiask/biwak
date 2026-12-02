@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Biwak\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-02 11:28+0100\n"
+"POT-Creation-Date: 2026-12-02 11:31+0100\n"
 "PO-Revision-Date: 2026-11-22 14:00+0100\n"
 "Last-Translator: Biwak\n"
 "Language-Team: German\n"
@@ -735,6 +735,10 @@ msgstr "Push-Abonnement"
 #: biwak/accounts/models.py
 msgid "push subscriptions"
 msgstr "Push-Abonnements"
+
+#: biwak/accounts/operations.py biwak/organizations/api.py
+msgid "Only admins change the names of your own staff."
+msgstr "Nur Admins ändern die Namen der eigenen Mitarbeitenden."
 
 #: biwak/accounts/operations.py biwak/accounts/views.py
 msgid "Choose today or a later day."
@@ -4572,10 +4576,6 @@ msgid "Send “confirm”: true to merge them anyway."
 msgstr "Sende „confirm“: true, um sie trotzdem zusammenzuführen."
 
 #: biwak/organizations/api.py
-msgid "Only admins change the names of your own staff."
-msgstr "Nur Admins ändern die Namen der eigenen Mitarbeitenden."
-
-#: biwak/organizations/api.py
 msgid "Only staff activate and deactivate people."
 msgstr "Nur Mitarbeitende aktivieren und deaktivieren Personen."
 
@@ -5664,7 +5664,7 @@ msgstr "Niemand zum Einladen."
 msgid "Only staff manage invitations."
 msgstr "Nur Mitarbeitende verwalten Einladungen."
 
-#: biwak/projects/api.py
+#: biwak/projects/api.py biwak/projects/operations.py
 msgid "Only admins manage invitations of your own staff."
 msgstr "Nur Admins verwalten Einladungen der eigenen Mitarbeitenden."
 
@@ -5971,6 +5971,11 @@ msgstr "%(project)s wurde inzwischen archiviert."
 #: biwak/projects/operations.py
 msgid "This address is in another row too."
 msgstr "Diese Adresse steht auch in einer anderen Zeile."
+
+#: biwak/projects/operations.py
+#, python-format
+msgid "%(name)s isn't invited anymore: they signed in, or the invitation was withdrawn, meanwhile."
+msgstr "%(name)s ist nicht mehr eingeladen: Die Person hat sich inzwischen angemeldet, oder die Einladung wurde zurückgezogen."
 
 #: biwak/projects/operations.py
 #, python-format

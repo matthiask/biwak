@@ -380,7 +380,12 @@ def invitation_withdraw(request, pk):
         raise Http404
     withdrawn = project_ops.withdrawal(user, actor=request.user)
     if request.method == "POST":
-        withdrawn = project_ops.withdraw_invitation(user, actor=request.user)
+        try:
+            withdrawn = project_ops.withdraw_invitation(user, actor=request.user)
+        except project_ops.InvitationError as exc:
+            # Signed in meanwhile (verification round 13)
+            messages.error(request, str(exc))
+            return redirect(back(request, user))
         messages.success(
             request,
             _("The invitation of %(name)s has been withdrawn.")

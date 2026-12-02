@@ -1684,3 +1684,73 @@ class ResendBouncedTest(TestCase):
         self.assertEqual(response.status_code, 400)
         self.assertEqual(response.json()["detail"], self.bounced)
         self.assertEqual(len(mail.outbox), 0)
+
+
+class InvitationChangedMeanwhileTest(TestCase):
+    """Withdrawing and resending decide on the person read again under
+    their locks (found 2026-12-02, verification round 13: an account
+    whose owner signed in meanwhile was deleted)"""
+
+    def setUp(self):
+        self.ada = person("Ada")
+        self.website = project("Website", members=[self.ada])
+        with self.captureOnCommitCallbacks(execute=True):
+            project_ops.invite_people(
+                [self.website],
+                [{"email": "dora@example.net", "full_name": "Dora Example"}],
+                actor=self.ada,
+            )
+        self.stale = User.objects.get(email="dora@example.net")
+        mail.outbox = []
+
+    def _signs_in_meanwhile(self):
+        from django.utils import timezone
+
+        from biwak.projects import locks
+
+        with locks.meanwhile():
+            User.objects.filter(pk=self.stale.pk).update(last_login=timezone.now())
+
+    def test_withdrawing(self):
+        self._signs_in_meanwhile()
+        with self.assertRaisesMessage(
+            project_ops.InvitationError, "Dora Example isn't invited anymore"
+        ):
+            project_ops.withdraw_invitation(self.stale, actor=self.ada)
+        self.assertTrue(User.objects.filter(pk=self.stale.pk).exists())
+        self.assertTrue(self.website.is_member(self.stale))
+
+    def test_withdrawing_on_the_page(self):
+        self.client.force_login(self.ada)
+        url = reverse("invitation_withdraw", args=[self.stale.pk])
+        with mock.patch(
+            "biwak.projects.invitations.invitation_for", return_value=self.stale
+        ):
+            self._signs_in_meanwhile()
+            response = self.client.post(url, follow=True)
+        self.assertContains(response, "isn&#x27;t invited anymore")
+        self.assertTrue(User.objects.filter(pk=self.stale.pk).exists())
+
+    def test_resending(self):
+        self._signs_in_meanwhile()
+        with (
+            self.captureOnCommitCallbacks(execute=True),
+            self.assertRaisesMessage(
+                project_ops.InvitationError, "Dora Example isn't invited anymore"
+            ),
+        ):
+            project_ops.resend_invitation(self.stale, actor=self.ada)
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_made_own_staff_meanwhile(self):
+        from biwak.projects import locks
+
+        with locks.meanwhile():
+            User.objects.filter(pk=self.stale.pk).update(
+                is_client=False, organization=Organization.objects.own()
+            )
+        with self.assertRaisesMessage(
+            project_ops.InvitationError, "Only admins manage invitations"
+        ):
+            project_ops.withdraw_invitation(self.stale, actor=self.ada)
+        self.assertTrue(User.objects.filter(pk=self.stale.pk).exists())

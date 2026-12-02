@@ -222,7 +222,13 @@ project"); built the same day.
   and Withdraw follow the split above (`can_manage_invitation()`: staff
   for clients and externals, admins for everybody, decided 2026-11-21,
   externals 2026-12-02),
-  on the pages, the API and the CLI.
+  on the pages, the API and the CLI. Both decide on the person read
+  again under their locks (`_invitation_again()`; found 2026-12-02,
+  verification round 13: an account whose owner signed in meanwhile was
+  deleted): signed in or withdrawn meanwhile, "Dora Example isn't
+  invited anymore: they signed in, or the invitation was withdrawn,
+  meanwhile." (the page's error message, the API's 400), made own staff
+  meanwhile "Only admins manage invitations of your own staff.".
 - **Resend** sends the mail again from the person resending, naming the
   projects they're in now (not archived); "Sent again."; no limit
   (decided 2026-11-21); `invited_by` and `invited_at` stay. **Not to
