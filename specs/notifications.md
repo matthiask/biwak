@@ -265,7 +265,11 @@ outside changed nothing but fields the batch changed (decided
   a mail each). Assigned, the assignment's own notification tells them.
   Those whose notification went are the event's `unmentioned`, which
   `candidates()` leaves out unless mentioned again: a merged edit
-  telling its subscribers doesn't bring it back. **Seen since the
+  telling its subscribers doesn't bring it back. Only while the mention
+  was their one reason to be told (decided 2026-12-02 by the user,
+  verification round 12): commenting, being assigned, subscribing or
+  being added as a subscriber later brings them back
+  (`operations.bring_back()`). **Seen since the
   mention, nothing changes** (decided 2026-12-02 by the user,
   verification round 12): mailed, pushed, read or marked unread in the
   lantern after the mention, the notification stays and the event stays

@@ -30,6 +30,7 @@ from biwak.activity import mentions
 from biwak.activity.models import Action, Event, LevelOverride, Subscription
 from biwak.activity.notify import notify_people, watchers, who_can_see
 from biwak.activity.operations import (
+    bring_back,
     is_importing,
     read_by_acting,
     record,
@@ -780,7 +781,8 @@ def add_comment(item, *, author, content):
     item = found
     content = attachments.link(item, content, actor=author)
     comment = Comment.objects.create(item=item, author=author, content=content)
-    subscribe(author, item, explicit=False)
+    if subscribe(author, item, explicit=False) is not None:
+        bring_back(author, item)
     event = record(
         actor=author,
         action=Action.COMMENTED,
@@ -1218,6 +1220,7 @@ def assign(item, users, *, actor, mentioned=None, assigned_by=None, batch=None):
         todo.assignees.add(user, through_defaults={"assigned_by": by})
     for user in users:
         subscribe(user, item, added_by=actor)
+        bring_back(user, item)
     if users:
         both = set()
         if mentioned is not None:

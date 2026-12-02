@@ -499,6 +499,40 @@ class RemovedMentionsTest(TestCase):
         self.assertNotIn("unmentioned", event.data)
         self.assertEqual(self.told(self.dan, event=event), 1)
 
+    def test_brought_back(self):
+        """``unmentioned`` leaves out only people whose one reason to be
+        told was the mention: commenting, being assigned or subscribing
+        later brings them back (decided 2026-12-02 by the user,
+        verification round 12)"""
+        from biwak.activity.operations import subscribe_oneself, unsubscribe
+
+        def subscribing(todo):
+            unsubscribe(self.dan, todo)
+            subscribe_oneself(self.dan, todo)
+
+        ways = {
+            "commenting": lambda todo: ops.add_comment(
+                todo, author=self.dan, content="Me too"
+            ),
+            "assigned": lambda todo: ops.assign(todo, [self.dan], actor=self.bob),
+            "subscribing": subscribing,
+        }
+        todolist = self.todo.parent
+        for way, bring in ways.items():
+            with self.subTest(way):
+                self.todo = ops.create_todo(
+                    todolist=todolist, title=way, creator=self.ada
+                )
+                self.notes(f"Ask {mentions.syntax(self.dan)}")
+                self.notes("Ask")
+                event = Event.objects.get(item=self.todo, action=Action.EDITED)
+                self.assertEqual(event.data["unmentioned"], [self.dan.pk])
+                self.run_(lambda bring=bring: bring(self.todo))
+                self.notes("Ask again")
+                event.refresh_from_db()
+                self.assertNotIn("unmentioned", event.data)
+                self.assertEqual(self.told(self.dan, event=event), 1)
+
     def test_the_api_and_the_page(self):
         from biwak.accounts.models import APIToken
 

@@ -326,6 +326,21 @@ def subscribe(user, item, *, added_by=None, explicit=True, even_inactive=False):
     return subscription
 
 
+def bring_back(user, item):
+    """The item's events leave the person out (``unmentioned``,
+    ``notify.forget_mentions()``) only while the removed mention was their
+    one reason to be told: subscribing, being assigned or commenting later
+    brings them back (decided 2026-12-02 by the user, verification round
+    12)"""
+    for event in Event.objects.filter(item=item, data__unmentioned__contains=[user.pk]):
+        rest = [pk for pk in event.data["unmentioned"] if pk != user.pk]
+        if rest:
+            event.data["unmentioned"] = rest
+        else:
+            del event.data["unmentioned"]
+        event.save(update_fields=["data"])
+
+
 def locked_seen(user, item):
     """The item's project's lock (``lock_projects_of()``), and ``Gone``
     when the person doesn't see the item anymore (decided 2026-11-29 by the
@@ -342,7 +357,9 @@ def subscribe_oneself(user, item):
     """The person's own "Subscribe" (the pages, the API): under the item's
     project lock, ``Gone`` when they don't see it anymore"""
     locked_seen(user, item)
-    return subscribe(user, item)
+    subscription = subscribe(user, item)
+    bring_back(user, item)
+    return subscription
 
 
 class StillAssigned(ValueError):
@@ -423,6 +440,7 @@ def share(item, people, *, actor, notify=False, note="", unattended=False):
             )
     for user in people:
         subscribe(user, item, added_by=actor)
+        bring_back(user, item)
     if people and notify:
         record(
             actor=actor,
