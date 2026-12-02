@@ -314,6 +314,9 @@ def candidates(event):
             Unsubscription.objects.filter(item=item).values_list("user", flat=True)
         )
     ids |= set(event.data.get("mentioned", ()))
+    # Mentioned and removed again before the mail: not told by this event
+    # (``forget_mentions()``), unless mentioned again since
+    ids -= set(event.data.get("unmentioned", ())) - set(event.data.get("mentioned", ()))
     if event.action == Action.ASSIGNED:
         ids |= set(event.data.get("assignees", ()))
     else:
@@ -360,6 +363,106 @@ def notify(event_pk):
     if not people:
         return []
     return _tell(wanting(people, event), event)
+
+
+def told_anyway(event, user_id, since):
+    """Whether the event tells the person without mentioning them, who was
+    mentioned at ``since`` (``forget_mentions()``): subscribed to the item
+    no later than the mention (not by it: the subscription a mention made
+    stays, decided 2026-12-02) or, about a new item, through its container
+    as ``wanting()`` says (on "everything"; a check-in's answers to those
+    wanting a mail each). Assignments tell by themselves and aren't
+    asked."""
+    item = event.item
+    created = (
+        event.action == Action.CREATED
+        and item.parent_id is not None
+        and not event.data.get("quiet")
+    )
+    in_container = (
+        created
+        and Subscription.objects.filter(item_id=item.parent_id, user=user_id).exists()
+    )
+    if item.kind == Kind.ANSWER and event.action == Action.CREATED:
+        from biwak.checkins.models import DEFAULT_MODE, Mode, QuestionMail
+
+        if not in_container:
+            return False
+        mode = (
+            QuestionMail.objects
+            .filter(question_id=item.parent_id, user=user_id)
+            .values_list("mode", flat=True)
+            .first()
+        )
+        return Mode(DEFAULT_MODE if mode is None else mode) == Mode.EACH
+    if Subscription.objects.filter(
+        item=item, user=user_id, created_at__lte=since
+    ).exists():
+        return True
+    if not in_container:
+        return False
+    user = User.objects.get(pk=user_id)
+    return effective_level(user, item) == NotificationLevel.EVERYTHING
+
+
+def forget_mentions(item, removed, *, comment=None, events=()):
+    """A save removed these mentions (``{person ID: when mentioned}``,
+    ``mentions.update()``) from the item's texts or from ``comment``: what
+    waits to tell them about it goes, nothing is mailed (decided
+    2026-12-02 by the user). The events telling of them (the comment's
+    ``commented``; else the item's events but comments and assignments,
+    which tell by themselves): unless they were mailed about it, they're
+    no longer "mentioned", and their unsent notification is deleted
+    unless the event tells them anyway (``told_anyway()``); then the event
+    leaves them out from then on (``unmentioned``: a merged edit tells its
+    subscribers again). Mailed (``sent_at``, not ``skipped``), the event
+    stays as it was, but a notification waiting since, which only a
+    mention since brought (``_tell()``), goes. A push sent stays sent; the
+    subscription the mention made stays (decided 2026-12-02: undoing it
+    would need more stored data). ``events``: this save's instances,
+    changed in place."""
+    if not removed:
+        return
+    own = {event.pk: event for event in events if event is not None}
+    found = Event.objects.filter(item=item, data__has_key="mentioned")
+    if comment is not None:
+        found = found.filter(action=Action.COMMENTED, data__comment=comment.pk)
+    else:
+        found = found.exclude(action__in=[Action.COMMENTED, Action.ASSIGNED])
+    for stored in found.select_related("item"):
+        event = own.get(stored.pk, stored)
+        ids = set(event.data.get("mentioned", ())) & set(removed)
+        if not ids:
+            continue
+        notifications = Notification.objects.filter(event=event, user__in=ids)
+        mailed = set(
+            notifications.filter(sent_at__isnull=False, skipped=False).values_list(
+                "user", flat=True
+            )
+        )
+        unmentioned = {
+            user_id
+            for user_id in ids - mailed
+            if not told_anyway(event, user_id, removed[user_id])
+        }
+        gone = mailed | unmentioned
+        deleted = set(
+            notifications.filter(user__in=gone, sent_at=None).values_list(
+                "user", flat=True
+            )
+        )
+        notifications.filter(user__in=gone, sent_at=None).delete()
+        mentioned = sorted(set(event.data["mentioned"]) - (ids - mailed))
+        if mentioned:
+            event.data["mentioned"] = mentioned
+        else:
+            del event.data["mentioned"]
+        if unmentioned:
+            event.data["unmentioned"] = sorted(
+                set(event.data.get("unmentioned", ())) | unmentioned
+            )
+        event.save(update_fields=["data"])
+        live.lantern_changed(deleted, item=item, visible=event.is_client_visible)
 
 
 @transaction.atomic

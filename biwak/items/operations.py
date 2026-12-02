@@ -557,8 +557,10 @@ def create_message(
         item=item, content=content, category=category, last_activity_at=item.created_at
     )
     event = created(item, creator)
-    mentions.update(item, f"{title}\n\n{content}", actor=creator, event=event)
+    # Those told anyway subscribed before the mentions: a mention removed
+    # before the mail keeps their notification (``notify.told_anyway()``)
     notify_people(item, actor=creator, also=also)
+    mentions.update(item, f"{title}\n\n{content}", actor=creator, event=event)
     return item
 
 
@@ -617,8 +619,10 @@ def create_doc(
         doc_id=item.pk, title=title, content=content, created_by=creator
     )
     event = created(item, creator)
-    mentions.update(item, f"{title}\n\n{content}", actor=creator, event=event)
+    # Those told anyway subscribed before the mentions: a mention removed
+    # before the mail keeps their notification (``notify.told_anyway()``)
     notify_people(item, actor=creator, also=also)
+    mentions.update(item, f"{title}\n\n{content}", actor=creator, event=event)
     return item
 
 
@@ -744,8 +748,10 @@ def _create_upload(
     if batch and more:
         data["more"] = True
     event = created(item, creator, **data)
-    mentions.update(item, f"{item.title}\n\n{description}", actor=creator, event=event)
+    # Those told anyway subscribed before the mentions: a mention removed
+    # before the mail keeps their notification (``notify.told_anyway()``)
     notify_people(item, actor=creator, also=also)
+    mentions.update(item, f"{item.title}\n\n{description}", actor=creator, event=event)
     return item
 
 

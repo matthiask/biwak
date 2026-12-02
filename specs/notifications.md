@@ -4,7 +4,7 @@
 and one line per item built 2026-11-23; the weekly to-dos built
 2026-11-23 and removed 2026-11-26 (`stale-todos.md`); watching a list (new to-dos, moves between its groups)
 built 2026-11-26; to-dos moved into a list tell its watchers, built
-2026-11-28.
+2026-11-28; removed mentions built 2026-12-02.
 
 `biwak/activity/` (`operations.record()`, `mentions.py`,
 `notify.py`, `mails.py`, `./manage.py send_mails`, the settings pages,
@@ -48,7 +48,9 @@ edit tells nobody again who was mailed already, except people mentioned
 in it for the first time. Its `mentioned` follows the text after its last
 change (consistent, 2026-11-28, `mentions.update()`): somebody mentioned
 in an earlier part and removed again isn't "mentioned" (no "mentioned
-you", not in "For you" or pushes); who was told already stays told. An edit of a batch ("Due date…" of several
+you", not in "For you" or pushes), and isn't told at all unless the edit
+tells them anyway ("Removed mentions" below, decided 2026-12-02; it was
+"who was told already stays told"). An edit of a batch ("Due date…" of several
 to-dos, `handover.md`) and one outside it merge only when the one
 outside changed nothing but fields the batch changed (decided
 2026-11-23).
@@ -241,6 +243,29 @@ outside changed nothing but fields the batch changed (decided
   on every level (decided 2026-11-22: a mention is someone deliberately
   asking for you). A mention doesn't come back after
   unsubscribing unless the person is mentioned again.
+- **Removed mentions** (decided 2026-12-02 by the user): a mention
+  removed before its mail went out sends no mail, in every text
+  `mentions.update()` saves (to-dos, messages, docs, files, answers,
+  comments; deleting a comment removes all its mentions).
+  `notify.forget_mentions()`, from `mentions.update()` before the
+  `Mention` rows go: of the events telling of the mention (a comment's
+  `commented` event; an item's other events but assignments) the person
+  is no longer `mentioned`, and their unsent notification is deleted,
+  unless the event tells them anyway (`notify.told_anyway()`):
+  subscribed to the item no later than the mention (the subscription's
+  `created_at` against the mention's; posting subscribes those told by
+  default before the mentions for this), or, about a new item, through
+  its container (on "everything", a check-in's answers to those wanting
+  a mail each). Assigned, the assignment's own notification tells them.
+  Those whose notification went are the event's `unmentioned`, which
+  `candidates()` leaves out unless mentioned again: a merged edit
+  telling its subscribers doesn't bring it back. Once mailed, nothing
+  changes (the event stays "mentioning" them); a notification waiting
+  since a mail, which only a mention since brought, goes. A push sent
+  stays sent. **The subscription the mention made stays** (decided
+  2026-12-02: undoing it would need new stored data, since an explicit
+  subscription also deletes an earlier unsubscription), so the person
+  hears about later changes as a subscriber.
 - **The API and mail replies** may write `@ada@example.org`, the syntax,
   or `@Ada` when exactly one person who can see the item matches. What
   clients write resolves and notifies the project's members only, and
