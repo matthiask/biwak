@@ -70,6 +70,7 @@ from biwak.reactions.models import Reaction
 from biwak.reactions.operations import prefetch
 from biwak.reactions.schemas import ReactionOut, reactions_out
 from biwak.richtext import checklists
+from biwak.teams.filtering import find_team
 
 
 router = Router(tags=["items"])
@@ -575,32 +576,46 @@ def _group(list_item, group):
     return group
 
 
-def _todos(request, list_item, assignee=None, group=None):
-    """The list's to-dos, those assigned to ``assignee`` and in ``group``
-    (as on the list's page, specs/todos.md, "Filters on a list")"""
-    return _for_todo_out(
-        in_group(
-            due.assigned_to(
-                Item.objects.visible_to(request.user).filter(
-                    parent=list_item, kind=Kind.TODO
-                ),
-                request.user,
-                _assignee(assignee),
-            ),
-            _group(list_item, group),
-        )
+def _team(request, team_id):
+    """The team of ``team_id`` for ``due.in_team()`` (specs/teams.md,
+    "Filtering by a team"), else 400 like another list's group: clients
+    never find one"""
+    if not team_id:
+        return None
+    team = find_team(request.user, team_id)
+    if team is None:
+        bad_request(_("team_id is the ID of a team."))
+    return team
+
+
+def _todos(request, list_item, assignee=None, group=None, team_id=None):
+    """The list's to-dos, those assigned to ``assignee``, to one of the
+    team of ``team_id`` and in ``group`` (as on the list's page,
+    specs/todos.md, "Filters on a list")"""
+    todos = due.assigned_to(
+        Item.objects.visible_to(request.user).filter(parent=list_item, kind=Kind.TODO),
+        request.user,
+        _assignee(assignee),
     )
+    if team := _team(request, team_id):
+        todos = due.in_team(todos, request.user, team)
+    return _for_todo_out(in_group(todos, _group(list_item, group)))
 
 
 @router.get("lists/{list_id}/todos/", response=list[TodoOut])
 def todo_list(
-    request, list_id: int, assignee: str | None = None, group: str | None = None
+    request,
+    list_id: int,
+    assignee: str | None = None,
+    group: str | None = None,
+    team_id: int | None = None,
 ):
     """The open to-dos in the list's order: ungrouped first, then by group;
     ``assignee`` is ``me``, ``nobody``, ``anybody`` (the default) or a
-    person's ID; ``group`` is ``none`` (outside groups) or a group's ID"""
+    person's ID; ``group`` is ``none`` (outside groups) or a group's ID;
+    ``team_id`` those with one of the team's members assigned (staff)"""
     item = item_for(request, list_id, Kind.LIST)
-    todos = _todos(request, item, assignee, group).filter(
+    todos = _todos(request, item, assignee, group, team_id).filter(
         todo__completed_at__isnull=True
     )
     groups = {g.pk: g.position for g in item.todolist.groups.all()}
@@ -624,15 +639,16 @@ def todo_list_completed(
     list_id: int,
     assignee: str | None = None,
     group: str | None = None,
+    team_id: int | None = None,
     cursor: str | None = None,
     page_size: int | None = None,
 ):
-    """Completed to-dos, the latest first; ``assignee`` and ``group`` as for
-    the open ones"""
+    """Completed to-dos, the latest first; ``assignee``, ``group`` and
+    ``team_id`` as for the open ones"""
     item = item_for(request, list_id, Kind.LIST)
     return paginated(
         request,
-        _todos(request, item, assignee, group)
+        _todos(request, item, assignee, group, team_id)
         .filter(todo__completed_at__isnull=False)
         .annotate(completed=F("todo__completed_at")),
         lambda item: todo_out(item, request.user),
@@ -834,6 +850,7 @@ def todo_overview(
     project_id: int | None = None,
     assignee: str | None = None,
     assigned_by: str | None = None,
+    team_id: int | None = None,
     completed: bool = False,
     grouping: Literal["project", "due"] | None = None,
     visible_to_clients: bool | None = None,
@@ -849,7 +866,8 @@ def todo_overview(
     and the to-do's; ``grouping`` defaults to ``project``. ``completed`` the completed ones, the latest first.
     ``assignee`` is ``me``, ``nobody``, ``anybody`` (the default) or a
     person's ID, ``assigned_by=me``
-    the to-dos the person assigned to somebody, ``due_group`` one
+    the to-dos the person assigned to somebody, ``team_id`` those with one
+    of the team's members assigned (staff), ``due_group`` one
     of the groups of the page. ``started=true`` only those which have
     started (or have no start date), ``false`` only those starting later
     (specs/start-dates.md); without it all. Archived lists are left out,
@@ -865,6 +883,7 @@ def todo_overview(
             project=project,
             assignee=assignee or None,
             assigned_by=assigned_by or None,
+            team=_team(request, team_id),
             completed=completed,
             visible_to_clients=visible_to_clients,
             group=due_group,

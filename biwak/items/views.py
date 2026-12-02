@@ -71,6 +71,7 @@ from biwak.schedules.forms import (
     RuleField,
     RuleFormMixin,
 )
+from biwak.teams.filtering import find_team
 
 
 def item_for(request, pk, kind=None, *, drafts=False):
@@ -322,6 +323,8 @@ class ListFilter:
             todos = due.assigned_to(
                 todos, request.user, self.filters.get("assignee") or None
             )
+            if team := find_team(request.user, self.filters.get("team")):
+                todos = due.in_team(todos, request.user, team)
             todos = in_group(todos, self.filters.get("group"))
         else:
             self.filters = {

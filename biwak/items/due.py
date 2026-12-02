@@ -108,6 +108,7 @@ def todos(
     project=None,
     assignee=None,
     assigned_by=None,
+    team=None,
     completed=False,
     visible_to_clients=None,
     group=None,
@@ -120,6 +121,8 @@ def todos(
     anybody); ``assigned_by``: ``"me"`` for those the person assigned
     (to anybody else, or to the ``assignee`` given, themselves too;
     ``None``: anybody);
+    ``team`` a team one of whose members is assigned (by the person, with
+    ``assigned_by``; specs/teams.md, "Filtering by a team");
     ``visible_to_clients`` ``True`` or ``False`` (clients only
     ever see visible to-dos); ``group`` one of ``GROUPS``."""
     qs = (
@@ -170,9 +173,15 @@ def todos(
             # To anybody else (specs/todos.md): giving oneself a to-do isn't
             # waiting on others
             assignments = assignments.exclude(user=user)
-        qs = qs.filter(Exists(assignments))
+        if team is not None:
+            # By the person to one of the team
+            qs = in_team(qs, user, team, assignments=assignments)
+        else:
+            qs = qs.filter(Exists(assignments))
     else:
         qs = assigned_to(qs, user, assignee)
+        if team is not None:
+            qs = in_team(qs, user, team)
     if visible_to_clients is not None and not user.is_client:
         qs = qs.filter(is_client_visible=visible_to_clients)
     if group is not None:
@@ -197,6 +206,31 @@ def assigned_to(qs, user, assignee):
     if assignee is not None:
         return known_assignee(qs.filter(todo__assignees=assignee), user, assignee)
     return qs
+
+
+def in_team(qs, user, team, *, assignments=None):
+    """The to-dos of ``qs`` with at least one assignee in ``team``
+    (specs/teams.md, "Filtering by a team"), of its members ``user`` may
+    know in the to-do's project, as ``known_assignee()`` for one person;
+    ``assignments`` narrows down the assignments counted (those by the
+    person)"""
+    from biwak.accounts.models import User, own_staff
+    from biwak.projects.models import knows_everybody
+    from biwak.teams.filtering import team_members
+
+    if assignments is None:
+        assignments = Assignment.objects.filter(todo_id=OuterRef("pk"))
+    assignments = assignments.filter(user__in=team_members(user, team))
+    if not knows_everybody(user):
+        known = Q(user__memberships__project=OuterRef("project"))
+        if not user.is_client:
+            # Externals know the own staff of their all-access projects
+            known |= Q(
+                user__in=User.objects.filter(own_staff()),
+                todo__item__project__is_all_access=True,
+            )
+        assignments = assignments.filter(known)
+    return qs.filter(Exists(assignments))
 
 
 def known_assignee(qs, user, assignee):

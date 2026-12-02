@@ -22,18 +22,22 @@ from biwak_cli.core import (
 @cli.command()
 @click.option("--project", type=int, help="Only this project's ID.")
 @click.option("--person", type=int, help="Only what this person's ID did.")
+@click.option(
+    "--team", type=int, help="Only what the members of this team's ID did (staff)."
+)
 @click.option("--kind", help="Only this kind of item: todo, list, …")
 @click.option("--action", help="Only this action: created, completed, …")
 @click.option("--since", help="YYYY-MM-DD: nothing older.")
 @click.option("--limit", default=50, show_default=True, help="At most this many.")
 @json_option
-def feed(project, person, kind, action, since, limit, as_json):
+def feed(project, person, team, kind, action, since, limit, as_json):
     """The latest activity, newest first"""
     params = {
         key: value
         for key, value in {
             "project_id": project,
             "person_id": person,
+            "team_id": team,
             "kind": kind,
             "action": action,
             "since": since,

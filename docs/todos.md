@@ -37,7 +37,8 @@ title, a description, and whether it's shown as a list or a board.
   sideways.
 - **Filters:** "Filters" in the list's header (it opens when you point
   at it) shows only the to-dos
-  assigned to somebody with to-dos in the list, to you or to nobody, on the list and on the
+  assigned to somebody with to-dos in the list, to you or to nobody, or
+  (staff) to someone in a team, on the list and on the
   board, and in a list with groups only one group or the to-dos outside
   groups ("No group"); clicking a group's heading shows it alone, and
   "Add a to-do" there adds into it. A line below the header says what is
@@ -293,6 +294,9 @@ The filters apply as you change them:
   person (clients: me, anybody, nobody active); a project's to-dos show
   anybody's by default and offer the people assigned to its to-dos. People who left are listed under "Inactive",
   so their open to-dos can be found and handed over;
+- **team** (staff, when there are teams): the to-dos assigned to at
+  least one of its members, anybody's across projects too unless you
+  choose who; with "assigned by: Me", those you gave one of them;
 - **assigned by**: "Me" shows the to-dos you gave to others, assigned
   to anybody else unless you choose who (with "Me" as the assignee,
   those you gave yourself); one you gave yourself and someone else

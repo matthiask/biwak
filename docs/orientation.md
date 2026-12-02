@@ -148,8 +148,9 @@ Every project and every list has its to-dos too. See [To-dos](todos.md).
 
 **Activity** is what happened, newest first, grouped by day, across
 all your projects. Each project has its own, and "My activity" in your
-menu shows what you did (the activity filtered by you). Filters narrow it to a kind of item, a person
-or an action (on a phone, behind "Filters"). Comments on the same item close together are shown as one
+menu shows what you did (the activity filtered by you). Filters narrow it to a kind of item, a person,
+a team (staff: what its members did) or an action (on a phone, behind
+"Filters"). Comments on the same item close together are shown as one
 conversation.
 
 ## The lantern
@@ -366,9 +367,12 @@ the project (a team never adds anyone to a project), and not those
 picked or mentioned already; the entry says beforehand how many are
 left out and why ("3 of 5: 2 can't see internal items"). Only the people
 are kept: changing or deleting the team later doesn't change who was
-assigned, subscribed or mentioned with it. Your own staff create, change
-and delete teams under "Teams" on the People page; members can be
-anyone, staff, externals and clients. Clients never see teams. Teams are
+assigned, subscribed or mentioned with it. Your own staff create teams
+under "Teams" at the end of the People page and change or delete them on
+the team's page (Edit, Delete); members can be anyone, staff, externals
+and clients. Staff also filter the activity by a team, to follow what
+its members did, and the to-dos by a team, those assigned to one of
+them. Clients never see teams. Teams are
 a shortcut of the pages: through the CLI, the API and replies by mail
 a team's name isn't expanded.
 

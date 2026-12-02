@@ -48,7 +48,7 @@ confirm: `decisions-to-confirm.md`.
 | `doc-titles.md` | built | pointer: a doc's title is its first line, now in `files.md` |
 | `two-factor.md` | built | passkeys as a way in, authenticator apps as an optional second factor, organizations requiring one |
 | `public-links.md` | built | read-only links to one item for people outside, expiring after 1 to 30 days |
-| `teams.md` | built | named sets of people, expanded into their members when assigning, subscribing or mentioning |
+| `teams.md` | built | named sets of people, expanded into their members when assigning, subscribing or mentioning; filtering the activity and to-dos by a team |
 | `rich-editor.md` | built | one rich-text editor (ProseMirror) for every text, live docs included, still storing Markdown |
 | `languages.md` | built | German, a language per person, everything following it |
 | `quiet-hours.md` | built | quiet hours for mails, out of office (one time zone) |

@@ -28,6 +28,8 @@ from biwak.items.filters import ANYBODY, assignee_choices, without_empty
 from biwak.items.models import Assignment, Item, Kind, Status
 from biwak.projects.models import Project
 from biwak.projects.views import project_for
+from biwak.teams.filtering import find_team, team_choices
+from biwak.teams.operations import can_see as can_see_teams
 
 
 PAGE_SIZE = 50
@@ -44,6 +46,9 @@ class FilterForm(Form):
         empty_label=_("All projects"),
     )
     assignee = forms.ChoiceField(label=_("assigned to"), required=False)
+    # One of its members assigned (specs/teams.md, "Filtering by a team"):
+    # staff only, and only when there are teams
+    team = forms.ChoiceField(label=_("team"), required=False)
     assigned_by = forms.ChoiceField(
         label=_("assigned by"),
         required=False,
@@ -88,23 +93,29 @@ class FilterForm(Form):
             self.fields["project"].queryset = projects
             people = User.objects.filter(memberships__project__in=projects).distinct()
         self.fields["assignee"].choices = assignee_choices(
-            user, people, mine=default_assignee(project, data) == "me"
+            user, people, mine=default_assignee(project, data, user) == "me"
         )
+        if choices := team_choices(user):
+            self.fields["team"].choices = choices
+        else:
+            del self.fields["team"]
         if user.is_client:
             del self.fields["visible"]
 
 
-def default_assignee(project, query):
+def default_assignee(project, query, user):
     """What the empty "assigned to" means: across projects mine (everybody's
     can get huge), in a project anybody's, and anybody's for the to-dos I
     assigned too (else they'd be only those I gave myself; decided
-    2026-11-22)"""
-    if project is None and query.get("assigned_by") != "me":
+    2026-11-22) and for a team's (else they'd be only mine with one of
+    them; staff only, clients have no team filter)"""
+    team = query.get("team") and can_see_teams(user)
+    if project is None and query.get("assigned_by") != "me" and not team:
         return "me"
     return ANYBODY
 
 
-FILTERS = ["project", "assignee", "assigned_by", "state", "visible"]
+FILTERS = ["project", "assignee", "team", "assigned_by", "state", "visible"]
 
 
 TodoGrouping = type("TodoGrouping", (), {"PROJECT": "project", "DUE": "due"})
@@ -125,7 +136,7 @@ def todos_by_due(request, project=None):
     one project; ``?assignee=me`` is "My to-dos". Rows are completed in
     place (``todo_toggle``)."""
     query = without_empty(request.GET)
-    default = default_assignee(project, query)
+    default = default_assignee(project, query, request.user)
     # Links spelling a default out (from before, or written by hand): the
     # default is the empty choice
     if query.get("assignee") == default:
@@ -144,6 +155,7 @@ def todos_by_due(request, project=None):
         project=project or data.get("project"),
         assignee=data.get("assignee") or None,
         assigned_by=data.get("assigned_by") or None,
+        team=find_team(request.user, data.get("team")),
         completed=completed,
         visible_to_clients={"yes": True, "no": False}.get(data.get("visible")),
     )
@@ -162,7 +174,7 @@ def todos_by_due(request, project=None):
         "mine_query": mine.urlencode(),
         "is_mine": data.get("assignee") == "me",
         # Reset only when a filter is set; the grouping is a view, not a filter
-        "filtered": any(query.get(name) for name in FILTERS),
+        "filtered": any(query.get(name) for name in FILTERS if name in form.fields),
         "grouping": grouping,
         "form": form,
         "project": project,

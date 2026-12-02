@@ -49,6 +49,7 @@ from biwak.items.views import item_for
 from biwak.modals import form_response
 from biwak.organizations.names import display_names
 from biwak.projects.views import project_for
+from biwak.teams.filtering import find_team, team_choices
 from biwak.teams.picking import mention_teams
 
 
@@ -64,6 +65,9 @@ class FilterForm(Form):
         required=False,
         empty_label=_("Everybody"),
     )
+    # What a team's members did (specs/teams.md, "Filtering by a team"):
+    # staff only, and only when there are teams
+    team = forms.ChoiceField(label=_("Team"), required=False)
     action = forms.ChoiceField(
         label=_("Action"), choices=[("", _("All")), *Action.choices], required=False
     )
@@ -72,6 +76,10 @@ class FilterForm(Form):
     def __init__(self, *args, user, project=None, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["person"].queryset = feed_module.filter_people(user, project)
+        if choices := team_choices(user):
+            self.fields["team"].choices = choices
+        else:
+            del self.fields["team"]
         if user.is_client:
             # Everything a client sees is visible to clients
             del self.fields["clients"]
@@ -91,6 +99,7 @@ def feed_page(request, *, title, url, project=None):
         request.user,
         project=project,
         person=filters.get("person"),
+        team=find_team(request.user, filters.get("team")),
         kind=filters.get("kind"),
         action=filters.get("action"),
         visible_to_clients=filters.get("clients", False),
@@ -123,11 +132,7 @@ def feed_page(request, *, title, url, project=None):
             "days": days,
             "older": older,
             # How many: "Filters" on phones says it (specs/ui.md)
-            "filtered": sum(
-                1
-                for name in ["kind", "person", "action", "clients"]
-                if request.GET.get(name)
-            ),
+            "filtered": sum(1 for name in form.fields if request.GET.get(name)),
         },
     )
 
