@@ -135,6 +135,10 @@ subteam instead of everybody. **Status:** built (2026-12-02).
   `…/completed/`; an unknown team, and any for clients, is a 400, like
   another list's group. **CLI:** `biwak todos --team ID`, with or
   without `--list` (0.100.0).
+- **Confirmed by the user 2026-12-02:** the labels "Team" and "All
+  teams"; a team's page links to no activity or to-dos of its own (the
+  filters are enough); in a project's activity, former project members'
+  events count too: what matters is that it stays scoped to the project.
 - **Not in the palette** (no filter is: the palette offers pages, and
   the filters are on them), nor in mails or digests.
 
