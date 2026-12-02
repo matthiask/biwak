@@ -114,7 +114,12 @@ by editing built 2026-12-02.
   text is emptied, `deleted_at` stored, its reactions deleted (their
   `reacted` events too, as removing a reaction does) and its
   attachments (those no other text of the item references,
-  `attachments.drop()`). The row stays with its author and date and a
+  `ops.drop_unused()`). A doc's other texts include what's typed in it
+  and not saved yet: editing and deleting lock the doc's row first, so
+  the typing waits and what it uses stays (found 2026-12-02,
+  verification of the risks: a file copied from a comment into the live
+  editor was deleted with the comment, the doc saved with a dead
+  reference). The row stays with its author and date and a
   muted "Deleted comment" instead of the text, everywhere comments show
   (pages, the peek, mails not yet sent, the feed's and pushes' excerpt).
   **Deleted comments don't count** (decided 2026-12-02, verification

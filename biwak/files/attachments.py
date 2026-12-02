@@ -157,10 +157,17 @@ def link(item, text, *, actor):
 
 def drop(item, text, *, keep=()):
     """Deletes the attachments of ``item`` that ``text`` references and
-    none of the texts in ``keep`` (the item's others) do: a deleted
-    comment's (decided 2026-12-02, GitHub issue #12). A file goes with its
-    last row, after the commit (``models.delete_file``)."""
-    keys = set(REFERENCE.findall(text or ""))
+    none of the texts in ``keep`` (the item's texts now) do: a deleted
+    comment's (decided 2026-12-02, GitHub issue #12), one edited out of a
+    text (decided 2026-12-02 by the user, verification of the risks;
+    ``items.operations.drop_unused()``). A file goes with its last row,
+    after the commit (``models.delete_file``)."""
+    return drop_keys(item, set(REFERENCE.findall(text or "")), keep=keep)
+
+
+def drop_keys(item, keys, *, keep=()):
+    """``drop()`` for the attachments of ``item`` with ``keys``"""
+    keys = set(keys)
     for other in keep:
         keys -= set(REFERENCE.findall(other or ""))
     if not keys:
