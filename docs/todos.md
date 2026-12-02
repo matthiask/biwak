@@ -310,7 +310,9 @@ The filters apply as you change them:
   so their open to-dos can be found and handed over;
 - **team** (staff, when there are teams): the to-dos assigned to at
   least one of its members, anybody's across projects too unless you
-  choose who; with "assigned by: Me", those you gave one of them;
+  choose who; with "assigned by: Me", those you gave one of them, or,
+  with somebody chosen as well, those you gave them that one of the team
+  is assigned to too;
 - **assigned by**: "Me" shows the to-dos you gave to others, assigned
   to anybody else unless you choose who (with "Me" as the assignee,
   those you gave yourself); one you gave yourself and someone else

@@ -122,7 +122,9 @@ def todos(
     (to anybody else, or to the ``assignee`` given, themselves too;
     ``None``: anybody);
     ``team`` a team one of whose members is assigned (by the person, with
-    ``assigned_by``; specs/teams.md, "Filtering by a team");
+    ``assigned_by`` and no ``assignee``; with both, by anybody besides the
+    person's assignment to the assignee; specs/teams.md, "Filtering by a
+    team");
     ``visible_to_clients`` ``True`` or ``False`` (clients only
     ever see visible to-dos); ``group`` one of ``GROUPS``."""
     qs = (
@@ -173,11 +175,16 @@ def todos(
             # To anybody else (specs/todos.md): giving oneself a to-do isn't
             # waiting on others
             assignments = assignments.exclude(user=user)
-        if team is not None:
+        if team is not None and assignee is None:
             # By the person to one of the team
             qs = in_team(qs, user, team, assignments=assignments)
         else:
             qs = qs.filter(Exists(assignments))
+            if team is not None:
+                # By the person to the assignee, and one of the team
+                # assigned by anybody (decided 2026-12-02 by the user,
+                # verification round 12)
+                qs = in_team(qs, user, team)
     else:
         qs = assigned_to(qs, user, assignee)
         if team is not None:

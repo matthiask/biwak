@@ -367,7 +367,9 @@ Die Filter wirken, sobald du sie änderst:
 - **Team** (Mitarbeitende, wenn es Teams gibt): die To-dos, die
   mindestens einem seiner Mitglieder zugewiesen sind, auch über alle
   Projekte die von allen, ausser du wählst, an wen; mit „zugewiesen von:
-  Ich“ die, die du einem von ihnen gegeben hast;
+  Ich“ die, die du einem von ihnen gegeben hast, oder, wenn du auch
+  wählst, an wen, die, die du dieser Person gegeben hast und die auch
+  jemandem aus dem Team zugewiesen sind;
 - **zugewiesen von**: „Ich“ zeigt die To-dos, die du anderen gegeben
   hast, zugewiesen an irgendwen ausser dir, ausser du wählst, an wen
   (mit „Ich“ als zugewiesener Person die, die du dir selbst gegeben

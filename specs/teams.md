@@ -125,7 +125,11 @@ subteam instead of everybody. **Status:** built (2026-12-02).
   members**, open or completed (`due.in_team()`). It combines with the
   others: with an assignee, assigned to them and to one of the team;
   with "assigned by me", assigned by me to one of the team (as for one
-  person, "One assignment both to the assignee and by the person").
+  person, "One assignment both to the assignee and by the person");
+  **with "assigned by me" and an assignee**, assigned by me to the
+  assignee and one of the team assigned, by anybody (decided 2026-12-02
+  by the user, verification round 12: one assignment by me to both
+  found only an assignee who's in the team).
   **Across projects a team makes the empty assignee "Anybody"**, as
   "assigned by me" does (`todos.md`): else it would show only my to-dos
   shared with one of them. A list's line says "Team: Design team";

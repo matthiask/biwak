@@ -251,6 +251,39 @@ class TodosTest(TeamBase):
         # Without a team in the query, no field
         self.assertNotContains(self.client.get("/todos/"), 'name="team"')
 
+    def test_assigned_by_me_to_the_assignee_and_one_of_the_team(self):
+        """With an assignee: assigned by me to them, and one of the team
+        assigned, by anybody (decided 2026-12-02 by the user, verification
+        round 12: one assignment by me to both found nothing)"""
+        cleo = Assignment.objects.get(
+            todo__item__title="For Cleo and Ada", user=self.cleo
+        )
+        cleo.assigned_by = self.bob
+        cleo.save()
+        self.assertEqual(
+            self.titles(self.ada, team=self.team.pk, assigned_by="me", assignee="me"),
+            {"For Cleo and Ada"},
+        )
+        self.assertEqual(
+            self.titles(
+                self.ada, team=self.team.pk, assigned_by="me", assignee=self.ada.pk
+            ),
+            {"For Cleo and Ada"},
+        )
+        # Not assigned by me to the assignee
+        self.assertEqual(
+            self.titles(
+                self.ada, team=self.team.pk, assigned_by="me", assignee=self.cleo.pk
+            ),
+            set(),
+        )
+        response = self.api(
+            self.ada, "todos/", team_id=self.team.pk, assigned_by="me", assignee="me"
+        )
+        self.assertEqual(
+            {t["title"] for t in response.json()["results"]}, {"For Cleo and Ada"}
+        )
+
     def test_assigned_by_me_counts_assignments_to_the_team(self):
         Assignment.objects.filter(user=self.bob).update(assigned_by=self.cleo)
         self.assertEqual(
