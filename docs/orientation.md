@@ -244,16 +244,17 @@ somebody into an organization they don't fit, inviting them into it in
 the other role, making somebody a client or staff in an organization of
 the other kind and merging organizations of different kinds are refused,
 saying why; everybody fits into your own organization, so others can be
-merged into it. Staff change who belongs to client organizations; admins
-also move staff and change who belongs to your own organization and to
-external ones.
+merged into it. Staff change who belongs to client and external
+organizations, move clients and externals and merge those organizations;
+your own organization and its people (who belongs to it, moving your own
+staff) are for admins.
 An organization's email domains suggest it when somebody with such an
 address is invited. Whenever you save an organization with domains, the
 form asks before saving whether the people without an organization who
 have an address at one of them move into it too, all ticked (inactive people and
 people who left included); people who don't fit its kind and people you
-may not move (staff, unless you're an admin) are left out, and the form
-says why.
+may not move (into your own organization, unless you're an admin) are
+left out, and the form says why.
 
 **Marks:** everybody has a mark next to their name: their photo, or a
 small drawing (an ibex, a tent, a fox, …) in white on their color.

@@ -298,7 +298,12 @@ def invite_address(request):
     if request.user.is_admin:
         staff = org is not None and (org.is_own or org.is_external)
         role = "staff" if staff else "client"
-    if org is not None and not org_ops.can_touch(request.user, org):
+    if org is not None and (
+        not org_ops.can_touch(request.user, org)
+        # Others than admins invite clients only, who don't fit an external
+        # organization
+        or (role is None and not org.fits(is_client=True))
+    ):
         org = None
     return JsonResponse({
         "organization": {"id": org.pk, "name": org.name} if org else None,

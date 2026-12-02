@@ -72,8 +72,9 @@ class OperationsTest(Case):
             "2 people with addresses at team.example have no organization."
             " Move them to Example Team too?",
         )
-        # Staff only move clients, and nobody into the own organization;
-        # staff don't fit into a client organization, clients not into an
+        # Staff move clients and externals, nobody into the own
+        # organization (decided 2026-12-02, verification round 12); staff
+        # don't fit into a client organization, clients not into an
         # external one (decided 2026-11-28)
         found = org_ops.newcomers(["team.example"], actor=self.ada, org=None)
         self.assertEqual(found.movable, [self.gus])
@@ -85,12 +86,10 @@ class OperationsTest(Case):
         found = org_ops.newcomers(
             ["team.example"], actor=self.ada, org=None, kind="external"
         )
-        self.assertEqual(found.movable, [])
+        self.assertEqual(found.movable, [self.finn])
         self.assertEqual(
             found.left_out(),
-            "Left out: Finn Example. Only admins change who belongs to your own"
-            " organization or an external organization, and move staff. Left"
-            " out: Gus Example. An external organization has only staff.",
+            "Left out: Gus Example. An external organization has only staff.",
         )
         found = org_ops.newcomers(
             ["team.example"], actor=self.root, org=None, kind="external"
@@ -98,6 +97,11 @@ class OperationsTest(Case):
         self.assertEqual(found.movable, [self.finn])
         found = org_ops.newcomers(["team.example"], actor=self.ada, org=self.own)
         self.assertEqual(found.movable, [])
+        self.assertIn(
+            "Left out: Finn Example, Gus Example. Only admins change who belongs"
+            " to your own organization.",
+            found.left_out(),
+        )
         self.assertEqual(org_ops.newcomers([], actor=self.root).movable, [])
 
     def test_create_moves_them(self):
@@ -111,21 +115,13 @@ class OperationsTest(Case):
                     actor=actor,
                     move=[self.finn],
                 )
-        # Staff can't move staff
-        with self.assertRaises(PermissionError):
-            org_ops.create_organization(
-                name="Example Lab",
-                kind="external",
-                domains=["team.example"],
-                actor=self.ada,
-                move=[self.finn],
-            )
         self.assertFalse(Organization.objects.filter(name="Example Lab").exists())
+        # Staff move externals too (decided 2026-12-02, verification round 12)
         agency = org_ops.create_organization(
             name="Example Agency",
             kind="external",
             domains=["team.example"],
-            actor=self.root,
+            actor=self.ada,
             move=[self.finn],
         )
         self.assertEqual(self.organization_of(self.finn), agency)
@@ -445,15 +441,17 @@ class APITest(Case):
             "post",
             "organizations/",
             {
-                "name": "Example Lab",
+                "name": "Example Agency",
                 "kind": "external",
                 "domains": ["team.example"],
                 "move_ids": [self.finn.pk],
             },
             user=self.ada,
         )
-        self.assertEqual(response.status_code, 403)
-        self.assertFalse(Organization.objects.filter(name="Example Lab").exists())
+        # Staff move externals too (decided 2026-12-02, verification round 12)
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(self.organization_of(self.finn).name, "Example Agency")
+        Organization.objects.filter(name="Example Agency").update(domains=[])
         response = self.call(
             "post",
             "organizations/",

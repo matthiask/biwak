@@ -84,8 +84,11 @@ through every entry point (`AGENTS.md`).
     people by ID say nothing about who exists.
   - Externals don't create projects, add or invite people or manage
     organizations: those forms offer everybody (decided 2026-11-21).
-  - Admins manage the internal team and externals, staff the clients
-    (decided 2026-11-21, `organizations.md`, `org_ops.can_touch()`).
+  - Admins manage the own team (own staff, admins, who is admin), own
+    staff externals, clients and their organizations: converting,
+    merging, moving people (decided 2026-12-02 by the user, verification
+    round 12; admins managed externals too from 2026-11-21;
+    `organizations.md`, `org_ops.can_touch()`).
 - **Clients** are never covered by all-access: they see a project only
   if they're members, and in it only what is visible to clients.
 - **Visible to clients** is a switch on containers (lists, folders), on

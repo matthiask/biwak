@@ -111,9 +111,8 @@ moving people without an organization along 2026-11-23; the kind stored
   also people who left; a new organization's kind is the one chosen in
   the form: decided 2026-11-28 by the user, which replaced the exception
   that let a new organization without people take staff) and the people
-  the actor may not move (staff for others than admins, anybody into the
-  own or an external organization for others than admins, an admin into
-  another than the own) aren't offered, the question says so ("Left out:
+  the actor may not move (anybody into the own organization for others
+  than admins, an admin into another than the own) aren't offered, the question says so ("Left out:
   Finn Example." and the reason); with nobody to offer it saves without
   asking. The form remembers whom it asked (`offered`); when the domains
   change in between and others would be offered, it asks again, the new
@@ -198,17 +197,26 @@ moving people without an organization along 2026-11-23; the kind stored
 
 ## Managing (decided 2026-11-21)
 
-**Admins manage the internal team and externals, staff the clients**
-(decided by the user):
+**Admins manage the own team, own staff everything else** (decided by
+the user 2026-12-02, verification round 12: "I think staff members
+should be able to manage people and organizations. I don't want to have
+to do all of that."; from 2026-11-21 admins managed externals too):
 `org_ops.can_touch(user, *organizations, person=)` refuses others than
-admins for moving staff and externals and for the own organization,
-which decide who sees what: moving people in or out of the own and
-external organizations (whose people are staff) and moving staff
-anywhere (pages, API, CLI), merging into or out of them (the merge
-modal and the palette's "Merge…" don't offer them to staff), inviting
-into the own one (the invitation form, the new-project rows, the API's
-`organization_id`; the domain's suggestion of the own or an external
-organization is dropped for staff). With the kind stored (decided
+admins for the own team, which decides who sees all-access projects:
+moving people in or out of the own organization, moving own staff and
+admins anywhere (pages, API, CLI), merging into or out of it (the merge
+modal and the palette's "Merge…" don't offer it to staff), inviting
+into it (the invitation form, the new-project rows, the API's
+`organization_id`; the domain's suggestion of the own organization is
+dropped for staff, and of an external one too, since staff invite only
+clients). Who is admin, and making clients staff, stay in the Django
+admin, which only admins open. Own staff (not externals, who manage
+none) move externals between external organizations or to none, merge
+external organizations, change their kind (also external into client,
+making their staff clients) and take people without an organization at
+their domains along, as for clients. Inviting, activating, deactivating,
+renaming and resetting externals keep their split (`activation.md`:
+admins). With the kind stored (decided
 2026-11-28) what existed only because moving staff decided the kind is
 dropped: staff delete external organizations without people (nobody
 moves), change the domains of external organizations (only staff fit

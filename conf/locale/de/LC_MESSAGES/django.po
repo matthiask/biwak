@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Biwak\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-02 07:56+0100\n"
+"POT-Creation-Date: 2026-12-02 09:10+0100\n"
 "PO-Revision-Date: 2026-11-22 14:00+0100\n"
 "Last-Translator: Biwak\n"
 "Language-Team: German\n"
@@ -4688,6 +4688,10 @@ msgstr "%(organization)s wurde inzwischen mit einer anderen Organisation zusamme
 #, python-format
 msgid "Admins are always in your own organization: make %(names)s no admin first."
 msgstr "Admins sind immer in der eigenen Organisation: Mach %(names)s zuerst zu Nicht-Admins."
+
+#: biwak/organizations/operations.py
+msgid "Only admins change who belongs to your own organization."
+msgstr "Nur Admins ändern, wer zur eigenen Organisation gehört."
 
 #: biwak/organizations/operations.py biwak/projects/api.py
 #: biwak/projects/views.py biwak/teams/operations.py

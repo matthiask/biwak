@@ -351,7 +351,7 @@ def _invitee(
         or not org_ops.can_touch(actor, organization)
     ):
         # Suggested by the domain only: not where they don't fit, nor for
-        # others than admins into the own or an external organization
+        # others than admins into the own organization
         organization = None
     if org_ops.lock_joined(organization) is not None and (
         message := org_ops.misfit_message(

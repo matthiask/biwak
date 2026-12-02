@@ -61,8 +61,10 @@ Decided 2026-11-21:
 
 `/people/<id>/` (`organizations.people.person`), for whoever may know
 the person, else 404: the large mark, name, role, organization, the
-projects both people are in, admins' "Remove image" and "Change
-organization". The notice that mail to them bounces, for staff and the
+projects both people are in, admins' "Remove image", and "Change
+organization" where the viewer may move them (own staff for clients and
+externals, admins for everybody; decided 2026-12-02 by the user,
+verification round 12, `organizations.md`, "Managing"). The notice that mail to them bounces, for staff and the
 person (`mail-sending.md`). No "All people" link at the bottom (decided
 2026-11-22: the navigation has the People page).
 

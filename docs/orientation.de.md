@@ -279,15 +279,17 @@ Organisation der anderen Art zu Kund:in oder Mitarbeitenden machen und
 Organisationen verschiedener Art zusammenführen wird abgelehnt, mit dem
 Grund; in die eigene Organisation passen alle, andere lassen sich also
 mit ihr zusammenführen. Mitarbeitende ändern, wer zu Organisationen von
-Kund:innen gehört; Admins verschieben auch Mitarbeitende und ändern, wer
-zur eigenen und zu externen Organisationen gehört. Die Mail-Domains
+Kund:innen und zu externen Organisationen gehört, verschieben Kund:innen
+und Externe und führen diese Organisationen zusammen; die eigene
+Organisation und ihre Personen (wer zu ihr gehört, die eigenen
+Mitarbeitenden verschieben) sind Sache der Admins. Die Mail-Domains
 einer Organisation schlagen sie vor, wenn jemand mit einer solchen
 Adresse eingeladen wird. Speicherst du eine Organisation mit Domains,
 fragt das Formular vorher, ob die Personen ohne Organisation mit einer
 Adresse bei einer davon auch dazukommen, alle angekreuzt (inaktive und
 ehemalige Personen eingeschlossen); wer nicht zu ihrer Art passt und
-wen du nicht verschieben darfst (Mitarbeitende, ausser du bist Admin),
-fehlt in der Liste, und das Formular sagt, warum.
+wen du nicht verschieben darfst (in die eigene Organisation, ausser du
+bist Admin), fehlt in der Liste, und das Formular sagt, warum.
 
 **Profilbilder:** Alle haben ein Profilbild neben ihrem Namen: ihr Foto
 oder eine kleine Zeichnung (ein Steinbock, ein Zelt, ein Fuchs, …) in

@@ -16,7 +16,8 @@ One split for inviting, activating, deactivating and resets
 staff and externals (people of external organizations); clients and
 externals never (`can_manage_members()`: the forms offer everybody,
 whom externals mustn't learn about). Putting
-people into the own or an external organization is for admins too, and
+people into the own organization is for admins too (an external one
+was too until 2026-12-02, `organizations.md`, "Managing"), and
 only who fits an organization's kind goes into it: clients into client
 organizations, staff into external ones (`organizations.md`, decided
 2026-11-28). Several people at once with someone the actor may

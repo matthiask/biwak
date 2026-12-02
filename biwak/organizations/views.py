@@ -340,7 +340,8 @@ class MergeForm(Form):
         super().__init__(*args, **kwargs)
         others = Organization.objects.exclude(pk=organization.pk)
         if not user.is_admin:
-            others = others.exclude(kind__in=[Kind.OWN, Kind.EXTERNAL])
+            # The own team is admins' (decided 2026-12-02)
+            others = others.exclude(kind=Kind.OWN)
         if not organization.is_own:
             # Only of the same kind; everybody fits into the own one (decided
             # 2026-11-28). The own one is refused with why.
