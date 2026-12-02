@@ -476,6 +476,20 @@ class RemovedMentionsTest(TestCase):
         self.assertEqual(self.told(self.dan, event=first), 1)
         self.assertEqual(first.data["mentioned"], [self.dan.pk])
 
+    def test_after_a_skipped_mail(self):
+        """Marked sent without a mail (the to-do trashed at the time) isn't
+        mailed: it goes too (found 2026-12-02, verification round 13)"""
+        self.notes(f"Ask {mentions.syntax(self.dan)}")
+        first = Event.objects.get(action=Action.EDITED)
+        self.run_(lambda: ops.trash(self.todo, actor=self.ada))
+        self.run_(lambda: send_mails(now=timezone.now() + dt.timedelta(hours=1)))
+        self.assertEqual(self.told(self.dan, event=first, skipped=True), 1)
+        self.run_(lambda: ops.restore(self.todo, actor=self.ada))
+        self.notes("Ask")
+        self.assertEqual(self.told(self.dan, event=first), 0)
+        first.refresh_from_db()
+        self.assertNotIn("mentioned", first.data)
+
     def test_assigned_meanwhile(self):
         """The assignment tells them; the mention's notification goes"""
         self.notes(f"Ask {mentions.syntax(self.dan)}")

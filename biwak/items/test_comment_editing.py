@@ -708,6 +708,59 @@ class MentionsTest(Fixture):
         self.assertEqual(self.told(self.bob), 1)
         self.assertEqual(ops.comment_event(comment).data["mentioned"], [self.bob.pk])
 
+    def skip_the_mail(self):
+        """Runs ``send_mails`` an hour later: notifications of items the
+        person can't see now are marked sent without a mail (``skipped``)"""
+        from biwak.activity import mails
+
+        with self.captureOnCommitCallbacks(execute=True):
+            mails.send_mails(now=timezone.now() + dt.timedelta(hours=1))
+
+    def test_a_mention_removed_after_its_mail_was_skipped(self):
+        """Marked sent without a mail (the item trashed or hidden from the
+        person at the time) isn't mailed: removing the mention once it's
+        back removes the notification as before the mail (found 2026-12-02,
+        verification round 13)"""
+        from biwak.activity import lantern
+
+        dan = person("Dan")
+        self.project.memberships.create(user=dan)
+        comment = self.post(f"Giraffe, {self.mention(dan)}?")
+        ops.trash(self.todo, actor=self.ada)
+        self.skip_the_mail()
+        self.assertEqual(self.told(dan, skipped=True), 1)
+        ops.restore(self.todo, actor=self.ada)
+        self.edit(comment, "Giraffe")
+        self.assertEqual(list(lantern.notifications_for(dan, unread=True)), [])
+        self.assertEqual(self.told(dan), 0)
+        self.assertNotIn("mentioned", ops.comment_event(comment).data)
+
+    def test_a_client_mentioned_while_the_item_was_hidden(self):
+        from biwak.activity import lantern
+
+        eve = person("Eve", client=True)
+        self.project.memberships.create(user=eve)
+        comment = self.post(f"Giraffe, {self.mention(eve)}?")
+        shared = self.todo.parent
+        ops.set_visibility(shared, visible=False, actor=self.ada)
+        self.skip_the_mail()
+        self.assertEqual(self.told(eve, skipped=True), 1)
+        ops.set_visibility(shared, visible=True, actor=self.ada)
+        self.edit(comment, "Giraffe")
+        self.assertEqual(list(lantern.notifications_for(eve, unread=True)), [])
+        self.assertEqual(self.told(eve), 0)
+
+    def test_deleting_a_comment_whose_mail_was_skipped(self):
+        dan = person("Dan")
+        self.project.memberships.create(user=dan)
+        comment = self.post(f"Giraffe, {self.mention(dan)}?")
+        ops.trash(self.todo, actor=self.ada)
+        self.skip_the_mail()
+        ops.restore(self.todo, actor=self.ada)
+        with self.captureOnCommitCallbacks(execute=True):
+            ops.delete_comment(comment, actor=self.ada)
+        self.assertEqual(self.told(dan), 0)
+
     def test_deleting_drops_the_unsent_mentions(self):
         dan = person("Dan")
         comment = self.post(f"{self.mention(self.bob)} and {self.mention(dan)}, look")

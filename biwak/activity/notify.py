@@ -6,7 +6,7 @@ mails, merged per item or as a daily digest.
 """
 
 from django.db import models, transaction
-from django.db.models import Case, When
+from django.db.models import Case, Q, When
 from django.utils import timezone
 from django.utils.text import get_text_list
 from django.utils.translation import gettext, ngettext
@@ -435,7 +435,9 @@ def forget_mentions(item, removed, *, comment=None, events=()):
     since the mention (mailed, pushed, read or marked unread in the
     lantern: it stays, and so does "mentioned"; decided 2026-12-02 by the
     user, verification round 12), they're no longer "mentioned", and their
-    unsent notification is deleted unless the event tells them anyway
+    unmailed notification (unsent, or marked sent without a mail:
+    ``skipped``, verification round 13) is deleted unless the event tells
+    them anyway
     (``told_anyway()``); then the event leaves them out from then on
     (``unmentioned``: a merged edit tells its subscribers again, until
     ``operations.bring_back()``). Mailed before the mention, the
@@ -478,12 +480,14 @@ def forget_mentions(item, removed, *, comment=None, events=()):
             if not told_anyway(event, user_id, removed[user_id])
         }
         gone = mailed_before | unmentioned
-        deleted = set(
-            notifications.filter(user__in=gone, sent_at=None).values_list(
-                "user", flat=True
-            )
+        # Not mailed: unsent, or marked sent without a mail (``skipped``:
+        # the item trashed or hidden from them at the time; found
+        # 2026-12-02, verification round 13)
+        unmailed = notifications.filter(
+            Q(sent_at=None) | Q(skipped=True), user__in=gone
         )
-        notifications.filter(user__in=gone, sent_at=None).delete()
+        deleted = set(unmailed.values_list("user", flat=True))
+        unmailed.delete()
         mentioned = sorted(set(event.data["mentioned"]) - (ids - seen))
         if mentioned:
             event.data["mentioned"] = mentioned
