@@ -8,7 +8,7 @@ decided 2026-11-28 by the user).
 **Status:** spec written (2026-11-28); rounds 1, 2 and 3 run on
 2026-11-28; round 2's questions were answered and built the same day,
 round 3's too; rounds 4 and 5 and a second check of the risks run,
-decided and built on 2026-11-29; round 6 run, decided and built on 2026-11-29; round 7 run, decided and built on 2026-11-29; round 8 run, decided and built on 2026-11-29; round 9 run, decided and built on 2026-11-29; round 12 run, decided and built on 2026-12-02; round 13 run on 2026-12-02, its questions open. What's open now is under "Open now";
+decided and built on 2026-11-29; round 6 run, decided and built on 2026-11-29; round 7 run, decided and built on 2026-11-29; round 8 run, decided and built on 2026-11-29; round 9 run, decided and built on 2026-11-29; round 12 run, decided and built on 2026-12-02; round 13 run and decided on 2026-12-02. What's open now is under "Open now";
 the rounds below are the history (each open list says where it was
 settled).
 
@@ -2204,19 +2204,31 @@ Every bug was shown with a throwaway test, run again in this session.
    those `unassigned` events make the to-dos active again for stale
    to-dos (a merge isn't activity, round 12; a question below).
 
-**Questions** (open): the digest's "2 comments by …" counts deleted
-comments; merging an internal list into a visible one shows its groups,
-which the plan doesn't name; check-ins' first dates and `away_until`
-take 9999-12-31 (the 20 years?); staff change the own organization's
-domains without single sign-on; staff's invitation round replaces an
-admin's message and inviter on an own-staff invitation; staff invite an
-address at the own domain as an external by naming the organization;
-"Staff (external)" next to the own organization for a known colleague;
-the import: a twin merged into a visible list other than its original
-takes later internal to-dos there, visible; the source's twin no longer
-follows Basecamp's trashing of the merged original; a list merged into
-a twin is trashed with the twin's original; merging back leaves the
-original marked `merged_from`, its renames no longer followed.
+**Decided** (2026-12-02, the user):
+
+- Stale to-dos: the merge wins; the `unassigned` events of clients a
+  merge into an internal list leaves out are the merge's, not activity
+  (7).
+- The digest's "2 comments by …" leaves out deleted comments.
+- Check-ins' first dates and `away_until` are within 20 years of today
+  too (the form's error or a 400).
+- Merging an internal list into a visible one: the plan counts the
+  groups it makes visible too.
+- The own organization's domains are admins' only, with or without
+  single sign-on.
+- Staff's invitation round on an own-staff invitation replaces the
+  message and inviter as now (round 10's rule stays).
+- Staff can't invite an address at the own organization's domains,
+  whatever organization they name ("Only admins invite your own staff").
+- A known colleague's address in the invite form says "Staff", their
+  role, not "Staff (external)".
+- Import: a twin merged into a visible list other than its original
+  gets later internal to-dos into a new "(internal)" twin of the
+  target; the twin of a merged original follows Basecamp's trashing of
+  that list; a list merged into a twin is trashed with the twin's
+  original, and restoring it brings it back (a test); a mapping back on
+  its own original list (merging back) loses `merged_from`, its renames
+  followed again.
 
 **Risks** (not shown): an outbox retry mails a comment's text as built,
 hours old; finding 1 for mentions in items' own texts (same line);
