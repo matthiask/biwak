@@ -5929,7 +5929,10 @@ class ListMergedLaterTest(ImportCase):
         self.merge("Kitchen plan", "Budget")
         budget = self.item("Budget")
         rec = self.trash_in_basecamp(1)
+        dry = self.run_import(dry_run=True)
+        self.assertEqual(self.item("Kitchen plan (internal)").status, Status.ACTIVE)
         report = self.run_import()
+        self.assertEqual(dry.trashed, report.trashed)
         self.assertEqual(report.trashed, ["list: Kitchen plan (internal)"])
         self.assertEqual(self.item("Kitchen plan (internal)").status, Status.TRASHED)
         self.assertEqual(self.item("Raise the rate for Cleo").status, Status.TRASHED)
@@ -6123,7 +6126,10 @@ class ListMergedLaterTest(ImportCase):
             "Hide the receipts",
             visible_to_clients=False,
         )
+        dry = self.run_import(dry_run=True)
+        self.assertFalse(Item.objects.filter(title="Menu (internal)").exists())
         report = self.run_import()
+        self.assertEqual(dry.internal, report.internal)
         self.assertEqual(report.trashed, [])
         twin = self.item("Menu (internal)")
         self.assertFalse(twin.is_client_visible)
