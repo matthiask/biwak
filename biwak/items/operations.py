@@ -1445,9 +1445,11 @@ def assign_todos(items, users, *, actor, replace=False):
 
 
 @transaction.atomic
-def unassign(item, users, *, actor):
+def unassign(item, users, *, actor, merged=False):
     """Removes assignees; those who were assigned are recorded
-    (``UNASSIGNED``, "Ada removed Bob" on the timeline, nobody is told)"""
+    (``UNASSIGNED``, "Ada removed Bob" on the timeline, nobody is told).
+    ``merged``: a list merge's, which isn't activity for stale to-dos
+    (``stale._activity()``)"""
     lock_projects_of(item)
     todo = item.todo
     removed = [u for u in users if todo.assignees.filter(pk=u.pk).exists()]
@@ -1460,6 +1462,7 @@ def unassign(item, users, *, actor):
         project=item.project,
         item=item,
         assignees=[u.pk for u in removed],
+        **({"merged": True} if merged else {}),
     )
     return removed
 
@@ -1506,13 +1509,14 @@ def unassign_unseen(user, *, actor):
         unassign(item, [user], actor=actor)
 
 
-def unassign_hidden(pks, *, actor):
+def unassign_hidden(pks, *, actor, merged=False):
     """Takes assignees off the open to-dos (trashed ones too) among
     the items with the IDs ``pks`` which they can't open any more: the list hidden from clients
     or the to-dos moved into an internal one, the rule of
     ``unassign_unseen()`` (decided 2026-11-29 by the user, verification
     round 5; specs/access.md). Completed to-dos keep them; showing the list
-    again doesn't bring them back. Judged as if active."""
+    again doesn't bring them back. Judged as if active. ``merged``: a list
+    merge's (``unassign()``)."""
     todos = Item.objects.filter(
         pk__in=pks,
         kind=Kind.TODO,
@@ -1527,7 +1531,7 @@ def unassign_hidden(pks, *, actor):
         for pk in hidden.values_list("pk", flat=True):
             unseen.setdefault(pk, []).append(user)
     for item in todos.filter(pk__in=unseen).select_related("todo", "project"):
-        unassign(item, unseen[item.pk], actor=actor)
+        unassign(item, unseen[item.pk], actor=actor, merged=merged)
 
 
 _UNCHANGED = object()
@@ -3866,7 +3870,9 @@ def merge_list(source, *, into, actor, key=None):
     # The target's watchers follow them, as to-dos moved in
     subscribe_watchers(target, [t for t in todos if t.status != Status.TRASHED])
     if hidden:
-        unassign_hidden(pks, actor=actor)
+        # The merge's, not activity for stale to-dos (decided 2026-12-02 by
+        # the user, verification round 13)
+        unassign_hidden(pks, actor=actor, merged=True)
     _merge_subscribers(source, target)
     names = {
         "from_list": source.title,

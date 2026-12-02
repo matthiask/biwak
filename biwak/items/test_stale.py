@@ -160,6 +160,25 @@ class BeingStaleTest(StaleBase):
             (days_ago(100).date(), "activity"),
         )
 
+    def test_a_merge_into_an_internal_list_doesnt_count(self):
+        """Merged into an internal list, its clients are unassigned: those
+        ``unassigned`` events are the merge's, not activity (decided
+        2026-12-02 by the user, verification round 13)"""
+        inner = self.at(
+            days_ago(400),
+            lambda: ops.create_list(
+                project=self.project, title="Inner", creator=self.ada
+            ),
+        )
+        self.make("Cleo's", age=100, assignees=[self.cleo])
+        self.make("Nobody's", age=100)
+        self.at(
+            days_ago(5),
+            lambda: ops.merge_list(self.list, into=inner, actor=self.ada),
+        )
+        self.assertFalse(self.todo(Item.objects.get(title="Cleo's")).assignees.exists())
+        self.assertEqual(self.stale(), {"Cleo's", "Nobody's"})
+
     def test_added_from_text(self):
         self.at(
             days_ago(100),

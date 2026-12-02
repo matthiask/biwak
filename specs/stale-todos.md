@@ -107,7 +107,10 @@ their clock goes on as before. Nor is **merging a list** into another
 one (decided 2026-12-02 by the user, verification round 12): its
 to-dos' `moved` events, marked `merged` (`merging-lists.md`), don't
 count (`stale._activity()`), so a merge doesn't start their clock
-again.
+again. Neither do the `unassigned` events of clients a merge into an
+internal list takes off its to-dos, marked `merged` too: the merge wins
+(decided 2026-12-02 by the user, verification round 13: they made the
+to-dos active again).
 
 One query a day (`fairy_tasks`), events by item and time: an index on
 `Event(item, created_at)` if the plan needs one.
