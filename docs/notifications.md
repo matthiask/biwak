@@ -151,7 +151,8 @@ item.
 
 Then what happened: what mentions you or assigns you a to-do first,
 "For you", in full; the rest one line per item, by project ("Ada
-changed it. 3 comments by Ada and Bob."), linked to the item. Without
+changed it. 3 comments by Ada and Bob."; deleted comments aren't
+counted), linked to the item. Without
 notifications there's no digest.
 
 **Old to-dos:** staff get a mail about the to-dos they follow which will

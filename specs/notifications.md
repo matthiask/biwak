@@ -606,7 +606,10 @@ text and HTML, in `language_for(recipient)`.
 4. **The rest, one line per item**, by project: the item linked and
    what happened in the mails' words, each line once ("Ada changed it.
    Ada completed it."), then "3 comments by Ada and Bob." and "2
-   reactions by Carl." (`digest.summary()`); a batch is its line ("Ada
+   reactions by Carl." (`digest.summary()`; deleted comments aren't
+   counted, as everywhere since round 12, and an item with nothing but
+   deleted comments says "Deleted comment", as a mail per change does:
+   decided 2026-12-02 by the user, verification round 13); a batch is its line ("Ada
    uploaded 5 files to Minutes."). No unsubscribe link per line (the
    settings link at the end; the item's page has the subscribers box);
    the "For you" items keep theirs. Only the digest changes: mails per
