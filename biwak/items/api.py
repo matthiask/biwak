@@ -32,6 +32,7 @@ from biwak.api_conventions import (
     PersonOut,
     Refused,
     SomeoneOut,
+    Text,
     Title,
     ask,
     html,
@@ -1430,7 +1431,7 @@ def comment_out(comment, item, user):
 
 
 class CommentIn(Schema):
-    content: str
+    content: Text
 
 
 @router.post("items/{item_id}/comments/", response={201: CommentOut})

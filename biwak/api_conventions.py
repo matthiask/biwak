@@ -49,6 +49,12 @@ Title = Annotated[
 ]
 
 
+# A text edited again and again (a comment, an answer): stripped as the
+# pages' forms strip it, so the CLI's text from standard input, which ends
+# with a newline, isn't a change (found 2026-12-02, verification round 12)
+Text = Annotated[str, StringConstraints(strip_whitespace=True)]
+
+
 class Refused(HttpError):
     """A 400 saying what to send to go ahead: the ``asks`` (``ask()``) are
     answered as ``detail``, each reason followed by its instruction, and

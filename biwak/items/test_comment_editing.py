@@ -497,6 +497,23 @@ class APITest(Fixture):
             headers={"authorization": f"Bearer {secret}"},
         )
 
+    def test_stripped_like_the_forms(self):
+        """The CLI's text from standard input ends with a newline: the same
+        text isn't an edit (verification round 12)"""
+        response = self.api("patch", self.comment, self.ada, {"content": "Giraffe\n"})
+        self.assertEqual(response.status_code, 200)
+        self.assertIsNone(self.fresh(self.comment).edited_at)
+        self.assertEqual(self.fresh(self.comment).content, "Giraffe")
+        _token, secret = APIToken.create_for(user=self.bob, title="T", access="write")
+        response = self.client.post(
+            f"/api/v1/items/{self.todo.pk}/comments/",
+            {"content": "  Hello\n\n"},
+            content_type="application/json",
+            headers={"authorization": f"Bearer {secret}"},
+        )
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(Comment.objects.latest("pk").content, "Hello")
+
     def test_editing_and_deleting(self):
         response = self.api("patch", self.comment, self.ada, {"content": "Elephant"})
         self.assertEqual(response.status_code, 200)
