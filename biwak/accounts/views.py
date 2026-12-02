@@ -392,6 +392,7 @@ class AwayForm(Form):
         day = self.cleaned_data["away_until"]
         if day < timezone.localdate():
             raise forms.ValidationError(_("Choose today or a later day."))
+        operations.check_away_until(day)
         return day
 
     def clean_away_note(self):

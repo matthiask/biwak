@@ -76,6 +76,10 @@ class QuietHoursCLITest(test_cli.CLITest):
         result = self.biwak("away", "--until", "2026-11-01")
         self.assertEqual(result.exit_code, 1)
         self.assertIn("Choose today or a later day.", result.output)
+        # Within 20 years (verification round 13)
+        result = self.biwak("away", "--until", "2046-11-24")
+        self.assertEqual(result.exit_code, 1)
+        self.assertIn("Dates must be within 20 years of today.", result.output)
 
     def test_others_are_for_admins(self):
         bob = person("Bob")
