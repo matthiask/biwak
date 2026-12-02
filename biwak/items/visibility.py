@@ -99,7 +99,9 @@ def affected(item):
     )
     return {
         "items": len(pks),
-        "comments": Comment.objects.filter(item__in=[item.pk, *pks]).count(),
+        "comments": Comment.objects.filter(
+            item__in=[item.pk, *pks], deleted_at=None
+        ).count(),
         "clients": clients_of(item.project),
     }
 
@@ -140,7 +142,7 @@ def shown_by_moving_into(todos, project, *, visible):
         return None
     return {
         "items": len(shown),
-        "comments": Comment.objects.filter(item__in=shown).count(),
+        "comments": Comment.objects.filter(item__in=shown, deleted_at=None).count(),
         "clients": len(new),
     }
 
@@ -167,7 +169,7 @@ def shown_by_moving_items(items, folder):
         )
     return {
         "items": len(pks),
-        "comments": Comment.objects.filter(item__in=pks).count(),
+        "comments": Comment.objects.filter(item__in=pks, deleted_at=None).count(),
         "clients": clients_of(folder.project),
     }
 
@@ -196,7 +198,7 @@ def shown_by_restoring(item):
     )
     return {
         "items": len(pks),
-        "comments": Comment.objects.filter(item__in=pks).count(),
+        "comments": Comment.objects.filter(item__in=pks, deleted_at=None).count(),
         "clients": count,
     }
 

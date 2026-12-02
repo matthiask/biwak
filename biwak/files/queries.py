@@ -22,7 +22,10 @@ def board(project, user):
         messages = messages.filter(project=project)
     return messages.select_related(
         "creator", "message__category", "message__last_commenter"
-    ).annotate(comment_count=Count("comments"))
+    ).annotate(
+        # Deleted comments don't count (decided 2026-12-02)
+        comment_count=Count("comments", filter=Q(comments__deleted_at=None))
+    )
 
 
 def pinned_messages(messages):

@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Biwak\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-02 07:56+0100\n"
+"POT-Creation-Date: 2026-12-02 09:25+0100\n"
 "PO-Revision-Date: 2026-11-22 14:00+0100\n"
 "Last-Translator: Biwak\n"
 "Language-Team: German\n"
@@ -1108,6 +1108,11 @@ msgstr[1] "%(count)d Reaktionen von %(people)s."
 msgid "%(name)s (inactive)"
 msgstr "%(name)s (inaktiv)"
 
+#: biwak/activity/feed.py biwak/activity/mails.py
+#: biwak/templates/items/_comment_text.html biwak/templates/items/_peek.html
+msgid "Deleted comment"
+msgstr "Gelöschter Kommentar"
+
 #: biwak/activity/feed.py biwak/items/across.py biwak/items/list_merging.py
 #: biwak/items/views.py biwak/projects/template_views.py
 #, python-format
@@ -1522,11 +1527,6 @@ msgstr "Reaktionen darauf, dass du es erledigt hast:"
 #: biwak/activity/mails.py
 msgid "Reactions:"
 msgstr "Reaktionen:"
-
-#: biwak/activity/mails.py biwak/templates/items/_comment_text.html
-#: biwak/templates/items/_peek.html
-msgid "Deleted comment"
-msgstr "Gelöschter Kommentar"
 
 #: biwak/activity/mails.py biwak/organizations/activation.py
 #: biwak/projects/operations.py
@@ -4396,8 +4396,8 @@ msgid "Delete comment"
 msgstr "Kommentar löschen"
 
 #: biwak/items/views.py
-msgid "Its text, reactions and attached files are deleted for good; “Deleted comment” stays in its place."
-msgstr "Sein Text, seine Reaktionen und angehängten Dateien werden endgültig gelöscht; an seiner Stelle bleibt „Gelöschter Kommentar“."
+msgid "Its text, reactions and attached files are deleted; “Deleted comment” stays in its place."
+msgstr "Sein Text, seine Reaktionen und angehängten Dateien werden gelöscht; an seiner Stelle bleibt „Gelöschter Kommentar“."
 
 #: biwak/items/views.py
 msgid "This to-do was completed meanwhile: the changed repeat was saved on the next one, which carries the series."

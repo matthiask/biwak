@@ -963,18 +963,34 @@ def changeable_comment(request, pk):
 
 def comment_edit(request, pk):
     """Editing one's comment: a modal on the item's page (its "…" menu),
-    also a page; saving goes back to the page at the comment"""
+    also a page; saving goes back to the page at the comment. Like the
+    other edit forms it holds the editing marker (the comment's boxes
+    aren't ticked while it's open) and carries ``base``: ticked meanwhile,
+    the save is refused rather than undoing the tick (verification round
+    12, specs/editor.md)."""
     comment = changeable_comment(request, pk)
     item = comment.item
     form = CommentEditForm(request.POST or None, initial={"content": comment.content})
     form.mentions(item, "content")
+    base = request.POST.get("base") or editing.comment_version(comment)
     if form.is_valid():
         # Gone or deleted meanwhile: the refusal, a 410 the modal shows
         # above what was typed (``locks.RefusedMiddleware``)
-        ops.edit_comment(
-            comment, actor=request.user, content=form.cleaned_data["content"]
-        )
-        return redirect(comment.get_absolute_url())
+        try:
+            ops.edit_comment(
+                comment,
+                actor=request.user,
+                content=form.cleaned_data["content"],
+                base=request.POST.get("base"),
+            )
+        except editing.StaleEdit as exc:
+            form.add_error(
+                None,
+                editing.stale_message(request.user, item.project, exc.who, exc.when),
+            )
+        else:
+            return redirect(comment.get_absolute_url())
+    editing.start(item, request.user, comment=comment)
     return form_response(
         request,
         form,
@@ -983,7 +999,21 @@ def comment_edit(request, pk):
         cancel_url=comment.get_absolute_url(),
         submit_label=_("Save"),
         template="items/comment_form.html",
+        extra={"comment": comment, "base": base},
     )
+
+
+@require_POST
+def comment_editing(request, pk):
+    """The comment's edit form is open (renewed every minute,
+    frontend/editing.js) or, with ``release``, closed; while it's open
+    nobody ticks the comment's boxes (specs/editor.md)"""
+    comment = changeable_comment(request, pk)
+    if request.POST.get("release"):
+        editing.stop(comment.item, request.user, comment=comment)
+    else:
+        editing.start(comment.item, request.user, comment=comment)
+    return HttpResponse(status=204)
 
 
 def comment_delete(request, pk):
@@ -996,7 +1026,7 @@ def comment_delete(request, pk):
             None,
             title=_("Delete comment"),
             intro=_(
-                "Its text, reactions and attached files are deleted for good;"
+                "Its text, reactions and attached files are deleted;"
                 " “Deleted comment” stays in its place."
             ),
             item=comment.item,
@@ -1185,14 +1215,17 @@ def todo_peek(request, pk):
     """The notes in full and the latest comments below a row, without
     leaving the list (htmx, specs/glance.md); no forms"""
     item = item_for(request, pk, Kind.TODO)
+    comments = glance.peek_comments(item)
     return render(
         request,
         "items/_peek.html",
         {
             "item": item,
             "todo": item.todo,
-            "comments": glance.peek_comments(item),
-            "comment_count": item.comments.count(),
+            "comments": comments,
+            # Deleted comments show, but don't count (decided 2026-12-02)
+            "comment_count": item.comments.filter(deleted_at=None).count(),
+            "shown_count": sum(comment.deleted_at is None for comment in comments),
         },
     )
 

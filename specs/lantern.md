@@ -131,6 +131,10 @@ verification round 2).
   the mark: an edit merged in after reading is mailed and pushed as
   usual (decided 2026-11-29 by the user, verification round 4: it stayed
   unmailed for good).
+- **A mention removed before its mail** takes its notification out of
+  the lantern, unless it was read, pushed or marked unread since the
+  mention: those stay (decided 2026-12-02 by the user, verification
+  round 12; `notifications.md`, "Removed mentions").
 - **Switching mail back from "none":** whatever is unread and wasn't
   marked unread by hand goes with the next mail or digest. To a mail
   per change (decided 2026-11-28, it was a mail per item): what piled

@@ -48,6 +48,7 @@ urlpatterns = [
     path("todos/<int:pk>/keep/", views.todo_keep, name="todo_keep"),
     path("keep/<str:token>/", views.todo_keep_link, name="todo_keep_link"),
     path("comments/<int:pk>/edit/", views.comment_edit, name="comment_edit"),
+    path("comments/<int:pk>/editing/", views.comment_editing, name="comment_editing"),
     path("comments/<int:pk>/delete/", views.comment_delete, name="comment_delete"),
     path("items/<int:pk>/subscription/", views.subscription, name="subscription"),
     path("items/<int:pk>/switch/", views.switch, name="switch"),

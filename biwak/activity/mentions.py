@@ -431,20 +431,24 @@ def _follow_text(told_event, ids, told_ids):
     # A merged edit (``record()``): only who the text mentions after its
     # last change; somebody mentioned in an earlier part and removed
     # again doesn't count (consistent, 2026-11-28; not told either,
-    # ``forget_mentions()``, decided 2026-12-02), unless mailed about it
-    # (an edited comment's event)
+    # ``forget_mentions()``, decided 2026-12-02), unless their notification
+    # was seen since: those it kept (mailed, pushed, read or marked unread;
+    # verification round 12)
     before = told_event.data.get("mentioned", [])
-    mailed = set()
+    seen = set()
     if dropped := set(before) - ids:
-        mailed = set(
-            Notification.objects.filter(
-                event=told_event,
-                user__in=dropped,
-                sent_at__isnull=False,
-                skipped=False,
-            ).values_list("user", flat=True)
+        seen = set(
+            Notification.objects
+            .filter(event=told_event, user__in=dropped)
+            .filter(
+                models.Q(sent_at__isnull=False, skipped=False)
+                | models.Q(pushed_at__isnull=False, push_skipped=False)
+                | models.Q(read_at__isnull=False)
+                | models.Q(marked_unread_at__isnull=False)
+            )
+            .values_list("user", flat=True)
         )
-    mentioned = sorted((set(before) & (ids | mailed)) | told_ids)
+    mentioned = sorted((set(before) & (ids | seen)) | told_ids)
     unmentioned = told_event.data.get("unmentioned", [])
     again = sorted(set(unmentioned) - told_ids)
     if mentioned == before and again == unmentioned:

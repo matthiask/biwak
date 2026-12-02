@@ -2,6 +2,7 @@
 GitHub issue #12, specs/core.md, "Comments"): the operations, the pages,
 the API, search and what stays as it was"""
 
+import datetime as dt
 from unittest.mock import patch
 
 from django.core.exceptions import PermissionDenied, ValidationError
@@ -15,8 +16,8 @@ from biwak.activity.notify import notify
 from biwak.activity.operations import subscribe
 from biwak.files.models import Attachment
 from biwak.files.test_attachments import upload
-from biwak.items import operations as ops
-from biwak.items.models import Comment
+from biwak.items import editing, operations as ops
+from biwak.items.models import Comment, Item
 from biwak.palette.test_actions import palette_data
 from biwak.reactions import operations as reaction_ops
 from biwak.reactions.models import Reaction
@@ -104,11 +105,12 @@ class OperationsTest(Fixture):
         comment = self.fresh(self.comment)
         self.assertEqual(comment.content, "")
         self.assertIsNotNone(comment.deleted_at)
-        # Its reactions go, the item's stay; the events stay as they were
+        # Its reactions go (and their events), the item's stay; the other
+        # events stay as they were
         self.assertEqual(
             list(Reaction.objects.values_list("comment", flat=True)), [None]
         )
-        self.assertEqual(Event.objects.count(), events)
+        self.assertEqual(Event.objects.count(), events - 1)
         # Neither edited nor deleted again
         with self.assertRaises(ops.CommentDeleted):
             ops.edit_comment(comment, actor=self.ada, content="Back")
@@ -117,6 +119,32 @@ class OperationsTest(Fixture):
         # Nobody reacts to it anymore
         with self.assertRaises(ValidationError):
             reaction_ops.add_reaction(self.bob, "👍", comment=comment)
+
+    def test_deleting_removes_its_reactions_events(self):
+        """As removing a reaction does: out of the feed and the lantern
+        (verification round 12); the item's reactions' stay"""
+        reaction_ops.toggle_reaction(self.bob, "👍", comment=self.comment)
+        reaction_ops.toggle_reaction(self.cleo, "👍", item=self.todo)
+        with self.captureOnCommitCallbacks(execute=True):
+            ops.delete_comment(self.comment, actor=self.ada)
+        self.assertEqual(
+            list(
+                Event.objects.filter(action="reacted").values_list("actor", flat=True)
+            ),
+            [self.cleo.pk],
+        )
+        self.assertFalse(
+            Notification.objects.filter(event__action="reacted", user=self.ada)
+        )
+
+    def test_reacting_to_a_comment_deleted_meanwhile(self):
+        """Read before it was deleted: refused under the project's lock
+        (verification round 12)"""
+        stale = Comment.objects.get(pk=self.comment.pk)
+        ops.delete_comment(self.comment, actor=self.ada)
+        with self.assertRaises(ValidationError):
+            reaction_ops.add_reaction(self.bob, "👍", comment=stale)
+        self.assertFalse(Reaction.objects.exists())
 
     def test_deleting_drops_its_attachments(self):
         """Those only the comment references; one the to-do's notes
@@ -134,6 +162,36 @@ class OperationsTest(Fixture):
             ),
         )
         self.assertEqual(Attachment.objects.filter(item=self.todo).count(), 2)
+        ops.delete_comment(comment, actor=self.ada)
+        self.assertEqual(
+            list(Attachment.objects.values_list("name", flat=True)), ["shared.png"]
+        )
+
+    def test_editing_drops_attachments_edited_out(self):
+        """A file edited out of a comment goes unless another text of the
+        item uses it, as when deleting (decided 2026-12-02, verification
+        round 12: it survived deleting the comment)"""
+        only = upload(self.project, self.ada, "only.png")
+        shared = upload(self.project, self.ada, "shared.png")
+        kept = upload(self.project, self.ada, "kept.png")
+        ops.update_todo(
+            self.todo, actor=self.ada, notes=f"![shared](attachment:{shared.key})"
+        )
+        comment = ops.add_comment(
+            self.todo,
+            author=self.ada,
+            content=(
+                f"![only](attachment:{only.key}) ![shared](attachment:{shared.key})"
+                f" ![kept](attachment:{kept.key})"
+            ),
+        )
+        ops.edit_comment(
+            comment, actor=self.ada, content=f"![kept](attachment:{kept.key})"
+        )
+        self.assertEqual(
+            sorted(Attachment.objects.values_list("name", flat=True)),
+            ["kept.png", "shared.png"],
+        )
         ops.delete_comment(comment, actor=self.ada)
         self.assertEqual(
             list(Attachment.objects.values_list("name", flat=True)), ["shared.png"]
@@ -249,6 +307,10 @@ class PagesTest(Fixture):
         response = self.client.get(self.delete_url(self.comment), headers=MODAL)
         assert_modal(self, response, title="Delete comment")
         self.assertContains(response, "btn-destructive")
+        # Not "for good": the audit log keeps the text (decided 2026-12-02,
+        # verification round 12)
+        self.assertContains(response, "attached files are deleted;")
+        self.assertNotContains(response, "for good")
         self.assertIsNone(self.fresh(self.comment).deleted_at)
         self.client.post(self.delete_url(self.comment))
         self.assertIsNotNone(self.fresh(self.comment).deleted_at)
@@ -310,6 +372,121 @@ class PagesTest(Fixture):
         self.assertEqual(edits(), [])
 
 
+class DeletedDontCountTest(Fixture):
+    """Deleted comments don't count: comment counts, a message's last
+    activity and last commenter; the feed and pushes say "Deleted
+    comment" (decided 2026-12-02, verification round 12)"""
+
+    def test_counts(self):
+        from biwak.files import queries
+        from biwak.items import glance, visibility
+
+        ops.delete_comment(self.clients, actor=self.cleo)
+        todo = glance.with_signals(Item.objects.filter(pk=self.todo.pk)).get()
+        self.assertEqual(todo.comment_count, 1)
+        # Nor in the switch's question of what clients would see
+        self.assertEqual(visibility.affected(self.todo.parent)["comments"], 1)
+        self.client.force_login(self.ada)
+        response = self.client.get(reverse("todo_peek", args=[self.todo.pk]))
+        self.assertEqual(response.context["comment_count"], 1)
+        self.assertEqual(response.context["shown_count"], 1)
+        self.assertNotContains(response, "The latest")
+        message = ops.create_message(
+            project=self.project, title="Plan", creator=self.ada, visible=True
+        )
+        first = ops.add_comment(message, author=self.bob, content="Yes")
+        last = ops.add_comment(message, author=self.cleo, content="No")
+        Item.objects.filter(pk=message.pk).update(
+            created_at=timezone.now() - dt.timedelta(hours=2)
+        )
+        Comment.objects.filter(pk=first.pk).update(
+            created_at=timezone.now() - dt.timedelta(hours=1)
+        )
+        ops.refresh_message_activity(message)
+        ops.delete_comment(last, actor=self.cleo)
+        row = queries.board(self.project, self.ada).get(pk=message.pk)
+        self.assertEqual(row.comment_count, 1)
+        self.assertEqual(row.message.last_commenter, self.bob)
+        self.assertEqual(
+            row.message.last_activity_at, Comment.objects.get(pk=first.pk).created_at
+        )
+
+    def test_the_feed_and_pushes(self):
+        from biwak.activity import feed
+
+        ops.delete_comment(self.comment, actor=self.ada)
+        event = ops.comment_event(self.comment)
+        feed.add_excerpts([event])
+        self.assertEqual(event.excerpt, "Deleted comment")
+
+
+class TickingWhileEditingTest(Fixture):
+    """The comment's edit form holds the editing marker and carries
+    ``base``, like the other edit forms: a tick isn't lost by saving it
+    (verification round 12, specs/editor.md)"""
+
+    def setUp(self):
+        super().setUp()
+        self.pegs = ops.add_comment(self.todo, author=self.ada, content="- [ ] Pegs")
+        self.client.force_login(self.ada)
+
+    def tick(self, user, comment=None):
+        text = self.fresh(comment).content if comment else ops.text_of(self.todo)
+        return ops.tick(
+            self.todo,
+            actor=user,
+            index=0,
+            version=checklists.text_hash(text),
+            comment=comment,
+        )
+
+    def test_the_form_holds_the_marker(self):
+        url = reverse("comment_edit", args=[self.pegs.pk])
+        response = self.client.get(url, headers=MODAL)
+        self.assertContains(response, 'name="base"')
+        self.assertContains(response, reverse("comment_editing", args=[self.pegs.pk]))
+        with self.assertRaises(editing.BeingEdited):
+            self.tick(self.bob, self.pegs)
+        # Only this comment's boxes wait, not the to-do's
+        ops.update_todo(self.todo, actor=self.bob, notes="- [ ] Poles")
+        self.tick(self.bob)
+        self.assertEqual(editing.holders(self.todo), [])
+        # Saving gives it back
+        response = self.client.post(
+            url,
+            {"content": "- [ ] Pegs and poles", "base": response.context["base"]},
+        )
+        self.assertEqual(response.status_code, 302)
+        self.tick(self.bob, self.pegs)
+        self.assertEqual(self.fresh(self.pegs).content, "- [x] Pegs and poles")
+
+    def test_a_tick_meanwhile_isnt_lost(self):
+        url = reverse("comment_edit", args=[self.pegs.pk])
+        base = self.client.get(url, headers=MODAL).context["base"]
+        # The form's tab was left (released), Bob ticks meanwhile
+        response = self.client.post(
+            reverse("comment_editing", args=[self.pegs.pk]), {"release": "1"}
+        )
+        self.assertEqual(response.status_code, 204)
+        self.tick(self.bob, self.pegs)
+        response = self.client.post(
+            url, {"content": "- [ ] Pegs, all of them", "base": base}, headers=MODAL
+        )
+        self.assertContains(response, "your changes weren")
+        self.assertEqual(self.fresh(self.pegs).content, "- [x] Pegs")
+        self.assertIsNone(self.fresh(self.pegs).edited_at)
+
+    def test_the_marker(self):
+        url = reverse("comment_editing", args=[self.pegs.pk])
+        self.assertEqual(self.client.post(url).status_code, 204)
+        self.assertEqual(editing.holders(self.todo, comment=self.pegs), [self.ada])
+        self.client.post(url, {"release": "1"})
+        self.assertEqual(editing.holders(self.todo, comment=self.pegs), [])
+        # Only its author
+        self.client.force_login(self.bob)
+        self.assertEqual(self.client.post(url).status_code, 403)
+
+
 class APITest(Fixture):
     def api(self, method, comment, user, data=None):
         _token, secret = APIToken.create_for(user=user, title="T", access="write")
@@ -319,6 +496,23 @@ class APITest(Fixture):
             content_type="application/json",
             headers={"authorization": f"Bearer {secret}"},
         )
+
+    def test_stripped_like_the_forms(self):
+        """The CLI's text from standard input ends with a newline: the same
+        text isn't an edit (verification round 12)"""
+        response = self.api("patch", self.comment, self.ada, {"content": "Giraffe\n"})
+        self.assertEqual(response.status_code, 200)
+        self.assertIsNone(self.fresh(self.comment).edited_at)
+        self.assertEqual(self.fresh(self.comment).content, "Giraffe")
+        _token, secret = APIToken.create_for(user=self.bob, title="T", access="write")
+        response = self.client.post(
+            f"/api/v1/items/{self.todo.pk}/comments/",
+            {"content": "  Hello\n\n"},
+            content_type="application/json",
+            headers={"authorization": f"Bearer {secret}"},
+        )
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(Comment.objects.latest("pk").content, "Hello")
 
     def test_editing_and_deleting(self):
         response = self.api("patch", self.comment, self.ada, {"content": "Elephant"})
@@ -427,6 +621,57 @@ class MentionsTest(Fixture):
         self.assertEqual(self.told(self.bob), 1)
         self.assertEqual(self.told(self.bob, sent_at=None), 0)
 
+    def test_mailed_before_the_mention(self):
+        """The event no longer "mentions" Bob once the mention is removed:
+        his mail was about the comment, not the mention (verification
+        round 12)"""
+        subscribe(self.bob, self.todo)
+        comment = self.post("Giraffe")
+        Notification.objects.update(sent_at=timezone.now())
+        self.edit(comment, f"Giraffe, {self.mention(self.bob)}?")
+        self.edit(comment, "Giraffe")
+        self.assertEqual(self.told(self.bob), 1)
+        self.assertNotIn("mentioned", ops.comment_event(comment).data)
+        self.assertNotIn("unmentioned", ops.comment_event(comment).data)
+
+    def test_subscribed_after_the_comment(self):
+        """Bob subscribed after it was posted was never told of the comment:
+        a mention added by an edit and removed tells him nothing
+        (``told_anyway()`` compares with the event's time, verification
+        round 12)"""
+        comment = self.post("Giraffe")
+        subscribe(self.bob, self.todo)
+        self.edit(comment, f"Giraffe, {self.mention(self.bob)}?")
+        self.assertEqual(self.told(self.bob), 1)
+        self.edit(comment, "Giraffe")
+        self.assertEqual(self.told(self.bob), 0)
+
+    def test_seen_notifications_stay(self):
+        """Read, pushed or marked unread, a notification stays when its
+        mention is removed, and the event still mentions them; only
+        unread, unmailed, unpushed ones go (decided 2026-12-02 by the user,
+        verification round 12)"""
+        eve, fay, gus = person("Eve"), person("Fay"), person("Gus")
+        for user in [eve, fay, gus]:
+            self.project.memberships.create(user=user)
+        comment = self.post("Giraffe")
+        self.edit(
+            comment,
+            " ".join(self.mention(user) for user in [self.bob, eve, fay, gus]),
+        )
+        now = timezone.now()
+        Notification.objects.filter(user=self.bob).update(read_at=now)
+        Notification.objects.filter(user=eve).update(pushed_at=now)
+        Notification.objects.filter(user=fay).update(marked_unread_at=now)
+        self.edit(comment, "Giraffe")
+        for user in [self.bob, eve, fay]:
+            self.assertEqual(self.told(user), 1)
+        self.assertEqual(self.told(gus), 0)
+        self.assertEqual(
+            ops.comment_event(comment).data["mentioned"],
+            sorted([self.bob.pk, eve.pk, fay.pk]),
+        )
+
     def test_a_mention_removed_before_the_mail(self):
         comment = self.post(f"Giraffe, {self.mention(self.bob)}?")
         self.assertEqual(self.told(self.bob), 1)
@@ -488,6 +733,30 @@ class MentionsTest(Fixture):
         self.edit(mine, f"Thanks, {self.mention(self.bob)}", actor=self.cleo)
         self.assertEqual(self.told(self.bob, event=ops.comment_event(mine)), 1)
         self.assertEqual(self.told(self.bob, event=ops.comment_event(comment)), 0)
+
+    def test_a_client_mentioned_on_an_item_visible_now(self):
+        """A comment posted while its item was internal: a client mentioned
+        by an edit once the item is visible is told (decided 2026-12-02,
+        verification round 12); its other clients still aren't"""
+        from biwak.activity import lantern
+
+        internal = self.secret.parent
+        comment = ops.add_comment(self.secret, author=self.ada, content="Budget")
+        eve = person("Eve", client=True)
+        self.project.memberships.create(user=eve)
+        ops.set_visibility(internal, visible=True, actor=self.ada)
+        self.edit(comment, f"Budget, {self.mention(eve)}?")
+        notification = Notification.objects.get(user=eve, event__item=self.secret)
+        self.assertEqual(notification.event, ops.comment_event(comment))
+        self.assertEqual(list(lantern.notifications_for(eve)), [notification])
+        # Cleo, subscribed to the to-do, isn't told of it
+        self.assertEqual(self.told(self.cleo, event__item=self.secret), 0)
+        # Hidden again and mentioned anew: nobody's told
+        self.edit(comment, "Budget")
+        self.assertEqual(self.told(eve), 0)
+        ops.set_visibility(internal, visible=False, actor=self.ada)
+        self.edit(comment, f"Budget, {self.mention(eve)}!")
+        self.assertEqual(self.told(eve), 0)
 
     def test_the_page(self):
         comment = self.post("Giraffe")

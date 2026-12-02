@@ -18,7 +18,9 @@ Du abonnierst einen Eintrag, wenn du:
   ihm zugewiesen wirst oder ihn kommentierst;
 - darin erwähnt wirst (tippe `@` und einen Namen in einen Text), egal
   mit welcher Stufe. Wird die Erwähnung wieder entfernt, bevor ihre Mail
-  verschickt ist, kommt keine Mail; das Abonnement bleibt;
+  verschickt ist, kommt keine Mail und sie verschwindet aus der Laterne,
+  ausser du hast sie schon gelesen oder als Push-Benachrichtigung
+  bekommen; das Abonnement bleibt;
 - im Projekt bist, wenn jemand eine Mitteilung, ein Dokument oder eine
   Datei veröffentlicht, falls deine Stufe „Alles“ ist oder du ihren
   Ordner abonniert hast, oder wenn sie dich mit Namen hinzufügen

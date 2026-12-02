@@ -168,6 +168,27 @@ class AnsweringTest(AnswerTestCase):
             ],
         )
 
+    def test_the_api_strips_like_the_form(self):
+        """The CLI's answer from standard input ends with a newline: the
+        same text again is no change (verification round 12)"""
+        from biwak.accounts.models import APIToken
+        from biwak.activity.models import Action, Event
+
+        _token, secret = APIToken.create_for(user=self.bob, title="T", access="write")
+
+        def post(content):
+            return self.client.post(
+                f"/api/v1/checkins/{self.item.pk}/answer/",
+                {"content": content},
+                content_type="application/json",
+                headers={"authorization": f"Bearer {secret}"},
+            )
+
+        self.assertEqual(post("Fine\n").status_code, 200)
+        self.assertEqual(Answer.objects.get().content, "Fine")
+        self.assertEqual(post("Fine\n").status_code, 200)
+        self.assertFalse(Event.objects.filter(action=Action.EDITED).exists())
+
     def test_people_removed_still_answer_and_their_answers_stay(self):
         ops.answer(self.item, user=self.bob, content="Before")
         ops.set_people(self.item, [self.ada], actor=self.ada)

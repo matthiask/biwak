@@ -40,24 +40,29 @@ class StaleEdit(Exception):
         self.when = when
 
 
-def start(item, user, *, now=None):
-    """The form is open (again)"""
+def start(item, user, *, now=None, comment=None):
+    """The form is open (again); ``comment``: the form of that comment of
+    the item"""
     Editing.objects.update_or_create(
-        item=item, user=user, defaults={"seen_at": now or timezone.now()}
+        item=item,
+        comment=comment,
+        user=user,
+        defaults={"seen_at": now or timezone.now()},
     )
 
 
-def stop(item, user):
+def stop(item, user, *, comment=None):
     """The form is saved or cancelled"""
-    Editing.objects.filter(item=item, user=user).delete()
+    Editing.objects.filter(item=item, comment=comment, user=user).delete()
 
 
-def holders(item, *, now=None):
-    """The people with the item's form open, longest first"""
+def holders(item, *, now=None, comment=None):
+    """The people with the item's form open (or ``comment``'s), longest
+    first"""
     since = (now or timezone.now()) - TTL
     rows = (
         Editing.objects
-        .filter(item=item, seen_at__gt=since)
+        .filter(item=item, comment=comment, seen_at__gt=since)
         .select_related("user")
         .order_by("seen_at", "pk")
     )
@@ -112,6 +117,22 @@ def last_change(item):
     if event is None:
         return item.creator, item.created_at
     return event.actor, event.created_at
+
+
+def comment_version(comment):
+    """What a comment's edit form carries: the hash of its text"""
+    return checklists.text_hash(comment.content)
+
+
+def check_comment_base(comment, base):
+    """``StaleEdit`` if the comment's text changed since its form (which
+    carried ``base``) opened: ticked (by somebody unknown) or edited by its
+    author elsewhere; no ``base``, no check. Call it with the comment
+    locked."""
+    if not base or comment_version(comment) == base:
+        return
+    edited = comment.edited_at is not None and comment.edited_at >= comment.updated_at
+    raise StaleEdit(comment.author if edited else None, comment.updated_at)
 
 
 # Messages -----------------------------------------------------------------

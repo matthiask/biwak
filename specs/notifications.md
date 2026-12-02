@@ -257,15 +257,27 @@ outside changed nothing but fields the batch changed (decided
   unless the event tells them anyway (`notify.told_anyway()`):
   subscribed to the item no later than the mention (the subscription's
   `created_at` against the mention's; posting subscribes those told by
-  default before the mentions for this), or, about a new item, through
+  default before the mentions for this; for a comment's mention added
+  by an edit against the comment's event, since subscribing after the
+  comment was posted told nobody of it: found 2026-12-02, verification
+  round 12), or, about a new item, through
   its container (on "everything", a check-in's answers to those wanting
   a mail each). Assigned, the assignment's own notification tells them.
   Those whose notification went are the event's `unmentioned`, which
   `candidates()` leaves out unless mentioned again: a merged edit
-  telling its subscribers doesn't bring it back. Once mailed, nothing
-  changes (the event stays "mentioning" them); a notification waiting
-  since a mail, which only a mention since brought, goes. A push sent
-  stays sent. **The subscription the mention made stays** (decided
+  telling its subscribers doesn't bring it back. Only while the mention
+  was their one reason to be told (decided 2026-12-02 by the user,
+  verification round 12): commenting, being assigned, subscribing or
+  being added as a subscriber later brings them back
+  (`operations.bring_back()`). **Seen since the
+  mention, nothing changes** (decided 2026-12-02 by the user,
+  verification round 12): mailed, pushed, read or marked unread in the
+  lantern after the mention, the notification stays and the event stays
+  "mentioning" them; only unread, unmailed, unpushed ones go. Mailed
+  before the mention, the mail was about the event, not the mention: the
+  notification waiting since, which only the mention brought, goes, and
+  the event no longer "mentions" them (found 2026-12-02, verification
+  round 12: it kept "mentioning" them). **The subscription the mention made stays** (decided
   2026-12-02: undoing it would need new stored data, since an explicit
   subscription also deletes an earlier unsubscription), so the person
   hears about later changes as a subscriber.

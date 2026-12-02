@@ -55,6 +55,17 @@ function watch(form) {
       stop()
       announce(url, true)
     })
+  // A form in the modal (a comment's, frontend/modal.js) gives it back when
+  // the dialog closes: Cancel, Escape. Saved, the server did already.
+  form.closest("dialog")?.addEventListener(
+    "close",
+    () => {
+      if (!timer) return
+      stop()
+      announce(url, true)
+    },
+    { once: true },
+  )
 }
 
 function watchAll(root) {

@@ -21,6 +21,7 @@ from biwak.api_conventions import (
     ItemOut,
     PersonOut,
     Refused,
+    Text,
     Title,
     ask,
     html,
@@ -413,7 +414,7 @@ def _occurrence(item, occurrence_id):
 
 
 class AnswerIn(Schema):
-    content: str
+    content: Text
     occurrence_id: int | None = None
     answer_id: int | None = Field(
         default=None,

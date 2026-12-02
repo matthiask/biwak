@@ -106,14 +106,26 @@ by editing built 2026-12-02.
   "edited" after its date, the time of the last edit on hover
   (`{% edited comment %}`). Ticking a box of a comment isn't editing
   (it changes `updated_at` only). Saving the same text changes nothing.
+  A file edited out of the comment is dropped unless another text of
+  the item uses it, the rule deleting uses (`attachments.drop()`;
+  decided 2026-12-02, verification round 12: it survived deleting the
+  comment, its URL still serving it).
 - **Deleting** doesn't remove the row, which would be confusing: the
-  text is emptied, `deleted_at` stored, its reactions deleted and its
+  text is emptied, `deleted_at` stored, its reactions deleted (their
+  `reacted` events too, as removing a reaction does) and its
   attachments (those no other text of the item references,
   `attachments.drop()`). The row stays with its author and date and a
   muted "Deleted comment" instead of the text, everywhere comments show
-  (pages, the peek, mails not yet sent). No reactions, no editing and
+  (pages, the peek, mails not yet sent, the feed's and pushes' excerpt).
+  **Deleted comments don't count** (decided 2026-12-02, verification
+  round 12): not in comment counts (to-dos' signals, message rows and
+  the API's `comment_count`, the peek's "latest N of M", the switch's
+  question), nor for a message's last activity and last commenter
+  (`refresh_message_activity()`, again when one is deleted). No reactions, no editing and
   no deleting once deleted (410). Deleting asks first (a question
-  modal, `destructive`, like the trash).
+  modal, `destructive`, like the trash), saying "deleted", not "for
+  good": the audit log keeps edited and deleted texts (decided
+  2026-12-02, verification round 12).
 - **Mentions** (decided 2026-12-02 by the user, it was "nothing
   changes"): editing records no event and the comment's subscribers
   aren't told, but a mention it adds tells and subscribes the person,
@@ -130,6 +142,14 @@ by editing built 2026-12-02.
   sent, the comment's other subscribers' notifications, mail replies
   and subscriptions stay as they were. The open pages of the item
   update (`announce.changed()`).
+- **A client mentioned by an edit is told when they see the item now**
+  (decided 2026-12-02, verification round 12): a comment posted while
+  its item was internal has an internal `commented` event, which never
+  tells clients; a client newly mentioned once the item is visible makes
+  it visible (with the item's title of now: the comment is theirs to see
+  already), so `notify(only=)` tells them. Mentions on items clients
+  don't see never tell them (they aren't mentions), and every other
+  event internal at the time still never tells clients (`access.md`).
 - **Pages:** the author's "…" menu on each comment (`items/_comment_menu.html`):
   "Edit comment…" (modal with the Markdown field and attachments,
   `comment_edit`) and "Delete comment…" (`comment_delete`). The palette

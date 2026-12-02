@@ -260,9 +260,14 @@ class Editing(models.Model):
     """Somebody has the item's edit form open (specs/editor.md): set when
     the form opens, renewed by it every minute, gone when it's saved or
     cancelled; it counts for ``biwak.items.editing.TTL`` after the last
-    renewal. Transient, so not in the audit log."""
+    renewal. Transient, so not in the audit log. ``comment``: the edit form
+    of one of the item's comments, which holds only that comment's boxes
+    (verification round 12)."""
 
     item = models.ForeignKey(Item, on_delete=models.CASCADE, related_name="editing")
+    comment = models.ForeignKey(
+        "Comment", on_delete=models.CASCADE, null=True, blank=True, related_name="+"
+    )
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="+"
     )
@@ -270,7 +275,16 @@ class Editing(models.Model):
 
     class Meta:
         constraints = [
-            models.UniqueConstraint(fields=["item", "user"], name="editing_unique")
+            models.UniqueConstraint(
+                fields=["item", "user"],
+                condition=models.Q(comment=None),
+                name="editing_unique",
+            ),
+            models.UniqueConstraint(
+                fields=["comment", "user"],
+                condition=models.Q(comment__isnull=False),
+                name="editing_comment_unique",
+            ),
         ]
         indexes = [models.Index(fields=["seen_at"])]
 

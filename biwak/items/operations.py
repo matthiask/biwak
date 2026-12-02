@@ -30,6 +30,7 @@ from biwak.activity import mentions
 from biwak.activity.models import Action, Event, LevelOverride, Subscription
 from biwak.activity.notify import notify_people, watchers, who_can_see
 from biwak.activity.operations import (
+    bring_back,
     is_importing,
     read_by_acting,
     record,
@@ -780,7 +781,8 @@ def add_comment(item, *, author, content):
     item = found
     content = attachments.link(item, content, actor=author)
     comment = Comment.objects.create(item=item, author=author, content=content)
-    subscribe(author, item, explicit=False)
+    if subscribe(author, item, explicit=False) is not None:
+        bring_back(author, item)
     event = record(
         actor=author,
         action=Action.COMMENTED,
@@ -849,7 +851,12 @@ def _comment_mentions(comment, content, *, actor, previous):
     and told after the commit, nobody else (``notify(only=)``; a mail
     about the comment sent already, a new one), and mentions removed
     before their mail send none (decided 2026-12-02 by the user). No new
-    event."""
+    event. A client newly mentioned (the item visible to clients now,
+    ``mentions.update()`` mentions only who sees it) is told even if the
+    comment was posted while the item was internal: its event becomes
+    visible, with the item's title of now (decided 2026-12-02 by the
+    user, verification round 12; the comment is theirs to see already).
+    Every other internal event still never tells clients."""
     from biwak.activity.notify import notify
 
     event = comment_event(comment)
@@ -861,24 +868,57 @@ def _comment_mentions(comment, content, *, actor, previous):
         event=event,
         previous=previous,
     )
+    if (
+        event is not None
+        and not event.is_client_visible
+        and any(user.is_client for user in newly)
+    ):
+        event.is_client_visible = True
+        event.data["title"] = comment.item.title
+        event.save(update_fields=["is_client_visible", "data"])
     if newly and event is not None:
         ids = [user.pk for user in newly]
         transaction.on_commit(lambda: notify(event.pk, only=ids), robust=True)
 
 
+def _other_texts(comment):
+    """The item's texts but the comment, whose attachments stay when the
+    comment drops them (``attachments.drop()``): its own text, its other
+    comments, a doc's versions"""
+    item = comment.item
+    others = [
+        text_of(item),
+        *item.comments.exclude(pk=comment.pk).values_list("content", flat=True),
+    ]
+    if item.kind == Kind.DOC:
+        others += DocVersion.objects.filter(doc=item.pk).values_list(
+            "content", flat=True
+        )
+    return others
+
+
 @transaction.atomic
-def edit_comment(comment, *, actor, content):
+def edit_comment(comment, *, actor, content, base=None):
     """Its author's new text, no time limit; ``edited_at`` says when
-    (shown as "edited"). No event, the comment's subscribers aren't told;
+    (shown as "edited"). Files edited out are dropped unless another text
+    of the item uses them. No event, the comment's subscribers aren't told;
     people newly mentioned are subscribed and told through the comment's
     event, a mention removed before its mail sends none
     (``_comment_mentions()``, decided 2026-12-02 by the user, GitHub issue
-    #12). The pages showing the item update. Returns the comment."""
+    #12). The pages showing the item update. ``base``: the
+    ``editing.comment_version()`` the form carried, so
+    ``editing.StaleEdit`` if it was ticked meanwhile (verification round
+    12); the form's editing marker goes. Returns the comment."""
     comment = _locked_comment(comment, actor)
     item = comment.item
+    editing.check_comment_base(comment, base)
+    editing.stop(item, actor, comment=comment)
     content = attachments.link(item, content, actor=actor)
     if content != comment.content:
         previous = comment.content
+        # Files edited out go, unless another text of the item uses them
+        # (decided 2026-12-02, verification round 12)
+        attachments.drop(item, previous, keep=[content, *_other_texts(comment)])
         comment.content = content
         comment.edited_at = comment.updated_at = timezone.now()
         comment.save(update_fields=["content", "edited_at", "updated_at"])
@@ -891,47 +931,44 @@ def edit_comment(comment, *, actor, content):
 @transaction.atomic
 def delete_comment(comment, *, actor):
     """Its author deletes it: not removed, which would be confusing (the
-    replies after it), but emptied, ``deleted_at`` set, its reactions and
-    attachments gone; the row stays with author and date, saying "Deleted
+    replies after it), but emptied, ``deleted_at`` set, its reactions (and
+    their events) and attachments gone; the row stays with author and date, saying "Deleted
     comment" (decided 2026-12-02, GitHub issue #12). Its mentions are
     removed: those not mailed yet send nothing (``_comment_mentions()``,
     decided 2026-12-02 by the user); the other notifications and mails
     about it stay as they were. Returns the comment."""
-    from biwak.reactions.models import Reaction
+    from biwak.reactions.operations import drop_comment_reactions
 
     comment = _locked_comment(comment, actor)
     item = comment.item
-    others = [
-        text_of(item),
-        *item.comments.exclude(pk=comment.pk).values_list("content", flat=True),
-    ]
-    if item.kind == Kind.DOC:
-        others += DocVersion.objects.filter(doc=item.pk).values_list(
-            "content", flat=True
-        )
-    attachments.drop(item, comment.content, keep=others)
-    Reaction.objects.filter(comment=comment).delete()
+    attachments.drop(item, comment.content, keep=_other_texts(comment))
+    drop_comment_reactions(comment)
     _comment_mentions(comment, "", actor=actor, previous=comment.content)
     comment.content = ""
     comment.deleted_at = comment.updated_at = timezone.now()
     comment.save(update_fields=["content", "deleted_at", "updated_at"])
+    if item.kind == Kind.MESSAGE:
+        refresh_message_activity(item)
     live.changed(item, action="comment_deleted", actor=actor)
     read_by_acting(actor, item)
     return comment
 
 
 # The later of posting and the latest comment of messages, and who wrote
-# that comment (specs/files.md, "The order"); editing doesn't count. For one
+# that comment (specs/files.md, "The order"); editing doesn't count, nor do
+# deleted comments (decided 2026-12-02, verification round 12). For one
 # message (``refresh_message_activity()``) and, without the condition, all
 # of them (the data migration).
 MESSAGE_ACTIVITY_SQL = """
 UPDATE items_message m SET
   last_activity_at = GREATEST(
     i.created_at,
-    (SELECT max(c.created_at) FROM items_comment c WHERE c.item_id = m.item_id)
+    (SELECT max(c.created_at) FROM items_comment c
+     WHERE c.item_id = m.item_id AND c.deleted_at IS NULL)
   ),
   last_commenter_id = (
-    SELECT c.author_id FROM items_comment c WHERE c.item_id = m.item_id
+    SELECT c.author_id FROM items_comment c
+    WHERE c.item_id = m.item_id AND c.deleted_at IS NULL
     ORDER BY c.created_at DESC, c.id DESC LIMIT 1
   )
 FROM items_item i
@@ -992,7 +1029,8 @@ def tick(item, *, actor, index, version, comment=None, checked=None):
     like any other. ``version`` is ``checklists.text_hash()`` of the text
     the person saw: ``ChecklistConflict`` if it changed since,
     ``editing.BeingEdited`` while anybody has the item's edit form open (the
-    person's own too; docs never wait, their editors are live), ``PermissionDenied`` unless they may change that text,
+    person's own too; docs never wait, their editors are live), or the
+    comment's, ``PermissionDenied`` unless they may change that text,
     ``checklists.NoCheckbox`` if there's no such box, ``Gone`` when the
     person can't see it (or change a doc) anymore, checked under the
     locks (verification round 9, 2026-11-29). Returns the new text."""
@@ -1009,6 +1047,9 @@ def tick(item, *, actor, index, version, comment=None, checked=None):
         refuse_unseen(item, actor)
         if actor.is_client and comment.author_id != actor.pk:
             raise PermissionDenied
+        # Its author has its edit form open (verification round 12)
+        if users := editing.holders(item, comment=comment):
+            raise editing.BeingEdited(users)
         if checklists.text_hash(comment.content) != version:
             raise ChecklistConflict(comment.author, comment.updated_at)
         comment.content = checklists.tick(comment.content, index, checked)
@@ -1184,6 +1225,7 @@ def assign(item, users, *, actor, mentioned=None, assigned_by=None, batch=None):
         todo.assignees.add(user, through_defaults={"assigned_by": by})
     for user in users:
         subscribe(user, item, added_by=actor)
+        bring_back(user, item)
     if users:
         both = set()
         if mentioned is not None:
