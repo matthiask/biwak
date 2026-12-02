@@ -1,7 +1,7 @@
 """Stale to-dos: warned, then marked obsolete (specs/stale-todos.md)
 
 An open to-do is stale when the latest of its last activity (its latest
-event except reactions, or its creation), its due date and its start date
+event except reactions and a list merge's moves, or its creation), its due date and its start date
 is more than its group's ``stale_after`` days ago. The daily run
 (``fairy_tasks``) clears the warnings of to-dos touched since, marks those
 warned ``WARNING`` days ago obsolete, and warns about at most
@@ -56,12 +56,20 @@ def is_on():
     return settings.STALE_TODOS
 
 
+def _activity():
+    """The events which are activity: not reactions, not the ``moved``
+    events of a list merge (decided 2026-12-02, verification round 12: a
+    merge isn't activity, as moving the list to another project isn't)"""
+    return Event.objects.exclude(action=Action.REACTED).exclude(
+        action=Action.MOVED, data__contains={"merged": True}
+    )
+
+
 def _last_activity():
-    """The latest event of the to-do except reactions, as a subquery"""
+    """The latest activity of the to-do (``_activity()``), as a subquery"""
     return Subquery(
-        Event.objects
+        _activity()
         .filter(item=OuterRef("pk"))
-        .exclude(action=Action.REACTED)
         .values("item")
         .annotate(latest=Max("created_at"))
         .values("latest")[:1]
@@ -148,12 +156,7 @@ def touched(item):
     # Annotated by ``open_todos()``, else one query
     latest = (
         getattr(item, "last_activity_at", None)
-        or (
-            Event.objects
-            .filter(item=item)
-            .exclude(action=Action.REACTED)
-            .aggregate(latest=Max("created_at"))["latest"]
-        )
+        or (_activity().filter(item=item).aggregate(latest=Max("created_at"))["latest"])
     )
     activity = timezone.localdate(latest or item.created_at)
     candidates = [(activity, "activity")]

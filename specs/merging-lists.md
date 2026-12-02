@@ -85,7 +85,8 @@ source, the event in its history says where it went.
   "Move…"), its data marked `merged`, which tells nobody (consistency:
   project merges notify nobody, the merge's event says it; moving
   to-dos one by one tells the target list's watchers,
-  `notify.moved_in()`).
+  `notify.moved_in()`). They aren't activity for stale to-dos (decided
+  2026-12-02 by the user, verification round 12, `stale-todos.md`).
 - **The list's own subscribers** (consistency: a project merge's
   members join the target with their notification choice): those of
   the source who see the target are subscribed to it (automatically,
