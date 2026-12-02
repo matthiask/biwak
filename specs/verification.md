@@ -8,7 +8,7 @@ decided 2026-11-28 by the user).
 **Status:** spec written (2026-11-28); rounds 1, 2 and 3 run on
 2026-11-28; round 2's questions were answered and built the same day,
 round 3's too; rounds 4 and 5 and a second check of the risks run,
-decided and built on 2026-11-29; round 6 run, decided and built on 2026-11-29; round 7 run, decided and built on 2026-11-29; round 8 run, decided and built on 2026-11-29; round 9 run, decided and built on 2026-11-29; round 12 run, decided and built on 2026-12-02. What's open now is under "Open now";
+decided and built on 2026-11-29; round 6 run, decided and built on 2026-11-29; round 7 run, decided and built on 2026-11-29; round 8 run, decided and built on 2026-11-29; round 9 run, decided and built on 2026-11-29; round 12 run, decided and built on 2026-12-02; round 13 run on 2026-12-02, its questions open. What's open now is under "Open now";
 the rounds below are the history (each open list says where it was
 settled).
 
@@ -2160,3 +2160,67 @@ importer's report lists a comment deleted in Biwak with an empty text.
 keep a client in it; a doc's unsaved typing may reference a deleted
 comment's attachment; `made_client()` may lock a project out of order
 for imported assignments outside the person's projects.
+
+### Round 13 (2026-12-02): round 12's fixes
+
+Four areas, an agent each, read-only, each in its own worktree and
+database (`verify13-<area>` at `2b5403b1`), pointed at round 12's fixes
+(`dc91a7be..2b5403b1`): comments, mentions and notifications; people,
+organizations and teams; to-dos, lists and the import; visibility and the
+API and CLI. Nothing internal reached clients or externals but the IDs
+below; staff who aren't admins reach nothing of the own team directly.
+Every bug was shown with a throwaway test, run again in this session.
+
+**To fix: notifications**
+
+1. A mention removed after its mail was skipped (the item trashed or
+   hidden at the time, then restored or shown) leaves the notification
+   unread in the lantern: `forget_mentions()` deletes only rows with
+   `sent_at=None` (`activity/notify.py`), though it counts a skipped
+   mail as unmailed.
+2. A push dropped while the person is away counts as pushed
+   (`push.send_due()` sets `pushed_at` without `push_skipped`), so a
+   mention removed meanwhile is still mailed.
+3. The feed and lantern API (and `biwak feed --json`) show anybody the
+   IDs under the event's `unmentioned`: not in `PEOPLE_KEYS`
+   (`activity/api.py`), and it's `notify()`'s bookkeeping.
+
+**To fix: people**
+
+4. `set_organization()` decides on the person as the request read them,
+   not under `lock_access()`: an admin moving an external into the own
+   organization meanwhile, staff's move to none goes ahead; a conversion
+   meanwhile leaves a client in an external organization.
+5. `withdraw_invitation()` checks "not signed in" before its lock and
+   doesn't read the person again: an account signed in meanwhile is
+   deleted.
+
+**To fix: to-dos**
+
+6. A to-do due 9999-12-31 (stored earlier, or shifted there) makes its
+   assignee's whole calendar feed a 500 (`by_due.calendar_for()`, the
+   end date's day after).
+7. Merging a visible list into an internal one unassigns clients, and
+   those `unassigned` events make the to-dos active again for stale
+   to-dos (a merge isn't activity, round 12; a question below).
+
+**Questions** (open): the digest's "2 comments by …" counts deleted
+comments; merging an internal list into a visible one shows its groups,
+which the plan doesn't name; check-ins' first dates and `away_until`
+take 9999-12-31 (the 20 years?); staff change the own organization's
+domains without single sign-on; staff's invitation round replaces an
+admin's message and inviter on an own-staff invitation; staff invite an
+address at the own domain as an external by naming the organization;
+"Staff (external)" next to the own organization for a known colleague;
+the import: a twin merged into a visible list other than its original
+takes later internal to-dos there, visible; the source's twin no longer
+follows Basecamp's trashing of the merged original; a list merged into
+a twin is trashed with the twin's original; merging back leaves the
+original marked `merged_from`, its renames no longer followed.
+
+**Risks** (not shown): an outbox retry mails a comment's text as built,
+hours old; finding 1 for mentions in items' own texts (same line);
+public links serve comments' attachments by key; `page_size=-1` on the
+feed; resending invitations and renaming check without a lock;
+`_internal_where_it_is()` picks the lowest mapping of a merged list;
+`_merge_subscribers` copies inactive people's level overrides.
