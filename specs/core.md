@@ -106,6 +106,10 @@ by editing built 2026-12-02.
   "edited" after its date, the time of the last edit on hover
   (`{% edited comment %}`). Ticking a box of a comment isn't editing
   (it changes `updated_at` only). Saving the same text changes nothing.
+  A file edited out of the comment is dropped unless another text of
+  the item uses it, the rule deleting uses (`attachments.drop()`;
+  decided 2026-12-02, verification round 12: it survived deleting the
+  comment, its URL still serving it).
 - **Deleting** doesn't remove the row, which would be confusing: the
   text is emptied, `deleted_at` stored, its reactions deleted and its
   attachments (those no other text of the item references,

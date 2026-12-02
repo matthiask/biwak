@@ -139,6 +139,36 @@ class OperationsTest(Fixture):
             list(Attachment.objects.values_list("name", flat=True)), ["shared.png"]
         )
 
+    def test_editing_drops_attachments_edited_out(self):
+        """A file edited out of a comment goes unless another text of the
+        item uses it, as when deleting (decided 2026-12-02, verification
+        round 12: it survived deleting the comment)"""
+        only = upload(self.project, self.ada, "only.png")
+        shared = upload(self.project, self.ada, "shared.png")
+        kept = upload(self.project, self.ada, "kept.png")
+        ops.update_todo(
+            self.todo, actor=self.ada, notes=f"![shared](attachment:{shared.key})"
+        )
+        comment = ops.add_comment(
+            self.todo,
+            author=self.ada,
+            content=(
+                f"![only](attachment:{only.key}) ![shared](attachment:{shared.key})"
+                f" ![kept](attachment:{kept.key})"
+            ),
+        )
+        ops.edit_comment(
+            comment, actor=self.ada, content=f"![kept](attachment:{kept.key})"
+        )
+        self.assertEqual(
+            sorted(Attachment.objects.values_list("name", flat=True)),
+            ["kept.png", "shared.png"],
+        )
+        ops.delete_comment(comment, actor=self.ada)
+        self.assertEqual(
+            list(Attachment.objects.values_list("name", flat=True)), ["shared.png"]
+        )
+
     def test_ticking_isnt_editing(self):
         """Ticking a box of a comment changes it, but it's no "edited" """
         comment = ops.add_comment(self.todo, author=self.ada, content="- [ ] Pegs")

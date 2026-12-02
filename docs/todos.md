@@ -219,7 +219,8 @@ opens at your comment.
 
 Your own comments have a "…" menu: **Edit comment…** changes the text
 whenever you like; the comment then says "edited" next to its date
-(hover for when). **Delete comment…** asks first, then removes its
+(hover for when). A file you take out of it is deleted, unless the
+to-do's notes or another comment still show it. **Delete comment…** asks first, then removes its
 text, reactions and attached files for good; "Deleted comment" stays
 in its place with your name and the date, so the replies after it
 still make sense. Nobody can edit or delete someone else's comment.

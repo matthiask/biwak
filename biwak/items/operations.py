@@ -879,10 +879,27 @@ def _comment_mentions(comment, content, *, actor, previous):
         transaction.on_commit(lambda: notify(event.pk, only=ids), robust=True)
 
 
+def _other_texts(comment):
+    """The item's texts but the comment, whose attachments stay when the
+    comment drops them (``attachments.drop()``): its own text, its other
+    comments, a doc's versions"""
+    item = comment.item
+    others = [
+        text_of(item),
+        *item.comments.exclude(pk=comment.pk).values_list("content", flat=True),
+    ]
+    if item.kind == Kind.DOC:
+        others += DocVersion.objects.filter(doc=item.pk).values_list(
+            "content", flat=True
+        )
+    return others
+
+
 @transaction.atomic
 def edit_comment(comment, *, actor, content):
     """Its author's new text, no time limit; ``edited_at`` says when
-    (shown as "edited"). No event, the comment's subscribers aren't told;
+    (shown as "edited"). Files edited out are dropped unless another text
+    of the item uses them. No event, the comment's subscribers aren't told;
     people newly mentioned are subscribed and told through the comment's
     event, a mention removed before its mail sends none
     (``_comment_mentions()``, decided 2026-12-02 by the user, GitHub issue
@@ -892,6 +909,9 @@ def edit_comment(comment, *, actor, content):
     content = attachments.link(item, content, actor=actor)
     if content != comment.content:
         previous = comment.content
+        # Files edited out go, unless another text of the item uses them
+        # (decided 2026-12-02, verification round 12)
+        attachments.drop(item, previous, keep=[content, *_other_texts(comment)])
         comment.content = content
         comment.edited_at = comment.updated_at = timezone.now()
         comment.save(update_fields=["content", "edited_at", "updated_at"])
@@ -914,15 +934,7 @@ def delete_comment(comment, *, actor):
 
     comment = _locked_comment(comment, actor)
     item = comment.item
-    others = [
-        text_of(item),
-        *item.comments.exclude(pk=comment.pk).values_list("content", flat=True),
-    ]
-    if item.kind == Kind.DOC:
-        others += DocVersion.objects.filter(doc=item.pk).values_list(
-            "content", flat=True
-        )
-    attachments.drop(item, comment.content, keep=others)
+    attachments.drop(item, comment.content, keep=_other_texts(comment))
     Reaction.objects.filter(comment=comment).delete()
     _comment_mentions(comment, "", actor=actor, previous=comment.content)
     comment.content = ""

@@ -258,6 +258,8 @@ Kommentar.
 Deine eigenen Kommentare haben ein Menü „…“: **Kommentar bearbeiten…**
 ändert den Text, wann immer du willst; der Kommentar zeigt dann
 „bearbeitet“ neben seinem Datum (mit der Maus darüber siehst du, wann).
+Eine Datei, die du herausnimmst, wird gelöscht, ausser die Notizen des
+To-dos oder ein anderer Kommentar zeigen sie noch.
 **Kommentar löschen…** fragt zuerst und entfernt dann seinen Text, seine
 Reaktionen und angehängten Dateien endgültig; an seiner Stelle bleibt
 „Gelöschter Kommentar“ mit deinem Namen und dem Datum, damit die
