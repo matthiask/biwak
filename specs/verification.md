@@ -8,7 +8,7 @@ decided 2026-11-28 by the user).
 **Status:** spec written (2026-11-28); rounds 1, 2 and 3 run on
 2026-11-28; round 2's questions were answered and built the same day,
 round 3's too; rounds 4 and 5 and a second check of the risks run,
-decided and built on 2026-11-29; round 6 run, decided and built on 2026-11-29; round 7 run, decided and built on 2026-11-29; round 8 run, decided and built on 2026-11-29; round 9 run, decided and built on 2026-11-29; round 12 run, decided and built on 2026-12-02; round 13 run, decided and built on 2026-12-02. What's open now is under "Open now";
+decided and built on 2026-11-29; round 6 run, decided and built on 2026-11-29; round 7 run, decided and built on 2026-11-29; round 8 run, decided and built on 2026-11-29; round 9 run, decided and built on 2026-11-29; round 12 run, decided and built on 2026-12-02; round 13 run, decided and built on 2026-12-02, its and round 12's risks checked the same day. What's open now is under "Open now";
 the rounds below are the history (each open list says where it was
 settled).
 
@@ -132,8 +132,6 @@ building; everything older is settled (see the rounds):
 - After the next deploy, `check_visibility` lists items in another
   project than their parent (what round 6's first bug may have left in
   production's data).
-- Filing a forwarded mail as a message into a project archived
-  meanwhile isn't refused (`create_message()` doesn't check).
 
 Found while building round 6 and fixed on 2026-11-29 (each in its
 part's spec): answering a question trashed meanwhile is refused under
@@ -2252,3 +2250,52 @@ public links serve comments' attachments by key; `page_size=-1` on the
 feed; resending invitations and renaming check without a lock;
 `_internal_where_it_is()` picks the lowest mapping of a merged list;
 `_merge_subscribers` copies inactive people's level overrides.
+
+### The risks checked (2026-12-02)
+
+The open risks of rounds 12 and 13 and one "Open now" line, ten in all,
+settled by three agents (notifications and mail, people and access,
+files, public links and the API), read-only in worktrees at `7fd13e98`.
+Every bug was shown by a throwaway test, run again in this session
+(two read from the code, marked).
+
+**To fix**
+
+1. Added to a check-in's people and removed again in one session, a
+   notification marked sent without a mail (`skipped`, e.g. unsubscribed
+   in between) stays unread: `notify()` deletes only `sent_at=None`
+   (`activity/notify.py`, `people_asked_changed`), round 13's finding 1
+   again.
+2. A public link serves every attachment linked to its item, comments'
+   included (`public_attachment()`), though the spec says its own only;
+   a file edited out of an item's own text stays linked and served too.
+   The key isn't guessable or on the public page: only somebody who saw
+   the text once and has the link.
+3. Deleting or editing a comment drops its files without saving a doc's
+   pending typing first (`_other_texts()` reads the saved text): a file
+   copied into the live editor is deleted, the doc saved with a dead
+   reference (read from the code).
+4. Resetting the sign-in, deactivating and activating refused after
+   their row locks (made own staff or admin meanwhile) raise
+   `PermissionError`, which the pages don't catch: a 500 (the API's
+   403 is right; activating read from the code).
+5. An organization change reaching `access_changed()` (converting,
+   moving a person) unassigns from projects the person isn't a member
+   of after `lock_access()`'s row locks: `LockOrderError` in tests, a
+   deadlock risk deployed. Reachable without the importer: removed from
+   a project with a completed to-do assigned, the to-do reopened.
+
+**Questions:** an outbox retry mails the text as built (24 hours'
+window): a comment deleted or edited meanwhile is still mailed; editing
+a file out of an item's own text (notes, messages, docs) keeps it,
+unlike comments; reopening a to-do keeps assignees who can't see it any
+more (removed members, clients after it went internal); a team form
+saved after a conversion puts the new client back in the team (allowed
+by `teams.md`, but undoes the conversion's cleanup).
+
+**No bug:** filing a forwarded mail into an archived project is refused
+since `62c8966c` (the "Open now" line was out of date); `delete_unlinked()`
+doesn't touch the live editor's uploads (linked at once); `page_size` is
+clamped to 1–200 on every endpoint (`paginated()`); `_merge_subscribers`
+copies overrides only to people who see the target (round 13's risk line
+was wrong).
