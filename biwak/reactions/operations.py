@@ -55,13 +55,20 @@ def add_reaction(user, content, *, item=None, comment=None, event=None):
     person who completed it. A reaction to a completing clients didn't see
     is internal too. ``Gone`` when the person doesn't see the item any
     more, checked under its project's lock, like comments (found
-    2026-11-29, verification round 10)."""
+    2026-11-29, verification round 10); a comment deleted meanwhile too,
+    read again under the lock (``delete_comment()`` holds it; found
+    2026-12-02, verification round 12)."""
+    from biwak.items.models import Comment
     from biwak.items.operations import refuse_unseen
 
     content = clean_content(content)
     item = _target(item, comment, event)
     lock_projects_of(item)
     refuse_unseen(item, user)
+    if comment is not None:
+        comment = Comment.objects.filter(pk=comment.pk).first()
+        if comment is None or not can_react(item, comment):
+            raise ValidationError(_("You can't react to this."))
     _reaction, created = Reaction.objects.get_or_create(
         user=user, item=item, comment=comment, event=event, content=content
     )

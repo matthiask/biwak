@@ -62,6 +62,9 @@ built (2026-11-23).
   notifications (a mail already sent stays sent). The feed merges
   reactions per person and item ("Ada reacted to Order the tent: 👍 🎉").
 - A trashed item keeps its reactions; a deleted comment takes them.
+  Reacting to a comment deleted meanwhile is refused: `add_reaction()`
+  reads the comment again under the project's lock, which
+  `delete_comment()` holds (found 2026-12-02, verification round 12).
 
 ## Completions (decided 2026-11-23)
 

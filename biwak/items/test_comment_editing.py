@@ -118,6 +118,15 @@ class OperationsTest(Fixture):
         with self.assertRaises(ValidationError):
             reaction_ops.add_reaction(self.bob, "👍", comment=comment)
 
+    def test_reacting_to_a_comment_deleted_meanwhile(self):
+        """Read before it was deleted: refused under the project's lock
+        (verification round 12)"""
+        stale = Comment.objects.get(pk=self.comment.pk)
+        ops.delete_comment(self.comment, actor=self.ada)
+        with self.assertRaises(ValidationError):
+            reaction_ops.add_reaction(self.bob, "👍", comment=stale)
+        self.assertFalse(Reaction.objects.exists())
+
     def test_deleting_drops_its_attachments(self):
         """Those only the comment references; one the to-do's notes
         reference too stays"""
