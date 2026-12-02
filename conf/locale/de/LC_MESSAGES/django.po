@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Biwak\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-02 10:14+0100\n"
+"POT-Creation-Date: 2026-12-02 11:28+0100\n"
 "PO-Revision-Date: 2026-11-22 14:00+0100\n"
 "Last-Translator: Biwak\n"
 "Language-Team: German\n"
@@ -4838,6 +4838,11 @@ msgstr "Die eigene Organisation gibt es immer: Benenne sie stattdessen um."
 #, python-format
 msgid "People belong to %(organization)s: merge it instead."
 msgstr "Zu %(organization)s gehören Personen: Führe sie stattdessen zusammen."
+
+#: biwak/organizations/operations.py
+#, python-format
+msgid "The account of %(name)s was deleted meanwhile."
+msgstr "Das Konto von %(name)s wurde inzwischen gelöscht."
 
 #: biwak/organizations/operations.py
 #, python-format

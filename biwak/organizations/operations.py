@@ -912,13 +912,31 @@ def delete_organization(org, *, actor):
     org.delete()
 
 
-@transaction.atomic
-def set_organization(user, org, *, actor):
-    """Moves the person into ``org`` (or none)"""
-    from biwak.files.operations import save_typing
+def read_person_again(user, rows):
+    """Reads ``user`` again from ``rows``, the people ``locks.lock_access()``
+    returned (the instance takes the stored values, its organization read
+    again too): decided on as they are now, not as the request read them
+    (found 2026-12-02, verification round 13); ``ValidationError`` when
+    the account was deleted meanwhile"""
+    fresh = next((row for row in rows if row.pk == user.pk), None)
+    if fresh is None:
+        raise ValidationError(
+            _("The account of %(name)s was deleted meanwhile.")
+            % {"name": user.display_name}
+        )
+    for column in type(user)._meta.concrete_fields:
+        setattr(user, column.attname, getattr(fresh, column.attname))
+    user.organization = (
+        Organization.objects.filter(pk=user.organization_id).first()
+        if user.organization_id
+        else None
+    )
+    return user
 
-    if user.organization_id == (org.pk if org else None):
-        return user
+
+def _check_move(user, org, *, actor):
+    """Whether ``actor`` may move ``user`` into ``org`` (or none) and the
+    person fits there: ``ValidationError`` or ``PermissionError``"""
     current = user.organization if user.organization_id else None
     check_fits(org, is_client=user.is_client, name=user)
     _check_touch(actor, current, org, person=user)
@@ -934,9 +952,25 @@ def set_organization(user, org, *, actor):
     if user.is_admin:
         # Without an organization, staff are the own organization
         _no_admin_externals([user], own_after=org is not None and org.is_own)
+
+
+@transaction.atomic
+def set_organization(user, org, *, actor):
+    """Moves the person into ``org`` (or none)"""
+    from biwak.files.operations import save_typing
+
+    if user.organization_id == (org.pk if org else None):
+        return user
+    _check_move(user, org, actor=actor)
     # Their access changes: the locks of the projects they see, and every
     # all-access one when they become own staff (``locks.lock_access()``)
-    locks.lock_access([user], staff=org is not None and org.is_own)
+    rows = locks.lock_access([user], staff=org is not None and org.is_own)
+    # Decided on as they are now (found 2026-12-02, verification round 13:
+    # made own staff or a client meanwhile, the request's reading decided)
+    read_person_again(user, rows)
+    if user.organization_id == (org.pk if org else None):
+        return user
+    _check_move(user, org, actor=actor)
     if lock_joined(org) is not None:
         check_fits(org, is_client=user.is_client, name=user)
     was_own_staff = user.sees_all_access

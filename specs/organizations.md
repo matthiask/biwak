@@ -243,7 +243,12 @@ audit log), delete only without people. Externals manage none
   only staff, …", not for the own one; and domains), merge (only into
   one of the same kind or the own one) ("Merge…": people and domains move, the other one is deleted),
   delete and move a person ("Change organization",
-  `/people/ID/organization/`, shown only where allowed).
+  `/people/ID/organization/`, shown only where allowed). Moving decides
+  on the person read again under their locks (`set_organization()`,
+  `read_person_again()`; found 2026-12-02, verification round 13: made
+  own staff or a client meanwhile, the request's reading decided, so
+  staff moved own staff and a client landed in an external
+  organization).
 - **Picking an organization** (`biwak/organizations/forms.py`): a text
   field completing existing names: the combobox's list (decided
   2026-11-28 by the user: "should use auto complete. Or a combo box"),

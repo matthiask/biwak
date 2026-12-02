@@ -302,3 +302,44 @@ class ChangedMeanwhileTest(TestCase):
                 for found in re.findall(r"IN \(([^)]*)\)", sql):
                     locked |= {int(pk) for pk in found.split(",")}
         self.assertIn(y.pk, locked)
+
+
+class PersonChangedMeanwhileTest(TestCase):
+    """Moving a person decides on the person read again under their row's
+    lock (found 2026-12-02, verification round 13): the request read them
+    before another transaction moved or converted them"""
+
+    def setUp(self):
+        self.ada = person("Ada")
+        self.agency = organization("Example Agency", kind="external")
+        self.pia = external("Pia", organization_name="Example Agency")
+
+    def test_staff_dont_move_somebody_made_own_staff_meanwhile(self):
+        from biwak.accounts.models import User
+
+        stale = User.objects.get(pk=self.pia.pk)
+        with locks.meanwhile():
+            User.objects.filter(pk=self.pia.pk).update(
+                organization=Organization.objects.own()
+            )
+        with self.assertRaises(PermissionError):
+            org_ops.set_organization(stale, None, actor=self.ada)
+        self.assertTrue(User.objects.get(pk=self.pia.pk).organization.is_own)
+
+    def test_a_client_made_meanwhile_doesnt_move_into_an_external_one(self):
+        from biwak.accounts.models import User
+
+        partners = organization("Example Partners", kind="external")
+        stale = User.objects.get(pk=self.pia.pk)
+        with locks.meanwhile():
+            org_ops.update_organization(
+                self.agency,
+                kind="client",
+                actor=self.ada,
+                confirm=org_ops.conversion(self.agency, Kind.CLIENT).key(),
+            )
+        with self.assertRaisesMessage(ValidationError, "Pia Example is a client"):
+            org_ops.set_organization(stale, partners, actor=self.ada)
+        self.assertEqual(
+            User.objects.get(pk=self.pia.pk).organization_id, self.agency.pk
+        )
