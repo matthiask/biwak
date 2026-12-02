@@ -9,6 +9,7 @@ from biwak.activity.mentions import known_to
 from biwak.forms import Form
 from biwak.items.models import Assignment, Status
 from biwak.organizations.names import display_name
+from biwak.teams.filtering import team_choices
 
 
 # The empty assignee's other meaning, spelled out
@@ -56,10 +57,17 @@ class ListFilterForm(Form):
     list"), anybody's to-dos by default as on a project's to-dos page"""
 
     assignee = forms.ChoiceField(label=_("assigned to"), required=False)
+    # One of its members assigned (specs/teams.md, "Filtering by a team"):
+    # staff only, and only when there are teams
+    team = forms.ChoiceField(label=_("team"), required=False)
     group = forms.ChoiceField(label=_("group"), required=False)
 
     def __init__(self, data, *, user, todolist):
         super().__init__(data)
+        if choices := team_choices(user):
+            self.fields["team"].choices = choices
+        else:
+            del self.fields["team"]
         # One group, or the to-dos outside groups (decided 2026-11-26 by
         # the user); only in lists with groups
         if groups := list(todolist.todolist.groups.all()):

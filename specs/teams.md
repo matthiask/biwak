@@ -110,6 +110,33 @@ subteam instead of everybody. **Status:** built (2026-12-02).
 - **API:** `team_id` on `feed/`, `projects/{id}/feed/` and
   `people/{id}/feed/`; an unknown team, and any for clients, is a 404
   like an unknown `person_id`. **CLI:** `biwak feed --team ID` (0.100.0).
+- **To-dos** (the to-dos page across projects and a project's, a list
+  and its board): "team" after "assigned to" (`?team=<id>`, "All teams"
+  the empty default), the to-dos with **at least one assignee among the
+  members**, open or completed (`due.in_team()`). It combines with the
+  others: with an assignee, assigned to them and to one of the team;
+  with "assigned by me", assigned by me to one of the team (as for one
+  person, "One assignment both to the assignee and by the person").
+  **Across projects a team makes the empty assignee "Anybody"**, as
+  "assigned by me" does (`todos.md`): else it would show only my to-dos
+  shared with one of them. A list's line says "Team: Design team";
+  every team is offered, not only those with members assigned there.
+  Remembered where the to-dos page's filters are, not on a list (as
+  the assignee).
+- **Same rules:** staff only, only while there are teams; a client's
+  `?team=` is ignored like the fields they don't have (the to-dos page's
+  "visibility"); an unknown team shows an error and no to-dos, like the
+  to-dos' other unknown values. The members the viewer may know, and
+  for externals only where they may know them, per project (as
+  `known_assignee()` for one person, `access.md`): a member who left
+  the project an external is in doesn't find the to-dos still assigned
+  to them there.
+- **API:** `team_id` on `todos/`, `lists/{id}/todos/` and
+  `…/completed/`; an unknown team, and any for clients, is a 400, like
+  another list's group. **CLI:** `biwak todos --team ID`, with or
+  without `--list` (0.100.0).
+- **Not in the palette** (no filter is: the palette offers pages, and
+  the filters are on them), nor in mails or digests.
 
 ## API and CLI
 

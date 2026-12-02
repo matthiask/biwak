@@ -46,7 +46,8 @@ oder als Board erscheint.
   seitwärts.
 - **Filter:** „Filter“ oben in der Liste (öffnet sich, wenn du darauf
   zeigst) zeigt nur die To-dos, die
-  jemandem mit To-dos in der Liste, dir oder niemandem zugewiesen sind, in der Liste und auf dem
+  jemandem mit To-dos in der Liste, dir oder niemandem oder
+  (Mitarbeitende) jemandem in einem Team zugewiesen sind, in der Liste und auf dem
   Board, und in einer Liste mit Gruppen nur eine Gruppe oder die To-dos
   ausserhalb von Gruppen („Keine Gruppe“); ein Klick auf den Titel einer
   Gruppe zeigt sie allein, und „To-do hinzufügen“ fügt dort in sie
@@ -346,6 +347,10 @@ Die Filter wirken, sobald du sie änderst:
   von allen und bieten die Personen an, denen seine To-dos zugewiesen
   sind. Ehemalige stehen unter „Inaktiv“, damit sich ihre offenen
   To-dos finden und übergeben lassen;
+- **Team** (Mitarbeitende, wenn es Teams gibt): die To-dos, die
+  mindestens einem seiner Mitglieder zugewiesen sind, auch über alle
+  Projekte die von allen, ausser du wählst, an wen; mit „zugewiesen von:
+  Ich“ die, die du einem von ihnen gegeben hast;
 - **zugewiesen von**: „Ich“ zeigt die To-dos, die du anderen gegeben
   hast, zugewiesen an irgendwen ausser dir, ausser du wählst, an wen
   (mit „Ich“ als zugewiesener Person die, die du dir selbst gegeben

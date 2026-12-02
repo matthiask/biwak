@@ -92,6 +92,7 @@ biwak projects --all --inactive-todos
 biwak people reset-sign-in 12
 biwak teams show 3
 biwak feed --team 3
+biwak todos --team 3
 biwak settings --language de
 ```
 
@@ -124,7 +125,8 @@ Text oder unter den Zugewiesenen, über die CLI, die API oder eine
 Antwort per Mail geschickt, wird nicht aufgelöst. `biwak teams show
 TEAM` zeigt seine Mitglieder; schicke stattdessen diese. Mitarbeitende
 filtern nach einem Team: `biwak feed --team TEAM` zeigt, was seine
-Mitglieder getan haben.
+Mitglieder getan haben, `biwak todos --team TEAM` die To-dos, die einem
+von ihnen zugewiesen sind.
 
 `biwak --help` zeigt die Befehle: eine Gruppe pro Sache in der Mehrzahl
 (`biwak todos`, `biwak lists`, `biwak messages`, …), die allein sie

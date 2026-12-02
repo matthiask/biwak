@@ -11,6 +11,7 @@ from biwak import test_cli
 from biwak.activity.models import Action, Event
 from biwak.activity.operations import record
 from biwak.items import operations as ops
+from biwak.items.models import Assignment
 from biwak.projects.models import Membership
 from biwak.teams import operations as team_ops
 from biwak.test_utils import external, person, project
@@ -161,3 +162,134 @@ class FeedCLITest(test_cli.CLITest):
         output = self.biwak("feed", "--team", team.pk).output
         self.assertIn("By Bob", output)
         self.assertNotIn("By Ada", output)
+
+
+class TodosTest(TeamBase):
+    """To-dos with at least one of the team's members assigned"""
+
+    TITLES = ["For Ada", "For Bob", "For Cleo and Ada", "For Dora", "Unassigned"]
+    TEAM = {"For Bob", "For Cleo and Ada", "For Dora"}
+
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        for title, people in [
+            ("For Ada", [cls.ada]),
+            ("For Bob", [cls.bob]),
+            ("For Cleo and Ada", [cls.cleo, cls.ada]),
+            ("For Dora", [cls.dora]),
+            ("Unassigned", []),
+        ]:
+            ops.create_todo(
+                todolist=cls.shared, title=title, creator=cls.ada, assignees=people
+            )
+        # Dora left the project and stays assigned: Pia may not know her
+        Membership.objects.filter(user=cls.dora).delete()
+
+    def titles(self, user, url="/todos/", **params):
+        self.client.force_login(user)
+        response = self.client.get(url, params)
+        self.assertEqual(response.status_code, 200)
+        return {title for title in self.TITLES if title in response.text}
+
+    def test_own_staff(self):
+        list_url = self.shared.get_absolute_url()
+        # Across projects a team means anybody's, not only mine
+        self.assertEqual(self.titles(self.ada, team=self.team.pk), self.TEAM)
+        self.assertEqual(
+            self.titles(self.ada, team=self.team.pk, assignee="me"),
+            {"For Cleo and Ada"},
+        )
+        self.assertEqual(
+            self.titles(
+                self.ada, f"/projects/{self.project.pk}/todos/", team=self.team.pk
+            ),
+            self.TEAM,
+        )
+        self.assertEqual(self.titles(self.ada, list_url, team=self.team.pk), self.TEAM)
+        self.assertEqual(
+            self.titles(self.ada, list_url, team=self.team.pk, view="board"),
+            self.TEAM,
+        )
+        # Assigned by me to one of them
+        self.assertEqual(
+            self.titles(self.ada, team=self.team.pk, assigned_by="me"), self.TEAM
+        )
+        response = self.client.get("/todos/")
+        self.assertContains(response, "All teams")
+        self.assertContains(
+            response, f'<option value="{self.team.pk}">Design team</option>'
+        )
+        response = self.client.get(list_url, {"team": self.team.pk})
+        self.assertContains(response, "Team: Design team")
+        # Unknown teams show an error and no to-dos
+        self.assertEqual(self.titles(self.ada, team=999999), set())
+        self.assertEqual(self.titles(self.ada, list_url, team=999999), set())
+
+    def test_assigned_by_me_counts_assignments_to_the_team(self):
+        Assignment.objects.filter(user=self.bob).update(assigned_by=self.cleo)
+        self.assertEqual(
+            self.titles(self.ada, team=self.team.pk, assigned_by="me"),
+            {"For Cleo and Ada", "For Dora"},
+        )
+
+    def test_externals_filter_by_the_members_they_may_know(self):
+        known = {"For Bob", "For Cleo and Ada"}
+        self.assertEqual(self.titles(self.pia, team=self.team.pk), known)
+        self.assertEqual(
+            self.titles(self.pia, self.shared.get_absolute_url(), team=self.team.pk),
+            known,
+        )
+        response = self.api(self.pia, "todos/", team_id=self.team.pk)
+        self.assertEqual({t["title"] for t in response.json()["results"]}, known)
+
+    def test_clients_get_no_filter(self):
+        list_url = self.shared.get_absolute_url()
+        for url in ["/todos/", list_url]:
+            self.client.force_login(self.cleo)
+            response = self.client.get(url, {"team": self.team.pk})
+            self.assertNotContains(response, "Design team")
+            self.assertNotContains(response, 'name="team"')
+            self.assertNotContains(response, "All teams")
+        # Ignored, like the fields clients don't have: theirs across projects
+        self.assertEqual(
+            self.titles(self.cleo, team=self.team.pk), {"For Cleo and Ada"}
+        )
+        self.assertEqual(
+            self.titles(self.cleo, list_url, team=self.team.pk), set(self.TITLES)
+        )
+        for path in [
+            "todos/",
+            f"lists/{self.shared.pk}/todos/",
+            f"lists/{self.shared.pk}/todos/completed/",
+        ]:
+            response = self.api(self.cleo, path, team_id=self.team.pk)
+            self.assertEqual(response.status_code, 400)
+            self.assertNotIn("Design", response.text)
+
+    def test_api(self):
+        response = self.api(self.ada, "todos/", team_id=self.team.pk)
+        self.assertEqual({t["title"] for t in response.json()["results"]}, self.TEAM)
+        path = f"lists/{self.shared.pk}/todos/"
+        response = self.api(self.ada, path, team_id=self.team.pk)
+        self.assertEqual({t["title"] for t in response.json()}, self.TEAM)
+        response = self.api(self.ada, path, team_id=self.team.pk, assignee="me")
+        self.assertEqual({t["title"] for t in response.json()}, {"For Cleo and Ada"})
+        self.assertEqual(self.api(self.ada, "todos/", team_id=999999).status_code, 400)
+
+
+class TodosCLITest(test_cli.CLITest):
+    def test_todos_by_team(self):
+        bob = person("Bob")
+        Membership.objects.create(project=self.project, user=bob)
+        team = team_ops.create_team(name="Design team", members=[bob], actor=self.ada)
+        for title, people in [("For Ada", [self.ada]), ("For Bob", [bob])]:
+            ops.create_todo(
+                todolist=self.list, title=title, creator=self.ada, assignees=people
+            )
+        for args in [[], ["--list", self.list.pk]]:
+            output = self.biwak("todos", "--team", team.pk, *args).output
+            self.assertIn("For Bob", output)
+            self.assertNotIn("For Ada", output)
+        data = json.loads(self.biwak("todos", "--team", team.pk, "--json").stdout)
+        self.assertEqual([todo["title"] for todo in data], ["For Bob"])

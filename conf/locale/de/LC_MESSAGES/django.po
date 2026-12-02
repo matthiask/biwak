@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Biwak\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-02 07:37+0100\n"
+"POT-Creation-Date: 2026-12-02 07:41+0100\n"
 "PO-Revision-Date: 2026-11-22 14:00+0100\n"
 "Last-Translator: Biwak\n"
 "Language-Team: German\n"
@@ -3421,6 +3421,10 @@ msgid "group is none or the ID of one of the list's groups."
 msgstr "group ist none oder die ID einer der Gruppen der Liste."
 
 #: biwak/items/api.py
+msgid "team_id is the ID of a team."
+msgstr "team_id ist die ID eines Teams."
+
+#: biwak/items/api.py
 msgid "Only people who can see the to-do can be assigned."
 msgstr "Nur Personen, die das To-do sehen, können zugewiesen werden."
 
@@ -3593,6 +3597,11 @@ msgstr "Alle Projekte"
 #: biwak/items/by_due.py biwak/items/filters.py
 msgid "assigned to"
 msgstr "zugewiesen an"
+
+#: biwak/items/by_due.py biwak/items/filters.py biwak/teams/models.py
+#: biwak/teams/picking.py biwak/templates/teams/team_detail.html
+msgid "team"
+msgstr "Team"
 
 #: biwak/items/by_due.py biwak/items/models.py
 msgid "assigned by"
@@ -6557,11 +6566,6 @@ msgstr "Alle Teams"
 #: biwak/teams/models.py
 msgid "members"
 msgstr "Mitglieder"
-
-#: biwak/teams/models.py biwak/teams/picking.py
-#: biwak/templates/teams/team_detail.html
-msgid "team"
-msgstr "Team"
 
 #: biwak/teams/models.py
 msgid "team member"

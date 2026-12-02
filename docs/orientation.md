@@ -371,7 +371,8 @@ assigned, subscribed or mentioned with it. Your own staff create teams
 under "Teams" at the end of the People page and change or delete them on
 the team's page (Edit, Delete); members can be anyone, staff, externals
 and clients. Staff also filter the activity by a team, to follow what
-its members did. Clients never see teams. Teams are
+its members did, and the to-dos by a team, those assigned to one of
+them. Clients never see teams. Teams are
 a shortcut of the pages: through the CLI, the API and replies by mail
 a team's name isn't expanded.
 

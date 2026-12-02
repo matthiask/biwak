@@ -430,7 +430,8 @@ abonniert oder erwähnt wurde. Das eigene Team erstellt Teams unter
 Seite des Teams (Bearbeiten, Löschen); Mitglieder können alle sein,
 Mitarbeitende, Externe und Kund:innen. Mitarbeitende filtern auch die
 Aktivität nach einem Team, um zu verfolgen, was seine Mitglieder getan
-haben. Kund:innen sehen nie Teams. Teams sind eine Abkürzung der Seiten: Über die CLI, die API und
+haben, und die To-dos nach einem Team, die einem von ihnen zugewiesen
+sind. Kund:innen sehen nie Teams. Teams sind eine Abkürzung der Seiten: Über die CLI, die API und
 Antworten per Mail wird der Name eines Teams nicht aufgelöst.
 
 **Das ganze Projekt auf einmal:** Beim Hinzufügen von Abonnent:innen

@@ -136,7 +136,9 @@ groupings and "assigned by" 2026-11-21; filters on a list 2026-11-24).
   (confirmed by the user 2026-11-24). API: `assignee` and `group` on
   `lists/{id}/todos/` and `…/completed/` (400 for another list's
   group); CLI: `--mine`, `--assignee` (0.73.0) and `--group ID|none`
-  (0.74.0) with `--list`.
+  (0.74.0) with `--list`. **A team** too, for staff (decided
+  2026-12-02, `teams.md`, "Filtering by a team"): `?team=`, the to-dos
+  with one of its members assigned; API `team_id`, CLI `--team`.
 - **Adding inline:** "Add a to-do" opens a form in place (title, notes,
   assignees, due date, repeat); Ctrl+Enter adds and starts the next one,
   Escape or a click elsewhere closes (`frontend/add-todo.js`). "Add a
@@ -412,7 +414,9 @@ see, `/projects/<pk>/todos/` per project; "To-dos" in the top bar.
   with "assigned by me" the empty assignee is "Anybody" across projects
   too, else it would show only those I gave myself), open or
   completed (latest first, 50 per page), visible to clients (staff
-  only). Assignee choices list people only for staff; clients get
+  only), team (staff only, one of its members assigned, which makes the
+  empty assignee "Anybody" across projects; decided 2026-12-02,
+  `teams.md`, "Filtering by a team"). Assignee choices list people only for staff; clients get
   anybody, me and nobody. Unknown values show an error and no to-dos,
   never a silent "everything". No list filter (decided 2026-11-21: a
   list's page shows one list). "Assigned to me" in the header when
@@ -447,7 +451,8 @@ see, `/projects/<pk>/todos/` per project; "To-dos" in the top bar.
   on phones.
 - **API:** `GET /api/v1/todos/` with `project_id`, `assignee` (`me`,
   `anybody`, `nobody`, an ID), `assigned_by=me` (else 400; to anybody
-  else without an assignee, like the page), `completed`,
+  else without an assignee, like the page), `team_id` (staff, else
+  400), `completed`,
   `visible_to_clients` (ignored for clients), `due_group`, `grouping`
   and the cursor; each to-do carries `due_group` (`overdue`, `today`,
   `this_week`, `next_week`, `later`, `none`; months are only headings),
@@ -456,7 +461,7 @@ see, `/projects/<pk>/todos/` per project; "To-dos" in the top bar.
   reader may not know, `SomeoneOut`; decided 2026-11-29 by the user,
   verification round 4: it named people clients and externals may not
   know, also assigners while the to-do was internal). **CLI:** `biwak todos --mine|--assignee
-  PERSON|--assigned-by-me|--project ID|--due GROUP|--by-due|--completed`
+  PERSON|--team TEAM|--assigned-by-me|--project ID|--due GROUP|--by-due|--completed`
   (`--assignee` since 0.63.0, for handing over, `agent-skills.md`), by project unless `--by-due`,
   the first 200.
 
