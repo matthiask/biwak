@@ -996,7 +996,8 @@ def drop_unused(item, previous):
     still shows it (decided 2026-12-02 by the user, round 12 and the
     risks after round 13). Call it once the new text is stored. Docs typed
     live drop theirs when a version starts (``files.operations``)."""
-    attachments.drop(item, previous, keep=texts_of(item))
+    if REFERENCE.search(previous or ""):
+        attachments.drop(item, previous, keep=texts_of(item))
 
 
 @transaction.atomic
@@ -1650,6 +1651,7 @@ def update_todo(
         item.save(update_fields=["title", "updated_at"])
         edited = True
     fields = []
+    notes_was = todo.notes
     if notes is not _UNCHANGED and notes != todo.notes:
         todo.notes = attachments.link(item, notes, actor=actor)
         fields.append("notes")
@@ -1674,6 +1676,8 @@ def update_todo(
     anchor = _anchor(todo, renewed="recurrence" in fields)
     if fields or anchor:
         todo.save(update_fields=fields + anchor)
+    # Files edited out of the notes
+    drop_unused(item, notes_was if "notes" in fields else "")
     if edited or fields:
         # Edits merge into one event per editing session (record()); what
         # changed and the new title and due date, for the timeline
@@ -2814,10 +2818,13 @@ def update_list(
     ]
     if "description" in fields:
         description = attachments.link(item, description, actor=actor)
+    description_was = todolist.description
     for name in fields:
         setattr(todolist, name, description if name == "description" else view)
     if fields:
         todolist.save(update_fields=fields)
+    if "description" in fields:
+        drop_unused(item, description_was)
     if edited or fields:
         event = record(
             actor=actor, action=Action.EDITED, project=item.project, item=item

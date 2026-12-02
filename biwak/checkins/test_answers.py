@@ -549,5 +549,9 @@ class PastedTest(AnswerTestCase):
         self.assertEqual(item.answer.content, own.markdown)
         ops.answer(self.item, user=self.bob, content=f"Again {photo.markdown}")
         item.answer.refresh_from_db()
-        self.assertEqual(Attachment.objects.filter(item=item).count(), 2)
+        # A row of its own again; the first one, edited out, goes (decided
+        # 2026-12-02 by the user, verification of the risks)
+        [again] = Attachment.objects.filter(item=item)
+        self.assertNotEqual(again, own)
+        self.assertIn(again.key, item.answer.content)
         self.assertNotIn(photo.key, item.answer.content)

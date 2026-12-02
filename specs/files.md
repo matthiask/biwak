@@ -102,6 +102,23 @@ its item's.
   typist, and the open editors get the new keys (`live.rewrite()` in
   `_store()`). What the saver can't see stays a plain "attachment".
   Images inline, scaled to the text's width.
+- **Edited out:** a file edited out of a text goes, unless another text
+  of its item still uses it (decided 2026-12-02 by the user, after
+  verification round 13: it stayed linked, and a public link served it):
+  the item's own text (to-dos' notes, messages, files' and lists'
+  descriptions, answers, through the pages, the API and the import), a
+  comment edited or deleted (`specs/core.md`). Its texts are the own
+  one, its comments and a doc's versions and the typing not saved yet
+  (`items.operations.texts_of()`); the operation changing the text calls
+  `drop_unused()` once it stored it, and the file goes with its last
+  row after the commit. **Docs** typed live keep their files while any
+  version, the typing or a comment uses them: dropped when a save starts
+  a new version (`files.operations._drop_unused()`), and only those
+  older than a version's window (10 minutes). Not at every save: the
+  window's version is replaced while it lasts, and undo or moving an
+  image (cut, a pause, paste) brings it back; a younger one may be an
+  upload whose typing isn't stored yet. What a version holds stays as
+  long as the version, so restoring it shows it.
 - **Trash:** attachments of trashed items can't be downloaded until the
   item is restored (they follow `visible_to()`).
 
