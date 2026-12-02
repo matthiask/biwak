@@ -356,6 +356,9 @@ def person_activate(request, pk):
             )
         except activation.ActivationError as exc:
             form.add_error("mail", str(exc))
+        except PermissionError as exc:
+            # Made own staff or admin meanwhile (verification round 13)
+            form.add_error(None, str(exc))
         else:
             if not done:
                 # Activated by somebody else meanwhile (found 2026-11-29,
@@ -394,7 +397,9 @@ def person_deactivate(request, pk):
     if request.method == "POST":
         try:
             activation.deactivate([who], actor=request.user)
-        except activation.ActivationError as exc:
+        except (activation.ActivationError, PermissionError) as exc:
+            # PermissionError: made own staff or admin meanwhile
+            # (verification round 13)
             messages.error(request, str(exc))
         else:
             messages.success(
@@ -533,7 +538,9 @@ def person_reset_sign_in(request, pk):
     if request.method == "POST":
         try:
             removed = activation.reset_sign_in(who, actor=request.user)
-        except activation.ActivationError as exc:
+        except (activation.ActivationError, PermissionError) as exc:
+            # PermissionError: made own staff or admin meanwhile
+            # (verification round 13)
             messages.error(request, str(exc))
         else:
             if activation.gets_reset_mail(who):

@@ -197,7 +197,8 @@ repeats now, and the page says so.
   hiding its list from clients or moving it into an internal list
   (showing it again doesn't assign them again). The history shows it,
   nobody gets a notification. Completed
-  to-dos keep them. Deactivated people stay assigned until someone hands
+  to-dos keep them until they're reopened: then whoever can't see them
+  any more is taken off. Deactivated people stay assigned until someone hands
   their to-dos over; their mark is greyed and "(inactive)" follows their
   name. They aren't offered for new assignments, but stay when you
   change the others.

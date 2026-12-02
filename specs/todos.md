@@ -34,6 +34,14 @@ groupings and "assigned by" 2026-11-21; filters on a list 2026-11-24).
   verification round 5): organization changes, a project made limited,
   a list hidden from clients or to-dos moved into an internal one take
   whoever can't open them any more off the open ones (`access.md`).
+  **Reopening too** (decided 2026-12-02 by the user, the risks of
+  verification rounds 12 and 13): a completed to-do kept them, and
+  reopened it lost nobody, so somebody removed from the project or a
+  client after its list went internal stayed assigned to an open to-do
+  they couldn't open. `reopen()` takes them off (`ops.unassign_hidden()`:
+  an "unassigned" event after the "reopened" one, by whoever reopened
+  it, nobody told), on the page, the API, the CLI and the importer's
+  reopening alike.
 - **The edit form** offers who's still assigned but can't be assigned
   anymore, without dropping them automatically (confirmed 2026-11-21,
   `ops.assignable_or_assigned()`; a client on a to-do made internal was

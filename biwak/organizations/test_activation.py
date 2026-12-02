@@ -234,6 +234,40 @@ class ActivatedMeanwhileTest(Base):
         self.cleo.refresh_from_db()
         self.assertTrue(self.cleo.is_active)
 
+    def made_own_staff(self):
+        """``person_to_change()`` checking the request's reading, then the
+        person made own staff meanwhile, before the operation's check"""
+        from biwak.organizations.models import Organization
+
+        real = people_views.person_to_change
+
+        def stale(request, pk):
+            who = real(request, pk)
+            with locks.meanwhile():
+                User.objects.filter(pk=pk).update(
+                    organization=Organization.objects.own()
+                )
+            return who
+
+        return patch.object(people_views, "person_to_change", stale)
+
+    def test_made_own_staff_meanwhile(self):
+        """Refused under the locks, the pages say so (found 2026-12-02,
+        verification round 13's risks: a ``PermissionError``, a 500)"""
+        self.client.force_login(self.ada)
+        for who, action in [(self.extern, "activate"), (self.pia, "deactivate")]:
+            with self.subTest(action=action):
+                url = f"/people/{who.pk}/{action}/"
+                with self.made_own_staff():
+                    response = self.client.post(url, {}, follow=True)
+                self.assertEqual(response.status_code, 200)
+                self.assertContains(
+                    response,
+                    f"You may not change {who}: only admins change your own staff.",
+                )
+                user = User.objects.get(pk=who.pk)
+                self.assertEqual(user.is_active, who.is_active)
+
 
 class NoProjectTest(Base):
     """Decided 2026-11-28: the invitation mail to somebody in no project

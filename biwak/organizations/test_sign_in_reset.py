@@ -287,6 +287,37 @@ class PagesTest(Base):
         self.client.post(url)
         self.assertFalse(self.has_app(self.pia))
 
+    def test_made_own_staff_meanwhile(self):
+        """Refused under the row's lock, the page says so (found 2026-12-02,
+        verification round 13's risks: a ``PermissionError``, a 500)"""
+        from unittest.mock import patch
+
+        from biwak.accounts.models import User
+        from biwak.organizations import people as people_views
+        from biwak.organizations.models import Organization
+        from biwak.projects import locks
+
+        real = people_views.person_to_change
+
+        def stale(request, pk):
+            who = real(request, pk)
+            with locks.meanwhile():
+                User.objects.filter(pk=pk).update(
+                    organization=Organization.objects.own()
+                )
+            return who
+
+        self.client.force_login(self.ada)
+        url = f"/people/{self.pia.pk}/reset-sign-in/"
+        with patch.object(people_views, "person_to_change", stale):
+            response = self.client.post(url, follow=True)
+        self.assertRedirects(response, f"/people/{self.pia.pk}/")
+        self.assertContains(
+            response,
+            f"You may not change {self.pia}: only admins change your own staff.",
+        )
+        self.assertTrue(self.has_app(self.pia))
+
     def test_admins_on_staff(self):
         self.client.force_login(self.root)
         url = f"/people/{self.bob.pk}/reset-sign-in/"

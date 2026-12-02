@@ -436,7 +436,7 @@ def lock_access(people, *, staff=False, admins=False, organizations=(), projects
     changes, then their rows (``FOR UPDATE``, with ``admins`` every
     active admin's too, one statement in id order); returns the people
     read under the locks. The projects: their memberships', the docs'
-    they typed in and didn't save, and with own staff among them or
+    they typed in and didn't save, their open to-dos', and with own staff among them or
     ``staff`` (becoming own staff) every all-access project; and
     ``projects``, those the operation changes besides (inviting
     somebody waiting to be activated: the invitation's). Read before
@@ -471,6 +471,17 @@ def lock_access(people, *, staff=False, admins=False, organizations=(), projects
         projects |= set(
             Item.objects.filter(
                 kind=Kind.DOC, doc__live_updates__user__in=pks
+            ).values_list("project", flat=True)
+        )
+        # Unassigning from the open to-dos they can't open any more
+        # (``items.operations.unassign_unseen()``) locks their projects,
+        # members or not (found 2026-12-02, the risks of verification
+        # rounds 12 and 13: after the rows, a ``LockOrderError``)
+        projects |= set(
+            Item.objects.filter(
+                kind=Kind.TODO,
+                todo__assignees__in=pks,
+                todo__completed_at__isnull=True,
             ).values_list("project", flat=True)
         )
         if staff or User.objects.filter(own_staff(), pk__in=pks).exists():

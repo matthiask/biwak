@@ -945,6 +945,26 @@ class UndoingBiwakTest(ImportCase):
         self.assertEqual(event.data["imported"], "basecamp")
         self.assertEqual(self.lines(item)[-2:], ["completed this", "reopened this"])
 
+    def test_reopened_unassigns_who_cant_open_it(self):
+        """Reopened by the import (``ops.reopen()``), it loses who was
+        removed from the project in Biwak meanwhile (decided 2026-12-02 by
+        the user, the risks of verification rounds 12 and 13), by nobody
+        as the import's change"""
+        item = self.item("Buy giraffe food")
+        cleo = User.objects.get(email=support.CLEO["email_address"])
+        self.assertIn(cleo, item.todo.assignees.all())
+        ops.complete(item, actor=self.ada)
+        project_ops.remove_member(item.project, cleo, actor=self.ada)
+        self.run_again()
+        item = Item.objects.get(pk=item.pk)
+        self.assertFalse(item.todo.is_completed)
+        self.assertNotIn(cleo, item.todo.assignees.all())
+        event = self.last_event(item)
+        self.assertEqual(event.action, Action.UNASSIGNED)
+        self.assertEqual(event.data["assignees"], [cleo.pk])
+        self.assertIsNone(event.actor)
+        self.assertEqual(event.data["imported"], "basecamp")
+
     def test_reopened_in_biwak_is_completed_now(self):
         item = self.item("Pick a camp date")
         ops.reopen(item, actor=self.ada)

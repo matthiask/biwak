@@ -27,7 +27,11 @@ organizations, staff into external ones (`organizations.md`, decided
 2026-11-28). Several people at once with someone the actor may
 not change is refused as a whole. Pages answer 404 to clients and
 externals and 403 to staff for somebody they may not change; the API 403
-to both.
+to both. The operations decide again on the people read under their
+locks: made own staff or admin meanwhile, activating, deactivating and
+resetting the sign-in show "You may not change …: only admins change
+your own staff." on the page (found 2026-12-02, the risks of
+verification rounds 12 and 13: a 500), the API's 403.
 
 ## Inviting
 
