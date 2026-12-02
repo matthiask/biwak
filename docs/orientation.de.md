@@ -334,7 +334,8 @@ Wähle die Projekte, ob sie „Nur wenn markiert“ (der Standard) oder über
 Adresse) und Mitarbeitende oder Kund:in. Mitarbeitende, eingeladen von
 jemandem, der kein Admin ist, sind Externe, in einer externen
 Organisation oder in keiner; die eigenen Mitarbeitenden laden nur Admins
-ein. Verlässt du die Adresse, werden die
+ein, und Mitarbeitende mit einer Adresse bei den Domains der eigenen
+Organisation auch, welche Organisation du auch angibst. Verlässt du die Adresse, werden die
 Organisation ihrer Domain und die Rolle, die zu ihr passt,
 eingesetzt: Mitarbeitende für die eigene und externe Organisationen,
 sonst Kund:in (die eigene Organisation nur für Admins), ausser du hast

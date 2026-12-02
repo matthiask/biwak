@@ -56,7 +56,9 @@ The form is `biwak/projects/invitations.py` with `frontend/invite.js`;
   round 12: own staff invite staff as externals, into an external
   organization or none; staff at the own organization's domain or into
   it are admins', "Only admins invite your own staff." and "Only admins
-  add people to your own organization."; before, the choice was
+  add people to your own organization."; staff at the own
+  organization's domain also when naming another organization, decided
+  2026-12-02 by the user, verification round 13; before, the choice was
   admins'). **Filled in
   from the address** (decided 2026-11-22): on leaving the address field
   the row shows the domain's organization (`for_new_person()`, free-mail

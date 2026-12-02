@@ -345,15 +345,18 @@ def _invitee(
         raise InvitationError(message)
     if organization is not None and not org_ops.can_touch(actor, organization):
         raise InvitationError(_("Only admins add people to your own organization."))
-    organization = org_ops.for_new_person(email, organization)
+    at_domain = org_ops.for_new_person(email)
+    organization = organization or at_domain
     if (
         not is_client
         and not actor.is_admin
-        and (organization is not None and organization.is_own)
+        and any(org is not None and org.is_own for org in [organization, at_domain])
     ):
         # Staff at the own organization's domain would be own staff, whom
         # only admins invite; own staff invite externals (decided
-        # 2026-12-02 by the user, verification round 12)
+        # 2026-12-02 by the user, verification round 12), not at its
+        # domains whatever organization they name (decided 2026-12-02 by
+        # the user, verification round 13)
         raise InvitationError(_("Only admins invite your own staff."))
     if organization is not None and (
         not organization.fits(is_client=is_client)

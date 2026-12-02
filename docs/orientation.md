@@ -290,7 +290,8 @@ notified "Only when tagged" (the default) or about "Everything new", and fill a 
 address, name (required), organization (left empty:
 the one of the address's domain) and staff or client. Staff invited by
 somebody who isn't an admin are externals, in an external organization
-or none; only admins invite your own staff. Leaving the address fills in
+or none; only admins invite your own staff, and staff at an address of
+your own organization's domains, whatever organization you name. Leaving the address fills in
 the organization of its domain and the role that fits it:
 staff for your own and external organizations, client otherwise (your
 own organization only for admins), unless

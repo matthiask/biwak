@@ -213,7 +213,9 @@ modal and the palette's "Merge…" don't offer it to staff), inviting
 into it (the invitation form, the new-project rows, the API's
 `organization_id`; the domain's suggestion of the own organization is
 dropped for staff, and inviting staff at its domain is refused, "Only
-admins invite your own staff."). Who is admin, and making clients
+admins invite your own staff.", whatever organization they name: decided
+2026-12-02 by the user, verification round 13, naming an external one
+got around it). Who is admin, and making clients
 staff, stay in the Django admin, which only admins open. Own staff (not
 externals, who manage none) move externals between external
 organizations or to none, merge external organizations, change their
