@@ -170,8 +170,8 @@ Siehe [To-dos](todos.de.md).
 gruppiert, über alle deine Projekte. Jedes Projekt hat eine eigene, und
 „Meine Aktivität“ in deinem Menü zeigt, was du getan hast (die
 Aktivität nach dir gefiltert). Filter grenzen sie auf eine Art von
-Eintrag, eine Person oder eine Aktion ein (auf dem Handy hinter
-„Filter“). Kommentare zum selben Eintrag kurz nacheinander werden als
+Eintrag, eine Person, ein Team (Mitarbeitende: was seine Mitglieder
+getan haben) oder eine Aktion ein (auf dem Handy hinter „Filter“). Kommentare zum selben Eintrag kurz nacheinander werden als
 ein Gespräch gezeigt.
 
 ## Die Laterne
@@ -425,10 +425,12 @@ Projekt hinzu), und nicht die schon gewählten oder erwähnten; der
 Eintrag sagt vorher, wie viele wegfallen und warum („3 von 5: 2 kann
 interne Einträge nicht sehen“). Nur die Personen bleiben: Wird das Team
 später geändert oder gelöscht, ändert das nicht, wer damit zugewiesen,
-abonniert oder erwähnt wurde. Das eigene Team erstellt, ändert und
-löscht Teams unter „Teams“ auf der Seite Personen; Mitglieder können
-alle sein, Mitarbeitende, Externe und Kund:innen. Kund:innen sehen nie
-Teams. Teams sind eine Abkürzung der Seiten: Über die CLI, die API und
+abonniert oder erwähnt wurde. Das eigene Team erstellt Teams unter
+„Teams“ am Ende der Seite Personen und ändert oder löscht sie auf der
+Seite des Teams (Bearbeiten, Löschen); Mitglieder können alle sein,
+Mitarbeitende, Externe und Kund:innen. Mitarbeitende filtern auch die
+Aktivität nach einem Team, um zu verfolgen, was seine Mitglieder getan
+haben. Kund:innen sehen nie Teams. Teams sind eine Abkürzung der Seiten: Über die CLI, die API und
 Antworten per Mail wird der Name eines Teams nicht aufgelöst.
 
 **Das ganze Projekt auf einmal:** Beim Hinzufügen von Abonnent:innen

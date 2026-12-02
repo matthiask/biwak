@@ -21,6 +21,7 @@ from biwak.items.api import item_for
 from biwak.items.models import Kind
 from biwak.projects.api import project_for
 from biwak.projects.models import known_ids_for
+from biwak.teams.filtering import find_team
 
 
 router = Router(tags=["feed"])
@@ -148,6 +149,7 @@ def _feed(
     *,
     project=None,
     person=None,
+    team=None,
     kind=None,
     action=None,
     visible_to_clients=False,
@@ -161,6 +163,7 @@ def _feed(
         request.user,
         project=project,
         person=person,
+        team=team,
         kind=kind,
         action=action,
         visible_to_clients=visible_to_clients,
@@ -180,12 +183,24 @@ def _feed(
     )
 
 
+def _team(request, team_id):
+    """The team of ``team_id`` (specs/teams.md, "Filtering by a team"), a
+    404 like an unknown person: clients never find one"""
+    if not team_id:
+        return None
+    team = find_team(request.user, team_id)
+    if team is None:
+        raise HttpError(404, _("Not found."))
+    return team
+
+
 @router.get("feed/", response=page_of(EventOut))
 def feed_list(
     request,
     *,
     project_id: int | None = None,
     person_id: int | None = None,
+    team_id: int | None = None,
     kind: Kind | None = None,
     action: Action | None = None,
     visible_to_clients: bool = False,
@@ -194,7 +209,8 @@ def feed_list(
     page_size: int | None = None,
 ):
     """Newest first; ``since`` is a date (local time); the filters narrow
-    down what the person can see"""
+    down what the person can see; ``team_id`` what the team's members did
+    (staff only)"""
     project = project_for(request, project_id) if project_id else None
     person = None
     if person_id:
@@ -205,6 +221,7 @@ def feed_list(
         request,
         project=project,
         person=person,
+        team=_team(request, team_id),
         kind=kind,
         action=action,
         visible_to_clients=visible_to_clients,
@@ -220,6 +237,7 @@ def project_feed(
     project_id: int,
     *,
     person_id: int | None = None,
+    team_id: int | None = None,
     kind: Kind | None = None,
     action: Action | None = None,
     visible_to_clients: bool = False,
@@ -237,6 +255,7 @@ def project_feed(
         request,
         project=project,
         person=person,
+        team=_team(request, team_id),
         kind=kind,
         action=action,
         visible_to_clients=visible_to_clients,
@@ -252,6 +271,7 @@ def person_feed(
     person_id: int,
     *,
     project_id: int | None = None,
+    team_id: int | None = None,
     kind: Kind | None = None,
     action: Action | None = None,
     visible_to_clients: bool = False,
@@ -265,6 +285,7 @@ def person_feed(
         request,
         project=project,
         person=person,
+        team=_team(request, team_id),
         kind=kind,
         action=action,
         visible_to_clients=visible_to_clients,

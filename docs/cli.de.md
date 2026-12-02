@@ -91,6 +91,7 @@ biwak people deactivate 14
 biwak projects --all --inactive-todos
 biwak people reset-sign-in 12
 biwak teams show 3
+biwak feed --team 3
 biwak settings --language de
 ```
 
@@ -121,7 +122,9 @@ obsolete 12 13`, `biwak todos keep 12 13`, `biwak files move 31 32`)
 Teams sind eine Abkürzung der Webseiten: Der Name eines Teams in einem
 Text oder unter den Zugewiesenen, über die CLI, die API oder eine
 Antwort per Mail geschickt, wird nicht aufgelöst. `biwak teams show
-TEAM` zeigt seine Mitglieder; schicke stattdessen diese.
+TEAM` zeigt seine Mitglieder; schicke stattdessen diese. Mitarbeitende
+filtern nach einem Team: `biwak feed --team TEAM` zeigt, was seine
+Mitglieder getan haben.
 
 `biwak --help` zeigt die Befehle: eine Gruppe pro Sache in der Mehrzahl
 (`biwak todos`, `biwak lists`, `biwak messages`, …), die allein sie

@@ -13,9 +13,13 @@ Named "team" because "group" is a list's heading (`core.md`).
 
 ## Managing teams
 
-- **Any own staff** creates, renames, changes and deletes teams, on the
-  People page (a "Teams" section, each team's page or modal listing its
-  members with the people picker). Externals and clients don't.
+- **Any own staff** creates, renames, changes and deletes teams.
+  **Where:** "New team" in the "Teams" section at the end of the People
+  page (`/people/`, also in the palette) creates one; a team's page
+  (`/teams/<id>/`, linked from that section) has Edit (a modal: the name
+  and the members with the people picker) and Delete (a question), also
+  in the palette. Nowhere else: not in the Django admin, not on a
+  person's page. Externals and clients don't.
 - **A team** has a name (unique, ignoring case) and members: any active
   or inactive person, staff, externals and clients alike ("Client X's
   people").
@@ -82,6 +86,31 @@ for the picker's `data-teams` and the `@` list's entries;
   tell…".
 - **Not in:** the API's mentionable list.
 
+## Filtering by a team
+
+Decided with the user 2026-12-02 (GitHub issue #13): staff follow a
+subteam instead of everybody. **Status:** built (2026-12-02).
+
+- **The activity** (`/feed/`, a project's activity): "Team" among the
+  filters, after the person (`?team=<id>`, a plain select, "All teams"
+  the empty default), showing the events whose **actor** is a member:
+  what the members did. It combines with the other filters (with the
+  person: that person's events if they're a member, else none),
+  is remembered and counted like them (`feed.md`, `ui.md`).
+- **Only staff**, and only while there are teams (no teams, no field).
+  Clients don't get the field: a `?team=` in their address is ignored
+  like the other fields they don't have (the feed's "Visible to
+  clients"); nothing on the page names a team. An unknown team shows the
+  field's error and is ignored, like the feed's other invalid values.
+- **The members the viewer may know** (`biwak/teams/filtering.py`,
+  `team_members()`): everybody for own staff, `known_people()` for
+  externals, as wherever teams show; active or not. Not narrowed to the
+  project's members in a project's activity: former members' events
+  there are the members' too. The entries stay those the viewer sees.
+- **API:** `team_id` on `feed/`, `projects/{id}/feed/` and
+  `people/{id}/feed/`; an unknown team, and any for clients, is a 404
+  like an unknown `person_id`. **CLI:** `biwak feed --team ID` (0.100.0).
+
 ## API and CLI
 
 - Staff list and show teams with their members, own staff create,
@@ -96,12 +125,17 @@ for the picker's `data-teams` and the `@` list's entries;
 ## Help
 
 The People chapter: what teams are, that picking one picks its members
-now and changing the team later doesn't change earlier picks.
+now and changing the team later doesn't change earlier picks, where
+teams are created and changed; the activity's and the to-dos' filters
+by a team in their chapters (Orientation's "Activity", To-dos), the CLI
+chapter's `--team`.
 
 ## Tests
 
 `biwak/teams/test_teams.py` (operations, pages, palette),
 `test_picking.py` (the picker's `data-teams`, the `@` list's JSON, as
-staff, external and client), `test_api.py` (API and CLI);
+staff, external and client), `test_api.py` (API and CLI),
+`test_filtering.py` (filtering by a team: pages, API and CLI as own
+staff, external and client);
 `TeamsTest` in `biwak/test_e2e_people.py` (the picker, "Subscribers" following
 the checkbox, the `@` list).

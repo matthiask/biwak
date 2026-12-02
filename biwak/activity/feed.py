@@ -35,14 +35,16 @@ def feed_events(
     *,
     project=None,
     person=None,
+    team=None,
     kind=None,
     action=None,
     visible_to_clients=False,
     since=None,
 ):
     """The events the person can see, newest first, narrowed down by the
-    filters (all optional): the project, the actor, the kind of item, the
-    action, only items clients can see, only events from ``since`` on"""
+    filters (all optional): the project, the actor, a team the actor is in
+    (the members the person may know, specs/teams.md), the kind of item,
+    the action, only items clients can see, only events from ``since`` on"""
     # An answer's link needs its occurrence (``Item.get_absolute_url()``)
     events = Event.objects.visible_to(user).select_related(
         "actor", "project", "item", "item__parent", "item__answer"
@@ -57,6 +59,10 @@ def feed_events(
         )
     if person is not None:
         events = events.filter(actor=person)
+    if team is not None:
+        from biwak.teams.filtering import team_members
+
+        events = events.filter(actor__in=team_members(user, team))
     if kind:
         events = events.filter(item__kind=kind)
     if action:

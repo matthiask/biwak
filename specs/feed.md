@@ -47,7 +47,8 @@ From the events (`biwak/activity/`, `notifications.md`);
   the events the viewer may see, so a client's conversation only has the
   comments they may see; it needs no queries of its own.
 - **Filters** as query parameters: kind of item, person (a combobox),
-  action, visible to clients.
+  team (staff only, what its members did: `teams.md`, "Filtering by a
+  team", decided 2026-12-02), action, visible to clients.
 - **No client badge on entries** (decided 2026-11-21): calmer; the item's
   page shows it, and the filter finds what clients see.
 - **Visibility:** every entry through `Event.objects.visible_to()`: a
@@ -146,12 +147,12 @@ Decisions (2026-11-20 unless dated):
   events, all of them.
 
 **API** (`biwak/activity/api.py`): single events, not merged entries.
-`GET /api/v1/feed/` with `project_id`, `person_id`, `kind`, `action`,
+`GET /api/v1/feed/` with `project_id`, `person_id`, `team_id` (staff, 2026-12-02), `kind`, `action`,
 `visible_to_clients`, `since` (a date) and ninja's cursor (`next` is the
 URL of the next page); `projects/{id}/feed/` and `people/{id}/feed/`
 with the same filters (the project's takes `person_id`, the person's
 `project_id`; a person outside the project is a 404). **CLI:** `biwak
-feed [--project] [--person] [--kind] [--action] [--since] [--limit]` (50
+feed [--project] [--person] [--team] [--kind] [--action] [--since] [--limit]` (50
 by default, follows the cursor).
 
 ## Item history

@@ -90,6 +90,7 @@ biwak people deactivate 14
 biwak projects --all --inactive-todos
 biwak people reset-sign-in 12
 biwak teams show 3
+biwak feed --team 3
 biwak settings --language de
 ```
 
@@ -116,7 +117,8 @@ changes all of them or, when one of them can't be changed, none.
 Teams are a shortcut of the web pages: a team's name in a text or
 among the assignees sent through the CLI, the API or a reply by mail
 isn't expanded. `biwak teams show TEAM` lists its members; send them
-instead.
+instead. Staff filter by a team: `biwak feed --team TEAM` shows what its
+members did.
 
 `biwak --help` lists the commands: one group per thing in the plural
 (`biwak todos`, `biwak lists`, `biwak messages`, …), which alone lists
