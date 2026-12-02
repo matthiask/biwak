@@ -1,8 +1,10 @@
 """Comments in the browser: posting and editing land on the comment
 (specs/core.md, "Comments")"""
 
+import time
+
 from biwak.items import operations as ops
-from biwak.items.models import Comment
+from biwak.items.models import Comment, Editing
 from biwak.test_e2e import E2ETestCase, expect
 
 
@@ -54,6 +56,32 @@ class CommentsTest(E2ETestCase):
             page.wait_for_url(f"**#comment-{comment.pk}")
             self.wait_for_editors(page)
             expect(card).to_be_in_viewport()
+
+    def test_the_edit_form_holds_the_comment(self):
+        """Open, the comment's boxes aren't ticked; Cancel and Escape give
+        it back (frontend/editing.js, verification round 12)"""
+        comment = Comment.objects.filter(item=self.todo).order_by("pk")[3]
+        page = self.page
+        self.goto(page, self.todo)
+        card = page.locator(f"#comment-{comment.pk}")
+        dialog = page.get_by_role("dialog", name="Edit comment")
+        for close in [
+            lambda: dialog.get_by_role("button", name="Cancel").click(),
+            lambda: page.keyboard.press("Escape"),
+        ]:
+            card.locator(".wb-comment-menu > summary").click()
+            card.get_by_role("link", name="Edit comment…").click()
+            expect(dialog).to_be_visible()
+            self.assertTrue(Editing.objects.filter(comment=comment).exists())
+            close()
+            expect(dialog).to_be_hidden()
+            # The release is a beacon: the server gets it a moment later
+            for _ in range(50):
+                if not Editing.objects.exists():
+                    break
+                time.sleep(0.1)
+            self.assertFalse(Editing.objects.exists())
+        self.assertEqual(self.errors, [])
 
     def test_deleting(self):
         comment = Comment.objects.filter(item=self.todo).order_by("pk")[3]

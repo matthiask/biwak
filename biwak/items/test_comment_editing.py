@@ -15,7 +15,7 @@ from biwak.activity.notify import notify
 from biwak.activity.operations import subscribe
 from biwak.files.models import Attachment
 from biwak.files.test_attachments import upload
-from biwak.items import operations as ops
+from biwak.items import editing, operations as ops
 from biwak.items.models import Comment
 from biwak.palette.test_actions import palette_data
 from biwak.reactions import operations as reaction_ops
@@ -365,6 +365,73 @@ class PagesTest(Fixture):
         self.assertEqual(edits(), [self.edit_url(self.comment)])
         self.client.force_login(self.bob)
         self.assertEqual(edits(), [])
+
+
+class TickingWhileEditingTest(Fixture):
+    """The comment's edit form holds the editing marker and carries
+    ``base``, like the other edit forms: a tick isn't lost by saving it
+    (verification round 12, specs/editor.md)"""
+
+    def setUp(self):
+        super().setUp()
+        self.pegs = ops.add_comment(self.todo, author=self.ada, content="- [ ] Pegs")
+        self.client.force_login(self.ada)
+
+    def tick(self, user, comment=None):
+        text = self.fresh(comment).content if comment else ops.text_of(self.todo)
+        return ops.tick(
+            self.todo,
+            actor=user,
+            index=0,
+            version=checklists.text_hash(text),
+            comment=comment,
+        )
+
+    def test_the_form_holds_the_marker(self):
+        url = reverse("comment_edit", args=[self.pegs.pk])
+        response = self.client.get(url, headers=MODAL)
+        self.assertContains(response, 'name="base"')
+        self.assertContains(response, reverse("comment_editing", args=[self.pegs.pk]))
+        with self.assertRaises(editing.BeingEdited):
+            self.tick(self.bob, self.pegs)
+        # Only this comment's boxes wait, not the to-do's
+        ops.update_todo(self.todo, actor=self.bob, notes="- [ ] Poles")
+        self.tick(self.bob)
+        self.assertEqual(editing.holders(self.todo), [])
+        # Saving gives it back
+        response = self.client.post(
+            url,
+            {"content": "- [ ] Pegs and poles", "base": response.context["base"]},
+        )
+        self.assertEqual(response.status_code, 302)
+        self.tick(self.bob, self.pegs)
+        self.assertEqual(self.fresh(self.pegs).content, "- [x] Pegs and poles")
+
+    def test_a_tick_meanwhile_isnt_lost(self):
+        url = reverse("comment_edit", args=[self.pegs.pk])
+        base = self.client.get(url, headers=MODAL).context["base"]
+        # The form's tab was left (released), Bob ticks meanwhile
+        response = self.client.post(
+            reverse("comment_editing", args=[self.pegs.pk]), {"release": "1"}
+        )
+        self.assertEqual(response.status_code, 204)
+        self.tick(self.bob, self.pegs)
+        response = self.client.post(
+            url, {"content": "- [ ] Pegs, all of them", "base": base}, headers=MODAL
+        )
+        self.assertContains(response, "your changes weren")
+        self.assertEqual(self.fresh(self.pegs).content, "- [x] Pegs")
+        self.assertIsNone(self.fresh(self.pegs).edited_at)
+
+    def test_the_marker(self):
+        url = reverse("comment_editing", args=[self.pegs.pk])
+        self.assertEqual(self.client.post(url).status_code, 204)
+        self.assertEqual(editing.holders(self.todo, comment=self.pegs), [self.ada])
+        self.client.post(url, {"release": "1"})
+        self.assertEqual(editing.holders(self.todo, comment=self.pegs), [])
+        # Only its author
+        self.client.force_login(self.bob)
+        self.assertEqual(self.client.post(url).status_code, 403)
 
 
 class APITest(Fixture):

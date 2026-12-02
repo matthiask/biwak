@@ -75,7 +75,12 @@ Decided 2026-11-21: an open edit form is more important than a tick.
   person, renewed every minute by the open form (`frontend/editing.js`,
   `POST /items/<id>/editing/`), gone 2 minutes after the last renewal,
   when the form is saved or cancelled; `fairy_tasks` prunes. The click-
-  to-edit form sets it when rendered; the view sets none.
+  to-edit form sets it when rendered; the view sets none. **A comment's
+  edit form** (the modal, `comment_edit`) holds a marker of that comment
+  (`Editing.comment`, `POST /comments/<id>/editing/`), which only its
+  boxes wait for, not the item's or other comments'; closing the dialog
+  (Cancel, Escape) gives it back (decided 2026-12-02, verification
+  round 12: a box ticked while the form was open was undone by saving).
 - **Ticks are refused** while anybody holds a marker on a to-do,
   message, file or answer (the ticker's own included): "Ada is editing
   this; try again when they're done." / "Several people are editing
@@ -89,7 +94,10 @@ Decided 2026-11-21: an open edit form is more important than a tick.
   carry `base` (`editing.version()`, a hash of title and text); somebody
   else's save meanwhile raises `StaleEdit` and the form says who
   ("…so your changes weren't saved. Copy your text, then reload the
-  page."). Saves without `base` (the API, the CLI) aren't checked; docs
+  page."). A comment's form carries the hash of the comment's text
+  (`editing.comment_version()`; ticked meanwhile "Someone changed
+  this", edited elsewhere by its author "You changed this", decided
+  2026-12-02, verification round 12). Saves without `base` (the API, the CLI) aren't checked; docs
   have `base_version` in the API.
 - **Docs: ticks never wait** (decided 2026-11-21): the live editor's
   consumer holds the marker for everybody connected with write access,

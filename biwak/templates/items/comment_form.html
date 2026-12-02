@@ -1,9 +1,16 @@
 {% extends "modal_form.html" %}
 {% load attachments %}
-{# Editing a comment (items.views.comment_edit): files attach as in the comment form #}
-{% block form_attrs %}{% attachments_attrs item.project %}{% endblock %}
+{% comment %}
+  Editing a comment (items.views.comment_edit): files attach as in the
+  comment form. Like the other edit forms it announces itself as being
+  edited (frontend/editing.js, released when the dialog closes) and
+  carries `base` (specs/editor.md).
+{% endcomment %}
+{% block form_attrs %}{% attachments_attrs item.project %}
+  data-editing="{% url 'comment_editing' comment.pk %}"{% endblock form_attrs %}
 
 {% block fields %}
+  <input type="hidden" name="base" value="{{ base }}">
   {% include "files/_attach_button.html" %}
   {{ block.super }}
 {% endblock fields %}

@@ -896,16 +896,21 @@ def _other_texts(comment):
 
 
 @transaction.atomic
-def edit_comment(comment, *, actor, content):
+def edit_comment(comment, *, actor, content, base=None):
     """Its author's new text, no time limit; ``edited_at`` says when
     (shown as "edited"). Files edited out are dropped unless another text
     of the item uses them. No event, the comment's subscribers aren't told;
     people newly mentioned are subscribed and told through the comment's
     event, a mention removed before its mail sends none
     (``_comment_mentions()``, decided 2026-12-02 by the user, GitHub issue
-    #12). The pages showing the item update. Returns the comment."""
+    #12). The pages showing the item update. ``base``: the
+    ``editing.comment_version()`` the form carried, so
+    ``editing.StaleEdit`` if it was ticked meanwhile (verification round
+    12); the form's editing marker goes. Returns the comment."""
     comment = _locked_comment(comment, actor)
     item = comment.item
+    editing.check_comment_base(comment, base)
+    editing.stop(item, actor, comment=comment)
     content = attachments.link(item, content, actor=actor)
     if content != comment.content:
         previous = comment.content
@@ -1017,7 +1022,8 @@ def tick(item, *, actor, index, version, comment=None, checked=None):
     like any other. ``version`` is ``checklists.text_hash()`` of the text
     the person saw: ``ChecklistConflict`` if it changed since,
     ``editing.BeingEdited`` while anybody has the item's edit form open (the
-    person's own too; docs never wait, their editors are live), ``PermissionDenied`` unless they may change that text,
+    person's own too; docs never wait, their editors are live), or the
+    comment's, ``PermissionDenied`` unless they may change that text,
     ``checklists.NoCheckbox`` if there's no such box, ``Gone`` when the
     person can't see it (or change a doc) anymore, checked under the
     locks (verification round 9, 2026-11-29). Returns the new text."""
@@ -1034,6 +1040,9 @@ def tick(item, *, actor, index, version, comment=None, checked=None):
         refuse_unseen(item, actor)
         if actor.is_client and comment.author_id != actor.pk:
             raise PermissionDenied
+        # Its author has its edit form open (verification round 12)
+        if users := editing.holders(item, comment=comment):
+            raise editing.BeingEdited(users)
         if checklists.text_hash(comment.content) != version:
             raise ChecklistConflict(comment.author, comment.updated_at)
         comment.content = checklists.tick(comment.content, index, checked)
