@@ -185,7 +185,7 @@ def comments_context(request, item):
     form.mentions(item, "content")
     if form.is_valid():
         try:
-            ops.add_comment(
+            comment = ops.add_comment(
                 item, author=request.user, content=form.cleaned_data["content"]
             )
         except ops.Gone as exc:
@@ -193,7 +193,8 @@ def comments_context(request, item):
             # 2026-11-29): the text stays in the form
             form.add_error(None, str(exc))
         else:
-            return form, redirect(f"{item.get_absolute_url()}#comments")
+            # At the comment (GitHub issue #12)
+            return form, redirect(comment.get_absolute_url())
     return form, None
 
 

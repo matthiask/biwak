@@ -987,7 +987,12 @@ class AnsweringPagesTest(ViewsTestCase):
             reverse("answer_comment", args=[answer.pk]),
             {"content": "Glad to hear"},
         )
-        self.assertRedirects(response, answer.get_absolute_url())
+        # At the comment, on the answer's occurrence (GitHub issue #12)
+        comment = answer.comments.get()
+        self.assertRedirects(
+            response,
+            answer.get_absolute_url().split("#")[0] + f"#comment-{comment.pk}",
+        )
         self.assertContains(
             self.get(self.ada, self.item.get_absolute_url()), "Glad to hear"
         )

@@ -569,11 +569,14 @@ def answer_comment(request, pk):
     form = CommentForm(request.POST)
     if form.is_valid():
         try:
-            item_ops.add_comment(
+            comment = item_ops.add_comment(
                 answer_item, author=request.user, content=form.cleaned_data["content"]
             )
         except item_ops.Gone as exc:
             # Trashed or out of sight meanwhile (verification round 9,
             # 2026-11-29)
             messages.error(request, str(exc))
+        else:
+            # At the comment (GitHub issue #12)
+            return redirect(comment.get_absolute_url())
     return redirect(answer_item)

@@ -1014,7 +1014,7 @@ def todo(request, pk, *, edit=False):
     comment_form.mentions(item, "content")
     if comment_form.is_valid():
         try:
-            ops.add_comment(
+            comment = ops.add_comment(
                 item, author=request.user, content=comment_form.cleaned_data["content"]
             )
         except ops.Gone as exc:
@@ -1022,7 +1022,8 @@ def todo(request, pk, *, edit=False):
             # 2026-11-29): the text stays in the form
             comment_form.add_error(None, str(exc))
         else:
-            return redirect(f"{item.get_absolute_url()}#comments")
+            # At the comment (GitHub issue #12)
+            return redirect(comment.get_absolute_url())
     return render(
         request,
         "items/todo.html",

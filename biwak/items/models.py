@@ -694,6 +694,11 @@ class Comment(models.Model):
         self.full_clean(validate_unique=False, validate_constraints=False)
         super().save(*args, **kwargs)
 
+    def get_absolute_url(self):
+        """The item's page at the comment (an answer's page is at the
+        answer otherwise)"""
+        return f"{self.item.get_absolute_url().split('#')[0]}#comment-{self.pk}"
+
     def clean(self):
         if not self.item.is_commentable:
             raise ValidationError(_("Lists and folders have no comments."))
