@@ -261,7 +261,7 @@ Deine eigenen Kommentare haben ein Menü „…“: **Kommentar bearbeiten…**
 Eine Datei, die du herausnimmst, wird gelöscht, ausser die Notizen des
 To-dos oder ein anderer Kommentar zeigen sie noch.
 **Kommentar löschen…** fragt zuerst und entfernt dann seinen Text, seine
-Reaktionen und angehängten Dateien endgültig; an seiner Stelle bleibt
+Reaktionen und angehängten Dateien; an seiner Stelle bleibt
 „Gelöschter Kommentar“ mit deinem Namen und dem Datum, damit die
 Antworten danach verständlich bleiben; er zählt nicht mehr zu den
 Kommentaren. Die Kommentare anderer kann

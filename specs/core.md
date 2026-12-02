@@ -123,7 +123,9 @@ by editing built 2026-12-02.
   question), nor for a message's last activity and last commenter
   (`refresh_message_activity()`, again when one is deleted). No reactions, no editing and
   no deleting once deleted (410). Deleting asks first (a question
-  modal, `destructive`, like the trash).
+  modal, `destructive`, like the trash), saying "deleted", not "for
+  good": the audit log keeps edited and deleted texts (decided
+  2026-12-02, verification round 12).
 - **Mentions** (decided 2026-12-02 by the user, it was "nothing
   changes"): editing records no event and the comment's subscribers
   aren't told, but a mention it adds tells and subscribes the person,

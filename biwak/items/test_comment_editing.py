@@ -307,6 +307,10 @@ class PagesTest(Fixture):
         response = self.client.get(self.delete_url(self.comment), headers=MODAL)
         assert_modal(self, response, title="Delete comment")
         self.assertContains(response, "btn-destructive")
+        # Not "for good": the audit log keeps the text (decided 2026-12-02,
+        # verification round 12)
+        self.assertContains(response, "attached files are deleted;")
+        self.assertNotContains(response, "for good")
         self.assertIsNone(self.fresh(self.comment).deleted_at)
         self.client.post(self.delete_url(self.comment))
         self.assertIsNotNone(self.fresh(self.comment).deleted_at)

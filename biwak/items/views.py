@@ -1026,7 +1026,7 @@ def comment_delete(request, pk):
             None,
             title=_("Delete comment"),
             intro=_(
-                "Its text, reactions and attached files are deleted for good;"
+                "Its text, reactions and attached files are deleted;"
                 " “Deleted comment” stays in its place."
             ),
             item=comment.item,
