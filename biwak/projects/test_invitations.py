@@ -244,6 +244,17 @@ class FormTest(TestCase):
         with self.captureOnCommitCallbacks(execute=True):
             return self.client.post(url, data)
 
+    def test_staff_who_arent_admins_invite_externals(self):
+        """Their "Staff" is an external, and the choice says so (decided
+        2026-12-02 by the user, verification round 12)"""
+        self.client.force_login(self.ada)
+        response = self.client.get(self.url)
+        self.assertContains(response, "Staff (external)")
+        self.client.force_login(self.root)
+        response = self.client.get(self.url)
+        self.assertNotContains(response, "Staff (external)")
+        self.assertContains(response, ">Staff<")
+
     def test_a_name_is_required(self):
         """Decided 2026-11-29 by the user (verification round 9; optional
         since round 6 before)"""

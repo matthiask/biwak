@@ -260,10 +260,12 @@ audit log), delete only without people. Externals manage none
   People who exist keep their organization.
 - **Inviting staff:** own staff invite staff as externals (decided
   2026-12-02 by the user, verification round 12: "staff manages
-  externals"), admins own staff too. Without an organization the person
-  is an individual external, and the form says so ("No organization:
-  staff see only the projects they're added to"); admins can pick the
-  own organization.
+  externals"), admins own staff too: for staff who aren't admins the
+  choice says "Staff (external)" (decided 2026-12-02 by the user). An
+  organization left empty is the one of the address's domain, if any,
+  as the page says under the rows; without one the person is an
+  individual external. Admins can pick the own organization. ("Move to
+  organization" says what no organization means for staff.)
   Made-up staff in the tests (`biwak/test_utils.py`) belong to the own
   organization.
 - **The Django admin:** organizations with their people count, the own

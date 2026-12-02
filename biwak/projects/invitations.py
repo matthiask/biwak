@@ -63,6 +63,13 @@ class InviteRow(OrganizationFieldMixin, Form):
         # own staff too (decided 2026-12-02 by the user, verification round
         # 12; the operation refuses own staff to others than admins)
         self.fields["organization"].widget.attrs["placeholder"] = _("Organization")
+        if not actor.is_admin:
+            # Their staff are externals: only admins add own staff (decided
+            # 2026-12-02 by the user, verification round 12)
+            self.fields["is_client"].choices = [
+                ("1", _("Client")),
+                ("", _("Staff (external)")),
+            ]
 
 
 class BaseInviteRows(forms.BaseFormSet):
