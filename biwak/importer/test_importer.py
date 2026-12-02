@@ -5949,6 +5949,33 @@ class ListMergedLaterTest(ImportCase):
         self.assertActive("Kitchen plan (internal)", "Raise the rate for Cleo")
         self.assertEqual(self.item("Kitchen plan").status, Status.TRASHED)
 
+    def test_merged_into_a_twin_trashed_with_its_original(self):
+        """A list merged into a twin is trashed with the twin's original,
+        as the twin follows it, and comes back with it (decided 2026-12-02,
+        verification round 13)"""
+        self.merge("Budget", "Kitchen plan (internal)")
+        twin = self.item("Kitchen plan (internal)")
+        rec = self.trash_in_basecamp(1)
+        self.run_import()
+        for title in ("Kitchen plan", "Kitchen plan (internal)"):
+            self.assertEqual(self.item(title).status, Status.TRASHED, title)
+        for title in ("Negotiate the price", "Raise the rate for Cleo"):
+            self.assertEqual(self.item(title).status, Status.TRASHED, title)
+        # Restored in Basecamp
+        trashed = self.client_.data[
+            f"/projects/recordings.json?bucket={support.PROJECT}"
+            "&status=trashed&type=Todolist"
+        ]
+        trashed.remove(rec)
+        rec |= {"status": "active", "updated_at": "2026-03-02T08:00:00.000Z"}
+        self.client_.data["/todosets/300/todolists.json"].append(rec)
+        report = self.run_import()
+        self.assertEqual(report.restored, ["list: Kitchen plan"])
+        self.assertActive("Kitchen plan", "Kitchen plan (internal)")
+        self.assertIn_("Negotiate the price", twin)
+        self.assertIn_("Raise the rate for Cleo", twin)
+        self.assertEqual(visibility.check(), [])
+
     def test_renamed_in_basecamp(self):
         self.merge("Kitchen plan", "Budget")
         self.client_.data["/todosets/300/todolists.json"][1] |= {
