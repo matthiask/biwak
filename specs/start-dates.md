@@ -53,6 +53,23 @@ current work until it can. Decided with the user 2026-11-22.
   it is dropped silently.
 - Copying a list (`lists-across-projects.md`) shifts start dates with
   due dates.
+- **Reasonable dates** (decided 2026-12-02 by the user, verification
+  round 12: shifting past 9999 was a 500, finding 10): due and start
+  dates and "repeats until" people enter are within 20 years of today,
+  before or after (`ops.REASONABLE_YEARS`, `reasonable_range()`,
+  `check_reasonable()`, the one place): further is an editing error,
+  "Dates must be within 20 years of today." at the form's field, the
+  API's 400. Through the pages' forms, the API, "Due date…" ("Set a
+  date" and "Move by", `date_todos()`) and copying a list with shifted
+  dates (`copy_list()`). Only what's entered and changes is checked: a
+  date stored before (or imported, Basecamp's dates come as they are)
+  stays when something else is saved or it's sent unchanged. Shifting
+  (`ops.shift_date()`, decided on the way 2026-12-02): a date within
+  the range must stay within it; one outside it from before moves along
+  with the others (existing data isn't refused, and its to-do keeps the
+  distance between its dates), unless it would pass what a date can be
+  (year 9999), refused the same way, all or nothing. A repeat's next
+  to-do isn't checked (its date comes from the rule).
 
 ## Decided on the way (confirmed by the user 2026-11-22)
 

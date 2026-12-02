@@ -199,6 +199,13 @@ class TodoFieldsForm(RepeatForm):
 
     def clean(self):
         data = super().clean()
+        # Dates entered too far (a date stored before stays when unchanged)
+        for name in ["starts_on", "due_on", "recurrence_ends_on"]:
+            if data.get(name) and name in self.changed_data:
+                try:
+                    ops.check_reasonable(data[name])
+                except ops.InvalidDates as exc:
+                    self.add_error(name, str(exc))
         if "due_on" in data and "starts_on" in data:
             try:
                 ops.check_dates(data["starts_on"], data["due_on"])

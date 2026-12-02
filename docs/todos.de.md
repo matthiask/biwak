@@ -165,7 +165,8 @@ Beispiel, wenn jemand geht und die To-dos an jemand anderen gehen:
   verschiebt ihre Daten um eine Anzahl Tage („Verschieben um“, Startdaten
   und „Wiederholt sich bis“ mit, auch bei einem über sein Ende hinaus
   verschobenen To-do; bei To-dos ohne Fälligkeit nur
-  „Wiederholt sich bis“) oder entfernt sie („Entfernen“, die Startdaten mit). Wer sie
+  „Wiederholt sich bis“; nicht über 20 Jahre ab heute hinaus, ein schon
+  weiter entferntes Datum verschiebt sich aber mit) oder entfernt sie („Entfernen“, die Startdaten mit). Wer sie
   abonniert hat, erfährt es einmal für alle („Ada hat die Daten von 23
   To-dos geändert“).
 
@@ -234,7 +235,10 @@ an das nächste, das jetzt wiederholt, und die Seite sagt es.
   bleiben zugewiesen, bis jemand ihre To-dos übergibt; ihr Profilbild
   ist ausgegraut und „(inaktiv)“ folgt ihrem Namen. Für neue Zuweisungen
   werden sie nicht angeboten, bleiben aber, wenn du die anderen änderst.
-- **Fällig am:** ein Datum. Überfällige To-dos sind markiert.
+- **Fällig am:** ein Datum. Überfällige To-dos sind markiert. Daten, die
+  du eingibst (Fälligkeit, Beginn, „Wiederholt sich bis“), liegen
+  höchstens 20 Jahre von heute entfernt; weiter wird als Tippfehler
+  abgelehnt.
 - **Beginnt am:** für Arbeit, die noch nicht beginnen kann, ein Beginn
   (das Feld vor der Fälligkeit); er braucht eine Fälligkeit, darf nicht
   danach liegen, und wer die Fälligkeit entfernt, entfernt ihn mit.

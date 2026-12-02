@@ -420,6 +420,11 @@ class DatesForm(Form):
             and "due_on" not in self.errors
         ):
             self.add_error("due_on", self.fields["due_on"].error_messages["required"])
+        if choice == ops.Dates.KEEP and data.get("due_on"):
+            try:
+                ops.check_reasonable(data["due_on"])
+            except ops.InvalidDates as exc:
+                self.add_error("due_on", str(exc))
         if (
             choice == ops.Dates.SHIFT
             and not data.get("days")

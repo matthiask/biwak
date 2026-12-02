@@ -137,7 +137,8 @@ somebody leaves and their to-dos go to someone else:
   stay, so it can't be before one of them), moves their dates by a
   number of days ("Move by", start dates and "repeats until" too, also
   of a to-do postponed past its end; of to-dos without a due date only
-  "repeats until") or removes them ("Remove", the
+  "repeats until"; not beyond 20 years from today, though a date
+  further away from before moves along) or removes them ("Remove", the
   start dates too). Their subscribers are told once for all of them
   ("Ada changed the dates of 23 to-dos").
 
@@ -200,7 +201,9 @@ repeats now, and the page says so.
   their to-dos over; their mark is greyed and "(inactive)" follows their
   name. They aren't offered for new assignments, but stay when you
   change the others.
-- **Due on:** a date. Overdue to-dos are marked.
+- **Due on:** a date. Overdue to-dos are marked. Dates you enter (due,
+  start, "repeats until") are at most 20 years from today; further is
+  refused as a typing error.
 - **Starts on:** for work that can't start yet, a start date (the field
   before the due date); it needs a due date, can't be after it, and
   removing the due date removes it. Rows show both ("3–7 Dec"). Until it starts, the
