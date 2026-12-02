@@ -100,6 +100,9 @@ def event_out(event, user):
     # ID: for the timeline only
     for key in ("to_was", "group_id", "group_was", "folder_id", "folder_was"):
         data.pop(key, None)
+    # Whom a removed mention no longer tells: ``notify()``'s bookkeeping,
+    # for nobody (found 2026-12-02, verification round 13)
+    data.pop("unmentioned", None)
     # A column's group and list: only if the viewer may see the list now
     # (feed.add_target_groups()); else the group is null
     if "group" in data and not event.group_list_seen:
