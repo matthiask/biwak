@@ -131,6 +131,17 @@ class FeedTest(TeamBase):
         self.client.force_login(self.ada)
         self.assertNotContains(self.client.get("/feed/"), 'name="team"')
 
+    def test_last_team_deleted(self):
+        """A remembered team after the last one was deleted (verification
+        round 12): the field comes back with its error, so the remembered
+        filter is dropped (frontend/filters.js)"""
+        pk = self.team.pk
+        self.team.delete()
+        self.client.force_login(self.ada)
+        response = self.client.get("/feed/", {"team": pk})
+        self.assertContains(response, 'name="team"')
+        self.assertContains(response, 'aria-invalid="true"')
+
     def test_api(self):
         response = self.api(self.ada, "feed/", team_id=self.team.pk)
         self.assertEqual(
@@ -225,6 +236,53 @@ class TodosTest(TeamBase):
         # Unknown teams show an error and no to-dos
         self.assertEqual(self.titles(self.ada, team=999999), set())
         self.assertEqual(self.titles(self.ada, list_url, team=999999), set())
+
+    def test_last_team_deleted(self):
+        """A remembered team after the last one was deleted (verification
+        round 12) shows an error and no to-dos, never everybody's"""
+        pk = self.team.pk
+        self.team.delete()
+        list_url = self.shared.get_absolute_url()
+        for url in ["/todos/", f"/projects/{self.project.pk}/todos/", list_url]:
+            self.assertEqual(self.titles(self.ada, url, team=pk), set())
+            response = self.client.get(url, {"team": pk})
+            self.assertContains(response, 'name="team"')
+            self.assertContains(response, 'aria-invalid="true"')
+        # Without a team in the query, no field
+        self.assertNotContains(self.client.get("/todos/"), 'name="team"')
+
+    def test_assigned_by_me_to_the_assignee_and_one_of_the_team(self):
+        """With an assignee: assigned by me to them, and one of the team
+        assigned, by anybody (decided 2026-12-02 by the user, verification
+        round 12: one assignment by me to both found nothing)"""
+        cleo = Assignment.objects.get(
+            todo__item__title="For Cleo and Ada", user=self.cleo
+        )
+        cleo.assigned_by = self.bob
+        cleo.save()
+        self.assertEqual(
+            self.titles(self.ada, team=self.team.pk, assigned_by="me", assignee="me"),
+            {"For Cleo and Ada"},
+        )
+        self.assertEqual(
+            self.titles(
+                self.ada, team=self.team.pk, assigned_by="me", assignee=self.ada.pk
+            ),
+            {"For Cleo and Ada"},
+        )
+        # Not assigned by me to the assignee
+        self.assertEqual(
+            self.titles(
+                self.ada, team=self.team.pk, assigned_by="me", assignee=self.cleo.pk
+            ),
+            set(),
+        )
+        response = self.api(
+            self.ada, "todos/", team_id=self.team.pk, assigned_by="me", assignee="me"
+        )
+        self.assertEqual(
+            {t["title"] for t in response.json()["results"]}, {"For Cleo and Ada"}
+        )
 
     def test_assigned_by_me_counts_assignments_to_the_team(self):
         Assignment.objects.filter(user=self.bob).update(assigned_by=self.cleo)

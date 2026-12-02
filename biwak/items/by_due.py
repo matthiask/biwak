@@ -95,7 +95,7 @@ class FilterForm(Form):
         self.fields["assignee"].choices = assignee_choices(
             user, people, mine=default_assignee(project, data, user) == "me"
         )
-        if choices := team_choices(user):
+        if choices := team_choices(user, data.get("team")):
             self.fields["team"].choices = choices
         else:
             del self.fields["team"]

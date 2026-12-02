@@ -5,9 +5,10 @@ tables). Deleting only organizations without people. Who fits into an
 organization is its kind's (``Kind``, decided 2026-11-28 by the user): a
 client organization has only clients, an external one only staff. Moving
 staff and externals and anything about who belongs to the own organization
-(marking it too) are for admins only: admins manage the internal team and
-externals, staff the clients (decided 2026-11-21); it decides who sees
-which projects."""
+(marking it too) are for admins only: admins manage the own team, own
+staff externals, clients and their organizations (decided 2026-12-02 by
+the user, verification round 12; admins managed externals too since
+2026-11-21); it decides who sees all-access projects."""
 
 import copy
 import hashlib
@@ -22,7 +23,7 @@ from django.utils import timezone
 from django.utils.text import get_text_list
 from django.utils.translation import (
     gettext as _,
-    gettext_lazy as _lazy,
+    gettext_lazy,
     ngettext,
 )
 
@@ -279,19 +280,18 @@ def read_again(*organizations):
 
 def can_touch(user, *organizations, person=None):
     """Whether the person may change who belongs to these organizations
-    (and move ``person``): admins any; other staff only clients and not
-    in or out of the own organization or an external one, whose people are
-    staff (decided 2026-11-21: admins manage the internal team and
-    externals, staff the clients)"""
+    (and move ``person``): admins any; other own staff clients and
+    externals, not in or out of the own organization, nor own staff or
+    admins (decided 2026-12-02 by the user, verification round 12: "staff
+    members should be able to manage people and organizations"; the own
+    team stays with admins)"""
     if not can_manage(user):
         return False
     if user.is_admin:
         return True
-    if person is not None and not person.is_client:
+    if person is not None and (person.is_admin or person.sees_all_access):
         return False
-    return not any(
-        org is not None and (org.is_own or org.is_external) for org in organizations
-    )
+    return not any(org is not None and org.is_own for org in organizations)
 
 
 def _no_admin_externals(admins, *, own_after):
@@ -321,10 +321,7 @@ def _check_manage(actor):
         raise PermissionError("Only staff manage organizations.")
 
 
-TOUCH_MESSAGE = _lazy(
-    "Only admins change who belongs to your own organization or an external"
-    " organization, and move staff."
-)
+TOUCH_MESSAGE = gettext_lazy("Only admins change who belongs to your own organization.")
 
 
 def _check_touch(actor, *organizations, person=None):
@@ -584,17 +581,24 @@ class ConversionChanged(ValidationError):
         )
 
 
-def _make_clients(people, *, actor):
-    """Makes ``people`` (read under their locks) clients, as the Django
-    admin does (``role_changed()``)"""
-    from biwak.files.operations import save_typing
-
-    if admins := [user for user in people if user.is_admin]:
-        # A client can't be an admin (``User.clean()``)
+def check_conversion(plan):
+    """``ValidationError`` when the ``Conversion`` can't be done whatever
+    the answer: an admin in it (left from before; a client can't be an
+    admin, ``User.clean()``). Checked before asking, as ``check_kind()``
+    refuses before anything is asked (found 2026-12-02, verification round
+    12: refused only after the destructive confirmation)."""
+    if admins := [user for user in plan.people if user.is_admin]:
         raise ValidationError(
             _("A client can't be an admin: make %(names)s no admin first.")
             % {"names": get_text_list([str(user) for user in admins], _("and"))}
         )
+
+
+def _make_clients(people, *, actor):
+    """Makes ``people`` (read under their locks, ``check_conversion()``
+    passed) clients, as the Django admin does (``role_changed()``)"""
+    from biwak.files.operations import save_typing
+
     pks = [user.pk for user in people]
     # What they typed while they could (specs/collaboration.md)
     save_typing(people=pks)
@@ -712,6 +716,7 @@ def update_organization(
                 _("There is always your own organization: mark another one instead.")
             )
         if plan := conversion(org, kind):
+            check_conversion(plan)
             if confirm is None:
                 raise ValidationError(plan.question(), code="confirm")
             if confirm != plan.key():

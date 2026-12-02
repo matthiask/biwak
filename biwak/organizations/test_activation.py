@@ -151,15 +151,22 @@ class ActivateTest(Base):
         self.assertIsNone(self.cleo.invited_at)
 
     def test_who_may_change_whom(self):
+        # Admins manage staff, staff manages externals, and staff manages
+        # clients (decided 2026-12-02 by the user, verification round 12)
         for actor, target, allowed in [
             (self.ada, self.cleo, True),
             (self.ada, self.staffer, False),
-            (self.ada, self.extern, False),
+            (self.ada, self.root, False),
+            (self.ada, self.extern, True),
+            (self.ada, self.pia, True),
             (self.root, self.cleo, True),
             (self.root, self.staffer, True),
             (self.root, self.extern, True),
             (self.pia, self.cleo, False),
+            (self.pia, self.extern, False),
+            (self.pia, self.staffer, False),
             (self.cleo, self.dora, False),
+            (self.cleo, self.extern, False),
         ]:
             with self.subTest(actor=actor, target=target):
                 self.assertEqual(activation.can_change(actor, target), allowed)
@@ -378,16 +385,23 @@ class DeactivateTest(Base):
         self.assertFalse(self.active(other))
 
     def test_nothing_changes_if_one_is_refused(self):
+        bob = person("Bob")
         with self.assertRaises(PermissionError):
-            activation.deactivate([self.cleo, self.pia], actor=self.ada)
+            activation.deactivate([self.cleo, self.pia, bob], actor=self.ada)
         self.assertTrue(self.active(self.cleo))
+        self.assertTrue(self.active(self.pia))
         self.assertTrue(APIToken.objects.filter(user=self.cleo).exists())
 
-    def test_staff_and_externals_by_an_admin_only(self):
-        with self.assertRaises(PermissionError):
-            activation.deactivate([self.pia], actor=self.ada)
-        activation.deactivate([self.pia, self.ada], actor=self.root)
+    def test_own_staff_by_an_admin_only_externals_by_staff(self):
+        # Decided 2026-12-02 by the user, verification round 12
+        bob = person("Bob")
+        for target in [bob, self.root]:
+            with self.subTest(target=target), self.assertRaises(PermissionError):
+                activation.deactivate([target], actor=self.ada)
+        activation.deactivate([self.pia], actor=self.ada)
         self.assertFalse(self.active(self.pia))
+        activation.deactivate([bob, self.ada], actor=self.root)
+        self.assertFalse(self.active(bob))
         self.assertFalse(self.active(self.ada))
 
 
@@ -547,17 +561,41 @@ class PagesTest(Base):
             self.client.get(f"/people/{self.root.pk}/"), "Deactivate…"
         )
 
-    def test_staff_may_not_change_staff_and_externals(self):
+    def test_staff_may_not_change_own_staff_or_admins(self):
         self.client.force_login(self.ada)
-        for target in [self.staffer, self.extern]:
+        for target in [self.staffer, self.root]:
             for name in ["activate", "deactivate"]:
                 with self.subTest(target=target, name=name):
                     url = f"/people/{target.pk}/{name}/"
                     self.assertEqual(self.client.get(url).status_code, 403)
                     self.assertEqual(self.client.post(url).status_code, 403)
         self.assertFalse(self.active(self.staffer))
+        self.assertTrue(self.active(self.root))
         ada_target = f"/people/{self.ada.pk}/deactivate/"
         self.assertEqual(self.client.post(ada_target).status_code, 403)
+        self.assertNotContains(
+            self.client.get(f"/people/{self.root.pk}/"), "Deactivate…"
+        )
+
+    def test_staff_change_externals(self):
+        # Decided 2026-12-02 by the user, verification round 12
+        self.client.force_login(self.ada)
+        page = self.client.get(f"/people/{self.extern.pk}/")
+        self.assertContains(page, f"/people/{self.extern.pk}/activate/")
+        actions = palette_data(page)["actions"]
+        self.assertIn(
+            f"/people/{self.extern.pk}/activate/", [a.get("url") for a in actions]
+        )
+        response = self.client.post(f"/people/{self.extern.pk}/activate/")
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(self.active(self.extern))
+        self.assertContains(
+            self.client.get(f"/people/{self.pia.pk}/"),
+            f"/people/{self.pia.pk}/deactivate/",
+        )
+        response = self.client.post(f"/people/{self.pia.pk}/deactivate/")
+        self.assertEqual(response.status_code, 302)
+        self.assertFalse(self.active(self.pia))
 
     def test_admins_change_everybody(self):
         self.client.force_login(self.root)
@@ -662,15 +700,24 @@ class APITest(Base):
         self.assertFalse(self.active(self.cleo))
         self.assertEqual(self.post("people/activate/", {"ids": []}).status_code, 400)
 
-    def test_staff_may_not_change_staff_or_externals(self):
-        for target in [self.staffer, self.extern]:
-            self.assertEqual(
-                self.post(f"people/{target.pk}/activate/").status_code, 403
-            )
+    def test_staff_may_not_change_own_staff_or_admins(self):
         self.assertEqual(
-            self.post(f"people/{self.pia.pk}/deactivate/").status_code, 403
+            self.post(f"people/{self.staffer.pk}/activate/").status_code, 403
         )
-        self.assertTrue(self.active(self.pia))
+        self.assertEqual(
+            self.post(f"people/{self.root.pk}/deactivate/").status_code, 403
+        )
+        self.assertFalse(self.active(self.staffer))
+        self.assertTrue(self.active(self.root))
+
+    def test_staff_change_externals(self):
+        # Decided 2026-12-02 by the user, verification round 12
+        response = self.post(f"people/{self.extern.pk}/activate/")
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(self.active(self.extern))
+        response = self.post("people/deactivate/", {"ids": [self.pia.pk]})
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(self.active(self.pia))
 
     def test_admins_change_everybody(self):
         self.api.force_login(self.root)

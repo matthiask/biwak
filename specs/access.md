@@ -84,8 +84,17 @@ through every entry point (`AGENTS.md`).
     people by ID say nothing about who exists.
   - Externals don't create projects, add or invite people or manage
     organizations: those forms offer everybody (decided 2026-11-21).
-  - Admins manage the internal team and externals, staff the clients
-    (decided 2026-11-21, `organizations.md`, `org_ops.can_touch()`).
+  - **Who manages people** (decided 2026-12-02 by the user,
+    verification round 12): "Admins manage staff, staff manages
+    externals, and staff manages clients." Admins manage the own team
+    (own staff, admins, who is admin); own staff, not only admins, manage
+    externals and clients: inviting them (externals into an external
+    organization or none), activating, deactivating, renaming, resetting
+    their sign-in, resending and withdrawing their invitations
+    (`activation.can_change()`, `activation.md`), and their
+    organizations: converting, merging, moving people
+    (`org_ops.can_touch()`, `organizations.md`). Externals and clients
+    manage nobody. From 2026-11-21 admins alone managed externals.
 - **Clients** are never covered by all-access: they see a project only
   if they're members, and in it only what is visible to clients.
 - **Visible to clients** is a switch on containers (lists, folders), on
@@ -775,6 +784,8 @@ allauth's `/accounts/2fa/…` and `/accounts/sessions/` pages lead there.
 - Rate limits on codes per address and per IP (allauth's defaults); no
   response says whether an address exists (`ACCOUNT_PREVENT_ENUMERATION`).
 - Deactivated people can't sign in by any way (`activation.md`).
-- Staff or client is a property of the person, set by admins; everybody
+- Staff or client is a property of the person, chosen when inviting
+  them (staff by own staff only as externals, `activation.md`) and
+  changed by admins; everybody
   can belong to an organization (`organizations.md`), shown for clients
   and externals: "Ada, Example Ltd".

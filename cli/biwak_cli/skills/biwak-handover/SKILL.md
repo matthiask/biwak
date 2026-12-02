@@ -93,8 +93,8 @@ Show what changed with the links, then go on with the next project.
 
 - **Leaving:** point the user to deactivating the person in Biwak (the
   person's page, "Deactivate…"; `biwak people deactivate <person>` does
-  the same; staff deactivate clients, admins also staff), only when the
-  user asks for it. It ends their
+  the same; staff deactivate clients and externals, admins also own
+  staff), only when the user asks for it. It ends their
   access and keeps their assignments, so what wasn't handed over can
   still be found (`biwak todos --assignee <person>`).
 - **Away:** point to the away setting, which holds their mails and shows

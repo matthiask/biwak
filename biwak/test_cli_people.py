@@ -39,7 +39,15 @@ class PeopleCLITest(test_cli.CLITest):
         root = person("Root", is_admin=True)
         result = self.biwak("people", "rename", root.pk, "Rooty")
         self.assertEqual(result.exit_code, 1)
-        self.assertIn("403: Only admins change the names of staff.", result.output)
+        self.assertIn(
+            "403: Only admins change the names of your own staff.", result.output
+        )
+        # Externals' by staff (decided 2026-12-02, verification round 12)
+        Membership.objects.create(project=self.project, user=self.pia)
+        result = self.biwak("people", "rename", self.pia.pk, "Pia Externa")
+        self.assertEqual(result.exit_code, 0, result.output)
+        self.pia.refresh_from_db()
+        self.assertEqual(self.pia.full_name, "Pia Externa")
 
     def test_rename_keeps_the_short_name(self):
         """Sent only with ``--short-name`` (decided 2026-11-28 by the user,
@@ -104,11 +112,27 @@ class PeopleCLITest(test_cli.CLITest):
         self.assertTrue(self.active(self.cleo))
         self.assertEqual(len(mail.outbox), 0)
 
-    def test_staff_may_not_activate_externals_and_nothing_changes(self):
-        result = self.biwak("people", "activate", self.cleo.pk, self.pia.pk)
+    def test_staff_may_not_activate_own_staff_and_nothing_changes(self):
+        stan = person("Stan", is_active=False)
+        result = self.biwak("people", "activate", self.cleo.pk, stan.pk)
         self.assertEqual(result.exit_code, 1)
-        self.assertIn("only admins change staff", result.output)
+        self.assertIn("only admins change your own staff", result.output)
         self.assertFalse(self.active(self.cleo))
+        root = person("Root", is_admin=True)
+        result = self.biwak("people", "deactivate", root.pk)
+        self.assertEqual(result.exit_code, 1)
+        self.assertTrue(self.active(root))
+
+    def test_staff_manage_externals(self):
+        # Admins manage staff, staff manages externals, and staff manages
+        # clients (decided 2026-12-02 by the user, verification round 12)
+        self.biwak("people", "activate", self.pia.pk)
+        self.assertTrue(self.active(self.pia))
+        result = self.biwak("people", "reset-sign-in", self.pia.pk)
+        self.assertEqual(result.exit_code, 0, result.output)
+        output = self.biwak("people", "deactivate", self.pia.pk).output
+        self.assertIn("Deactivated: Pia Example", output)
+        self.assertFalse(self.active(self.pia))
 
     def test_admins_and_deactivate(self):
         User.objects.filter(pk=self.ada.pk).update(is_admin=True)

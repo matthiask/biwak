@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Biwak\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-02 09:25+0100\n"
+"POT-Creation-Date: 2026-12-02 09:36+0100\n"
 "PO-Revision-Date: 2026-11-22 14:00+0100\n"
 "Last-Translator: Biwak\n"
 "Language-Team: German\n"
@@ -4488,8 +4488,8 @@ msgstr "Liste bearbeiten"
 
 #: biwak/organizations/activation.py
 #, python-format
-msgid "You may not change %(names)s: only admins change staff."
-msgstr "Du darfst %(names)s nicht ändern: Nur Admins ändern Mitarbeitende."
+msgid "You may not change %(names)s: only admins change your own staff."
+msgstr "Du darfst %(names)s nicht ändern: Nur Admins ändern die eigenen Mitarbeitenden."
 
 #: biwak/organizations/activation.py
 #, python-format
@@ -4572,8 +4572,8 @@ msgid "Send “confirm”: true to merge them anyway."
 msgstr "Sende „confirm“: true, um sie trotzdem zusammenzuführen."
 
 #: biwak/organizations/api.py
-msgid "Only admins change the names of staff."
-msgstr "Nur Admins ändern die Namen von Mitarbeitenden."
+msgid "Only admins change the names of your own staff."
+msgstr "Nur Admins ändern die Namen der eigenen Mitarbeitenden."
 
 #: biwak/organizations/api.py
 msgid "Only staff activate and deactivate people."
@@ -4695,6 +4695,10 @@ msgstr "%(organization)s wurde inzwischen mit einer anderen Organisation zusamme
 #, python-format
 msgid "Admins are always in your own organization: make %(names)s no admin first."
 msgstr "Admins sind immer in der eigenen Organisation: Mach %(names)s zuerst zu Nicht-Admins."
+
+#: biwak/organizations/operations.py
+msgid "Only admins change who belongs to your own organization."
+msgstr "Nur Admins ändern, wer zur eigenen Organisation gehört."
 
 #: biwak/organizations/operations.py biwak/projects/api.py
 #: biwak/projects/views.py biwak/teams/operations.py
@@ -5656,8 +5660,8 @@ msgid "Only staff manage invitations."
 msgstr "Nur Mitarbeitende verwalten Einladungen."
 
 #: biwak/projects/api.py
-msgid "Only admins manage invitations of staff."
-msgstr "Nur Admins verwalten Einladungen von Mitarbeitenden."
+msgid "Only admins manage invitations of your own staff."
+msgstr "Nur Admins verwalten Einladungen der eigenen Mitarbeitenden."
 
 #: biwak/projects/apps.py biwak/projects/models.py
 msgid "projects"
@@ -5696,8 +5700,8 @@ msgstr "Alle Personen in den Zeilen kommen in alle diese Projekte."
 
 #: biwak/projects/invitations.py
 #, python-format
-msgid "Only admins name staff: %(name)s stays without a name."
-msgstr "Nur Admins geben Mitarbeitenden einen Namen: %(name)s bleibt ohne Namen."
+msgid "Only admins name your own staff: %(name)s stays without a name."
+msgstr "Nur Admins geben den eigenen Mitarbeitenden einen Namen: %(name)s bleibt ohne Namen."
 
 #: biwak/projects/invitations.py
 msgid "Nobody has been invited: correct the rows marked below."
@@ -5943,8 +5947,8 @@ msgid "%(author)s wrote:"
 msgstr "%(author)s hat geschrieben:"
 
 #: biwak/projects/operations.py
-msgid "Only admins can invite staff."
-msgstr "Nur Admins können Mitarbeitende einladen."
+msgid "Only admins invite your own staff."
+msgstr "Nur Admins laden eigene Mitarbeitende ein."
 
 #: biwak/projects/operations.py
 msgid "Only admins add people to your own organization."

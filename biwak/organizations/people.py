@@ -102,7 +102,7 @@ def decorate(user, viewer):
     # Invited, not signed in yet (specs/activation.md, "Invitations"): for the staff who
     # resend and withdraw invitations, with who invited them and when
     user.show_invitation = user.is_invited and project_ops.can_manage_members(viewer)
-    # Resend and Withdraw: staff for clients, admins for everybody
+    # Resend and Withdraw: staff for clients and externals, admins for everybody
     user.manage_invitation = project_ops.can_manage_invitation(viewer, user)
     invitation_actions(user, viewer)
     # "left on 3 Mar 2025" for own staff, not clients (decided 2026-11-22)

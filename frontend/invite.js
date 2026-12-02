@@ -2,7 +2,7 @@
 // projects/invite.html): "Add another" adds a row to the formset from its
 // <template>, numbered after the others, and focuses its address. Without
 // JavaScript the button stays hidden and the form has a few empty rows.
-// Leaving an address fills in the row's organization and, for admins, the
+// Leaving an address fills in the row's organization and the
 // role from its domain ("Filled in from the address", invite_address), as
 // long as the inviter hasn't changed those fields in that row; the same in
 // the new-project modal's rows (projects/project_new.html), without a role.
@@ -83,8 +83,12 @@ document.addEventListener("change", async (event) => {
     filled.set(fullName, fullName.value)
   }
   const org = row.querySelector("[name$=-organization]")
-  if (org && !touched.has(org)) org.value = organizationValue(org, organization)
   const isClient = row.querySelector("[name$=-is_client]")
+  // Rows without the role invite clients (the new project's): a staff
+  // organization (an external one) isn't theirs
+  const fits = isClient || role !== "staff"
+  if (org && !touched.has(org))
+    org.value = organizationValue(org, fits ? organization : null)
   if (isClient && role && !touched.has(isClient))
     isClient.value = role === "staff" ? "" : "1"
 })

@@ -7,16 +7,21 @@ sign-in. Organizations, the People page and externals are in
 `organizations.md`; sign-in in `access.md`.
 
 **Status:** built (2026-11-21; people who left 2026-11-22; the personal
-message 2026-11-29).
+message 2026-11-29; staff managing externals 2026-12-02, CLI 0.101.0).
 
 ## Who may (decided 2026-11-21)
 
-One split for inviting, activating, deactivating and resets
-(`activation.can_change()`): staff for clients; admins also for own
-staff and externals (people of external organizations); clients and
-externals never (`can_manage_members()`: the forms offer everybody,
-whom externals mustn't learn about). Putting
-people into the own or an external organization is for admins too, and
+**Admins manage staff, staff manages externals, and staff manages
+clients** (decided 2026-12-02 by the user, verification round 12;
+`access.md`, "Who manages people"). One split for inviting, activating,
+deactivating, renaming, resets and invitations
+(`activation.can_change()`): own staff for clients and externals
+(staff of external organizations or of none); admins also for own staff
+and admins; clients and externals never (`can_manage_members()`: the
+forms offer everybody, whom externals mustn't learn about). Until
+2026-12-02 admins alone changed externals. Putting
+people into the own organization is for admins too (an external one
+was too until 2026-12-02, `organizations.md`, "Managing"), and
 only who fits an organization's kind goes into it: clients into client
 organizations, staff into external ones (`organizations.md`, decided
 2026-11-28). Several people at once with someone the actor may
@@ -46,11 +51,17 @@ The form is `biwak/projects/invitations.py` with `frontend/invite.js`;
   giving one new organization both a client and staff disagree: "Brand
   New Ltd can't have both clients and staff." on each, nothing saved,
   decided 2026-11-29 by the user, verification round 5,
-  `invitations.BaseInviteRows.clean()`) and, for admins, staff or client. **Filled in
+  `invitations.BaseInviteRows.clean()`) and staff or client (for
+  everybody inviting since 2026-12-02, decided by the user, verification
+  round 12: own staff invite staff as externals, into an external
+  organization or none; staff at the own organization's domain or into
+  it are admins', "Only admins invite your own staff." and "Only admins
+  add people to your own organization."; before, the choice was
+  admins'). **Filled in
   from the address** (decided 2026-11-22): on leaving the address field
   the row shows the domain's organization (`for_new_person()`, free-mail
-  domains fill nothing, an unknown domain leaves it empty), and for
-  admins sets the role, which follows the organization's kind (stored,
+  domains fill nothing, an unknown domain leaves it empty), and sets the
+  role, which follows the organization's kind (stored,
   decided 2026-11-28): the own organization's domain staff, an external
   organization's staff (external, also while nobody belongs to it yet),
   a client organization's client. A domain's organization the person
@@ -59,16 +70,20 @@ The form is `biwak/projects/invitations.py` with `frontend/invite.js`;
   JavaScript the server still takes the domain's organization when the
   field is empty. `invite_address()` (`/people/invite/address/?email=`,
   JSON `{organization: {id, name} | null, role: "staff" | "client" |
-  null}`, 403 like the form, the organization only where `can_touch()`,
-  the role only for admins); `invite.js` remembers the fields changed by
-  hand per row. Three rows
+  null}`, 403 like the form, the organization only where `can_touch()`:
+  the own organization's domain answers neither to others than admins;
+  the role for everybody inviting since 2026-12-02, an external
+  organization's suggested to own staff again); `invite.js` remembers the
+  fields changed by hand per row, and rows without the role (the new
+  project's, which invite clients) take no organization the lookup
+  answers with "staff". Three rows
   without JavaScript, the first required, at most 50; an address twice is
   an error of the second row.
 - **Filled in from a person** (decided 2026-11-29 by the user: names
   stay required, but the inviter shouldn't have to type one the system
   knows): an address that is somebody's account (exact, ignoring case)
-  fills in their name and organization instead of the domain's, for
-  admins their role, when the inviter may know them: in
+  fills in their name, organization and role instead of the domain's,
+  when the inviter may know them: in
   `known_people()` (`organizations.md`, `access.md`) and seeing their
   address (`shows_email()`), `invitations.known_person()`. Only own staff
   invite, who know everybody and see every address on the People page,
@@ -103,11 +118,12 @@ The form is `biwak/projects/invitations.py` with `frontend/invite.js`;
   "activate them first", staff invited by a non-admin, an organization
   the inviter may not touch, a name over 200 or an address over 254
   characters: found 2026-11-29, verification round 7, a 500 in the API
-  and for addresses on the pages).
+  and for addresses on the pages). Own staff invited by a non-admin are
+  refused with "Only admins invite your own staff." (2026-12-02).
 - **People waiting to be activated** (imported, inactive, no `left_at`;
   decided by the user 2026-11-28, verification round 1) are activated
-  by inviting them, by whoever may activate them (waiting staff by
-  admins only), added to the projects and sent the invitation like
+  by inviting them, by whoever may activate them (waiting own staff by
+  admins only, waiting externals by staff too since 2026-12-02), added to the projects and sent the invitation like
   activating with the mail (`activation.mail_invitation()`: naming all
   the projects they're in, not to bounced addresses). People who left
   still need "Activate…" first.
@@ -127,10 +143,11 @@ The form is `biwak/projects/invitations.py` with `frontend/invite.js`;
   it (`activation.can_change()`, the split of "Edit the name…"); else
   the account keeps its own and the page says "Kept Cleo Example's
   name." An account without a name the inviter may not name stays
-  without and the page says why: "Only admins name staff:
+  without and the page says why: "Only admins name your own staff:
   sam@example.org stays without a name." (decided 2026-11-29 by the
   user, verification round 8: "Kept …'s name." for no name; staff
-  name clients, admins everybody, so only staff named by staff). The
+  name clients and externals, admins everybody, so only own staff named
+  by staff; the words since 2026-12-02). The
   API's `invitations/` answers `name_given` (`set`, `kept`, `refused`
   or null), `biwak invitations create --name` says "Kept …'s name."
   (CLI 0.91.0) or the same why (CLI 0.93.0); `members/invite/` fills it
@@ -203,7 +220,8 @@ project"); built the same day.
   page; `/people/?invited=1` lists them oldest first. The mark is for own
   staff only (clients and externals don't learn who invited whom); Resend
   and Withdraw follow the split above (`can_manage_invitation()`: staff
-  for clients, admins for everybody, decided 2026-11-21),
+  for clients and externals, admins for everybody, decided 2026-11-21,
+  externals 2026-12-02),
   on the pages, the API and the CLI.
 - **Resend** sends the mail again from the person resending, naming the
   projects they're in now (not archived); "Sent again."; no limit
@@ -228,7 +246,8 @@ project"); built the same day.
   invitation's row (their page has its own); withdrawing them is a 404 on
   the page and a 400 in the API ("deactivate them instead"), and
   `invitations/` says `withdrawable`, for who asks, as the pages
-  (`can_withdraw_invitation()`: staff clients', admins everybody's;
+  (`can_withdraw_invitation()`: staff clients' and externals', admins
+  everybody's;
   decided 2026-11-28 by the user, verification round 3: it was
   `created_by_invitation` alone). The migration's backfill marks an
   account the invitation's when the audit log's insert of it has

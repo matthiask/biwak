@@ -76,7 +76,7 @@ class FilterForm(Form):
     def __init__(self, *args, user, project=None, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["person"].queryset = feed_module.filter_people(user, project)
-        if choices := team_choices(user):
+        if choices := team_choices(user, self.data.get("team")):
             self.fields["team"].choices = choices
         else:
             del self.fields["team"]

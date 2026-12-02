@@ -42,8 +42,9 @@ below is what prevents that.
 - **Resetting someone's sign-in** (decided 2026-11-21: one recovery and
   incident action, the consistent and secure one, for "lost my phone or
   laptop" and "someone else may have had access"): "Reset sign-in…" with the
-  split of `activation.md`: staff reset clients, admins also own staff
-  and externals; nobody resets themselves this way (they change their
+  split of `activation.md`: staff reset clients and externals, admins
+  also own staff (externals admins' until 2026-12-02, decided by the
+  user, verification round 12); nobody resets themselves this way (they change their
   own in the settings). Offered whenever the person has any of an
   authenticator app, passkeys, API tokens or push devices (these since
   2026-11-28, verification round 1, consistent); it deletes all of them,

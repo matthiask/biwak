@@ -164,7 +164,9 @@ read as a verb, binning the project).
   `aria-invalid`: a project gone, a person no longer to choose) aren't
   stored, the valid ones are (decided 2026-11-29 by the user,
   verification round 4: the restoring link showed an empty page for
-  good).
+  good), nor are parameters the page has no field for, which it ignored
+  (a client's `?team=`, decided 2026-12-02 by the user, verification
+  round 12).
 - **View choices** (groupings, orderings) are query parameters
   remembered like filters, never fields on `User` (2026-11-21: no row,
   no audit entry per click).

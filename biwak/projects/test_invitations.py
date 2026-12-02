@@ -13,6 +13,7 @@ from django.urls import reverse
 from biwak.accounts.models import APIToken, User
 from biwak.activity.models import Action, Event, LevelOverride
 from biwak.items import operations as ops
+from biwak.organizations.models import Organization
 from biwak.projects import operations as project_ops
 from biwak.projects.invitations import known_person
 from biwak.projects.models import Membership
@@ -101,19 +102,20 @@ class OperationTest(TestCase):
 
     def test_all_or_nothing_with_each_rows_error(self):
         gone = person("Gone", client=True, is_active=False, left_at=dt.date(2026, 3, 1))
+        ours = organization("Ours", is_own=True, domains=["ours.example"])
         with self.assertRaises(project_ops.InvitationErrors) as cm:
             self.invite([
                 row("dora@example.net"),
                 row(gone.email),
-                row("staff@example.net", is_client=False),
-                row("own@example.net", organization=organization("Ours", is_own=True)),
+                row("staff@ours.example", is_client=False),
+                row("own@example.net", organization=ours),
                 row("Dora@example.net"),
             ])
         self.assertEqual(
             cm.exception.errors,
             {
                 1: "This person has been deactivated: activate them first.",
-                2: "Only admins can invite staff.",
+                2: "Only admins invite your own staff.",
                 3: "Only admins add people to your own organization.",
                 4: "This address is in another row too.",
             },
@@ -125,7 +127,9 @@ class OperationTest(TestCase):
     def test_people_waiting_to_be_activated(self):
         """Decided 2026-11-28: inviting somebody an import created inactive
         activates them and sends the invitation, naming the projects
-        they're in; waiting staff only by admins, like activating"""
+        they're in; waiting own staff only by admins, like activating, and
+        waiting externals by staff too (decided 2026-12-02 by the user,
+        verification round 12)"""
         dora = person("Dora", client=True, is_active=False)
         archive = project("Archive", members=[])
         Membership.objects.create(project=archive, user=dora)
@@ -143,16 +147,39 @@ class OperationTest(TestCase):
         finn = person("Finn", is_active=False)
         with self.assertRaises(project_ops.InvitationErrors) as cm:
             self.invite([row(finn.email)])
-        self.assertEqual(cm.exception.errors, {0: "Only admins can invite staff."})
+        self.assertEqual(cm.exception.errors, {0: "Only admins invite your own staff."})
         self.invite([row(finn.email)], actor=self.root)
         finn.refresh_from_db()
         self.assertTrue(finn.is_active)
+        paul = external("Paul", is_active=False)
+        self.invite([row(paul.email)])
+        paul.refresh_from_db()
+        self.assertTrue(paul.is_active)
 
     def test_admins_invite_staff(self):
         [invited] = self.invite(
             [row("staff@example.net", is_client=False)], actor=self.root
         )
         self.assertFalse(invited.user.is_client)
+
+    def test_staff_invite_externals(self):
+        # Admins manage staff, staff manages externals, and staff manages
+        # clients (decided 2026-12-02 by the user, verification round 12)
+        agency = organization(
+            "Example Agency", kind="external", domains=["agency.example"]
+        )
+        [by_domain, alone] = [
+            invited.user
+            for invited in self.invite([
+                row("finn@agency.example", is_client=False),
+                row("gus@example.net", is_client=False),
+            ])
+        ]
+        self.assertEqual(by_domain.organization, agency)
+        self.assertIsNone(alone.organization)
+        for user in [by_domain, alone]:
+            self.assertTrue(user.is_external)
+            self.assertFalse(user.is_client)
 
     def test_clients_and_externals_dont_invite(self):
         cleo = person("Cleo", client=True)
@@ -167,12 +194,18 @@ class OperationTest(TestCase):
         )
         self.assertTrue(changed)
         self.assertEqual(user.invited_by, self.ada)
+        organization("Ours", is_own=True, domains=["ours.example"])
         with self.assertRaisesMessage(
-            project_ops.InvitationError, "Only admins can invite staff."
+            project_ops.InvitationError, "Only admins invite your own staff."
         ):
             project_ops.invite(
-                self.website, email="eve@example.net", is_client=False, actor=self.ada
+                self.website, email="eve@ours.example", is_client=False, actor=self.ada
             )
+        # Staff elsewhere: an external (decided 2026-12-02)
+        eve, _changed = project_ops.invite(
+            self.website, email="eve@example.net", is_client=False, actor=self.ada
+        )
+        self.assertTrue(eve.is_external)
 
 
 class FormTest(TestCase):
@@ -199,7 +232,10 @@ class FormTest(TestCase):
             named = values
             if values.get("email") and "full_name" not in values:
                 # Names are required (verification round 9)
-                named = {**values, "full_name": "Somebody Example"}
+                named = {**named, "full_name": "Somebody Example"}
+            if "is_client" not in values:
+                # What a browser sends, preselected
+                named = {**named, "is_client": "1"}
             for key, value in named.items():
                 data[f"person-{index}-{key}"] = value
         return data
@@ -268,7 +304,8 @@ class FormTest(TestCase):
         response = self.client.get(response.url)
         self.assertContains(
             response,
-            "Only admins name staff: sam.private@agency.example stays without a name.",
+            "Only admins name your own staff: sam.private@agency.example stays"
+            " without a name.",
         )
         self.assertNotContains(response, "Kept")
 
@@ -281,8 +318,9 @@ class FormTest(TestCase):
         # Three rows without JavaScript, "Add another" for the script
         self.assertContains(response, 'name="person-2-email"')
         self.assertContains(response, "data-invite-add")
-        # Only staff choose staff or client
-        self.assertNotContains(response, "is_client")
+        # Staff choose staff (externals) or client too (decided 2026-12-02
+        # by the user, verification round 12)
+        self.assertContains(response, 'name="person-0-is_client"')
         # The projects Ada can open, not the limited one
         self.assertContains(response, "Shop")
         self.assertNotContains(response, "Hidden")
@@ -529,7 +567,8 @@ class FormTest(TestCase):
 class FilledInFromTheAddressTest(TestCase):
     """What a row fills in from its address (specs/activation.md, "Filled in
     from the address"): the organization the inviter may put people into,
-    the role for admins only; nothing for those who can't open the form"""
+    the role (the own organization's for admins only, decided 2026-12-02);
+    nothing for those who can't open the form"""
 
     def setUp(self):
         self.ada = person("Ada")
@@ -591,7 +630,9 @@ class FilledInFromTheAddressTest(TestCase):
                 self.lookup(email), {"organization": None, "role": None, "name": None}
             )
 
-    def test_staff_get_client_organizations_and_no_role(self):
+    def test_staff_get_client_and_external_organizations(self):
+        # Staff invite externals too (decided 2026-12-02 by the user,
+        # verification round 12)
         self.client.force_login(self.ada)
         self.assertEqual(
             self.lookup("dora@client.example"),
@@ -600,16 +641,31 @@ class FilledInFromTheAddressTest(TestCase):
                     "id": organization("Example Client Ltd").pk,
                     "name": "Example Client Ltd",
                 },
-                "role": None,
+                "role": "client",
                 "name": None,
             },
         )
-        # Not the own or an external organization: they can't put people
-        # there (org_ops.can_touch())
-        for email in ["bob@ours.example", "paul@agency.example", "eve@gmail.com"]:
-            self.assertEqual(
-                self.lookup(email), {"organization": None, "role": None, "name": None}
-            )
+        self.assertEqual(
+            self.lookup("paul@agency.example"),
+            {
+                "organization": {
+                    "id": self.pia.organization_id,
+                    "name": "Example External Agency",
+                },
+                "role": "staff",
+                "name": None,
+            },
+        )
+        self.assertEqual(
+            self.lookup("eve@gmail.com"),
+            {"organization": None, "role": "client", "name": None},
+        )
+        # Not the own organization: they can't put people there
+        # (org_ops.can_touch()), its staff are admins'
+        self.assertEqual(
+            self.lookup("bob@ours.example"),
+            {"organization": None, "role": None, "name": None},
+        )
 
     def test_clients_and_externals_cant(self):
         cleo = person("Cleo", client=True)
@@ -638,7 +694,7 @@ class FilledInFromTheAddressTest(TestCase):
                 "id": cleo.organization_id,
                 "name": "Example Client Ltd",
             },
-            "role": None,
+            "role": "client",
             "name": "Cleo Example",
         }
         self.client.force_login(self.ada)
@@ -652,7 +708,7 @@ class FilledInFromTheAddressTest(TestCase):
                     "id": bob.organization_id,
                     "name": bob.organization.name,
                 },
-                "role": None,
+                "role": "staff",
                 "name": "Bob Example",
             },
         )
@@ -660,11 +716,9 @@ class FilledInFromTheAddressTest(TestCase):
         # Not a part of an address
         self.assertEqual(self.lookup("leo@other.example")["name"], None)
         self.assertEqual(self.lookup("cleo@other.exampl")["name"], None)
-        # Admins get their role
+        # Admins too
         self.client.force_login(self.root)
-        self.assertEqual(
-            self.lookup("cleo@other.example"), {**expected, "role": "client"}
-        )
+        self.assertEqual(self.lookup("cleo@other.example"), expected)
         self.assertEqual(self.lookup("bob@example.org")["role"], "staff")
         # Without a name: nothing to fill in but their organization
         cleo.full_name = ""
@@ -725,6 +779,7 @@ class FilledInFromTheAddressTest(TestCase):
                     "person-0-email": "dora@client.example",
                     "person-0-full_name": "Dora Example",
                     "person-0-organization": "",
+                    "person-0-is_client": "1",
                 },
             )
         self.assertEqual(
@@ -982,7 +1037,13 @@ class InvitationsVisibleTest(TestCase):
                 i.user
                 for i in project_ops.invite_people(
                     [self.website],
-                    [row("fay@example.org", is_client=False)],
+                    [
+                        row(
+                            "fay@example.org",
+                            is_client=False,
+                            organization=Organization.objects.own(),
+                        )
+                    ],
                     actor=root,
                 )
             ]
@@ -1011,6 +1072,25 @@ class InvitationsVisibleTest(TestCase):
         self.assertContains(self.client.get(reverse("person", args=[fay.pk])), withdraw)
         self.client.post(withdraw)
         self.assertFalse(User.objects.filter(pk=fay.pk).exists())
+
+    def test_staff_manage_externals_invitations(self):
+        # Admins manage staff, staff manages externals, and staff manages
+        # clients (decided 2026-12-02 by the user, verification round 12)
+        with self.captureOnCommitCallbacks(execute=True):
+            gus, _created = project_ops.invite(
+                self.website, email="gus@example.net", is_client=False, actor=self.bob
+            )
+        self.assertTrue(gus.is_external)
+        resend = reverse("invitation_resend", args=[gus.pk])
+        withdraw = reverse("invitation_withdraw", args=[gus.pk])
+        self.client.force_login(self.bob)
+        response = self.client.get(reverse("person", args=[gus.pk]))
+        self.assertContains(response, resend)
+        self.assertContains(response, withdraw)
+        with self.captureOnCommitCallbacks(execute=True):
+            self.assertEqual(self.client.post(resend).status_code, 302)
+        self.client.post(withdraw)
+        self.assertFalse(User.objects.filter(pk=gus.pk).exists())
 
     def test_a_kept_account_is_deactivated(self):
         """Decided 2026-11-21: withdrawing an invitation whose account stays
@@ -1209,6 +1289,11 @@ class APITest(TestCase):
                 {"index": 4, "detail": "Enter a name."},
             ],
         )
+        # The own organization's staff: admins' (decided 2026-12-02 by the
+        # user, verification round 12)
+        Organization.objects.filter(pk=Organization.objects.own().pk).update(
+            domains=["ours.example"]
+        )
         response = self.call(
             self.ada,
             "post",
@@ -1216,7 +1301,7 @@ class APITest(TestCase):
             {
                 "people": [
                     {"email": "dora@example.net", "name": "Dora"},
-                    {"email": "staff@example.net", "name": "S", "is_client": False},
+                    {"email": "staff@ours.example", "name": "S", "is_client": False},
                 ],
                 "projects": [self.website.pk],
             },
@@ -1224,9 +1309,9 @@ class APITest(TestCase):
         self.assertEqual(response.status_code, 400)
         self.assertEqual(
             response.json()["errors"],
-            [{"index": 1, "detail": "Only admins can invite staff."}],
+            [{"index": 1, "detail": "Only admins invite your own staff."}],
         )
-        self.assertIn("staff@example.net: Only admins", response.json()["detail"])
+        self.assertIn("staff@ours.example: Only admins", response.json()["detail"])
         self.assertFalse(User.objects.filter(email="dora@example.net").exists())
         self.assertEqual(mail.outbox, [])
 
@@ -1265,11 +1350,27 @@ class APITest(TestCase):
                 self.assertEqual(response.status_code, 403, (user, method, path))
         self.assertTrue(User.objects.filter(pk=dora.pk).exists())
 
-    def test_staff_only_for_clients_invitations(self):
+    def test_staff_only_for_clients_and_externals_invitations(self):
         with self.captureOnCommitCallbacks(execute=True):
             fay, _created = project_ops.invite(
-                self.website, email="fay@example.org", is_client=False, actor=self.root
+                self.website,
+                email="fay@example.org",
+                is_client=False,
+                organization=Organization.objects.own(),
+                actor=self.root,
             )
+            # Externals: staff's (decided 2026-12-02, verification round 12)
+            gus, _created = project_ops.invite(
+                self.website, email="gus@example.org", is_client=False, actor=self.ada
+            )
+        self.assertEqual(
+            self.call(self.ada, "post", f"invitations/{gus.pk}/resend/").status_code,
+            200,
+        )
+        self.assertEqual(
+            self.call(self.ada, "delete", f"invitations/{gus.pk}/").status_code, 200
+        )
+        self.assertFalse(User.objects.filter(pk=gus.pk).exists())
         self.assertEqual(
             self.call(self.ada, "post", f"invitations/{fay.pk}/resend/").status_code,
             403,
@@ -1407,12 +1508,16 @@ class WithdrawOnlyWhatInvitingCreatedTest(TestCase):
 
     def test_api_follows_who_asks(self):
         """Like the pages' ``can_withdraw_invitation()``: staff withdraw
-        clients' invitations, admins everybody's (decided 2026-11-28 by the
-        user, verification round 3)"""
+        clients' and externals' invitations, admins everybody's (decided
+        2026-11-28 by the user, verification round 3; externals 2026-12-02)"""
         root = person("Root", is_admin=True)
         with self.captureOnCommitCallbacks(execute=True):
             erin, _created = project_ops.invite(
-                self.website, email="erin@example.net", actor=root, is_client=False
+                self.website,
+                email="erin@example.net",
+                actor=root,
+                is_client=False,
+                organization=Organization.objects.own(),
             )
         self.assertTrue(erin.created_by_invitation)
         for user, withdrawable in [(self.ada, False), (root, True)]:

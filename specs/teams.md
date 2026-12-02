@@ -100,8 +100,15 @@ subteam instead of everybody. **Status:** built (2026-12-02).
 - **Only staff**, and only while there are teams (no teams, no field).
   Clients don't get the field: a `?team=` in their address is ignored
   like the other fields they don't have (the feed's "Visible to
-  clients"); nothing on the page names a team. An unknown team shows the
-  field's error and is ignored, like the feed's other invalid values.
+  clients"); nothing on the page names a team, and the browser doesn't
+  remember it (decided 2026-12-02 by the user, verification round 12:
+  `frontend/filters.js` stores only parameters the page has a field
+  for). An unknown team shows the field's error and is ignored, like the
+  feed's other invalid values; **also after the last team was deleted**
+  (found 2026-12-02, verification round 12): staff's `?team=` brings the
+  field back (only "All teams" to choose, `team_choices(chosen=)`) with
+  its error, so the remembered filter is dropped like other refused
+  ones.
 - **The members the viewer may know** (`biwak/teams/filtering.py`,
   `team_members()`): everybody for own staff, `known_people()` for
   externals, as wherever teams show; active or not. Not narrowed to the
@@ -118,7 +125,11 @@ subteam instead of everybody. **Status:** built (2026-12-02).
   members**, open or completed (`due.in_team()`). It combines with the
   others: with an assignee, assigned to them and to one of the team;
   with "assigned by me", assigned by me to one of the team (as for one
-  person, "One assignment both to the assignee and by the person").
+  person, "One assignment both to the assignee and by the person");
+  **with "assigned by me" and an assignee**, assigned by me to the
+  assignee and one of the team assigned, by anybody (decided 2026-12-02
+  by the user, verification round 12: one assignment by me to both
+  found only an assignee who's in the team).
   **Across projects a team makes the empty assignee "Anybody"**, as
   "assigned by me" does (`todos.md`): else it would show only my to-dos
   shared with one of them. A list's line says "Team: Design team";
@@ -127,8 +138,10 @@ subteam instead of everybody. **Status:** built (2026-12-02).
   the assignee).
 - **Same rules:** staff only, only while there are teams; a client's
   `?team=` is ignored like the fields they don't have (the to-dos page's
-  "visibility"); an unknown team shows an error and no to-dos, like the
-  to-dos' other unknown values. The members the viewer may know, and
+  "visibility") and not remembered; an unknown team shows an error and
+  no to-dos, like the to-dos' other unknown values, also when no teams
+  are left (found 2026-12-02, verification round 12: a remembered team
+  made the to-dos across projects everybody's, the field gone). The members the viewer may know, and
   for externals only where they may know them, per project (as
   `known_assignee()` for one person, `access.md`): a member who left
   the project an external is in doesn't find the to-dos still assigned

@@ -40,8 +40,8 @@ deine API-Tokens und deine Geräte für Push-Benachrichtigungen, meldet dich üb
 wurde und von wem. Du meldest dich dann mit einem Code oder über die
 Anmeldung deiner Organisation an und richtest alles neu ein; wo deine
 Organisation einen zweiten Faktor verlangt, führt dich Biwak zuerst
-dazu, einen hinzuzufügen. Mitarbeitende setzen Kund:innen zurück, Admins
-alle anderen; niemand setzt sich selbst zurück. Die CLI: `biwak people
+dazu, einen hinzuzufügen. Mitarbeitende setzen Kund:innen und Externe
+zurück, Admins alle anderen; niemand setzt sich selbst zurück. Die CLI: `biwak people
 reset-sign-in ID`.
 
 Einen Passkey hinzufügen oder entfernen und die App ein- oder

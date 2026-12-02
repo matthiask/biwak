@@ -121,6 +121,14 @@ class OperationTest(ConversionTestCase):
                 self.agency, kind="client", actor=self.root, confirm=key
             )
 
+    def test_an_admin_is_refused_before_asking(self):
+        """Refused before the question, as ``check_kind()`` refuses
+        (verification round 12: only after the destructive confirmation)"""
+        self.pia.is_admin = True
+        self.pia.save()
+        with self.assertRaisesMessage(ValidationError, "make Pia Example no admin"):
+            org_ops.update_organization(self.agency, kind="client", actor=self.root)
+
     def test_only_staff(self):
         key = org_ops.conversion(self.agency, Kind.CLIENT).key()
         with self.assertRaises(PermissionError):
@@ -209,6 +217,21 @@ class PagesTest(ConversionTestCase):
         self.agency.refresh_from_db()
         self.assertEqual(self.agency.kind, Kind.CLIENT)
 
+    def test_an_admin_is_refused_before_asking(self):
+        """Refused at once on the kind, not under "Domains" after the
+        destructive question (verification round 12)"""
+        self.pia.is_admin = True
+        self.pia.save()
+        self.client.force_login(self.root)
+        response = self.post()
+        self.assertNotContains(response, "data-conversion")
+        self.assertNotContains(response, "btn-destructive")
+        form = response.context["form"]
+        self.assertIn("make Pia Example no admin", str(form.errors["kind"]))
+        self.assertNotIn("domains", form.errors)
+        self.agency.refresh_from_db()
+        self.assertEqual(self.agency.kind, Kind.EXTERNAL)
+
     def test_the_page_without_javascript(self):
         self.client.force_login(self.ada)
         response = self.client.post(
@@ -248,6 +271,14 @@ class APITest(ConversionTestCase):
         self.assertEqual(response.status_code, 200, response.json())
         self.assertEqual(response.json()["kind"], "client")
         self.assertTrue(all(p["is_client"] for p in response.json()["people"]))
+
+    def test_an_admin_is_refused_before_asking(self):
+        self.pia.is_admin = True
+        self.pia.save()
+        response = self.patch({"kind": "client"})
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("make Pia Example no admin", response.json()["detail"])
+        self.assertNotIn("send", response.json())
 
 
 class CLITest(test_cli.CLITest):

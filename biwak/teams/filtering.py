@@ -21,11 +21,16 @@ def filter_teams(viewer):
     return Team.objects.order_by(Lower("name"))
 
 
-def team_choices(viewer):
+def team_choices(viewer, chosen=None):
     """The choices of a filter form's team field, the empty one the
-    default; empty without teams to choose (the field goes)"""
+    default; empty without teams to choose (the field goes), unless staff
+    chose one (``chosen``, the query's value): a team remembered after the
+    last one was deleted shows the field's error instead of being ignored
+    (verification round 12), so the remembered filter is dropped"""
+    if not can_see(viewer):
+        return []
     teams = list(filter_teams(viewer))
-    if not teams:
+    if not teams and not chosen:
         return []
     return [("", _("All teams")), *((str(team.pk), team.name) for team in teams)]
 

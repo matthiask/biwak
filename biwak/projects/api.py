@@ -359,7 +359,7 @@ class InviteIn(Schema):
     email: str
     # Required, also for people with an account (``name_given``)
     name: str = ""
-    # Only admins create staff
+    # Staff: externals by own staff, own staff by admins only
     is_client: bool = True
     # For new people: the organization by ID or by name (existing ones,
     # ignoring case and spaces); neither: the one of the address's domain
@@ -603,7 +603,7 @@ class InvitationPersonIn(Schema):
     # Required (decided 2026-11-29 by the user, verification round 9): 400
     # for the row without one
     name: str = ""
-    # Only admins create staff
+    # Staff: externals by own staff, own staff by admins only
     is_client: bool = True
     # For new people: the organization by ID or by name (existing ones);
     # neither: the one of the address's domain
@@ -636,7 +636,7 @@ class InvitedOut(Schema):
         description="A name sent for a person with an account: set when they"
         " had none (and the reader may change it, as with PUT"
         " people/{id}/name/), kept when they keep their own, refused when they"
-        " have none and stay without (only admins name staff); null otherwise"
+        " have none and stay without (only admins name your own staff); null otherwise"
     )
 
 
@@ -764,7 +764,7 @@ def invitation_for(request, person_id):
         pk=person_id,
     )
     if not project_ops.can_manage_invitation(request.user, user):
-        raise HttpError(403, _("Only admins manage invitations of staff."))
+        raise HttpError(403, _("Only admins manage invitations of your own staff."))
     return user
 
 

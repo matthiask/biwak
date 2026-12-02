@@ -7,8 +7,9 @@ from django.core import mail
 from biwak import test_cli
 from biwak.accounts.models import User
 from biwak.items import operations as ops
+from biwak.organizations.models import Organization
 from biwak.projects import operations as project_ops
-from biwak.test_utils import person, project
+from biwak.test_utils import organization, person, project
 
 
 class InvitationsCLITest(test_cli.CLITest):
@@ -110,12 +111,18 @@ class InvitationsCLITest(test_cli.CLITest):
             "--project", self.shop.pk,
         ).output  # fmt: skip
         self.assertIn(
-            "Only admins name staff: sam.private@agency.example stays without a name.",
+            "Only admins name your own staff: sam.private@agency.example stays"
+            " without a name.",
             output,
         )
         self.assertNotIn("Kept", output)
 
     def test_errors_invite_nobody(self):
+        # The own organization's domain: its staff would be own staff,
+        # admins' (decided 2026-12-02 by the user, verification round 12)
+        Organization.objects.filter(pk=Organization.objects.own().pk).update(
+            domains=["example.net"]
+        )
         result = self.biwak(
             "invitations",
             "create",
@@ -130,8 +137,33 @@ class InvitationsCLITest(test_cli.CLITest):
             self.project.pk,
         )
         self.assertEqual(result.exit_code, 1)
-        self.assertIn("dora@example.net: Only admins can invite staff.", result.output)
+        self.assertIn(
+            "dora@example.net: Only admins invite your own staff.", result.output
+        )
         self.assertFalse(User.objects.filter(email="dora@example.net").exists())
+
+    def test_staff_invite_externals(self):
+        # Decided 2026-12-02 by the user, verification round 12
+        agency = organization("Example Agency", kind="external")
+        output = self.biwak(
+            "invitations", "create", "finn@agency.example", "--name", "Finn Example",
+            "--staff", "--organization-id", agency.pk, "--project", self.project.pk,
+        ).output  # fmt: skip
+        self.assertIn("Invited: Finn Example", output)
+        finn = User.objects.get(email="finn@agency.example")
+        self.assertEqual(finn.organization, agency)
+        self.assertTrue(finn.is_external)
+        result = self.biwak(
+            "invitations", "create", "gus@agency.example", "--name", "Gus Example",
+            "--staff", "--organization-id", Organization.objects.own().pk,
+            "--project", self.project.pk,
+        )  # fmt: skip
+        self.assertEqual(result.exit_code, 1)
+        self.assertIn("Only admins add people to your own organization", result.output)
+        self.assertFalse(User.objects.filter(email="gus@agency.example").exists())
+        # Resending and withdrawing the external's invitation: staff too
+        self.biwak("invitations", "withdraw", finn.pk)
+        self.assertFalse(User.objects.filter(email="finn@agency.example").exists())
 
     def test_list_resend_withdraw(self):
         with self.captureOnCommitCallbacks(execute=True):

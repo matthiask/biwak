@@ -153,14 +153,12 @@ class OperationsTest(TestCase):
         org_ops.set_organization(self.bob, self.own, actor=self.admin)
         with self.assertRaises(PermissionError):
             org_ops.set_organization(self.bob, other, actor=self.bob)
-        # Externals and external organizations: admins (decided 2026-11-21)
-        with self.assertRaises(PermissionError):
-            org_ops.set_organization(pia, other, actor=self.bob)
-        org_ops.set_organization(pia, other, actor=self.admin)
-        with self.assertRaises(PermissionError):
-            org_ops.merge(
-                other, organization("Third Agency", kind="external"), actor=self.bob
-            )
+        # Externals and external organizations: all own staff (decided
+        # 2026-12-02 by the user, verification round 12; admins' before)
+        org_ops.set_organization(pia, other, actor=self.bob)
+        org_ops.merge(
+            organization("Third Agency", kind="external"), other, actor=self.bob
+        )
         # Client organizations: all staff
         org_ops.merge(org, organization("Third Ltd"), actor=self.bob)
         # The own one always exists: not deleted, not merged away, the mark

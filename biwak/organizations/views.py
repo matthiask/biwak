@@ -204,14 +204,14 @@ class OrganizationForm(Confirming):
         kind = self.cleaned_data["kind"]
         if kind is None:
             return self.instance.kind if self.instance is not None else Kind.CLIENT
-        if (
-            self.instance is not None
-            and kind != self.instance.kind
-            and org_ops.conversion(self.instance, kind) is None
-        ):
-            # Only while everybody in it fits (decided 2026-11-28); external
-            # into client asks (decided 2026-11-30)
-            org_ops.check_kind(self.instance, kind)
+        if self.instance is not None and kind != self.instance.kind:
+            if plan := org_ops.conversion(self.instance, kind):
+                # External into client asks (decided 2026-11-30), unless it
+                # can't be done whatever the answer
+                org_ops.check_conversion(plan)
+            else:
+                # Only while everybody in it fits (decided 2026-11-28)
+                org_ops.check_kind(self.instance, kind)
         return kind
 
     def clean(self):
@@ -308,7 +308,9 @@ def organization_edit(request, pk):
                             form.asked(plan.key())
                         form.add_error(None, exc)
                     else:
-                        form.add_error("domains", exc)
+                        # Form-wide: the kind's, the name's or the domains'
+                        # (verification round 12: all were under "Domains")
+                        form.add_error(None, exc)
                 else:
                     return redirect(org)
     return form_response(
@@ -338,7 +340,8 @@ class MergeForm(Form):
         super().__init__(*args, **kwargs)
         others = Organization.objects.exclude(pk=organization.pk)
         if not user.is_admin:
-            others = others.exclude(kind__in=[Kind.OWN, Kind.EXTERNAL])
+            # The own team is admins' (decided 2026-12-02)
+            others = others.exclude(kind=Kind.OWN)
         if not organization.is_own:
             # Only of the same kind; everybody fits into the own one (decided
             # 2026-11-28). The own one is refused with why.

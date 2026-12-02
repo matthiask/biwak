@@ -155,7 +155,11 @@ def invite_data(projects, *rows, notify="default"):
         named = values
         if values.get("email") and "full_name" not in values:
             # Names are required (verification round 9)
-            named = {**values, "full_name": "Somebody Example"}
+            named = {**named, "full_name": "Somebody Example"}
+        if "is_client" not in values:
+            # The choice a browser sends, preselected: a client (everybody
+            # inviting has it since 2026-12-02)
+            named = {**named, "is_client": "1"}
         for key, value in named.items():
             data[f"person-{index}-{key}"] = value
     return data

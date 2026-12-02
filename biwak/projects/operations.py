@@ -325,19 +325,19 @@ def _invitee(
     """The person with ``email``, created if they don't exist yet; raises
     ``InvitationError`` for what the actor may not do. Returns the person
     and whether they were created."""
+    from biwak.organizations import activation
+
     user = User.objects.filter(email__iexact=email).first()
     if user is not None:
         if user.left_at is not None:
             raise InvitationError(
                 _("This person has been deactivated: activate them first.")
             )
-        if not user.is_active and not user.is_client and not actor.is_admin:
+        if not user.is_active and not activation.can_change(actor, user):
             # Waiting to be activated: who may activate them (decided
             # 2026-11-28, ``activation.can_change()``)
-            raise InvitationError(_("Only admins can invite staff."))
+            raise InvitationError(_("Only admins invite your own staff."))
         return user, False
-    if not is_client and not actor.is_admin:
-        raise InvitationError(_("Only admins can invite staff."))
     if message := org_ops.misfit_message(
         organization, is_client=is_client, name=full_name.strip() or email
     ):
@@ -346,12 +346,21 @@ def _invitee(
     if organization is not None and not org_ops.can_touch(actor, organization):
         raise InvitationError(_("Only admins add people to your own organization."))
     organization = org_ops.for_new_person(email, organization)
+    if (
+        not is_client
+        and not actor.is_admin
+        and (organization is not None and organization.is_own)
+    ):
+        # Staff at the own organization's domain would be own staff, whom
+        # only admins invite; own staff invite externals (decided
+        # 2026-12-02 by the user, verification round 12)
+        raise InvitationError(_("Only admins invite your own staff."))
     if organization is not None and (
         not organization.fits(is_client=is_client)
         or not org_ops.can_touch(actor, organization)
     ):
         # Suggested by the domain only: not where they don't fit, nor for
-        # others than admins into the own or an external organization
+        # others than admins into the own organization
         organization = None
     if org_ops.lock_joined(organization) is not None and (
         message := org_ops.misfit_message(
@@ -382,8 +391,9 @@ def invite_people(projects, people, *, actor, notify=NOTIFY_TAGGED, message=""):
     have an account are added (``add_member()``, which records it), no
     invitation. ``notify`` is the choice for every project. All or nothing:
     ``InvitationErrors`` with each refused row's message, and nothing saved.
-    Only admins create staff (specs/access.md: staff or client is set by
-    admins). New people belong to their ``organization``, else to the one
+    Own staff create clients and externals, only admins own staff
+    (decided 2026-12-02 by the user, verification round 12, specs/access.md).
+    New people belong to their ``organization``, else to the one
     their address's domain belongs to (specs/organizations.md); only admins
     put people into the own. People who exist keep theirs, and their name
     unless they have none (``_name_given()``). People waiting
@@ -535,8 +545,8 @@ def invitation_projects(user):
 
 def can_manage_invitation(actor, user):
     """Resending and withdrawing invitations, while the person hasn't signed
-    in yet: the split of ``activation.can_change()``, staff for clients,
-    admins for everybody"""
+    in yet: the split of ``activation.can_change()``, staff for clients
+    and externals, admins for everybody"""
     from biwak.organizations import activation
 
     return user.is_invited and activation.can_change(actor, user)
@@ -566,8 +576,8 @@ def resend_invitation(user, *, actor):
     round 3)."""
     if not can_manage_invitation(actor, user):
         raise PermissionError(
-            "Only staff resend invitations of clients not signed in, admins"
-            " everybody's."
+            "Only staff resend invitations of clients and externals not"
+            " signed in, admins everybody's."
         )
     if user.mail_undeliverable_at is not None:
         raise InvitationError(
@@ -670,8 +680,8 @@ def withdraw_invitation(user, *, actor):
 
     if not can_manage_invitation(actor, user):
         raise PermissionError(
-            "Only staff withdraw invitations of clients not signed in, admins"
-            " everybody's."
+            "Only staff withdraw invitations of clients and externals not"
+            " signed in, admins everybody's."
         )
     if not user.created_by_invitation:
         raise InvitationError(

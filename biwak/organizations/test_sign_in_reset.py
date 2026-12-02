@@ -129,12 +129,17 @@ class OperationTest(Base):
         self.assertFalse(PushSubscription.objects.filter(user=self.cleo).exists())
         self.assertIn("- 2 devices for push notifications\n", mail.outbox[0].body)
 
-    def test_staff_may_not_reset_staff_or_externals(self):
-        for user in [self.bob, self.pia, self.root]:
+    def test_staff_may_not_reset_own_staff_or_admins(self):
+        for user in [self.bob, self.root]:
             with self.subTest(user=user), self.assertRaises(PermissionError):
                 activation.reset_sign_in(user, actor=self.ada)
             self.assertTrue(self.has_app(user))
         self.assertEqual(len(mail.outbox), 0)
+
+    def test_staff_reset_externals(self):
+        # Decided 2026-12-02 by the user, verification round 12
+        self.assertTrue(activation.reset_sign_in(self.pia, actor=self.ada))
+        self.assertFalse(self.has_app(self.pia))
 
     def test_admins_reset_everybody_else(self):
         for user in [self.bob, self.pia, self.cleo]:
@@ -273,6 +278,15 @@ class PagesTest(Base):
         self.assertEqual(self.client.post(url).status_code, 403)
         self.assertTrue(self.has_app(self.bob))
 
+    def test_staff_on_an_external(self):
+        self.client.force_login(self.ada)
+        url = f"/people/{self.pia.pk}/reset-sign-in/"
+        page = self.client.get(f"/people/{self.pia.pk}/")
+        self.assertContains(page, url)
+        self.assertIn(url, [a.get("url") for a in palette_data(page)["actions"]])
+        self.client.post(url)
+        self.assertFalse(self.has_app(self.pia))
+
     def test_admins_on_staff(self):
         self.client.force_login(self.root)
         url = f"/people/{self.bob.pk}/reset-sign-in/"
@@ -325,7 +339,9 @@ class APITest(Base):
     def test_refused(self):
         for actor, target, status in [
             (self.ada, self.bob, 403),
+            (self.ada, self.root, 403),
             (self.cleo, self.ada, 403),
+            (self.cleo, self.pia, 403),
             (self.pia, self.cleo, 403),
             (self.root, self.root, 400),
         ]:
@@ -333,6 +349,9 @@ class APITest(Base):
                 self.assertEqual(self.post(actor, target).status_code, status)
                 self.assertTrue(self.has_app(target))
         self.assertEqual(self.post(self.root, self.bob).status_code, 200)
+        # Externals: staff (decided 2026-12-02, verification round 12)
+        self.assertEqual(self.post(self.ada, self.pia).status_code, 200)
+        self.assertFalse(self.has_app(self.pia))
 
     def test_the_old_url(self):
         """``reset-two-factor/`` stays as an alias (renamed 2026-11-21)"""
