@@ -2285,13 +2285,14 @@ Every bug was shown by a throwaway test, run again in this session
    deadlock risk deployed. Reachable without the importer: removed from
    a project with a completed to-do assigned, the to-do reopened.
 
-**Questions:** an outbox retry mails the text as built (24 hours'
-window): a comment deleted or edited meanwhile is still mailed; editing
-a file out of an item's own text (notes, messages, docs) keeps it,
-unlike comments; reopening a to-do keeps assignees who can't see it any
-more (removed members, clients after it went internal); a team form
-saved after a conversion puts the new client back in the team (allowed
-by `teams.md`, but undoes the conversion's cleanup).
+**Decided** (2026-12-02, the user): an outbox retry of a notification
+mail whose comment was deleted, or edited after the mail was built, is
+given up quietly; editing a file out of an item's own text (notes,
+messages, docs) drops it like a comment's, unless another text of the
+item still uses it (public links serve only files the item's own text
+uses either way); reopening a to-do unassigns those who can't see it
+any more; a team form saved after a conversion putting the client back
+in is accepted.
 
 **No bug:** filing a forwarded mail into an archived project is refused
 since `62c8966c` (the "Open now" line was out of date); `delete_unlinked()`
