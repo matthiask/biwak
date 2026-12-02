@@ -257,7 +257,10 @@ outside changed nothing but fields the batch changed (decided
   unless the event tells them anyway (`notify.told_anyway()`):
   subscribed to the item no later than the mention (the subscription's
   `created_at` against the mention's; posting subscribes those told by
-  default before the mentions for this), or, about a new item, through
+  default before the mentions for this; for a comment's mention added
+  by an edit against the comment's event, since subscribing after the
+  comment was posted told nobody of it: found 2026-12-02, verification
+  round 12), or, about a new item, through
   its container (on "everything", a check-in's answers to those wanting
   a mail each). Assigned, the assignment's own notification tells them.
   Those whose notification went are the event's `unmentioned`, which

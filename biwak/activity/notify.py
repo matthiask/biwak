@@ -384,8 +384,15 @@ def told_anyway(event, user_id, since):
     stays, decided 2026-12-02) or, about a new item, through its container
     as ``wanting()`` says (on "everything"; a check-in's answers to those
     wanting a mail each). Assignments tell by themselves and aren't
-    asked."""
+    asked. A comment's mention added by an edit is later than its event:
+    subscribed after the comment was posted, the person was never told of
+    it, so it's the event's time that counts (found 2026-12-02,
+    verification round 12). Other events move forward when edits merge,
+    and posting subscribes those told by default after its event but
+    before the mentions: the mention's time."""
     item = event.item
+    if event.action == Action.COMMENTED:
+        since = min(since, event.created_at)
     created = (
         event.action == Action.CREATED
         and item.parent_id is not None

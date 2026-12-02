@@ -551,6 +551,18 @@ class MentionsTest(Fixture):
         self.assertEqual(self.told(self.bob), 1)
         self.assertEqual(self.told(self.bob, sent_at=None), 0)
 
+    def test_subscribed_after_the_comment(self):
+        """Bob subscribed after it was posted was never told of the comment:
+        a mention added by an edit and removed tells him nothing
+        (``told_anyway()`` compares with the event's time, verification
+        round 12)"""
+        comment = self.post("Giraffe")
+        subscribe(self.bob, self.todo)
+        self.edit(comment, f"Giraffe, {self.mention(self.bob)}?")
+        self.assertEqual(self.told(self.bob), 1)
+        self.edit(comment, "Giraffe")
+        self.assertEqual(self.told(self.bob), 0)
+
     def test_a_mention_removed_before_the_mail(self):
         comment = self.post(f"Giraffe, {self.mention(self.bob)}?")
         self.assertEqual(self.told(self.bob), 1)
