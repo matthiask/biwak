@@ -129,7 +129,14 @@ sie kennst.
   die Liste, in die sie zusammengeführt wurde; diese behält ihren Titel
   und ihre Sichtbarkeit. Mit ihrer Liste „… (internal)“ zusammengeführt,
   kommt alles dorthin; diese mit ihr zusammengeführt, kommen ihre
-  internen To-dos in die Liste, die bleibt.
+  internen To-dos in die Liste, die bleibt. Ihre Liste „… (internal)“,
+  nicht zusammengeführt, kommt weiterhin mit der Liste in Basecamp in
+  den Papierkorb und zurück. Aus dem Papierkorb wiederhergestellt und die
+  andere Liste zurück in sie zusammengeführt, folgt die Liste wieder
+  Basecamps Änderungen. Die Liste „… (internal)“ mit
+  einer anderen Liste zusammengeführt, die Kund:innen sehen: Was in
+  Basecamp intern ist, kommt in eine neue interne Liste daneben, „…
+  (internal)“ mit deren Titel.
   Ein Titel, der länger ist, als Biwak erlaubt (500 Zeichen, bei einer
   Gruppe 200), wird mit „…“ gekürzt; der ganze Titel steht zuoberst in
   den Notizen des To-dos, der Beschreibung der Liste oder dem Text der

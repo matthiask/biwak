@@ -478,13 +478,37 @@ project. Waiting for Basecamp's account export to confirm the plan.
   goes to the list that stays: merged into the twin, everything of the
   Basecamp list goes there and it stays internal; the twin merged into
   its original, later runs put the internal to-dos into the original,
-  visible, as the merge did with the twin's (no new twin is made).
+  visible, as the merge did with the twin's (no new twin is made). **The
+  twin merged into another visible list** (decided 2026-12-02 by the
+  user, verification round 13: later runs put Basecamp's new and changed
+  internal to-dos there, visible to clients): they go into a new
+  "<target> (internal)" twin of the target, in its project, made by the
+  import now (`Importer._shown_by_merge()`); the twin's mapping moves
+  there, still noted `merged_from`, so it keeps the target's name. What
+  the merge brought into the target stays there until Basecamp changes
+  it. Nothing internal becomes visible through the import.
   Basecamp's changes of the list itself (title, description, visibility,
   archiving, trashing and restoring) don't change the target
   (`Importer._merged_list()`): it's another list, which may be imported
   itself; a twin's name follows only its own original. The target
   doesn't take the source's twins into the trash (`twins()` leaves out
-  merged mappings). The source restored from the trash stays empty and
+  merged mappings). The source's twin, not merged, still follows
+  Basecamp's trashing and restoring of that list (decided 2026-12-02 by
+  the user, verification round 13: it stayed; `Importer._merged_twins()`,
+  the one made with the list in its project); the merged to-dos in the
+  target stay. A list merged into a twin is trashed with the twin's
+  original, as the twin follows it (`FOLLOWERS`), and comes back with it
+  (decided 2026-12-02 by the user, verification round 13, a test).
+  **Merged back** (A into B, A restored from the trash, B into A):
+  `merged_from` keeps the list a mapping was on before its first merge,
+  and a mapping landing back on it loses the note, so Basecamp's renames
+  of A are followed again (decided 2026-12-02 by the user, verification
+  round 13); B's mapping is the merge's. A to-do of a merged list
+  moved by Basecamp into an internal list while the target was moved to
+  another project in Biwak goes into the twin of the target's own
+  Basecamp list there, not of the list merged into it (found 2026-12-02
+  among verification round 13's risks: the lowest mapping was taken,
+  `Importer._internal_where_it_is()`). The source restored from the trash stays empty and
   isn't imported into (consistency: a merged project stays archived).
 - **Archived projects** depend on the export: if it makes a browsable
   archive easily, archived projects may not be imported at all;
