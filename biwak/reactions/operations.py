@@ -106,15 +106,7 @@ def remove_reaction(user, content, *, item=None, comment=None, event=None):
                 events = events.filter(**{f"data__{key}__isnull": True})
             else:
                 events = events.filter(**{f"data__{key}": target.pk})
-        # Those who see the item, clients only about events they saw
-        told = (
-            Notification.objects
-            .filter(event__in=events)
-            .filter(Q(user__is_client=False) | Q(event__is_client_visible=True))
-            .values_list("user", flat=True)
-        )
-        live.lantern_changed(list(told), item=item)
-        events.delete()
+        _drop_events(events, item)
         live.changed(
             item,
             action=Action.REACTED,
@@ -125,6 +117,33 @@ def remove_reaction(user, content, *, item=None, comment=None, event=None):
             else None,
         )
     return bool(deleted)
+
+
+def _drop_events(events, item):
+    """Deletes the ``reacted`` events and their notifications (a mail sent
+    stays sent), the lanterns of those told updating"""
+    # Those who see the item, clients only about events they saw
+    told = (
+        Notification.objects
+        .filter(event__in=events)
+        .filter(Q(user__is_client=False) | Q(event__is_client_visible=True))
+        .values_list("user", flat=True)
+    )
+    live.lantern_changed(list(told), item=item)
+    events.delete()
+
+
+def drop_comment_reactions(comment):
+    """A deleted comment's reactions and their events, as removing each
+    does (``delete_comment()``, found 2026-12-02, verification round 12:
+    the events stayed in the feed and the lantern)"""
+    Reaction.objects.filter(comment=comment).delete()
+    _drop_events(
+        Event.objects.filter(
+            item=comment.item_id, action=Action.REACTED, data__comment=comment.pk
+        ),
+        comment.item,
+    )
 
 
 @transaction.atomic

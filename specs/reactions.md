@@ -61,7 +61,10 @@ built (2026-11-23).
   `comment` in `data`); removing deletes its events and their unsent
   notifications (a mail already sent stays sent). The feed merges
   reactions per person and item ("Ada reacted to Order the tent: 👍 🎉").
-- A trashed item keeps its reactions; a deleted comment takes them.
+- A trashed item keeps its reactions; a deleted comment takes them and
+  their events, as removing each does (`drop_comment_reactions()`;
+  found 2026-12-02, verification round 12: the feed and the lantern
+  kept them).
   Reacting to a comment deleted meanwhile is refused: `add_reaction()`
   reads the comment again under the project's lock, which
   `delete_comment()` holds (found 2026-12-02, verification round 12).

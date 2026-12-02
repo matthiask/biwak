@@ -924,18 +924,18 @@ def edit_comment(comment, *, actor, content):
 @transaction.atomic
 def delete_comment(comment, *, actor):
     """Its author deletes it: not removed, which would be confusing (the
-    replies after it), but emptied, ``deleted_at`` set, its reactions and
-    attachments gone; the row stays with author and date, saying "Deleted
+    replies after it), but emptied, ``deleted_at`` set, its reactions (and
+    their events) and attachments gone; the row stays with author and date, saying "Deleted
     comment" (decided 2026-12-02, GitHub issue #12). Its mentions are
     removed: those not mailed yet send nothing (``_comment_mentions()``,
     decided 2026-12-02 by the user); the other notifications and mails
     about it stay as they were. Returns the comment."""
-    from biwak.reactions.models import Reaction
+    from biwak.reactions.operations import drop_comment_reactions
 
     comment = _locked_comment(comment, actor)
     item = comment.item
     attachments.drop(item, comment.content, keep=_other_texts(comment))
-    Reaction.objects.filter(comment=comment).delete()
+    drop_comment_reactions(comment)
     _comment_mentions(comment, "", actor=actor, previous=comment.content)
     comment.content = ""
     comment.deleted_at = comment.updated_at = timezone.now()

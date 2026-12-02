@@ -104,11 +104,12 @@ class OperationsTest(Fixture):
         comment = self.fresh(self.comment)
         self.assertEqual(comment.content, "")
         self.assertIsNotNone(comment.deleted_at)
-        # Its reactions go, the item's stay; the events stay as they were
+        # Its reactions go (and their events), the item's stay; the other
+        # events stay as they were
         self.assertEqual(
             list(Reaction.objects.values_list("comment", flat=True)), [None]
         )
-        self.assertEqual(Event.objects.count(), events)
+        self.assertEqual(Event.objects.count(), events - 1)
         # Neither edited nor deleted again
         with self.assertRaises(ops.CommentDeleted):
             ops.edit_comment(comment, actor=self.ada, content="Back")
@@ -117,6 +118,23 @@ class OperationsTest(Fixture):
         # Nobody reacts to it anymore
         with self.assertRaises(ValidationError):
             reaction_ops.add_reaction(self.bob, "👍", comment=comment)
+
+    def test_deleting_removes_its_reactions_events(self):
+        """As removing a reaction does: out of the feed and the lantern
+        (verification round 12); the item's reactions' stay"""
+        reaction_ops.toggle_reaction(self.bob, "👍", comment=self.comment)
+        reaction_ops.toggle_reaction(self.cleo, "👍", item=self.todo)
+        with self.captureOnCommitCallbacks(execute=True):
+            ops.delete_comment(self.comment, actor=self.ada)
+        self.assertEqual(
+            list(
+                Event.objects.filter(action="reacted").values_list("actor", flat=True)
+            ),
+            [self.cleo.pk],
+        )
+        self.assertFalse(
+            Notification.objects.filter(event__action="reacted", user=self.ada)
+        )
 
     def test_reacting_to_a_comment_deleted_meanwhile(self):
         """Read before it was deleted: refused under the project's lock

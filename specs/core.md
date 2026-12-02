@@ -111,7 +111,8 @@ by editing built 2026-12-02.
   decided 2026-12-02, verification round 12: it survived deleting the
   comment, its URL still serving it).
 - **Deleting** doesn't remove the row, which would be confusing: the
-  text is emptied, `deleted_at` stored, its reactions deleted and its
+  text is emptied, `deleted_at` stored, its reactions deleted (their
+  `reacted` events too, as removing a reaction does) and its
   attachments (those no other text of the item references,
   `attachments.drop()`). The row stays with its author and date and a
   muted "Deleted comment" instead of the text, everywhere comments show
