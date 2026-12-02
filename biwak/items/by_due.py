@@ -247,8 +247,16 @@ def calendar_for(user):
             event.add("uid", f"todo-{item.pk}@biwak")
             event.add("summary", mentions.title(item.title, item))
             # From the start date when there's one (specs/start-dates.md)
-            event.add("dtstart", item.todo.starts_on or item.todo.due_on)
-            event.add("dtend", item.todo.due_on + dt.timedelta(days=1))
+            starts_on = item.todo.starts_on or item.todo.due_on
+            event.add("dtstart", starts_on)
+            if item.todo.due_on < dt.date.max:
+                event.add("dtend", item.todo.due_on + dt.timedelta(days=1))
+            else:
+                # No day after 9999-12-31 (stored before dates were
+                # bounded, verification round 13: a 500): as long instead
+                event.add(
+                    "duration", item.todo.due_on - starts_on + dt.timedelta(days=1)
+                )
             # When it was last revised (RFC 5545): changing its dates is an
             # event, it doesn't touch ``updated_at`` (found 2026-11-28)
             event.add("dtstamp", item.changed_at)

@@ -10,7 +10,7 @@ from icalendar import Calendar
 
 from biwak.accounts.models import APIToken, CalendarToken, User
 from biwak.items import due, operations as ops
-from biwak.items.models import Item
+from biwak.items.models import Item, Todo
 from biwak.projects import operations as project_ops
 from biwak.projects.models import Membership
 from biwak.test_utils import person, project
@@ -624,6 +624,28 @@ class FeedTest(ByDueTestCase):
                 Item.objects.get(pk=todo.pk), actor=self.ada, due_on=d("2026-12-24")
             )
         self.assertEqual(dtstamp(), dt.datetime(2026, 12, 9, 2, 0, tzinfo=dt.UTC))
+
+    def test_the_last_possible_due_date(self):
+        """A to-do due 9999-12-31 (stored before dates were bounded, or
+        shifted there) has no day after it: one day long, not a 500
+        (verification round 13)"""
+        todo = self.todo("Forever", "2026-11-20", assignees=[self.ada])
+        Todo.objects.filter(item=todo).update(due_on=dt.date(9999, 12, 31))
+        self.todo("Mine", "2026-11-20", assignees=[self.ada])
+        response = self.feed(self.link(self.ada))
+        self.assertEqual(response.status_code, 200)
+        calendar = Calendar.from_ical(response.content)
+        events = {str(e["summary"]): e for e in calendar.walk("VEVENT")}
+        self.assertEqual(events["Forever"]["dtstart"].dt, dt.date(9999, 12, 31))
+        self.assertNotIn("dtend", events["Forever"])
+        self.assertEqual(events["Forever"]["duration"].dt, dt.timedelta(days=1))
+        # With a start date, from the start to the end of the due date
+        Todo.objects.filter(item=todo).update(starts_on=dt.date(9999, 12, 29))
+        response = self.feed(self.link(self.ada))
+        calendar = Calendar.from_ical(response.content)
+        events = {str(e["summary"]): e for e in calendar.walk("VEVENT")}
+        self.assertEqual(events["Forever"]["dtstart"].dt, dt.date(9999, 12, 29))
+        self.assertEqual(events["Forever"]["duration"].dt, dt.timedelta(days=3))
 
     def test_a_new_link_replaces_the_old_one(self):
         old = self.link(self.ada)
