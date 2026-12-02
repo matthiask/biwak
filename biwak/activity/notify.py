@@ -6,6 +6,7 @@ mails, merged per item or as a daily digest.
 """
 
 from django.db import models, transaction
+from django.db.models import Case, When
 from django.utils import timezone
 from django.utils.text import get_text_list
 from django.utils.translation import gettext, ngettext
@@ -430,16 +431,19 @@ def forget_mentions(item, removed, *, comment=None, events=()):
     waits to tell them about it goes, nothing is mailed (decided
     2026-12-02 by the user). The events telling of them (the comment's
     ``commented``; else the item's events but comments and assignments,
-    which tell by themselves): unless they were mailed about it, they're
-    no longer "mentioned", and their unsent notification is deleted
-    unless the event tells them anyway (``told_anyway()``); then the event
-    leaves them out from then on (``unmentioned``: a merged edit tells its
-    subscribers again). Mailed (``sent_at``, not ``skipped``), the event
-    stays as it was, but a notification waiting since, which only a
-    mention since brought (``_tell()``), goes. A push sent stays sent; the
-    subscription the mention made stays (decided 2026-12-02: undoing it
-    would need more stored data). ``events``: this save's instances,
-    changed in place."""
+    which tell by themselves): unless their notification has been seen
+    since the mention (mailed, pushed, read or marked unread in the
+    lantern: it stays, and so does "mentioned"; decided 2026-12-02 by the
+    user, verification round 12), they're no longer "mentioned", and their
+    unsent notification is deleted unless the event tells them anyway
+    (``told_anyway()``); then the event leaves them out from then on
+    (``unmentioned``: a merged edit tells its subscribers again, until
+    ``operations.bring_back()``). Mailed before the mention, the
+    notification waiting since, which only the mention brought
+    (``_tell()``), goes; the mail was about the event, not the mention
+    (found 2026-12-02, verification round 12). The subscription the
+    mention made stays (decided 2026-12-02: undoing it would need more
+    stored data). ``events``: this save's instances, changed in place."""
     if not removed:
         return
     own = {event.pk: event for event in events if event is not None}
@@ -454,24 +458,33 @@ def forget_mentions(item, removed, *, comment=None, events=()):
         if not ids:
             continue
         notifications = Notification.objects.filter(event=event, user__in=ids)
-        mailed = set(
-            notifications.filter(sent_at__isnull=False, skipped=False).values_list(
-                "user", flat=True
-            )
-        )
+        seen, mailed_before = set(), set()
+        for user_id, mailed, pushed, *looked in notifications.values_list(
+            "user",
+            Case(When(skipped=False, then="sent_at")),
+            Case(When(push_skipped=False, then="pushed_at")),
+            "read_at",
+            "marked_unread_at",
+        ):
+            since = removed[user_id]
+            if any(at is not None and at >= since for at in [mailed, pushed, *looked]):
+                seen.add(user_id)
+            elif mailed is not None:
+                mailed_before.add(user_id)
+        mailed_before -= seen
         unmentioned = {
             user_id
-            for user_id in ids - mailed
+            for user_id in ids - seen - mailed_before
             if not told_anyway(event, user_id, removed[user_id])
         }
-        gone = mailed | unmentioned
+        gone = mailed_before | unmentioned
         deleted = set(
             notifications.filter(user__in=gone, sent_at=None).values_list(
                 "user", flat=True
             )
         )
         notifications.filter(user__in=gone, sent_at=None).delete()
-        mentioned = sorted(set(event.data["mentioned"]) - (ids - mailed))
+        mentioned = sorted(set(event.data["mentioned"]) - (ids - seen))
         if mentioned:
             event.data["mentioned"] = mentioned
         else:

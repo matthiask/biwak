@@ -551,6 +551,19 @@ class MentionsTest(Fixture):
         self.assertEqual(self.told(self.bob), 1)
         self.assertEqual(self.told(self.bob, sent_at=None), 0)
 
+    def test_mailed_before_the_mention(self):
+        """The event no longer "mentions" Bob once the mention is removed:
+        his mail was about the comment, not the mention (verification
+        round 12)"""
+        subscribe(self.bob, self.todo)
+        comment = self.post("Giraffe")
+        Notification.objects.update(sent_at=timezone.now())
+        self.edit(comment, f"Giraffe, {self.mention(self.bob)}?")
+        self.edit(comment, "Giraffe")
+        self.assertEqual(self.told(self.bob), 1)
+        self.assertNotIn("mentioned", ops.comment_event(comment).data)
+        self.assertNotIn("unmentioned", ops.comment_event(comment).data)
+
     def test_subscribed_after_the_comment(self):
         """Bob subscribed after it was posted was never told of the comment:
         a mention added by an edit and removed tells him nothing
@@ -562,6 +575,32 @@ class MentionsTest(Fixture):
         self.assertEqual(self.told(self.bob), 1)
         self.edit(comment, "Giraffe")
         self.assertEqual(self.told(self.bob), 0)
+
+    def test_seen_notifications_stay(self):
+        """Read, pushed or marked unread, a notification stays when its
+        mention is removed, and the event still mentions them; only
+        unread, unmailed, unpushed ones go (decided 2026-12-02 by the user,
+        verification round 12)"""
+        eve, fay, gus = person("Eve"), person("Fay"), person("Gus")
+        for user in [eve, fay, gus]:
+            self.project.memberships.create(user=user)
+        comment = self.post("Giraffe")
+        self.edit(
+            comment,
+            " ".join(self.mention(user) for user in [self.bob, eve, fay, gus]),
+        )
+        now = timezone.now()
+        Notification.objects.filter(user=self.bob).update(read_at=now)
+        Notification.objects.filter(user=eve).update(pushed_at=now)
+        Notification.objects.filter(user=fay).update(marked_unread_at=now)
+        self.edit(comment, "Giraffe")
+        for user in [self.bob, eve, fay]:
+            self.assertEqual(self.told(user), 1)
+        self.assertEqual(self.told(gus), 0)
+        self.assertEqual(
+            ops.comment_event(comment).data["mentioned"],
+            sorted([self.bob.pk, eve.pk, fay.pk]),
+        )
 
     def test_a_mention_removed_before_the_mail(self):
         comment = self.post(f"Giraffe, {self.mention(self.bob)}?")

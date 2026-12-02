@@ -265,10 +265,15 @@ outside changed nothing but fields the batch changed (decided
   a mail each). Assigned, the assignment's own notification tells them.
   Those whose notification went are the event's `unmentioned`, which
   `candidates()` leaves out unless mentioned again: a merged edit
-  telling its subscribers doesn't bring it back. Once mailed, nothing
-  changes (the event stays "mentioning" them); a notification waiting
-  since a mail, which only a mention since brought, goes. A push sent
-  stays sent. **The subscription the mention made stays** (decided
+  telling its subscribers doesn't bring it back. **Seen since the
+  mention, nothing changes** (decided 2026-12-02 by the user,
+  verification round 12): mailed, pushed, read or marked unread in the
+  lantern after the mention, the notification stays and the event stays
+  "mentioning" them; only unread, unmailed, unpushed ones go. Mailed
+  before the mention, the mail was about the event, not the mention: the
+  notification waiting since, which only the mention brought, goes, and
+  the event no longer "mentions" them (found 2026-12-02, verification
+  round 12: it kept "mentioning" them). **The subscription the mention made stays** (decided
   2026-12-02: undoing it would need new stored data, since an explicit
   subscription also deletes an earlier unsubscription), so the person
   hears about later changes as a subscriber.

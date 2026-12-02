@@ -18,7 +18,8 @@ You are subscribed to an item when you:
   assigned to it or comment on it;
 - are mentioned in it (type `@` and a name in any text), whatever your
   level. A mention removed again before its mail went out sends no
-  mail; you stay subscribed;
+  mail and leaves the lantern, unless you had read it or got it as a
+  push notification already; you stay subscribed;
 - are in the project when somebody posts a message, doc or file, if
   your level is "Everything" or you're subscribed to its folder, or
   when they add you by name ("Subscribers");
