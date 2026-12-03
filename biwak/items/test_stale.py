@@ -15,7 +15,13 @@ from django.utils import timezone
 
 from biwak.accounts.models import APIToken, MailDelivery
 from biwak.activity.mails import send_mails
-from biwak.activity.models import Action, Event, Notification
+from biwak.activity.models import (
+    Action,
+    Event,
+    Notification,
+    Subscription,
+    Unsubscription,
+)
 from biwak.activity.operations import subscribe
 from biwak.audit.models import LoggedAction
 from biwak.items import operations as ops, stale
@@ -286,6 +292,83 @@ class BeingStaleTest(StaleBase):
         # The run happens now; these were changed today, so move "now"
         later = timezone.now() + dt.timedelta(days=200)
         self.assertEqual(self.stale(later), set())
+
+
+class FollowingUnassignedTest(StaleBase):
+    """A change of the list or project taking a to-do's last assignee off
+    subscribes who made it: a stale to-do of clients only
+    would warn nobody (decided 2026-12-03 by the user, verification round
+    14)"""
+
+    def setUp(self):
+        super().setUp()
+        self.item = self.make("Cleo's", assignees=[self.cleo])
+        self.shared = self.make("Shared", assignees=[self.cleo, self.ada])
+
+    def followers(self, item):
+        return set(
+            Subscription.objects.filter(item=item).values_list("user", flat=True)
+        )
+
+    def assertFollowing(self):
+        self.assertFalse(self.todo(self.item).assignees.exists())
+        self.assertIn(self.bob.pk, self.followers(self.item))
+        # Somebody still assigned: nobody follows it
+        self.assertEqual(set(self.todo(self.shared).assignees.all()), {self.ada})
+        self.assertNotIn(self.bob.pk, self.followers(self.shared))
+
+    def test_moving_the_list(self):
+        elsewhere = project("Elsewhere", members=[self.ada, self.bob])
+        ops.move_to_project(self.list, project=elsewhere, actor=self.bob)
+        self.assertFollowing()
+
+    def test_moving_todos_to_another_project(self):
+        elsewhere = project("Elsewhere", members=[self.ada, self.bob])
+        there = ops.create_list(
+            project=elsewhere, title="There", creator=self.ada, visible=True
+        )
+        ops.move_todos_to([self.item, self.shared], todolist=there, actor=self.bob)
+        self.assertFollowing()
+
+    def test_moving_todos_into_an_internal_list(self):
+        inner = ops.create_list(project=self.project, title="Inner", creator=self.ada)
+        ops.move_todos([self.item, self.shared], todolist=inner, actor=self.bob)
+        self.assertFollowing()
+
+    def test_merging_into_an_internal_list(self):
+        inner = ops.create_list(project=self.project, title="Inner", creator=self.ada)
+        ops.merge_list(self.list, into=inner, actor=self.bob)
+        self.assertFollowing()
+
+    def test_hiding_the_list(self):
+        ops.set_visibility(self.list, visible=False, actor=self.bob)
+        self.assertFollowing()
+
+    def test_removing_the_client(self):
+        project_ops.remove_member(self.project, self.cleo, actor=self.bob)
+        self.assertFollowing()
+
+    def test_unsubscribed_before(self):
+        """Explicit: an earlier unsubscribing is overridden (decided
+        2026-12-03 by the user: a mail not wanted is better than to-dos lost
+        without a trace)"""
+        Unsubscription.objects.create(user=self.bob, item=self.item)
+        ops.set_visibility(self.list, visible=False, actor=self.bob)
+        self.assertIn(self.bob.pk, self.followers(self.item))
+        self.assertFalse(
+            Unsubscription.objects.filter(user=self.bob, item=self.item).exists()
+        )
+
+    def test_leaving_oneself(self):
+        """Who left doesn't see it any more: not subscribed"""
+        project_ops.remove_member(self.project, self.cleo, actor=self.cleo)
+        self.assertFalse(self.todo(self.item).assignees.exists())
+        self.assertNotIn(self.cleo.pk, self.followers(self.item))
+
+    def test_unassigning_by_hand(self):
+        """Not a change of the list or project: nobody follows"""
+        ops.unassign(self.item, [self.cleo], actor=self.bob)
+        self.assertNotIn(self.bob.pk, self.followers(self.item))
 
 
 class DailyRunTest(StaleBase):

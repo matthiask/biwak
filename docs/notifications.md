@@ -25,6 +25,9 @@ You are subscribed to an item when you:
   when they add you by name ("Subscribers");
 - press "Subscribe" on it, or somebody adds you ("Subscribers..." in
   its "More" menu; they may tell you right away).
+- move a list or to-dos, hide a list or remove somebody from a project,
+  and that leaves a to-do without anybody assigned: you're subscribed to
+  it, also if you had unsubscribed from it, so it isn't forgotten.
 
 Subscribing to a list or a folder also tells you about what is created
 in it later. Joining a project subscribes you to nothing that exists
