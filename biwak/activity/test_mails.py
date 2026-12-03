@@ -20,7 +20,6 @@ from biwak.items.models import Item
 from biwak.outbox import sending as outbox
 from biwak.outbox.models import OutgoingMail
 from biwak.projects import locks
-from biwak.reactions.operations import add_reaction
 from biwak.test_utils import person, project
 
 
@@ -618,15 +617,6 @@ class MailsTest(MailsBase):
         )
         self.assertEqual(self.send(later), 1)
         self.assertEqual(mail.outbox[1].to, [self.bob.email])
-
-    def test_nothing_left_to_say(self):
-        """Reactions to a comment deleted since: no mail, nothing breaks"""
-        comment = ops.add_comment(self.todo, author=self.bob, content="Hi")
-        self.act(lambda: add_reaction(self.ada, "👍", comment=comment))
-        comment.delete()
-        self.assertEqual(self.send(timezone.now() + dt.timedelta(minutes=11)), 0)
-        self.assertEqual(mail.outbox, [])
-        self.assertFalse(Notification.objects.filter(user=self.bob).exists())
 
     def test_command_runs_check_ins_when_mails_fail(self):
         with (

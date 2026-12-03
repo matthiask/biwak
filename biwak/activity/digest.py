@@ -102,7 +102,7 @@ def _people(events):
 def summary(notifications, user):
     """One line for an item's notifications (the rest of the digest):
     what happened, in the mails' words (``describe()``), each line once,
-    then "3 comments by Ada and Bob.", "2 reactions by Carl.". Deleted
+    then "3 comments by Ada and Bob.". Deleted
     comments aren't counted, as everywhere (decided 2026-12-02 by the
     user, verification round 13); with nothing else, "Deleted comment", as
     in a mail per change (``mails._entries()``)."""
@@ -123,11 +123,8 @@ def summary(notifications, user):
         if not (e.action == Action.COMMENTED and e.data.get("comment") in deleted)
     ]
     comments = [e for e in events if e.action == Action.COMMENTED]
-    reactions = [e for e in events if e.action == Action.REACTED]
     lines = dict.fromkeys(
-        describe(e, user)
-        for e in events
-        if e.action not in {Action.COMMENTED, Action.REACTED}
+        describe(e, user) for e in events if e.action != Action.COMMENTED
     )
     parts = list(lines)
     if comments:
@@ -138,15 +135,6 @@ def summary(notifications, user):
                 len(comments),
             )
             % {"count": len(comments), "people": _people(comments)}
-        )
-    if reactions:
-        parts.append(
-            ngettext(
-                "%(count)d reaction by %(people)s.",
-                "%(count)d reactions by %(people)s.",
-                len(reactions),
-            )
-            % {"count": len(reactions), "people": _people(reactions)}
         )
     if deleted and not parts:
         parts.append(_("Deleted comment"))

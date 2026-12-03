@@ -60,7 +60,8 @@ Notifications, "Notify me about" is one of:
   everything new in the lists you follow.
 
 Mentions, reactions to what you wrote and people telling you about
-something reach you on both levels. To hear less, unsubscribe from items
+something reach you on both levels. Reactions are in the lantern only:
+they aren't mailed, in the digest or pushed. To hear less, unsubscribe from items
 or folders; to get no mails at all, choose "No mails" below (the lantern
 still has everything). The activity feed always shows everything.
 

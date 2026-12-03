@@ -5,7 +5,7 @@ comment ("👍", "🎉", "Thanks!"), like Basecamp's boosts, shown under the
 thing with who reacted.
 
 **Status:** built (2026-11-20); reactions to a to-do getting completed
-built (2026-11-23).
+built (2026-11-23); in the lantern only, not mailed (2026-12-03).
 
 ## Decided
 
@@ -19,10 +19,21 @@ built (2026-11-23).
   mentions; whitespace collapses.
 - **Notifying:** only the author of the thing (the comment's author,
   the item's creator or who completed the to-do) is told, never subscribers, on every level
-  (decided 2026-11-22); reacting to yourself tells nobody. Collected
-  into the author's next mail (`send_mails`' merging) or the digest under the
-  thing ("Reactions to your comment:", "Bea: 👍 🎉, Carl: Thanks!"),
-  never one mail per reaction.
+  (decided 2026-11-22); reacting to yourself tells nobody. **In the
+  lantern only** (decided 2026-12-03 by the user, verification round 14,
+  replacing 2026-11-20's collecting them into the author's next mail or
+  digest, "Reactions to your comment:", "Bea: 👍 🎉, Carl: Thanks!": a
+  retry of such a mail sent the text of a comment deleted since, whose
+  reactions' notifications had gone with it): never mailed, in no
+  digest, never pushed. Their notifications are made marked sent and
+  pushed without a mail (`skipped`, `notify.LANTERN_ONLY`), so nothing
+  waits for them. At the change (`activity` migration 0034) the
+  reactions' unsent notifications were marked so, and the notification
+  mails and digests waiting for a retry were given up and built again
+  without them ("Not sent: reactions aren't mailed any more, the mail
+  is built again."), as a retry with a comment changed is
+  (`mail-sending.md`); those with a mention removed meanwhile were left
+  to their retry.
 - **Not activity:** reactions don't move a project's activity time,
   aren't on the project page or in the history.
 - **Reactions to getting it done** (decided 2026-11-23): the timeline's
@@ -95,8 +106,7 @@ built (2026-11-23).
   told of it live.
 - **Told:** the person who completed it (the event's actor), like a
   comment's author: never subscribers, nobody for reacting to oneself,
-  collected into the next mail or the digest ("Reactions to you
-  completing it:"); the lantern's entry opens the page at the line
+  in the lantern only (decided 2026-12-03, above); its entry opens the page at the line
   (`#reactions-event-<id>`). The feed says "reacted to Order the tent
   being completed". The `reacted` event has `event` in `data`.
 - **Shown** with the same tag (`{% reactions item event=completion %}`,

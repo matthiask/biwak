@@ -251,8 +251,8 @@ them in the History, in the to-do's "More" menu.
 
 The line saying someone completed the to-do takes reactions of its own,
 apart from the to-do's: a "🎉" for getting it done says something other
-than a "👍" for the to-do. Only the person who completed it is told
-("Reactions to you completing it"). If the to-do is reopened later, the
+than a "👍" for the to-do. Only the person who completed it is told, in
+the lantern. If the to-do is reopened later, the
 reactions stay on that line.
 
 ## Old to-dos

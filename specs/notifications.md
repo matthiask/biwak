@@ -469,7 +469,9 @@ unseen, and counts again on coming back).
    **now** (`visible_to()`; `who_can_see(item)` for everybody at once).
 3. Told (`wanting()`): every subscriber of the item, whatever their
    level, and the people the event assigns; the newly mentioned,
-   `shared` and reactions on every level (decided 2026-11-22); the
+   `shared` and reactions on every level (decided 2026-11-22; reactions
+   in the lantern only, never mailed or pushed, decided 2026-12-03,
+   `reactions.md`); the
    container's
    subscribers about a new item on "everything" (`effective_levels()`,
    the same number of queries for any number of people); of the list's
@@ -629,8 +631,9 @@ text and HTML, in `language_for(recipient)`.
    context).
 4. **The rest, one line per item**, by project: the item linked and
    what happened in the mails' words, each line once ("Ada changed it.
-   Ada completed it."), then "3 comments by Ada and Bob." and "2
-   reactions by Carl." (`digest.summary()`; deleted comments aren't
+   Ada completed it."), then "3 comments by Ada and Bob."
+   (`digest.summary()`; reactions are in the lantern only since
+   2026-12-03, `reactions.md`; deleted comments aren't
    counted, as everywhere since round 12, and an item with nothing but
    deleted comments says "Deleted comment", as a mail per change does:
    decided 2026-12-02 by the user, verification round 13); a batch is its line ("Ada

@@ -248,7 +248,8 @@ building it.
   setting turns off (`specs/keyboard.md`).
 - 2026-11-20: Reactions: 32 quick emoji and short
   texts (40 characters), telling only the author, collected into the
-  next mail or the digest (`specs/reactions.md`).
+  next mail or the digest (`specs/reactions.md`); in the lantern only,
+  never mailed or pushed, since 2026-12-03.
 - 2026-11-20: Docs are edited live with Yjs and CodeMirror; the server
   side is Channels with pycrdt inside Django, not a Hocuspocus service
   (the spike, `specs/collaboration.md`). No doc locks (2026-11-21), at

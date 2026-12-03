@@ -12,7 +12,8 @@ held by the working time go at its start, built 2026-11-28.
 - **Only what's for the person** (decided 2026-11-22: high priority
   only, a quiet phone): being mentioned and being assigned, the to-dos
   of one "Assign…" one push. Not the rest of what the lantern counts,
-  not reactions, not what the person did themselves.
+  not reactions (in the lantern only, decided 2026-12-03,
+  `reactions.md`), not what the person did themselves.
 - **Quiet hours and out of office** (`quiet-hours.md`): judged when the
   push would go, after the merge window (decided 2026-11-28 by the user,
   verification round 2: a mention at 07:55 with working time from 08:00
