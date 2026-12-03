@@ -334,6 +334,14 @@ class Notification(models.Model):
         related_name="notifications",
         verbose_name=_("mail"),
     )
+    # A mention, made then, removed while the mail was waiting for a retry
+    # (``notify.forget_mentions()``): the mail given up or built again
+    # counts as never mailed, so the notification goes then as an unmailed
+    # one would (``notify.forget_after_mail()``; decided 2026-12-03 by the
+    # user, verification round 14)
+    removed_mention_at = models.DateTimeField(
+        _("removed mention at"), null=True, blank=True
+    )
     # Marked sent without a mail (unsubscribing, an item hidden from them,
     # an address which bounced): not mailed, so it doesn't end an edit
     # session (``operations.record()``), and a later change to the event

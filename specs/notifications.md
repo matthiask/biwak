@@ -279,7 +279,16 @@ outside changed nothing but fields the batch changed (decided
   mention, nothing changes** (decided 2026-12-02 by the user,
   verification round 12): mailed, pushed, read or marked unread in the
   lantern after the mention, the notification stays and the event stays
-  "mentioning" them; only unread, unmailed, unpushed ones go. Mailed
+  "mentioning" them; only unread, unmailed, unpushed ones go. **A mail
+  given up or built again counts as never mailed** (decided 2026-12-03
+  by the user, verification round 14: a mention removed while its mail
+  waited for a retry stayed, then the retry was given up): a mention
+  removed after it was given up goes as for an unmailed one; removed
+  while it waits for a retry, the notification keeps when the mention
+  was made (`removed_mention_at`), and when the outbox gives the mail up
+  or builds it again (`notify.forget_after_mail()`) it goes then, unless
+  the person is mentioned there again; sent after all, it was mailed and
+  stays. Mailed
   before the mention, the mail was about the event, not the mention: the
   notification waiting since, which only the mention brought, goes, and
   the event no longer "mentions" them (found 2026-12-02, verification

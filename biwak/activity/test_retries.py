@@ -10,7 +10,7 @@ from django.core import mail
 from django.utils import timezone
 
 from biwak.activity import lantern, mentions
-from biwak.activity.models import Notification
+from biwak.activity.models import Action, Event, Notification
 from biwak.activity.operations import subscribe, unsubscribe
 from biwak.activity.test_digest import DigestBase
 from biwak.activity.test_mails import MailsBase
@@ -356,3 +356,123 @@ class DigestRetryTest(DigestBase):
         self.send(f"{MONDAY} 07:03")
         self.send("2026-11-24 07:00")
         self.assertEqual(self.to_bob(), [])
+
+
+class RemovedMentionTest(MailsBase):
+    """A mail given up or built again counts as never mailed: the
+    notification of a mention removed since goes, as an unmailed one
+    (decided 2026-12-03 by the user, verification round 14)"""
+
+    def setUp(self):
+        super().setUp()
+        self.later = timezone.now() + dt.timedelta(minutes=11)
+        self.comment = None
+
+        def post():
+            self.comment = ops.add_comment(
+                self.todo,
+                author=self.ada,
+                content=f"Tent poles, {mentions.syntax(self.cleo)}",
+            )
+
+        self.act(post)
+        with failing(), self.assertLogs("biwak.outbox.sending", "WARNING"):
+            self.send(self.later)
+        mail.outbox.clear()
+        self.cleos = OutgoingMail.objects.get(recipients=[self.cleo.email])
+        self.event = Event.objects.get(action=Action.COMMENTED)
+
+    def unmention(self, at):
+        with time_machine.travel(at, tick=False):
+            self.act(
+                lambda: ops.edit_comment(
+                    self.comment, actor=self.ada, content="Tent poles"
+                )
+            )
+
+    def assert_forgotten(self):
+        self.assertFalse(Notification.objects.filter(user=self.cleo).exists())
+        self.event.refresh_from_db()
+        self.assertNotIn(self.cleo.pk, self.event.data.get("mentioned", []))
+        self.assertIn(self.cleo.pk, self.event.data["unmentioned"])
+
+    def test_built_again(self):
+        self.unmention(self.later + dt.timedelta(minutes=1))
+        outbox.retry(now=self.later + dt.timedelta(minutes=2))
+        self.cleos.refresh_from_db()
+        self.assertIsNotNone(self.cleos.given_up_at)
+        self.assert_forgotten()
+        self.send(self.later + dt.timedelta(minutes=30))
+        self.assertNotIn([self.cleo.email], [m.to for m in mail.outbox])
+
+    def test_given_up(self):
+        self.unmention(self.later + dt.timedelta(minutes=1))
+        with self.assertLogs("biwak.outbox.sending", "ERROR"):
+            outbox.retry(now=self.later + dt.timedelta(hours=25))
+        self.cleos.refresh_from_db()
+        self.assertIsNotNone(self.cleos.given_up_at)
+        self.assert_forgotten()
+
+    def test_removed_after_giving_up(self):
+        with self.assertLogs("biwak.outbox.sending", "ERROR"):
+            outbox.retry(now=self.later + dt.timedelta(hours=25))
+        self.unmention(self.later + dt.timedelta(hours=26))
+        self.assert_forgotten()
+
+    def test_mailed(self):
+        """Removed after a mail that went, nothing changes (decided
+        2026-12-02)"""
+        outbox.retry(now=self.later + dt.timedelta(minutes=2))
+        self.assertEqual(
+            [m.to for m in mail.outbox if m.to == [self.cleo.email]],
+            [[self.cleo.email]],
+        )
+        self.unmention(self.later + dt.timedelta(minutes=3))
+        self.assertEqual(Notification.objects.filter(user=self.cleo).count(), 1)
+
+
+class RemovedFromNotesTest(MailsBase):
+    def test_the_retry_sent(self):
+        """A mention removed from a to-do's notes while its mail waits: the
+        retry goes, it was mailed (decided 2026-12-02)"""
+        later = timezone.now() + dt.timedelta(minutes=11)
+        self.act(
+            lambda: ops.update_todo(
+                self.todo, actor=self.ada, notes=f"Ask {mentions.syntax(self.cleo)}"
+            )
+        )
+        with failing(), self.assertLogs("biwak.outbox.sending", "WARNING"):
+            self.send(later)
+        mail.outbox.clear()
+        with time_machine.travel(later + dt.timedelta(minutes=1), tick=False):
+            self.act(lambda: ops.update_todo(self.todo, actor=self.ada, notes="Ask"))
+        first = Event.objects.filter(action=Action.EDITED).earliest("pk")
+        notification = Notification.objects.get(user=self.cleo, event=first)
+        self.assertIsNotNone(notification.removed_mention_at)
+        outbox.retry(now=later + dt.timedelta(minutes=2))
+        self.assertIn([self.cleo.email], [m.to for m in mail.outbox])
+        self.assertTrue(Notification.objects.filter(pk=notification.pk).exists())
+        first.refresh_from_db()
+        self.assertEqual(first.data["mentioned"], [self.cleo.pk])
+
+    def test_the_retry_given_up(self):
+        later = timezone.now() + dt.timedelta(minutes=11)
+        self.act(
+            lambda: ops.update_todo(
+                self.todo, actor=self.ada, notes=f"Ask {mentions.syntax(self.cleo)}"
+            )
+        )
+        with failing(), self.assertLogs("biwak.outbox.sending", "WARNING"):
+            self.send(later)
+        with time_machine.travel(later + dt.timedelta(minutes=1), tick=False):
+            self.act(lambda: ops.update_todo(self.todo, actor=self.ada, notes="Ask"))
+        with self.assertLogs("biwak.outbox.sending", "ERROR"):
+            outbox.retry(now=later + dt.timedelta(hours=25))
+        # The second edit tells her as a subscriber (the mention's
+        # subscription stays, decided 2026-12-02)
+        first = Event.objects.filter(action=Action.EDITED).earliest("pk")
+        self.assertFalse(
+            Notification.objects.filter(user=self.cleo, event=first).exists()
+        )
+        first.refresh_from_db()
+        self.assertNotIn("mentioned", first.data)

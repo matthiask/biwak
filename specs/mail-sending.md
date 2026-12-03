@@ -78,7 +78,10 @@ coming in are `notifications.md`.
   mail with the text as it is then, a digest with its "Needs you today"
   and "Waiting on others"; nothing left, no mail. Of a notification put
   back whose event has an unsent one for the person since (a mention the
-  edit added), only that one waits. While the
+  edit added), only that one waits. A mail given up, held or built
+  again counts as never mailed for mentions removed meanwhile, which go
+  as unmailed ones (`notifications.md`, "Removed mentions", decided
+  2026-12-03). While the
   recipient's mails wait (quiet hours, away, `quiet.mails_held()`) it
   isn't sent: what it tells about waits again, held, and goes with the
   mail at the start of the working time or after the return (result

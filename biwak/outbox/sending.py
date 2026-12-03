@@ -268,7 +268,12 @@ def _rebuild(row, now):
         held_at=now if mails_held(person, now) else None,
     )
     reason = "Not sent: a comment was edited or deleted since, the mail is built again."
-    _give_up(row, now, " ".join(part for part in [reason, row.last_error] if part))
+    _give_up(
+        row,
+        now,
+        " ".join(part for part in [reason, row.last_error] if part),
+        notifications=[n.pk for n in notifications],
+    )
     return True
 
 
@@ -287,7 +292,12 @@ def _hold(row, now):
         return False
     _put_back(notifications, held_at=now)
     reason = "Not sent: the recipient's mails wait, it goes with the mail after."
-    _give_up(row, now, " ".join(part for part in [reason, row.last_error] if part))
+    _give_up(
+        row,
+        now,
+        " ".join(part for part in [reason, row.last_error] if part),
+        notifications=[n.pk for n in notifications],
+    )
     return True
 
 
@@ -387,11 +397,19 @@ def give_up_to(address, reason, *, now=None):
     return count
 
 
-def _give_up(row, now, error):
+def _give_up(row, now, error, *, notifications=None):
+    """Its notifications (``notifications``, their IDs, when they're put
+    back) count as never mailed: mentions removed meanwhile are forgotten
+    (``notify.forget_after_mail()``, decided 2026-12-03 by the user)"""
+    from biwak.activity.notify import forget_after_mail
+
     row.given_up_at = now
     row.next_attempt_at = None
     row.last_error = error
     row.save()
+    if notifications is None:
+        notifications = list(row.notifications.values_list("pk", flat=True))
+    forget_after_mail(notifications)
 
 
 def retry(*, now=None):
