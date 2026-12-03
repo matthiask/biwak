@@ -8,7 +8,7 @@ decided 2026-11-28 by the user).
 **Status:** spec written (2026-11-28); rounds 1, 2 and 3 run on
 2026-11-28; round 2's questions were answered and built the same day,
 round 3's too; rounds 4 and 5 and a second check of the risks run,
-decided and built on 2026-11-29; round 6 run, decided and built on 2026-11-29; round 7 run, decided and built on 2026-11-29; round 8 run, decided and built on 2026-11-29; round 9 run, decided and built on 2026-11-29; round 12 run, decided and built on 2026-12-02; round 13 run, decided and built on 2026-12-02, its and round 12's risks checked, decided and built the same day; round 14 run and decided on 2026-12-03. What's open now is under "Open now";
+decided and built on 2026-11-29; round 6 run, decided and built on 2026-11-29; round 7 run, decided and built on 2026-11-29; round 8 run, decided and built on 2026-11-29; round 9 run, decided and built on 2026-11-29; round 12 run, decided and built on 2026-12-02; round 13 run, decided and built on 2026-12-02, its and round 12's risks checked, decided and built the same day; round 14 run, decided and built on 2026-12-03. What's open now is under "Open now";
 the rounds below are the history (each open list says where it was
 settled).
 
@@ -2419,6 +2419,19 @@ was shown with a throwaway test, run again in this session.
   covers every way to such a to-do and subscribes nobody). Those warned
   are told when it's marked obsolete too, like its subscribers, without
   being subscribed.
+
+Built (2026-12-03, `fix21-notify`, `fix21-todos`, `fix21-files`,
+`fix21-people`, `fix21-stale-fallback`, `fix21-stale-told`): all four
+findings and the decisions above, each in its part's spec. Also decided
+while building: a notification links to its mail (`Notification.mail`;
+the migration links older mails by time, two of one run left as they
+are); a mail with a deleted comment is built again even without an
+edit; lists' forms carry `base`; docs mark files unused at a new version
+instead of deleting them; the nightly deletion skips an item whose
+project is locked; unassignments by people's access changes aren't
+stale activity either; the fallback's project staff are the project's
+members; a warned person who unsubscribed since isn't told of the
+marking, one whose warning mail was dropped is.
 
 **Risks** (not shown): the live editor's typing gives up after 0.2 s
 (`locks.BRIEFLY`) and keeps it in memory, so a comment's file pasted
