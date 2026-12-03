@@ -15,7 +15,12 @@ meeting notes. No office suite.
   `Y.XmlFragment` named `prosemirror`; docs stay Markdown in
   `Doc.content`, which the server writes from it (`biwak/richtext/`).
   Cursors and names of the others, offline edits
-  merged on reconnect.
+  merged on reconnect. A file taken out of the doc goes a day after no
+  version, typing or comment uses it (`files.md`, "Edited out"): an
+  editor offline or left open longer than that, which still shows it,
+  brings back a reference to a deleted file, shown as "attachment";
+  accepted (decided 2026-12-03 by the user, the risks after
+  verification round 14).
 - **Server side: Channels with `pycrdt` and our own consumer** (decided
   2026-11-20, rather than Hocuspocus or pycrdt-websocket's
   `YjsConsumer`, which keeps a Y document per connection). The reasons:

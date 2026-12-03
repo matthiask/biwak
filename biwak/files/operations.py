@@ -251,7 +251,7 @@ def _starts_version(latest, *, force=False):
     )
 
 
-def _mark_unused(item):
+def _mark_unused(item, *, now=None):
     """When a save starts a new version: the doc's attachments none of its
     texts uses (``ops.texts_of()``: its content, every version, the typing
     not saved yet, its comments) and older than a version's window are
@@ -264,10 +264,66 @@ def _mark_unused(item):
     moving an image (cut, a pause, paste) brings it back; a younger one
     may be an upload whose typing isn't stored yet. What a version holds
     stays as long as the version, so restoring it shows it."""
+    now = now or _now()
     keys = Attachment.objects.filter(
-        item=item, created_at__lt=_now() - VERSION_WINDOW
+        item=item, created_at__lt=now - VERSION_WINDOW
     ).values_list("key", flat=True)
-    attachments.note_unused(item, list(keys), texts=ops.texts_of(item))
+    return attachments.note_unused(item, list(keys), texts=ops.texts_of(item), now=now)
+
+
+def mark_unused_docs(*, now=None):
+    """Marks the unused files of docs whose newest version's window is
+    over (``_mark_unused()``) once, as if a new version started: a file
+    added and taken out within the last window of a doc nobody edits again
+    is never marked otherwise (decided 2026-12-03 by the user, the risks
+    after verification round 14). fairy_tasks runs it before
+    ``delete_unused()``, which deletes them a day later. Only docs with
+    versions not checked yet (``DocVersion.files_checked``), so a doc is
+    read once after it changed, not every night. Returns how many files
+    it marked."""
+    now = now or _now()
+    pks = (
+        DocVersion.objects
+        .filter(files_checked=False, created_at__lt=now - VERSION_WINDOW)
+        .order_by("doc")
+        .values_list("doc", flat=True)
+        .distinct()
+    )
+    return sum(_mark_unused_doc(pk, now) for pk in list(pks))
+
+
+@transaction.atomic
+def _mark_unused_doc(pk, now):
+    """Under its project's lock, skipping a doc somebody holds (the next
+    night then), its row locked so the typing waits (``texts_of()`` reads
+    it): the versions whose window is over are checked; the files marked
+    only when the newest one's is (a younger version's start marked those
+    before it, the next night gets the rest). A file younger than the
+    window may be an upload whose typing isn't stored yet: the versions
+    stay unchecked then, for the next night."""
+    if locks.try_lock_projects_of(pk, job="mark_unused_docs") is None:
+        return 0
+    doc = (
+        Doc.objects
+        .select_for_update(of=("self",))
+        .select_related("item")
+        .filter(pk=pk)
+        .first()
+    )
+    if doc is None:
+        return 0
+    closed = doc.versions.filter(
+        files_checked=False, created_at__lt=now - VERSION_WINDOW
+    )
+    newest = doc.versions.first()
+    files = Attachment.objects.filter(item=doc.item)
+    if files.filter(created_at__gte=now - VERSION_WINDOW).exists():
+        return 0
+    count = 0
+    if newest.created_at < now - VERSION_WINDOW and files.exists():
+        count = _mark_unused(doc.item, now=now)
+    closed.update(files_checked=True)
+    return count
 
 
 def _typed_since(version, base):

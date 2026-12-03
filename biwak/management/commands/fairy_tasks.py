@@ -5,7 +5,7 @@ from django.core.management import BaseCommand, call_command
 from biwak.accounts.middleware import set_user_name
 from biwak.accounts.models import prune_api_tokens
 from biwak.files.attachments import delete_unlinked
-from biwak.files.operations import save_pending
+from biwak.files.operations import mark_unused_docs, save_pending
 from biwak.files.previews import retry as retry_previews
 from biwak.forwarding.operations import delete_old as delete_forwarded
 from biwak.inbound.tokens import prune as prune_replies
@@ -25,7 +25,8 @@ class Command(BaseCommand):
         "Daily tasks: deleting what has been in the trash for 30 days,"
         " pruning expired API tokens, deleting expired public links, deleting forwarded mails nobody filed after 30 days, deleting received mails and reply tokens after 90 days, deleting sent mails' records after 30 days, deleting attachments whose text was"
         " never saved after a day and those no text of their item has used"
-        " for a day, warning about stale to-dos and marking"
+        " for a day (marking those of docs nobody edited since their last"
+        " version), warning about stale to-dos and marking"
         " those warned 14 days ago obsolete (STALE_TODOS),"
         " saving what was typed into docs live and"
         " not saved yet, deleting new docs left empty after a day, recomputing the projects' activity times, trying again the PDF previews which took too long, comparing the stored visibility with"
@@ -41,6 +42,8 @@ class Command(BaseCommand):
             # After saving: typing left over (offline, a lost connection)
             # links its files, and a draft with text saved is a doc
             "delete_unlinked": delete_unlinked,
+            # Docs nobody edited since their last version's window
+            "mark_unused_docs": mark_unused_docs,
             # Typing saved first, which may use them again
             "delete_unused": delete_unused,
             "delete_drafts": delete_drafts,

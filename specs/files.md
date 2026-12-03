@@ -136,7 +136,26 @@ its item's.
   lasts, and undo or moving an image (cut, a pause, paste) brings it
   back; a younger one may be an upload whose typing isn't stored yet.
   What a version holds stays as long as the version, so restoring it
-  shows it.
+  shows it. A doc nobody edits again starts no version, so `fairy_tasks`
+  marks them too once its newest version's window is over
+  (`files.operations.mark_unused_docs()`, before `delete_unused()`;
+  decided 2026-12-03 by the user, the risks after verification round
+  14: a file added and taken out within the last window stayed for
+  good). Read once after each change: versions whose window is over are
+  checked (`DocVersion.files_checked`), not every doc every night;
+  under the project's lock without waiting and with the doc's row
+  locked, like the deleting; not while a file younger than the window
+  is there (the next night then). A day is enough for docs too
+  (decided 2026-12-03 by the user): an editor offline or left open
+  longer, whose typing still shows a file taken out meanwhile, may
+  bring back a reference to a deleted file, shown as "attachment".
+  **Before 2026-12-03** files edited out weren't marked: a data
+  migration (`files/migrations/0008_unused_marked.py`) marks every
+  attachment no text of its item uses (decided 2026-12-03 by the user,
+  the risks after verification round 14), its own logic kept in the
+  migration, since app code changes later. Docs aren't its: their
+  typing not saved yet only the app reads; their versions from before
+  are unchecked, so the nightly job reads each doc once.
 - **Trash:** attachments of trashed items can't be downloaded until the
   item is restored (they follow `visible_to()`).
 

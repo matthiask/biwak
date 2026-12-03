@@ -6,13 +6,15 @@ every minute's run queued behind)"""
 import datetime as dt
 import time
 
+from django.core.files.base import ContentFile
 from django.test import TransactionTestCase
 from django.utils import timezone
 
 from biwak.checkins import operations as checkin_ops
 from biwak.checkins.models import HeldSummary, Occurrence
 from biwak.checkins.support import at
-from biwak.files import operations
+from biwak.files import attachments, operations
+from biwak.files.test_attachments import PNG
 from biwak.items import operations as ops
 from biwak.items.models import Doc, Item
 from biwak.items.test_lock_order import Race
@@ -72,3 +74,19 @@ class SkipsHeldProjectTest(TransactionTestCase):
             self.while_held(lambda: checkin_ops.send_held_summaries(now=later)), 0
         )
         self.assertTrue(HeldSummary.objects.exists())
+
+    def test_mark_unused_docs(self):
+        """fairy_tasks' marking of docs' unused files: the next night"""
+        doc = ops.create_doc(project=self.pitch, title="Plan", creator=self.ada)
+        attachments.upload(
+            project=self.pitch,
+            file=ContentFile(PNG, name="photo.png"),
+            uploaded_by=self.ada,
+            item=doc,
+        )
+        operations.update_doc(doc, actor=self.ada, content="# Plan")
+        later = timezone.now() + operations.VERSION_WINDOW + dt.timedelta(minutes=1)
+        self.assertEqual(
+            self.while_held(lambda: operations.mark_unused_docs(now=later)), 0
+        )
+        self.assertEqual(operations.mark_unused_docs(now=later), 1)

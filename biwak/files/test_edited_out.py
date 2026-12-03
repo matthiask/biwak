@@ -22,7 +22,7 @@ from biwak.files import attachments, operations as file_ops
 from biwak.files.models import Attachment
 from biwak.files.test_attachments import PNG, upload
 from biwak.items import editing, operations as ops
-from biwak.items.models import Item
+from biwak.items.models import DocVersion, Item
 from biwak.test_utils import check_in_answers, person, project
 
 
@@ -297,3 +297,55 @@ class DocTest(TestCase):
             self.type("Nothing")
         night(later)
         self.assertEqual(self.names(), ["commented.png"])
+
+    def test_marked_at_night(self):
+        """A file added and taken out within one editing session of a doc
+        nobody edits again: no version starts, so the nightly job marks
+        it once the window is over, and deletes it a day later (decided
+        2026-12-03 by the user, the risks after verification round 14)"""
+        photo = self.upload("photo.png")
+        self.type(photo.markdown)
+        self.type("Nothing")
+        tonight = timezone.now() + file_ops.VERSION_WINDOW + dt.timedelta(minutes=1)
+        with time_machine.travel(tonight):
+            call_command("fairy_tasks", stdout=io.StringIO())
+        self.assertEqual(self.names(), ["photo.png"])
+        self.assertTrue(Attachment.objects.get(pk=photo.pk).unused_since)
+        with time_machine.travel(tonight + dt.timedelta(days=1, minutes=1)):
+            call_command("fairy_tasks", stdout=io.StringIO())
+        self.assertEqual(self.names(), [])
+
+    def test_checked_once_its_window_is_over(self):
+        """Not within the window (undo may bring it back), not an upload
+        younger than it (its typing may not be stored yet), and a doc read
+        once after it changed, not every night"""
+        photo = self.upload("photo.png")
+        kept = self.upload("kept.png")
+        self.type(f"{photo.markdown} {kept.markdown}")
+        self.type(kept.markdown)
+        self.assertEqual(file_ops.mark_unused_docs(), 0)
+        later = timezone.now() + file_ops.VERSION_WINDOW + dt.timedelta(minutes=1)
+        with time_machine.travel(later):
+            self.upload("never typed.png")
+            self.assertEqual(file_ops.mark_unused_docs(), 0)
+            self.assertTrue(DocVersion.objects.filter(files_checked=False).exists())
+        tonight = later + file_ops.VERSION_WINDOW + dt.timedelta(minutes=1)
+        self.assertEqual(file_ops.mark_unused_docs(now=tonight), 2)
+        # The version held the other one: it stays as long as the version
+        self.assertEqual(night(tonight), 2)
+        self.assertEqual(self.names(), ["kept.png"])
+        self.assertFalse(DocVersion.objects.filter(files_checked=False).exists())
+        with self.assertNumQueries(1):
+            self.assertEqual(file_ops.mark_unused_docs(now=tonight), 0)
+
+    def test_typing_and_comments_keep_them_at_night(self):
+        typed = self.upload("typed.png")
+        commented = self.upload("commented.png")
+        self.type("Nothing")
+        ops.add_comment(self.doc, author=self.ada, content=commented.markdown)
+        # Typed, not saved yet
+        live.apply_text(self.doc.doc, f"# Plan\n\n{typed.markdown}", user=self.ada)
+        tonight = timezone.now() + file_ops.VERSION_WINDOW + dt.timedelta(minutes=1)
+        self.assertEqual(file_ops.mark_unused_docs(now=tonight), 0)
+        self.assertEqual(night(tonight), 0)
+        self.assertEqual(self.names(), ["commented.png", "typed.png"])
