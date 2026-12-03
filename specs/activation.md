@@ -172,6 +172,10 @@ The form is `biwak/projects/invitations.py` with `frontend/invite.js`;
   in the same way and answers `name_given` too, `biwak projects members
   invite` saying the same (verification round 9). `biwak invitations
   create` takes a `--name` per address, in the same order (CLI 0.95.0).
+  Decided on the person read again under their row's lock, as "Edit the
+  name…": named or made own staff meanwhile, kept or refused; an
+  account deleted meanwhile refuses its row with "The account of … was
+  deleted meanwhile." (found 2026-12-03, verification round 14).
 - The new-project modal invites from its rows the same way, filled in
   from the address too, without a role (`organizations.md`, decided
   2026-11-22).

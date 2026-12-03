@@ -9,6 +9,7 @@ from collections import Counter
 from dataclasses import dataclass
 from typing import NamedTuple
 
+from django.core.exceptions import ValidationError
 from django.core.mail import EmailMessage
 from django.db import connection, models, transaction
 from django.db.models import Q
@@ -305,17 +306,28 @@ def _name_given(user, full_name, *, actor):
     split of "Edit the name…"), else kept (decided 2026-11-29 by the user,
     verification round 7); refused, saying why, for an account without one
     (decided 2026-11-29 by the user, verification round 8: "Kept …'s name"
-    for no name). Returns ``Invited.name_given``."""
+    for no name). Returns ``Invited.name_given``. Decided on the person
+    read again under their row's lock, as "Edit the name…"
+    (``set_name(actor=)``, found 2026-12-03, verification round 14):
+    ``InvitationError`` for an account deleted meanwhile."""
     from biwak.accounts import operations as account_ops
     from biwak.organizations import activation
 
     if not full_name.strip():
         return ""
+    try:
+        org_ops.read_person_again(
+            user, list(User.objects.select_for_update().filter(pk=user.pk))
+        )
+    except ValidationError as exc:
+        raise InvitationError(exc.messages[0]) from exc
     if user.full_name:
         return "kept"
     if not activation.can_change(actor, user):
         return "refused"
-    account_ops.set_name(user, full_name=full_name, short_name=user.short_name)
+    account_ops.set_name(
+        user, full_name=full_name, short_name=user.short_name, actor=actor
+    )
     return "set"
 
 
@@ -456,12 +468,14 @@ def invite_people(projects, people, *, actor, notify=NOTIFY_TAGGED, message=""):
                 organization=row.get("organization"),
                 invitation_message=message,
             )
+            name_given = (
+                ""
+                if created
+                else _name_given(user, row.get("full_name", ""), actor=actor)
+            )
         except InvitationError as exc:
             errors[index] = str(exc)
             continue
-        name_given = (
-            "" if created else _name_given(user, row.get("full_name", ""), actor=actor)
-        )
         if not user.is_active:
             # Waiting to be activated (an import's): activated, and sent the
             # invitation below (decided 2026-11-28)
