@@ -168,7 +168,10 @@ gesendet. Was an einem Eintrag passiert ist, der im Papierkorb ist
 (oder den du nicht sehen kannst), wenn seine Mail fällig ist, wird
 nicht gemailt, auch nicht, nachdem er wiederhergestellt ist; die
 Laterne hat es dann wieder, ungelesen. Mails enthalten den ganzen Text; die erste Zeile sagt, wenn
-Kund:innen den Eintrag sehen können.
+Kund:innen den Eintrag sehen können. Eine Mail, die zuerst nicht
+verschickt werden konnte und deren Kommentar inzwischen bearbeitet oder
+gelöscht wurde, wird neu geschrieben, mit dem Text, wie er dann ist,
+ohne den gelöschten Kommentar.
 
 **Die tägliche Zusammenfassung** beginnt mit deinen To-dos:
 

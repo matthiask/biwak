@@ -12,8 +12,11 @@ from django.utils import timezone
 from biwak.activity import lantern, mentions
 from biwak.activity.models import Notification
 from biwak.activity.operations import subscribe, unsubscribe
+from biwak.activity.test_digest import DigestBase
 from biwak.activity.test_mails import MailsBase
+from biwak.activity.test_quiet_hours import MONDAY, at
 from biwak.items import operations as ops
+from biwak.items.models import Comment
 from biwak.outbox import sending as outbox
 from biwak.outbox.models import OutgoingMail
 from biwak.outbox.test_sending import failing
@@ -72,21 +75,28 @@ class RetryTest(MailsBase):
         return comment
 
     def test_comment_deleted(self):
-        """Given up quietly (decided 2026-12-02 by the user, verification
-        rounds 12 and 13)"""
+        """Its notification goes; nothing left, no mail (decided 2026-12-03
+        by the user, verification round 14)"""
         later = timezone.now() + dt.timedelta(minutes=11)
         comment = self.comment_failing(later)
         self.act(lambda: ops.delete_comment(comment, actor=self.ada))
         result = outbox.retry(now=later + dt.timedelta(hours=3))
-        self.assertEqual(result, {outbox.DROPPED: 1})
+        self.assertEqual(result, {outbox.REBUILT: 1})
         self.assertEqual(mail.outbox, [])
         row = OutgoingMail.objects.get()
         self.assertEqual(
             row.last_error,
-            "Not sent: the comment was deleted or edited since. OSError: down",
+            "Not sent: a comment was edited or deleted since, the mail is"
+            " built again. OSError: down",
         )
+        self.assertFalse(Notification.objects.filter(user=self.bob).exists())
+        self.assertEqual(self.send(later + dt.timedelta(hours=4)), 0)
+        self.assertEqual(mail.outbox, [])
 
     def test_comment_edited_after_the_mail_was_built(self):
+        """Built again with the text as it is now (decided 2026-12-03 by
+        the user, verification round 14: a typo fixed dropped the mention's
+        mail)"""
         later = timezone.now() + dt.timedelta(minutes=11)
         comment = self.comment_failing(later)
         with time_machine.travel(later + dt.timedelta(minutes=1), tick=False):
@@ -96,8 +106,15 @@ class RetryTest(MailsBase):
                 )
             )
         result = outbox.retry(now=later + dt.timedelta(hours=3))
-        self.assertEqual(result, {outbox.DROPPED: 1})
+        self.assertEqual(result, {outbox.REBUILT: 1})
         self.assertEqual(mail.outbox, [])
+        notification = Notification.objects.get(user=self.bob)
+        self.assertIsNone(notification.sent_at)
+        self.assertIsNone(notification.mail)
+        self.assertEqual(self.send(later + dt.timedelta(hours=3, minutes=1)), 1)
+        (message,) = mail.outbox
+        self.assertIn("A plan, nothing secret", message.body)
+        self.assertNotIn("giraffe", message.body)
 
     def test_comment_edited_before_the_mail_was_built(self):
         """The mail has the edited text"""
@@ -117,14 +134,71 @@ class RetryTest(MailsBase):
         self.assertIn("Final", mail.outbox[0].body)
 
     def test_one_of_two_comments_deleted(self):
-        """Given up only when every comment it tells about changed, as
-        it is only when everything in it was read (``_not_wanted()``)"""
+        """The deleted one's notification goes, the rest is built again
+        (decided 2026-12-03 by the user, verification round 14)"""
         self.act(lambda: ops.add_comment(self.todo, author=self.ada, content="One"))
         later = timezone.now() + dt.timedelta(minutes=11)
-        comment = self.comment_failing(later, content="Two")
+        comment = self.comment_failing(later, content="Zebra")
         self.act(lambda: ops.delete_comment(comment, actor=self.ada))
         result = outbox.retry(now=later + dt.timedelta(minutes=2))
-        self.assertEqual(result, {outbox.SENT: 1})
+        self.assertEqual(result, {outbox.REBUILT: 1})
+        self.assertEqual(Notification.objects.filter(user=self.bob).count(), 1)
+        self.assertEqual(self.send(later + dt.timedelta(minutes=3)), 1)
+        (message,) = mail.outbox
+        self.assertIn("One", message.body)
+        self.assertNotIn("Zebra", message.body)
+        self.assertNotIn("Deleted comment", message.body)
+
+    def test_with_another_change(self):
+        """What else it tells about goes with it"""
+        later = timezone.now() + dt.timedelta(minutes=11)
+        self.act(lambda: ops.complete(self.todo, actor=self.ada))
+        comment = self.comment_failing(later, content="Done, see the photo")
+        with time_machine.travel(later + dt.timedelta(minutes=1), tick=False):
+            self.act(lambda: ops.edit_comment(comment, actor=self.ada, content="Done"))
+        result = outbox.retry(now=later + dt.timedelta(minutes=2))
+        self.assertEqual(result, {outbox.REBUILT: 1})
+        self.assertEqual(self.send(later + dt.timedelta(minutes=3)), 1)
+        (message,) = mail.outbox
+        self.assertIn("completed", message.body)
+        self.assertNotIn("photo", message.body)
+
+    def test_mentioned_by_the_edit(self):
+        """The edit telling Bob of a mention while the mail waits: one
+        notification of the comment waits, the mail after has the mention"""
+        later = timezone.now() + dt.timedelta(minutes=11)
+        comment = self.comment_failing(later, content="Tent poles")
+        with time_machine.travel(later + dt.timedelta(minutes=1), tick=False):
+            self.act(
+                lambda: ops.edit_comment(
+                    comment,
+                    actor=self.ada,
+                    content=f"Tent poles, {mentions.syntax(self.bob)}",
+                )
+            )
+        result = outbox.retry(now=later + dt.timedelta(minutes=2))
+        self.assertEqual(result, {outbox.REBUILT: 1})
+        self.assertEqual(
+            Notification.objects.filter(user=self.bob, sent_at=None).count(), 1
+        )
+        self.assertEqual(self.send(later + dt.timedelta(minutes=20)), 1)
+        self.assertIn("Tent poles, @Bob", mail.outbox[0].body)
+
+    def test_edited_while_away(self):
+        """Built again after the return"""
+        later = timezone.now() + dt.timedelta(minutes=11)
+        comment = self.comment_failing(later, content="Tent poles")
+        with time_machine.travel(later + dt.timedelta(minutes=1), tick=False):
+            self.act(lambda: ops.edit_comment(comment, actor=self.ada, content="Pegs"))
+        self.bob.away_until = timezone.localdate(later) + dt.timedelta(days=2)
+        self.bob.save()
+        result = outbox.retry(now=later + dt.timedelta(minutes=2))
+        self.assertEqual(result, {outbox.REBUILT: 1})
+        self.assertTrue(
+            Notification.objects.filter(
+                user=self.bob, sent_at=None, held_at__isnull=False
+            ).exists()
+        )
 
     def test_in_quiet_hours(self):
         """Changed at 17:45, failing at 17:56, retried at 19:00: it waits
@@ -237,3 +311,48 @@ class TwoMailsInOneRunTest(MailsBase):
             },
             {(self.todo.pk, rows[0].pk), (self.other.pk, rows[1].pk)},
         )
+
+
+class DigestRetryTest(DigestBase):
+    """A digest whose comments were edited since is built again, with its
+    to-dos (decided 2026-12-03 by the user, verification round 14)"""
+
+    def setUp(self):
+        super().setUp()
+        Notification.objects.all().delete()
+        self.make("Overdue", to=[self.bob], due_on=dt.date(2026, 11, 20))
+        Notification.objects.all().delete()
+        with time_machine.travel(at("2026-11-22 14:00"), tick=False):
+            self.act(
+                lambda: ops.add_comment(self.todo, author=self.ada, content="Tent one")
+            )
+        self.comment = Comment.objects.get()
+        with failing(), self.assertLogs("biwak.outbox.sending", "WARNING"):
+            self.assertEqual(self.send(f"{MONDAY} 07:00"), 1)
+        mail.outbox.clear()
+
+    def test_edited(self):
+        with time_machine.travel(at(f"{MONDAY} 07:01"), tick=False):
+            self.act(
+                lambda: ops.edit_comment(self.comment, actor=self.ada, content="Tent 1")
+            )
+        with time_machine.travel(at(f"{MONDAY} 07:02"), tick=False):
+            self.assertEqual(
+                outbox.retry(now=at(f"{MONDAY} 07:02")), {outbox.REBUILT: 1}
+            )
+        self.send(f"{MONDAY} 07:03")
+        (message,) = self.to_bob()
+        self.assertIn("Needs you today", message.body)
+        self.assertIn("Overdue", message.body)
+        self.assertNotIn("Tent one", message.body)
+
+    def test_deleted(self):
+        """Nothing left, no digest, however much is overdue"""
+        self.act(lambda: ops.delete_comment(self.comment, actor=self.ada))
+        with time_machine.travel(at(f"{MONDAY} 07:02"), tick=False):
+            self.assertEqual(
+                outbox.retry(now=at(f"{MONDAY} 07:02")), {outbox.REBUILT: 1}
+            )
+        self.send(f"{MONDAY} 07:03")
+        self.send("2026-11-24 07:00")
+        self.assertEqual(self.to_bob(), [])

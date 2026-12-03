@@ -23,6 +23,7 @@ from functools import partial
 from django.conf import settings
 from django.core import mail as django_mail
 from django.db import transaction
+from django.db.models import Exists, OuterRef
 from django.urls import reverse
 from django.utils import timezone
 
@@ -110,6 +111,7 @@ GIVEN_UP = "given-up"
 EXPIRED = "expired"
 DROPPED = "dropped"
 HELD = "held"
+REBUILT = "rebuilt"
 
 # The kinds an address marked undeliverable stops (specs/mail-sending.md),
 # and "No mails" (``MailDelivery.NONE``, decided 2026-11-28); what somebody
@@ -177,9 +179,7 @@ def _not_wanted(row):
     """Why a notification mail's retry isn't wanted any more, or "" (decided
     2026-11-29 by the user, verification round 9): its recipient read all
     it tells about in Biwak meanwhile, or unsubscribed from its item
-    after the last change it tells about. Or all it tells about are
-    comments deleted or edited since it was built (decided 2026-12-02 by
-    the user, verification rounds 12 and 13: the mail has the old text)."""
+    after the last change it tells about."""
     from biwak.activity.models import Unsubscription
 
     person, notifications = _mailed(row)
@@ -187,8 +187,6 @@ def _not_wanted(row):
         return ""
     if all(n.read_at for n in notifications):
         return "Not sent: the recipient read it in Biwak."
-    if _comments_changed(notifications, row.created_at):
-        return "Not sent: the comment was deleted or edited since."
     if (
         row.item_id
         and Unsubscription.objects.filter(
@@ -201,26 +199,77 @@ def _not_wanted(row):
     return ""
 
 
-def _comments_changed(notifications, built_at):
-    """Whether every notification tells of a comment (``commented``) which
-    was deleted or edited after ``built_at``, or is gone"""
-    from django.db.models import Q
-
+def _changed_comments(notifications, built_at):
+    """``(changed, deleted)``: whether a notification tells of a comment
+    (``commented``) deleted, or edited after ``built_at``, or gone; the
+    notifications of those deleted or gone"""
     from biwak.activity.models import Action
     from biwak.items.models import Comment
 
-    comments = {
-        n.event.data.get("comment") if n.event.action == Action.COMMENTED else None
+    about = {
+        n.pk: n.event.data.get("comment")
         for n in notifications
+        if n.event.action == Action.COMMENTED
     }
-    if None in comments:
-        return False
-    unchanged = Comment.objects.filter(
-        Q(edited_at=None) | Q(edited_at__lte=built_at),
-        pk__in=comments,
-        deleted_at=None,
+    if not about:
+        return False, []
+    comments = dict(
+        Comment.objects.filter(pk__in=set(about.values())).values_list(
+            "pk", "deleted_at"
+        )
     )
-    return not unchanged.exists()
+    edited = Comment.objects.filter(
+        pk__in=set(about.values()), deleted_at=None, edited_at__gt=built_at
+    ).exists()
+    deleted = [
+        pk
+        for pk, comment in about.items()
+        if comments.get(comment, built_at) is not None
+    ]
+    return edited or bool(deleted), deleted
+
+
+def _put_back(notifications, *, held_at=None):
+    """The notifications wait to be mailed again, as never mailed; one
+    whose event has an unsent notification for the person since (a
+    mention added meanwhile, ``notify._tell()``) goes, that one tells
+    about the event (one unsent notification per person and event)"""
+    from biwak.activity.models import Notification
+
+    pks = [n.pk for n in notifications]
+    waiting = Notification.objects.filter(
+        user=OuterRef("user"), event=OuterRef("event"), sent_at=None
+    )
+    Notification.objects.filter(Exists(waiting), pk__in=pks).delete()
+    Notification.objects.filter(pk__in=pks).update(
+        sent_at=None, mail=None, held_at=held_at
+    )
+
+
+def _rebuild(row, now):
+    """A notification mail's or digest's retry with a comment deleted, or
+    edited after it was built, meanwhile isn't sent with the old text but
+    built again: the notifications of deleted comments go, the rest wait
+    again for the next ``send_mails``, held while the recipient's mails
+    wait (decided 2026-12-03 by the user, verification round 14, replacing
+    2026-12-02's giving up: a typo fixed dropped the mention's mail). A
+    digest likewise, built again with its to-dos; nothing left, no mail.
+    The row is given up quietly, saying so. Returns whether it rebuilt."""
+    from biwak.accounts.quiet import mails_held
+    from biwak.activity.models import Notification
+
+    person, notifications = _mailed(row)
+    changed, deleted = _changed_comments(notifications, row.created_at)
+    if not changed:
+        return False
+    Notification.objects.filter(pk__in=deleted).delete()
+    _put_back(
+        [n for n in notifications if n.pk not in deleted],
+        held_at=now if mails_held(person, now) else None,
+    )
+    reason = "Not sent: a comment was edited or deleted since, the mail is built again."
+    _give_up(row, now, " ".join(part for part in [reason, row.last_error] if part))
+    return True
 
 
 def _hold(row, now):
@@ -232,14 +281,11 @@ def _hold(row, now):
     round 9). The row is given up quietly, saying so. Returns whether it
     held."""
     from biwak.accounts.quiet import mails_held
-    from biwak.activity.models import Notification
 
     person, notifications = _mailed(row)
     if not notifications or not mails_held(person, now):
         return False
-    Notification.objects.filter(pk__in=[n.pk for n in notifications]).update(
-        sent_at=None, held_at=now
-    )
+    _put_back(notifications, held_at=now)
     reason = "Not sent: the recipient's mails wait, it goes with the mail after."
     _give_up(row, now, " ".join(part for part in [reason, row.last_error] if part))
     return True
@@ -286,6 +332,8 @@ def attempt(row, *, now):
         # Quietly, like expired login codes: nothing for the admins to do
         _give_up(row, now, " ".join(part for part in [reason, row.last_error] if part))
         return DROPPED
+    if retrying and _rebuild(row, now):
+        return REBUILT
     if retrying and _hold(row, now):
         return HELD
     message = row.email_message()
