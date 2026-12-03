@@ -8,7 +8,7 @@ decided 2026-11-28 by the user).
 **Status:** spec written (2026-11-28); rounds 1, 2 and 3 run on
 2026-11-28; round 2's questions were answered and built the same day,
 round 3's too; rounds 4 and 5 and a second check of the risks run,
-decided and built on 2026-11-29; round 6 run, decided and built on 2026-11-29; round 7 run, decided and built on 2026-11-29; round 8 run, decided and built on 2026-11-29; round 9 run, decided and built on 2026-11-29; round 12 run, decided and built on 2026-12-02; round 13 run, decided and built on 2026-12-02, its and round 12's risks checked, decided and built the same day; round 14 run on 2026-12-03. What's open now is under "Open now";
+decided and built on 2026-11-29; round 6 run, decided and built on 2026-11-29; round 7 run, decided and built on 2026-11-29; round 8 run, decided and built on 2026-11-29; round 9 run, decided and built on 2026-11-29; round 12 run, decided and built on 2026-12-02; round 13 run, decided and built on 2026-12-02, its and round 12's risks checked, decided and built the same day; round 14 run and decided on 2026-12-03. What's open now is under "Open now";
 the rounds below are the history (each open list says where it was
 settled).
 
@@ -2388,6 +2388,29 @@ was shown with a throwaway test, run again in this session.
 9. People: the own organization's domains match exactly; staff can
    invite `someone@team.<own domain>` as staff (external). Do subdomains
    count as own?
+
+**Decided** (2026-12-03, the user):
+
+- Notifications: a retry whose comments were edited since isn't given
+  up but built again: its notifications are put back (as `_hold()`
+  does) for the next `send_mails` with the current text; deleted
+  comments' notifications go. A digest likewise, with its "needs you"
+  and "waiting on others"; nothing left, no mail (1, 3). A mail given
+  up or built again counts as never mailed: notifications about
+  mentions removed since go (2).
+- Import: Basecamp's trashing of a list merged away doesn't change the
+  target, also when the target is its own twin (4); a merged list's
+  twin left in another project stays, as without the merge (5); a
+  merge's target purged takes the source's mapping with it, the source
+  never imported again (7, accepted).
+- Stale to-dos: unassignments a list's or project's change makes
+  (hiding a list, removing a client from a project, moving a list) are
+  no activity, as a merge's (6, bug 2).
+- Files: an edited-out file goes in `fairy_tasks` once no text of its
+  item has used it for a day, not at once; a text saved meanwhile keeps
+  it (8). Public links still serve only what the item's own text uses.
+- People: the own organization's domains match exactly; subdomains are
+  other organizations (9).
 
 **Risks** (not shown): the live editor's typing gives up after 0.2 s
 (`locks.BRIEFLY`) and keeps it in memory, so a comment's file pasted
