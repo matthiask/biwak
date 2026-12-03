@@ -2499,6 +2499,25 @@ importer's attachment race read from the code and the agent's test).
     `IndexError` (`accounts/admin.py:154`); `add_member()` says
     "deactivated" for an account deleted meanwhile.
 
+**Decided** (2026-12-03, the user):
+
+- Import: each recording reads its mappings again under the project's
+  lock, so a merge of a list or organization made during a run is
+  followed as if made before it (2).
+- Deadlocks stay a 500: they're lock-order bugs, Sentry shows them (8).
+- Reactions aren't mailed or pushed any more: no mail per change, no
+  digest lines, no pushes; the lantern only (5 goes with it).
+- A held mail ("added you") is checked when it goes, like a retry (no
+  mails, deactivated, bounced), and not sent when the person isn't in
+  the project any more (6).
+- Files: a doc's unused files go after a day too (an editor offline or
+  left open longer is accepted); the nightly job also marks the unused
+  files of docs whose last version is older than the version window;
+  a data migration marks every attachment no text of its item uses
+  (7).
+- A mention removed at the moment the outbox gives up or puts back its
+  mail is accepted.
+
 **No bug or moot:** "added you" mails taken for notification mails
 (`Notification.mail`); typing kept in memory (stored within a second,
 seen by `delete_unused()`); pastes between projects racing the deletion
@@ -2507,6 +2526,5 @@ template (`save_typing()` first); marking a project the own one while
 admins exist (refused). Edits during a `send_mails` run cost one needless
 rebuild at most.
 
-**Small risks left:** a mention removed at the moment the outbox gives
-up or puts back its mail; `_put_back()`'s delete and update racing a new
+**Small risks left:** `_put_back()`'s delete and update racing a new
 notification (an `IntegrityError`, the next minute heals it).
