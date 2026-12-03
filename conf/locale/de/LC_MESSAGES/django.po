@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Biwak\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-03 10:54+0100\n"
+"POT-Creation-Date: 2026-12-03 15:23+0100\n"
 "PO-Revision-Date: 2026-11-22 14:00+0100\n"
 "Last-Translator: Biwak\n"
 "Language-Team: German\n"
@@ -1512,6 +1512,38 @@ msgid "%(actor)s added %(count)d to-do."
 msgid_plural "%(actor)s added %(count)d to-dos."
 msgstr[0] "%(actor)s hat %(count)d To-do hinzugefügt."
 msgstr[1] "%(actor)s hat %(count)d To-dos hinzugefügt."
+
+#: biwak/activity/mails.py
+msgid "Open this to-do list"
+msgstr "Diese Liste öffnen"
+
+#: biwak/activity/mails.py
+msgid "Open this to-do"
+msgstr "Dieses To-do öffnen"
+
+#: biwak/activity/mails.py
+msgid "Open this message"
+msgstr "Diese Mitteilung öffnen"
+
+#: biwak/activity/mails.py
+msgid "Open this folder"
+msgstr "Diesen Ordner öffnen"
+
+#: biwak/activity/mails.py
+msgid "Open this doc"
+msgstr "Dieses Dokument öffnen"
+
+#: biwak/activity/mails.py
+msgid "Open this check-in question"
+msgstr "Diese Check-in-Frage öffnen"
+
+#: biwak/activity/mails.py
+msgid "Open this check-in answer"
+msgstr "Diese Check-in-Antwort öffnen"
+
+#: biwak/activity/mails.py
+msgid "Open this file"
+msgstr "Diese Datei öffnen"
 
 #: biwak/activity/mails.py biwak/organizations/activation.py
 #: biwak/projects/operations.py

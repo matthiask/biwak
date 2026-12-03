@@ -18,7 +18,7 @@ from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils import timezone, translation
 from django.utils.formats import date_format
-from django.utils.translation import gettext as _, ngettext
+from django.utils.translation import gettext as _, gettext_lazy, ngettext
 
 from biwak.accounts.languages import language_for
 from biwak.accounts.models import MailDelivery, User
@@ -276,6 +276,18 @@ def _entries(notifications, user):
     return entries
 
 
+OPEN = {
+    Kind.LIST: gettext_lazy("Open this to-do list"),
+    Kind.TODO: gettext_lazy("Open this to-do"),
+    Kind.MESSAGE: gettext_lazy("Open this message"),
+    Kind.FOLDER: gettext_lazy("Open this folder"),
+    Kind.DOC: gettext_lazy("Open this doc"),
+    Kind.QUESTION: gettext_lazy("Open this check-in question"),
+    Kind.ANSWER: gettext_lazy("Open this check-in answer"),
+    Kind.FILE: gettext_lazy("Open this file"),
+}
+
+
 def _item(item, user):
     """The item with its full text"""
     context = {
@@ -284,6 +296,7 @@ def _item(item, user):
         "url": absolute(item.get_absolute_url()),
         "project": item.project,
         "kind": Kind(item.kind).label,
+        "open": OPEN[item.kind],
         "text": "",
         "unsubscribe_url": unsubscribe_url(user, item),
     }

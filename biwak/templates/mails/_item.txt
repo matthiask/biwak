@@ -6,6 +6,6 @@
 {% translate "Obsolete." %}{% elif todo.completed_at %}
 {% translate "Completed." %}{% endif %}{% if text_plain %}
 
-{{ text_plain }}{% endif %}
+{{ text_plain }}{% endif %}{% if linked is not False %}
 
-{{ url }}
+{{ url }}{% endif %}

@@ -563,7 +563,12 @@ large).
 - **Content:** the full text (the comment, the to-do with its notes, the
   message), plain text and HTML (`templates/mails/`). Attachments are
   links (the download checks access). The first line says when the item
-  is visible to clients (`access.md`). Clients aren't told where an item
+  is visible to clients (`access.md`). A mail about one item links to it
+  at the top ("Open this to-do →", after that line) and again with a
+  button below the item ("Open this to-do", the plain text "Open this
+  to-do: URL" in both places), named by its kind (`mails.OPEN`); the
+  title stays a link too (decided 2026-12-03 by the user: the link back
+  was hard to spot). Digests keep their linked titles. Clients aren't told where an item
   moved (notifications of moves from before moving became silent): the
   name may be internal.
 - **Headers:** `From: "Ada Lovelace (Biwak)" <DEFAULT_FROM_EMAIL>`;

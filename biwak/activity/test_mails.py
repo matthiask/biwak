@@ -469,6 +469,23 @@ class MailsTest(MailsBase):
         self.assertIn("\u2611", html)
         self.assertNotIn("<input", html)
 
+    def test_link_to_the_item_at_the_top_and_below(self):
+        self.act(lambda: ops.add_comment(self.todo, author=self.ada, content="Done?"))
+        self.send(timezone.now() + dt.timedelta(minutes=11))
+        message = next(m for m in mail.outbox if m.to == [self.bob.email])
+        url = f"https://biwak.example.org{self.todo.get_absolute_url()}"
+        self.assertTrue(
+            message.body.startswith(
+                f"Clients can see this.\n\nOpen this to-do: {url}\n"
+            )
+        )
+        self.assertEqual(message.body.count(url), 2)
+        self.assertEqual(message.body.count(f"Open this to-do: {url}"), 2)
+        html = message.alternatives[0].content
+        # The top link, the title and the button
+        self.assertEqual(html.count(f'href="{url}"'), 3)
+        self.assertEqual(html.count("Open this to-do"), 2)
+
     def test_references_to_other_items_attachments(self):
         """Their names stay out of mails (specs/files.md); written by
         somebody who doesn't see them (who sees them gets rows of the

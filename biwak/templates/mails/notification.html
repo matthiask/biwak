@@ -11,10 +11,17 @@
         {% translate "Clients can see this." %}
       </p>
     {% endif %}
+    <p style="margin: 0 0 12px"><a href="{{ url }}">{{ open }} →</a></p>
     {% with item_obj=item %}
       {% include "mails/_entries.html" %}
       {% include "mails/_item.html" %}
     {% endwith %}
+    <p style="margin: 16px 0">
+      <a
+        href="{{ url }}"
+        style="display: inline-block; background: #5b37b0; color: #fff; border-radius: 4px; padding: 8px 16px; font-weight: 600; text-decoration: none"
+      >{{ open }}</a>
+    </p>
     {% if can_reply %}<p style="color: #666; font-size: 13px; margin-top: 24px">
         {% translate "Reply to this mail to comment." %}
       </p>{% endif %}
