@@ -414,6 +414,25 @@ class StaleSaveTest(Fixture):
                 self.assertEqual(response.status_code, 302, item.kind)
                 self.assertEqual(self.text(item), "Mine")
 
+    def test_a_lists_form_too(self):
+        """A list's title and description, like the other texts (found
+        2026-12-03, verification round 14: a save from a form open
+        meanwhile overwrote the other's description)"""
+        self.client.force_login(self.ada)
+        url = reverse("list_edit", args=[self.shared.pk])
+        base = editing.version(self.shared)
+        self.assertContains(self.client.get(url), f'name="base" value="{base}"')
+        ops.update_list(self.shared, actor=self.bob, description="Bob's")
+        data = {"title": "Shared", "description": "Mine", "view": "list"}
+        response = self.client.post(url, data | {"base": base})
+        self.assertContains(response, "Bob changed this a moment ago")
+        self.shared.todolist.refresh_from_db()
+        self.assertEqual(self.shared.todolist.description, "Bob's")
+        base = editing.version(self.shared)
+        self.assertEqual(self.client.post(url, data | {"base": base}).status_code, 302)
+        self.shared.todolist.refresh_from_db()
+        self.assertEqual(self.shared.todolist.description, "Mine")
+
     def test_a_client_is_told_someone(self):
         self.client.force_login(self.cleo)
         base = editing.version(self.message)

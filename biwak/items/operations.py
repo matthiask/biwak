@@ -66,7 +66,7 @@ from biwak.items.models import (
 )
 from biwak.live import announce as live
 from biwak.projects import locks, operations as project_ops
-from biwak.projects.locks import lock_projects_of
+from biwak.projects.locks import lock_projects_of, try_lock_projects_of
 from biwak.projects.models import Membership, Project, knows_people_of
 from biwak.public_links.operations import end_links
 from biwak.richtext import checklists
@@ -896,7 +896,7 @@ def _locked_comment(comment, actor):
     locks it) and its own: ``Gone`` when the person can't see its item
     anymore, ``PermissionDenied`` unless they wrote it, ``CommentDeleted``
     once deleted. A doc's row before the root, as a doc's save locks it:
-    the typing waits, so what it uses stays (``drop_unused()``; found
+    the typing waits, so what it uses stays (``mark_unused()``; found
     2026-12-02, verification of the risks: a file copied into the live
     editor was deleted with its comment)."""
     if comment.item.kind == Kind.DOC:
@@ -988,16 +988,63 @@ def texts_of(item):
     return texts
 
 
-def drop_unused(item, previous):
-    """Deletes the attachments of ``item`` that ``previous``, one of its
+def mark_unused(item, previous):
+    """Marks the attachments of ``item`` that ``previous``, one of its
     texts before an edit or a deleted comment's, referenced and none of
-    its texts uses now (``texts_of()``): a file edited out of a text or a
-    comment, a deleted comment's, goes unless another text of the item
-    still shows it (decided 2026-12-02 by the user, round 12 and the
-    risks after round 13). Call it once the new text is stored. Docs typed
-    live drop theirs when a version starts (``files.operations``)."""
+    its texts uses now (``texts_of()``) as unused: a file edited out of a
+    text or a comment, a deleted comment's, goes unless another text of
+    the item still shows it (decided 2026-12-02 by the user, round 12 and
+    the risks after round 13), once none has for a day
+    (``delete_unused()``; decided 2026-12-03 by the user, verification
+    round 14: deleted at once, a form open meanwhile saved a dead
+    reference). Call it once the new text is stored. Docs typed live mark
+    theirs when a version starts (``files.operations``)."""
     if REFERENCE.search(previous or ""):
-        attachments.drop(item, previous, keep=texts_of(item))
+        attachments.note_unused(item, REFERENCE.findall(previous), texts=texts_of(item))
+
+
+def delete_unused(*, now=None):
+    """Deletes the attachments no text of their item has used for a day
+    (``attachments.note_unused()``, ``UNUSED_DAYS``; fairy_tasks), a file
+    with its last row after the commit (``models.delete_file``). Item by
+    item under its project's lock, skipping one somebody holds (next
+    night then), its texts read again (a doc's with its row locked, so
+    the typing waits): one a text uses again keeps it, its mark cleared.
+    The rows locked skipping those locked: ``share_seen()`` copying one
+    into another item's text right now. Returns how many went."""
+    cutoff = (now or timezone.now()) - dt.timedelta(days=attachments.UNUSED_DAYS)
+    pks = (
+        Attachment.objects
+        .filter(unused_since__lt=cutoff)
+        .order_by("item")
+        .values_list("item", flat=True)
+        .distinct()
+    )
+    return sum(_delete_unused(pk, cutoff) for pk in list(pks))
+
+
+@transaction.atomic
+def _delete_unused(pk, cutoff):
+    if try_lock_projects_of(pk, job="delete_unused") is None:
+        return 0
+    item = Item.objects.filter(pk=pk).first()
+    if item is None:
+        return 0
+    if item.kind == Kind.DOC:
+        _lock_docs(item)
+    used = set()
+    for text in texts_of(item):
+        used |= set(REFERENCE.findall(text or ""))
+    count = 0
+    for attachment in Attachment.objects.filter(
+        item=item, unused_since__lt=cutoff
+    ).select_for_update(skip_locked=True):
+        if attachment.key in used:
+            Attachment.objects.filter(pk=attachment.pk).update(unused_since=None)
+        else:
+            attachment.delete()
+            count += 1
+    return count
 
 
 @transaction.atomic
@@ -1024,7 +1071,7 @@ def edit_comment(comment, *, actor, content, base=None):
         comment.save(update_fields=["content", "edited_at", "updated_at"])
         # Files edited out go, unless another text of the item uses them
         # (decided 2026-12-02, verification round 12)
-        drop_unused(item, previous)
+        mark_unused(item, previous)
         _comment_mentions(comment, content, actor=actor, previous=previous)
         live.changed(item, action="comment_edited", actor=actor)
     read_by_acting(actor, item)
@@ -1050,7 +1097,7 @@ def delete_comment(comment, *, actor):
     comment.content = ""
     comment.deleted_at = comment.updated_at = timezone.now()
     comment.save(update_fields=["content", "deleted_at", "updated_at"])
-    drop_unused(item, previous)
+    mark_unused(item, previous)
     if item.kind == Kind.MESSAGE:
         refresh_message_activity(item)
     live.changed(item, action="comment_deleted", actor=actor)
@@ -1707,7 +1754,7 @@ def update_todo(
     if fields or anchor:
         todo.save(update_fields=fields + anchor)
     # Files edited out of the notes
-    drop_unused(item, notes_was if "notes" in fields else "")
+    mark_unused(item, notes_was if "notes" in fields else "")
     if edited or fields:
         # Edits merge into one event per editing session (record()); what
         # changed and the new title and due date, for the timeline
@@ -2829,20 +2876,39 @@ def can_change(user, item):
 
 @transaction.atomic
 def update_list(
-    item, *, actor, title=_UNCHANGED, description=_UNCHANGED, view=_UNCHANGED
+    item,
+    *,
+    actor,
+    title=_UNCHANGED,
+    description=_UNCHANGED,
+    view=_UNCHANGED,
+    base=None,
 ):
     """Changes what's given and differs; records an edit only then, like
     ``update_todo()``. ``Gone`` for a list trashed after the request read
     it, read again under its project's lock (found 2026-11-29,
     verification round 10: the edit was saved in the trash); not while
-    importing."""
+    importing. Its title and description are read again under the lock
+    too, not taken from the request's list (found 2026-12-03,
+    verification round 14: a file saved into the description meanwhile
+    and edited out stayed linked). ``base``: the ``editing.version()`` the
+    form carried, so ``editing.StaleEdit`` if somebody saved since, as the
+    other texts' forms."""
     lock_projects_of(item)
     if (
         not is_importing()
         and Item.objects.filter(pk=item.pk, status=Status.TRASHED).exists()
     ):
         raise Gone
-    todolist = item.todolist
+    todolist = (
+        TodoList.objects
+        .select_for_update(of=("self",))
+        .select_related("item")
+        .get(item=item)
+    )
+    item.title = todolist.item.title
+    item.todolist = todolist
+    editing.check_base(item, base, actor=actor)
     previous = f"{item.title}\n\n{todolist.description}"
     edited = False
     if title is not _UNCHANGED and title != item.title:
@@ -2863,7 +2929,7 @@ def update_list(
     if fields:
         todolist.save(update_fields=fields)
     if "description" in fields:
-        drop_unused(item, description_was)
+        mark_unused(item, description_was)
     if edited or fields:
         event = record(
             actor=actor, action=Action.EDITED, project=item.project, item=item

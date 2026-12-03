@@ -10,7 +10,7 @@ import datetime as dt
 import functools
 from pathlib import PurePath
 
-from django.db import transaction
+from django.db import connection, transaction
 from django.http import FileResponse, HttpResponseRedirect
 from django.utils import timezone
 from django.utils.cache import patch_cache_control
@@ -31,6 +31,9 @@ from biwak.projects import locks
 # Unlinked attachments (uploaded, but the text never saved) are deleted
 # after this (fairy_tasks)
 UNLINKED_DAYS = 1
+# Attachments no text of their item uses are deleted after this
+# (fairy_tasks, ``note_unused()``)
+UNUSED_DAYS = 1
 
 
 class UploadError(ValueError):
@@ -145,6 +148,8 @@ def link(item, text, *, actor):
     keys = set(REFERENCE.findall(text or ""))
     if not keys:
         return text
+    # Used again: no longer deleted as unused (``note_unused()``)
+    note_unused(item, keys, texts=[text])
     found = Attachment.objects.filter(key__in=keys, item=None, uploaded_by=actor)
     found.filter(project=item.project_id).update(item=item)
     foreign = found.exclude(project=item.project_id)
@@ -155,30 +160,33 @@ def link(item, text, *, actor):
     return text
 
 
-def drop(item, text, *, keep=()):
-    """Deletes the attachments of ``item`` that ``text`` references and
-    none of the texts in ``keep`` (the item's texts now) do: a deleted
-    comment's (decided 2026-12-02, GitHub issue #12), one edited out of a
-    text (decided 2026-12-02 by the user, verification of the risks;
-    ``items.operations.drop_unused()``). A file goes with its last row,
-    after the commit (``models.delete_file``)."""
-    return drop_keys(item, set(REFERENCE.findall(text or "")), keep=keep)
-
-
-def drop_keys(item, keys, *, keep=()):
-    """``drop()`` for the attachments of ``item`` with ``keys``"""
+def note_unused(item, keys, *, texts, now=None):
+    """Of the attachments of ``item`` with ``keys``, marks those none of
+    ``texts`` (the item's texts now, ``items.operations.texts_of()``)
+    references as unused since ``now`` (one marked already keeps its
+    time) and clears the mark of the others: a file edited out of a text
+    or a deleted comment's goes once no text has used it for a day
+    (``UNUSED_DAYS``, ``items.operations.delete_unused()``; decided
+    2026-12-03 by the user, verification round 14: deleted at once, a
+    form open meanwhile saved a dead reference). Under the item's
+    project's lock, as every change. Returns how many were marked."""
     keys = set(keys)
-    for other in keep:
-        keys -= set(REFERENCE.findall(other or ""))
     if not keys:
         return 0
-    count = 0
-    for attachment in Attachment.objects.filter(
-        item=item, key__in=keys
-    ).select_for_update():
-        attachment.delete()
-        count += 1
-    return count
+    used = set()
+    for text in texts:
+        used |= set(REFERENCE.findall(text or ""))
+    rows = dict(
+        Attachment.objects.filter(item=item, key__in=keys).values_list("pk", "key")
+    )
+    Attachment.objects.filter(
+        pk__in=[pk for pk, key in rows.items() if key in used],
+        unused_since__isnull=False,
+    ).update(unused_since=None)
+    return Attachment.objects.filter(
+        pk__in=[pk for pk, key in rows.items() if key not in used],
+        unused_since=None,
+    ).update(unused_since=now or timezone.now())
 
 
 def share_seen(item, text, *, people):
@@ -193,10 +201,26 @@ def share_seen(item, text, *, people):
     keys = set(REFERENCE.findall(text or ""))
     if not keys:
         return text
-    foreign = Attachment.objects.filter(key__in=keys, item__isnull=False).exclude(
-        item=item
+    foreign = list(
+        Attachment.objects
+        .filter(key__in=keys, item__isnull=False)
+        .exclude(item=item)
+        .values_list("pk", flat=True)
     )
-    for attachment in foreign.order_by("pk"):
+    if not foreign:
+        return text
+    # ``FOR KEY SHARE``: ``delete_unused()`` skips them, or deleted meanwhile
+    # they're gone here, so no row points at a file deleted after the
+    # commit (a risk after verification round 14); marking them unused
+    # (``note_unused()``) doesn't wait
+    with connection.cursor() as cursor:
+        cursor.execute(
+            "SELECT id FROM files_attachment WHERE id = ANY(%s) ORDER BY id"
+            " FOR KEY SHARE",
+            [foreign],
+        )
+        locked = [pk for (pk,) in cursor.fetchall()]
+    for attachment in Attachment.objects.filter(pk__in=locked).order_by("pk"):
         if not any(
             Attachment.objects.visible_to(person).filter(pk=attachment.pk).exists()
             for person in people

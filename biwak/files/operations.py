@@ -129,7 +129,7 @@ def update_message(
     if fields:
         message.save(update_fields=fields)
     if "content" in fields:
-        ops.drop_unused(item, content_was)
+        ops.mark_unused(item, content_was)
     if edited or fields:
         # What changed, for the timeline (specs/timeline.md)
         event = record(
@@ -251,21 +251,23 @@ def _starts_version(latest, *, force=False):
     )
 
 
-def _drop_unused(item):
+def _mark_unused(item):
     """When a save starts a new version: the doc's attachments none of its
     texts uses (``ops.texts_of()``: its content, every version, the typing
     not saved yet, its comments) and older than a version's window are
-    deleted, a file with its last row (decided 2026-12-02 by the user,
-    verification of the risks: like a file edited out of other texts). Not
-    at every save: the window's version is replaced while it lasts, and
-    undo or moving an image (cut, a pause, paste) brings it back; a
-    younger one may be an upload whose typing isn't stored yet. What a
-    version holds stays as long as the version, so restoring it shows
-    it."""
+    marked unused, those used again unmarked (``attachments.note_unused()``),
+    and fairy_tasks deletes them once unused for a day, a file with its
+    last row (decided 2026-12-02 by the user, verification of the risks:
+    like a file edited out of other texts; a day later, not at once,
+    decided 2026-12-03 by the user, verification round 14). Not at every
+    save: the window's version is replaced while it lasts, and undo or
+    moving an image (cut, a pause, paste) brings it back; a younger one
+    may be an upload whose typing isn't stored yet. What a version holds
+    stays as long as the version, so restoring it shows it."""
     keys = Attachment.objects.filter(
         item=item, created_at__lt=_now() - VERSION_WINDOW
     ).values_list("key", flat=True)
-    attachments.drop_keys(item, list(keys), keep=ops.texts_of(item))
+    attachments.note_unused(item, list(keys), texts=ops.texts_of(item))
 
 
 def _typed_since(version, base):
@@ -431,7 +433,7 @@ def _store(item, doc, merged, *, actor, new_version):
         doc, title=item.title, content=content, authors=authors, force=new_version
     )
     if starts:
-        _drop_unused(item)
+        _mark_unused(item)
     if changed:
         # Whoever typed it edited the doc (specs/lantern.md)
         for author in editors:
@@ -963,7 +965,7 @@ def update_upload(item, *, actor, title=_UNCHANGED, description=_UNCHANGED, base
         description_was = upload.description
         upload.description = attachments.link(item, description, actor=actor)
         upload.save(update_fields=["description"])
-        ops.drop_unused(item, description_was)
+        ops.mark_unused(item, description_was)
         edited.append("description")
     if edited:
         # What changed, for the timeline (specs/timeline.md)

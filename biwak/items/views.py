@@ -1633,6 +1633,9 @@ class ListEditForm(Form):
         choices=TodoList.View.choices,
         widget=forms.RadioSelect,
     )
+    # The version the form opened with, as the other texts' forms carry it
+    # (specs/editor.md, "Stale saves")
+    base = forms.CharField(required=False, widget=forms.HiddenInput)
 
 
 def list_edit(request, pk):
@@ -1645,12 +1648,18 @@ def list_edit(request, pk):
             "title": item.title,
             "description": item.todolist.description,
             "view": item.todolist.view,
+            "base": editing.version(item),
         },
     )
     form.mention_item = item
     if form.is_valid():
         try:
             ops.update_list(item, actor=request.user, **form.cleaned_data)
+        except editing.StaleEdit as exc:
+            form.add_error(
+                None,
+                editing.stale_message(request.user, item.project, exc.who, exc.when),
+            )
         except ops.Gone as exc:
             # Trashed meanwhile
             form.add_error(None, str(exc))

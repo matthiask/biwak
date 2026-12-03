@@ -17,6 +17,7 @@ from biwak.activity.operations import subscribe
 from biwak.collab import live, ytext
 from biwak.files.models import Attachment
 from biwak.files.test_attachments import upload
+from biwak.files.test_edited_out import night
 from biwak.items import editing, operations as ops
 from biwak.items.models import Comment, Item
 from biwak.palette.test_actions import palette_data
@@ -164,6 +165,9 @@ class OperationsTest(Fixture):
         )
         self.assertEqual(Attachment.objects.filter(item=self.todo).count(), 2)
         ops.delete_comment(comment, actor=self.ada)
+        # Once unused for a day (decided 2026-12-03 by the user,
+        # verification round 14)
+        night()
         self.assertEqual(
             list(Attachment.objects.values_list("name", flat=True)), ["shared.png"]
         )
@@ -189,11 +193,13 @@ class OperationsTest(Fixture):
         ops.edit_comment(
             comment, actor=self.ada, content=f"![kept](attachment:{kept.key})"
         )
+        night()
         self.assertEqual(
             sorted(Attachment.objects.values_list("name", flat=True)),
             ["kept.png", "shared.png"],
         )
         ops.delete_comment(comment, actor=self.ada)
+        night()
         self.assertEqual(
             list(Attachment.objects.values_list("name", flat=True)), ["shared.png"]
         )
@@ -214,6 +220,7 @@ class OperationsTest(Fixture):
         live.append(doc.pk, ytext.edit(live.load(doc.pk), text), self.bob)
         ops.edit_comment(comment, actor=self.ada, content=image.markdown)
         ops.delete_comment(comment, actor=self.ada)
+        night()
         self.assertEqual(Attachment.objects.filter(item=doc).count(), 2)
 
     def test_ticking_isnt_editing(self):

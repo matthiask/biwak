@@ -1,12 +1,16 @@
 """Files edited out of an item's own text are dropped like a comment's,
 unless another text of the item still uses them (decided 2026-12-02 by
 the user, verification of the risks; specs/files.md, "Attachments in
-texts")"""
+texts"), once none has for a day (decided 2026-12-03 by the user,
+verification round 14: deleted at once, a form open meanwhile saved a dead
+reference)"""
 
 import datetime as dt
+import io
 
 import time_machine
 from django.core.files.base import ContentFile
+from django.core.management import call_command
 from django.test import TestCase
 from django.utils import timezone
 
@@ -17,8 +21,15 @@ from biwak.collab import live
 from biwak.files import attachments, operations as file_ops
 from biwak.files.models import Attachment
 from biwak.files.test_attachments import PNG, upload
-from biwak.items import operations as ops
+from biwak.items import editing, operations as ops
+from biwak.items.models import Item
 from biwak.test_utils import check_in_answers, person, project
+
+
+def night(after=None):
+    """``fairy_tasks``' deleting a day and a minute after ``after`` (now)"""
+    now = (after or timezone.now()) + dt.timedelta(days=1, minutes=1)
+    return ops.delete_unused(now=now)
 
 
 class EditedOutTest(TestCase):
@@ -43,7 +54,18 @@ class EditedOutTest(TestCase):
         ops.add_comment(item, author=self.ada, content=self.commented.markdown)
         self.assertEqual(self.names(item), ["commented.png", "gone.png"])
         edit("Nothing")
+        # Unused now, still there for a day
+        self.assertEqual(self.unused(item), ["gone.png"])
+        self.assertEqual(ops.delete_unused(), 0)
+        self.assertEqual(night(), 1)
         self.assertEqual(self.names(item), ["commented.png"])
+
+    def unused(self, item):
+        return sorted(
+            Attachment.objects.filter(
+                item=item, unused_since__isnull=False
+            ).values_list("name", flat=True)
+        )
 
     def test_todo_notes(self):
         todo = ops.create_todo(
@@ -88,7 +110,26 @@ class EditedOutTest(TestCase):
         ops.update_list(
             self.todolist, actor=self.ada, description=self.commented.markdown
         )
+        night()
         self.assertEqual(self.names(self.todolist), ["commented.png"])
+
+    def test_list_description_saved_meanwhile(self):
+        """The old description is read again under the lock, not taken from
+        the request's list (found 2026-12-03, verification round 14: a file
+        saved meanwhile and edited out stayed linked)"""
+        bob = person("Bob")
+        stale = Item.objects.get(pk=self.todolist.pk)
+        self.assertEqual(stale.todolist.description, "")
+        photo = upload(self.project, bob, "photo.png")
+        ops.update_list(
+            Item.objects.get(pk=self.todolist.pk),
+            actor=bob,
+            description=f"See {photo.markdown}",
+        )
+        ops.update_list(stale, actor=self.ada, description="Nothing")
+        self.assertEqual(self.unused(self.todolist), ["photo.png"])
+        night()
+        self.assertEqual(self.names(self.todolist), [])
 
     def test_the_import_too(self):
         """The import changes texts through the same operations (without an
@@ -98,14 +139,101 @@ class EditedOutTest(TestCase):
         )
         with importing():
             ops.update_todo(todo, actor=None, notes=self.commented.markdown)
+        night()
         self.assertEqual(self.names(todo), ["commented.png"])
+
+
+class UsedAgainTest(TestCase):
+    """A text saved within the day that uses the file again keeps it
+    (decided 2026-12-03 by the user, verification round 14)"""
+
+    def setUp(self):
+        self.ada = person("Ada")
+        self.bob = person("Bob")
+        self.project = project(members=[self.ada, self.bob])
+        self.todolist = ops.create_list(
+            project=self.project, title="Camp", creator=self.ada
+        )
+        self.photo = upload(self.project, self.ada, "photo.png")
+        self.todo = ops.create_todo(
+            todolist=self.todolist,
+            title="Tent",
+            creator=self.ada,
+            notes=f"See {self.photo.markdown}",
+        )
+
+    def kept(self):
+        return Attachment.objects.filter(item=self.todo, key=self.photo.key).exists()
+
+    def test_saved_again_after_a_stale_edit(self):
+        """Ada's form was open while Bob took the file out: refused, she
+        saves her text with the file again"""
+        base = editing.version(self.todo)
+        ops.update_todo(self.todo, actor=self.bob, notes="Nothing")
+        mine = f"See {self.photo.markdown}, mine"
+        with self.assertRaises(editing.StaleEdit):
+            ops.update_todo(self.todo, actor=self.ada, notes=mine, base=base)
+        ops.update_todo(
+            self.todo, actor=self.ada, notes=mine, base=editing.version(self.todo)
+        )
+        self.assertEqual(night(), 0)
+        self.assertTrue(self.kept())
+        self.assertIsNone(Attachment.objects.get(key=self.photo.key).unused_since)
+
+    def test_a_comment_quoting_it(self):
+        """Bob comments, quoting the file Ada took out of the notes
+        meanwhile"""
+        ops.update_todo(self.todo, actor=self.ada, notes="Nothing")
+        ops.add_comment(
+            self.todo, author=self.bob, content=f"> {self.photo.markdown}\n\nThis?"
+        )
+        self.assertEqual(night(), 0)
+        self.assertTrue(self.kept())
+
+    def test_taken_out_again(self):
+        """Used again and taken out again: a day from the second time"""
+        ops.update_todo(self.todo, actor=self.ada, notes="Nothing")
+        first = timezone.now()
+        later = first + dt.timedelta(hours=12)
+        with time_machine.travel(later):
+            ops.update_todo(self.todo, actor=self.ada, notes=self.photo.markdown)
+            ops.update_todo(self.todo, actor=self.ada, notes="Nothing")
+        self.assertEqual(night(first), 0)
+        self.assertTrue(self.kept())
+        self.assertEqual(night(later), 1)
+        self.assertFalse(self.kept())
+
+    def test_fairy_tasks(self):
+        ops.update_todo(self.todo, actor=self.ada, notes="Nothing")
+        call_command("fairy_tasks", stdout=io.StringIO())
+        self.assertTrue(self.kept())
+        later = timezone.now() + dt.timedelta(days=1, minutes=1)
+        with time_machine.travel(later):
+            call_command("fairy_tasks", stdout=io.StringIO())
+        self.assertFalse(self.kept())
+
+    def test_shared_meanwhile(self):
+        """Pasted into another item's text while unused: that one has its
+        own row, so the file stays when this one's goes"""
+        ops.update_todo(self.todo, actor=self.ada, notes="Nothing")
+        other = ops.create_todo(
+            todolist=self.todolist,
+            title="Tarp",
+            creator=self.bob,
+            notes=f"Like {self.photo.markdown}",
+        )
+        night()
+        self.assertFalse(self.kept())
+        [shared] = Attachment.objects.filter(item=other)
+        self.assertEqual(shared.file.name, self.photo.file.name)
+        self.assertTrue(shared.file.storage.exists(shared.file.name))
 
 
 class DocTest(TestCase):
     """A doc keeps its files while any version, the typing or a comment
-    uses them: dropped only when a version starts, older than a version's
-    window, so undo and moving an image (cut, a pause, paste) don't lose
-    it"""
+    uses them: marked unused only when a version starts, older than a
+    version's window, so undo and moving an image (cut, a pause, paste)
+    don't lose it; deleted a day later"""
 
     def setUp(self):
         self.ada = person("Ada")
@@ -142,8 +270,24 @@ class DocTest(TestCase):
             # Uploaded, the typing inserting it not stored yet
             self.upload("fresh.png")
             self.type("Nothing")
+        self.assertEqual(night(later), 1)
         # The older version still has the other one: restoring it shows it
         self.assertEqual(self.names(), ["fresh.png", "versioned.png"])
+
+    def test_typed_again_meanwhile(self):
+        """The typing using it again keeps it, saved or not"""
+        gone = self.upload("gone.png")
+        self.type(gone.markdown)
+        # The window's version replaced: none has it
+        self.type("Nothing")
+        later = timezone.now() + file_ops.VERSION_WINDOW + dt.timedelta(minutes=1)
+        with time_machine.travel(later):
+            self.type("Other")
+        self.assertTrue(Attachment.objects.get(pk=gone.pk).unused_since)
+        live.apply_text(self.doc.doc, f"# Plan\n\n{gone.markdown}", user=self.ada)
+        self.assertEqual(night(later), 0)
+        self.assertEqual(self.names(), ["gone.png"])
+        self.assertIsNone(Attachment.objects.get(pk=gone.pk).unused_since)
 
     def test_comments_keep_them(self):
         commented = upload(self.project, self.ada, "commented.png")
@@ -151,4 +295,5 @@ class DocTest(TestCase):
         later = timezone.now() + file_ops.VERSION_WINDOW + dt.timedelta(minutes=1)
         with time_machine.travel(later):
             self.type("Nothing")
+        night(later)
         self.assertEqual(self.names(), ["commented.png"])

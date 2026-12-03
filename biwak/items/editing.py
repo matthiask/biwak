@@ -81,6 +81,11 @@ def prune(*, now=None):
 def _title_and_text(item):
     from biwak.items import operations as ops
 
+    if item.kind == Kind.LIST:
+        # A list's description: no task list to tick, but its form carries
+        # ``base`` too (verification round 14)
+        item = Item.objects.select_related("todolist").get(pk=item.pk)
+        return f"{item.title}\n{item.todolist.description}"
     item = Item.objects.select_related(
         *([ops.TEXT_FIELDS[item.kind][0]] if item.kind in ops.TEXT_FIELDS else [])
     ).get(pk=item.pk)

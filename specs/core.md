@@ -107,14 +107,16 @@ by editing built 2026-12-02.
   (`{% edited comment %}`). Ticking a box of a comment isn't editing
   (it changes `updated_at` only). Saving the same text changes nothing.
   A file edited out of the comment is dropped unless another text of
-  the item uses it, the rule deleting uses (`attachments.drop()`;
+  the item uses it, the rule deleting uses (`ops.mark_unused()`;
   decided 2026-12-02, verification round 12: it survived deleting the
-  comment, its URL still serving it).
+  comment, its URL still serving it), once no text has used it for a
+  day (decided 2026-12-03 by the user, verification round 14;
+  `specs/files.md`, "Edited out").
 - **Deleting** doesn't remove the row, which would be confusing: the
   text is emptied, `deleted_at` stored, its reactions deleted (their
   `reacted` events too, as removing a reaction does) and its
   attachments (those no other text of the item references,
-  `ops.drop_unused()`). A doc's other texts include what's typed in it
+  `ops.mark_unused()`, a day later as edited out ones). A doc's other texts include what's typed in it
   and not saved yet: editing and deleting lock the doc's row first, so
   the typing waits and what it uses stays (found 2026-12-02,
   verification of the risks: a file copied from a comment into the live

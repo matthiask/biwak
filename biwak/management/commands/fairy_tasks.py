@@ -11,7 +11,7 @@ from biwak.forwarding.operations import delete_old as delete_forwarded
 from biwak.inbound.tokens import prune as prune_replies
 from biwak.items import stale
 from biwak.items.editing import prune as prune_editing
-from biwak.items.operations import delete_drafts, purge_trash
+from biwak.items.operations import delete_drafts, delete_unused, purge_trash
 from biwak.outbox.sending import prune as prune_outbox
 from biwak.projects.operations import recompute_activity
 from biwak.public_links.operations import delete_expired as delete_public_links
@@ -24,7 +24,8 @@ class Command(BaseCommand):
     help = (
         "Daily tasks: deleting what has been in the trash for 30 days,"
         " pruning expired API tokens, deleting expired public links, deleting forwarded mails nobody filed after 30 days, deleting received mails and reply tokens after 90 days, deleting sent mails' records after 30 days, deleting attachments whose text was"
-        " never saved after a day, warning about stale to-dos and marking"
+        " never saved after a day and those no text of their item has used"
+        " for a day, warning about stale to-dos and marking"
         " those warned 14 days ago obsolete (STALE_TODOS),"
         " saving what was typed into docs live and"
         " not saved yet, deleting new docs left empty after a day, recomputing the projects' activity times, trying again the PDF previews which took too long, comparing the stored visibility with"
@@ -40,6 +41,8 @@ class Command(BaseCommand):
             # After saving: typing left over (offline, a lost connection)
             # links its files, and a draft with text saved is a doc
             "delete_unlinked": delete_unlinked,
+            # Typing saved first, which may use them again
+            "delete_unused": delete_unused,
             "delete_drafts": delete_drafts,
             "prune_replies": prune_replies,
             "prune_outbox": prune_outbox,

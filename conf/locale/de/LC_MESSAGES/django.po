@@ -2910,6 +2910,10 @@ msgid "uploaded by"
 msgstr "hochgeladen von"
 
 #: biwak/files/models.py
+msgid "unused since"
+msgstr "unbenutzt seit"
+
+#: biwak/files/models.py
 msgid "attachments"
 msgstr "Anhänge"
 

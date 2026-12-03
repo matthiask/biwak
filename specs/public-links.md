@@ -125,7 +125,9 @@ there (asked 2026-11-22), so nothing stays shared unnoticed.
   attachments only: those the text the page shows references, not its
   comments' nor one edited out of the text (decided 2026-12-02 by the
   user, verification of the risks: every attachment of the item was
-  served); never the app's protected URLs.
+  served), also during the day it waits to be deleted (decided
+  2026-12-03, `specs/files.md`, "Edited out"); never the app's
+  protected URLs.
 - **Gone is 404**, the same page whether the token never existed,
   expired or was stopped.
 
