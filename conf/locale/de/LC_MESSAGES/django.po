@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Biwak\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-03 09:55+0100\n"
+"POT-Creation-Date: 2026-12-03 10:41+0100\n"
 "PO-Revision-Date: 2026-11-22 14:00+0100\n"
 "Last-Translator: Biwak\n"
 "Language-Team: German\n"
@@ -5284,6 +5284,10 @@ msgstr "Zustellung gemeldet am"
 msgid "delivery detail"
 msgstr "Zustellungsdetails"
 
+#: biwak/outbox/models.py biwak/projects/apps.py biwak/projects/models.py
+msgid "projects"
+msgstr "Projekte"
+
 #: biwak/outbox/models.py
 msgid "outgoing mails"
 msgstr "ausgehende Mails"
@@ -5701,10 +5705,6 @@ msgstr "Nur Mitarbeitende verwalten Einladungen."
 #: biwak/projects/api.py biwak/projects/operations.py
 msgid "Only admins manage invitations of your own staff."
 msgstr "Nur Admins verwalten Einladungen der eigenen Mitarbeitenden."
-
-#: biwak/projects/apps.py biwak/projects/models.py
-msgid "projects"
-msgstr "Projekte"
 
 #: biwak/projects/invitations.py
 msgid "Staff or client"

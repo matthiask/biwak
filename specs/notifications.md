@@ -498,7 +498,13 @@ on "No mails", an address marked undeliverable, inactive people, while
 importing, or for people a mail invites (new ones, those activated by
 inviting): the invitation tells them. It's not in the lantern (no item
 to open: notifications are about items), and the digest doesn't hold
-it (one mail, like an invitation).
+it (one mail, like an invitation). Held for the working time, it's
+checked when it goes, like a retry (decided 2026-12-03 by the user,
+verification round 14: it went to somebody who had switched to "No
+mails"): not sent to somebody deactivated, on "No mails" or with an
+address marked undeliverable meanwhile, nor to somebody who isn't a
+member of any of its projects any more (`OutgoingMail.projects`, "Not
+sent: the recipient isn't in the project any more.").
 
 Notification records are kept
 (decided 2026-11-21: small rows, pruned only if the table actually grows

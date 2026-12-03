@@ -198,7 +198,10 @@ def tell_added(projects, user, *, actor, message=""):
             from_name=_("%(name)s (Biwak)") % {"name": actor} if actor else "Biwak",
         )
     outbox.send(
-        mail, MailKind.NOTIFICATION, held_until=release if release > now else None
+        mail,
+        MailKind.NOTIFICATION,
+        projects=[project.pk for project in projects],
+        held_until=release if release > now else None,
     )
 
 

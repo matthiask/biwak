@@ -79,6 +79,12 @@ class OutgoingMail(models.Model):
         related_name="+",
         verbose_name=_("item"),
     )
+    # The projects an "added you" mail tells about: not sent once its
+    # recipient is in none of them any more (decided 2026-12-03 by the
+    # user, verification round 14)
+    projects = ArrayField(
+        models.IntegerField(), default=list, blank=True, verbose_name=_("projects")
+    )
 
     objects = OutgoingMailQuerySet.as_manager()
 

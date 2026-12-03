@@ -143,3 +143,69 @@ class AddedTest(TestCase):
         self.assertEqual(
             self.told(), [([self.bob.email], "[Website] Ada Example added you")]
         )
+
+
+@override_settings(
+    BASE_URL="https://biwak.example.org", DEFAULT_FROM_EMAIL="biwak@example.org"
+)
+class HeldAddedTest(TestCase):
+    """A held "added you" mail is checked when it goes, like a retry, and
+    isn't sent to somebody no longer in the project (found 2026-12-03,
+    verification round 14; decided 2026-12-03 by the user)"""
+
+    def setUp(self):
+        self.ada = person("Ada")
+        self.dora = person("Dora")
+        self.dora.quiet_hours = True
+        self.dora.working_days = [0, 1, 2, 3, 4]
+        self.dora.working_from = dt.time(8)
+        self.dora.working_until = dt.time(18)
+        self.dora.save()
+        self.garden = project("Garden", members=[self.ada], all_access=False)
+        self.monday = dt.datetime(2026, 12, 7, 8, 0, tzinfo=ZURICH)
+
+    def add(self, *projects):
+        evening = dt.datetime(2026, 12, 4, 19, 0, tzinfo=ZURICH)
+        with (
+            time_machine.travel(evening, tick=False),
+            self.captureOnCommitCallbacks(execute=True),
+        ):
+            for p in projects:
+                project_ops.add_member(p, self.dora, actor=self.ada)
+        self.assertEqual(mail.outbox, [])
+
+    def test_switched_to_no_mails(self):
+        self.add(self.garden)
+        self.dora.mail_delivery = MailDelivery.NONE
+        self.dora.save()
+        self.assertEqual(outbox.retry(now=self.monday), {outbox.DROPPED: 1})
+        self.assertEqual(mail.outbox, [])
+
+    def test_deactivated(self):
+        self.add(self.garden)
+        self.dora.is_active = False
+        self.dora.save()
+        self.assertEqual(outbox.retry(now=self.monday), {outbox.DROPPED: 1})
+        self.assertEqual(mail.outbox, [])
+
+    def test_address_undeliverable(self):
+        self.add(self.garden)
+        self.dora.mail_undeliverable_at = self.monday
+        self.dora.save()
+        self.assertEqual(outbox.retry(now=self.monday), {outbox.DROPPED: 1})
+        self.assertEqual(mail.outbox, [])
+
+    def test_removed_from_the_project(self):
+        self.add(self.garden)
+        project_ops.remove_member(self.garden, self.dora, actor=self.ada)
+        self.assertEqual(outbox.retry(now=self.monday), {outbox.DROPPED: 1})
+        self.assertEqual(mail.outbox, [])
+        self.assertEqual(
+            OutgoingMail.objects.get().last_error,
+            "Not sent: the recipient isn't in the project any more.",
+        )
+
+    def test_still_in_the_project(self):
+        self.add(self.garden)
+        self.assertEqual(outbox.retry(now=self.monday), {outbox.SENT: 1})
+        self.assertEqual(len(mail.outbox), 1)
