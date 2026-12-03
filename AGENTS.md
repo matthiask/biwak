@@ -35,6 +35,14 @@ them when a decision changes (dated: "decided 2026-11-20").
   whose creator never clicked "Done" (`specs/files.md`) and saves the
   typing of docs nobody edits anymore (`specs/collaboration.md`); cron
   runs it every minute. Deployed, the cron jobs live in the argocd repository.
+- **What's deployed** is in the argocd repository (`~/projects/argocd`,
+  `git pull` first): the image tag in `biwak-feinheit-app/values.yaml`
+  is the deployed commit, `git log -- biwak-feinheit-app` there lists
+  the deploys with their dates. Look it up before asking whether a
+  change reached production (decided 2026-12-03): `git merge-base
+  --is-ancestor <commit> <deployed>` answers it. Whether people used it
+  there is in production's data (a pulled copy, see "Data" in
+  `specs/verification.md`).
 - Push notifications (`specs/web-push.md`) need a VAPID key pair, made
   once: `uvx --from py-vapid vapid --gen` writes `private_key.pem`,
   `uvx --from py-vapid vapid --applicationServerKey` (in the same
