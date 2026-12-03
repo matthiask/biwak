@@ -2450,3 +2450,63 @@ the importer creates people in an existing organization without
 `lock_joined()`; `update_organization()` checks domains on the
 request's organization; `_invitee()` reads the person again without the
 lock; `_name_given()` calls `set_name()` without `actor=`.
+
+### The risks checked (2026-12-03)
+
+Round 14's risks, settled by four agents (notifications; files and docs;
+the import; people and locks), read-only in worktrees at `cec7f993`.
+Every bug was shown by a throwaway test, run again in this session (the
+importer's attachment race read from the code and the agent's test).
+
+**To fix**
+
+1. Import, a leak: with the "(internal)" twin merged into a visible
+   list, a new internal to-do listed after an unchanged internal one goes
+   into the visible list: `_twin()` takes the merge's replacement only
+   with `make` (`importer.py:2668`), `_internal_list()` caches the
+   visible list for the run (`:2618-2637`).
+2. Import: a list merged while a run works on its project: the run's
+   cached mappings put changed and new to-dos into the trashed source
+   (lost after 30 days, a restart doesn't recover them); `_note()` and
+   `_settle()` write back the cached `done`, dropping `merged_from`.
+   Organizations likewise: merged during a run, the next new person of
+   the company makes the source again (`REMADE`, `_mapping()`).
+3. Import: `_twin()` deletes the old mapping outside the new twin's
+   transaction (`importer.py:2681`): a run stopped in between loses
+   `merged_from` and `made_again`.
+4. Import: `_own_attachment()` reads the mapped row unlocked while
+   `delete_unused()` may delete it: a new row pointing at a deleted file.
+   The importer creates people without `lock_joined()`: an organization
+   converted meanwhile gets a staff member.
+5. Notifications: a mail only about reactions to a comment deleted
+   since is retried with the deleted text (the reactions' notifications
+   go, `_mailed()` finds none, nothing is checked).
+6. Notifications: a held "added you" mail's first attempt skips the
+   checks (no mails, deactivated, bounced): `retrying` is false
+   (`outbox/sending.py:340`).
+7. Files: files edited out before 2026-12-03 are never marked (only
+   docs, at their next version); a doc never versioned again keeps files
+   edited out within its last version window forever.
+8. People: `withdraw_invitation()` locks the invitee's row, later the
+   admins' (`lock_access(admins=True)`): a deadlock with a concurrent
+   deactivation of an invitee in no project (a 500).
+9. People: `update_organization()` and `set_signin()` check on the
+   request's organization: single sign-on set meanwhile, staff clear its
+   domains.
+10. People: `_invitee()` reads the person again without the lock: one
+    who started waiting meanwhile is activated out of lock order.
+11. People: the Django admin's save of a person deleted meanwhile is an
+    `IndexError` (`accounts/admin.py:154`); `add_member()` says
+    "deactivated" for an account deleted meanwhile.
+
+**No bug or moot:** "added you" mails taken for notification mails
+(`Notification.mail`); typing kept in memory (stored within a second,
+seen by `delete_unused()`); pastes between projects racing the deletion
+(`FOR KEY SHARE` against `SKIP LOCKED`, no deadlock); copying a doc in a
+template (`save_typing()` first); marking a project the own one while
+admins exist (refused). Edits during a `send_mails` run cost one needless
+rebuild at most.
+
+**Small risks left:** a mention removed at the moment the outbox gives
+up or puts back its mail; `_put_back()`'s delete and update racing a new
+notification (an `IntegrityError`, the next minute heals it).
