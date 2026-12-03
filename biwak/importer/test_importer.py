@@ -5,7 +5,7 @@ import datetime as dt
 import importlib
 import io
 import re
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 from unittest import mock
 from urllib.parse import unquote
 
@@ -30,7 +30,7 @@ from biwak.files import attachments
 from biwak.files.models import Attachment, FileVersion
 from biwak.importer import client as client_api, importer as importer_module, support
 from biwak.importer.importer import Importer, ImportRefused
-from biwak.importer.models import ImportedObject
+from biwak.importer.models import MERGED_FROM, ImportedObject
 from biwak.items import operations as ops, visibility
 from biwak.items.models import (
     Comment,
@@ -57,6 +57,23 @@ def at(text):
 # projects' locks, outside any project (mappings, people, organizations)
 WRITE = re.compile(r'^\s*(?:INSERT INTO|UPDATE|DELETE FROM) "(\w+)"')
 OWN_TABLES = ("importer_", "accounts_", "organizations_", "audit_")
+
+
+@contextmanager
+def stopped_at_twin():
+    """The run stops once just before creating an "(internal)" twin of a
+    list (``Importer._upsert()`` of one taken for new)"""
+    original, stopped = Importer._upsert, []
+
+    def upsert(importer, bc_type, rec, **kwargs):
+        new = importer._mappings.get((bc_type, rec["id"]), False) is None
+        if bc_type.startswith("Todolist::Internal") and new and not stopped:
+            stopped.append(bc_type)
+            raise ConnectionError("down")
+        return original(importer, bc_type, rec, **kwargs)
+
+    with mock.patch.object(Importer, "_upsert", upsert):
+        yield stopped
 
 
 class ImportCase(TestCase):
@@ -631,8 +648,12 @@ class QueriesTest(ImportCase):
         # its own under its lock, ``recompute_activity(project)``; 1,667
         # after what's created at the top of the project and the members
         # read the project again under its lock, merged meanwhile,
-        # verification round 11)
-        self.assertLessEqual(len(queries.captured_queries), 1667)
+        # verification round 11; 1,673 after what's written in a list reads
+        # the list's mappings again under the lock, merged meanwhile,
+        # verification round 14; 1,679 after new people join their
+        # organization as invited ones do, ``lock_joined()`` in a savepoint,
+        # verification round 14)
+        self.assertLessEqual(len(queries.captured_queries), 1679)
 
     def test_an_interrupted_run_leaves_the_activity_as_far_as_it_got(self):
         def fail(path):
@@ -3102,6 +3123,32 @@ class MovesTest(ImportCase):
         self.assertGreaterEqual(event.created_at, deleted)
         self.assertIsNone(event.actor)
 
+    def test_a_twin_made_again_after_a_stop(self):
+        """A run stopped before the twin made again was written makes it
+        again in the next one as such: now, by nobody (found 2026-12-03
+        among verification round 14's risks: the old mapping was deleted
+        before the twin's transaction)"""
+        self.client_.data["/todolists/3014/todos.json"][0] |= {
+            "visible_to_clients": False,
+            "updated_at": self.LATER,
+        }
+        self.run_import()
+        self.item("Kitchen plan (internal)").delete()
+        deleted = timezone.now()
+        week = {"id": 3014, "type": "Todolist", "title": "Week 1"}
+        self.client_.data["/todolists/3014/todos.json"].append(
+            self.new_todo(3016, "Boil potatoes", week)
+        )
+        with stopped_at_twin() as stopped, self.assertRaises(ConnectionError):
+            self.run_import()
+        self.assertEqual(stopped, ["Todolist::Internal"])
+        self.run_import()
+        again = self.item("Kitchen plan (internal)")
+        self.assertEqual(self.item("Boil potatoes").parent, again)
+        event = Event.objects.get(item=again, action=Action.CREATED)
+        self.assertGreaterEqual(event.created_at, deleted)
+        self.assertIsNone(event.actor)
+
     def test_visible_into_an_internal_folder_staying_where_it_is(self):
         """What is visible in Basecamp goes into the folder all the same"""
         box = self.box_moved_out()
@@ -3689,6 +3736,37 @@ class NewAttachmentsTest(ImportCase):
         self.run_import()
         attachment = Attachment.objects.get(name="new-7105.png")
         self.assertEqual(attachment.item, self.item("Budget"))
+
+    def test_deleted_meanwhile(self):
+        """The file's row deleted by the nightly ``delete_unused()`` after
+        the run found it: downloaded again (found 2026-12-03 among
+        verification round 14's risks: the text kept a deleted row's
+        key). The row is read again ``FOR KEY SHARE``, which the job
+        skips."""
+        self.run_import()
+        rec = self.client_.data["/todolists/302/todos.json"][0]
+        rec |= {
+            "title": "Negotiate the price again",
+            "updated_at": "2026-03-01T08:00:00.000Z",
+        }
+        original, deleted = Importer._own_attachment, []
+
+        def own_attachment(importer, known, text):
+            if not deleted:
+                deleted.append(known.key)
+                Attachment.objects.filter(pk=known.pk).delete()
+            return original(importer, known, text)
+
+        with mock.patch.object(Importer, "_own_attachment", own_attachment):
+            self.run_import()
+        todo = self.item("Negotiate the price again")
+        # (The deleted row is back: the test deleted it inside the run's
+        # transaction, rolled back)
+        row = Attachment.objects.exclude(key=deleted[0]).get(item=todo)
+        self.assertIn(f"attachment:{row.key}", todo.todo.notes)
+        self.assertNotIn(deleted[0], todo.todo.notes)
+        url = f"{support.BASE}/blobs/7001/download/menu.png"
+        self.assertEqual(self.client_.downloads.count(url), 2)
 
 
 class SharedAttachmentTest(ImportCase):
@@ -4593,6 +4671,77 @@ class PeopleTest(ImportCase):
             User.objects.get(email="ivy@example.org").organization, clients
         )
         self.assertFalse(Organization.objects.filter(name=imported.name).exists())
+
+    def test_merged_during_a_run(self):
+        """An organization merged while the run creates its company's
+        people: the next one goes into the target as if merged before
+        (decided 2026-12-03 by the user, verification round 14: the run
+        made the source again)"""
+        from biwak.organizations import operations as org_ops
+
+        self.run_import()
+        imported = User.objects.get(email="cleo@example.org").organization
+        clients = Organization.objects.create(name="Clients AG")
+        people = self.client_.data[f"/projects/{support.PROJECT}/people.json"]
+        for pid, name in ((8, "Ivy"), (9, "Jo")):
+            people.append(
+                support.person(
+                    pid,
+                    f"{name} Example",
+                    f"{name.lower()}@example.org",
+                    client=True,
+                    company=support.CLEO["company"],
+                )
+            )
+        original = Importer._match_or_create
+
+        def match_or_create(importer, person):
+            if person["id"] == 9:
+                org_ops.merge(imported, clients, actor=self.ada)
+            return original(importer, person)
+
+        with mock.patch.object(Importer, "_match_or_create", match_or_create):
+            self.run_import()
+        self.assertEqual(
+            User.objects.get(email="ivy@example.org").organization, clients
+        )
+        self.assertEqual(User.objects.get(email="jo@example.org").organization, clients)
+        self.assertFalse(Organization.objects.filter(name=imported.name).exists())
+
+    def test_an_organization_converted_meanwhile(self):
+        """An external organization made a client one after the run decided
+        on it: the collaborator isn't put into it, as for invitations
+        (``lock_joined()``; found 2026-12-03 among verification round 14's
+        risks)"""
+        freelance = organization("Example Freelance", kind="external")
+        people = self.client_.data[f"/projects/{support.PROJECT}/people.json"]
+        people.append(
+            support.person(
+                5,
+                "Finn Example",
+                "finn@example.org",
+                company={"id": 11, "name": "Example Freelance"},
+            )
+            | {"employee": False}
+        )
+        original = Importer._organization
+
+        def converted(importer, company, *, kind):
+            found = original(importer, company, kind=kind)
+            if found is not None and found.pk == freelance.pk:
+                Organization.objects.filter(pk=found.pk).update(kind="client")
+            return found
+
+        with mock.patch.object(Importer, "_organization", converted):
+            report = self.run_import()
+        finn = User.objects.get(email="finn@example.org")
+        self.assertIsNone(finn.organization)
+        self.assertFalse(finn.is_client)
+        self.assertIn(
+            "Finn Example <finn@example.org> is external and Example Freelance a"
+            " client organization: imported without an organization",
+            report.problems,
+        )
 
     def test_collaborators_without_a_company_are_individual_externals(self):
         people = self.client_.data[f"/projects/{support.PROJECT}/people.json"]
@@ -6228,6 +6377,225 @@ class ListMergedLaterTest(ImportCase):
         self.add("/todolists/301/todos.json", 0, 3091, "Wash the pots")
         self.run_import()
         self.assertIn_("Wash the pots", self.item("Budget"))
+
+    def merged_during_run(self, source, target, *, at_todo=None):
+        """``source`` merged into ``target`` in Biwak just as the run comes
+        to list 301 (or to the to-do ``at_todo``)"""
+        merged = []
+
+        def merge():
+            if not merged:
+                merged.append(True)
+                ops.merge_list(
+                    Item.objects.get(title=source),
+                    into=Item.objects.get(title=target),
+                    actor=self.ada,
+                )
+
+        todolist, todo = Importer._todolist, Importer._todo
+
+        def todolist_(importer, rec, project):
+            if rec["id"] == 301 and at_todo is None:
+                merge()
+            return todolist(importer, rec, project)
+
+        def todo_(importer, rec, *args):
+            if rec["id"] == at_todo:
+                merge()
+            return todo(importer, rec, *args)
+
+        stack = ExitStack()
+        stack.enter_context(mock.patch.object(Importer, "_todolist", todolist_))
+        stack.enter_context(mock.patch.object(Importer, "_todo", todo_))
+        return stack
+
+    def test_merged_during_a_run(self):
+        """Followed as if merged before the run (decided 2026-12-03 by the
+        user, verification round 14: changed and new to-dos went into the
+        trashed source)"""
+        budget = self.item("Budget")
+        self.change("/todolists/301/todos.json", 0, title="Buy more giraffe food")
+        self.add("/todolists/301/todos.json", 0, 3091, "Wash the pots")
+        self.change("/todolists/3014/todos.json", 0, title="Peel more potatoes")
+        with self.merged_during_run("Kitchen plan", "Budget"):
+            report = self.run_import()
+        self.assertEqual(report.trashed, [])
+        self.assertIn_("Buy more giraffe food", budget)
+        self.assertIn_("Wash the pots", budget)
+        self.assertIn_("Peel more potatoes", budget, group="Week 1")
+        self.assertFalse(Item.objects.filter(parent=self.item("Kitchen plan")).exists())
+        self.assertIn(
+            MERGED_FROM,
+            ImportedObject.objects.get(basecamp_type="Todolist", basecamp_id=301).done,
+        )
+        self.run_import()
+        self.assertIn_("Buy more giraffe food", budget)
+        self.assertIn_("Wash the pots", budget)
+        self.assertEqual(visibility.check(), [])
+
+    def test_merged_during_a_run_its_groups(self):
+        """Its groups, merged along, aren't taken for moved back by
+        Basecamp"""
+        budget = self.item("Budget")
+        self.change("/todolists/3014/todos.json", 0, title="Peel more potatoes")
+        with self.merged_during_run("Kitchen plan", "Budget"):
+            self.run_import()
+        self.assertIn_("Peel more potatoes", budget, group="Week 1")
+        self.assertEqual(Group.objects.get(title="Week 1").todolist_id, budget.pk)
+        self.assertEqual(visibility.check(), [])
+
+    def test_merged_during_a_run_changed_in_basecamp(self):
+        """Basecamp's change of the list itself doesn't change the target,
+        and its mapping keeps the merge's note (verification round 14:
+        written back without it)"""
+        budget = self.item("Budget")
+        ops.set_visibility(budget, visible=True, actor=self.ada)
+        self.client_.data["/todosets/300/todolists.json"][1] |= {
+            "visible_to_clients": False,
+            "updated_at": self.LATER,
+        }
+        with self.merged_during_run("Kitchen plan", "Budget"):
+            self.run_import()
+        mapped = ImportedObject.objects.get(basecamp_type="Todolist", basecamp_id=301)
+        self.assertEqual(mapped.object_id, budget.pk)
+        self.assertIn(MERGED_FROM, mapped.done)
+        budget.refresh_from_db()
+        self.assertTrue(budget.is_client_visible)
+        self.assertIn_("Buy giraffe food", budget)
+        self.assertEqual(visibility.check(), [])
+
+    def test_merged_during_its_to_dos_changed_in_basecamp(self):
+        """Merged after the run changed the list: what the run notes on the
+        list's mapping afterwards keeps the merge's note"""
+        self.client_.data["/todosets/300/todolists.json"][1] |= {
+            "visible_to_clients": False,
+            "updated_at": self.LATER,
+        }
+        with self.merged_during_run("Kitchen plan", "Budget", at_todo=3011):
+            self.run_import()
+        mapped = ImportedObject.objects.get(basecamp_type="Todolist", basecamp_id=301)
+        self.assertEqual(mapped.object_id, self.item("Budget").pk)
+        self.assertIn(MERGED_FROM, mapped.done)
+        self.assertEqual(visibility.check(), [])
+
+    def test_merged_while_made_visible(self):
+        """Merged while the run takes the internal to-dos of a list made
+        visible in Basecamp into its twin: its mapping keeps the merge's
+        note when the run notes it's done with them"""
+        self.client_.data["/todosets/300/todolists.json"][0] |= {
+            "visible_to_clients": True,
+            "updated_at": self.LATER,
+        }
+        with self.merged_during_run("Budget", "Kitchen plan", at_todo=3021):
+            self.run_import()
+        mapped = ImportedObject.objects.get(basecamp_type="Todolist", basecamp_id=302)
+        self.assertEqual(mapped.object_id, self.item("Kitchen plan").pk)
+        self.assertIn(MERGED_FROM, mapped.done)
+        self.assertFalse(self.item("Negotiate the price").is_client_visible)
+        self.assertEqual(visibility.check(), [])
+
+    def test_its_twin_merged_into_a_visible_list_during_a_run(self):
+        """The twin merged into a visible list after the run used it: the
+        next new internal to-do goes into the target's new twin, not into
+        the trashed twin, nor into the visible target"""
+        ops.create_list(
+            project=self.project, title="Menu", creator=self.ada, visible=True
+        )
+        self.add(
+            "/todolists/301/todos.json",
+            1,
+            3093,
+            "Hide the receipts",
+            visible_to_clients=False,
+        )
+        self.change(
+            "/todolists/301/todos.json", 1, title="Raise the rate for Cleo again"
+        )
+        with self.merged_during_run("Kitchen plan (internal)", "Menu", at_todo=3093):
+            report = self.run_import()
+        self.assertIn_("Hide the receipts", self.item("Menu (internal)"))
+        # Counted and named once
+        self.assertEqual(report.counts["to-dos"]["created"], 1)
+        self.assertEqual(
+            [line for line in report.internal if "Hide the receipts" in line],
+            ["to-do 3093 ('Hide the receipts') into list \"Kitchen plan (internal)\""],
+        )
+        self.assertEqual(
+            self.item("Raise the rate for Cleo again").parent.title, "Menu"
+        )
+        self.assertEqual(visibility.check(), [])
+
+    def test_its_twin_into_an_imported_visible_list(self):
+        """The target's own to-dos go on into it, its new twin takes only
+        the twin's"""
+        budget = self.item("Budget")
+        ops.set_visibility(budget, visible=True, actor=self.ada)
+        self.merge("Kitchen plan (internal)", "Budget")
+        self.add(
+            "/todolists/301/todos.json",
+            1,
+            3093,
+            "Hide the receipts",
+            visible_to_clients=False,
+        )
+        self.add(
+            "/todolists/302/todos.json",
+            0,
+            3094,
+            "Count the coins",
+            visible_to_clients=True,
+        )
+        self.run_import()
+        self.assertIn_("Hide the receipts", self.item("Budget (internal)"))
+        self.assertIn_("Count the coins", budget)
+        self.assertEqual(visibility.check(), [])
+
+    def test_its_twin_into_a_visible_list_after_a_stop(self):
+        """A run stopped before the target's new twin was written makes it
+        in the next one (found 2026-12-03 among verification round 14's
+        risks: the twin's mapping was deleted before its transaction, the
+        next run made "Kitchen plan (internal)" again)"""
+        ops.create_list(
+            project=self.project, title="Menu", creator=self.ada, visible=True
+        )
+        self.merge("Kitchen plan (internal)", "Menu")
+        self.add(
+            "/todolists/301/todos.json",
+            1,
+            3093,
+            "Hide the receipts",
+            visible_to_clients=False,
+        )
+        with stopped_at_twin() as stopped, self.assertRaises(ConnectionError):
+            self.run_import()
+        self.assertEqual(stopped, ["Todolist::Internal"])
+        self.run_import()
+        self.assertIn_("Hide the receipts", self.item("Menu (internal)"))
+        self.assertEqual(
+            Item.objects.filter(title="Kitchen plan (internal)").count(), 1
+        )
+        self.assertEqual(visibility.check(), [])
+
+    def test_its_twin_into_a_visible_list_after_an_unchanged_one(self):
+        """A new internal to-do listed after an unchanged internal one goes
+        into the target's new twin, not into the visible target (found
+        2026-12-03 among verification round 14's risks: the run kept the
+        target for the twin)"""
+        ops.create_list(
+            project=self.project, title="Menu", creator=self.ada, visible=True
+        )
+        self.merge("Kitchen plan (internal)", "Menu")
+        self.add(
+            "/todolists/301/todos.json",
+            1,
+            3093,
+            "Hide the receipts",
+            visible_to_clients=False,
+        )
+        self.run_import()
+        self.assertIn_("Hide the receipts", self.item("Menu (internal)"))
+        self.assertFalse(self.item("Hide the receipts").is_client_visible)
+        self.assertEqual(visibility.check(), [])
 
 
 class StartDatesTest(ImportCase):

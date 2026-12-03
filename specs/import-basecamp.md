@@ -3,7 +3,7 @@
 For moving an existing team over: reads the Basecamp API and creates
 projects, people and items.
 
-**Status:** built (2026-11-21), the download cache 2026-11-22, fewer queries 2026-11-23, email forwards 2026-11-23, the answer cache 2026-11-23, organizations by domain 2026-11-23, renewing the token 2026-11-27, verification round 2's decisions (moved, read-only, restored, subscribers, undoing now, new in the trash) 2026-11-28, round 3's (moved into and out of the trash, subscribers who see the item, `--since` and restores, the project's fields) 2026-11-28, the verification's risks (questions' visibility, twins in the trash and in other projects, trashing dated now, shared files' projects, links to answers and columns, the answer cache's pages, people mapped meanwhile, occurrences' people asked, questions, forwards and groups missing from the listings) 2026-11-28, verification round 4's decisions (the Basecamp project on the mapping, groups' to-dos listed elsewhere, containers made visible, fresh listings for trashing, docs of creators who can't write, trashing dated now, inactive people asked) 2026-11-29, round 5's (interrupted runs, what staff moved out, containers' visibility only where Basecamp changed it, the trashed listing for restoring, answers given again, repeating past the end, pending typing) 2026-11-29, the risks checked again (moved into internal places across projects, two series, groups moved, missing columns, forwards' replies' links, dry runs and mappings, bookmarks of moved items, companies of both kinds) 2026-11-29, round 6's (groups moved out of internal lists, moved to the top as internal, groups' settings, typing inside what's switched or moved, today's imported occurrence, completed in both, card tables without columns) 2026-11-29, after round 6 (groups moved to another Basecamp project) 2026-11-29, round 7's (folders nested the other way, matched next to-dos as Biwak's, dry runs naming what moves into twins, titles too long) 2026-11-29, round 8's (dry runs and moves into what they don't create, dry runs' matches cut, folders nested the other way: the switch, the trash, one staying where it is; groups' internal to-dos named once) 2026-11-29, round 8's decisions (older comments on matched next to-dos, Basecamp's move after undoing an opposite nesting dated now; moves into an internal folder staying where it is, checked; internal ones into an internal folder staff moved into a visible one going into the twin; twins deleted in Biwak made again) 2026-11-29, round 9's (folders staff made visible, twins made again: dated now, their groups in later runs) 2026-11-29, round 10's (files stored before the projects' locks, only the import's projects' activity, what's new in something moved to another project locked in id order, a deleted twin's mapping before the locks, what follows an operation under the lock) 2026-11-29. Not built: other people's bookmarks (the API
+**Status:** built (2026-11-21), the download cache 2026-11-22, fewer queries 2026-11-23, email forwards 2026-11-23, the answer cache 2026-11-23, organizations by domain 2026-11-23, renewing the token 2026-11-27, verification round 2's decisions (moved, read-only, restored, subscribers, undoing now, new in the trash) 2026-11-28, round 3's (moved into and out of the trash, subscribers who see the item, `--since` and restores, the project's fields) 2026-11-28, the verification's risks (questions' visibility, twins in the trash and in other projects, trashing dated now, shared files' projects, links to answers and columns, the answer cache's pages, people mapped meanwhile, occurrences' people asked, questions, forwards and groups missing from the listings) 2026-11-28, verification round 4's decisions (the Basecamp project on the mapping, groups' to-dos listed elsewhere, containers made visible, fresh listings for trashing, docs of creators who can't write, trashing dated now, inactive people asked) 2026-11-29, round 5's (interrupted runs, what staff moved out, containers' visibility only where Basecamp changed it, the trashed listing for restoring, answers given again, repeating past the end, pending typing) 2026-11-29, the risks checked again (moved into internal places across projects, two series, groups moved, missing columns, forwards' replies' links, dry runs and mappings, bookmarks of moved items, companies of both kinds) 2026-11-29, round 6's (groups moved out of internal lists, moved to the top as internal, groups' settings, typing inside what's switched or moved, today's imported occurrence, completed in both, card tables without columns) 2026-11-29, after round 6 (groups moved to another Basecamp project) 2026-11-29, round 7's (folders nested the other way, matched next to-dos as Biwak's, dry runs naming what moves into twins, titles too long) 2026-11-29, round 8's (dry runs and moves into what they don't create, dry runs' matches cut, folders nested the other way: the switch, the trash, one staying where it is; groups' internal to-dos named once) 2026-11-29, round 8's decisions (older comments on matched next to-dos, Basecamp's move after undoing an opposite nesting dated now; moves into an internal folder staying where it is, checked; internal ones into an internal folder staff moved into a visible one going into the twin; twins deleted in Biwak made again) 2026-11-29, round 9's (folders staff made visible, twins made again: dated now, their groups in later runs) 2026-11-29, round 10's (files stored before the projects' locks, only the import's projects' activity, what's new in something moved to another project locked in id order, a deleted twin's mapping before the locks, what follows an operation under the lock) 2026-11-29, round 14's risks (merges during a run followed, twins' mappings replaced in their transaction, files and organizations joined under their locks) 2026-12-03. Not built: other people's bookmarks (the API
 only gives the token owner's). Dropped (decided 2026-11-23):
 `--lazy-files` (fetching old attachments when first opened: nothing to
 fetch once the Basecamp account is cancelled) and the import as a job in
@@ -387,6 +387,13 @@ verification round 8: the dry run crashed).
   429 waits) under the lock, holding up everybody in the project. A
   file the transaction then refuses or skips is deleted again
   (`attachments.cleans_up_files`), and so is one the text didn't take.
+  A file imported before is read again with its row locked `FOR KEY
+  SHARE` in the transaction, as pasted files are
+  (`attachments.share_seen()`), so the nightly `delete_unused()` skips
+  it; deleted meanwhile, it's downloaded again, as one deleted before,
+  and the transaction begun again (found 2026-12-03 among verification
+  round 14's risks: the text kept the deleted row's key, or a new row
+  pointed at a file deleted after the commit; `_own_attachment()`).
   A dry run downloads nothing, as before. **What follows an operation**
   (the original times, `_stamp()`; a completion's time; subscribers;
   in or out of the trash with a container, `_in_trash()`,
@@ -484,9 +491,14 @@ project. Waiting for Basecamp's account export to confirm the plan.
   internal to-dos there, visible to clients): they go into a new
   "<target> (internal)" twin of the target, in its project, made by the
   import now (`Importer._shown_by_merge()`); the twin's mapping moves
-  there, still noted `merged_from`, so it keeps the target's name. What
+  there, still noted `merged_from` (in the new twin's transaction, as a
+  twin made again), so it keeps the target's name. What
   the merge brought into the target stays there until Basecamp changes
-  it. Nothing internal becomes visible through the import.
+  it. Nothing internal becomes visible through the import: the run never
+  keeps a visible list for internal to-dos, and an unchanged internal
+  to-do doesn't take the target for the twin (found 2026-12-03 among
+  verification round 14's risks: the next new internal one went into
+  the visible target).
   Basecamp's changes of the list itself (title, description, visibility,
   archiving, trashing and restoring) don't change the target
   (`Importer._merged_list()`): it's another list, which may be imported
@@ -519,6 +531,19 @@ project. Waiting for Basecamp's account export to confirm the plan.
   among verification round 13's risks: the lowest mapping was taken,
   `Importer._internal_where_it_is()`). The source restored from the trash stays empty and
   isn't imported into (consistency: a merged project stays archived).
+  **Merged during a run** (decided 2026-12-03 by the user, verification
+  round 14: the run's cached mappings and the list it was working in put
+  changed and new to-dos into the trashed source, lost after 30 days, and
+  its notes on the mapping dropped `merged_from`): followed as if merged
+  before the run. What's written in a list (a new to-do, card or group,
+  the list itself, a to-do moved there) reads the mappings the run read
+  the list through again under the project's lock, in its transaction
+  (`Importer._follow_lists()`; the merge takes the same lock), and goes
+  into the list they point at now; an internal to-do whose twin was
+  merged into a list clients see goes into that list's new twin
+  (`_TwinShownMeanwhile`, the to-do imported again). What the run notes
+  on a mapping is written into its `done` as it is now, not the run's
+  copy of it (`Importer._save_mapping()`).
 - **Archived projects** depend on the export: if it makes a browsable
   archive easily, archived projects may not be imported at all;
   otherwise a cutoff by `updated_at` (open).
@@ -654,7 +679,10 @@ same way.
   creation in Basecamp, by the creator of what went into it). Its groups
   are made again in later runs too, and after a run stopped halfway: the
   twin's mapping notes when it was made again (`done["made_again"]`),
-  and a group whose mapping is older and points at a deleted group was
+  written with the new twin in its transaction, which deletes the old
+  mapping too (found 2026-12-03 among verification round 14's risks:
+  deleted before it, a run stopped in between lost the note and made the
+  twin as a first import's), and a group whose mapping is older and points at a deleted group was
   deleted with the old twin (verification round 9: only twins made
   again in the same run got their groups); one staff delete in the twin
   made again stays deleted. An internal folder
@@ -749,7 +777,17 @@ same way.
   (decided 2026-11-22: renaming the own organization made every run
   create the company again); its collaborators are externals without
   one. **Merging organizations** moves the mapping to the organization
-  merged into (`organizations.operations.merge()`), so a merge sticks.
+  merged into (`organizations.operations.merge()`), so a merge sticks,
+  also one made during a run: the run reads the mapping again when its
+  organization is gone and follows it (decided 2026-12-03 by the user,
+  verification round 14: the run's copy pointed at the deleted source,
+  and the next new person of the company made it again). **New people
+  join their organization as invited ones do** (`lock_joined()`): its
+  kind is decided on as it is under the lock, so one converted meanwhile
+  to the other kind gets nobody who doesn't fit (imported without an
+  organization, reported), and one merged or deleted meanwhile is looked
+  up again (found 2026-12-03 among verification round 14's risks: a
+  staff member went into an organization made a client one).
   **Without a company the domain decides** (decided by the user
   2026-11-23: people removed from Basecamp have no company, so staff of
   the own organization's domain who left were imported as individual

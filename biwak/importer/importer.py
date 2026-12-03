@@ -13,6 +13,7 @@ counts per kind, lists the people who would be created and the problems.
 
 import copy
 import datetime as dt
+import json
 import re
 import time
 from collections import Counter, defaultdict
@@ -23,8 +24,9 @@ from zoneinfo import ZoneInfo
 from bs4 import BeautifulSoup
 from django.conf import settings
 from django.contrib.contenttypes.models import ContentType
+from django.core.exceptions import ValidationError
 from django.core.files.base import ContentFile
-from django.db import DatabaseError, transaction
+from django.db import DatabaseError, connection, transaction
 from django.db.models import Max, Q
 from django.utils import timezone, translation
 
@@ -523,6 +525,36 @@ class _MergedMeanwhile(Exception):
     (``Importer._follow_merge()``)"""
 
 
+class _ListMergedMeanwhile(Exception):
+    """A list (card table, "(internal)" twin) the recording is written in
+    was merged in Biwak into another one meanwhile: its transaction begun
+    again in that one (``Importer._follow_lists()``)"""
+
+
+class _TwinShownMeanwhile(Exception):
+    """The "(internal)" twin an internal to-do goes into was merged in Biwak
+    meanwhile into a list clients see: the to-do is imported again, into
+    that list's new twin (``Importer._todo()``)"""
+
+
+class _FileGoneMeanwhile(Exception):
+    """The row of a file imported before, which a text being converted
+    uses, was deleted meanwhile (``ops.delete_unused()``): its transaction
+    begun again with the file downloaded again (``Importer._write()``)"""
+
+    def __init__(self, bc_id, pk):
+        super().__init__(bc_id, pk)
+        self.bc_id, self.pk = bc_id, pk
+
+
+def _list_mapping(bc_type):
+    """Whether mappings of the type point at lists (``list_merged()`` moves
+    them): lists, card tables and their "(internal)" twins"""
+    return bc_type in {"Todolist", "Kanban::Board"} or (
+        bc_type.startswith("Todolist::Internal")
+    )
+
+
 class Importer(Resolver):
     def __init__(
         self,
@@ -603,6 +635,11 @@ class Importer(Resolver):
         self._container_is_board = False
         self._container_project = None
         self._internal_lists = {}
+        # Item ID of a list: the keys of the mappings it was read through,
+        # read again under the locks of what's written in it
+        # (``_follow_lists()``); and the key's list
+        self._list_keys = defaultdict(set)
+        self._list_of_key = {}
         # The twins made again after staff deleted them (``_twin()``), item
         # ID: when (noted on their mappings): their groups older than that
         # are made again too (``_internal_group()``)
@@ -742,10 +779,17 @@ class Importer(Resolver):
         model = ContentType.objects.get_for_id(mapped.content_type_id).model_class()
         target = model._base_manager.filter(pk=mapped.object_id).first()
         if target is None and bc_type in REMADE:
-            # A dry run deletes nothing (found 2026-11-29 in the risks
-            # checked again)
-            if not self.dry:
-                mapped.delete()
+            # Only while it still points at what's gone: an organization
+            # merged meanwhile moved it to the target, which is followed
+            # (decided 2026-12-03 by the user, verification round 14: the
+            # source was made again). A dry run deletes nothing (found
+            # 2026-11-29 in the risks checked again).
+            gone = ImportedObject.objects.filter(
+                pk=mapped.pk, object_id=mapped.object_id
+            )
+            if not (gone.exists() if self.dry else gone.delete()[0]):
+                del self._mappings[key]
+                return self._mapping(bc_type, bc_id)
             self._mappings[key] = None
             return None, None
         if target is None:
@@ -753,7 +797,18 @@ class Importer(Resolver):
             mapped.deleted_at = timezone.now()
             if not self.dry:
                 mapped.save(update_fields=["deleted_at"])
+        elif _list_mapping(bc_type):
+            self._read_through(key, target.pk)
         return mapped, target
+
+    def _read_through(self, key, pk):
+        """Notes that the list ``pk`` was read through the mapping ``key``
+        (``_list_keys``): a key is one list's"""
+        old = self._list_of_key.get(key)
+        if old is not None and old != pk:
+            self._list_keys[old].discard(key)
+        self._list_of_key[key] = pk
+        self._list_keys[pk].add(key)
 
     def _remember(self, bc_type, bc_id, obj, **state):
         """``state``: the recording's (``_state()``), when it was read
@@ -781,6 +836,8 @@ class Importer(Resolver):
                 setattr(mapped, name, value)
             mapped.save(update_fields=list(fields))
         self._mappings[key] = mapped
+        if _list_mapping(bc_type):
+            self._read_through(key, obj.pk)
 
     def _upsert(
         self,
@@ -793,6 +850,7 @@ class Importer(Resolver):
         into=None,
         prepare=None,
         texts=True,
+        done=None,
     ):
         """Creates the Biwak object of the recording or updates the one
         imported before; in a dry run only counts. Each in a transaction
@@ -807,7 +865,8 @@ class Importer(Resolver):
         at its start (``_lock()``); ``prepare``: what a new one needs
         before the transaction, called before it (an upload's file,
         downloaded and stored, ``_write()``); ``texts``: whether it
-        converts the recording's texts (not a twin's)."""
+        converts the recording's texts (not a twin's); ``done``: noted on
+        a new one's mapping, written with it (``ImportedObject.done``)."""
         mapped, found = self._mapping(bc_type, rec["id"])
         if self.dry and (bc_type, rec["id"]) in self._dry_matches:
             # Matched to Biwak's next to-do: an update (``_match_next()``),
@@ -856,6 +915,7 @@ class Importer(Resolver):
             into=into,
             prepare=prepare,
             texts=texts,
+            done=done,
         )
 
     @attachments.cleans_up_files
@@ -872,6 +932,7 @@ class Importer(Resolver):
         into,
         prepare,
         texts,
+        done=None,
     ):
         """``_upsert()``'s transaction. Basecamp's files are downloaded and
         stored before it, outside the projects' locks (decided 2026-11-29
@@ -879,24 +940,41 @@ class Importer(Resolver):
         lock), as uploads and mail replies store theirs; the transaction
         only saves their rows. One refused or skipped then (``_Skip``, an
         error) is deleted again (``cleans_up_files``), and so is one the
-        text didn't use."""
+        text didn't use. A file imported before whose row was deleted
+        meanwhile (``_FileGoneMeanwhile``) is downloaded again, as one
+        deleted before (``REMADE``), and the transaction begun again."""
         if found is None and prepare is not None:
             prepare()
         # Inside another one's lock (a twin made while moving): nothing
         # downloaded there
         nested = self._writing
-        if texts and not nested:
-            self._store_files(rec)
-        try:
-            with self._locked(found if found is not None else into, *twins):
-                return self._written(
-                    bc_type, rec, found, create=create, update=update, follow=follow
-                )
-        finally:
-            if not nested:
-                self._unused_files()
+        for attempt in range(LOCK_TRIES):
+            if texts and not nested:
+                self._store_files(rec)
+            try:
+                with self._locked(found if found is not None else into, *twins):
+                    return self._written(
+                        bc_type,
+                        rec,
+                        found,
+                        create=create,
+                        update=update,
+                        follow=follow,
+                        done=done,
+                    )
+            except _FileGoneMeanwhile as gone:
+                if nested or attempt == LOCK_TRIES - 1:
+                    raise
+                ImportedObject.objects.filter(
+                    basecamp_type=ATTACHMENT, basecamp_id=gone.bc_id, object_id=gone.pk
+                ).delete()
+                self._mappings[ATTACHMENT, gone.bc_id] = None
+            finally:
+                if not nested:
+                    self._unused_files()
+        raise AssertionError("unreachable")
 
-    def _written(self, bc_type, rec, found, *, create, update, follow):
+    def _written(self, bc_type, rec, found, *, create, update, follow, done=None):
         """``_write()`` under the locks"""
         if found is None:
             found = create()
@@ -905,6 +983,8 @@ class Importer(Resolver):
             self._in_trash(found)
             # Read completely with it unless the caller follows it
             state = {} if follow else self._state(rec)
+            if done:
+                state["done"] = done
             self._remember(bc_type, rec["id"], found, **state)
             self._created.add((bc_type, rec["id"]))
         else:
@@ -949,7 +1029,12 @@ class Importer(Resolver):
                     # Into the project imported into, not into something
                     # in it (which the operations read again)
                     self._follow_merge()
-            except (locks.Busy, ops.MovedAway, _MergedMeanwhile) as exc:
+            except (
+                locks.Busy,
+                ops.MovedAway,
+                _MergedMeanwhile,
+                _ListMergedMeanwhile,
+            ) as exc:
                 # Rolled back: its locks go
                 stack.__exit__(type(exc), exc, exc.__traceback__)
                 if attempt == LOCK_TRIES - 1:
@@ -1034,6 +1119,56 @@ class Importer(Resolver):
             # By its id: the instance may be stale (moved meanwhile), its
             # project is read under the locks
             lock_projects_of(getattr(item, "pk", item))
+        if self._follow_lists(found):
+            raise _ListMergedMeanwhile
+
+    def _follow_lists(self, item):
+        """A list (card table, twin) read through its mappings
+        (``_list_keys``), read again under the locks of what's written in
+        it: merged in Biwak meanwhile, the instance becomes the list its
+        mappings point at now, as if it was merged before the run (decided
+        2026-12-03 by the user, verification round 14: the run's cached
+        mappings put changed and new to-dos into the trashed source), and
+        the run's mappings are those read now. Whether it changed.
+        ``_TwinShownMeanwhile`` for a twin merged into a list clients see
+        other than its original: what's internal doesn't go there
+        (``_shown_by_merge()``)."""
+        keys = self._list_keys.get(getattr(item, "pk", None))
+        if not keys or self.dry or not isinstance(item, Item):
+            return False
+        either = Q()
+        for bc_type, bc_id in keys:
+            either |= Q(basecamp_type=bc_type, basecamp_id=bc_id)
+        rows = list(ImportedObject.objects.filter(either))
+        moved = [row for row in rows if row.object_id != item.pk]
+        if not moved:
+            return False
+        for row in rows:
+            key = (row.basecamp_type, row.basecamp_id)
+            self._mappings[key] = row
+            self._read_through(key, row.object_id)
+        self._internal_lists = {
+            key: twin
+            for key, twin in self._internal_lists.items()
+            if twin is None or twin.pk != item.pk
+        }
+        target = Item.objects.filter(pk=moved[0].object_id).first()
+        if target is None:
+            return False
+        for row in moved:
+            if not row.basecamp_type.startswith("Todolist::Internal"):
+                continue
+            original = (
+                self._find(*self._twin_key())
+                if self._container is not None
+                and self._container["id"] == row.basecamp_id
+                else None
+            )
+            if self._shown_by_merge(row, target, original):
+                raise _TwinShownMeanwhile
+        item.pk = target.pk
+        item.refresh_from_db()
+        return True
 
     def _too_long(self, bc_type, rec):
         """Reports a title the run cuts (``fit()``), new or changed"""
@@ -1103,6 +1238,7 @@ class Importer(Resolver):
         state = self._state(rec)
         mapped = self._mappings.get((bc_type, rec["id"]))
         seen = self._visible_seen.pop((bc_type, rec["id"]), None)
+        noted = {}
         if (
             mapped is not None
             and seen is not None
@@ -1110,13 +1246,39 @@ class Importer(Resolver):
         ):
             # What Basecamp had of its visibility (``_visibility()``), with
             # the state in one query
-            state["done"] = mapped.done | {"visible": seen}
-        ImportedObject.objects.filter(
-            basecamp_type=bc_type, basecamp_id=rec["id"]
-        ).update(**state)
-        if mapped := self._mappings.get((bc_type, rec["id"])):
-            for name, value in state.items():
-                setattr(mapped, name, value)
+            noted = {"visible": seen}
+        self._save_mapping(bc_type, rec["id"], noted, **state)
+
+    def _save_mapping(self, bc_type, bc_id, noted, **fields):
+        """Writes ``fields`` and what ``noted`` notes (None removes) on the
+        mapping, the rest of its ``done`` as it is now, and keeps it as
+        written: a list merged in Biwak meanwhile keeps the merge's note
+        and target (found 2026-12-03 among verification round 14's risks:
+        the run's copy was written back, dropping ``merged_from``)"""
+        table = ImportedObject._meta.db_table
+        sets = [f"{name} = %s" for name in fields]
+        params = list(fields.values())
+        if noted:
+            sets.append("done = (done || %s::jsonb) - %s::text[]")
+            params += [
+                json.dumps({k: v for k, v in noted.items() if v is not None}),
+                [k for k, v in noted.items() if v is None],
+            ]
+        with connection.cursor() as cursor:
+            cursor.execute(
+                f"UPDATE {table} SET {', '.join(sets)}"
+                " WHERE basecamp_type = %s AND basecamp_id = %s"
+                " RETURNING object_id, done",
+                [*params, bc_type, bc_id],
+            )
+            row = cursor.fetchone()
+        mapped = self._mappings.get((bc_type, bc_id))
+        if mapped is None or row is None:
+            return
+        for name, value in fields.items():
+            setattr(mapped, name, value)
+        mapped.object_id = row[0]
+        mapped.done = json.loads(row[1]) if isinstance(row[1], str) else row[1]
 
     def _follow(
         self,
@@ -1258,39 +1420,74 @@ class Importer(Resolver):
                 org_name = (
                     existing.name if existing is not None else normalize_name(company)
                 )
-                self.problem(
-                    f"{name} <{email}> is {'a client' if client else 'external'}"
-                    f" and {org_name} {'an external' if client else 'a client'}"
-                    " organization: imported without an organization"
-                )
+                self._misfit(name, email, org_name, client=client)
         label = f"{name} <{email}> ({kind}{', active' if active else ''}"
         label += f"{', ' + company if company and fits else ''}"
         label += f"{', ' + by_domain.name + ' by the address' if by_domain else ''})"
         self.report.people.append(label)
         if self.dry:
             return None
-        if by_domain is not None:
-            organization = by_domain
-        elif (client or external) and fits:
-            organization = self._organization(
-                person.get("company") or {},
-                kind=new_kind or (OrgKind.CLIENT if client else OrgKind.EXTERNAL),
-            )
-        elif client or external:
-            organization = None
-        else:
-            organization = Organization.objects.own()
-        user = User.objects.create_user(
+
+        def organization_():
+            if by_domain is not None:
+                return self._organization_by_domain(email, client=client)
+            if (client or external) and fits:
+                return self._organization(
+                    person.get("company") or {},
+                    kind=new_kind or (OrgKind.CLIENT if client else OrgKind.EXTERNAL),
+                )
+            if client or external:
+                return None
+            return Organization.objects.own()
+
+        user = self._create_person(
             email,
-            full_name=name,
-            is_client=client,
-            organization=organization,
-            is_active=active,
+            name,
+            client=client,
+            active=active,
+            organization=by_domain if by_domain is not None else organization_(),
+            again=organization_,
         )
         by_pk, by_email = self._people()
         by_pk[user.pk] = user
         by_email.setdefault(user.email.upper(), user)
         return user
+
+    def _create_person(self, email, name, *, client, active, organization, again):
+        """The person created in ``organization``, joining it as invitations
+        do (``lock_joined()``): its kind decided on as it is under the lock,
+        converted meanwhile it's none (found 2026-12-03 among verification
+        round 14's risks: a staff member went into an organization made a
+        client one); merged or deleted meanwhile, the one ``again()`` gives
+        now"""
+        for attempt in range(LOCK_TRIES):
+            try:
+                with transaction.atomic():
+                    joined = org_ops.lock_joined(organization)
+                    if joined is not None and not joined.fits(is_client=client):
+                        self._misfit(name, email, joined.name, client=client)
+                        organization = None
+                    return User.objects.create_user(
+                        email,
+                        full_name=name,
+                        is_client=client,
+                        organization=organization,
+                        is_active=active,
+                    )
+            except ValidationError, locks.Busy:
+                if attempt == LOCK_TRIES - 1:
+                    raise
+                organization = again()
+        raise AssertionError("unreachable")
+
+    def _misfit(self, name, email, org_name, *, client):
+        """Reports a person imported without the organization of their
+        company, which is of the other kind"""
+        self.problem(
+            f"{name} <{email}> is {'a client' if client else 'external'}"
+            f" and {org_name} {'an external' if client else 'a client'}"
+            " organization: imported without an organization"
+        )
 
     def _people(self):
         """Everybody, by ID and by address (``iexact`` compares in upper
@@ -1668,7 +1865,10 @@ class Importer(Resolver):
             self._remember(ATTACHMENT, entry["id"], known)
             self._count(ATTACHMENT, "created")
         else:
+            pk = known.pk
             known = self._own_attachment(known, text)
+            if known is None:
+                raise _FileGoneMeanwhile(entry["id"], pk)
         bang = "!" if known.is_image else ""
         return f"{bang}[{known.name}](attachment:{known.key})"
 
@@ -1723,7 +1923,13 @@ class Importer(Resolver):
         file, which goes with its last row (specs/files.md; found
         2026-11-28: the second text showed a plain "attachment"). A new
         item's (``text["item"]`` None) is linked by the operation creating
-        it, as the author's upload."""
+        it, as the author's upload. Read again ``FOR KEY SHARE``, as
+        ``attachments.share_seen()`` does: ``delete_unused()`` skips it
+        until the commit, or it was deleted meanwhile (None; found
+        2026-12-03 among verification round 14's risks: the text kept a
+        deleted row's key, or a new row a file deleted after the commit)."""
+        if not self._key_share(known):
+            return None
         item, author = text["item"], text["author"]
         if item is not None and known.item_id == item.pk:
             self._count(ATTACHMENT, "updated")
@@ -1738,8 +1944,14 @@ class Importer(Resolver):
             # it, for the same new item) has it
             self._count(ATTACHMENT, "updated")
             return known
-        if item is not None and (
-            found := Attachment.objects.filter(item=item, file=known.file.name).first()
+        if (
+            item is not None
+            and (
+                found := Attachment.objects.filter(
+                    item=item, file=known.file.name
+                ).first()
+            )
+            and self._key_share(found)
         ):
             self._count(ATTACHMENT, "updated")
             return found
@@ -1754,6 +1966,17 @@ class Importer(Resolver):
             content_type=known.content_type,
             uploaded_by=author,
         )
+
+    def _key_share(self, attachment):
+        """Locks the attachment's row ``FOR KEY SHARE``; whether it's still
+        there"""
+        with connection.cursor() as cursor:
+            cursor.execute(
+                f"SELECT id FROM {Attachment._meta.db_table} WHERE id = %s"
+                " FOR KEY SHARE",
+                [attachment.pk],
+            )
+            return cursor.fetchone() is not None
 
     def _text_project(self, text):
         """Where the files of a text go: its item's project, which may have
@@ -2507,7 +2730,10 @@ class Importer(Resolver):
             return False
         if item.parent_id == original.pk:
             return True
-        return Item.objects.descendants(original).filter(pk=item.pk).exists()
+        if Item.objects.descendants(original).filter(pk=item.pk).exists():
+            return True
+        # Merged meanwhile into the list it's in (``_follow_lists()``)
+        return self._follow_lists(original) and self._still_inside(item, container)
 
     def _visibility(self, bc_type, rec, item, visible):
         """The visibility to clients of a container (a list, card table,
@@ -2550,8 +2776,7 @@ class Importer(Resolver):
             if value is not None
         }
         if noted != mapped.done:
-            mapped.done = noted
-            mapped.save(update_fields=["done"])
+            self._save_mapping(bc_type, rec["id"], done)
 
     def _container_visible(self, bc_type, rec, item, visible):
         """A list's, card table's or top-level folder's visibility after
@@ -2615,7 +2840,8 @@ class Importer(Resolver):
         bc_type = "Kanban::Board" if self._container_is_board else "Todolist"
         where = where or self._container_project
         key = (bc_type, container["id"], where.pk if where is not None else None)
-        if key not in self._internal_lists:
+        item = self._internal_lists.get(key, UNKNOWN)
+        if item is UNKNOWN:
 
             def create(where, creating, title=None):
                 with creating():
@@ -2634,8 +2860,11 @@ class Importer(Resolver):
             )
             if not make and twin is None:
                 return None, None
-            self._internal_lists[key] = twin
-        item = self._internal_lists[key]
+            if twin is None or not twin.is_client_visible:
+                # Never kept when clients see it (the twin merged into its
+                # original): ``_twin()`` decides each time
+                self._internal_lists[key] = twin
+            item = twin
         if item is None or group is None:
             return item, None
         return item, self._internal_group(item, group)
@@ -2662,7 +2891,8 @@ class Importer(Resolver):
         (``done["made_again"]``) for its groups (``_internal_group()``).
         One merged in Biwak into a visible list other than its original is
         replaced by a new twin of that list, in its project
-        (``_shown_by_merge()``)."""
+        (``_shown_by_merge()``); without ``make`` it's None, never the
+        visible list."""
         original = self._find(original_type, container["id"])
         key = bc_type
         if where is not None and original is not None:
@@ -2671,20 +2901,35 @@ class Importer(Resolver):
             if there != where.pk:
                 key = f"{bc_type}::{where.pk}"
         mapped, found = self._mapping(key, container["id"])
-        if not make and mapped is None:
+        shown = self._shown_by_merge(mapped, found, original)
+        if not make and (mapped is None or shown):
+            # Merged into a list clients see: not where internal ones go,
+            # whether something goes there or not (found 2026-12-03 among
+            # verification round 14's risks: kept for the run, the next
+            # new internal one went into the visible list)
             return None
         made_again = make and mapped is not None and found is None
-        target = (
-            found if make and self._shown_by_merge(mapped, found, original) else None
-        )
+        target = found if make and shown else None
+        done = {}
         if made_again or target is not None:
-            if not self.dry:
-                mapped.delete()
+            # Taken for new; the old mapping is deleted in the new twin's
+            # transaction, which notes what it was made for (found
+            # 2026-12-03 among verification round 14's risks: deleted
+            # before it, a run stopped in between lost both)
             self._mappings[key, container["id"]] = None
+            if made_again:
+                done["made_again"] = timezone.now().isoformat()
+            if target is not None:
+                # Still the merge's: named after the target, not its
+                # original (``_twins()``), nor following it into the trash
+                # (``twins()``)
+                done[MERGED_FROM] = mapped.done[MERGED_FROM]
         if target is not None:
             where = target.project
 
         def made():
+            if done:
+                ImportedObject.objects.filter(pk=mapped.pk).delete()
             if target is not None:
                 item = create(where, self._now, title=twin_title(target.title))
                 Event.objects.filter(item=item).update(actor=None)
@@ -2707,13 +2952,9 @@ class Importer(Resolver):
                 )
             return item
 
-        twin = self._upsert(key, container, create=made, into=where, texts=False)
-        if made_again and twin is not None:
-            self._note(key, container, made_again=timezone.now().isoformat())
-        if target is not None and twin is not None:
-            # Still the merge's: named after the target, not its original
-            # (``_twins()``), nor following it into the trash (``twins()``)
-            self._note(key, container, **{MERGED_FROM: mapped.done[MERGED_FROM]})
+        twin = self._upsert(
+            key, container, create=made, into=where, texts=False, done=done
+        )
         when = self._noted(key, container).get("made_again")
         if twin is not None and when:
             self._twins_made_again[twin.pk] = dt.datetime.fromisoformat(when)
@@ -3258,13 +3499,14 @@ class Importer(Resolver):
                 self._mappings[rec_type, mapped.basecamp_id] = mapped
 
     def _group(self, rec, item, visible, project, *, rec_type, cards=False):
-        todolist = item.todolist if item is not None else None
-
         color = group_color(rec.get("color"))
 
         def create():
+            # The list as it is under the lock (``_follow_lists()``)
             return ops.create_group(
-                todolist=todolist, title=fit(rec["title"], GROUP_TITLE), color=color
+                todolist=item.todolist,
+                title=fit(rec["title"], GROUP_TITLE),
+                color=color,
             )
 
         def update(group):
@@ -3274,12 +3516,13 @@ class Importer(Resolver):
         group = self._upsert(rec_type, rec, create=create, update=update, into=item)
         self._group_key = (rec_type, rec["id"])
         self._groups_listed.add((rec_type, rec["id"]))
-        if (
-            group is not None
-            and todolist is not None
-            and group.todolist_id != todolist.pk
-        ):
-            group = self._group_moved(rec, group, item)
+        if group is not None and item is not None and group.todolist_id != item.pk:
+            if not self.dry:
+                # Not merged into where it is meanwhile (``_follow_lists()``)
+                with self._locked(item):
+                    pass
+            if group.todolist_id != item.pk:
+                group = self._group_moved(rec, group, item)
         if cards:
             self._cards(rec["id"], item, group, visible, project)
         else:
@@ -3399,6 +3642,29 @@ class Importer(Resolver):
             self._todo(rec, item, group, parent_visible, project, "Todo")
 
     def _todo(self, rec, item, group, parent_visible, project, bc_type):
+        """Imported again when the twin it goes into was merged meanwhile
+        into a list clients see (``_TwinShownMeanwhile``): into that list's
+        new twin, as if merged before the run, the report as if once"""
+        for attempt in range(LOCK_TRIES):
+            report = self.report
+            saved = (
+                copy.deepcopy(report.counts),
+                len(report.internal),
+                len(report.cut),
+                self._items,
+            )
+            try:
+                return self._todo_once(
+                    rec, item, group, parent_visible, project, bc_type
+                )
+            except _TwinShownMeanwhile:
+                if attempt == LOCK_TRIES - 1:
+                    raise
+                report.counts, internal, cut, self._items = saved
+                del report.internal[internal:], report.cut[cut:]
+        return None
+
+    def _todo_once(self, rec, item, group, parent_visible, project, bc_type):
         if self._skip(rec, bc_type) and not self._in_made_visible(
             rec, parent_visible, self._twin_key()
         ):
@@ -3665,6 +3931,9 @@ class Importer(Resolver):
             changing = self._now() if now else self._changing(rec, todo, [Action.MOVED])
             # Out of the trash or into it with the move, under its lock
             with self._locked(todo):
+                if self._follow_lists(todolist) and todo.parent_id == todolist.pk:
+                    # Merged into where it is meanwhile
+                    return
                 was_in = self._trashed_at(todo.parent_id)
                 with changing:
                     ops.move_todo(todo, todolist=todolist, group=group, actor=None)

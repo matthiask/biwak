@@ -125,7 +125,8 @@ sie kennst.
   oder seinen Ordner in ein anderes Projekt verschoben hast (dort); sie
   kommen mit ihrer Liste oder ihrem Ordner in den Papierkorb und zurück.
   Eine Liste, die du mit einer anderen zusammengeführt hast, bleibt
-  zusammengeführt: Spätere Importe bringen ihre To-dos, auch neue, in
+  zusammengeführt, auch während eines laufenden Imports: Spätere Importe
+  (und der Rest des laufenden) bringen ihre To-dos, auch neue, in
   die Liste, in die sie zusammengeführt wurde; diese behält ihren Titel
   und ihre Sichtbarkeit. Mit ihrer Liste „… (internal)“ zusammengeführt,
   kommt alles dorthin und bleibt, wenn Basecamp die Liste in den
