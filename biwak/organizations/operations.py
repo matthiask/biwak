@@ -107,7 +107,7 @@ def made_client(user, *, actor):
         .order_by("pk")
     )
     for item in todos.select_related("todo", "project"):
-        item_ops.unassign(item, [user], actor=actor)
+        item_ops.unassign(item, [user], actor=actor, incidental=True)
     TeamMember.objects.filter(user=user).delete()
 
 
@@ -177,7 +177,7 @@ def left_own_staff(user, *, actor):
         todo__completed_at__isnull=True,
     ).order_by("pk")
     for item in todos.select_related("todo", "project"):
-        item_ops.unassign(item, [user], actor=actor)
+        item_ops.unassign(item, [user], actor=actor, incidental=True)
 
 
 def can_manage(user):

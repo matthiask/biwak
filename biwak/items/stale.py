@@ -1,7 +1,7 @@
 """Stale to-dos: warned, then marked obsolete (specs/stale-todos.md)
 
 An open to-do is stale when the latest of its last activity (its latest
-event except reactions and a list merge's moves and unassignments, or its creation), its due date and its start date
+event except reactions, a list merge's moves and incidental unassignments, or its creation), its due date and its start date
 is more than its group's ``stale_after`` days ago. The daily run
 (``fairy_tasks``) clears the warnings of to-dos touched since, marks those
 warned ``WARNING`` days ago obsolete, and warns about at most
@@ -60,10 +60,18 @@ def _activity():
     """The events which are activity: not reactions, not the ``moved``
     events of a list merge (decided 2026-12-02, verification round 12: a
     merge isn't activity, as moving the list to another project isn't),
-    nor its ``unassigned`` ones of clients merged into an internal list
-    (decided 2026-12-02, verification round 13)"""
-    return Event.objects.exclude(action=Action.REACTED).exclude(
-        action__in=[Action.MOVED, Action.UNASSIGNED], data__contains={"merged": True}
+    nor ``unassigned`` ones a change of the list or project or of the
+    person's membership made (``incidental``, decided 2026-12-03 by the
+    user, verification round 14; a merge's before were marked ``merged``,
+    decided 2026-12-02, verification round 13)"""
+    return (
+        Event.objects
+        .exclude(action=Action.REACTED)
+        .exclude(
+            action__in=[Action.MOVED, Action.UNASSIGNED],
+            data__contains={"merged": True},
+        )
+        .exclude(action=Action.UNASSIGNED, data__contains={"incidental": True})
     )
 
 

@@ -68,9 +68,9 @@ source, the event in its history says where it went.
     clients won't see the to-dos of Launch tasks anymore." and, when
     clients are assigned to open ones, "Cleo Example will be
     unassigned." (names only where the reader may know them,
-    `_names()`; their `unassigned` events are marked `merged`, not
-    activity for stale to-dos, decided 2026-12-02 by the user,
-    verification round 13);
+    `_names()`; their `unassigned` events are marked `incidental`
+    (`merged` before 2026-12-03), not activity for stale to-dos, decided
+    2026-12-02 by the user, verification round 13);
   - "Then Launch tasks goes to the trash, empty."
 - **Groups** (the user: appended, order kept): the source's groups
   become the target's last groups, in their order, the same rows (their

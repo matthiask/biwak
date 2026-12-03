@@ -179,6 +179,78 @@ class BeingStaleTest(StaleBase):
         self.assertFalse(self.todo(Item.objects.get(title="Cleo's")).assignees.exists())
         self.assertEqual(self.stale(), {"Cleo's", "Nobody's"})
 
+    def test_unassigned_by_moving_the_list(self):
+        """Moving the list to a project without the client unassigns her:
+        not activity, as the move isn't (decided 2026-12-03, verification
+        round 14)"""
+        self.make("Cleo's", age=100, assignees=[self.cleo])
+        elsewhere = project("Elsewhere", members=[self.ada])
+        self.at(
+            days_ago(5),
+            lambda: ops.move_to_project(self.list, project=elsewhere, actor=self.ada),
+        )
+        self.assertFalse(self.todo(Item.objects.get(title="Cleo's")).assignees.exists())
+        self.assertEqual(self.stale(), {"Cleo's"})
+
+    def test_unassigned_by_hiding_the_list(self):
+        """Hiding the list unassigns its clients: not activity (decided
+        2026-12-03, verification round 14)"""
+        self.make("Cleo's", age=100, assignees=[self.cleo])
+        self.at(
+            days_ago(5),
+            lambda: ops.set_visibility(self.list, visible=False, actor=self.ada),
+        )
+        self.assertFalse(self.todo(Item.objects.get(title="Cleo's")).assignees.exists())
+        self.assertEqual(self.stale(), {"Cleo's"})
+
+    def test_unassigned_by_leaving_the_project(self):
+        """Removing a client from the project unassigns her: not activity
+        (decided 2026-12-03, verification round 14)"""
+        self.make("Cleo's", age=100, assignees=[self.cleo])
+        self.at(
+            days_ago(5),
+            lambda: project_ops.remove_member(self.project, self.cleo, actor=self.ada),
+        )
+        self.assertFalse(self.todo(Item.objects.get(title="Cleo's")).assignees.exists())
+        self.assertEqual(self.stale(), {"Cleo's"})
+
+    def test_unassigned_by_losing_access(self):
+        """Staff made a client is unassigned from what clients don't see:
+        the person's change, not the to-do's"""
+        from biwak.organizations.operations import made_client
+
+        inner = self.at(
+            days_ago(400),
+            lambda: ops.create_list(
+                project=self.project, title="Inner", creator=self.ada
+            ),
+        )
+        self.make("Bob's", age=100, todolist=inner, assignees=[self.bob])
+        self.bob.is_client = True
+        self.bob.save(update_fields=["is_client"])
+        self.at(days_ago(5), lambda: made_client(self.bob, actor=self.ada))
+        self.assertFalse(self.todo(Item.objects.get(title="Bob's")).assignees.exists())
+        self.assertEqual(self.stale(), {"Bob's"})
+
+    def test_a_merges_old_unassignments_dont_count(self):
+        """Marked ``merged`` before 2026-12-03, still no activity"""
+        item = self.make("Cleo's", age=100)
+        Event.objects.create(
+            action=Action.UNASSIGNED,
+            project=self.project,
+            item=item,
+            actor=self.ada,
+            data={"assignees": [self.cleo.pk], "merged": True},
+            created_at=days_ago(5),
+        )
+        self.assertEqual(self.stale(), {"Cleo's"})
+
+    def test_unassigned_by_hand_counts(self):
+        """Taking somebody off the to-do itself is activity"""
+        item = self.make("Cleo's", age=100, assignees=[self.cleo])
+        self.at(days_ago(5), lambda: ops.unassign(item, [self.cleo], actor=self.ada))
+        self.assertEqual(self.stale(), set())
+
     def test_added_from_text(self):
         self.at(
             days_ago(100),

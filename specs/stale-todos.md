@@ -111,6 +111,20 @@ again. Neither do the `unassigned` events of clients a merge into an
 internal list takes off its to-dos, marked `merged` too: the merge wins
 (decided 2026-12-02 by the user, verification round 13: they made the
 to-dos active again).
+Nor are **unassignments a change of the list or project or of the
+person's membership makes** (decided 2026-12-03 by the user,
+verification round 14: moving a list unassigned clients who aren't
+members of the new project and restarted the to-dos' clock): moving the
+list to another project, hiding it, merging it, removing somebody from
+the project or making it limited, a person losing access (made a
+client, moved to another organization, left the own staff). Their
+`unassigned` events are marked `incidental` (`unassign(incidental=True)`;
+a merge's before 2026-12-03 are marked `merged`, still left out). The
+rule (decided by the building agent 2026-12-03): incidental when the
+cause isn't a change of the to-do. Taking somebody off the to-do,
+reopening it, moving it to another list or project and the import's
+changes of its assignees stay activity (the reopening and the move are
+activity anyway).
 
 One query a day (`fairy_tasks`), events by item and time: an index on
 `Event(item, created_at)` if the plan needs one.

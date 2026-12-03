@@ -259,8 +259,11 @@ reactions stay on that line.
 
 To-dos nobody touches don't stay forever. An open to-do is **stale**
 when nothing happened on it for 90 days: no change, no comment, no
-assigning, no move (reactions don't count). An overdue to-do counts from
-its due date, one starting later isn't stale before its start.
+assigning, no move (reactions don't count). Changes of its list or
+project don't count either: moving, merging or hiding the list, somebody
+leaving the project, also when that takes people off the to-do. An
+overdue to-do counts from its due date, one starting later isn't stale
+before its start.
 
 The staff following a stale to-do get a mail ("12 to-dos will be marked
 as obsolete"), at most one a day; clients don't. Two weeks later it's
