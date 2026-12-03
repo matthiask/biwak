@@ -315,6 +315,10 @@ def organization_edit(request, pk):
                         # Form-wide: the kind's, the name's or the domains'
                         # (verification round 12: all were under "Domains")
                         form.add_error(None, exc)
+                except PermissionError as exc:
+                    # Single sign-on set meanwhile: the domains are admins'
+                    # (found 2026-12-03, the risks of verification round 14)
+                    form.add_error(None, str(exc))
                 else:
                     return redirect(org)
     return form_response(
@@ -587,12 +591,19 @@ def organization_signin(request, pk):
         raise PermissionDenied
     form = SignInForm(request.POST or None, organization=org, request=request)
     if form.is_valid():
-        org_ops.set_signin(org, actor=request.user, **form.cleaned_data)
-        messages.success(
-            request,
-            _("How %(organization)s signs in has been saved.") % {"organization": org},
-        )
-        return redirect(org)
+        try:
+            org_ops.set_signin(org, actor=request.user, **form.cleaned_data)
+        except ValidationError as exc:
+            # Checked again under the lock: its domains cleared meanwhile
+            # (found 2026-12-03, the risks of verification round 14)
+            form.add_error(None, exc)
+        else:
+            messages.success(
+                request,
+                _("How %(organization)s signs in has been saved.")
+                % {"organization": org},
+            )
+            return redirect(org)
     return form_response(
         request,
         form,

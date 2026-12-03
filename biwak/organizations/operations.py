@@ -265,12 +265,16 @@ def gone_meanwhile(org):
     )
 
 
-def read_again(*organizations):
+def read_again(*organizations, lock=False):
     """Reads ``organizations`` again (the instances take the stored
-    values), after their rows' locks: decided on as they are now (found
+    values), after their rows' locks, or with ``lock`` locking them
+    (``FOR UPDATE``, in id order): decided on as they are now (found
     2026-11-29, verification round 11: merged, deleted or marked the own
     one meanwhile); ``gone_meanwhile()`` for one that's gone"""
-    found = Organization.objects.in_bulk([org.pk for org in organizations])
+    rows = Organization.objects.order_by("pk")
+    if lock:
+        rows = rows.select_for_update()
+    found = rows.in_bulk([org.pk for org in organizations])
     for org in organizations:
         if org.pk not in found:
             raise gone_meanwhile(org)
@@ -697,6 +701,12 @@ def update_organization(
             staff=org.is_own,
             organizations=[org] if converting else (),
         )
+    # Decided on as it is now, under its row's lock (after the people's
+    # rows): who may change its domains depends on its single sign-on and
+    # kind (found 2026-12-03, the risks of verification round 14: staff
+    # cleared the domains of one signing in with single sign-on since);
+    # who moves in at the same moment waits (``lock_joined()``)
+    read_again(org, lock=True)
     fields = []
     becoming = []
     if name is not None and normalize_name(name) != org.name:
@@ -704,19 +714,8 @@ def update_organization(
         fields.append("name")
     if kind is not None and kind != org.kind:
         kind = clean_kind(kind)
-        # Who moves in at the same moment is waited for (``lock_joined()``),
-        # its kind read again under the lock (found 2026-11-29,
+        # Its kind read again under the lock above (found 2026-11-29,
         # verification round 11: marked the own one meanwhile)
-        now = (
-            Organization.objects
-            .select_for_update()
-            .filter(pk=org.pk)
-            .values_list("kind", flat=True)
-            .first()
-        )
-        if now is None:
-            raise gone_meanwhile(org)
-        org.kind = now
         if org.is_own:
             raise ValidationError(
                 _("There is always your own organization: mark another one instead.")
@@ -1141,6 +1140,9 @@ def set_signin(org, *, signin, idp="", tenant_id="", two_factor=None, actor):
     their next request (``two_factor.setup_middleware``)."""
     if not can_change_signin(actor):
         raise PermissionError(_("Only admins change how an organization signs in."))
+    # Decided on as it is now, under its row's lock: single sign-on needs
+    # its domains (found 2026-12-03, the risks of verification round 14)
+    read_again(org, lock=True)
     signin, idp, tenant_id = clean_signin(
         org, signin=signin, idp=idp, tenant_id=tenant_id
     )
