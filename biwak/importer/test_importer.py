@@ -6597,6 +6597,166 @@ class ListMergedLaterTest(ImportCase):
         self.assertFalse(self.item("Hide the receipts").is_client_visible)
         self.assertEqual(visibility.check(), [])
 
+    def show_budget(self):
+        """Budget made visible to clients in Basecamp: its internal to-do
+        goes into its own "(internal)" twin"""
+        self.client_.data["/todosets/300/todolists.json"][0] |= {
+            "visible_to_clients": True,
+            "updated_at": self.LATER,
+        }
+
+    def assertOneTwin(self, title):
+        self.assertEqual(
+            Item.objects.filter(title=title, kind=Kind.LIST).count(), 1, title
+        )
+
+    def test_its_twin_into_a_list_with_its_own_twin(self):
+        """The twin merged into an imported visible list that has a twin of
+        its own: the internal to-dos go into that one, no second list of
+        the same name (decided 2026-12-03)"""
+        self.show_budget()
+        self.run_import()
+        own = self.item("Budget (internal)")
+        self.assertIn_("Negotiate the price", own)
+        self.merge("Kitchen plan (internal)", "Budget")
+        self.add(
+            "/todolists/301/todos.json",
+            1,
+            3093,
+            "Hide the receipts",
+            visible_to_clients=False,
+        )
+        dry = self.run_import(dry_run=True)
+        report = self.run_import()
+        self.assertEqual(dry.internal, report.internal)
+        self.assertEqual(dry.counts["internal lists"], report.counts["internal lists"])
+        self.assertEqual(report.counts["internal lists"].get("created", 0), 0)
+        self.assertIn_("Hide the receipts", own)
+        self.assertOneTwin("Budget (internal)")
+        self.assertEqual(visibility.check(), [])
+
+    def test_its_twin_into_a_list_whose_own_twin_comes_later(self):
+        """The target's twin made for the merged twin's internal to-dos is
+        the target's own: its internal to-dos go there too, it follows
+        Basecamp's renames and trashing of the target, not of the merged
+        twin's original (decided 2026-12-03)"""
+        self.show_budget()
+        self.change("/todolists/302/todos.json", 0, visible_to_clients=True)
+        self.run_import()
+        self.assertFalse(Item.objects.filter(title="Budget (internal)").exists())
+        self.merge("Kitchen plan (internal)", "Budget")
+        self.add(
+            "/todolists/301/todos.json",
+            1,
+            3093,
+            "Hide the receipts",
+            visible_to_clients=False,
+        )
+        self.run_import()
+        twin = self.item("Budget (internal)")
+        self.assertIn_("Hide the receipts", twin)
+        self.add(
+            "/todolists/302/todos.json",
+            0,
+            3094,
+            "Count the coins",
+            visible_to_clients=False,
+        )
+        dry = self.run_import(dry_run=True)
+        report = self.run_import()
+        self.assertEqual(dry.internal, report.internal)
+        self.assertEqual(dry.counts["internal lists"], report.counts["internal lists"])
+        self.assertIn_("Count the coins", twin)
+        self.assertOneTwin("Budget (internal)")
+        # Renamed with the target in Basecamp, not with the merged twin's
+        # original
+        lists = self.client_.data["/todosets/300/todolists.json"]
+        lists[0] |= {"title": "Cash", "updated_at": "2026-03-02T08:00:00.000Z"}
+        lists[1] |= {"title": "Cooking plan", "updated_at": "2026-03-02T08:00:00.000Z"}
+        self.run_import()
+        twin.refresh_from_db()
+        self.assertEqual(twin.title, "Cash (internal)")
+        # The merged twin's original trashed in Basecamp: the target's twin
+        # stays; the target trashed: it goes along
+        self.trash_in_basecamp(1)
+        report = self.run_import()
+        self.assertEqual(report.trashed, ["list: Cooking plan"])
+        self.assertActive("Cash (internal)", "Hide the receipts", "Count the coins")
+        self.trash_in_basecamp(0)
+        self.run_import()
+        self.assertEqual(self.item("Cash (internal)").status, Status.TRASHED)
+        self.assertEqual(visibility.check(), [])
+
+    def test_its_twin_and_the_targets_internal_ones_in_one_run(self):
+        """New internal to-dos of the target and of the merged twin's
+        original in the same run: one twin"""
+        self.in_one_run()
+
+    def test_its_twin_and_the_targets_internal_ones_the_other_way(self):
+        """The merged twin's original read first: its twin is the target's
+        own, which the target's internal to-dos take"""
+        self.in_one_run(reverse=True)
+
+    def test_its_twin_into_a_list_whose_own_twin_was_deleted(self):
+        """The target's own twin deleted in Biwak: made again, the target's
+        own, as its own internal to-dos would"""
+        self.show_budget()
+        self.run_import()
+        self.item("Budget (internal)").delete()
+        self.merge("Kitchen plan (internal)", "Budget")
+        # The merged twin's original read first
+        self.client_.data["/todosets/300/todolists.json"].reverse()
+        self.add(
+            "/todolists/301/todos.json",
+            1,
+            3093,
+            "Hide the receipts",
+            visible_to_clients=False,
+        )
+        self.add(
+            "/todolists/302/todos.json",
+            0,
+            3094,
+            "Count the coins",
+            visible_to_clients=False,
+        )
+        self.run_import()
+        twin = self.item("Budget (internal)")
+        self.assertIn_("Hide the receipts", twin)
+        self.assertIn_("Count the coins", twin)
+        self.assertEqual(visibility.check(), [])
+
+    def in_one_run(self, *, reverse=False):
+        self.show_budget()
+        self.change("/todolists/302/todos.json", 0, visible_to_clients=True)
+        self.run_import()
+        self.merge("Kitchen plan (internal)", "Budget")
+        if reverse:
+            self.client_.data["/todosets/300/todolists.json"].reverse()
+        self.add(
+            "/todolists/301/todos.json",
+            1,
+            3093,
+            "Hide the receipts",
+            visible_to_clients=False,
+        )
+        self.add(
+            "/todolists/302/todos.json",
+            0,
+            3094,
+            "Count the coins",
+            visible_to_clients=False,
+        )
+        dry = self.run_import(dry_run=True)
+        report = self.run_import()
+        self.assertEqual(dry.internal, report.internal)
+        self.assertEqual(dry.counts["internal lists"], report.counts["internal lists"])
+        self.assertEqual(report.counts["internal lists"].get("created"), 1)
+        twin = self.item("Budget (internal)")
+        self.assertIn_("Hide the receipts", twin)
+        self.assertIn_("Count the coins", twin)
+        self.assertEqual(visibility.check(), [])
+
 
 class StartDatesTest(ImportCase):
     """Basecamp's ``starts_on`` (specs/start-dates.md)"""

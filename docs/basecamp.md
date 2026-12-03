@@ -120,7 +120,8 @@ and public links all work much as you know them.
   into it, the list follows Basecamp's changes again. The "… (internal)"
   list merged into another list shown to clients: what's internal in Basecamp goes
   into a new internal list next to that one, "… (internal)" with its
-  title.
+  title, or into the "… (internal)" list that one already has from
+  Basecamp: one list for both.
   A title longer than Biwak allows (500 characters, a group's 200) is
   cut with "…"; the full title is at the top of the to-do's notes, the
   list's description or the message's text.

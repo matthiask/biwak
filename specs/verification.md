@@ -2536,7 +2536,7 @@ Basecamp at the moment its twin is merged into a visible list; a file
 row gone inside a nested write is linked as not downloaded. Decided
 (2026-12-03, the user): a twin merged into an imported visible list
 that has internal to-dos of its own uses that list's own "(internal)"
-twin, one list, not two of the same name (to build).
+twin, one list, not two of the same name (built 2026-12-03, `fix22-one-twin`).
 
 **No bug or moot:** "added you" mails taken for notification mails
 (`Notification.mail`); typing kept in memory (stored within a second,
