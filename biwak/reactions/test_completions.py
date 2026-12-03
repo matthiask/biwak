@@ -342,20 +342,13 @@ class NotifyingTest(Base):
         self.react(self.ada, "🎉")
         self.assertEqual(self.told(), {self.cleo})
 
-    def test_mail(self):
+    def test_not_mailed(self):
+        """In the lantern only (decided 2026-12-03 by the user)"""
         self.react(self.ada, "🎉")
-        self.react(self.carl, "Well done!")
-        operations.add_reaction(self.carl, "👍", item=self.todo)
         with self.captureOnCommitCallbacks(execute=True):
             send_mails(now=timezone.now() + dt.timedelta(minutes=11))
-        self.assertEqual([m.to for m in mail.outbox], [[self.bob.email]])
-        body = mail.outbox[0].body
-        self.assertIn(
-            "Reactions to you completing it:\nAda Example: 🎉, Carl Example: Well done!",
-            body,
-        )
-        # The to-do's own reaction is Ada's to hear of
-        self.assertNotIn("👍", body)
+        self.assertEqual(mail.outbox, [])
+        self.assertTrue(Notification.objects.get(user=self.bob).skipped)
 
     def test_lantern(self):
         self.react(self.ada, "🎉")

@@ -71,7 +71,9 @@ To-do in einer Liste erreicht, der du folgst. In den
   Listen, denen du folgst.
 
 Erwähnungen, Reaktionen auf das, was du geschrieben hast, und Personen,
-die dich auf etwas hinweisen, erreichen dich auf beiden Stufen. Um
+die dich auf etwas hinweisen, erreichen dich auf beiden Stufen.
+Reaktionen stehen nur in der Laterne: Sie werden nicht gemailt, nicht
+in die Zusammenfassung aufgenommen und nicht gepusht. Um
 weniger zu hören, abonniere Einträge oder Ordner nicht mehr; um gar keine
 Mails zu bekommen, wähle unten „Keine Mails“ (die Laterne hat trotzdem
 alles). Die Aktivität zeigt immer alles.

@@ -46,10 +46,11 @@ RETENTION = dt.timedelta(days=90)
 RETRY_BATCH = 200
 
 
-def send(message, kind, *, item=None, now=None, held_until=None):
+def send(message, kind, *, item=None, projects=(), now=None, held_until=None):
     """Queues the message (a Django ``EmailMessage``) and sends it after the
     commit; returns the row. ``item``: the item it's about, if one, which
     its recipients must still see for a retry (``_undeliverable()``).
+    ``projects``: their IDs, the recipient must still be in one of them.
     ``now``: when it was made (the notification mails' run), also the
     first attempt's time. ``held_until``: not sent before then (the
     recipient's quiet hours or time away), by ``retry()``, dated then."""
@@ -71,9 +72,12 @@ def send(message, kind, *, item=None, now=None, held_until=None):
         next_attempt_at=now if held_until else now + BACKOFF[0],
         expires_at=expires_at,
         item=item,
+        projects=list(projects),
     )
     if not held_until:
-        transaction.on_commit(partial(deliver, row.pk, now=given), robust=True)
+        transaction.on_commit(
+            partial(deliver, row.pk, now=given, fresh=True), robust=True
+        )
     return row
 
 
@@ -88,9 +92,10 @@ def idempotency_key(row):
     return f"{host()}/outgoing-mail/{row.pk}/{created}"
 
 
-def deliver(pk, *, now=None):
+def deliver(pk, *, now=None, fresh=False):
     """Sends the row if it's still waiting and nobody else is sending it;
-    returns what ``attempt()`` did, or None"""
+    returns what ``attempt()`` did, or None. ``fresh``: the attempt right
+    after the commit of its sender, who checked"""
     with transaction.atomic():
         row = (
             OutgoingMail.objects
@@ -101,7 +106,7 @@ def deliver(pk, *, now=None):
         )
         if row is None:
             return None
-        return attempt(row, now=now or timezone.now())
+        return attempt(row, now=now or timezone.now(), fresh=fresh)
 
 
 SENT = "sent"
@@ -125,7 +130,10 @@ def _undeliverable(row):
     person deactivated since, or one whose address was marked undeliverable
     or who switched to "No mails" (for the kinds that stops; decided
     2026-11-28), or who can't see the item it's about any more (decided
-    2026-11-29 by the user, verification round 4). Addresses which aren't a person's don't stop anything."""
+    2026-11-29 by the user, verification round 4) or who isn't in any of
+    the projects it tells about (an "added you" mail held for their working
+    time, decided 2026-12-03 by the user, verification round 14). Addresses
+    which aren't a person's don't stop anything."""
     from django.db.models.functions import Lower
 
     from biwak.accounts.models import MailDelivery, User
@@ -149,7 +157,24 @@ def _undeliverable(row):
         return "Not sent: the recipient switched to no mails."
     if row.item_id and not _seeing(row.item_id, addresses):
         return "Not sent: the recipient can't see it any more."
+    if row.projects and not _in_projects(row.projects, addresses):
+        return "Not sent: the recipient isn't in the project any more."
     return ""
+
+
+def _in_projects(projects, addresses):
+    """Whether one of the people at ``addresses`` is a member of one of
+    ``projects``"""
+    from django.db.models.functions import Lower
+
+    from biwak.projects.models import Membership
+
+    return (
+        Membership.objects
+        .annotate(address=Lower("user__email"))
+        .filter(project__in=projects, address__in=addresses)
+        .exists()
+    )
 
 
 def _mailed(row):
@@ -320,8 +345,9 @@ def _seeing(item_id, addresses):
     )
 
 
-def attempt(row, *, now):
-    """One attempt at the locked row; saves it"""
+def attempt(row, *, now, fresh=False):
+    """One attempt at the locked row; saves it. ``fresh``: the attempt
+    right after its sender's commit, which skips the checks"""
     if row.expires_at and now >= row.expires_at:
         # The last error stays: why it wasn't sent
         error = " ".join(
@@ -334,10 +360,12 @@ def attempt(row, *, now):
     if now >= row.created_at + GIVE_UP_AFTER:
         _give_up(row, now, row.last_error)
         return GIVEN_UP
-    # Retries only: the first attempt follows the sender's own checks. A
-    # 429 undoes its attempt, its error stays (found 2026-11-28,
-    # verification: the retry after it skipped the check)
-    retrying = row.attempts or row.last_error
+    # Every attempt but the one right after the commit, which follows the
+    # sender's own checks: retries (a 429 undoes its attempt, found
+    # 2026-11-28, verification: the retry after it skipped the check) and
+    # the first attempt of a held mail, made long before (found 2026-12-03,
+    # verification round 14)
+    retrying = not fresh
     if retrying and (reason := _undeliverable(row) or _not_wanted(row)):
         # Quietly, like expired login codes: nothing for the admins to do
         _give_up(row, now, " ".join(part for part in [reason, row.last_error] if part))

@@ -94,7 +94,13 @@ coming in are `notifications.md`.
   other sent anyway). Rows made before the link got theirs by that
   time, except two of one run to one person, which go as they are.
   Addresses that aren't a person's never stop a mail. The first attempt
-  after the commit doesn't check: its sender just did. A retry after a
+  right after the commit doesn't check: its sender just did. Every other
+  attempt does, also the first of a mail held for the recipient's
+  working time ("added you"), made long before (found 2026-12-03,
+  verification round 14: it skipped the checks), which isn't sent either
+  when the recipient is in none of its projects any more (the row's
+  `projects`, "Not sent: the recipient isn't in the project any
+  more.", decided 2026-12-03 by the user). A retry after a
   429 checks too, although the 429 didn't count as an attempt (fixed
   2026-11-28, verification). Withdrawing an invitation whose account is
   deleted gives up what waits for that address alone at once ("Not

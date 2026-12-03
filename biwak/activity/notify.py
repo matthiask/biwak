@@ -49,6 +49,11 @@ SILENT = {
     Action.MERGED,
 }
 
+# Told in the lantern only, never mailed or pushed: reactions (decided
+# 2026-12-03 by the user, verification round 14: they reached mails and
+# digests, and a mail's retry the text of a comment deleted since)
+LANTERN_ONLY = {Action.REACTED}
+
 
 def column_move(event):
     """Whether the event moved a to-do into another group of its list (a
@@ -648,9 +653,22 @@ def _tell(people, event):
         and user.pk not in revived
         and (user.pk not in last_sent or user.pk in mentioned_since)
     ]
+    # In the lantern only: marked sent and pushed without a mail
+    # (``skipped``), nothing waits to be mailed or pushed
+    lantern_only = (
+        {"sent_at": now, "skipped": True, "pushed_at": now}
+        if event.action in LANTERN_ONLY
+        else {}
+    )
     Notification.objects.bulk_create(
         [
-            Notification(user=user, event=event, created_at=now, waiting_since=now)
+            Notification(
+                user=user,
+                event=event,
+                created_at=now,
+                waiting_since=now,
+                **lantern_only,
+            )
             for user in new
         ],
         ignore_conflicts=True,

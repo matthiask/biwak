@@ -1100,13 +1100,6 @@ msgid_plural "%(count)d comments by %(people)s."
 msgstr[0] "%(count)d Kommentar von %(people)s."
 msgstr[1] "%(count)d Kommentare von %(people)s."
 
-#: biwak/activity/digest.py
-#, python-format
-msgid "%(count)d reaction by %(people)s."
-msgid_plural "%(count)d reactions by %(people)s."
-msgstr[0] "%(count)d Reaktion von %(people)s."
-msgstr[1] "%(count)d Reaktionen von %(people)s."
-
 #: biwak/activity/digest.py biwak/activity/feed.py biwak/activity/mails.py
 #: biwak/templates/items/_comment_text.html biwak/templates/items/_peek.html
 msgid "Deleted comment"
@@ -1519,18 +1512,6 @@ msgid "%(actor)s added %(count)d to-do."
 msgid_plural "%(actor)s added %(count)d to-dos."
 msgstr[0] "%(actor)s hat %(count)d To-do hinzugefügt."
 msgstr[1] "%(actor)s hat %(count)d To-dos hinzugefügt."
-
-#: biwak/activity/mails.py
-msgid "Reactions to your comment:"
-msgstr "Reaktionen auf deinen Kommentar:"
-
-#: biwak/activity/mails.py
-msgid "Reactions to you completing it:"
-msgstr "Reaktionen darauf, dass du es erledigt hast:"
-
-#: biwak/activity/mails.py
-msgid "Reactions:"
-msgstr "Reaktionen:"
 
 #: biwak/activity/mails.py biwak/organizations/activation.py
 #: biwak/projects/operations.py
@@ -5288,6 +5269,10 @@ msgstr "Zustellung gemeldet am"
 msgid "delivery detail"
 msgstr "Zustellungsdetails"
 
+#: biwak/outbox/models.py biwak/projects/apps.py biwak/projects/models.py
+msgid "projects"
+msgstr "Projekte"
+
 #: biwak/outbox/models.py
 msgid "outgoing mails"
 msgstr "ausgehende Mails"
@@ -5705,10 +5690,6 @@ msgstr "Nur Mitarbeitende verwalten Einladungen."
 #: biwak/projects/api.py biwak/projects/operations.py
 msgid "Only admins manage invitations of your own staff."
 msgstr "Nur Admins verwalten Einladungen der eigenen Mitarbeitenden."
-
-#: biwak/projects/apps.py biwak/projects/models.py
-msgid "projects"
-msgstr "Projekte"
 
 #: biwak/projects/invitations.py
 msgid "Staff or client"
@@ -9686,6 +9667,21 @@ msgstr "bearbeitet"
 #, python-format
 msgid "Color: %(color)s"
 msgstr "Farbe: %(color)s"
+
+#, python-format
+#~ msgid "%(count)d reaction by %(people)s."
+#~ msgid_plural "%(count)d reactions by %(people)s."
+#~ msgstr[0] "%(count)d Reaktion von %(people)s."
+#~ msgstr[1] "%(count)d Reaktionen von %(people)s."
+
+#~ msgid "Reactions to your comment:"
+#~ msgstr "Reaktionen auf deinen Kommentar:"
+
+#~ msgid "Reactions to you completing it:"
+#~ msgstr "Reaktionen darauf, dass du es erledigt hast:"
+
+#~ msgid "Reactions:"
+#~ msgstr "Reaktionen:"
 
 #~ msgid "client organization"
 #~ msgstr "Kundschaft"

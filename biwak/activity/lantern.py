@@ -247,7 +247,7 @@ def prepare(notifications, user):
             user.pk in event.data.get("mentioned", ())
             and event.action != Action.ASSIGNED
         )
-        # The mails' wording, a reaction with what it says
+        # The mails' wording; a reaction (never mailed) with what it says
         notification.line = (
             _("%(actor)s reacted %(content)s")
             % {"actor": event.actor_name, "content": event.data.get("content", "")}
