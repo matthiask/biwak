@@ -654,9 +654,22 @@ class DocVersion(models.Model):
     # from before; their creator and co-authors count then.
     saves = models.JSONField(_("saves"), default=dict, blank=True)
     created_at = models.DateTimeField(_("created at"), default=timezone.now)
+    # Its window over, the doc's files no text uses marked unused once
+    # (``files.operations.mark_unused_docs()``, fairy_tasks)
+    files_checked = models.BooleanField(
+        _("files checked"), default=False, editable=False
+    )
 
     class Meta:
         ordering = ["-created_at", "-pk"]
+        indexes = [
+            # The nightly job's versions to check
+            models.Index(
+                fields=["created_at"],
+                name="items_docversion_unchecked",
+                condition=models.Q(files_checked=False),
+            ),
+        ]
         verbose_name = _("doc version")
         verbose_name_plural = _("doc versions")
 
