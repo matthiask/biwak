@@ -6,7 +6,8 @@ is more than its group's ``stale_after`` days ago. The daily run
 (``fairy_tasks``) clears the warnings of to-dos touched since, marks those
 warned ``WARNING`` days ago obsolete, and warns about at most
 ``WARNINGS_PER_PROJECT`` more per project, the oldest first. The staff
-following a warned to-do get one mail a day (``send_warnings()``, called by
+following a warned to-do (or, without any, ``recipients()``' fallback) get
+one mail a day (``send_warnings()``, called by
 ``send_mails``)."""
 
 import datetime as dt
@@ -34,7 +35,7 @@ from biwak.accounts.languages import language_for
 from biwak.accounts.models import MailDelivery, User
 from biwak.accounts.quiet import in_working_time, is_away
 from biwak.activity import mentions
-from biwak.activity.models import Action, Event, Subscription
+from biwak.activity.models import Action, Event
 from biwak.activity.operations import record
 from biwak.api_conventions import absolute
 from biwak.items.models import STALE_AFTER, Item, Kind, StaleWarning, Status, Todo
@@ -333,16 +334,40 @@ def warn(now):
 
 
 def recipients(item):
-    """The to-do's subscribers who are staff (own or externals), active,
-    and see it; never clients (decided 2026-11-26)"""
-    subscribed = Subscription.objects.filter(item=item).values("user")
-    return [
-        user
-        for user in User.objects.filter(
-            pk__in=subscribed, is_active=True, is_client=False
-        )
-        if Item.objects.visible_to(user).filter(pk=item.pk).exists()
-    ]
+    """Who is warned about the to-do: its subscribers who are staff (own or
+    externals), active and see it; never clients (decided 2026-11-26).
+    None of them: in this order, its list's watchers who are such staff
+    (``notify.watchers()``), else the list's creator if they are, else the
+    project's members who are (decided 2026-12-03 by the user,
+    verification round 14: a to-do of only clients warned nobody). The
+    fallback is warned only, not subscribed."""
+    from biwak.activity.notify import watchers
+
+    todolist = item.parent
+    for people in (
+        lambda: User.objects.filter(subscriptions__item=item),
+        lambda: watchers(todolist),
+        lambda: [todolist.creator] if todolist.creator_id else [],
+        lambda: User.objects.filter(memberships__project=item.project_id),
+    ):
+        found = _warnable(people(), item)
+        if found:
+            return found
+    return []
+
+
+def _warnable(people, item):
+    """``people`` who are active staff and see the to-do, by ID"""
+    return sorted(
+        (
+            user
+            for user in people
+            if user.is_active
+            and not user.is_client
+            and Item.objects.visible_to(user).filter(pk=item.pk).exists()
+        ),
+        key=lambda user: user.pk,
+    )
 
 
 def report(now=None, *, project=None):
