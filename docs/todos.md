@@ -266,7 +266,10 @@ overdue to-do counts from its due date, one starting later isn't stale
 before its start.
 
 The staff following a stale to-do get a mail ("12 to-dos will be marked
-as obsolete"), at most one a day; clients don't. Two weeks later it's
+as obsolete"), at most one a day; clients don't. When no staff follow
+it, the mail goes to the staff watching its list, else to whoever
+created the list, else to the project's staff; they aren't subscribed
+to it. Two weeks later it's
 marked obsolete by Biwak, unless somebody kept it: "Keep open" in the
 mail or in the banner on the to-do's page, or any comment or change.
 Who follows it hears about it being marked; "Reopen" brings it back.

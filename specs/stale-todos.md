@@ -126,22 +126,6 @@ reopening it, moving it to another list or project and the import's
 changes of its assignees stay activity (the reopening and the move are
 activity anyway).
 
-**Who follows a to-do whose last assignee such a change took off**
-(decided 2026-12-03 by the user, verification round 14: a stale to-do
-whose only subscribers were clients warned nobody, the warning being
-staff only): moving a list or to-dos (to another project, into an
-internal list, merging a list into an internal one), hiding a list,
-removing somebody from a project (or making it limited) subscribe the
-person who did it to the to-dos left without any assignee, those they
-see (`items.operations.follow_unassigned()`). Explicitly
-(`subscribe(explicit=True)`): an earlier unsubscribing of theirs goes
-(the user: a mail somebody didn't want is better than to-dos lost
-without a trace). Changes leaving somebody assigned subscribe nobody;
-who leaves a project themselves doesn't see its to-dos and isn't
-subscribed; a person's access changing (made a client, another
-organization) and reopening subscribe nobody (decided by the building
-agent 2026-12-03: not in the user's list).
-
 One query a day (`fairy_tasks`), events by item and time: an index on
 `Event(item, created_at)` if the plan needs one.
 
@@ -172,6 +156,17 @@ obsolete:
   responsibility): the to-do's subscribers who are own staff or
   externals and see it. Clients are neither warned nor told when it's
   marked obsolete.
+- **Without such a subscriber** (decided 2026-12-03 by the user,
+  verification round 14: a to-do followed only by clients warned
+  nobody), in this order: the list's watchers ("Watching a list" in
+  `notifications.md`) who are staff, active and see the to-do; else the
+  list's creator, if active staff who sees it; else the project's
+  members who are such staff (`stale.recipients()`). Never clients. They
+  are warned only, not subscribed, so being marked obsolete later tells
+  only its subscribers. This replaces the same day's first decision
+  (who moved a list or to-dos, hid a list or removed somebody from a
+  project followed the to-dos left without assignees): the fallback
+  covers every way to such a to-do and subscribes nobody.
 - **A mail of its own** (decided 2026-11-26, not a section of the
   digest), whatever the delivery (each change or the daily digest);
   "No mails", inactive people and bounced addresses
@@ -204,8 +199,8 @@ obsolete:
   history, internal, telling nobody, in `notify.SILENT`) and starts the
   clock again; any other activity does too.
 - `Todo.stale_warned_at`: set with the warning; activity after it
-  clears it (the daily run). A to-do without staff subscribers is
-  marked obsolete all the same, 14 days later. The API's
+  clears it (the daily run). A to-do with nobody to warn (not even the
+  fallback) is marked obsolete all the same, 14 days later. The API's
   `stale_warned_at` follows the banner: staff only, and only while
   `stale.is_warned()` (null for clients and once something happened);
   a group's `stale_after` is null for clients (verification round 4,
@@ -276,7 +271,8 @@ gets a pointer here.
   `keep/` answers 404, the API 400 "Completed to-dos can't be kept open."
   and so the CLI fails (verification round 1, 2026-11-28, consistent).
 - **Who gets the mail** is decided at the warning: `StaleWarning` rows
-  (`biwak/items/stale.py`) for the subscribers then. When sending, rows
+  (`biwak/items/stale.py`) for the subscribers then (or the fallback's
+  people, decided 2026-12-03). When sending, rows
   of people without mail (none, inactive, bounced, away) and of to-dos
   not warned any more are dropped, not kept for later; so are to-dos
   that aren't stale any more since the run (commented on, edited, their

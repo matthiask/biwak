@@ -13,21 +13,16 @@ from django.db import close_old_connections, connection, transaction
 from django.test import TestCase, TransactionTestCase, override_settings
 from django.utils import timezone
 
-from biwak.accounts.models import APIToken, MailDelivery
+from biwak.accounts.models import APIToken, MailDelivery, NotificationLevel
 from biwak.activity.mails import send_mails
-from biwak.activity.models import (
-    Action,
-    Event,
-    Notification,
-    Subscription,
-    Unsubscription,
-)
-from biwak.activity.operations import subscribe
+from biwak.activity.models import Action, Event, Notification
+from biwak.activity.operations import set_level_override, subscribe
 from biwak.audit.models import LoggedAction
 from biwak.items import operations as ops, stale
 from biwak.items.models import Item, StaleWarning, Todo
 from biwak.palette.test_actions import palette_data
 from biwak.projects import locks, operations as project_ops
+from biwak.projects.models import Membership
 from biwak.reactions.operations import add_reaction
 from biwak.test_utils import external, person, project
 
@@ -294,83 +289,6 @@ class BeingStaleTest(StaleBase):
         self.assertEqual(self.stale(later), set())
 
 
-class FollowingUnassignedTest(StaleBase):
-    """A change of the list or project taking a to-do's last assignee off
-    subscribes who made it: a stale to-do of clients only
-    would warn nobody (decided 2026-12-03 by the user, verification round
-    14)"""
-
-    def setUp(self):
-        super().setUp()
-        self.item = self.make("Cleo's", assignees=[self.cleo])
-        self.shared = self.make("Shared", assignees=[self.cleo, self.ada])
-
-    def followers(self, item):
-        return set(
-            Subscription.objects.filter(item=item).values_list("user", flat=True)
-        )
-
-    def assertFollowing(self):
-        self.assertFalse(self.todo(self.item).assignees.exists())
-        self.assertIn(self.bob.pk, self.followers(self.item))
-        # Somebody still assigned: nobody follows it
-        self.assertEqual(set(self.todo(self.shared).assignees.all()), {self.ada})
-        self.assertNotIn(self.bob.pk, self.followers(self.shared))
-
-    def test_moving_the_list(self):
-        elsewhere = project("Elsewhere", members=[self.ada, self.bob])
-        ops.move_to_project(self.list, project=elsewhere, actor=self.bob)
-        self.assertFollowing()
-
-    def test_moving_todos_to_another_project(self):
-        elsewhere = project("Elsewhere", members=[self.ada, self.bob])
-        there = ops.create_list(
-            project=elsewhere, title="There", creator=self.ada, visible=True
-        )
-        ops.move_todos_to([self.item, self.shared], todolist=there, actor=self.bob)
-        self.assertFollowing()
-
-    def test_moving_todos_into_an_internal_list(self):
-        inner = ops.create_list(project=self.project, title="Inner", creator=self.ada)
-        ops.move_todos([self.item, self.shared], todolist=inner, actor=self.bob)
-        self.assertFollowing()
-
-    def test_merging_into_an_internal_list(self):
-        inner = ops.create_list(project=self.project, title="Inner", creator=self.ada)
-        ops.merge_list(self.list, into=inner, actor=self.bob)
-        self.assertFollowing()
-
-    def test_hiding_the_list(self):
-        ops.set_visibility(self.list, visible=False, actor=self.bob)
-        self.assertFollowing()
-
-    def test_removing_the_client(self):
-        project_ops.remove_member(self.project, self.cleo, actor=self.bob)
-        self.assertFollowing()
-
-    def test_unsubscribed_before(self):
-        """Explicit: an earlier unsubscribing is overridden (decided
-        2026-12-03 by the user: a mail not wanted is better than to-dos lost
-        without a trace)"""
-        Unsubscription.objects.create(user=self.bob, item=self.item)
-        ops.set_visibility(self.list, visible=False, actor=self.bob)
-        self.assertIn(self.bob.pk, self.followers(self.item))
-        self.assertFalse(
-            Unsubscription.objects.filter(user=self.bob, item=self.item).exists()
-        )
-
-    def test_leaving_oneself(self):
-        """Who left doesn't see it any more: not subscribed"""
-        project_ops.remove_member(self.project, self.cleo, actor=self.cleo)
-        self.assertFalse(self.todo(self.item).assignees.exists())
-        self.assertNotIn(self.cleo.pk, self.followers(self.item))
-
-    def test_unassigning_by_hand(self):
-        """Not a change of the list or project: nobody follows"""
-        ops.unassign(self.item, [self.cleo], actor=self.bob)
-        self.assertNotIn(self.bob.pk, self.followers(self.item))
-
-
 class DailyRunTest(StaleBase):
     def setUp(self):
         super().setUp()
@@ -499,12 +417,28 @@ class DailyRunTest(StaleBase):
         self.assertEqual(self.run_at(run), (0, 1, 0))
 
     def test_without_staff_subscribers(self):
+        # The list's creator is warned instead (``FallbackTest``), not
+        # subscribed; without anybody to warn it's marked all the same
         item = self.make("Nobody's", age=100)
         item.subscriptions.all().delete()
         self.run_at(NOW)
-        self.assertFalse(StaleWarning.objects.filter(item=item).exists())
-        self.run_at(NOW + dt.timedelta(days=14))
+        self.assertEqual(
+            list(StaleWarning.objects.filter(item=item).values_list("user", flat=True)),
+            [self.ada.pk],
+        )
+        self.assertFalse(item.subscriptions.exists())
+        lonely = project("Lonely", members=[self.cleo])
+        with time_machine.travel(days_ago(400), tick=False):
+            todolist = ops.create_list(
+                project=lonely, title="Theirs", creator=self.cleo, visible=True
+            )
+        unwarned = self.make("Nobody's at all", age=100, todolist=todolist)
+        unwarned.subscriptions.all().delete()
+        self.run_at(NOW + dt.timedelta(days=1))
+        self.assertFalse(StaleWarning.objects.filter(item=unwarned).exists())
+        self.run_at(NOW + dt.timedelta(days=15))
         self.assertTrue(self.todo(item).obsolete)
+        self.assertTrue(self.todo(unwarned).obsolete)
 
     def test_off(self):
         with self.settings(STALE_TODOS=False):
@@ -580,6 +514,83 @@ class DailyRunTest(StaleBase):
         other = project("Other", members=[self.ada])
         self.assertNotIn("Website", report("--project", other.pk))
         self.assertIn("Book the bus", report("--project", self.project.pk))
+
+
+class FallbackTest(StaleBase):
+    """A stale to-do without a subscriber who is staff warns its list's
+    watchers who are staff; else the list's creator; else the project's
+    staff members; never clients, nobody subscribed (decided 2026-12-03 by
+    the user, verification round 14)"""
+
+    def setUp(self):
+        super().setUp()
+        self.item = self.make("Old", age=100)
+        self.item.subscriptions.all().delete()
+        subscribe(self.cleo, self.item)
+        # Ada created the list and would watch it (people's level in tests
+        # is "everything")
+        self.list.subscriptions.all().delete()
+
+    def recipients(self):
+        return {user.pk for user in stale.recipients(self.item)}
+
+    def watch(self, user, todolist=None):
+        set_level_override(
+            user, NotificationLevel.EVERYTHING, item=todolist or self.list
+        )
+
+    def test_staff_subscribers_only(self):
+        subscribe(self.pia, self.item)
+        self.watch(self.bob)
+        self.assertEqual(self.recipients(), {self.pia.pk})
+
+    def test_the_lists_staff_watchers(self):
+        self.watch(self.bob)
+        self.watch(self.cleo)
+        self.assertEqual(self.recipients(), {self.bob.pk})
+        self.assertFalse(self.item.subscriptions.filter(user=self.bob).exists())
+
+    def test_watchers_not_seeing_it(self):
+        dan = external("Dan")
+        Membership.objects.create(project=self.project, user=dan)
+        self.watch(dan)
+        Membership.objects.filter(user=dan).delete()
+        self.assertEqual(self.recipients(), {self.ada.pk})
+
+    def test_the_lists_creator(self):
+        self.assertEqual(self.recipients(), {self.ada.pk})
+
+    def test_the_projects_staff_when_the_creator_is_inactive(self):
+        self.ada.is_active = False
+        self.ada.save()
+        self.assertEqual(self.recipients(), {self.bob.pk, self.pia.pk})
+
+    def test_the_projects_staff_when_the_creator_is_a_client(self):
+        todolist = ops.create_list(
+            project=self.project, title="Theirs", creator=self.cleo, visible=True
+        )
+        self.item = self.make("Theirs", todolist=todolist)
+        self.item.subscriptions.all().delete()
+        self.assertEqual(self.recipients(), {self.ada.pk, self.bob.pk, self.pia.pk})
+
+    def test_the_projects_staff_when_the_creator_doesnt_see_it(self):
+        todolist = ops.create_list(
+            project=self.project, title="Pia's", creator=self.pia, visible=True
+        )
+        self.item = self.make("Pia's", todolist=todolist)
+        self.item.subscriptions.all().delete()
+        Membership.objects.filter(user=self.pia).delete()
+        self.assertEqual(self.recipients(), {self.ada.pk, self.bob.pk})
+
+    def test_never_clients(self):
+        lonely = project("Lonely", members=[self.cleo])
+        todolist = ops.create_list(
+            project=lonely, title="Theirs", creator=self.cleo, visible=True
+        )
+        self.item = self.make("Theirs", todolist=todolist)
+        self.item.subscriptions.exclude(user=self.cleo).delete()
+        self.watch(self.cleo, todolist)
+        self.assertEqual(self.recipients(), set())
 
 
 class WarningMailTest(StaleBase):
