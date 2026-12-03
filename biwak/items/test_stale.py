@@ -16,7 +16,7 @@ from django.utils import timezone
 from biwak.accounts.models import APIToken, MailDelivery, NotificationLevel
 from biwak.activity.mails import send_mails
 from biwak.activity.models import Action, Event, Notification
-from biwak.activity.operations import set_level_override, subscribe
+from biwak.activity.operations import set_level_override, subscribe, unsubscribe
 from biwak.audit.models import LoggedAction
 from biwak.items import operations as ops, stale
 from biwak.items.models import Item, StaleWarning, Todo
@@ -591,6 +591,68 @@ class FallbackTest(StaleBase):
         self.item.subscriptions.exclude(user=self.cleo).delete()
         self.watch(self.cleo, todolist)
         self.assertEqual(self.recipients(), set())
+
+
+class ToldWhenMarkedTest(StaleBase):
+    """Those warned are told when it's marked obsolete, as its subscribers
+    are, without being subscribed: active staff who see it, once (decided
+    2026-12-03 by the user, verification round 14)"""
+
+    def setUp(self):
+        super().setUp()
+        self.item = self.make("Old", age=100)
+        self.item.subscriptions.all().delete()
+        subscribe(self.cleo, self.item)
+        self.list.subscriptions.all().delete()
+
+    def watch(self, user):
+        set_level_override(user, NotificationLevel.EVERYTHING, item=self.list)
+
+    def run_at(self, when):
+        with self.captureOnCommitCallbacks(execute=True):
+            return self.at(when, lambda: stale.run(when))
+
+    def warn_and_mark(self, meanwhile=None):
+        self.run_at(NOW)
+        if meanwhile:
+            meanwhile()
+        self.assertEqual(self.run_at(NOW + dt.timedelta(days=14)), (0, 1, 0))
+        event = Event.objects.get(item=self.item, action=Action.MARKED_OBSOLETE)
+        return list(
+            Notification.objects.filter(event=event).values_list("user", flat=True)
+        )
+
+    def test_the_fallback_is_told(self):
+        # The list's creator, warned instead of the client following it
+        told = self.warn_and_mark()
+        self.assertEqual(told, [self.ada.pk])
+        self.assertFalse(self.item.subscriptions.filter(user=self.ada).exists())
+
+    def test_once(self):
+        self.watch(self.bob)
+        told = self.warn_and_mark(lambda: subscribe(self.bob, self.item))
+        self.assertEqual(told, [self.bob.pk])
+
+    def test_a_subscriber_once(self):
+        subscribe(self.bob, self.item)
+        self.assertEqual(self.warn_and_mark(), [self.bob.pk])
+
+    def test_not_after_unsubscribing(self):
+        # As a list's watchers who unsubscribed from a to-do aren't told
+        subscribe(self.bob, self.item)
+        told = self.warn_and_mark(lambda: unsubscribe(self.bob, self.item))
+        self.assertEqual(told, [])
+
+    def test_not_after_losing_sight_or_leaving(self):
+        self.watch(self.bob)
+        self.watch(self.pia)
+
+        def meanwhile():
+            Membership.objects.filter(user=self.pia).delete()
+            self.bob.is_active = False
+            self.bob.save()
+
+        self.assertEqual(self.warn_and_mark(meanwhile), [])
 
 
 class WarningMailTest(StaleBase):

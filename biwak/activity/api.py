@@ -62,7 +62,14 @@ class EventOut(Schema):
 
 
 # What events' data names people in, by ID
-PEOPLE_KEYS = ("mentioned", "assigned", "people", "people_was", "assignees")
+PEOPLE_KEYS = (
+    "mentioned",
+    "assigned",
+    "people",
+    "people_was",
+    "assignees",
+    "warned",
+)
 
 
 def _member_data(event, user, data):

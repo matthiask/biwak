@@ -295,12 +295,30 @@ def _mark(item, now, before):
     after verification round 6). Whether it was marked."""
     from biwak.items import operations as ops
 
-    ops._locked_todo(item)
+    todo = ops._locked_todo(item)
     if not _to_mark(now, before).filter(pk=item.pk).exists():
         return False
-    ops.mark_obsolete(item, actor=None)
+    ops.mark_obsolete(item, actor=None, warned=warned(item, todo.stale_warned_at))
     Todo.objects.filter(item=item).update(stale_warned_at=None)
     return True
+
+
+def warned(item, warned_at):
+    """The IDs of the people warned about the to-do at ``warned_at`` (its
+    ``StaleWarning`` rows of that warning, kept once mailed or dropped),
+    but those who unsubscribed from it since: told when it's marked
+    obsolete as its subscribers are, not subscribed (decided 2026-12-03
+    by the user, verification round 14). Who of them is active staff
+    seeing it then, ``notify()`` decides."""
+    from biwak.activity.models import Unsubscription
+
+    return sorted(
+        StaleWarning.objects
+        .filter(item=item, created_at=warned_at)
+        .exclude(user__in=Unsubscription.objects.filter(item=item).values("user"))
+        .values_list("user", flat=True)
+        .distinct()
+    )
 
 
 def warn(now):
