@@ -2411,6 +2411,11 @@ was shown with a throwaway test, run again in this session.
   it (8). Public links still serve only what the item's own text uses.
 - People: the own organization's domains match exactly; subdomains are
   other organizations (9).
+- To-dos: when moving a list or to-do, hiding a list or removing a
+  client from a project unassigns a to-do's last assignee, the person
+  who did it is subscribed (automatically: an earlier unsubscribing
+  counts), so a stale to-do of only clients warns somebody. Moves that
+  leave somebody assigned subscribe nobody (asked after question 6).
 
 **Risks** (not shown): the live editor's typing gives up after 0.2 s
 (`locks.BRIEFLY`) and keeps it in memory, so a comment's file pasted
