@@ -644,6 +644,11 @@ class Importer(Resolver):
         # ID: when (noted on their mappings): their groups older than that
         # are made again too (``_internal_group()``)
         self._twins_made_again = {}
+        # A dry run's twins it would make, (mapping type, Basecamp ID): what
+        # a real run counts when it reads one again (None: nothing), as a
+        # twin merged into an imported list and that list's own share one
+        # (``_twin()``)
+        self._dry_twins = {}
         # The records of the lists, card tables and top-level folders read
         # in this run, by (Basecamp type, ID): for their twins
         self._container_recs = {}
@@ -2890,9 +2895,12 @@ class Importer(Resolver):
         the creator of what went into it), and noted on its mapping
         (``done["made_again"]``) for its groups (``_internal_group()``).
         One merged in Biwak into a visible list other than its original is
-        replaced by a new twin of that list, in its project
+        replaced by that list's twin, in its project
         (``_shown_by_merge()``); without ``make`` it's None, never the
-        visible list."""
+        visible list. That list imported from Basecamp has one twin, its
+        own: the merged twin's mapping adopts the one it has, and a new one
+        is its own too, which its own internal to-dos take (decided
+        2026-12-03 by the user: two lists of the same name)."""
         original = self._find(original_type, container["id"])
         key = bc_type
         if where is not None and original is not None:
@@ -2907,6 +2915,13 @@ class Importer(Resolver):
             # whether something goes there or not (found 2026-12-03 among
             # verification round 14's risks: kept for the run, the next
             # new internal one went into the visible list)
+            return None
+        shared, own = self._shared_twin(
+            bc_type, key, container, mapped, found if make and shown else None
+        )
+        if shared is not UNKNOWN:
+            return shared
+        if self._dry_twin_again(key, container["id"]):
             return None
         made_again = make and mapped is not None and found is None
         target = found if make and shown else None
@@ -2941,24 +2956,130 @@ class Importer(Resolver):
                     where, partial(importing, at=parse_time(container["created_at"]))
                 )
                 self._stamp(item, container)
-            if (
-                original is not None
-                and original.status == Status.TRASHED
-                and original.project_id == item.project_id
-            ):
-                item.status, item.trashed_at = Status.TRASHED, original.trashed_at
-                Item.objects.filter(pk=item.pk).update(
-                    status=item.status, trashed_at=item.trashed_at
-                )
+            self._made_own(own, item, target, original)
             return item
 
+        counts = self.report.counts[KINDS[bc_type]]
+        created = counts["created"]
         twin = self._upsert(
             key, container, create=made, into=where, texts=False, done=done
         )
-        when = self._noted(key, container).get("made_again")
-        if twin is not None and when:
-            self._twins_made_again[twin.pk] = dt.datetime.fromisoformat(when)
+        self._dry_made(key, container["id"], own, counts["created"] > created)
+        if twin is not None:
+            self._made_again_at(twin, own[2] if own else self._noted(key, container))
         return twin
+
+    def _made_again_at(self, twin, done):
+        """Notes when the twin was made again (``done``: its mapping's
+        notes), for its groups (``_internal_group()``)"""
+        if when := done.get("made_again"):
+            self._twins_made_again[twin.pk] = dt.datetime.fromisoformat(when)
+
+    def _shared_twin(self, bc_type, key, container, mapped, target):
+        """For ``_twin()``: the twin merged into ``target``, a list clients
+        see, and the target's own twin are one (decided 2026-12-03 by the
+        user). (the twin to return, else ``UNKNOWN``; the target's own
+        twin's key, mapping and ``done`` when a new twin is the target's
+        own too, else None). Not for ``target`` None."""
+        own = self._own_twin(bc_type, target) if target is not None else None
+        if own is None:
+            return UNKNOWN, None
+        own_mapped, own_twin = self._mapping(*own)
+        if isinstance(own_twin, Item) and not own_twin.is_client_visible:
+            # The target's own twin: the merged twin's mapping points there
+            # now, still noted as the merge's
+            if not self.dry:
+                ImportedObject.objects.filter(pk=mapped.pk, object_id=target.pk).update(
+                    object_id=own_twin.pk
+                )
+            mapped.object_id = own_twin.pk
+            self._read_through((key, container["id"]), own_twin.pk)
+            return own_twin, None
+        if own_twin is not None:
+            # Its own one is visible to clients (merged into the target): a
+            # twin of the merge's alone
+            return UNKNOWN, None
+        if self.dry and own in self._dry_twins:
+            # The dry run made it for the target already
+            return None, None
+        # Made now, the target's own too (made again when staff deleted it)
+        own_done = {}
+        if own_mapped is not None:
+            own_done["made_again"] = timezone.now().isoformat()
+            self._mappings[own] = None
+        return UNKNOWN, (own, own_mapped, own_done)
+
+    def _made_own(self, own, item, target, original):
+        """The twin ``item`` made now follows its original (``original``)
+        into the trash, or is the target's own (``_shared_twin()``'s
+        ``own``), following the target, replacing a mapping to one deleted"""
+        if own is None:
+            self._trashed_with(item, original)
+            return
+        self._trashed_with(item, target)
+        key, mapped, done = own
+        if mapped is not None:
+            ImportedObject.objects.filter(pk=mapped.pk).delete()
+        self._remember(*key, item, done=done)
+
+    def _dry_made(self, key, bc_id, own, created):
+        """A dry run's twin it made (``created``), which another list
+        sharing it reads later in the run (``_dry_twin_again()``); lists'
+        only"""
+        if not (self.dry and created and key.startswith("Todolist::Internal")):
+            return
+        self._dry_twins.setdefault((key, bc_id), None)
+        if own is not None:
+            # Read again by the target's own path, which a real run counts
+            # as updated (its mapping without its state)
+            self._dry_twins[own[0]] = "updated"
+
+    def _trashed_with(self, item, followed):
+        """A twin made now for a list in Biwak's trash (``followed``, in
+        its project) is in the trash with it (``_twin()``)"""
+        if (
+            followed is not None
+            and followed.status == Status.TRASHED
+            and followed.project_id == item.project_id
+        ):
+            item.status, item.trashed_at = Status.TRASHED, followed.trashed_at
+            Item.objects.filter(pk=item.pk).update(
+                status=item.status, trashed_at=item.trashed_at
+            )
+
+    def _dry_twin_again(self, key, bc_id):
+        """Whether the dry run made the twin already, for the other list
+        sharing it (``_shared_twin()``): counted as a real run counts it"""
+        if not self.dry or (key, bc_id) not in self._dry_twins:
+            return False
+        counted = self._dry_twins[key, bc_id]
+        if counted is not None:
+            self._count(key, counted)
+            self._dry_twins[key, bc_id] = None
+        return True
+
+    def _own_twin(self, bc_type, target):
+        """The mapping key (type, Basecamp ID) of the "(internal)" twin of
+        the list ``target`` in its project, as ``_twin()`` keys it for the
+        target's own Basecamp list or card table, or None for a list not
+        imported from Basecamp"""
+        own = (
+            ImportedObject.objects
+            .filter(
+                content_type=ContentType.objects.get_for_model(Item),
+                object_id=target.pk,
+                basecamp_type__in=["Todolist", "Kanban::Board"],
+            )
+            .exclude(done__has_key=MERGED_FROM)
+            .values_list("basecamp_id", flat=True)
+            .first()
+        )
+        if own is None:
+            return None
+        _mapped, found = self._mapping(bc_type, own)
+        if found is not None and found.project_id != target.project_id:
+            return f"{bc_type}::{target.project_id}", own
+        return bc_type, own
 
     def _shown_by_merge(self, mapped, found, original):
         """Whether the twin (``mapped``, ``found``) was merged in Biwak into
