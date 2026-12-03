@@ -387,6 +387,13 @@ verification round 8: the dry run crashed).
   429 waits) under the lock, holding up everybody in the project. A
   file the transaction then refuses or skips is deleted again
   (`attachments.cleans_up_files`), and so is one the text didn't take.
+  A file imported before is read again with its row locked `FOR KEY
+  SHARE` in the transaction, as pasted files are
+  (`attachments.share_seen()`), so the nightly `delete_unused()` skips
+  it; deleted meanwhile, it's downloaded again, as one deleted before,
+  and the transaction begun again (found 2026-12-03 among verification
+  round 14's risks: the text kept the deleted row's key, or a new row
+  pointed at a file deleted after the commit; `_own_attachment()`).
   A dry run downloads nothing, as before. **What follows an operation**
   (the original times, `_stamp()`; a completion's time; subscribers;
   in or out of the trash with a container, `_in_trash()`,
@@ -774,7 +781,13 @@ same way.
   also one made during a run: the run reads the mapping again when its
   organization is gone and follows it (decided 2026-12-03 by the user,
   verification round 14: the run's copy pointed at the deleted source,
-  and the next new person of the company made it again).
+  and the next new person of the company made it again). **New people
+  join their organization as invited ones do** (`lock_joined()`): its
+  kind is decided on as it is under the lock, so one converted meanwhile
+  to the other kind gets nobody who doesn't fit (imported without an
+  organization, reported), and one merged or deleted meanwhile is looked
+  up again (found 2026-12-03 among verification round 14's risks: a
+  staff member went into an organization made a client one).
   **Without a company the domain decides** (decided by the user
   2026-11-23: people removed from Basecamp have no company, so staff of
   the own organization's domain who left were imported as individual

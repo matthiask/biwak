@@ -650,8 +650,10 @@ class QueriesTest(ImportCase):
         # read the project again under its lock, merged meanwhile,
         # verification round 11; 1,673 after what's written in a list reads
         # the list's mappings again under the lock, merged meanwhile,
+        # verification round 14; 1,679 after new people join their
+        # organization as invited ones do, ``lock_joined()`` in a savepoint,
         # verification round 14)
-        self.assertLessEqual(len(queries.captured_queries), 1673)
+        self.assertLessEqual(len(queries.captured_queries), 1679)
 
     def test_an_interrupted_run_leaves_the_activity_as_far_as_it_got(self):
         def fail(path):
@@ -3735,6 +3737,37 @@ class NewAttachmentsTest(ImportCase):
         attachment = Attachment.objects.get(name="new-7105.png")
         self.assertEqual(attachment.item, self.item("Budget"))
 
+    def test_deleted_meanwhile(self):
+        """The file's row deleted by the nightly ``delete_unused()`` after
+        the run found it: downloaded again (found 2026-12-03 among
+        verification round 14's risks: the text kept a deleted row's
+        key). The row is read again ``FOR KEY SHARE``, which the job
+        skips."""
+        self.run_import()
+        rec = self.client_.data["/todolists/302/todos.json"][0]
+        rec |= {
+            "title": "Negotiate the price again",
+            "updated_at": "2026-03-01T08:00:00.000Z",
+        }
+        original, deleted = Importer._own_attachment, []
+
+        def own_attachment(importer, known, text):
+            if not deleted:
+                deleted.append(known.key)
+                Attachment.objects.filter(pk=known.pk).delete()
+            return original(importer, known, text)
+
+        with mock.patch.object(Importer, "_own_attachment", own_attachment):
+            self.run_import()
+        todo = self.item("Negotiate the price again")
+        # (The deleted row is back: the test deleted it inside the run's
+        # transaction, rolled back)
+        row = Attachment.objects.exclude(key=deleted[0]).get(item=todo)
+        self.assertIn(f"attachment:{row.key}", todo.todo.notes)
+        self.assertNotIn(deleted[0], todo.todo.notes)
+        url = f"{support.BASE}/blobs/7001/download/menu.png"
+        self.assertEqual(self.client_.downloads.count(url), 2)
+
 
 class SharedAttachmentTest(ImportCase):
     """The same Basecamp file in texts of several items (found 2026-11-28 in
@@ -4674,6 +4707,41 @@ class PeopleTest(ImportCase):
         )
         self.assertEqual(User.objects.get(email="jo@example.org").organization, clients)
         self.assertFalse(Organization.objects.filter(name=imported.name).exists())
+
+    def test_an_organization_converted_meanwhile(self):
+        """An external organization made a client one after the run decided
+        on it: the collaborator isn't put into it, as for invitations
+        (``lock_joined()``; found 2026-12-03 among verification round 14's
+        risks)"""
+        freelance = organization("Example Freelance", kind="external")
+        people = self.client_.data[f"/projects/{support.PROJECT}/people.json"]
+        people.append(
+            support.person(
+                5,
+                "Finn Example",
+                "finn@example.org",
+                company={"id": 11, "name": "Example Freelance"},
+            )
+            | {"employee": False}
+        )
+        original = Importer._organization
+
+        def converted(importer, company, *, kind):
+            found = original(importer, company, kind=kind)
+            if found is not None and found.pk == freelance.pk:
+                Organization.objects.filter(pk=found.pk).update(kind="client")
+            return found
+
+        with mock.patch.object(Importer, "_organization", converted):
+            report = self.run_import()
+        finn = User.objects.get(email="finn@example.org")
+        self.assertIsNone(finn.organization)
+        self.assertFalse(finn.is_client)
+        self.assertIn(
+            "Finn Example <finn@example.org> is external and Example Freelance a"
+            " client organization: imported without an organization",
+            report.problems,
+        )
 
     def test_collaborators_without_a_company_are_individual_externals(self):
         people = self.client_.data[f"/projects/{support.PROJECT}/people.json"]

@@ -24,6 +24,7 @@ from zoneinfo import ZoneInfo
 from bs4 import BeautifulSoup
 from django.conf import settings
 from django.contrib.contenttypes.models import ContentType
+from django.core.exceptions import ValidationError
 from django.core.files.base import ContentFile
 from django.db import DatabaseError, connection, transaction
 from django.db.models import Max, Q
@@ -536,6 +537,16 @@ class _TwinShownMeanwhile(Exception):
     that list's new twin (``Importer._todo()``)"""
 
 
+class _FileGoneMeanwhile(Exception):
+    """The row of a file imported before, which a text being converted
+    uses, was deleted meanwhile (``ops.delete_unused()``): its transaction
+    begun again with the file downloaded again (``Importer._write()``)"""
+
+    def __init__(self, bc_id, pk):
+        super().__init__(bc_id, pk)
+        self.bc_id, self.pk = bc_id, pk
+
+
 def _list_mapping(bc_type):
     """Whether mappings of the type point at lists (``list_merged()`` moves
     them): lists, card tables and their "(internal)" twins"""
@@ -929,28 +940,39 @@ class Importer(Resolver):
         lock), as uploads and mail replies store theirs; the transaction
         only saves their rows. One refused or skipped then (``_Skip``, an
         error) is deleted again (``cleans_up_files``), and so is one the
-        text didn't use."""
+        text didn't use. A file imported before whose row was deleted
+        meanwhile (``_FileGoneMeanwhile``) is downloaded again, as one
+        deleted before (``REMADE``), and the transaction begun again."""
         if found is None and prepare is not None:
             prepare()
         # Inside another one's lock (a twin made while moving): nothing
         # downloaded there
         nested = self._writing
-        if texts and not nested:
-            self._store_files(rec)
-        try:
-            with self._locked(found if found is not None else into, *twins):
-                return self._written(
-                    bc_type,
-                    rec,
-                    found,
-                    create=create,
-                    update=update,
-                    follow=follow,
-                    done=done,
-                )
-        finally:
-            if not nested:
-                self._unused_files()
+        for attempt in range(LOCK_TRIES):
+            if texts and not nested:
+                self._store_files(rec)
+            try:
+                with self._locked(found if found is not None else into, *twins):
+                    return self._written(
+                        bc_type,
+                        rec,
+                        found,
+                        create=create,
+                        update=update,
+                        follow=follow,
+                        done=done,
+                    )
+            except _FileGoneMeanwhile as gone:
+                if nested or attempt == LOCK_TRIES - 1:
+                    raise
+                ImportedObject.objects.filter(
+                    basecamp_type=ATTACHMENT, basecamp_id=gone.bc_id, object_id=gone.pk
+                ).delete()
+                self._mappings[ATTACHMENT, gone.bc_id] = None
+            finally:
+                if not nested:
+                    self._unused_files()
+        raise AssertionError("unreachable")
 
     def _written(self, bc_type, rec, found, *, create, update, follow, done=None):
         """``_write()`` under the locks"""
@@ -1398,39 +1420,74 @@ class Importer(Resolver):
                 org_name = (
                     existing.name if existing is not None else normalize_name(company)
                 )
-                self.problem(
-                    f"{name} <{email}> is {'a client' if client else 'external'}"
-                    f" and {org_name} {'an external' if client else 'a client'}"
-                    " organization: imported without an organization"
-                )
+                self._misfit(name, email, org_name, client=client)
         label = f"{name} <{email}> ({kind}{', active' if active else ''}"
         label += f"{', ' + company if company and fits else ''}"
         label += f"{', ' + by_domain.name + ' by the address' if by_domain else ''})"
         self.report.people.append(label)
         if self.dry:
             return None
-        if by_domain is not None:
-            organization = by_domain
-        elif (client or external) and fits:
-            organization = self._organization(
-                person.get("company") or {},
-                kind=new_kind or (OrgKind.CLIENT if client else OrgKind.EXTERNAL),
-            )
-        elif client or external:
-            organization = None
-        else:
-            organization = Organization.objects.own()
-        user = User.objects.create_user(
+
+        def organization_():
+            if by_domain is not None:
+                return self._organization_by_domain(email, client=client)
+            if (client or external) and fits:
+                return self._organization(
+                    person.get("company") or {},
+                    kind=new_kind or (OrgKind.CLIENT if client else OrgKind.EXTERNAL),
+                )
+            if client or external:
+                return None
+            return Organization.objects.own()
+
+        user = self._create_person(
             email,
-            full_name=name,
-            is_client=client,
-            organization=organization,
-            is_active=active,
+            name,
+            client=client,
+            active=active,
+            organization=by_domain if by_domain is not None else organization_(),
+            again=organization_,
         )
         by_pk, by_email = self._people()
         by_pk[user.pk] = user
         by_email.setdefault(user.email.upper(), user)
         return user
+
+    def _create_person(self, email, name, *, client, active, organization, again):
+        """The person created in ``organization``, joining it as invitations
+        do (``lock_joined()``): its kind decided on as it is under the lock,
+        converted meanwhile it's none (found 2026-12-03 among verification
+        round 14's risks: a staff member went into an organization made a
+        client one); merged or deleted meanwhile, the one ``again()`` gives
+        now"""
+        for attempt in range(LOCK_TRIES):
+            try:
+                with transaction.atomic():
+                    joined = org_ops.lock_joined(organization)
+                    if joined is not None and not joined.fits(is_client=client):
+                        self._misfit(name, email, joined.name, client=client)
+                        organization = None
+                    return User.objects.create_user(
+                        email,
+                        full_name=name,
+                        is_client=client,
+                        organization=organization,
+                        is_active=active,
+                    )
+            except ValidationError, locks.Busy:
+                if attempt == LOCK_TRIES - 1:
+                    raise
+                organization = again()
+        raise AssertionError("unreachable")
+
+    def _misfit(self, name, email, org_name, *, client):
+        """Reports a person imported without the organization of their
+        company, which is of the other kind"""
+        self.problem(
+            f"{name} <{email}> is {'a client' if client else 'external'}"
+            f" and {org_name} {'an external' if client else 'a client'}"
+            " organization: imported without an organization"
+        )
 
     def _people(self):
         """Everybody, by ID and by address (``iexact`` compares in upper
@@ -1808,7 +1865,10 @@ class Importer(Resolver):
             self._remember(ATTACHMENT, entry["id"], known)
             self._count(ATTACHMENT, "created")
         else:
+            pk = known.pk
             known = self._own_attachment(known, text)
+            if known is None:
+                raise _FileGoneMeanwhile(entry["id"], pk)
         bang = "!" if known.is_image else ""
         return f"{bang}[{known.name}](attachment:{known.key})"
 
@@ -1863,7 +1923,13 @@ class Importer(Resolver):
         file, which goes with its last row (specs/files.md; found
         2026-11-28: the second text showed a plain "attachment"). A new
         item's (``text["item"]`` None) is linked by the operation creating
-        it, as the author's upload."""
+        it, as the author's upload. Read again ``FOR KEY SHARE``, as
+        ``attachments.share_seen()`` does: ``delete_unused()`` skips it
+        until the commit, or it was deleted meanwhile (None; found
+        2026-12-03 among verification round 14's risks: the text kept a
+        deleted row's key, or a new row a file deleted after the commit)."""
+        if not self._key_share(known):
+            return None
         item, author = text["item"], text["author"]
         if item is not None and known.item_id == item.pk:
             self._count(ATTACHMENT, "updated")
@@ -1878,8 +1944,14 @@ class Importer(Resolver):
             # it, for the same new item) has it
             self._count(ATTACHMENT, "updated")
             return known
-        if item is not None and (
-            found := Attachment.objects.filter(item=item, file=known.file.name).first()
+        if (
+            item is not None
+            and (
+                found := Attachment.objects.filter(
+                    item=item, file=known.file.name
+                ).first()
+            )
+            and self._key_share(found)
         ):
             self._count(ATTACHMENT, "updated")
             return found
@@ -1894,6 +1966,17 @@ class Importer(Resolver):
             content_type=known.content_type,
             uploaded_by=author,
         )
+
+    def _key_share(self, attachment):
+        """Locks the attachment's row ``FOR KEY SHARE``; whether it's still
+        there"""
+        with connection.cursor() as cursor:
+            cursor.execute(
+                f"SELECT id FROM {Attachment._meta.db_table} WHERE id = %s"
+                " FOR KEY SHARE",
+                [attachment.pk],
+            )
+            return cursor.fetchone() is not None
 
     def _text_project(self, text):
         """Where the files of a text go: its item's project, which may have
