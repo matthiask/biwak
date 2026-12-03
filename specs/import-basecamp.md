@@ -495,10 +495,19 @@ project. Waiting for Basecamp's account export to confirm the plan.
   merged mappings). The source's twin, not merged, still follows
   Basecamp's trashing and restoring of that list (decided 2026-12-02 by
   the user, verification round 13: it stayed; `Importer._merged_twins()`,
-  the one made with the list in its project); the merged to-dos in the
-  target stay. A list merged into a twin is trashed with the twin's
-  original, as the twin follows it (`FOLLOWERS`), and comes back with it
-  (decided 2026-12-02 by the user, verification round 13, a test).
+  the one in the target's project); the merged to-dos in the
+  target stay. Only a twin in the target's project, where the list was
+  merged: a list moved to another project and merged there leaves its
+  twin in the first project as it is, as without the merge (decided
+  2026-12-03 by the user, verification round 14: it was trashed). A list
+  merged into **its own** twin: Basecamp's trashing and restoring of the
+  list doesn't change the twin, which is the target (decided 2026-12-03
+  by the user, verification round 14: the twin went to the trash with
+  everything in it). Another list merged into a twin is trashed with the
+  twin's original (a different Basecamp list, not merged), as the twin
+  follows it (`FOLLOWERS`), and comes back with it (decided 2026-12-02
+  by the user, verification round 13, a test): that's Basecamp's change
+  of the twin's own original, not of the merged list.
   **Merged back** (A into B, A restored from the trash, B into A):
   `merged_from` keeps the list a mapping was on before its first merge,
   and a mapping landing back on it loses the note, so Basecamp's renames

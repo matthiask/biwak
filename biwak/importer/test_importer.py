@@ -5999,6 +5999,47 @@ class ListMergedLaterTest(ImportCase):
         self.assertIn_("Raise the rate for Cleo", twin)
         self.assertEqual(visibility.check(), [])
 
+    def test_into_its_twin_trashed_in_basecamp(self):
+        """Merged into its own twin, the list trashed and restored in
+        Basecamp doesn't change the target: the twin and what the merge
+        brought stay (decided 2026-12-03, verification round 14)"""
+        self.merge("Kitchen plan", "Kitchen plan (internal)")
+        rec = self.trash_in_basecamp(1)
+        dry = self.run_import(dry_run=True)
+        report = self.run_import()
+        self.assertEqual((dry.trashed, report.trashed), ([], []))
+        self.assertActive(
+            "Kitchen plan (internal)", "Buy giraffe food", "Raise the rate for Cleo"
+        )
+        trashed = self.client_.data[
+            f"/projects/recordings.json?bucket={support.PROJECT}"
+            "&status=trashed&type=Todolist"
+        ]
+        trashed.remove(rec)
+        rec |= {"status": "active", "updated_at": "2026-03-02T08:00:00.000Z"}
+        self.client_.data["/todosets/300/todolists.json"].append(rec)
+        report = self.run_import()
+        self.assertEqual(report.restored, [])
+        self.assertActive("Kitchen plan (internal)", "Buy giraffe food")
+        self.assertEqual(self.item("Kitchen plan").status, Status.TRASHED)
+
+    def test_moved_merged_and_trashed_in_basecamp(self):
+        """Moved to another project and merged there, the list trashed in
+        Basecamp leaves its twin in the first project, as without the
+        merge (decided 2026-12-03, verification round 14)"""
+        zoo = project_ops.create_project(name="Zoo", actor=self.ada)
+        enclosures = ops.create_list(
+            project=zoo, title="Enclosures", creator=self.ada, visible=True
+        )
+        ops.move_to_project(self.item("Kitchen plan"), project=zoo, actor=self.ada)
+        self.merge("Kitchen plan", "Enclosures")
+        self.trash_in_basecamp(1)
+        report = self.run_import()
+        self.assertEqual(report.trashed, [])
+        self.assertActive("Kitchen plan (internal)", "Raise the rate for Cleo")
+        enclosures.refresh_from_db()
+        self.assertEqual(enclosures.status, Status.ACTIVE)
+
     def test_renamed_in_basecamp(self):
         self.merge("Kitchen plan", "Budget")
         self.client_.data["/todosets/300/todolists.json"][1] |= {
