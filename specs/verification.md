@@ -8,7 +8,7 @@ decided 2026-11-28 by the user).
 **Status:** spec written (2026-11-28); rounds 1, 2 and 3 run on
 2026-11-28; round 2's questions were answered and built the same day,
 round 3's too; rounds 4 and 5 and a second check of the risks run,
-decided and built on 2026-11-29; round 6 run, decided and built on 2026-11-29; round 7 run, decided and built on 2026-11-29; round 8 run, decided and built on 2026-11-29; round 9 run, decided and built on 2026-11-29; round 12 run, decided and built on 2026-12-02; round 13 run, decided and built on 2026-12-02, its and round 12's risks checked, decided and built the same day; round 14 run, decided and built on 2026-12-03. What's open now is under "Open now";
+decided and built on 2026-11-29; round 6 run, decided and built on 2026-11-29; round 7 run, decided and built on 2026-11-29; round 8 run, decided and built on 2026-11-29; round 9 run, decided and built on 2026-11-29; round 12 run, decided and built on 2026-12-02; round 13 run, decided and built on 2026-12-02, its and round 12's risks checked, decided and built the same day; round 14 run, decided and built on 2026-12-03, its risks checked, decided and built the same day. What's open now is under "Open now";
 the rounds below are the history (each open list says where it was
 settled).
 
@@ -2518,6 +2518,24 @@ importer's attachment race read from the code and the agent's test).
   (7).
 - A mention removed at the moment the outbox gives up or puts back its
   mail is accepted.
+
+Built (2026-12-03, `fix22-import`, `fix22-notify`, `fix22-added`,
+`fix22-files`, `fix22-people`): all eleven findings and the decisions
+above, each in its part's spec. Also decided while building: every
+outbox attempt but the first after the commit is checked; a migration
+puts reactions' unsent notifications into the lantern only and builds
+pending item mails and digests again (a row with a mention removed
+meanwhile is retried as it is, accepted); a held "added you" mail keeps
+its actor and message (`OutgoingMail.added`) so it can be built again;
+docs' files are checked once per version (`DocVersion.files_checked`);
+inviting somebody who started waiting meanwhile says "Somebody else is
+changing this right now"; the Django admin refuses with a message.
+
+**Left:** the import stops (the next run is right) when a group moves in
+Basecamp at the moment its twin is merged into a visible list; a file
+row gone inside a nested write is linked as not downloaded; a twin merged
+into an imported visible list that gets internal to-dos of its own
+leaves two "<list> (internal)" lists.
 
 **No bug or moot:** "added you" mails taken for notification mails
 (`Notification.mail`); typing kept in memory (stored within a second,
