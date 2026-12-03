@@ -141,13 +141,24 @@ class Attachment(ContentTypeMixin, models.Model):
         verbose_name=_("uploaded by"),
     )
     created_at = models.DateTimeField(_("created at"), default=timezone.now)
+    # Since when none of its item's texts uses it: set by an edit taking it
+    # out, cleared by a save using it again; fairy_tasks deletes it after
+    # a day (``items.operations.delete_unused()``)
+    unused_since = models.DateTimeField(_("unused since"), null=True, blank=True)
 
     objects = AttachmentQuerySet.as_manager()
 
     class Meta:
         ordering = ["created_at", "pk"]
-        # Deleting a row asks whether another one still uses its file
-        indexes = [models.Index(fields=["file"], name="files_attachment_file")]
+        indexes = [
+            # Deleting a row asks whether another one still uses its file
+            models.Index(fields=["file"], name="files_attachment_file"),
+            models.Index(
+                fields=["unused_since"],
+                name="files_attachment_unused",
+                condition=models.Q(unused_since__isnull=False),
+            ),
+        ]
         verbose_name = _("attachment")
         verbose_name_plural = _("attachments")
 

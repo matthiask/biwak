@@ -109,16 +109,34 @@ its item's.
   descriptions, answers, through the pages, the API and the import), a
   comment edited or deleted (`specs/core.md`). Its texts are the own
   one, its comments and a doc's versions and the typing not saved yet
-  (`items.operations.texts_of()`); the operation changing the text calls
-  `drop_unused()` once it stored it, and the file goes with its last
-  row after the commit. **Docs** typed live keep their files while any
-  version, the typing or a comment uses them: dropped when a save starts
-  a new version (`files.operations._drop_unused()`), and only those
-  older than a version's window (10 minutes). Not at every save: the
-  window's version is replaced while it lasts, and undo or moving an
-  image (cut, a pause, paste) brings it back; a younger one may be an
-  upload whose typing isn't stored yet. What a version holds stays as
-  long as the version, so restoring it shows it.
+  (`items.operations.texts_of()`). **Not at once, a day later**
+  (decided 2026-12-03 by the user, verification round 14: deleted at
+  once, a form open meanwhile saved a dead reference, saving again
+  after "changed meanwhile" or a comment quoting the file): the
+  operation changing the text calls `mark_unused()` once it stored it,
+  which sets `Attachment.unused_since` on those no text uses now
+  (`attachments.note_unused()`, an earlier time kept); a text saved
+  meanwhile that references one clears it (`attachments.link()`, every
+  text's save). `fairy_tasks` deletes those unused for a day
+  (`items.operations.delete_unused()`, `UNUSED_DAYS`), the file with its
+  last row after the commit: item by item under its project's lock
+  (skipped while somebody holds it, the next night then), the texts read
+  again (a doc's with its row locked, after saving the typing left
+  over), so one a text uses again stays, its mark cleared. Copying one
+  into another item's text meanwhile (`share_seen()`) locks its row
+  (`FOR KEY SHARE`): the deleting skips it, or it's gone before the copy
+  reads it; the copy's own row keeps the file. Meanwhile the item's
+  people still download it; a public link serves only what the item's
+  own text references, so not an unused one (`specs/public-links.md`).
+  **Docs** typed live keep their files while any version, the typing
+  or a comment uses them: marked unused when a save starts a new
+  version (`files.operations._mark_unused()`), and only those older
+  than a version's window (10 minutes); deleted a day later like the
+  others. Not at every save: the window's version is replaced while it
+  lasts, and undo or moving an image (cut, a pause, paste) brings it
+  back; a younger one may be an upload whose typing isn't stored yet.
+  What a version holds stays as long as the version, so restoring it
+  shows it.
 - **Trash:** attachments of trashed items can't be downloaded until the
   item is restored (they follow `visible_to()`).
 

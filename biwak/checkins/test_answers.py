@@ -533,6 +533,7 @@ class PastedTest(AnswerTestCase):
 
     def test_own_row(self):
         from biwak.files.models import Attachment
+        from biwak.files.test_edited_out import night
 
         todolist = item_ops.create_list(
             project=self.project, title="Tasks", creator=self.ada
@@ -549,8 +550,10 @@ class PastedTest(AnswerTestCase):
         self.assertEqual(item.answer.content, own.markdown)
         ops.answer(self.item, user=self.bob, content=f"Again {photo.markdown}")
         item.answer.refresh_from_db()
-        # A row of its own again; the first one, edited out, goes (decided
-        # 2026-12-02 by the user, verification of the risks)
+        # A row of its own again; the first one, edited out, goes once
+        # unused for a day (decided 2026-12-02 and 2026-12-03 by the user,
+        # verification of the risks and round 14)
+        night()
         [again] = Attachment.objects.filter(item=item)
         self.assertNotEqual(again, own)
         self.assertIn(again.key, item.answer.content)

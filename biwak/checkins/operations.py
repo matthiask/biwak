@@ -1048,7 +1048,7 @@ def update_answer(answer, content, *, actor, base=None):
     previous = answer.content
     answer.content = content = attachments.link(item, content, actor=actor)
     answer.save(update_fields=["content"])
-    items_ops.drop_unused(item, previous)
+    items_ops.mark_unused(item, previous)
     item.updated_at = timezone.now()
     item.save(update_fields=["updated_at"])
     event = record(actor=actor, action=Action.EDITED, project=item.project, item=item)

@@ -202,9 +202,10 @@ Datei, die aus einem anderen Eintrag in einen Text kopiert wurde (ein
 Dokument, die Notizen einer Aufgabe, eine Mitteilung, einen Kommentar,
 eine Antwort), wird beim Speichern zu einer des Texts, wenn du den
 Eintrag sehen kannst, aus dem sie stammt; sonst erscheint sie als
-„Anhang“. Eine Datei, die du aus einem Text herausnimmst, wird beim
-Speichern gelöscht, ausser ein anderer Text des Eintrags (etwa ein
-Kommentar) zeigt sie noch. Ein Dokument behält seine Dateien, solange
+„Anhang“. Eine Datei, die du aus einem Text herausnimmst, wird einen
+Tag später gelöscht, ausser ein Text des Eintrags (etwa ein Kommentar)
+zeigt sie bis dahin; fügst du sie in der Zwischenzeit wieder ein, bleibt
+sie. Ein Dokument behält seine Dateien, solange
 eine seiner Versionen sie zeigt; eine Version wiederherzustellen bringt
 sie also zurück.
 
