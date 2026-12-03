@@ -2615,7 +2615,8 @@ class Importer(Resolver):
         bc_type = "Kanban::Board" if self._container_is_board else "Todolist"
         where = where or self._container_project
         key = (bc_type, container["id"], where.pk if where is not None else None)
-        if key not in self._internal_lists:
+        item = self._internal_lists.get(key, UNKNOWN)
+        if item is UNKNOWN:
 
             def create(where, creating, title=None):
                 with creating():
@@ -2634,8 +2635,11 @@ class Importer(Resolver):
             )
             if not make and twin is None:
                 return None, None
-            self._internal_lists[key] = twin
-        item = self._internal_lists[key]
+            if twin is None or not twin.is_client_visible:
+                # Never kept when clients see it (the twin merged into its
+                # original): ``_twin()`` decides each time
+                self._internal_lists[key] = twin
+            item = twin
         if item is None or group is None:
             return item, None
         return item, self._internal_group(item, group)
@@ -2662,7 +2666,8 @@ class Importer(Resolver):
         (``done["made_again"]``) for its groups (``_internal_group()``).
         One merged in Biwak into a visible list other than its original is
         replaced by a new twin of that list, in its project
-        (``_shown_by_merge()``)."""
+        (``_shown_by_merge()``); without ``make`` it's None, never the
+        visible list."""
         original = self._find(original_type, container["id"])
         key = bc_type
         if where is not None and original is not None:
@@ -2671,12 +2676,15 @@ class Importer(Resolver):
             if there != where.pk:
                 key = f"{bc_type}::{where.pk}"
         mapped, found = self._mapping(key, container["id"])
-        if not make and mapped is None:
+        shown = self._shown_by_merge(mapped, found, original)
+        if not make and (mapped is None or shown):
+            # Merged into a list clients see: not where internal ones go,
+            # whether something goes there or not (found 2026-12-03 among
+            # verification round 14's risks: kept for the run, the next
+            # new internal one went into the visible list)
             return None
         made_again = make and mapped is not None and found is None
-        target = (
-            found if make and self._shown_by_merge(mapped, found, original) else None
-        )
+        target = found if make and shown else None
         if made_again or target is not None:
             if not self.dry:
                 mapped.delete()

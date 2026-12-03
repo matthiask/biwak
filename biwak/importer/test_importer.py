@@ -6229,6 +6229,27 @@ class ListMergedLaterTest(ImportCase):
         self.run_import()
         self.assertIn_("Wash the pots", self.item("Budget"))
 
+    def test_its_twin_into_a_visible_list_after_an_unchanged_one(self):
+        """A new internal to-do listed after an unchanged internal one goes
+        into the target's new twin, not into the visible target (found
+        2026-12-03 among verification round 14's risks: the run kept the
+        target for the twin)"""
+        ops.create_list(
+            project=self.project, title="Menu", creator=self.ada, visible=True
+        )
+        self.merge("Kitchen plan (internal)", "Menu")
+        self.add(
+            "/todolists/301/todos.json",
+            1,
+            3093,
+            "Hide the receipts",
+            visible_to_clients=False,
+        )
+        self.run_import()
+        self.assertIn_("Hide the receipts", self.item("Menu (internal)"))
+        self.assertFalse(self.item("Hide the receipts").is_client_visible)
+        self.assertEqual(visibility.check(), [])
+
 
 class StartDatesTest(ImportCase):
     """Basecamp's ``starts_on`` (specs/start-dates.md)"""
