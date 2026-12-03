@@ -6433,6 +6433,17 @@ class ListMergedLaterTest(ImportCase):
         self.assertIn_("Wash the pots", budget)
         self.assertEqual(visibility.check(), [])
 
+    def test_merged_during_a_run_its_groups(self):
+        """Its groups, merged along, aren't taken for moved back by
+        Basecamp"""
+        budget = self.item("Budget")
+        self.change("/todolists/3014/todos.json", 0, title="Peel more potatoes")
+        with self.merged_during_run("Kitchen plan", "Budget"):
+            self.run_import()
+        self.assertIn_("Peel more potatoes", budget, group="Week 1")
+        self.assertEqual(Group.objects.get(title="Week 1").todolist_id, budget.pk)
+        self.assertEqual(visibility.check(), [])
+
     def test_merged_during_a_run_changed_in_basecamp(self):
         """Basecamp's change of the list itself doesn't change the target,
         and its mapping keeps the merge's note (verification round 14:
