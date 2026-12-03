@@ -524,6 +524,19 @@ project. Waiting for Basecamp's account export to confirm the plan.
   among verification round 13's risks: the lowest mapping was taken,
   `Importer._internal_where_it_is()`). The source restored from the trash stays empty and
   isn't imported into (consistency: a merged project stays archived).
+  **Merged during a run** (decided 2026-12-03 by the user, verification
+  round 14: the run's cached mappings and the list it was working in put
+  changed and new to-dos into the trashed source, lost after 30 days, and
+  its notes on the mapping dropped `merged_from`): followed as if merged
+  before the run. What's written in a list (a new to-do, card or group,
+  the list itself, a to-do moved there) reads the mappings the run read
+  the list through again under the project's lock, in its transaction
+  (`Importer._follow_lists()`; the merge takes the same lock), and goes
+  into the list they point at now; an internal to-do whose twin was
+  merged into a list clients see goes into that list's new twin
+  (`_TwinShownMeanwhile`, the to-do imported again). What the run notes
+  on a mapping is written into its `done` as it is now, not the run's
+  copy of it (`Importer._save_mapping()`).
 - **Archived projects** depend on the export: if it makes a browsable
   archive easily, archived projects may not be imported at all;
   otherwise a cutoff by `updated_at` (open).
@@ -757,7 +770,11 @@ same way.
   (decided 2026-11-22: renaming the own organization made every run
   create the company again); its collaborators are externals without
   one. **Merging organizations** moves the mapping to the organization
-  merged into (`organizations.operations.merge()`), so a merge sticks.
+  merged into (`organizations.operations.merge()`), so a merge sticks,
+  also one made during a run: the run reads the mapping again when its
+  organization is gone and follows it (decided 2026-12-03 by the user,
+  verification round 14: the run's copy pointed at the deleted source,
+  and the next new person of the company made it again).
   **Without a company the domain decides** (decided by the user
   2026-11-23: people removed from Basecamp have no company, so staff of
   the own organization's domain who left were imported as individual
