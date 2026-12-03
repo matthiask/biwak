@@ -322,6 +322,18 @@ class Notification(models.Model):
     # after it (decided 2026-11-28, specs/notifications.md)
     waiting_since = models.DateTimeField(_("waiting since"), default=timezone.now)
     sent_at = models.DateTimeField(_("sent at"), null=True, blank=True)
+    # The mail telling about it (``mails._prepare()``), which a retry
+    # checks it against (``outbox.sending._mailed()``; found 2026-12-03,
+    # verification round 14: found by ``sent_at``, two mails of one run
+    # took each other's)
+    mail = models.ForeignKey(
+        "outbox.OutgoingMail",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="notifications",
+        verbose_name=_("mail"),
+    )
     # Marked sent without a mail (unsubscribing, an item hidden from them,
     # an address which bounced): not mailed, so it doesn't end an edit
     # session (``operations.record()``), and a later change to the event

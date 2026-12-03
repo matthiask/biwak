@@ -11,7 +11,7 @@ from django.utils import timezone
 
 from biwak.activity import lantern, mentions
 from biwak.activity.models import Notification
-from biwak.activity.operations import unsubscribe
+from biwak.activity.operations import subscribe, unsubscribe
 from biwak.activity.test_mails import MailsBase
 from biwak.items import operations as ops
 from biwak.outbox import sending as outbox
@@ -168,4 +168,72 @@ class RetryTest(MailsBase):
             Notification.objects.filter(
                 user=self.bob, sent_at=None, held_at__isnull=False
             ).exists()
+        )
+
+
+class TwoMailsInOneRunTest(MailsBase):
+    """Two mails to one person built in one run each have their own
+    notifications (found 2026-12-03, verification round 14: the outbox
+    found them by the run's time and took the other's too)"""
+
+    def setUp(self):
+        super().setUp()
+        self.other = ops.create_todo(
+            todolist=self.shared, title="Pitch the tent", creator=self.ada
+        )
+        subscribe(self.bob, self.other)
+        self.later = timezone.now() + dt.timedelta(minutes=11)
+        self.comments = {}
+
+        def post():
+            for todo, content in [(self.todo, "Tent one"), (self.other, "Tent two")]:
+                self.comments[todo] = ops.add_comment(
+                    todo, author=self.ada, content=content
+                )
+
+        self.act(post)
+        with failing(), self.assertLogs("biwak.outbox.sending", "WARNING"):
+            self.assertEqual(self.send(self.later), 2)
+        mail.outbox.clear()
+
+    def test_one_comment_deleted(self):
+        self.act(lambda: ops.delete_comment(self.comments[self.todo], actor=self.ada))
+        outbox.retry(now=self.later + dt.timedelta(minutes=2))
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertIn("Tent two", mail.outbox[0].body)
+
+    def test_away(self):
+        self.bob.away_until = timezone.localdate(self.later) + dt.timedelta(days=2)
+        self.bob.save()
+        self.assertEqual(
+            outbox.retry(now=self.later + dt.timedelta(minutes=2)), {outbox.HELD: 2}
+        )
+        self.assertEqual(mail.outbox, [])
+
+    def test_the_migration_links_only_mails_told_apart(self):
+        """Mails made before the link: their notifications found by their
+        time, except two of one run to one person"""
+        from importlib import import_module
+
+        from django.db import connection
+
+        migration = import_module("biwak.activity.migrations.0032_notification_mail")
+        rows = list(OutgoingMail.objects.order_by("pk"))
+        Notification.objects.update(mail=None)
+        with connection.cursor() as cursor:
+            cursor.execute(migration.LINK)
+        self.assertFalse(Notification.objects.filter(mail__isnull=False).exists())
+        rows[1].created_at += dt.timedelta(seconds=1)
+        rows[1].save()
+        Notification.objects.filter(event__item=self.other).update(
+            sent_at=rows[1].created_at
+        )
+        with connection.cursor() as cursor:
+            cursor.execute(migration.LINK)
+        self.assertEqual(
+            {
+                (n.event.item_id, n.mail_id)
+                for n in Notification.objects.filter(user=self.bob)
+            },
+            {(self.todo.pk, rows[0].pk), (self.other.pk, rows[1].pk)},
         )

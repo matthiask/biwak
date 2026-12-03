@@ -791,9 +791,10 @@ def _prepare(user, pks, now, build, kind):
         if kind == MailKind.NOTIFICATION and len(items) == 1
         else None
     )
-    # Made when the notifications were claimed (``sent_at``): a retry finds
-    # them (``outbox.sending._mailed()``)
-    outbox.send(message, kind, item=about, now=now)
+    # Made when the notifications were claimed (``sent_at``); a retry
+    # finds them by their ``mail`` (``outbox.sending._mailed()``)
+    row = outbox.send(message, kind, item=about, now=now)
+    Notification.objects.filter(pk__in=sent).update(mail=row)
     return True
 
 

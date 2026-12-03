@@ -152,9 +152,11 @@ def _undeliverable(row):
 
 def _mailed(row):
     """``(person, notifications)`` of a notification mail or digest to one
-    person: those it tells about, claimed when it was made (their
-    ``sent_at`` is the row's ``created_at``, ``activity.mails._prepare()``);
-    ``(None, [])`` for other mails"""
+    person: those it tells about, claimed when it was made
+    (``Notification.mail``, ``activity.mails._prepare()``; found by their
+    ``sent_at`` before, the run's time, two mails of one run took each
+    other's: found 2026-12-03, verification round 14); ``(None, [])`` for
+    other mails"""
     from biwak.accounts.models import User
     from biwak.activity.models import Notification
 
@@ -165,7 +167,7 @@ def _mailed(row):
         return None, []
     return person, list(
         Notification.objects
-        .filter(user=person, sent_at=row.created_at, skipped=False)
+        .filter(user=person, mail=row, skipped=False)
         .select_related("event")
         .order_by("pk")
     )

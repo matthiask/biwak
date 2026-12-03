@@ -77,9 +77,13 @@ coming in are `notifications.md`.
   isn't sent: what it tells about waits again, held, and goes with the
   mail at the start of the working time or after the return (result
   `held`, "Not sent: the recipient's mails wait, it goes with the mail
-  after."). The row's notifications are those claimed when it was made:
-  the row is dated by the `send_mails` run (`send(…, now=)`), their
-  `sent_at`.
+  after."). The row's notifications are those claimed when it was made,
+  linked to it (`Notification.mail`; found 2026-12-03, verification
+  round 14: found by their `sent_at`, the run's time, two mails to one
+  person of one run took each other's, so one was sent though its
+  comment was deleted, and away, one was held with the other's and the
+  other sent anyway). Rows made before the link got theirs by that
+  time, except two of one run to one person, which go as they are.
   Addresses that aren't a person's never stop a mail. The first attempt
   after the commit doesn't check: its sender just did. A retry after a
   429 checks too, although the 429 didn't count as an attempt (fixed
