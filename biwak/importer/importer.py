@@ -793,6 +793,7 @@ class Importer(Resolver):
         into=None,
         prepare=None,
         texts=True,
+        done=None,
     ):
         """Creates the Biwak object of the recording or updates the one
         imported before; in a dry run only counts. Each in a transaction
@@ -807,7 +808,8 @@ class Importer(Resolver):
         at its start (``_lock()``); ``prepare``: what a new one needs
         before the transaction, called before it (an upload's file,
         downloaded and stored, ``_write()``); ``texts``: whether it
-        converts the recording's texts (not a twin's)."""
+        converts the recording's texts (not a twin's); ``done``: noted on
+        a new one's mapping, written with it (``ImportedObject.done``)."""
         mapped, found = self._mapping(bc_type, rec["id"])
         if self.dry and (bc_type, rec["id"]) in self._dry_matches:
             # Matched to Biwak's next to-do: an update (``_match_next()``),
@@ -856,6 +858,7 @@ class Importer(Resolver):
             into=into,
             prepare=prepare,
             texts=texts,
+            done=done,
         )
 
     @attachments.cleans_up_files
@@ -872,6 +875,7 @@ class Importer(Resolver):
         into,
         prepare,
         texts,
+        done=None,
     ):
         """``_upsert()``'s transaction. Basecamp's files are downloaded and
         stored before it, outside the projects' locks (decided 2026-11-29
@@ -890,13 +894,19 @@ class Importer(Resolver):
         try:
             with self._locked(found if found is not None else into, *twins):
                 return self._written(
-                    bc_type, rec, found, create=create, update=update, follow=follow
+                    bc_type,
+                    rec,
+                    found,
+                    create=create,
+                    update=update,
+                    follow=follow,
+                    done=done,
                 )
         finally:
             if not nested:
                 self._unused_files()
 
-    def _written(self, bc_type, rec, found, *, create, update, follow):
+    def _written(self, bc_type, rec, found, *, create, update, follow, done=None):
         """``_write()`` under the locks"""
         if found is None:
             found = create()
@@ -905,6 +915,8 @@ class Importer(Resolver):
             self._in_trash(found)
             # Read completely with it unless the caller follows it
             state = {} if follow else self._state(rec)
+            if done:
+                state["done"] = done
             self._remember(bc_type, rec["id"], found, **state)
             self._created.add((bc_type, rec["id"]))
         else:
@@ -2685,14 +2697,26 @@ class Importer(Resolver):
             return None
         made_again = make and mapped is not None and found is None
         target = found if make and shown else None
+        done = {}
         if made_again or target is not None:
-            if not self.dry:
-                mapped.delete()
+            # Taken for new; the old mapping is deleted in the new twin's
+            # transaction, which notes what it was made for (found
+            # 2026-12-03 among verification round 14's risks: deleted
+            # before it, a run stopped in between lost both)
             self._mappings[key, container["id"]] = None
+            if made_again:
+                done["made_again"] = timezone.now().isoformat()
+            if target is not None:
+                # Still the merge's: named after the target, not its
+                # original (``_twins()``), nor following it into the trash
+                # (``twins()``)
+                done[MERGED_FROM] = mapped.done[MERGED_FROM]
         if target is not None:
             where = target.project
 
         def made():
+            if done:
+                ImportedObject.objects.filter(pk=mapped.pk).delete()
             if target is not None:
                 item = create(where, self._now, title=twin_title(target.title))
                 Event.objects.filter(item=item).update(actor=None)
@@ -2715,13 +2739,9 @@ class Importer(Resolver):
                 )
             return item
 
-        twin = self._upsert(key, container, create=made, into=where, texts=False)
-        if made_again and twin is not None:
-            self._note(key, container, made_again=timezone.now().isoformat())
-        if target is not None and twin is not None:
-            # Still the merge's: named after the target, not its original
-            # (``_twins()``), nor following it into the trash (``twins()``)
-            self._note(key, container, **{MERGED_FROM: mapped.done[MERGED_FROM]})
+        twin = self._upsert(
+            key, container, create=made, into=where, texts=False, done=done
+        )
         when = self._noted(key, container).get("made_again")
         if twin is not None and when:
             self._twins_made_again[twin.pk] = dt.datetime.fromisoformat(when)

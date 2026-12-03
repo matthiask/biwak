@@ -484,7 +484,8 @@ project. Waiting for Basecamp's account export to confirm the plan.
   internal to-dos there, visible to clients): they go into a new
   "<target> (internal)" twin of the target, in its project, made by the
   import now (`Importer._shown_by_merge()`); the twin's mapping moves
-  there, still noted `merged_from`, so it keeps the target's name. What
+  there, still noted `merged_from` (in the new twin's transaction, as a
+  twin made again), so it keeps the target's name. What
   the merge brought into the target stays there until Basecamp changes
   it. Nothing internal becomes visible through the import: the run never
   keeps a visible list for internal to-dos, and an unchanged internal
@@ -658,7 +659,10 @@ same way.
   creation in Basecamp, by the creator of what went into it). Its groups
   are made again in later runs too, and after a run stopped halfway: the
   twin's mapping notes when it was made again (`done["made_again"]`),
-  and a group whose mapping is older and points at a deleted group was
+  written with the new twin in its transaction, which deletes the old
+  mapping too (found 2026-12-03 among verification round 14's risks:
+  deleted before it, a run stopped in between lost the note and made the
+  twin as a first import's), and a group whose mapping is older and points at a deleted group was
   deleted with the old twin (verification round 9: only twins made
   again in the same run got their groups); one staff delete in the twin
   made again stays deleted. An internal folder

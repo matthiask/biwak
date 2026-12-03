@@ -59,6 +59,23 @@ WRITE = re.compile(r'^\s*(?:INSERT INTO|UPDATE|DELETE FROM) "(\w+)"')
 OWN_TABLES = ("importer_", "accounts_", "organizations_", "audit_")
 
 
+@contextmanager
+def stopped_at_twin():
+    """The run stops once just before creating an "(internal)" twin of a
+    list (``Importer._upsert()`` of one taken for new)"""
+    original, stopped = Importer._upsert, []
+
+    def upsert(importer, bc_type, rec, **kwargs):
+        new = importer._mappings.get((bc_type, rec["id"]), False) is None
+        if bc_type.startswith("Todolist::Internal") and new and not stopped:
+            stopped.append(bc_type)
+            raise ConnectionError("down")
+        return original(importer, bc_type, rec, **kwargs)
+
+    with mock.patch.object(Importer, "_upsert", upsert):
+        yield stopped
+
+
 class ImportCase(TestCase):
     """Ada (staff) runs the import; Bob and Cleo don't have accounts yet
 
@@ -3098,6 +3115,32 @@ class MovesTest(ImportCase):
         self.run_import()
         again = self.item("Kitchen plan (internal)")
         self.assertGreaterEqual(again.created_at, deleted)
+        event = Event.objects.get(item=again, action=Action.CREATED)
+        self.assertGreaterEqual(event.created_at, deleted)
+        self.assertIsNone(event.actor)
+
+    def test_a_twin_made_again_after_a_stop(self):
+        """A run stopped before the twin made again was written makes it
+        again in the next one as such: now, by nobody (found 2026-12-03
+        among verification round 14's risks: the old mapping was deleted
+        before the twin's transaction)"""
+        self.client_.data["/todolists/3014/todos.json"][0] |= {
+            "visible_to_clients": False,
+            "updated_at": self.LATER,
+        }
+        self.run_import()
+        self.item("Kitchen plan (internal)").delete()
+        deleted = timezone.now()
+        week = {"id": 3014, "type": "Todolist", "title": "Week 1"}
+        self.client_.data["/todolists/3014/todos.json"].append(
+            self.new_todo(3016, "Boil potatoes", week)
+        )
+        with stopped_at_twin() as stopped, self.assertRaises(ConnectionError):
+            self.run_import()
+        self.assertEqual(stopped, ["Todolist::Internal"])
+        self.run_import()
+        again = self.item("Kitchen plan (internal)")
+        self.assertEqual(self.item("Boil potatoes").parent, again)
         event = Event.objects.get(item=again, action=Action.CREATED)
         self.assertGreaterEqual(event.created_at, deleted)
         self.assertIsNone(event.actor)
@@ -6228,6 +6271,32 @@ class ListMergedLaterTest(ImportCase):
         self.add("/todolists/301/todos.json", 0, 3091, "Wash the pots")
         self.run_import()
         self.assertIn_("Wash the pots", self.item("Budget"))
+
+    def test_its_twin_into_a_visible_list_after_a_stop(self):
+        """A run stopped before the target's new twin was written makes it
+        in the next one (found 2026-12-03 among verification round 14's
+        risks: the twin's mapping was deleted before its transaction, the
+        next run made "Kitchen plan (internal)" again)"""
+        ops.create_list(
+            project=self.project, title="Menu", creator=self.ada, visible=True
+        )
+        self.merge("Kitchen plan (internal)", "Menu")
+        self.add(
+            "/todolists/301/todos.json",
+            1,
+            3093,
+            "Hide the receipts",
+            visible_to_clients=False,
+        )
+        with stopped_at_twin() as stopped, self.assertRaises(ConnectionError):
+            self.run_import()
+        self.assertEqual(stopped, ["Todolist::Internal"])
+        self.run_import()
+        self.assertIn_("Hide the receipts", self.item("Menu (internal)"))
+        self.assertEqual(
+            Item.objects.filter(title="Kitchen plan (internal)").count(), 1
+        )
+        self.assertEqual(visibility.check(), [])
 
     def test_its_twin_into_a_visible_list_after_an_unchanged_one(self):
         """A new internal to-do listed after an unchanged internal one goes
