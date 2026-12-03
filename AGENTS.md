@@ -36,9 +36,12 @@ them when a decision changes (dated: "decided 2026-11-20").
   typing of docs nobody edits anymore (`specs/collaboration.md`); cron
   runs it every minute. Deployed, the cron jobs live in the argocd repository.
 - **What's deployed** is in the argocd repository (`~/projects/argocd`,
-  `git pull` first): the image tag in `biwak-feinheit-app/values.yaml`
+  `git pull` first): `version:` in `biwak-feinheit-app/values.yaml`
   is the deployed commit, `git log -- biwak-feinheit-app` there lists
-  the deploys with their dates. Look it up before asking whether a
+  the deploys with their dates. `fl deploy biwak-feinheit-app
+  ~/projects/sites/biwak` (there) builds the checkout's `HEAD`, pushes
+  the image and sets `version:`; migrations run on deploy. It stops
+  when `HEAD` changes meanwhile: no commits in the checkout until it's done. Look it up before asking whether a
   change reached production (decided 2026-12-03): `git merge-base
   --is-ancestor <commit> <deployed>` answers it. Whether people used it
   there is in production's data (a pulled copy, see "Data" in
