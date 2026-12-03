@@ -23,6 +23,23 @@ class ActivationError(ValueError):
     """Refused for a reason of the case (oneself, the last admin)"""
 
 
+class DeletedMeanwhile(ActivationError):
+    """The account was deleted after the request read the person (their
+    invitation withdrawn meanwhile; found 2026-12-03, verification round
+    14: a 500)"""
+
+
+def _read_again(users, rows):
+    """``rows``, the people ``locks.lock_access()`` read for ``users``;
+    ``DeletedMeanwhile`` for one that's gone"""
+    from biwak.organizations import operations as org_ops
+
+    found = {row.pk for row in rows}
+    if gone := [user for user in users if user.pk not in found]:
+        raise DeletedMeanwhile(org_ops.deleted_meanwhile(gone[0]))
+    return rows
+
+
 def can_change(actor, user):
     """Whether the actor may activate, deactivate, rename or reset this
     person: own staff clients and externals, admins everybody, own staff
@@ -65,12 +82,13 @@ def activate(users, *, actor, mail=False):
     to addresses that bounced (without it an earlier invitation is
     forgotten); refused (``ActivationError``) for people in
     no project that isn't archived (who would be mailed). People who are active already stay as they
-    are. All or nothing (``PermissionError``). Returns ``[(user, mailed)]``
-    of the people activated."""
+    are. All or nothing (``PermissionError``; ``DeletedMeanwhile`` for an
+    account deleted meanwhile). Returns ``[(user, mailed)]`` of the people
+    activated."""
     # Their access comes back in every project they see: those projects'
     # locks, then their rows (``locks.lock_access()``), so that what
     # they're subscribed to is decided on who sees what then
-    users = locks.lock_access([u.pk for u in users])
+    users = _read_again(users, locks.lock_access([u.pk for u in users]))
     _check(actor, users)
     if mail:
         # The mail would name nothing (decided 2026-11-28); bounced
@@ -188,13 +206,13 @@ def deactivate(users, *, actor):
     Everything else stays, assignments too (decided 2026-11-22,
     specs/handover.md). People waiting to be activated are marked left
     (decided 2026-11-28); people who left already are skipped. Refused (``ActivationError``) for oneself and
-    when no active admin would be left; all or nothing. Returns the people
-    deactivated."""
+    when no active admin would be left, ``DeletedMeanwhile`` for an account
+    deleted meanwhile; all or nothing. Returns the people deactivated."""
     from biwak.files.operations import save_typing
 
     # Their access ends in every project they see: those projects' locks,
     # then their rows and the active admins' (``locks.lock_access()``)
-    users = locks.lock_access([u.pk for u in users], admins=True)
+    users = _read_again(users, locks.lock_access([u.pk for u in users], admins=True))
     _check(actor, users)
     if any(user.pk == actor.pk for user in users):
         raise ActivationError(_("You can't deactivate yourself."))
@@ -381,12 +399,15 @@ def reset_sign_in(user, *, actor):
     mails them what was removed and by whom (through the outbox, after the
     commit); the audit log has the deleted rows. They sign in by code or
     through their organization's identity provider then. ``PermissionError``
-    for people the actor may not change, ``ActivationError`` for oneself.
+    for people the actor may not change, ``ActivationError`` for oneself
+    (``DeletedMeanwhile`` for an account deleted meanwhile).
     Returns the ``SignIn`` removed, false when there was none of them; then
     nothing happens."""
     from biwak.collab import live
 
-    user = User.objects.select_for_update().get(pk=user.pk)
+    [user] = _read_again(
+        [user], list(User.objects.select_for_update().filter(pk=user.pk))
+    )
     _check(actor, [user])
     if actor.pk == user.pk:
         raise ActivationError(_("Change your own sign-in in your settings."))

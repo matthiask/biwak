@@ -918,6 +918,14 @@ def delete_organization(org, *, actor):
     org.delete()
 
 
+def deleted_meanwhile(user):
+    """The refusal for acting on ``user`` whose account was deleted after
+    the request read them (an invitation withdrawn meanwhile)"""
+    return _("The account of %(name)s was deleted meanwhile.") % {
+        "name": user.display_name
+    }
+
+
 def read_person_again(user, rows):
     """Reads ``user`` again from ``rows``, the people ``locks.lock_access()``
     returned (the instance takes the stored values, its organization read
@@ -926,10 +934,7 @@ def read_person_again(user, rows):
     the account was deleted meanwhile"""
     fresh = next((row for row in rows if row.pk == user.pk), None)
     if fresh is None:
-        raise ValidationError(
-            _("The account of %(name)s was deleted meanwhile.")
-            % {"name": user.display_name}
-        )
+        raise ValidationError(deleted_meanwhile(user))
     for column in type(user)._meta.concrete_fields:
         setattr(user, column.attname, getattr(fresh, column.attname))
     user.organization = (

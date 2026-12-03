@@ -1289,6 +1289,69 @@ class APITest(TestCase):
         sam.refresh_from_db()
         self.assertEqual(sam.full_name, "")
 
+    def changed_meanwhile(self, change):
+        """``_invitee()`` finding the person, then ``change(pk)`` committed
+        meanwhile"""
+        from biwak.projects import locks
+
+        real = project_ops._invitee
+
+        def stale(*args, **kwargs):
+            found = real(*args, **kwargs)
+            with locks.meanwhile():
+                change(found[0].pk)
+            return found
+
+        return mock.patch.object(project_ops, "_invitee", stale)
+
+    def test_a_name_decided_on_the_person_as_they_are_now(self):
+        """Under their row's lock, as "Edit the name…" (``set_name(actor=)``,
+        found 2026-12-03, verification round 14)"""
+        nina = person("Nina", client=True)
+        sam = person("Sam", client=True)
+        User.objects.filter(pk__in=[nina.pk, sam.pk]).update(full_name="")
+        for who, change, given, name in [
+            # Named meanwhile: kept
+            (
+                nina,
+                lambda pk: User.objects.filter(pk=pk).update(full_name="Nina Own"),
+                "kept",
+                "Nina Own",
+            ),
+            # Made own staff meanwhile: refused
+            (
+                sam,
+                lambda pk: User.objects.filter(pk=pk).update(
+                    is_client=False, organization=Organization.objects.own()
+                ),
+                "refused",
+                "",
+            ),
+        ]:
+            with self.subTest(who=who.email), self.changed_meanwhile(change):
+                [invited] = project_ops.invite_people(
+                    [self.shop],
+                    [{"email": who.email, "full_name": "Given Name"}],
+                    actor=self.ada,
+                )
+                self.assertEqual(invited.name_given, given)
+                self.assertEqual(User.objects.get(pk=who.pk).full_name, name)
+
+    def test_a_name_for_an_account_deleted_meanwhile(self):
+        """Refused, the row says so (verification round 14)"""
+        nina = person("Nina", client=True)
+        User.objects.filter(pk=nina.pk).update(full_name="")
+        with (
+            self.changed_meanwhile(lambda pk: User.objects.filter(pk=pk).delete()),
+            self.assertRaises(project_ops.InvitationErrors) as caught,
+        ):
+            project_ops.invite_people(
+                [self.shop],
+                [{"email": nina.email, "full_name": "Given Name"}],
+                actor=self.ada,
+            )
+        self.assertIn("was deleted meanwhile.", caught.exception.errors[0])
+
     def test_members_invite_says_what_happened_to_the_name(self):
         """As ``invitations/`` (verification round 9), the name required"""
         nina = person("Nina", client=True)

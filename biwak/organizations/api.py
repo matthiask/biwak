@@ -428,6 +428,7 @@ def changing(function, *args, **kwargs):
     except PermissionError as exc:
         raise HttpError(403, str(exc)) from exc
     except activation.ActivationError as exc:
+        # Also an account deleted meanwhile (``DeletedMeanwhile``)
         raise HttpError(400, str(exc)) from exc
 
 

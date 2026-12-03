@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 
 from django import forms
 from django.contrib import messages
-from django.core.exceptions import PermissionDenied
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.db.models import Count, Q
 from django.db.models.functions import Lower
 from django.http import Http404
@@ -343,6 +343,13 @@ def back(request, who):
     return next_url(request) or reverse("person", args=[who.pk])
 
 
+def deleted_meanwhile(request, exc):
+    """Their account was deleted meanwhile (an invitation withdrawn,
+    verification round 14): the people page says so, theirs is gone"""
+    messages.error(request, str(exc))
+    return redirect("people")
+
+
 def person_activate(request, pk):
     """Activate…: a modal, also a page, with the choice of the mail"""
     who = person_to_change(request, pk)
@@ -354,6 +361,8 @@ def person_activate(request, pk):
             done = activation.activate(
                 [who], actor=request.user, mail=form.cleaned_data["mail"]
             )
+        except activation.DeletedMeanwhile as exc:
+            form.add_error(None, str(exc))
         except activation.ActivationError as exc:
             form.add_error("mail", str(exc))
         except PermissionError as exc:
@@ -397,6 +406,8 @@ def person_deactivate(request, pk):
     if request.method == "POST":
         try:
             activation.deactivate([who], actor=request.user)
+        except activation.DeletedMeanwhile as exc:
+            return deleted_meanwhile(request, exc)
         except (activation.ActivationError, PermissionError) as exc:
             # PermissionError: made own staff or admin meanwhile
             # (verification round 13)
@@ -453,8 +464,12 @@ def person_name(request, pk):
         except PermissionError as exc:
             # Made own staff meanwhile (verification round 13)
             raise PermissionDenied from exc
-        messages.success(request, _("The name has been saved."))
-        return redirect(back(request, who))
+        except ValidationError as exc:
+            # The account deleted meanwhile (verification round 14)
+            form.add_error(None, exc)
+        else:
+            messages.success(request, _("The name has been saved."))
+            return redirect(back(request, who))
     return form_response(
         request,
         form,
@@ -538,6 +553,8 @@ def person_reset_sign_in(request, pk):
     if request.method == "POST":
         try:
             removed = activation.reset_sign_in(who, actor=request.user)
+        except activation.DeletedMeanwhile as exc:
+            return deleted_meanwhile(request, exc)
         except (activation.ActivationError, PermissionError) as exc:
             # PermissionError: made own staff or admin meanwhile
             # (verification round 13)
