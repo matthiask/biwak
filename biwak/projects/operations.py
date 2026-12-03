@@ -154,7 +154,7 @@ def add_member(
     return created
 
 
-def tell_added(projects, user, *, actor, message=""):
+def tell_added(projects, user, *, actor, message="", now=None):
     """The mail "Ada added you" to somebody added to ``projects`` (one
     round of inviting names them all) by somebody else (specs/notifications.md, "Added to a project";
     decided 2026-11-29, verification round 9: nobody was told). A
@@ -162,7 +162,10 @@ def tell_added(projects, user, *, actor, message=""):
     their working time or return (``quiet.next_release()``); none for
     inactive people, "No mails", an address marked undeliverable, while
     importing. The round's personal ``message`` is quoted above it, like in
-    the invitation (decided 2026-11-29 by the user, GitHub issue #5)."""
+    the invitation (decided 2026-11-29 by the user, GitHub issue #5).
+    The row keeps the actor and message: held, it's built again naming only
+    the projects the person is still in (``outbox.sending._narrow()``,
+    decided 2026-12-03 by the user). ``now``: when (that retry's time)."""
     from biwak.accounts.models import MailDelivery
     from biwak.accounts.quiet import next_release
 
@@ -173,7 +176,7 @@ def tell_added(projects, user, *, actor, message=""):
         or user.mail_undeliverable_at
     ):
         return
-    now = timezone.now()
+    given, now = now, now or timezone.now()
     release = next_release(user, now)
     if release is None:
         return
@@ -205,6 +208,8 @@ def tell_added(projects, user, *, actor, message=""):
         mail,
         MailKind.NOTIFICATION,
         projects=[project.pk for project in projects],
+        added={"actor": actor.pk if actor else None, "message": message},
+        now=given,
         held_until=release if release > now else None,
     )
 
