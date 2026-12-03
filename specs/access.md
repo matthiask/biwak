@@ -470,14 +470,22 @@ on the hot path.
     10: the foreign key is checked only at the commit, so a merge read
     the people without somebody moving in at the same moment, and a
     client moved into an organization made external, or by a staff
-    member into one marked the own). Merging and changing the kind decide
+    member into one marked the own). Merging, changing an organization
+    (its kind, its domains) and its sign-in decide
     on the organizations read again under their rows' locks
-    (`org_ops.read_again()`): merged or deleted meanwhile, the same
+    (`org_ops.read_again()`; changing it after the locks of the people
+    it changes, if any; the domains and the sign-in found 2026-12-03, the
+    risks of verification round 14): merged or deleted meanwhile, the same
     refusal; the target made the own one meanwhile, `Busy`; the own one
     (now) isn't merged away or given another kind (found 2026-11-29,
     verification round 11: a target merged meanwhile was an
     `IntegrityError` at the commit). Deactivating locks every
-    active admin's row in the same statement (the last admin). The jobs
+    active admin's row in the same statement (the last admin); so do the
+    operations that may deactivate on the way, withdrawing an invitation
+    and the admin's save of a person, in their first `lock_access()`
+    (found 2026-12-03, the risks of verification round 14: withdrawing
+    took the admins' rows after the invitee's, a deadlock with a
+    deactivation of the invitee). The jobs
     writing in many projects work per project, each in a transaction of
     its own: the stale to-dos' warnings (chosen under the lock),
     clearing them, the projects' activity times (`recompute_activity()`,

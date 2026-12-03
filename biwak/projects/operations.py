@@ -114,6 +114,10 @@ def add_member(
     # (Django's foreign keys lock the row only at the commit). Deactivated
     # meanwhile, they're refused like somebody read inactive (decided
     # 2026-11-29 by the user, verification round 11: added and mailed).
+    # Deleted meanwhile (an invitation withdrawn), it says so (found
+    # 2026-12-03, the risks of verification round 14).
+    from biwak.items.operations import Gone
+
     active = (
         User.objects
         .select_for_update(no_key=True)
@@ -121,9 +125,9 @@ def add_member(
         .values_list("is_active", flat=True)
         .first()
     )
+    if active is None:
+        raise Gone(org_ops.deleted_meanwhile(user))
     if not active and not inactive and not is_importing():
-        from biwak.items.operations import Gone
-
         raise Gone(_("This person has been deactivated: activate them first."))
     from biwak.checkins.operations import questions_seen, subscribe_asked
 
@@ -332,11 +336,22 @@ def _name_given(user, full_name, *, actor):
 
 
 def _invitee(
-    email, *, actor, full_name, is_client, organization, invitation_message=""
+    email,
+    *,
+    actor,
+    full_name,
+    is_client,
+    organization,
+    invitation_message="",
+    waiting=(),
 ):
     """The person with ``email``, created if they don't exist yet; raises
     ``InvitationError`` for what the actor may not do. Returns the person
-    and whether they were created."""
+    and whether they were created. ``waiting``: the ids of the people
+    waiting to be activated whose locks the invitation took
+    (``locks.lock_access()``); somebody else waiting started meanwhile and
+    is refused (``locks.Busy``'s text: their projects aren't locked; found
+    2026-12-03, the risks of verification round 14)."""
     from biwak.organizations import activation
 
     user = User.objects.filter(email__iexact=email).first()
@@ -345,6 +360,8 @@ def _invitee(
             raise InvitationError(
                 _("This person has been deactivated: activate them first.")
             )
+        if not user.is_active and user.pk not in waiting:
+            raise InvitationError(str(locks.Busy()))
         if not user.is_active and not activation.can_change(actor, user):
             # Waiting to be activated: who may activate them (decided
             # 2026-11-28, ``activation.can_change()``)
@@ -436,7 +453,7 @@ def invite_people(projects, people, *, actor, notify=NOTIFY_TAGGED, message=""):
     addresses = {
         User.objects.normalize_email(row["email"].strip()).lower() for row in people
     }
-    locks.lock_access(
+    waiting_locked = locks.lock_access(
         lambda: (
             User.objects
             .annotate(lower_email=Lower("email"))
@@ -467,6 +484,7 @@ def invite_people(projects, people, *, actor, notify=NOTIFY_TAGGED, message=""):
                 is_client=row.get("is_client", True),
                 organization=row.get("organization"),
                 invitation_message=message,
+                waiting={user.pk for user in waiting_locked},
             )
             name_given = (
                 ""
@@ -584,14 +602,15 @@ def can_resend_invitation(actor, user):
     return can_manage_invitation(actor, user) and invitation_projects(user).exists()
 
 
-def _invitation_again(user, *, actor):
+def _invitation_again(user, *, actor, admins=False):
     """Takes the locks of the person's projects and their row
-    (``locks.lock_access()``) and reads them again: decided on as they are
+    (``locks.lock_access()``, with ``admins`` the active admins' rows too)
+    and reads them again: decided on as they are
     now (found 2026-12-02, verification round 13: an account whose owner
     signed in meanwhile was deleted). ``InvitationError`` when they signed
     in, or the invitation was withdrawn, meanwhile, and when the actor may
     not manage it anymore (made own staff meanwhile)."""
-    rows = locks.lock_access([user])
+    rows = locks.lock_access([user], admins=admins)
     if rows:
         org_ops.read_person_again(user, rows)
     if not rows or not user.is_invited:
@@ -734,8 +753,11 @@ def withdraw_invitation(user, *, actor):
             % {"name": user.display_name}
         )
     # Out of every project they're in: those projects' locks
-    # (``locks.lock_access()``)
-    _invitation_again(user, actor=actor)
+    # (``locks.lock_access()``), and the active admins' rows with theirs,
+    # which deactivating them below takes: after their row alone, a
+    # deadlock with a deactivation (found 2026-12-03, the risks of
+    # verification round 14). Deactivating then takes nothing new
+    _invitation_again(user, actor=actor, admins=True)
     projects = withdrawal(user, actor=actor).projects
     for project in projects:
         # Unassigns them from the open to-dos before deciding (decided

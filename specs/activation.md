@@ -37,7 +37,9 @@ account of Dora Example was deleted meanwhile." (`DeletedMeanwhile`, as
 moving them): activating's form says so, deactivating and resetting
 the sign-in go to `/people/` with it as the error message (their page is
 gone), the API answers 400, several people at once too (found
-2026-12-03, verification round 14: a 500, or "has been deactivated").
+2026-12-03, verification round 14: a 500, or "has been deactivated");
+so is adding them to a project (`add_member()`, found 2026-12-03, the
+risks of verification round 14: it said "has been deactivated").
 
 ## Inviting
 
@@ -144,7 +146,11 @@ The form is `biwak/projects/invitations.py` with `frontend/invite.js`;
   admins only, waiting externals by staff too since 2026-12-02), added to the projects and sent the invitation like
   activating with the mail (`activation.mail_invitation()`: naming all
   the projects they're in, not to bounced addresses). People who left
-  still need "Activate…" first.
+  still need "Activate…" first. Somebody who started waiting after the
+  round chose its locks (an import bringing them back meanwhile) is
+  refused on their row with "Somebody else is changing this right now.
+  Please try again in a moment.": their projects aren't locked (found
+  2026-12-03, the risks of verification round 14: a `LockOrderError`).
 - **The mail:** one per person after the commit, naming the one project
   ("Ada invited you to Website") or, with several, "Ada invited you to
   Biwak" with a line per project. People who already have an account are
@@ -441,6 +447,10 @@ against a real account 2026-11-22) and whoever was imported from it
   mail; decided 2026-11-28), not oneself, and neither
   "is active" nor "is admin" can be taken from the last active admin
   (the form says so; `UserAdmin.save_model()` locks the admins first).
+  What changed meanwhile and is checked again under the locks (the
+  person deleted, the last active admin, their organization merged) is
+  an error message above the form, nothing saved (found 2026-12-03, the
+  risks of verification round 14: a 500).
 
 ## Resetting someone's sign-in
 

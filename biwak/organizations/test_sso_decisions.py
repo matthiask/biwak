@@ -1,12 +1,16 @@
 """Moving and merging with single sign-on (specs/sso.md, decided
 2026-11-21)"""
 
+from unittest import mock
+
 from allauth.mfa.models import Authenticator
+from django.core.exceptions import ValidationError
 from django.test import TestCase, override_settings
 
 from biwak.accounts.models import APIToken, User
 from biwak.organizations import operations as org_ops
 from biwak.organizations.models import Organization
+from biwak.projects import locks
 from biwak.test_cli import CLITest
 from biwak.test_utils import MODAL, SSO_PROVIDERS, organization, person
 
@@ -168,6 +172,9 @@ class MergingCLITest(CLITest):
         root = person("Root", is_admin=True)
         acme = organization("Acme Ltd", domains=["acme.example"])
         old = organization("Acme Old", domains=["acme-old.example"])
+        from django.conf import settings
+
+        print("PROV", settings.SOCIALACCOUNT_PROVIDERS["google"]["APPS"], root.is_admin)
         org_ops.set_signin(acme, signin="sso_required", idp="google", actor=root)
         result = self.biwak("orgs", "merge", old.pk, acme.pk, user=root)
         self.assertEqual(result.exit_code, 1)
@@ -176,3 +183,73 @@ class MergingCLITest(CLITest):
         result = self.biwak("orgs", "merge", old.pk, acme.pk, "--confirm", user=root)
         self.assertEqual(result.exit_code, 0, result.output)
         self.assertFalse(Organization.objects.filter(pk=old.pk).exists())
+
+
+class StaleOrganizationTest(SSOTestCase):
+    """Changing the domains and how an organization signs in decide on
+    the organization read again under its row's lock, not on the
+    request's (found 2026-12-03, the risks of verification round 14)"""
+
+    def test_sso_set_meanwhile(self):
+        """Staff don't clear the domains of an organization which started
+        signing in with single sign-on meanwhile"""
+        stale = Organization.objects.get(pk=self.other.pk)
+        with locks.meanwhile():
+            self.set_signin(self.other, "sso_required", "google")
+        with self.assertRaises(PermissionError):
+            org_ops.update_organization(stale, actor=self.ada, domains="")
+        self.other.refresh_from_db()
+        self.assertEqual(self.other.domains, ["acme-old.example"])
+
+    def test_domains_cleared_meanwhile(self):
+        """Single sign-on isn't set for an organization whose domains
+        were cleared meanwhile"""
+        stale = Organization.objects.get(pk=self.other.pk)
+        with locks.meanwhile():
+            org_ops.update_organization(self.other, actor=self.ada, domains="")
+        with self.assertRaises(ValidationError):
+            org_ops.set_signin(
+                stale, signin="sso_required", idp="google", actor=self.root
+            )
+        self.other.refresh_from_db()
+        self.assertFalse(self.other.sso)
+
+    def meanwhile(self, change):
+        """``read_again()`` under the lock finds ``change`` made meanwhile"""
+        original, changes = org_ops.read_again, [change]
+
+        def read_again(*organizations, **kwargs):
+            while changes:
+                with locks.meanwhile():
+                    changes.pop()()
+            return original(*organizations, **kwargs)
+
+        return mock.patch.object(org_ops, "read_again", read_again)
+
+    def test_pages(self):
+        """The pages show the refusals in the form, not a 500"""
+        self.client.force_login(self.ada)
+        with self.meanwhile(
+            lambda: self.set_signin(self.other, "sso_required", "google")
+        ):
+            response = self.client.post(
+                f"/organizations/{self.other.pk}/edit/",
+                {"name": "Acme Old", "kind": "client", "domains": ""},
+                headers=MODAL,
+            )
+        self.assertContains(response, "Only admins change the domains")
+        self.other.refresh_from_db()
+        self.assertEqual(self.other.domains, ["acme-old.example"])
+        self.set_signin(self.other, "codes")
+        self.client.force_login(self.root)
+        with self.meanwhile(
+            lambda: Organization.objects.filter(pk=self.other.pk).update(domains=[])
+        ):
+            response = self.client.post(
+                f"/organizations/{self.other.pk}/sign-in/",
+                {"signin": "sso_allowed", "idp": "google"},
+                headers=MODAL,
+            )
+        self.assertContains(response, "Add the organization&#x27;s email domains")
+        self.other.refresh_from_db()
+        self.assertFalse(self.other.sso)

@@ -2,6 +2,7 @@
 operations, the pages, the API and the palette; the CLI in
 ``biwak/test_cli_people.py``"""
 
+import html
 from unittest.mock import patch
 
 from allauth.usersessions.models import UserSession
@@ -12,7 +13,11 @@ from django.utils import timezone
 
 from biwak.accounts import sso
 from biwak.accounts.models import APIToken, CalendarToken, PushSubscription, User
-from biwak.organizations import activation, people as people_views
+from biwak.organizations import (
+    activation,
+    operations as org_ops,
+    people as people_views,
+)
 from biwak.outbox.models import OutgoingMail
 from biwak.palette.test_actions import palette_data
 from biwak.projects import locks
@@ -963,7 +968,7 @@ class DjangoAdminTest(TestCase):
         self.cleo = person("Cleo", client=True)
         self.client.force_login(self.root)
 
-    def post(self, user, **changes):
+    def post(self, user, *, follow=False, **changes):
         data = {
             "email": user.email,
             "full_name": user.full_name,
@@ -977,7 +982,9 @@ class DjangoAdminTest(TestCase):
             "mail_undeliverable_at_1": "",
         } | changes
         with self.captureOnCommitCallbacks(execute=True):
-            return self.client.post(f"/admin/accounts/user/{user.pk}/change/", data)
+            return self.client.post(
+                f"/admin/accounts/user/{user.pk}/change/", data, follow=follow
+            )
 
     def test_unticking_is_active_deactivates(self):
         other = Client()
@@ -1012,6 +1019,35 @@ class DjangoAdminTest(TestCase):
         self.assertEqual(self.post(otto, is_admin="").status_code, 302)
         otto.refresh_from_db()
         self.assertFalse(otto.is_admin)
+
+    def meanwhile(self, change):
+        """``locks.lock_access()`` finds ``change`` made meanwhile"""
+        original, changes = locks.lock_access, [change]
+
+        def lock_access(*args, **kwargs):
+            while changes:
+                with locks.meanwhile():
+                    changes.pop()()
+            return original(*args, **kwargs)
+
+        return patch.object(locks, "lock_access", lock_access)
+
+    def test_changed_meanwhile(self):
+        """A person deleted meanwhile, and the last active admin being
+        another one meanwhile, are a message, not a 500 (found 2026-12-03,
+        the risks of verification round 14)"""
+        with self.meanwhile(lambda: User.objects.filter(pk=self.cleo.pk).delete()):
+            response = self.post(self.cleo, full_name="Cleo Renamed", follow=True)
+        self.cleo.full_name = "Cleo Renamed"
+        self.assertContains(response, html.escape(org_ops.deleted_meanwhile(self.cleo)))
+        otto = person("Otto", is_admin=True)
+        with self.meanwhile(
+            lambda: User.objects.filter(pk=self.root.pk).update(is_active=False)
+        ):
+            response = self.post(otto, is_admin="", follow=True)
+        self.assertContains(response, "The last active admin can")
+        otto.refresh_from_db()
+        self.assertTrue(otto.is_admin)
 
     def test_reticking_is_active_activates(self):
         # Like "Activate": an active person isn't among "People who left"

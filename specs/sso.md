@@ -69,7 +69,11 @@ one), so codes and passkeys keep working for staff.
   where Google is required: that means its Workspace accounts only.
 - **The domains** of an organization with single sign-on decide whose
   sign-ins count: only admins change them, at least one stays, and single
-  sign-on needs them.
+  sign-on needs them. Both are checked on the organization read again
+  under its row's lock (`FOR UPDATE`), not on what the request read
+  (found 2026-12-03, the risks of verification round 14: staff cleared
+  the domains of an organization set to single sign-on meanwhile); a
+  refusal shows in the form.
 - **SSO required:**
   - the login page sends people of such an organization to their IdP
     (after they enter their address, or with the provider's button);

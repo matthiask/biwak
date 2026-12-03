@@ -2,6 +2,7 @@
 web requests wait at most ``LOCK_TIMEOUT`` (specs/access.md, "One lock per
 project", decided 2026-11-29 by the user, verification round 10)"""
 
+import datetime
 import threading
 import time
 from unittest import mock
@@ -9,6 +10,7 @@ from unittest import mock
 from django.core.cache import cache
 from django.db import close_old_connections, connection, transaction
 from django.test import TestCase, TransactionTestCase, override_settings
+from django.utils import timezone
 
 from biwak.accounts.middleware import set_user_name
 from biwak.items import operations as ops
@@ -445,6 +447,45 @@ class InviteWaitingTest(TestCase):
         self.assertTrue(cleo.is_active)
         self.assertTrue(other.is_member(cleo))
 
+    def test_started_waiting_meanwhile(self):
+        """Somebody who started waiting to be activated after the locks
+        were chosen (an import clearing their ``left_at``) is refused on
+        their row, not activated without their projects' locks (found
+        2026-12-03, the risks of verification round 14: a
+        ``LockOrderError``)"""
+        ada = person("Ada")
+        imported = project("Imported", all_access=False)
+        other = project("Other", all_access=False)
+        cleo = person(
+            "Cleo",
+            client=True,
+            is_active=False,
+            left_at=datetime.date(2026, 11, 1),
+            left_in_basecamp=True,
+        )
+        Membership.objects.create(project=imported, user=cleo)
+        original = project_ops._invitee
+
+        def invitee(*args, **kwargs):
+            with locks.meanwhile():
+                activation.clear_left([cleo])
+            return original(*args, **kwargs)
+
+        with (
+            mock.patch.object(project_ops, "_invitee", invitee),
+            self.assertRaises(project_ops.InvitationErrors) as refused,
+        ):
+            project_ops.invite_people(
+                [other], [{"email": "cleo@example.org"}], actor=ada
+            )
+        self.assertEqual(
+            refused.exception.errors,
+            {0: str(locks.Busy())},
+        )
+        cleo.refresh_from_db()
+        self.assertFalse(cleo.is_active)
+        self.assertFalse(other.is_member(cleo))
+
 
 @override_settings(CHECK_LOCK_ORDER=False)
 class InviteWaitingDeadlockTest(TransactionTestCase):
@@ -467,3 +508,30 @@ class InviteWaitingDeadlockTest(TransactionTestCase):
         self.assertEqual(race.errors, {})
         self.assertTrue(other.is_member(cleo))
         self.assertEqual(Item.objects.get(pk=chores.pk).project, other)
+
+
+class WithdrawDeadlockTest(TransactionTestCase):
+    """Withdrawing an invitation takes the active admins' rows with the
+    invitee's, in one statement, before deactivating them: else it
+    deadlocks with a deactivation of the invitee (found 2026-12-03, the
+    risks of verification round 14)"""
+
+    def test_withdraw_while_deactivating(self):
+        ada = person("Ada", is_admin=True)
+        bob = person("Bob")
+        cleo = person(
+            "Cleo",
+            client=True,
+            created_by_invitation=True,
+            invited_at=timezone.now(),
+            invited_by=ada,
+        )
+        with mock.patch("biwak.projects.operations._referred_to", return_value=True):
+            race = Race(
+                lambda: project_ops.withdraw_invitation(cleo, actor=ada),
+                lambda: activation.deactivate([cleo], actor=bob),
+                pause="biwak.organizations.activation.deactivate",
+            )
+        self.assertEqual(race.errors, {})
+        cleo.refresh_from_db()
+        self.assertFalse(cleo.is_active)
