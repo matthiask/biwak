@@ -1471,11 +1471,13 @@ def assign_todos(items, users, *, actor, replace=False):
 
 
 @transaction.atomic
-def unassign(item, users, *, actor, merged=False):
+def unassign(item, users, *, actor, incidental=False):
     """Removes assignees; those who were assigned are recorded
     (``UNASSIGNED``, "Ada removed Bob" on the timeline, nobody is told).
-    ``merged``: a list merge's, which isn't activity for stale to-dos
-    (``stale._activity()``)"""
+    ``incidental``: made by a change of its list or project (merged,
+    moved, hidden) or of the person's membership or access, not of the
+    to-do: no activity for stale to-dos (``stale._activity()``, decided
+    2026-12-03 by the user, verification round 14)"""
     lock_projects_of(item)
     todo = item.todo
     removed = [u for u in users if todo.assignees.filter(pk=u.pk).exists()]
@@ -1488,7 +1490,7 @@ def unassign(item, users, *, actor, merged=False):
         project=item.project,
         item=item,
         assignees=[u.pk for u in removed],
-        **({"merged": True} if merged else {}),
+        **({"incidental": True} if incidental else {}),
     )
     return removed
 
@@ -1499,7 +1501,9 @@ def unassign_dropped(user, *, actor, project=None):
     2026-11-21, specs/todos.md; deactivating keeps them since 2026-11-22,
     specs/handover.md). Through ``unassign()``,
     so the history shows it and nobody is told; completed to-dos are
-    history and keep them."""
+    history and keep them. Incidental (``unassign()``): no activity for
+    stale to-dos. Returns the IDs of the to-dos left without assignees
+    (``follow_unassigned()``)."""
     items = Item.objects.filter(
         kind=Kind.TODO,
         todo__assignees=user,
@@ -1507,8 +1511,27 @@ def unassign_dropped(user, *, actor, project=None):
     ).order_by("pk")
     if project is not None:
         items = items.filter(project=project)
+    left = []
     for item in items.select_related("todo", "project"):
-        unassign(item, [user], actor=actor)
+        unassign(item, [user], actor=actor, incidental=True)
+        if not item.todo.assignees.exists():
+            left.append(item.pk)
+    return left
+
+
+def follow_unassigned(pks, *, actor):
+    """A move, hiding a list or removing somebody from a project took the
+    last assignee off the to-dos with the IDs ``pks``: who did it follows
+    those they see (decided 2026-12-03 by the user, verification round
+    14: a stale to-do of only clients warned nobody, ``stale.recipients()``
+    is staff only), explicitly, so an earlier unsubscribing of theirs goes
+    (the user: a mail not wanted is better than to-dos lost without a
+    trace). Moves leaving somebody assigned subscribe nobody."""
+    if not pks or actor is None or not actor.is_active:
+        return
+    seen = Item.objects.visible_to(actor, with_trashed=True).filter(pk__in=pks)
+    for item in seen.order_by("pk"):
+        subscribe(actor, item)
 
 
 def unassign_unseen(user, *, actor):
@@ -1517,7 +1540,8 @@ def unassign_unseen(user, *, actor):
     another organization marked as the own (``organizations.operations
     .access_changed()``), as ``remove_member()`` does (decided 2026-11-29
     by the user, verification round 5). Judged as if active: deactivated
-    people keep what they'd see once active (specs/handover.md)."""
+    people keep what they'd see once active (specs/handover.md).
+    Incidental (``unassign()``): no activity for stale to-dos."""
     if not user.is_active:
         user = copy.copy(user)
         user.is_active = True
@@ -1532,17 +1556,19 @@ def unassign_unseen(user, *, actor):
         .order_by("pk")
     )
     for item in items.select_related("todo", "project"):
-        unassign(item, [user], actor=actor)
+        unassign(item, [user], actor=actor, incidental=True)
 
 
-def unassign_hidden(pks, *, actor, merged=False):
+def unassign_hidden(pks, *, actor, incidental=False):
     """Takes assignees off the open to-dos (trashed ones too) among
     the items with the IDs ``pks`` which they can't open any more: the list hidden from clients
     or the to-dos moved into an internal one, the rule of
     ``unassign_unseen()`` (decided 2026-11-29 by the user, verification
     round 5; specs/access.md). Completed to-dos keep them; showing the list
-    again doesn't bring them back. Judged as if active. ``merged``: a list
-    merge's (``unassign()``)."""
+    again doesn't bring them back. Judged as if active. ``incidental``:
+    the list's change (hidden, merged), not the to-dos' (``unassign()``).
+    Returns the IDs of the to-dos left without assignees
+    (``follow_unassigned()``)."""
     todos = Item.objects.filter(
         pk__in=pks,
         kind=Kind.TODO,
@@ -1556,8 +1582,12 @@ def unassign_hidden(pks, *, actor, merged=False):
         hidden = todos.filter(todo__assignees=user).exclude(pk__in=seen)
         for pk in hidden.values_list("pk", flat=True):
             unseen.setdefault(pk, []).append(user)
+    left = []
     for item in todos.filter(pk__in=unseen).select_related("todo", "project"):
-        unassign(item, unseen[item.pk], actor=actor, merged=merged)
+        unassign(item, unseen[item.pk], actor=actor, incidental=incidental)
+        if not item.todo.assignees.exists():
+            left.append(item.pk)
+    return left
 
 
 _UNCHANGED = object()
@@ -2351,8 +2381,9 @@ def move_todos(
     # them like new to-dos (decided 2026-11-28)
     subscribe_watchers(todolist, [i for i in items if i.pk in moved_in])
     # Into an internal list: who can't open them any more is unassigned
-    # (decided 2026-11-29 by the user, verification round 5)
-    unassign_hidden(list(moved_in), actor=actor)
+    # (decided 2026-11-29 by the user, verification round 5); the mover
+    # follows those left without assignees (decided 2026-12-03)
+    follow_unassigned(unassign_hidden(list(moved_in), actor=actor), actor=actor)
     _renumber(siblings)
     for list_id, group_id in sources:
         if (list_id, group_id) != (todolist.pk, group.pk if group else None):
@@ -2556,10 +2587,14 @@ def set_visibility(item, *, visible, actor):
     else:
         visibility.set_switch(item, visible=visible)
     if not visible:
-        unassign_hidden(
+        # The list's change, not the to-dos': no activity for stale to-dos
+        # (decided 2026-12-03 by the user, verification round 14)
+        left = unassign_hidden(
             list(Item.objects.descendants(item).values_list("pk", flat=True)),
             actor=actor,
+            incidental=True,
         )
+        follow_unassigned(left, actor=actor)
     record(
         actor=actor,
         action=Action.VISIBILITY_CHANGED,
@@ -3486,6 +3521,7 @@ def move_to_project(item, *, project, actor, trace=True, trashed=False, key=None
     # (decided 2026-11-28, specs/public-links.md)
     end_links(item=item)
     added, dropped = (list(people) for people in move_people(item, project))
+    left = []
     if item.kind == Kind.QUESTION:
         from biwak.checkins import operations as checkin_ops
 
@@ -3502,7 +3538,11 @@ def move_to_project(item, *, project, actor, trace=True, trashed=False, key=None
             todo__assignees__in=dropped,
         ).distinct()
         for todo in todos.select_related("todo", "project"):
-            unassign(todo, dropped, actor=actor)
+            # The list's move, not the to-dos': no activity for stale to-dos
+            # (decided 2026-12-03 by the user, verification round 14)
+            unassign(todo, dropped, actor=actor, incidental=True)
+            if not todo.todo.assignees.exists():
+                left.append(todo.pk)
         Subscription.objects.filter(item__in=pks, user__in=dropped).delete()
     Item.objects.filter(pk__in=pks).update(project=project)
     Event.objects.filter(item__in=pks).update(project=project)
@@ -3514,6 +3554,8 @@ def move_to_project(item, *, project, actor, trace=True, trashed=False, key=None
     item.save(update_fields=["project", "position"])
     visibility.recompute(item)
     hide_past(pks)
+    # Where it is now (decided 2026-12-03, ``follow_unassigned()``)
+    follow_unassigned(left, actor=actor)
     if item.kind == Kind.QUESTION:
         checkin_ops.subscribe_regaining(seen, project=project)
     from biwak.collab import live as collab
@@ -3638,6 +3680,7 @@ def move_todos_to(items, *, todolist, group=None, index=None, actor, key=None):
     for user in added:
         project_ops.add_member(project, user, actor=actor, inactive=True)
     pks = [item.pk for item in foreign]
+    left = []
     # Their public links end, as with move_to_project()
     for item in foreign:
         end_links(item=item)
@@ -3649,6 +3692,8 @@ def move_todos_to(items, *, todolist, group=None, index=None, actor, key=None):
         ).distinct()
         for todo in todos.select_related("todo", "project"):
             unassign(todo, dropped, actor=actor)
+            if not todo.todo.assignees.exists():
+                left.append(todo.pk)
         Subscription.objects.filter(item__in=pks, user__in=dropped).delete()
     Item.objects.filter(pk__in=pks).update(project=project)
     Event.objects.filter(item__in=pks).update(project=project)
@@ -3666,6 +3711,8 @@ def move_todos_to(items, *, todolist, group=None, index=None, actor, key=None):
         _from=came_from,
     )
     hide_past(pks)
+    # Where they are now (decided 2026-12-03, ``follow_unassigned()``)
+    follow_unassigned(left, actor=actor)
     # One line for all in each project they left (decided 2026-11-22)
     for source_id, source in sources.items():
         record(
@@ -3923,7 +3970,9 @@ def merge_list(source, *, into, actor, key=None):
     if hidden:
         # The merge's, not activity for stale to-dos (decided 2026-12-02 by
         # the user, verification round 13)
-        unassign_hidden(pks, actor=actor, merged=True)
+        follow_unassigned(
+            unassign_hidden(pks, actor=actor, incidental=True), actor=actor
+        )
     _merge_subscribers(source, target)
     names = {
         "from_list": source.title,

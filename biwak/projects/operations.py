@@ -225,7 +225,11 @@ def remove_member(project, user, *, actor):
             name=user.display_name,
         )
     forget_lost_access(user, project=project)
-    item_ops.unassign_dropped(user, actor=actor, project=project)
+    # Who removed somebody else follows the to-dos left without assignees
+    # (decided 2026-12-03, ``follow_unassigned()``)
+    item_ops.follow_unassigned(
+        item_ops.unassign_dropped(user, actor=actor, project=project), actor=actor
+    )
     return True
 
 
@@ -967,7 +971,10 @@ def update_project(
         from biwak.items import operations as item_ops
 
         for user in _dropped_assignees(project):
-            item_ops.unassign_dropped(user, actor=actor, project=project)
+            item_ops.follow_unassigned(
+                item_ops.unassign_dropped(user, actor=actor, project=project),
+                actor=actor,
+            )
     return project
 
 

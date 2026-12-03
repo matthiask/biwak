@@ -2061,7 +2061,7 @@ class Importer(Resolver):
             self.report.trashed.append(f"{label}: {item.title}")
         twins = [
             twin
-            for twin in (self._merged_twins(mapped) if merged else ())
+            for twin in (self._merged_twins(mapped, item) if merged else ())
             if twin.status != Status.TRASHED
         ]
         for twin in twins:
@@ -2078,19 +2078,32 @@ class Importer(Resolver):
             mapped.trashed_at = timezone.now()
             mapped.save(update_fields=["trashed_at"])
 
-    def _merged_twins(self, mapped):
-        """The "(internal)" twin of a list or card table merged in Biwak
-        into another one (``mapped``: its mapping), made with it in its
-        project: it wasn't merged, so it follows Basecamp's trashing and
-        restoring of that list as it follows its original otherwise
-        (``importer.models.twins()``; decided 2026-12-02 by the user,
-        verification round 13: it stayed)"""
+    def _merged_twins(self, mapped, target):
+        """The "(internal)" twins of a list or card table merged in Biwak
+        into ``target`` (``mapped``: the list's mapping, now the target's)
+        which weren't merged: they follow Basecamp's trashing and restoring
+        of that list as they follow their original otherwise (decided
+        2026-12-02 by the user, verification round 13: it stayed). As
+        ``importer.models.twins()``, only those in the target's project,
+        where the list was merged (decided 2026-12-03 by the user,
+        verification round 14: a twin left in another project stays, as
+        without the merge), and never the target itself: merged into its
+        own twin, Basecamp's trashing of the list doesn't change the target
+        (decided 2026-12-03, round 14: everything went to the trash)."""
         if mapped.basecamp_type not in {"Todolist", "Kanban::Board"}:
             return []
-        twin_mapped, twin = self._mapping("Todolist" + INTERNAL, mapped.basecamp_id)
-        if not isinstance(twin, Item) or MERGED_FROM in twin_mapped.done:
-            return []
-        return [twin]
+        found = []
+        key = "Todolist" + INTERNAL
+        for twin_type in (key, f"{key}::{target.project_id}"):
+            twin_mapped, twin = self._mapping(twin_type, mapped.basecamp_id)
+            if (
+                isinstance(twin, Item)
+                and MERGED_FROM not in twin_mapped.done
+                and twin.pk != target.pk
+                and twin.project_id == target.project_id
+            ):
+                found.append(twin)
+        return found
 
     def _listing(self, bc_type, records):
         """Notes a listing of ``MISSING``'s ``bc_type`` read completely
@@ -2166,7 +2179,7 @@ class Importer(Resolver):
         if MERGED_FROM in mapped.done:
             # A list merged into another one in Biwak: that one stays as it
             # is (``_merged_list()``, ``_trash()``), its twin comes back
-            for twin in self._merged_twins(mapped):
+            for twin in self._merged_twins(mapped, item):
                 self._bring_back(label, twin, rec)
             if not self.dry:
                 mapped.trashed_at = None

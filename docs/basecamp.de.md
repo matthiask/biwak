@@ -128,10 +128,12 @@ sie kennst.
   zusammengeführt: Spätere Importe bringen ihre To-dos, auch neue, in
   die Liste, in die sie zusammengeführt wurde; diese behält ihren Titel
   und ihre Sichtbarkeit. Mit ihrer Liste „… (internal)“ zusammengeführt,
-  kommt alles dorthin; diese mit ihr zusammengeführt, kommen ihre
-  internen To-dos in die Liste, die bleibt. Ihre Liste „… (internal)“,
-  nicht zusammengeführt, kommt weiterhin mit der Liste in Basecamp in
-  den Papierkorb und zurück. Aus dem Papierkorb wiederhergestellt und die
+  kommt alles dorthin und bleibt, wenn Basecamp die Liste in den
+  Papierkorb legt; diese mit ihr zusammengeführt, kommen ihre internen
+  To-dos in die Liste, die bleibt. Ihre Liste „… (internal)“, nicht
+  zusammengeführt, kommt weiterhin mit der Liste in Basecamp in den
+  Papierkorb und zurück, ausser sie ist in einem anderen Projekt als die
+  Liste, in die sie zusammengeführt wurde. Aus dem Papierkorb wiederhergestellt und die
   andere Liste zurück in sie zusammengeführt, folgt die Liste wieder
   Basecamps Änderungen. Die Liste „… (internal)“ mit
   einer anderen Liste zusammengeführt, die Kund:innen sehen: Was in

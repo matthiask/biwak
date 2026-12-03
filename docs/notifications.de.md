@@ -28,6 +28,10 @@ Du abonnierst einen Eintrag, wenn du:
 - „Abonnieren“ darauf drückst oder jemand dich hinzufügt
   („Abonnent:innen…“ in seinem Menü „Mehr“; dabei kann man dich gleich
   benachrichtigen).
+- eine Liste oder To-dos verschiebst, eine Liste verbirgst oder jemanden
+  aus einem Projekt entfernst und dadurch ein To-do niemandem mehr
+  zugewiesen ist: Du abonnierst es, auch wenn du es nicht mehr
+  abonniert hattest, damit es nicht vergessen geht.
 
 Eine Liste oder einen Ordner zu abonnieren sagt dir auch, was später
 darin erstellt wird. Einem Projekt beizutreten abonniert dich für
