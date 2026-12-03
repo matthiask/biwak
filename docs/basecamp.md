@@ -111,10 +111,11 @@ and public links all work much as you know them.
   A list you merged into another one stays merged: later imports put
   its to-dos, new ones too, into the list it was merged into, which
   keeps its own title and visibility. Merged into its "… (internal)"
-  list, everything goes there; that one merged into it, its internal
-  to-dos go into the list that stays. Its "… (internal)" list, not
-  merged, still goes into the trash and comes back with the list in
-  Basecamp. Restored from the trash, with the other list merged back
+  list, everything goes there and stays when Basecamp trashes the list;
+  that one merged into it, its internal to-dos go into the list that
+  stays. Its "… (internal)" list, not merged, still goes into the trash
+  and comes back with the list in Basecamp, unless it's in another
+  project than the list it was merged into. Restored from the trash, with the other list merged back
   into it, the list follows Basecamp's changes again. The "… (internal)"
   list merged into another list shown to clients: what's internal in Basecamp goes
   into a new internal list next to that one, "… (internal)" with its
