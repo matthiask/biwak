@@ -236,6 +236,9 @@ def wanting(people, event):
     )
     if event.action == Action.ASSIGNED:
         subscribed |= set(event.data.get("assignees", ()))
+    # Warned about a stale to-do: told of its marking as obsolete like its
+    # subscribers (specs/stale-todos.md)
+    subscribed |= set(event.data.get("warned", ()))
     levels = effective_levels(people, item)
     # Subscribed to the item or mentioned; on "everything" subscribed to the
     # container: something new in it
@@ -265,7 +268,8 @@ def reacted_author(event):
 
 def candidates(event):
     """Subscribers of the item (for new items also of its container) and the
-    people this event assigned or mentioned"""
+    people this event assigned or mentioned, or who were warned about the
+    stale to-do it marks obsolete"""
     item = event.item
     if event.action == Action.REACTED:
         # Nobody else, never the subscribers (specs/reactions.md)
@@ -315,6 +319,7 @@ def candidates(event):
             Unsubscription.objects.filter(item=item).values_list("user", flat=True)
         )
     ids |= set(event.data.get("mentioned", ()))
+    ids |= set(event.data.get("warned", ()))
     # Mentioned and removed again before the mail: not told by this event
     # (``forget_mentions()``), unless mentioned again since
     ids -= set(event.data.get("unmentioned", ())) - set(event.data.get("mentioned", ()))

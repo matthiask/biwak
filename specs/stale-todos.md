@@ -162,8 +162,8 @@ obsolete:
   `notifications.md`) who are staff, active and see the to-do; else the
   list's creator, if active staff who sees it; else the project's
   members who are such staff (`stale.recipients()`). Never clients. They
-  are warned only, not subscribed, so being marked obsolete later tells
-  only its subscribers. This replaces the same day's first decision
+  are warned only, not subscribed; being marked obsolete later tells
+  them too (below). This replaces the same day's first decision
   (who moved a list or to-dos, hid a list or removed somebody from a
   project followed the to-dos left without assignees): the fallback
   covers every way to such a to-do and subscribes nobody.
@@ -233,7 +233,18 @@ none (found 2026-11-28, verification round 3: the next to-do's
 "Previous:" line was a 500). Its subscribers who are staff are told as
 for any marking (mail per change, the digest, the lantern); the event
 is internal (`record(internal=True)`), so clients see the to-do as
-obsolete but aren't told.
+obsolete but aren't told. **Those warned are told too** (decided
+2026-12-03 by the user, verification round 14: the fallback's people
+were warned, then not told), the same way, without being subscribed:
+the people of the warning's `StaleWarning` rows (kept once mailed or
+dropped, `sent_at` set; those of the warning now, `created_at` equal to
+`stale_warned_at`) go into the event's `data["warned"]`, which
+`notify()` treats like subscribers. Still only who is active staff and
+sees the to-do when it's marked, once for someone also subscribed. Who
+unsubscribed from the to-do since isn't told, as a list's watchers who
+unsubscribed from one of its to-dos aren't (decided by the building
+agent, 2026-12-03). Also those whose mail was dropped (no mails, away)
+are told: the lantern has it.
 
 `STALE_TODOS = True` in settings turns it on (off by default, also in
 tests but those of this part). Turned off, the daily run withdraws the

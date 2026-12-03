@@ -1869,14 +1869,16 @@ def complete(item, *, actor):
 
 
 @transaction.atomic
-def mark_obsolete(item, *, actor):
+def mark_obsolete(item, *, actor, warned=()):
     """Completes the to-do as obsolete, not done (specs/stale-todos.md):
     whoever may complete it; ``actor`` None is Biwak marking a stale one,
     an internal event clients aren't told about. A recurring one's series
     ends: no next one. Already completed, nothing happens. Its list's lock
     first (``_locked_todo()``, verification round 9, 2026-11-29: with the
     ``Todo`` row alone, its event's key share waited for the to-do's item,
-    which a move or a merge held waiting for the ``Todo`` row)."""
+    which a move or a merge held waiting for the ``Todo`` row).
+    ``warned``: the IDs of the people the stale to-do's warning went to,
+    told as its subscribers are (``stale.warned()``)."""
     todo = _locked_todo(item, actor)
     if todo.is_completed:
         return
@@ -1890,6 +1892,7 @@ def mark_obsolete(item, *, actor):
         project=item.project,
         item=item,
         internal=actor is None,
+        **({"warned": list(warned)} if warned else {}),
     )
     if actor is not None:
         read_by_acting(actor, item)

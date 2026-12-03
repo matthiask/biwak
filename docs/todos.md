@@ -272,7 +272,8 @@ created the list, else to the project's staff; they aren't subscribed
 to it. Two weeks later it's
 marked obsolete by Biwak, unless somebody kept it: "Keep open" in the
 mail or in the banner on the to-do's page, or any comment or change.
-Who follows it hears about it being marked; "Reopen" brings it back.
+Who follows it or got the mail hears about it being marked; "Reopen"
+brings it back.
 
 A group can keep its to-dos for a year instead, for a backlog or a list
 of ideas: "Keep untouched to-dos for a year" in the group's form (staff
