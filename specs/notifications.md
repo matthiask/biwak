@@ -89,12 +89,6 @@ outside changed nothing but fields the batch changed (decided
   whatever the level). They respect an earlier unsubscribing
   (`Unsubscription`); being assigned or mentioned, being added, or
   subscribing oneself overrides it (`subscribe(..., explicit=True)`).
-  Also **who moves a list or to-dos, hides a list or removes somebody
-  from a project** follows the to-dos it leaves without any assignee
-  (decided 2026-12-03 by the user, verification round 14, so a stale
-  to-do of only clients warns somebody, `stale-todos.md`), explicitly
-  too: a mail somebody didn't want is better than to-dos lost without a
-  trace.
 - **Joining a project subscribes to nothing that exists already**
   (decided 2026-11-20): Basecamp subscribes late joiners to every
   message, which floods them.

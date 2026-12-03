@@ -126,22 +126,6 @@ reopening it, moving it to another list or project and the import's
 changes of its assignees stay activity (the reopening and the move are
 activity anyway).
 
-**Who follows a to-do whose last assignee such a change took off**
-(decided 2026-12-03 by the user, verification round 14: a stale to-do
-whose only subscribers were clients warned nobody, the warning being
-staff only): moving a list or to-dos (to another project, into an
-internal list, merging a list into an internal one), hiding a list,
-removing somebody from a project (or making it limited) subscribe the
-person who did it to the to-dos left without any assignee, those they
-see (`items.operations.follow_unassigned()`). Explicitly
-(`subscribe(explicit=True)`): an earlier unsubscribing of theirs goes
-(the user: a mail somebody didn't want is better than to-dos lost
-without a trace). Changes leaving somebody assigned subscribe nobody;
-who leaves a project themselves doesn't see its to-dos and isn't
-subscribed; a person's access changing (made a client, another
-organization) and reopening subscribe nobody (decided by the building
-agent 2026-12-03: not in the user's list).
-
 One query a day (`fairy_tasks`), events by item and time: an index on
 `Event(item, created_at)` if the plan needs one.
 
