@@ -2413,8 +2413,9 @@ was shown with a throwaway test, run again in this session.
   other organizations (9).
 - To-dos: when moving a list or to-do, hiding a list or removing a
   client from a project unassigns a to-do's last assignee, the person
-  who did it is subscribed (automatically: an earlier unsubscribing
-  counts), so a stale to-do of only clients warns somebody. Moves that
+  who did it is subscribed, explicitly: an earlier unsubscribing goes
+  (a mail somebody didn't want is better than to-dos lost without a
+  trace), so a stale to-do of only clients warns somebody. Moves that
   leave somebody assigned subscribe nobody (asked after question 6).
 
 **Risks** (not shown): the live editor's typing gives up after 0.2 s
