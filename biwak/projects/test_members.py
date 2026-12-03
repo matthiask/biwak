@@ -566,3 +566,19 @@ class DeactivatedMeanwhileTest(TestCase):
             project_ops.add_member(p, stale, actor=ada)
         self.assertFalse(Membership.objects.filter(project=p, user=cleo).exists())
         self.assertFalse(OutgoingMail.objects.exists())
+
+    def test_deleted(self):
+        """An account deleted meanwhile (its invitation withdrawn) says so,
+        not "deactivated" (found 2026-12-03, the risks of verification
+        round 14)"""
+        from biwak.organizations import operations as org_ops
+
+        ada = person("Ada")
+        cleo = person("Cleo", client=True)
+        p = project(members=[ada])
+        stale = User.objects.get(pk=cleo.pk)
+        with locks.meanwhile():
+            User.objects.filter(pk=cleo.pk).delete()
+        with self.assertRaisesMessage(ops.Gone, org_ops.deleted_meanwhile(stale)):
+            project_ops.add_member(p, stale, actor=ada)
+        self.assertFalse(OutgoingMail.objects.exists())

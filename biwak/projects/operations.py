@@ -114,6 +114,10 @@ def add_member(
     # (Django's foreign keys lock the row only at the commit). Deactivated
     # meanwhile, they're refused like somebody read inactive (decided
     # 2026-11-29 by the user, verification round 11: added and mailed).
+    # Deleted meanwhile (an invitation withdrawn), it says so (found
+    # 2026-12-03, the risks of verification round 14).
+    from biwak.items.operations import Gone
+
     active = (
         User.objects
         .select_for_update(no_key=True)
@@ -121,9 +125,9 @@ def add_member(
         .values_list("is_active", flat=True)
         .first()
     )
+    if active is None:
+        raise Gone(org_ops.deleted_meanwhile(user))
     if not active and not inactive and not is_importing():
-        from biwak.items.operations import Gone
-
         raise Gone(_("This person has been deactivated: activate them first."))
     from biwak.checkins.operations import questions_seen, subscribe_asked
 

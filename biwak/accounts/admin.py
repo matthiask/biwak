@@ -11,8 +11,11 @@ from allauth.socialaccount.models import SocialAccount, SocialApp, SocialToken
 from allauth.usersessions.admin import UserSessionAdmin as BaseUserSessionAdmin
 from allauth.usersessions.models import UserSession
 from django import forms
+from django.contrib import messages
 from django.contrib.auth.admin import GroupAdmin
 from django.contrib.auth.models import Group
+from django.core.exceptions import ValidationError
+from django.http import HttpResponseRedirect
 from django.utils.translation import gettext_lazy as _
 
 from biwak import admin
@@ -117,6 +120,20 @@ class UserAdmin(admin.ReadWriteModelAdmin):
         form.actor = request.user
         return form
 
+    def changeform_view(self, request, *args, **kwargs):
+        """What changed meanwhile and is checked again under the locks
+        (deleted, the last active admin, an organization merged) is a
+        message, the change rolled back (found 2026-12-03, the risks of
+        verification round 14: a 500)"""
+        from biwak.organizations.activation import ActivationError
+
+        try:
+            return super().changeform_view(request, *args, **kwargs)
+        except (ActivationError, ValidationError) as exc:
+            message = exc.messages[0] if isinstance(exc, ValidationError) else exc
+            self.message_user(request, str(message), messages.ERROR)
+            return HttpResponseRedirect(request.get_full_path())
+
     def save_model(self, request, obj, form, change):
         """Unticking ``is_active`` deactivates through the operation
         (sessions, API tokens and calendar links end, also after the
@@ -134,6 +151,7 @@ class UserAdmin(admin.ReadWriteModelAdmin):
         from biwak.organizations import activation
         from biwak.organizations.operations import (
             check_fits,
+            deleted_meanwhile,
             lock_joined,
             role_changed,
             sight,
@@ -151,7 +169,10 @@ class UserAdmin(admin.ReadWriteModelAdmin):
         # Their access may change in every project they see (all-access
         # ones too as own staff now or after): those projects' locks, then
         # their row and the active admins' (``locks.lock_access()``)
-        before = locks.lock_access([obj.pk], staff=obj.sees_all_access, admins=True)[0]
+        rows = locks.lock_access([obj.pk], staff=obj.sees_all_access, admins=True)
+        if not rows:
+            raise activation.DeletedMeanwhile(deleted_meanwhile(obj))
+        before = rows[0]
         # Moving in at the same moment as it's merged, marked the own one
         # or changes its kind (``org_ops.lock_joined()``)
         if (
