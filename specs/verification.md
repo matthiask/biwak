@@ -8,7 +8,7 @@ decided 2026-11-28 by the user).
 **Status:** spec written (2026-11-28); rounds 1, 2 and 3 run on
 2026-11-28; round 2's questions were answered and built the same day,
 round 3's too; rounds 4 and 5 and a second check of the risks run,
-decided and built on 2026-11-29; round 6 run, decided and built on 2026-11-29; round 7 run, decided and built on 2026-11-29; round 8 run, decided and built on 2026-11-29; round 9 run, decided and built on 2026-11-29; round 12 run, decided and built on 2026-12-02; round 13 run, decided and built on 2026-12-02, its and round 12's risks checked, decided and built the same day. What's open now is under "Open now";
+decided and built on 2026-11-29; round 6 run, decided and built on 2026-11-29; round 7 run, decided and built on 2026-11-29; round 8 run, decided and built on 2026-11-29; round 9 run, decided and built on 2026-11-29; round 12 run, decided and built on 2026-12-02; round 13 run, decided and built on 2026-12-02, its and round 12's risks checked, decided and built the same day; round 14 run on 2026-12-03. What's open now is under "Open now";
 the rounds below are the history (each open list says where it was
 settled).
 
@@ -2315,3 +2315,94 @@ person's open to-dos too. Reopening by the import unassigns too.
 **Left:** a mail only about reactions to a comment deleted since is
 still retried (the reactions' notifications go with the comment);
 files edited out before this change stay until their item's next edit.
+
+### Round 14 (2026-12-03): the fixes since round 13
+
+Four areas, an agent each, read-only, each in its own worktree and
+database (`verify14-<area>` at `bc2f35c7`), pointed at the fixes since
+round 13 (`2b5403b1..bc2f35c7`): comments, mentions, notifications and
+check-ins; people, organizations and access locks; to-dos, lists and the
+import; docs, files, public links, visibility and the API and CLI.
+Nothing internal reached clients, externals or public links. Every bug
+was shown with a throwaway test, run again in this session.
+
+**To fix**
+
+1. Notifications: the outbox finds a mail's notifications by
+   `sent_at=row.created_at` (`outbox/sending.py:166`), and `_prepare()`
+   queues all of a run's mails with the run's `now`
+   (`activity/mails.py:796`): two mails to one person in one run share
+   their notifications. A mail about a comment deleted since is still
+   retried when the other mail's comment wasn't (`_comments_changed()`,
+   also "read"); away, `_hold()` of the first mail takes the second's
+   notifications, the second is sent anyway and its comment mailed again
+   after coming back.
+2. To-dos: moving a list to another project unassigns clients who aren't
+   members there (`items/operations.py:3505`) with `unassigned` events
+   that aren't marked: their to-dos' stale clock restarts, though a move
+   isn't activity (`stale-todos.md`).
+3. Files: `update_list()` takes the old description from the request's
+   item, not read again under the lock (`items/operations.py:2809`): a
+   file saved into the description meanwhile and edited out stays
+   linked; the same stale read overwrites the other's description
+   without a `base`.
+4. People: an account deleted meanwhile (its invitation withdrawn) is a
+   500 when renaming on the page (`organizations/people.py:450` catches
+   only `PermissionError`) and when deactivating or activating through
+   the API (`refresh_from_db()`, `organizations/api.py:477`, `:528`);
+   the deactivate page says "has been deactivated", the API's reset of
+   the sign-in raises `DoesNotExist` (read from the code).
+
+**Questions**
+
+1. Notifications: a failed mail's comment edited without touching its
+   mention (a typo) drops the retry: the mention is never mailed. Build
+   the mail again (the notifications put back, like `_hold()`) instead
+   of giving it up?
+2. Notifications: a mention removed while its mail waits for a retry
+   stays (`forget_mentions()` takes it as mailed), then the retry is
+   given up: does a given-up mail count as unmailed?
+3. Notifications: a digest whose notifications are all about comments
+   changed since is given up whole, "needs you" and "waiting on others"
+   included. Intended for retries?
+4. Import: a list merged into its own "(internal)" twin, then trashed in
+   Basecamp, trashes the twin with everything in it (`_merged_twins()`,
+   `importer.py:2081`): "Basecamp's changes of the list itself don't
+   change the target" or "a list merged into a twin is trashed with the
+   twin's original"?
+5. Import: a list moved to another project and merged there, then
+   trashed in Basecamp, trashes its twin left in the first project;
+   moved without a merge, the twin stays (`twins()` filters by project,
+   `_merged_twins()` doesn't). Wanted?
+6. To-dos: hiding a list (`unassign_hidden()`) and removing a client
+   from a project (`unassign_dropped()`) unassign with events that count
+   as activity for stale to-dos. Activity, or not, as merges and (bug 2)
+   moves?
+7. Import: a merge's target trashed in Basecamp and purged after 30
+   days takes the source's mapping with it: the source, still active in
+   Basecamp, is never imported again. Wanted?
+8. Files: a file edited out goes at once, so a form open meanwhile saves
+   a dead reference (saving again after "changed meanwhile", a comment
+   quoting the file). Accept (like uploads unlinked for a day), or drop
+   edited-out files later?
+9. People: the own organization's domains match exactly; staff can
+   invite `someone@team.<own domain>` as staff (external). Do subdomains
+   count as own?
+
+**Risks** (not shown): the live editor's typing gives up after 0.2 s
+(`locks.BRIEFLY`) and keeps it in memory, so a comment's file pasted
+into a doc may be dropped by the comment's edit or delete anyway;
+`share_seen()`, `_share_attachments()` and `_copy_attachments()` read
+source rows unlocked while `drop_keys()` deletes them, so a paste racing
+an edit-out may point at a deleted file; `copy_doc` copies without the
+unsaved typing; edits during a `send_mails` run count as after its mails
+(`created_at` is the run's start); "added you" mails are
+`Kind.NOTIFICATION` with a whole-minute `created_at`; a list merge while
+the import runs its project (`_settle()`, `_note()` write back `done`
+from the cache, dropping `merged_from`); `_twin()` deletes the old
+mapping outside the new twin's transaction; `withdraw_invitation()`
+calls `lock_access()` twice (admins' rows after the invitee's);
+the importer creates people in an existing organization without
+`lock_joined()`; `update_organization()` checks domains on the
+request's organization; `_invitee()` reads the person again without the
+lock; `_name_given()` calls `set_name()` without `actor=`.
