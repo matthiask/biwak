@@ -149,6 +149,13 @@ its item's.
   (decided 2026-12-03 by the user): an editor offline or left open
   longer, whose typing still shows a file taken out meanwhile, may
   bring back a reference to a deleted file, shown as "attachment".
+  **Before 2026-12-03** files edited out weren't marked: a data
+  migration (`files/migrations/0008_unused_marked.py`) marks every
+  attachment no text of its item uses (decided 2026-12-03 by the user,
+  the risks after verification round 14), its own logic kept in the
+  migration, since app code changes later. Docs aren't its: their
+  typing not saved yet only the app reads; their versions from before
+  are unchecked, so the nightly job reads each doc once.
 - **Trash:** attachments of trashed items can't be downloaded until the
   item is restored (they follow `visible_to()`).
 
