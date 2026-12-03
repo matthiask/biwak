@@ -2509,7 +2509,8 @@ importer's attachment race read from the code and the agent's test).
   digest lines, no pushes; the lantern only (5 goes with it).
 - A held mail ("added you") is checked when it goes, like a retry (no
   mails, deactivated, bounced), and not sent when the person isn't in
-  the project any more (6).
+  the project any more (6); one naming several projects is built again
+  naming only those the person is still in.
 - Files: a doc's unused files go after a day too (an editor offline or
   left open longer is accepted); the nightly job also marks the unused
   files of docs whose last version is older than the version window;
