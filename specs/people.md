@@ -106,7 +106,9 @@ people only).
   "NACHNAME VORNAME". The audit log has it. Others' names are changed
   as the person is under their row's lock (`set_name(actor=)`, found
   2026-12-02, verification round 13: made own staff meanwhile, staff
-  renamed them; a 403). Not oneself there:
+  renamed them; a 403); deleted meanwhile (its invitation withdrawn),
+  the form says "The account of … was deleted meanwhile." (verification
+  round 14: a 500 on the page; the API's 400). Not oneself there:
   `/people/<own id>/name/` leads to the settings. Also in the palette
   where the button is. The API: `PUT people/{id}/name/` with
   `full_name` and `short_name` (empty: the first name), the same split,

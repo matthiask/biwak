@@ -31,7 +31,13 @@ to both. The operations decide again on the people read under their
 locks: made own staff or admin meanwhile, activating, deactivating and
 resetting the sign-in show "You may not change …: only admins change
 your own staff." on the page (found 2026-12-02, the risks of
-verification rounds 12 and 13: a 500), the API's 403.
+verification rounds 12 and 13: a 500), the API's 403. An account
+deleted meanwhile (its invitation withdrawn) is refused with "The
+account of Dora Example was deleted meanwhile." (`DeletedMeanwhile`, as
+moving them): activating's form says so, deactivating and resetting
+the sign-in go to `/people/` with it as the error message (their page is
+gone), the API answers 400, several people at once too (found
+2026-12-03, verification round 14: a 500, or "has been deactivated").
 
 ## Inviting
 

@@ -6,6 +6,7 @@ from unittest.mock import patch
 
 from allauth.usersessions.models import UserSession
 from django.core import mail
+from django.db import transaction
 from django.test import Client, TestCase
 from django.utils import timezone
 
@@ -1099,3 +1100,110 @@ class DjangoAdminTest(TestCase):
                 self.assertEqual(response.status_code, 302)
                 self.cleo.refresh_from_db()
                 self.assertFalse(self.cleo.is_client)
+
+
+class DeletedMeanwhileTest(TestCase):
+    """An account deleted meanwhile (its invitation withdrawn by somebody
+    else) while a request acts on the person: refused, as moving them
+    (``org_ops.read_person_again()``) and their invitation
+    (``_invitation_again()``) are (found 2026-12-03, verification round 14:
+    a 500 renaming on the page, deactivating, activating and resetting the
+    sign-in through the API, "has been deactivated" on the page)"""
+
+    def setUp(self):
+        from biwak.projects import operations as project_ops
+
+        self.root = person("Root", is_admin=True)
+        self.ada = person("Ada")
+        self.site = project("Site", members=[self.ada])
+        with self.captureOnCommitCallbacks(execute=True):
+            project_ops.invite_people(
+                [self.site],
+                [{"email": "dora@example.net", "full_name": "Dora Example"}],
+                actor=self.ada,
+            )
+        self.dora = User.objects.get(email="dora@example.net")
+        # Something to reset
+        APIToken.create_for(user=self.dora, title="T", access="read")
+
+    def withdrawn(self, module, name):
+        """``module.name`` returning what the request read, then the
+        invitation withdrawn by the admin meanwhile (the account deleted)"""
+        from biwak.projects import operations as project_ops
+
+        real = getattr(module, name)
+
+        def stale(*args):
+            found = real(*args)
+            if dora := User.objects.filter(pk=self.dora.pk).first():
+                with locks.meanwhile():
+                    project_ops.withdraw_invitation(dora, actor=self.root)
+            return found
+
+        return patch.object(module, name, stale)
+
+    def test_the_pages(self):
+        self.client.force_login(self.ada)
+        for action, data, module, name in [
+            (
+                "name",
+                {"full_name": "Dora Other", "short_name": ""},
+                people_views,
+                "person_to_change",
+            ),
+            ("deactivate", {}, people_views, "person_to_change"),
+            # After the page read what there is to reset
+            ("reset-sign-in", {}, activation, "sign_in"),
+        ]:
+            with self.subTest(action=action), transaction.atomic():
+                with self.withdrawn(module, name):
+                    response = self.client.post(
+                        f"/people/{self.dora.pk}/{action}/", data, follow=True
+                    )
+                self.assertEqual(response.status_code, 200)
+                self.assertContains(
+                    response, "The account of Dora Example was deleted meanwhile."
+                )
+                self.assertNotContains(response, "has been deactivated")
+                transaction.set_rollback(True)
+
+    def test_the_api(self):
+        from biwak.organizations import api as org_api
+
+        self.client.force_login(self.ada)
+        for url in [
+            f"people/{self.dora.pk}/deactivate/",
+            f"people/{self.dora.pk}/activate/",
+            f"people/{self.dora.pk}/reset-sign-in/",
+            "people/deactivate/",
+            "people/activate/",
+        ]:
+            with self.subTest(url=url), transaction.atomic():
+                with self.withdrawn(org_api, "people_for"):
+                    response = self.client.post(
+                        f"/api/v1/{url}",
+                        {"ids": [self.dora.pk]},
+                        content_type="application/json",
+                    )
+                self.assertEqual(response.status_code, 400, response.content)
+                self.assertIn(
+                    "The account of Dora Example was deleted meanwhile.",
+                    response.json()["detail"],
+                )
+                transaction.set_rollback(True)
+
+    def test_activating_somebody_waiting(self):
+        """Activating on the page: the form says so"""
+        cleo = person("Cleo", client=True, is_active=False)
+        real = people_views.person_to_change
+
+        def stale(request, pk):
+            who = real(request, pk)
+            with locks.meanwhile():
+                User.objects.filter(pk=pk).delete()
+            return who
+
+        self.client.force_login(self.ada)
+        with patch.object(people_views, "person_to_change", stale):
+            response = self.client.post(f"/people/{cleo.pk}/activate/", {})
+        self.assertContains(response, "was deleted meanwhile.")
