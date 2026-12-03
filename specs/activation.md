@@ -144,7 +144,11 @@ The form is `biwak/projects/invitations.py` with `frontend/invite.js`;
   admins only, waiting externals by staff too since 2026-12-02), added to the projects and sent the invitation like
   activating with the mail (`activation.mail_invitation()`: naming all
   the projects they're in, not to bounced addresses). People who left
-  still need "Activate…" first.
+  still need "Activate…" first. Somebody who started waiting after the
+  round chose its locks (an import bringing them back meanwhile) is
+  refused on their row with "Somebody else is changing this right now.
+  Please try again in a moment.": their projects aren't locked (found
+  2026-12-03, the risks of verification round 14: a `LockOrderError`).
 - **The mail:** one per person after the commit, naming the one project
   ("Ada invited you to Website") or, with several, "Ada invited you to
   Biwak" with a line per project. People who already have an account are

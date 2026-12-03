@@ -332,11 +332,22 @@ def _name_given(user, full_name, *, actor):
 
 
 def _invitee(
-    email, *, actor, full_name, is_client, organization, invitation_message=""
+    email,
+    *,
+    actor,
+    full_name,
+    is_client,
+    organization,
+    invitation_message="",
+    waiting=(),
 ):
     """The person with ``email``, created if they don't exist yet; raises
     ``InvitationError`` for what the actor may not do. Returns the person
-    and whether they were created."""
+    and whether they were created. ``waiting``: the ids of the people
+    waiting to be activated whose locks the invitation took
+    (``locks.lock_access()``); somebody else waiting started meanwhile and
+    is refused (``locks.Busy``'s text: their projects aren't locked; found
+    2026-12-03, the risks of verification round 14)."""
     from biwak.organizations import activation
 
     user = User.objects.filter(email__iexact=email).first()
@@ -345,6 +356,8 @@ def _invitee(
             raise InvitationError(
                 _("This person has been deactivated: activate them first.")
             )
+        if not user.is_active and user.pk not in waiting:
+            raise InvitationError(str(locks.Busy()))
         if not user.is_active and not activation.can_change(actor, user):
             # Waiting to be activated: who may activate them (decided
             # 2026-11-28, ``activation.can_change()``)
@@ -436,7 +449,7 @@ def invite_people(projects, people, *, actor, notify=NOTIFY_TAGGED, message=""):
     addresses = {
         User.objects.normalize_email(row["email"].strip()).lower() for row in people
     }
-    locks.lock_access(
+    waiting_locked = locks.lock_access(
         lambda: (
             User.objects
             .annotate(lower_email=Lower("email"))
@@ -467,6 +480,7 @@ def invite_people(projects, people, *, actor, notify=NOTIFY_TAGGED, message=""):
                 is_client=row.get("is_client", True),
                 organization=row.get("organization"),
                 invitation_message=message,
+                waiting={user.pk for user in waiting_locked},
             )
             name_given = (
                 ""

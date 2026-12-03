@@ -2,6 +2,7 @@
 web requests wait at most ``LOCK_TIMEOUT`` (specs/access.md, "One lock per
 project", decided 2026-11-29 by the user, verification round 10)"""
 
+import datetime
 import threading
 import time
 from unittest import mock
@@ -445,6 +446,45 @@ class InviteWaitingTest(TestCase):
         cleo.refresh_from_db()
         self.assertTrue(cleo.is_active)
         self.assertTrue(other.is_member(cleo))
+
+    def test_started_waiting_meanwhile(self):
+        """Somebody who started waiting to be activated after the locks
+        were chosen (an import clearing their ``left_at``) is refused on
+        their row, not activated without their projects' locks (found
+        2026-12-03, the risks of verification round 14: a
+        ``LockOrderError``)"""
+        ada = person("Ada")
+        imported = project("Imported", all_access=False)
+        other = project("Other", all_access=False)
+        cleo = person(
+            "Cleo",
+            client=True,
+            is_active=False,
+            left_at=datetime.date(2026, 11, 1),
+            left_in_basecamp=True,
+        )
+        Membership.objects.create(project=imported, user=cleo)
+        original = project_ops._invitee
+
+        def invitee(*args, **kwargs):
+            with locks.meanwhile():
+                activation.clear_left([cleo])
+            return original(*args, **kwargs)
+
+        with (
+            mock.patch.object(project_ops, "_invitee", invitee),
+            self.assertRaises(project_ops.InvitationErrors) as refused,
+        ):
+            project_ops.invite_people(
+                [other], [{"email": "cleo@example.org"}], actor=ada
+            )
+        self.assertEqual(
+            refused.exception.errors,
+            {0: str(locks.Busy())},
+        )
+        cleo.refresh_from_db()
+        self.assertFalse(cleo.is_active)
+        self.assertFalse(other.is_member(cleo))
 
 
 @override_settings(CHECK_LOCK_ORDER=False)
