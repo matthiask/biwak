@@ -18,6 +18,7 @@ from biwak.files import attachments, operations as file_ops
 from biwak.files.models import Attachment
 from biwak.files.test_attachments import PNG, upload
 from biwak.items import operations as ops
+from biwak.items.models import Item
 from biwak.test_utils import check_in_answers, person, project
 
 
@@ -89,6 +90,22 @@ class EditedOutTest(TestCase):
             self.todolist, actor=self.ada, description=self.commented.markdown
         )
         self.assertEqual(self.names(self.todolist), ["commented.png"])
+
+    def test_list_description_saved_meanwhile(self):
+        """The old description is read again under the lock, not taken from
+        the request's list (found 2026-12-03, verification round 14: a file
+        saved meanwhile and edited out stayed linked)"""
+        bob = person("Bob")
+        stale = Item.objects.get(pk=self.todolist.pk)
+        self.assertEqual(stale.todolist.description, "")
+        photo = upload(self.project, bob, "photo.png")
+        ops.update_list(
+            Item.objects.get(pk=self.todolist.pk),
+            actor=bob,
+            description=f"See {photo.markdown}",
+        )
+        ops.update_list(stale, actor=self.ada, description="Nothing")
+        self.assertEqual(self.names(self.todolist), [])
 
     def test_the_import_too(self):
         """The import changes texts through the same operations (without an

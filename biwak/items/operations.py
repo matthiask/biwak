@@ -2794,20 +2794,39 @@ def can_change(user, item):
 
 @transaction.atomic
 def update_list(
-    item, *, actor, title=_UNCHANGED, description=_UNCHANGED, view=_UNCHANGED
+    item,
+    *,
+    actor,
+    title=_UNCHANGED,
+    description=_UNCHANGED,
+    view=_UNCHANGED,
+    base=None,
 ):
     """Changes what's given and differs; records an edit only then, like
     ``update_todo()``. ``Gone`` for a list trashed after the request read
     it, read again under its project's lock (found 2026-11-29,
     verification round 10: the edit was saved in the trash); not while
-    importing."""
+    importing. Its title and description are read again under the lock
+    too, not taken from the request's list (found 2026-12-03,
+    verification round 14: a file saved into the description meanwhile
+    and edited out stayed linked). ``base``: the ``editing.version()`` the
+    form carried, so ``editing.StaleEdit`` if somebody saved since, as the
+    other texts' forms."""
     lock_projects_of(item)
     if (
         not is_importing()
         and Item.objects.filter(pk=item.pk, status=Status.TRASHED).exists()
     ):
         raise Gone
-    todolist = item.todolist
+    todolist = (
+        TodoList.objects
+        .select_for_update(of=("self",))
+        .select_related("item")
+        .get(item=item)
+    )
+    item.title = todolist.item.title
+    item.todolist = todolist
+    editing.check_base(item, base, actor=actor)
     previous = f"{item.title}\n\n{todolist.description}"
     edited = False
     if title is not _UNCHANGED and title != item.title:

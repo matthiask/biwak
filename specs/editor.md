@@ -94,7 +94,10 @@ Decided 2026-11-21: an open edit form is more important than a tick.
   carry `base` (`editing.version()`, a hash of title and text); somebody
   else's save meanwhile raises `StaleEdit` and the form says who
   ("…so your changes weren't saved. Copy your text, then reload the
-  page."). A comment's form carries the hash of the comment's text
+  page."). Lists' forms too, with their title and description (found
+  2026-12-03, verification round 14: a save from a form open meanwhile
+  overwrote the other's description; `update_list()` reads them again
+  under the lock). A comment's form carries the hash of the comment's text
   (`editing.comment_version()`; ticked meanwhile "Someone changed
   this", edited elsewhere by its author "You changed this", decided
   2026-12-02, verification round 12). Saves without `base` (the API, the CLI) aren't checked; docs
