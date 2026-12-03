@@ -9,6 +9,7 @@ from unittest import mock
 from django.core.cache import cache
 from django.db import close_old_connections, connection, transaction
 from django.test import TestCase, TransactionTestCase, override_settings
+from django.utils import timezone
 
 from biwak.accounts.middleware import set_user_name
 from biwak.items import operations as ops
@@ -467,3 +468,30 @@ class InviteWaitingDeadlockTest(TransactionTestCase):
         self.assertEqual(race.errors, {})
         self.assertTrue(other.is_member(cleo))
         self.assertEqual(Item.objects.get(pk=chores.pk).project, other)
+
+
+class WithdrawDeadlockTest(TransactionTestCase):
+    """Withdrawing an invitation takes the active admins' rows with the
+    invitee's, in one statement, before deactivating them: else it
+    deadlocks with a deactivation of the invitee (found 2026-12-03, the
+    risks of verification round 14)"""
+
+    def test_withdraw_while_deactivating(self):
+        ada = person("Ada", is_admin=True)
+        bob = person("Bob")
+        cleo = person(
+            "Cleo",
+            client=True,
+            created_by_invitation=True,
+            invited_at=timezone.now(),
+            invited_by=ada,
+        )
+        with mock.patch("biwak.projects.operations._referred_to", return_value=True):
+            race = Race(
+                lambda: project_ops.withdraw_invitation(cleo, actor=ada),
+                lambda: activation.deactivate([cleo], actor=bob),
+                pause="biwak.organizations.activation.deactivate",
+            )
+        self.assertEqual(race.errors, {})
+        cleo.refresh_from_db()
+        self.assertFalse(cleo.is_active)

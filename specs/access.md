@@ -477,7 +477,12 @@ on the hot path.
     (now) isn't merged away or given another kind (found 2026-11-29,
     verification round 11: a target merged meanwhile was an
     `IntegrityError` at the commit). Deactivating locks every
-    active admin's row in the same statement (the last admin). The jobs
+    active admin's row in the same statement (the last admin); so do the
+    operations that may deactivate on the way, withdrawing an invitation
+    and the admin's save of a person, in their first `lock_access()`
+    (found 2026-12-03, the risks of verification round 14: withdrawing
+    took the admins' rows after the invitee's, a deadlock with a
+    deactivation of the invitee). The jobs
     writing in many projects work per project, each in a transaction of
     its own: the stale to-dos' warnings (chosen under the lock),
     clearing them, the projects' activity times (`recompute_activity()`,

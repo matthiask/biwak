@@ -584,14 +584,15 @@ def can_resend_invitation(actor, user):
     return can_manage_invitation(actor, user) and invitation_projects(user).exists()
 
 
-def _invitation_again(user, *, actor):
+def _invitation_again(user, *, actor, admins=False):
     """Takes the locks of the person's projects and their row
-    (``locks.lock_access()``) and reads them again: decided on as they are
+    (``locks.lock_access()``, with ``admins`` the active admins' rows too)
+    and reads them again: decided on as they are
     now (found 2026-12-02, verification round 13: an account whose owner
     signed in meanwhile was deleted). ``InvitationError`` when they signed
     in, or the invitation was withdrawn, meanwhile, and when the actor may
     not manage it anymore (made own staff meanwhile)."""
-    rows = locks.lock_access([user])
+    rows = locks.lock_access([user], admins=admins)
     if rows:
         org_ops.read_person_again(user, rows)
     if not rows or not user.is_invited:
@@ -734,8 +735,11 @@ def withdraw_invitation(user, *, actor):
             % {"name": user.display_name}
         )
     # Out of every project they're in: those projects' locks
-    # (``locks.lock_access()``)
-    _invitation_again(user, actor=actor)
+    # (``locks.lock_access()``), and the active admins' rows with theirs,
+    # which deactivating them below takes: after their row alone, a
+    # deadlock with a deactivation (found 2026-12-03, the risks of
+    # verification round 14). Deactivating then takes nothing new
+    _invitation_again(user, actor=actor, admins=True)
     projects = withdrawal(user, actor=actor).projects
     for project in projects:
         # Unassigns them from the open to-dos before deciding (decided
