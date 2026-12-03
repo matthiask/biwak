@@ -46,11 +46,14 @@ RETENTION = dt.timedelta(days=90)
 RETRY_BATCH = 200
 
 
-def send(message, kind, *, item=None, projects=(), now=None, held_until=None):
+def send(
+    message, kind, *, item=None, projects=(), added=None, now=None, held_until=None
+):
     """Queues the message (a Django ``EmailMessage``) and sends it after the
     commit; returns the row. ``item``: the item it's about, if one, which
     its recipients must still see for a retry (``_undeliverable()``).
     ``projects``: their IDs, the recipient must still be in one of them.
+    ``added``: an "added you" mail's actor and message (``_narrow()``).
     ``now``: when it was made (the notification mails' run), also the
     first attempt's time. ``held_until``: not sent before then (the
     recipient's quiet hours or time away), by ``retry()``, dated then."""
@@ -73,6 +76,7 @@ def send(message, kind, *, item=None, projects=(), now=None, held_until=None):
         expires_at=expires_at,
         item=item,
         projects=list(projects),
+        added=added,
     )
     if not held_until:
         transaction.on_commit(
@@ -302,6 +306,46 @@ def _rebuild(row, now):
     return True
 
 
+def _narrow(row, now):
+    """An "added you" mail naming several projects whose recipient left
+    some of them meanwhile (held for their working time) isn't sent but
+    built again naming only those they're still in, from the same actor
+    with the same message (``projects.operations.tell_added()``, decided
+    2026-12-03 by the user, verification round 14); none left was dropped
+    before (``_undeliverable()``). The row is given up quietly, saying so.
+    Rows made before ``added`` was stored go as they are. Returns whether
+    it built it again."""
+    from biwak.accounts.models import User
+    from biwak.projects.models import Membership, Project
+    from biwak.projects.operations import tell_added
+
+    if row.added is None or not row.projects or len(row.recipients) != 1:
+        return False
+    person = User.objects.filter(email__iexact=row.recipients[0]).first()
+    if person is None:
+        return False
+    still = set(
+        Membership.objects.filter(user=person, project__in=row.projects).values_list(
+            "project", flat=True
+        )
+    )
+    if still >= set(row.projects):
+        return False
+    projects = Project.objects.in_bulk(still)
+    reason = (
+        "Not sent: the recipient left some of its projects, the mail is built again."
+    )
+    _give_up(row, now, " ".join(part for part in [reason, row.last_error] if part))
+    tell_added(
+        [projects[pk] for pk in row.projects if pk in projects],
+        person,
+        actor=User.objects.filter(pk=row.added.get("actor")).first(),
+        message=row.added.get("message", ""),
+        now=now,
+    )
+    return True
+
+
 def _hold(row, now):
     """A notification mail's or digest's retry while its recipient's mails
     wait (quiet hours, away; ``quiet.mails_held()``) isn't sent: what it
@@ -370,7 +414,7 @@ def attempt(row, *, now, fresh=False):
         # Quietly, like expired login codes: nothing for the admins to do
         _give_up(row, now, " ".join(part for part in [reason, row.last_error] if part))
         return DROPPED
-    if retrying and _rebuild(row, now):
+    if retrying and (_rebuild(row, now) or _narrow(row, now)):
         return REBUILT
     if retrying and _hold(row, now):
         return HELD

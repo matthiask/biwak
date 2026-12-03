@@ -209,3 +209,40 @@ class HeldAddedTest(TestCase):
         self.add(self.garden)
         self.assertEqual(outbox.retry(now=self.monday), {outbox.SENT: 1})
         self.assertEqual(len(mail.outbox), 1)
+
+    def test_removed_from_one_of_the_projects(self):
+        """Built again naming only the projects the person is still in,
+        from the same actor with the round's message (decided 2026-12-03
+        by the user)"""
+        orchard = project("Orchard", members=[self.ada], all_access=False)
+        evening = dt.datetime(2026, 12, 4, 19, 0, tzinfo=ZURICH)
+        with (
+            time_machine.travel(evening, tick=False),
+            self.captureOnCommitCallbacks(execute=True),
+        ):
+            project_ops.invite_people(
+                [self.garden, orchard],
+                [{"email": self.dora.email, "full_name": "Dora Example"}],
+                actor=self.ada,
+                message="Welcome aboard!",
+            )
+        self.assertEqual(mail.outbox, [])
+        project_ops.remove_member(orchard, self.dora, actor=self.ada)
+        with self.captureOnCommitCallbacks(execute=True):
+            self.assertEqual(outbox.retry(now=self.monday), {outbox.REBUILT: 1})
+        (message,) = mail.outbox
+        self.assertEqual(message.subject, "[Garden] Ada Example added you")
+        self.assertEqual(
+            message.from_email, '"Ada Example (Biwak)" <biwak@example.org>'
+        )
+        self.assertIn("Welcome aboard!", message.body)
+        self.assertIn("Garden", message.body)
+        self.assertNotIn("Orchard", message.body)
+        old, new = OutgoingMail.objects.order_by("pk")
+        self.assertEqual(
+            old.last_error,
+            "Not sent: the recipient left some of its projects,"
+            " the mail is built again.",
+        )
+        self.assertEqual(new.projects, [self.garden.pk])
+        self.assertIsNotNone(new.sent_at)

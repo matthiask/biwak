@@ -506,7 +506,15 @@ verification round 14: it went to somebody who had switched to "No
 mails"): not sent to somebody deactivated, on "No mails" or with an
 address marked undeliverable meanwhile, nor to somebody who isn't a
 member of any of its projects any more (`OutgoingMail.projects`, "Not
-sent: the recipient isn't in the project any more.").
+sent: the recipient isn't in the project any more."). One naming several
+projects whose recipient left some of them meanwhile is built again
+naming only those they're still in, from the same actor with the round's
+personal message, in their language then (decided 2026-12-03 by the
+user; `outbox.sending._narrow()`: the row keeps the actor and message,
+`OutgoingMail.added`; the old row is given up quietly, "Not sent: the
+recipient left some of its projects, the mail is built again.", the new
+one goes at once or waits again for their working time). Rows made
+before the actor was kept go as they are.
 
 Notification records are kept
 (decided 2026-11-21: small rows, pruned only if the table actually grows

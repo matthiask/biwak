@@ -85,6 +85,12 @@ class OutgoingMail(models.Model):
     projects = ArrayField(
         models.IntegerField(), default=list, blank=True, verbose_name=_("projects")
     )
+    # What else an "added you" mail is built from, ``{"actor": pk or None,
+    # "message": the round's personal message}``: one held for the working
+    # time is built again naming only the projects its recipient is still
+    # in (decided 2026-12-03 by the user, verification round 14). None for
+    # other mails.
+    added = models.JSONField(_("added by"), null=True, blank=True)
 
     objects = OutgoingMailQuerySet.as_manager()
 

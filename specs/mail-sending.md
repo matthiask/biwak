@@ -100,7 +100,10 @@ coming in are `notifications.md`.
   verification round 14: it skipped the checks), which isn't sent either
   when the recipient is in none of its projects any more (the row's
   `projects`, "Not sent: the recipient isn't in the project any
-  more.", decided 2026-12-03 by the user). A retry after a
+  more.", decided 2026-12-03 by the user); one naming several projects
+  is built again naming only those the recipient is still in
+  (`OutgoingMail.added` keeps its actor and message, decided 2026-12-03
+  by the user, `notifications.md`). A retry after a
   429 checks too, although the 429 didn't count as an attempt (fixed
   2026-11-28, verification). Withdrawing an invitation whose account is
   deleted gives up what waits for that address alone at once ("Not
