@@ -66,20 +66,33 @@ coming in are `notifications.md`.
   during quiet hours) is also given up when its recipient read
   everything it tells about meanwhile ("Not sent: the recipient read it
   in Biwak.") or unsubscribed from its item after the last change it
-  tells about ("Not sent: the recipient unsubscribed."), or when every
-  comment it tells about was deleted, or edited after the mail was
-  built, meanwhile ("Not sent: the comment was deleted or edited
-  since.", decided 2026-12-02 by the user, verification rounds 12 and
-  13: the mail has the old text). Like "read", it takes all of it: a
-  mail with another change, or a comment left as it was, still goes,
-  the old text of the changed comment with it; while the
+  tells about ("Not sent: the recipient unsubscribed."). One with a
+  comment deleted, or edited after the mail was built, meanwhile isn't
+  sent with the old text but built again (decided 2026-12-03 by the
+  user, verification round 14, replacing 2026-12-02's giving up when
+  every comment changed: a typo fixed dropped a mention's mail;
+  `_rebuild()`, result `rebuilt`, "Not sent: a comment was edited or
+  deleted since, the mail is built again."): the deleted comments'
+  notifications go, the rest wait again, as never mailed, for the next
+  `send_mails` (held while the recipient's mails wait), which builds the
+  mail with the text as it is then, a digest with its "Needs you today"
+  and "Waiting on others"; nothing left, no mail. Of a notification put
+  back whose event has an unsent one for the person since (a mention the
+  edit added), only that one waits. A mail given up, held or built
+  again counts as never mailed for mentions removed meanwhile, which go
+  as unmailed ones (`notifications.md`, "Removed mentions", decided
+  2026-12-03). While the
   recipient's mails wait (quiet hours, away, `quiet.mails_held()`) it
   isn't sent: what it tells about waits again, held, and goes with the
   mail at the start of the working time or after the return (result
   `held`, "Not sent: the recipient's mails wait, it goes with the mail
-  after."). The row's notifications are those claimed when it was made:
-  the row is dated by the `send_mails` run (`send(…, now=)`), their
-  `sent_at`.
+  after."). The row's notifications are those claimed when it was made,
+  linked to it (`Notification.mail`; found 2026-12-03, verification
+  round 14: found by their `sent_at`, the run's time, two mails to one
+  person of one run took each other's, so one was sent though its
+  comment was deleted, and away, one was held with the other's and the
+  other sent anyway). Rows made before the link got theirs by that
+  time, except two of one run to one person, which go as they are.
   Addresses that aren't a person's never stop a mail. The first attempt
   after the commit doesn't check: its sender just did. A retry after a
   429 checks too, although the 429 didn't count as an attempt (fixed

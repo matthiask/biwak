@@ -463,18 +463,30 @@ def forget_mentions(item, removed, *, comment=None, events=()):
             continue
         notifications = Notification.objects.filter(event=event, user__in=ids)
         seen, mailed_before = set(), set()
-        for user_id, mailed, pushed, *looked in notifications.values_list(
+        waiting = {}
+        for pk, user_id, pending, mailed, pushed, *looked in notifications.values_list(
+            "pk",
             "user",
-            Case(When(skipped=False, then="sent_at")),
+            Q(mail__sent_at=None, mail__given_up_at=None, mail__isnull=False),
+            # A mail given up counts as never sent (decided 2026-12-03)
+            Case(When(skipped=False, mail__given_up_at=None, then="sent_at")),
             Case(When(push_skipped=False, then="pushed_at")),
             "read_at",
             "marked_unread_at",
         ):
             since = removed[user_id]
-            if any(at is not None and at >= since for at in [mailed, pushed, *looked]):
+            if any(at is not None and at >= since for at in [pushed, *looked]):
                 seen.add(user_id)
+            elif mailed is not None and mailed >= since:
+                seen.add(user_id)
+                if pending:
+                    # Its mail waits for a retry: forgotten if that's
+                    # given up or built again (``forget_after_mail()``)
+                    waiting[pk] = since
             elif mailed is not None:
                 mailed_before.add(user_id)
+        for pk, since in waiting.items():
+            Notification.objects.filter(pk=pk).update(removed_mention_at=since)
         mailed_before -= seen
         unmentioned = {
             user_id
@@ -486,7 +498,8 @@ def forget_mentions(item, removed, *, comment=None, events=()):
         # the item trashed or hidden from them at the time; found
         # 2026-12-02, verification round 13)
         unmailed = notifications.filter(
-            Q(sent_at=None) | Q(skipped=True), user__in=gone
+            Q(sent_at=None) | Q(skipped=True) | Q(mail__given_up_at__isnull=False),
+            user__in=gone,
         )
         deleted = set(unmailed.values_list("user", flat=True))
         unmailed.delete()
@@ -501,6 +514,33 @@ def forget_mentions(item, removed, *, comment=None, events=()):
             )
         event.save(update_fields=["data"])
         live.lantern_changed(deleted, item=item, visible=event.is_client_visible)
+
+
+def forget_after_mail(pks):
+    """The notifications of a mail given up or built again (``pks``,
+    ``outbox.sending._give_up()``) count as never mailed: those whose
+    mention was removed while the mail waited (``removed_mention_at``,
+    ``forget_mentions()``) go now as unmailed ones would, unless the person
+    is mentioned again since (decided 2026-12-03 by the user, verification
+    round 14)"""
+    found = Notification.objects.filter(
+        pk__in=pks, removed_mention_at__isnull=False
+    ).select_related("event__item")
+    for notification in found:
+        event = notification.event
+        Notification.objects.filter(pk=notification.pk).update(removed_mention_at=None)
+        if event_mentions(event).filter(user=notification.user_id).exists():
+            continue
+        comment = (
+            Comment(pk=event.data.get("comment"))
+            if event.action == Action.COMMENTED
+            else None
+        )
+        forget_mentions(
+            event.item,
+            {notification.user_id: notification.removed_mention_at},
+            comment=comment,
+        )
 
 
 @transaction.atomic

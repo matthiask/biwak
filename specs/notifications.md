@@ -285,7 +285,16 @@ outside changed nothing but fields the batch changed (decided
   mention, nothing changes** (decided 2026-12-02 by the user,
   verification round 12): mailed, pushed, read or marked unread in the
   lantern after the mention, the notification stays and the event stays
-  "mentioning" them; only unread, unmailed, unpushed ones go. Mailed
+  "mentioning" them; only unread, unmailed, unpushed ones go. **A mail
+  given up or built again counts as never mailed** (decided 2026-12-03
+  by the user, verification round 14: a mention removed while its mail
+  waited for a retry stayed, then the retry was given up): a mention
+  removed after it was given up goes as for an unmailed one; removed
+  while it waits for a retry, the notification keeps when the mention
+  was made (`removed_mention_at`), and when the outbox gives the mail up
+  or builds it again (`notify.forget_after_mail()`) it goes then, unless
+  the person is mentioned there again; sent after all, it was mailed and
+  stays. Mailed
   before the mention, the mail was about the event, not the mention: the
   notification waiting since, which only the mention brought, goes, and
   the event no longer "mentions" them (found 2026-12-02, verification
@@ -294,11 +303,14 @@ outside changed nothing but fields the batch changed (decided
   subscription also deletes an earlier unsubscription), so the person
   hears about later changes as a subscriber.
 - **A mail whose comment changed before it went out** (decided
-  2026-12-02 by the user, verification rounds 12 and 13): a mail built
-  but not sent yet (the outbox retrying it) whose comments were all
-  deleted, or edited after it was built, is given up quietly
-  (`mail-sending.md`, "Retries to people who can't get them any
-  more"); the notification stays in the lantern.
+  2026-12-03 by the user, verification round 14, replacing 2026-12-02's
+  giving up when all its comments changed: a typo fixed dropped the
+  mention's mail): a mail built but not sent yet (the outbox retrying
+  it) with a comment deleted, or edited after it was built, is built
+  again: the deleted comments' notifications go, the rest wait to be
+  mailed again with the text as it is then; a digest likewise, with its
+  to-dos; nothing left, no mail (`mail-sending.md`, "Retries to people
+  who can't get them any more").
 - **The API and mail replies** may write `@ada@example.org`, the syntax,
   or `@Ada` when exactly one person who can see the item matches. What
   clients write resolves and notifies the project's members only, and

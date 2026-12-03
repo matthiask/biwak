@@ -143,7 +143,9 @@ and a mail with nothing left isn't sent. What happened on an item that
 is trashed (or that you can't see) when its mail is due isn't mailed,
 also not after it's restored; the lantern has it again then, unread.
 Mails carry the full text; the first line says when clients can see the
-item.
+item. A mail that couldn't be sent at first and whose comment was edited
+or deleted meanwhile is written again with the text as it is then, the
+deleted comment left out.
 
 **The daily digest** starts with your to-dos:
 
