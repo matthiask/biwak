@@ -245,6 +245,46 @@ class RetryTest(MailsBase):
         )
 
 
+class AddressChangedTest(MailsBase):
+    """A retry after its person's address changed is checked like any
+    other, the person found by the row (``OutgoingMail.person``), and goes
+    to their address now (found 2026-12-04, verification round 15: found by
+    the old address, it skipped every check)"""
+
+    def setUp(self):
+        super().setUp()
+        self.later = timezone.now() + dt.timedelta(minutes=11)
+        self.act(lambda: ops.add_comment(self.todo, author=self.ada, content="One"))
+        with failing(), self.assertLogs("biwak.outbox.sending", "WARNING"):
+            self.assertEqual(self.send(self.later), 1)
+        mail.outbox.clear()
+        self.old = self.bob.email
+        self.bob.email = "bob.new@example.com"
+        self.bob.save()
+
+    def retry(self):
+        return outbox.retry(now=self.later + dt.timedelta(minutes=2))
+
+    def test_unsubscribed(self):
+        unsubscribe(self.bob, self.todo)
+        self.assertEqual(self.retry(), {outbox.DROPPED: 1})
+        self.assertEqual(mail.outbox, [])
+
+    def test_read(self):
+        lantern.read(self.bob, item=self.todo)
+        self.assertEqual(self.retry(), {outbox.DROPPED: 1})
+
+    def test_deactivated(self):
+        self.bob.is_active = False
+        self.bob.save()
+        self.assertEqual(self.retry(), {outbox.DROPPED: 1})
+
+    def test_sent_to_the_address_now(self):
+        self.assertEqual(self.retry(), {outbox.SENT: 1})
+        self.assertEqual([m.to for m in mail.outbox], [["bob.new@example.com"]])
+        self.assertEqual(OutgoingMail.objects.get().recipients, ["bob.new@example.com"])
+
+
 class TwoMailsInOneRunTest(MailsBase):
     """Two mails to one person built in one run each have their own
     notifications (found 2026-12-03, verification round 14: the outbox

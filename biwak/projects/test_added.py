@@ -278,3 +278,30 @@ class HeldAddedTest(TestCase):
         new = OutgoingMail.objects.order_by("pk").last()
         tuesday = dt.datetime(2026, 12, 8, 8, 0, tzinfo=ZURICH)
         self.assertEqual(new.next_attempt_at, tuesday)
+
+    def test_address_changed_and_removed(self):
+        """Checked though its person's address changed meanwhile (found
+        2026-12-04, verification round 15)"""
+        self.add(self.garden)
+        self.dora.email = "dora.new@example.com"
+        self.dora.save()
+        project_ops.remove_member(self.garden, self.dora, actor=self.ada)
+        self.assertEqual(outbox.retry(now=self.monday), {outbox.DROPPED: 1})
+        self.assertEqual(mail.outbox, [])
+
+    def test_address_changed(self):
+        """Sent to the address now"""
+        self.add(self.garden)
+        self.dora.email = "dora.new@example.com"
+        self.dora.save()
+        self.assertEqual(outbox.retry(now=self.monday), {outbox.SENT: 1})
+        self.assertEqual([m.to for m in mail.outbox], [["dora.new@example.com"]])
+
+    def test_deleted(self):
+        self.add(self.garden)
+        self.dora.delete()
+        self.assertEqual(outbox.retry(now=self.monday), {outbox.DROPPED: 1})
+        self.assertEqual(
+            OutgoingMail.objects.get().last_error,
+            "Not sent: the recipient was deleted.",
+        )

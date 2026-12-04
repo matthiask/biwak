@@ -5,6 +5,7 @@ around it, through the plain mailer."""
 
 import base64
 
+from django.conf import settings
 from django.contrib.postgres.fields import ArrayField
 from django.core.mail import EmailMultiAlternatives
 from django.db import models
@@ -78,6 +79,20 @@ class OutgoingMail(models.Model):
         blank=True,
         related_name="+",
         verbose_name=_("item"),
+    )
+    # The person a mail about their notifications, check-ins, stale to-dos
+    # or being added is for: a retry checks them, not whoever has the
+    # row's address, and goes to their address then (found 2026-12-04,
+    # verification round 15: a retry after the address changed skipped
+    # every check). No constraint: somebody deleted meanwhile gives it up.
+    person = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.DO_NOTHING,
+        db_constraint=False,
+        null=True,
+        blank=True,
+        related_name="+",
+        verbose_name=_("person"),
     )
     # The projects an "added you" mail tells about: not sent once its
     # recipient is in none of them any more (decided 2026-12-03 by the

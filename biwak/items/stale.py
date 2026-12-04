@@ -591,5 +591,5 @@ def _send(user, pks, now, local):
         if not items:
             return 0
         message = warning_mail(user, items)
-    outbox.send(message, MailKind.STALE)
+    outbox.send(message, MailKind.STALE, person=user)
     return 1
