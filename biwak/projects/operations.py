@@ -496,6 +496,20 @@ def invite_people(projects, people, *, actor, notify=NOTIFY_TAGGED, message=""):
             "project": archived[0].name
         }
         raise InvitationErrors(dict.fromkeys(range(len(people)), message))
+    # The rows of the people with an account, locked before any
+    # organization's (``_invitee()``'s ``lock_joined()``), in
+    # ``lock_access()``'s order: merging an organization locks its people's
+    # rows, then its own (found 2026-12-04, verification round 16: an
+    # existing person's row taken after a new one's organization, a
+    # deadlock with a merge); ``_read_again()`` reads them again
+    list(
+        User.objects
+        .annotate(lower_email=Lower("email"))
+        .filter(lower_email__in=addresses)
+        .order_by("pk")
+        .select_for_update()
+        .values_list("pk", flat=True)
+    )
     errors, done, seen, waiting = {}, [], set(), []
     for index, row in enumerate(people):
         email = User.objects.normalize_email(row["email"].strip())

@@ -186,7 +186,10 @@ The form is `biwak/projects/invitations.py` with `frontend/invite.js`;
   the locks: deactivated meanwhile, the row is refused with "This person
   has been deactivated: activate them first." instead of being taken for
   somebody waiting and activated again (found 2026-12-04, the risks of
-  verification round 15).
+  verification round 15). Their rows are locked before any new person's
+  organization (`lock_access()`'s order, people before organizations:
+  found 2026-12-04, verification round 16, a deadlock with a merge of
+  that organization).
 - The new-project modal invites from its rows the same way, filled in
   from the address too, without a role (`organizations.md`, decided
   2026-11-22).
