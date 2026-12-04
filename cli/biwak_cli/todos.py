@@ -849,7 +849,7 @@ def todo_obsolete(todo_ids, as_json):
 @json_option
 def todo_keep(todo_ids, as_json):
     """Keep TODOs open: a stale to-do isn't marked obsolete (any activity
-    does the same). Several at once: all or nothing"""
+    does the same). Several at once: all or nothing (staff)"""
     kept = _at_once("keep", todo_ids)
     if as_json:
         return echo_json(kept)

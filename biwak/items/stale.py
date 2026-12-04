@@ -422,9 +422,11 @@ def report(now=None, *, project=None):
 def keep(item, *, actor):
     """ "Keep open": an internal event telling nobody, which starts the
     clock again; the warning goes. Its project's lock first
-    (``_locked_todo()``)."""
+    (``_locked_todo()``). Staff only, like the warning (decided 2026-12-04
+    by the user)."""
     from biwak.items import operations as ops
 
+    refuse_clients(actor)
     ops._locked_todo(item)
     Todo.objects.filter(item=item).update(stale_warned_at=None)
     record(
@@ -439,10 +441,17 @@ def keep_todos(items, *, actor):
     ``ops.mark_obsolete_todos()``)"""
     from biwak.items import operations as ops
 
+    refuse_clients(actor)
     items = list(items)
     ops.lock_todo_lists(items)
     for item in items:
         keep(item, actor=actor)
+
+
+def refuse_clients(actor):
+    """Keeping is staff's; the page and the API refuse clients before"""
+    if actor.is_client:
+        raise PermissionError(_("Only staff keep to-dos open."))
 
 
 _SALT = "biwak.stale.keep"
