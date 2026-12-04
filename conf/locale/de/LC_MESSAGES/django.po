@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Biwak\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-04 16:52+0100\n"
+"POT-Creation-Date: 2026-12-04 17:02+0100\n"
 "PO-Revision-Date: 2026-11-22 14:00+0100\n"
 "Last-Translator: Biwak\n"
 "Language-Team: German\n"
@@ -1902,10 +1902,6 @@ msgstr "Du bist zugewiesen, darum erfährst du davon. Entferne zuerst deine Zuwe
 msgid "%(person)s can't be subscribed to this."
 msgstr "%(person)s kann dies nicht abonnieren."
 
-#: biwak/activity/operations.py
-msgid "Working days are 0 (Monday) to 6 (Sunday)."
-msgstr "Arbeitstage sind 0 (Montag) bis 6 (Sonntag)."
-
 #: biwak/activity/operations.py biwak/activity/views.py
 msgid "The working hours end after they start."
 msgstr "Die Arbeitszeit endet nach ihrem Beginn."
@@ -1913,6 +1909,10 @@ msgstr "Die Arbeitszeit endet nach ihrem Beginn."
 #: biwak/activity/operations.py biwak/activity/views.py
 msgid "Choose at least one working day."
 msgstr "Wähle mindestens einen Arbeitstag."
+
+#: biwak/activity/operations.py
+msgid "Working days are 0 (Monday) to 6 (Sunday)."
+msgstr "Arbeitstage sind 0 (Montag) bis 6 (Sonntag)."
 
 #: biwak/activity/push.py biwak/templates/activity/_lantern_groups.html
 msgid "You were mentioned."
@@ -5326,6 +5326,10 @@ msgstr "Projekte"
 #: biwak/outbox/models.py
 msgid "built from"
 msgstr "erstellt aus"
+
+#: biwak/outbox/models.py
+msgid "admins to tell"
+msgstr "Admins noch zu informieren"
 
 #: biwak/outbox/models.py
 msgid "outgoing mails"

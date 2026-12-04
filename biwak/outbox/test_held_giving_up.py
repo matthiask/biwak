@@ -15,13 +15,14 @@ import time_machine
 from django.core import mail
 from django.test import override_settings
 
+from biwak.accounts.operations import end_away
 from biwak.activity.test_mails import MailsBase
 from biwak.checkins import operations as checkins
 from biwak.checkins.support import CheckinTestCase, at
 from biwak.items import operations as ops
 from biwak.outbox import sending as outbox
-from biwak.outbox.models import OutgoingMail
-from biwak.outbox.test_sending import failing
+from biwak.outbox.models import Kind, OutgoingMail
+from biwak.outbox.test_sending import RateLimited, failing, message
 from biwak.projects import operations as project_ops
 from biwak.test_utils import person, project
 
@@ -41,12 +42,12 @@ class Down:
     """Runs ``step(now)`` every 10 minutes for four days with the mailer
     down; what the outbox did, summed, and when it first gave up"""
 
-    def __init__(self, test, start, step):
+    def __init__(self, test, start, step, exc=None):
         self.results = {}
         self.given_up_at = None
         now = start
         with (
-            failing(),
+            failing(exc),
             patch.object(outbox, "tell_admins") as self.told,
             test.assertLogs("biwak.outbox.sending", "WARNING"),
         ):
@@ -84,6 +85,21 @@ class NotificationsTest(MailsBase):
             return outbox.retry(now=now)
 
         Down(self, start, step).check(self, start)
+
+    def test_given_up_getting_only_429s(self):
+        """A lasting quota block: the time getting 429s is trying too
+        (decided 2026-12-04 by the user, the risks of verification round
+        17: it wasn't carried on, never given up)"""
+        quiet(self.bob)
+        start = dt.datetime(2026, 12, 2, 9, 0, tzinfo=ZURICH)
+        with time_machine.travel(start, tick=False):
+            self.act(lambda: ops.add_comment(self.todo, author=self.ada, content="One"))
+
+        def step(now):
+            self.send(now)
+            return outbox.retry(now=now)
+
+        Down(self, start, step, RateLimited()).check(self, start)
 
 
 @override_settings(
@@ -251,3 +267,78 @@ class AwayCheckinsTest(AwayMixin, CheckinTestCase):
         (message,) = self.sent(self.bob)
         self.assertIn("answers of 22 March 2027", message.subject)
         self.assertFalse(OutgoingMail.objects.pending().exists())
+
+
+class AwayLongerThanAYearTest(MailsBase):
+    """A held mail for somebody away more than a year waits for their
+    return, as notifications do (found 2026-12-04, verification round 17:
+    ``next_release()`` looked a year ahead, and the mail was given up
+    with "it goes again then", never sent)"""
+
+    def setUp(self):
+        super().setUp()
+        self.dora = person("Dora")
+        self.back = MONDAY.date() + dt.timedelta(days=730)
+
+    def away(self):
+        self.dora.away_until = self.back - dt.timedelta(days=1)
+        self.dora.save()
+
+    def test_a_stale_mail(self):
+        with (
+            failing(),
+            self.assertLogs("biwak.outbox.sending", "WARNING"),
+            time_machine.travel(MONDAY, tick=False),
+            self.captureOnCommitCallbacks(execute=True),
+        ):
+            outbox.send(
+                message(to=self.dora.email), Kind.STALE, person=self.dora, now=MONDAY
+            )
+        self.away()
+        later = MONDAY + dt.timedelta(minutes=2)
+        with time_machine.travel(later, tick=False):
+            self.assertEqual(outbox.retry(now=later), {outbox.HELD: 1})
+        row = OutgoingMail.objects.pending().get()
+        self.assertEqual(
+            row.created_at, dt.datetime.combine(self.back, dt.time(0), tzinfo=ZURICH)
+        )
+
+    @override_settings(
+        BASE_URL="https://biwak.example.org", DEFAULT_FROM_EMAIL="biwak@example.org"
+    )
+    def test_added(self):
+        self.away()
+        garden = project("Garden", members=[self.ada], all_access=False)
+        with time_machine.travel(MONDAY, tick=False):
+            project_ops.add_member(garden, self.dora, actor=self.ada)
+        row = OutgoingMail.objects.pending().get()
+        self.assertEqual(
+            row.created_at, dt.datetime.combine(self.back, dt.time(0), tzinfo=ZURICH)
+        )
+
+
+@override_settings(
+    BASE_URL="https://biwak.example.org", DEFAULT_FROM_EMAIL="biwak@example.org"
+)
+class BackEarlyAddedTest(AwayMixin, MailsBase):
+    """Held for Monday, "I'm back" on Saturday: it goes then (found
+    2026-12-04, verification round 17)"""
+
+    def test_back_on_saturday(self):
+        dora = person("Dora")
+        garden = project("Garden", members=[self.ada], all_access=False)
+        with (
+            failing(),
+            self.assertLogs("biwak.outbox.sending", "WARNING"),
+            time_machine.travel(FRIDAY, tick=False),
+            self.captureOnCommitCallbacks(execute=True),
+        ):
+            project_ops.add_member(garden, dora, actor=self.ada)
+        away_for_the_weekend(dora)
+        self.assertIn(outbox.HELD, self.retry(FRIDAY + dt.timedelta(minutes=30)))
+        saturday = FRIDAY + dt.timedelta(hours=18)
+        with time_machine.travel(saturday, tick=False):
+            end_away(dora, actor=dora)
+        mail.outbox.clear()
+        self.assertEqual(self.retry(saturday), {outbox.SENT: 1})
+        self.assertEqual([m.to for m in mail.outbox], [[dora.email]])

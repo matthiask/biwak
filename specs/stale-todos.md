@@ -155,7 +155,13 @@ obsolete:
 - **Staff only** (decided 2026-11-26: it's not the clients'
   responsibility): the to-do's subscribers who are own staff or
   externals and see it. Clients are neither warned nor told when it's
-  marked obsolete.
+  marked obsolete. Checked again when the mail goes and at its retries
+  (decided 2026-12-04 by the user, verification round 17: somebody
+  made a client after the run got it, with "Keep open" links): made a
+  client meanwhile, they get none (`stale._deliverable()`,
+  `still_warned()`; a retry dropped, "Not sent: the recipient isn't
+  staff any more."), and the mail's "Keep open" link is a 404 for a
+  client, like one for a to-do they don't see.
 - **Without such a subscriber** (decided 2026-12-03 by the user,
   verification round 14: a to-do followed only by clients warned
   nobody), in this order: the list's watchers ("Watching a list" in

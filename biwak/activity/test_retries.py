@@ -22,6 +22,8 @@ from biwak.items.models import Comment, Item
 from biwak.outbox import sending as outbox
 from biwak.outbox.models import OutgoingMail
 from biwak.outbox.test_sending import failing
+from biwak.projects.models import Membership
+from biwak.test_utils import project
 
 
 ZURICH = zoneinfo.ZoneInfo("Europe/Zurich")
@@ -185,6 +187,24 @@ class RetryTest(MailsBase):
         )
         self.assertEqual(self.send(later + dt.timedelta(minutes=20)), 1)
         self.assertIn("Tent poles, @Bob", mail.outbox[0].body)
+
+    def test_mentioned_by_the_edit_carries_the_trying(self):
+        """The notification that goes on carries how long the mail was
+        tried (found 2026-12-04, the risks of verification round 17: the
+        one put back was deleted with it)"""
+        later = timezone.now() + dt.timedelta(minutes=11)
+        comment = self.comment_failing(later, content="Tent poles")
+        with time_machine.travel(later + dt.timedelta(minutes=1), tick=False):
+            self.act(
+                lambda: ops.edit_comment(
+                    comment,
+                    actor=self.ada,
+                    content=f"Tent poles, {mentions.syntax(self.bob)}",
+                )
+            )
+        outbox.retry(now=later + dt.timedelta(hours=3))
+        waiting = Notification.objects.get(user=self.bob, sent_at=None)
+        self.assertEqual(waiting.tried_for, dt.timedelta(hours=3))
 
     def test_edited_while_away(self):
         """Built again after the return"""
@@ -590,9 +610,8 @@ class SeenNowRetryTest(DigestBase):
             )
         with time_machine.travel(at(f"{MONDAY} 07:02"), tick=False):
             result = outbox.retry(now=at(f"{MONDAY} 07:02"))
-        # Bob's goes as it is
-        self.assertEqual(result, {outbox.REBUILT: 1, outbox.SENT: 1})
-        self.assertEqual(len(self.to_bob()), 1)
+        # Bob's is built again too, as every digest's retry
+        self.assertEqual(result, {outbox.REBUILT: 2})
         row = OutgoingMail.objects.get(recipients=[self.cleo.email])
         self.assertTrue(
             row.last_error.startswith(
@@ -601,6 +620,7 @@ class SeenNowRetryTest(DigestBase):
             )
         )
         self.send(f"{MONDAY} 07:03")
+        self.assertEqual(len(self.to_bob()), 1)
         self.send("2026-11-24 07:00")
         self.assertEqual(self.to_cleo(), [])
         # Back in the lantern when it's shown again, not mailed late
@@ -608,9 +628,75 @@ class SeenNowRetryTest(DigestBase):
         self.assertTrue(notification.skipped)
 
     def test_still_seen(self):
+        """Built again all the same (every digest's retry is), the same
+        mail"""
         with time_machine.travel(at(f"{MONDAY} 07:02"), tick=False):
             result = outbox.retry(now=at(f"{MONDAY} 07:02"))
-        self.assertEqual(result, {outbox.SENT: 2})
+        self.assertEqual(result, {outbox.REBUILT: 2})
+        self.send(f"{MONDAY} 07:03")
+        self.assertEqual(len(self.to_cleo()), 1)
+        self.assertEqual(len(self.to_bob()), 1)
+
+
+class DigestSectionsRetryTest(DigestBase):
+    """Every digest's retry is built again, with "Needs you today" and
+    "Waiting on others" as they are then (found 2026-12-04, verification
+    round 17: sent as it was when its notifications hadn't changed, a
+    client's named a to-do moved into an internal list meanwhile, and
+    somebody removed from a project got its to-do's title)"""
+
+    def setUp(self):
+        super().setUp()
+        self.cleo.mail_delivery = MailDelivery.DIGEST
+        self.cleo.save()
+
+    def to_cleo(self):
+        return [m for m in mail.outbox if m.to == [self.cleo.email]]
+
+    def fail_then_retry(self, change):
+        with failing(), self.assertLogs("biwak.outbox.sending", "WARNING"):
+            self.send(f"{MONDAY} 07:00")
+        mail.outbox.clear()
+        with time_machine.travel(at(f"{MONDAY} 07:01"), tick=False):
+            change()
+        with time_machine.travel(at(f"{MONDAY} 07:02"), tick=False):
+            result = outbox.retry(now=at(f"{MONDAY} 07:02"))
+        self.assertEqual(result, {outbox.REBUILT: 2})
+        self.assertEqual(mail.outbox, [])
+        self.send(f"{MONDAY} 07:03")
+
+    def test_needs_you_moved_into_an_internal_list(self):
+        secret = self.make(
+            "Giraffe launch", to=[self.cleo], due_on=dt.date(2026, 11, 20)
+        )
+        self.news()
+        self.fail_then_retry(
+            lambda: self.act(
+                lambda: ops.move_item(secret, parent=self.internal, actor=self.ada)
+            )
+        )
+        (message,) = self.to_cleo()
+        self.assertNotIn("Giraffe launch", message.body)
+        self.assertIn("Order the tent", message.body)
+
+    def test_waiting_on_others_after_leaving(self):
+        """Bob assigned Ada an overdue to-do in another project, then
+        left it"""
+        zoo = project("Zoo", members=[self.ada, self.bob], all_access=False)
+        todolist = ops.create_list(project=zoo, title="Animals", creator=self.ada)
+        self.make(
+            "Zebra merger",
+            todolist=todolist,
+            by=self.bob,
+            to=[self.ada],
+            due_on=dt.date(2026, 11, 20),
+        )
+        self.news()
+        self.fail_then_retry(
+            lambda: Membership.objects.filter(project=zoo, user=self.bob).delete()
+        )
+        (message,) = self.to_bob()
+        self.assertNotIn("Zebra merger", message.body)
 
 
 class EditedTextRetryTest(MailsBase):

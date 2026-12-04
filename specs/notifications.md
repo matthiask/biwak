@@ -313,7 +313,9 @@ outside changed nothing but fields the batch changed (decided
   who can't get them any more"). The same for an answer or message it
   quotes edited since, and for what the person can't see any more, which
   the mail built again leaves out (decided 2026-12-04 by the user,
-  verification round 16).
+  verification round 16). Every digest's retry is built again, with its
+  to-dos as they are then (decided 2026-12-04 by the user, verification
+  round 17).
 - **The API and mail replies** may write `@ada@example.org`, the syntax,
   or `@Ada` when exactly one person who can see the item matches. What
   clients write resolves and notifies the project's members only, and
@@ -504,7 +506,8 @@ above, `activation.md`, "Personal message", decided 2026-11-29)
 (`projects.operations.tell_added()` from `add_member()`). Decided building it, as the smallest consistent way:
 a notification mail through the outbox (kind `notification`), in their
 language, waiting for their working time or return
-(`quiet.next_release()`, the row's first attempt then); not for those
+(`quiet.next_release()`, the row's first attempt then, however far
+the return; decided 2026-12-04, verification round 17); not for those
 on "No mails", an address marked undeliverable, inactive people, while
 importing, or for people a mail invites (new ones, those activated by
 inviting): the invitation tells them. It's not in the lantern (no item

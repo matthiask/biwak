@@ -144,7 +144,15 @@ own time zone per question goes (`checkins.md`, decided 2026-11-22).
   for the person, if their mails wait at that moment, as of then
   (`mails.hold_before_release()`), so it goes at the next release after
   the change. Away ending by itself needs nothing: it ends at midnight,
-  and the next release is after that anyway.
+  and the next release is after that anyway. The mails the outbox holds
+  as rows (question, stale to-dos and "added you" mails, made for their
+  release) follow the same way (decided 2026-12-04 by the user,
+  verification round 17: held for the old return, a daily question was
+  dropped as not due then): "I'm back", setting the time away and
+  changing the quiet hours or the working time move them to the
+  release after the change, `quiet.next_release()`
+  (`outbox.sending.follow_release()`; at once when the mails don't wait
+  any more).
 - **Working time:** `working_from` inclusive, `working_until`
   exclusive, both on the same day (no working time over midnight; quiet hours
   need a working day, turning them off keeps the days and hours);

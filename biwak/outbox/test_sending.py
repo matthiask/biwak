@@ -9,7 +9,12 @@ from django.core import mail
 from django.core.cache import cache
 from django.core.mail import EmailMessage, EmailMultiAlternatives
 from django.core.management import call_command
-from django.db import close_old_connections, connection, transaction
+from django.db import (
+    OperationalError,
+    close_old_connections,
+    connection,
+    transaction,
+)
 from django.test import TestCase, TransactionTestCase, override_settings
 from django.utils import timezone
 
@@ -117,6 +122,23 @@ class OutboxTest(TestCase):
         self.assertEqual(len(mail.outbox), 1)
         row.refresh_from_db()
         self.assertEqual(row.last_error, "")
+
+    def test_backoff_goes_on_for_a_mail_built_again(self):
+        """A row continuing mails tried before (``tried_for``) waits as if
+        one row had been tried that long: every digest's retry is built
+        again, which tried it every minute while the mailer was down"""
+
+        def wait(attempts, minutes):
+            row = OutgoingMail(
+                attempts=attempts, tried_for=dt.timedelta(minutes=minutes)
+            )
+            return round(outbox._wait(row).total_seconds() / 60)
+
+        self.assertEqual(
+            [wait(1, minutes) for minutes in (0, 1, 2, 3, 8, 18, 47, 48, 600)],
+            [1, 2, 2, 5, 10, 30, 30, 60, 60],
+        )
+        self.assertEqual(wait(2, 3), 10)
 
     def test_given_up_after_a_day_and_the_admins_told(self):
         with failing(), self.assertLogs("biwak.outbox.sending", "WARNING"):
@@ -495,6 +517,100 @@ class ResendTest(TestCase):
         )
         self.assertNotIn("Idempotency-Key", params["headers"])
         self.assertFalse(OutgoingMail.objects.exists())
+
+
+@override_settings(ADMINS=["admin@example.org"], BASE_URL="https://biwak.example.org")
+class RetryRunBrokenTest(TestCase):
+    """The admins hear of every mail given up, also when the run giving it
+    up is killed or one row raises, and a row raising doesn't keep the
+    others from going (found 2026-12-04, verification round 17: told only
+    after the loop, the CronJob's deadline killing a run while Resend timed
+    out lost the notice)"""
+
+    def queue(self, **kwargs):
+        with self.captureOnCommitCallbacks(execute=True):
+            return outbox.send(message(**kwargs), Kind.NOTIFICATION)
+
+    def rows(self, start):
+        """A: failing for more than a day (given up next run); B, C: due"""
+        with failing(), self.assertLogs("biwak.outbox.sending", "WARNING"):
+            a = self.queue(to="a@example.org", subject="Lost")
+            b = self.queue(to="b@example.org")
+            c = self.queue(to="c@example.org")
+        OutgoingMail.objects.filter(pk=a.pk).update(
+            created_at=start - dt.timedelta(hours=25),
+            next_attempt_at=start - dt.timedelta(hours=2),
+        )
+        OutgoingMail.objects.filter(pk=b.pk).update(
+            next_attempt_at=start - dt.timedelta(hours=1)
+        )
+        mail.outbox.clear()
+        return a, b, c
+
+    def notices(self):
+        return [m for m in mail.outbox if m.to == ["admin@example.org"]]
+
+    def test_a_row_raising(self):
+        start = timezone.now() + dt.timedelta(minutes=5)
+        _a, b, c = self.rows(start)
+        real = outbox._undeliverable
+
+        def raising(row):
+            if row.pk == b.pk:
+                raise OperationalError("deadlock detected")
+            return real(row)
+
+        with (
+            patch.object(outbox, "_undeliverable", raising),
+            self.assertLogs("biwak.outbox.sending", "ERROR") as logs,
+        ):
+            self.assertEqual(
+                outbox.retry(now=start), {outbox.GIVEN_UP: 1, outbox.SENT: 1}
+            )
+        self.assertIn("Sending mail", "\n".join(logs.output))
+        (notice,) = self.notices()
+        self.assertIn("'Lost'", notice.body)
+        c.refresh_from_db()
+        self.assertIsNotNone(c.sent_at)
+        b.refresh_from_db()
+        self.assertIsNone(b.sent_at)
+        # B next time; the admins told once
+        mail.outbox.clear()
+        self.assertEqual(
+            outbox.retry(now=start + dt.timedelta(minutes=1)), {outbox.SENT: 1}
+        )
+        self.assertEqual(self.notices(), [])
+
+    def test_a_run_killed(self):
+        """Simulated by SystemExit in B's send, after A was given up"""
+        start = timezone.now() + dt.timedelta(minutes=5)
+        a, _b, _c = self.rows(start)
+        with failing(SystemExit()), self.assertRaises(SystemExit):
+            outbox.retry(now=start)
+        a.refresh_from_db()
+        self.assertIsNotNone(a.given_up_at)
+        self.assertEqual(self.notices(), [])
+        with self.assertLogs("biwak.outbox.sending", "ERROR"):
+            self.assertEqual(
+                outbox.retry(now=start + dt.timedelta(minutes=1)), {outbox.SENT: 2}
+            )
+        (notice,) = self.notices()
+        self.assertIn("'Lost'", notice.body)
+
+    def test_the_notice_failing(self):
+        """Kept for the next run"""
+        start = timezone.now() + dt.timedelta(minutes=5)
+        self.rows(start)
+        with (
+            patch.object(outbox.django_mail, "mail_admins", side_effect=OSError),
+            self.assertLogs("biwak.outbox.sending", "ERROR"),
+        ):
+            outbox.retry(now=start)
+        self.assertEqual(self.notices(), [])
+        with self.assertLogs("biwak.outbox.sending", "ERROR"):
+            outbox.retry(now=start + dt.timedelta(minutes=1))
+        (notice,) = self.notices()
+        self.assertIn("'Lost'", notice.body)
 
 
 class AdminTest(TestCase):

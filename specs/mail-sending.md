@@ -61,8 +61,11 @@ coming in are `notifications.md`.
   from the first attempt, and a mail failing once on Friday evening
   for somebody away until Monday was given up at release without
   another attempt). A held row is made for its release, so its waiting
-  isn't trying. A row never tried carries what it continues, nothing
-  more. The new row has a new key, so an attempt that timed out but
+  isn't trying. The time a row is due counts, whether its attempts
+  failed or got only 429s (decided 2026-12-04 by the user, the risks of
+  verification round 17: a row getting only 429s carried nothing on, so
+  a lasting quota block never ended in giving up); a held row is due
+  from its release. The new row has a new key, so an attempt that timed out but
   reached Resend may go twice (accepted 2026-12-04 by the user).
   Migrations `outbox/0011`, `activity/0036` and `checkins/0011` turned
   `trying_since` into `tried_for` for the rows waiting then, counting
@@ -73,7 +76,17 @@ coming in are `notifications.md`.
   mails it continues were tried, last error, a link to the admin)
   through the plain mailer, and logs an error (Sentry). That notice goes
   through Resend too, so it may fail while Resend is down (accepted
-  2026-11-21). Login codes past their ten minutes are given up quietly, the last error kept after "Not sent before the login code expired." (decided 2026-11-23: it was lost, and with it why the code never came).
+  2026-11-21); then it's tried again by the next run. A row given up
+  is marked "admins to tell" (`OutgoingMail.admins_to_tell`) in the
+  same transaction, and every `retry()` tells the admins about the
+  marked rows at its start and its end (`tell_admins_waiting()`, those
+  another run is telling about left to it), clearing the mark once the
+  notice went: a run killed after giving one up (the CronJob's 300
+  second deadline while Resend times out) doesn't lose the notice. A
+  row raising in `retry()` is logged and left for the next run, the
+  rows behind it still go (found 2026-12-04, verification round 17:
+  told only after the loop, one exception or a killed run lost the
+  notice, and a row raising blocked those behind it). Login codes past their ten minutes are given up quietly, the last error kept after "Not sent before the login code expired." (decided 2026-11-23: it was lost, and with it why the code never came).
 - **Retries to people who can't get them any more** (decided
   2026-11-28, `_undeliverable()`) are given up quietly the same way
   (result `dropped`, the reason before the last error): every
@@ -95,7 +108,15 @@ coming in are `notifications.md`.
   a newer occurrence; "Not sent: the question isn't due for them any
   more.", decided 2026-12-04 by the user, the risks of verification
   round 16: it went to somebody removed from "People asked"; the row
-  keeps its occurrence, `source`). Mails not about one item (digests, batches, stale to-dos,
+  keeps its occurrence, `source`); a check-in summary's retry once the
+  person doesn't get the question's summaries any more (unsubscribed,
+  another mode, as `send_held_summaries()` decides with
+  `summary_recipients()`: "Not sent: the recipient doesn't get the
+  question's summaries any more.") and the stale to-dos mail's once its
+  person isn't staff ("Not sent: the recipient isn't staff any more.";
+  decided 2026-12-04 by the user, verification round 17: they went after
+  unsubscribing, choosing no mails or being made a client;
+  `_not_theirs()`). Mails not about one item (digests, batches, stale to-dos,
   the mail after quiet hours of several items) aren't given up that way:
   they're built again without what the person can't see (below).
   A notification mail's or digest's retry (decided 2026-11-29 by the
@@ -130,9 +151,22 @@ coming in are `notifications.md`.
   verification round 16: digests, batches and stale mails were retried
   as they were, decided 2026-11-29, so a client's retried digest named a
   to-do moved into an internal list meanwhile; an answer or message
-  edited meanwhile went with the old text). Of a notification put
+  edited meanwhile went with the old text). **Every digest's retry is
+  built again** that way, whatever changed ("Not sent: a digest's retry
+  is built again with what's current."), so its "Needs you today",
+  "Waiting on others" and notifications are those of the retry's time
+  (decided 2026-12-04 by the user, verification round 17: one whose
+  notifications hadn't changed went as it was, a client's naming a
+  to-do moved into an internal list, a person removed from a project
+  getting its to-do under "Waiting on others"). The mail built again
+  goes on with the backoff where the one it continues stopped (by its
+  `tried_for`, `_wait()`; found building it: each new row started at a
+  minute again, so while the mailer was down a digest was tried every
+  minute or two). Of a notification put
   back whose event has an unsent one for the person since (a mention the
-  edit added), only that one waits. A mail given up, held or built
+  edit added), only that one waits, carrying how long the mail was
+  tried (found 2026-12-04, the risks of verification round 17: it was
+  lost with the one deleted). A mail given up, held or built
   again counts as never mailed for mentions removed meanwhile, which go
   as unmailed ones (`notifications.md`, "Removed mentions", decided
   2026-12-03); so a retry of a mail with notifications takes the locks
@@ -198,7 +232,12 @@ coming in are `notifications.md`.
   with the mail after."), built and checked then; a question or the
   stale to-dos mail goes again, the same message as a new row, at the
   start of the working time or after the return ("Not sent: the
-  recipient's mails wait, it goes again then."). What a summary or the
+  recipient's mails wait, it goes again then."), however far away the
+  return is (`quiet.next_release()`; found 2026-12-04, verification
+  round 17: it looked a year ahead, and such a mail, an "added you" one
+  too, for somebody away longer was given up and never sent). Held
+  that way, they follow "I'm back", the time away and the working time
+  changed, like notifications (`quiet-hours.md`, `follow_release()`). What a summary or the
   stale to-dos mail tells about is kept on the row (`OutgoingMail.source`:
   the occurrences, the to-dos), so their retries check it too (decided
   2026-12-04 by the user, verification round 16, `_rebuild_from_source()`,

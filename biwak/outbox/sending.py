@@ -338,6 +338,33 @@ def _not_due(row):
     return "Not sent: the question isn't due for them any more."
 
 
+def _not_theirs(row):
+    """Why a check-in summary's or stale to-dos mail's retry isn't wanted
+    any more, or "" (decided 2026-12-04 by the user, verification round
+    17): a summary once its person doesn't get the question's summaries
+    (unsubscribed, another mode; ``checkins.operations.summary_recipients()``,
+    as ``send_held_summaries()`` decides), the stale to-dos mail once its
+    person isn't staff (``stale._deliverable()``)"""
+    from biwak.checkins.models import Question
+    from biwak.checkins.operations import summary_recipients
+
+    if row.kind not in {Kind.CHECKIN, Kind.STALE}:
+        return ""
+    person = _recipient(row)
+    if person is None or person is DELETED:
+        return ""
+    if row.kind == Kind.STALE:
+        return (
+            "Not sent: the recipient isn't staff any more." if person.is_client else ""
+        )
+    if not (occurrences := (row.source or {}).get("occurrences")):
+        return ""
+    questions = Question.objects.filter(occurrences__in=occurrences).distinct()
+    if any(person in summary_recipients(question) for question in questions):
+        return ""
+    return "Not sent: the recipient doesn't get the question's summaries any more."
+
+
 def _changed_comments(notifications, built_at):
     """``(changed, deleted)``: whether a notification tells of a comment
     (``commented``) deleted, or edited after ``built_at``, or gone; the
@@ -379,10 +406,27 @@ def tried(row, now):
     held mail's row is made for its release (decided 2026-12-04 by the
     user: "Holding a mail is great, but expiring a mail which didn't go
     out when the contents still would be interesting to the recipient is
-    worse")"""
-    if not row.attempts:
-        return row.tried_for
+    worse"). The time getting only 429s is trying too, as ``_check()``
+    counts it (decided 2026-12-04 by the user, the risks of verification
+    round 17: not carried on, a lasting quota block was never given up)."""
     return row.tried_for + max(now - row.created_at, dt.timedelta())
+
+
+def _wait(row):
+    """The wait after the row's failed attempt: the backoff goes on where
+    the mails it continues stopped (``tried_for``), as if one row had been
+    tried that long (found 2026-12-04, building verification round 17's
+    decisions: every digest's retry is built again, and each new row
+    started at a minute, tried every minute or two while the mailer was
+    down)"""
+    step = row.attempts - 1
+    passed = dt.timedelta()
+    for wait in BACKOFF[:-1]:
+        passed += wait
+        if passed > row.tried_for:
+            break
+        step += 1
+    return BACKOFF[min(step, len(BACKOFF) - 1)]
 
 
 def _carry(queryset, tried_for):
@@ -396,7 +440,8 @@ def _put_back(notifications, *, held_at=None, tried_for=None):
     """The notifications wait to be mailed again, as never mailed; one
     whose event has an unsent notification for the person since (a
     mention added meanwhile, ``notify._tell()``) goes, that one tells
-    about the event (one unsent notification per person and event).
+    about the event (one unsent notification per person and event),
+    carrying ``tried_for`` on.
     ``held_at``: held from then; else when they were held, if they were,
     stays: what waited for the working time goes as it would have, the
     digest at its start, held mails per change as one (found 2026-12-04,
@@ -408,6 +453,12 @@ def _put_back(notifications, *, held_at=None, tried_for=None):
     waiting = Notification.objects.filter(
         user=OuterRef("user"), event=OuterRef("event"), sent_at=None
     )
+    # The one going instead carries how long this mail was tried (found
+    # 2026-12-04, the risks of verification round 17)
+    put_back = Notification.objects.filter(
+        pk__in=pks, user=OuterRef("user"), event=OuterRef("event")
+    )
+    _carry(Notification.objects.filter(Exists(put_back), sent_at=None), tried_for)
     Notification.objects.filter(Exists(waiting), pk__in=pks).delete()
     held = {"held_at": held_at} if held_at else {}
     Notification.objects.filter(pk__in=pks).update(sent_at=None, mail=None, **held)
@@ -466,8 +517,12 @@ def _rebuild(row, now):
     it quotes was edited since, or when its person can't see some of what
     it tells about any more, which the next mail leaves out (decided
     2026-12-04 by the user, verification round 16: a client's digest
-    named a to-do moved into an internal list). The row is given up
-    quietly, saying so. Returns whether it rebuilt."""
+    named a to-do moved into an internal list). Every digest's retry is
+    built again, with its "Needs you today" and "Waiting on others" as
+    they are then (decided 2026-12-04 by the user, verification round 17:
+    one whose notifications hadn't changed named a to-do moved into an
+    internal list, or one of a project its person left). The row is given
+    up quietly, saying so. Returns whether it rebuilt."""
     from biwak.accounts.quiet import mails_held
     from biwak.activity.models import Notification
 
@@ -488,6 +543,8 @@ def _rebuild(row, now):
             "Not sent: the recipient can't see some of it any more, the mail is"
             " built again."
         )
+    elif row.kind == Kind.DIGEST:
+        reason = "Not sent: a digest's retry is built again with what's current."
     else:
         return False
     Notification.objects.filter(pk__in=deleted).delete()
@@ -610,17 +667,39 @@ def _hold_again(row, now):
         _hold_summary(person, occurrences, tried_for=tried(row, now))
         return True
     _give_up(row, now, " ".join(p for p in [HELD_AGAIN_REASON, row.last_error] if p))
-    if (release := next_release(person, now)) is not None:
-        send(
-            row.email_message(),
-            row.kind,
-            person=person,
-            item=row.item_id,
-            source=row.source,
-            tried_for=tried(row, now),
-            held_until=release,
-        )
+    send(
+        row.email_message(),
+        row.kind,
+        person=person,
+        item=row.item_id,
+        source=row.source,
+        tried_for=tried(row, now),
+        held_until=next_release(person, now),
+    )
     return True
+
+
+def follow_release(person, *, now=None):
+    """The person's mails held for their working time or return (question,
+    stale to-dos and "added you" mails, made for their release: a row
+    never tried made for later) go at their release now: after "I'm back",
+    the time away or the working time changed, like their notifications
+    (``activity.mails.hold_before_release()``; found 2026-12-04,
+    verification round 17: held for the old release, a daily question
+    was dropped as not due then, never mailed). Call it after the change.
+    Returns how many moved."""
+    from biwak.accounts.quiet import next_release
+
+    now = now or timezone.now()
+    release = next_release(person, now)
+    rows = (
+        OutgoingMail.objects
+        .pending()
+        .select_for_update(skip_locked=True)
+        .filter(person=person, attempts=0, created_at__gt=now)
+        .exclude(created_at=release)
+    )
+    return rows.update(created_at=release, next_attempt_at=release)
 
 
 def _hold_summary(person, occurrences, *, tried_for=None):
@@ -689,7 +768,7 @@ def _answers_changed(occurrences, built_at):
 
 
 def _rebuild_stale(row, person, todos, now):
-    from biwak.accounts.quiet import mails_held, next_release
+    from biwak.accounts.quiet import next_release
     from biwak.items import stale
 
     items = stale.still_warned(person, todos, now)
@@ -700,8 +779,8 @@ def _rebuild_stale(row, person, todos, now):
         " built again."
     )
     _give_up(row, now, " ".join(p for p in [reason, row.last_error] if p))
-    release = next_release(person, now) if mails_held(person, now) else now
-    if items and release is not None:
+    release = next_release(person, now)
+    if items:
         stale.mail_again(
             person,
             items,
@@ -767,8 +846,10 @@ def _check(row, *, now, fresh=False):
         )
         _give_up(row, now, error[:2000])
         return EXPIRED
-    # 24 hours of trying in all (``tried()``)
+    # 24 hours of trying in all (``tried()``); the admins are told by
+    # ``retry()``
     if now >= row.created_at + GIVE_UP_AFTER - row.tried_for:
+        row.admins_to_tell = True
         _give_up(row, now, row.last_error)
         return GIVEN_UP
     if fresh:
@@ -778,7 +859,9 @@ def _check(row, *, now, fresh=False):
     # 2026-11-28, verification: the retry after it skipped the check) and
     # the first attempt of a held mail, made long before (found 2026-12-03,
     # verification round 14)
-    if reason := _undeliverable(row) or _not_wanted(row) or _not_due(row):
+    if reason := (
+        _undeliverable(row) or _not_wanted(row) or _not_due(row) or _not_theirs(row)
+    ):
         # Quietly, like expired login codes: nothing for the admins to do
         _give_up(row, now, " ".join(part for part in [reason, row.last_error] if part))
         return DROPPED
@@ -809,7 +892,7 @@ def _send(row, *, now, fresh=False):
             row.next_attempt_at = now + BACKOFF[0]
             result = RATE_LIMITED
         else:
-            row.next_attempt_at = now + BACKOFF[min(row.attempts, len(BACKOFF)) - 1]
+            row.next_attempt_at = now + _wait(row)
             result = FAILED
         logger.warning("Sending mail %s failed: %s", row.pk, row.last_error)
         row.save()
@@ -861,8 +944,12 @@ def _give_up(row, now, error, *, notifications=None):
 
 def retry(*, now=None):
     """Sends what's due again (``send_mails``); tells the admins about the
-    mails given up, in one mail. Returns ``{result: count}``."""
+    mails given up, in one mail, at its start (what a run killed or failing
+    before its end gave up) and its end (``tell_admins_waiting()``). A row
+    raising is logged and skipped, the others go (like
+    ``activity.mails._mail()``). Returns ``{result: count}``."""
     now = now or timezone.now()
+    tell_admins_waiting()
     due = list(
         OutgoingMail.objects
         .pending()
@@ -871,23 +958,48 @@ def retry(*, now=None):
         .values_list("pk", flat=True)[:RETRY_BATCH]
     )
     counts = {}
-    given_up = []
     for pk in due:
-        result = deliver(pk, now=now)
+        try:
+            result = deliver(pk, now=now)
+        except Exception:
+            logger.exception("Sending mail %s again failed", pk)
+            continue
         if result is None:
             continue
         counts[result] = counts.get(result, 0) + 1
-        if result == GIVEN_UP:
-            given_up.append(pk)
         if result == RATE_LIMITED:
             # The rest next minute
             break
-    if given_up:
-        tell_admins(OutgoingMail.objects.filter(pk__in=given_up).order_by("pk"))
+    tell_admins_waiting()
     return counts
 
 
+def tell_admins_waiting():
+    """Tells the admins about the mails given up they haven't heard of
+    (``admins_to_tell``), in one mail; those another run is telling about
+    are left to it, and those whose notice failed wait for the next run.
+    Returns how many it told about. Nothing locked without such rows: a
+    run's start, before its projects' locks (``_lock_projects()``)."""
+    if not OutgoingMail.objects.filter(admins_to_tell=True).exists():
+        return 0
+    with transaction.atomic():
+        rows = list(
+            OutgoingMail.objects
+            .filter(admins_to_tell=True)
+            .select_for_update(skip_locked=True)
+            .order_by("pk")
+        )
+        if not rows or not tell_admins(rows):
+            return 0
+        OutgoingMail.objects.filter(pk__in=[row.pk for row in rows]).update(
+            admins_to_tell=False
+        )
+    return len(rows)
+
+
 def tell_admins(rows):
+    """One mail to the admins about the mails given up (``rows``); whether
+    it went"""
     rows = list(rows)
     logger.error("Gave up sending %s mails", len(rows))
     lines = [
@@ -910,6 +1022,8 @@ def tell_admins(rows):
         )
     except Exception:
         logger.exception("Telling the admins about mails not sent failed")
+        return False
+    return True
 
 
 def _before(row):

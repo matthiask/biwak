@@ -315,7 +315,10 @@ Traps the tests cover (`schedule.py`):
   2026-12-04 by the user, verification round 16, `mail-sending.md`),
   and is dropped once the person isn't due for it any more (`due()`:
   no longer asked, paused, archived, answered; decided 2026-12-04 by
-  the user, the risks of verification round 16).
+  the user, the risks of verification round 16). A summary's retry is
+  dropped once they don't get the question's summaries any more
+  (unsubscribed, another mode), as the summaries held are (decided
+  2026-12-04 by the user, verification round 17).
 
 ## Summaries and replies
 
