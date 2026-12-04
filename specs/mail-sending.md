@@ -154,7 +154,9 @@ coming in are `notifications.md`.
   minute again, so while the mailer was down a digest was tried every
   minute or two). Of a notification put
   back whose event has an unsent one for the person since (a mention the
-  edit added), only that one waits. A mail given up, held or built
+  edit added), only that one waits, carrying how long the mail was
+  tried (found 2026-12-04, the risks of verification round 17: it was
+  lost with the one deleted). A mail given up, held or built
   again counts as never mailed for mentions removed meanwhile, which go
   as unmailed ones (`notifications.md`, "Removed mentions", decided
   2026-12-03); so a retry of a mail with notifications takes the locks

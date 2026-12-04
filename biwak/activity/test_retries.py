@@ -188,6 +188,24 @@ class RetryTest(MailsBase):
         self.assertEqual(self.send(later + dt.timedelta(minutes=20)), 1)
         self.assertIn("Tent poles, @Bob", mail.outbox[0].body)
 
+    def test_mentioned_by_the_edit_carries_the_trying(self):
+        """The notification that goes on carries how long the mail was
+        tried (found 2026-12-04, the risks of verification round 17: the
+        one put back was deleted with it)"""
+        later = timezone.now() + dt.timedelta(minutes=11)
+        comment = self.comment_failing(later, content="Tent poles")
+        with time_machine.travel(later + dt.timedelta(minutes=1), tick=False):
+            self.act(
+                lambda: ops.edit_comment(
+                    comment,
+                    actor=self.ada,
+                    content=f"Tent poles, {mentions.syntax(self.bob)}",
+                )
+            )
+        outbox.retry(now=later + dt.timedelta(hours=3))
+        waiting = Notification.objects.get(user=self.bob, sent_at=None)
+        self.assertEqual(waiting.tried_for, dt.timedelta(hours=3))
+
     def test_edited_while_away(self):
         """Built again after the return"""
         later = timezone.now() + dt.timedelta(minutes=11)

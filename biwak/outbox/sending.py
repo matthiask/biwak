@@ -440,7 +440,8 @@ def _put_back(notifications, *, held_at=None, tried_for=None):
     """The notifications wait to be mailed again, as never mailed; one
     whose event has an unsent notification for the person since (a
     mention added meanwhile, ``notify._tell()``) goes, that one tells
-    about the event (one unsent notification per person and event).
+    about the event (one unsent notification per person and event),
+    carrying ``tried_for`` on.
     ``held_at``: held from then; else when they were held, if they were,
     stays: what waited for the working time goes as it would have, the
     digest at its start, held mails per change as one (found 2026-12-04,
@@ -452,6 +453,12 @@ def _put_back(notifications, *, held_at=None, tried_for=None):
     waiting = Notification.objects.filter(
         user=OuterRef("user"), event=OuterRef("event"), sent_at=None
     )
+    # The one going instead carries how long this mail was tried (found
+    # 2026-12-04, the risks of verification round 17)
+    put_back = Notification.objects.filter(
+        pk__in=pks, user=OuterRef("user"), event=OuterRef("event")
+    )
+    _carry(Notification.objects.filter(Exists(put_back), sent_at=None), tried_for)
     Notification.objects.filter(Exists(waiting), pk__in=pks).delete()
     held = {"held_at": held_at} if held_at else {}
     Notification.objects.filter(pk__in=pks).update(sent_at=None, mail=None, **held)
