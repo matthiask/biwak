@@ -190,6 +190,14 @@ The form is `biwak/projects/invitations.py` with `frontend/invite.js`;
   organization (`lock_access()`'s order, people before organizations:
   found 2026-12-04, verification round 16, a deadlock with a merge of
   that organization).
+- **Meanwhile:** a new person's organization merged or deleted after the
+  form read it refuses their row with "Example Ltd was merged into
+  another one or deleted meanwhile." (found 2026-12-04, verification
+  round 16: a 500 on the invitation page and "New project"). The same
+  new address invited twice at once (any case): the second invitation
+  adds the person the first one made, as somebody who has an account
+  (the "added to" mail, no invitation; decided 2026-12-04 by the user,
+  verification round 16: a 500 before).
 - The new-project modal invites from its rows the same way, filled in
   from the address too, without a role (`organizations.md`, decided
   2026-11-22).
