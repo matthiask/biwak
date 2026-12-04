@@ -15,6 +15,7 @@ from biwak.accounts.languages import language_for
 from biwak.accounts.models import MailDelivery
 from biwak.activity import mentions
 from biwak.activity.mails import (
+    OPEN,
     absolute,
     build_mail,
     host,
@@ -24,7 +25,7 @@ from biwak.activity.mails import (
 )
 from biwak.activity.notify import who_can_see
 from biwak.inbound.tokens import reply_to
-from biwak.items.models import Item
+from biwak.items.models import Item, Kind
 from biwak.outbox import sending as outbox
 from biwak.outbox.models import Kind as MailKind
 
@@ -64,7 +65,7 @@ def _send_all(build, occurrence, pks):
                 message = build(user, occurrence)
             # Its own transaction: the outbox sends it once it's committed
             with transaction.atomic():
-                outbox.send(message, MailKind.CHECKIN, item=item)
+                outbox.send(message, MailKind.CHECKIN, person=user, item=item)
         except Exception:
             logger.exception("Sending a check-in mail failed")
 
@@ -130,8 +131,11 @@ def _build(user, occurrence, *, subject, context, name, first=False):
 
 
 def question_mail(user, occurrence):
-    """The question, with the link to the answer form"""
-    context = _context(user, occurrence)
+    """The question, with the link to the answer form; linking to the
+    question at the top and with a button, like other mails about one item
+    (``activity.mails.OPEN``, decided 2026-12-04 by the user, verification
+    round 15)"""
+    context = _context(user, occurrence) | {"open": OPEN[Kind.QUESTION]}
     subject = _("[%(project)s] %(title)s") % context
     return _build(
         user, occurrence, subject=subject, context=context, name="question", first=True

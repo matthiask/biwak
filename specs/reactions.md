@@ -33,7 +33,10 @@ built (2026-11-23); in the lantern only, not mailed (2026-12-03).
   without them ("Not sent: reactions aren't mailed any more, the mail
   is built again."), as a retry with a comment changed is
   (`mail-sending.md`); those with a mention removed meanwhile were left
-  to their retry.
+  to their retry, and so were those migration 0032 left without their
+  notifications (two mails to one person in one run): given up, what
+  they told about stayed marked sent, never mailed (found 2026-12-04,
+  verification round 15).
 - **Not activity:** reactions don't move a project's activity time,
   aren't on the project page or in the history.
 - **Reactions to getting it done** (decided 2026-11-23): the timeline's

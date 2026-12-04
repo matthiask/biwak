@@ -207,6 +207,7 @@ def tell_added(projects, user, *, actor, message="", now=None):
     outbox.send(
         mail,
         MailKind.NOTIFICATION,
+        person=user,
         projects=[project.pk for project in projects],
         added={"actor": actor.pk if actor else None, "message": message},
         now=given,

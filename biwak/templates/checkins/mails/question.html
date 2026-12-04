@@ -11,12 +11,19 @@
         {% translate "Clients can see this." %}
       </p>
     {% endif %}
+    <p style="margin: 0 0 12px"><a href="{{ page_url }}">{{ open }} →</a></p>
     <div style="color: #666; font-size: 13px">{{ project }}</div>
     <h2 style="font-size: 18px; margin: 4px 0 12px">{{ title }}</h2>
     <p><a href="{{ url }}">{% translate "Answer" %}</a></p>
     {% if schedule %}<p style="color: #666; font-size: 13px">
         {% blocktranslate %}Asked {{ schedule }}.{% endblocktranslate %}
       </p>{% endif %}
+    <p style="margin: 16px 0">
+      <a
+        href="{{ page_url }}"
+        style="display: inline-block; background: #5b37b0; color: #fff; border-radius: 4px; padding: 8px 16px; font-weight: 600; text-decoration: none"
+      >{{ open }}</a>
+    </p>
     {% if can_reply %}<p style="color: #666; font-size: 13px; margin-top: 24px">
         {% translate "Reply to this mail to answer." %}
       </p>{% endif %}

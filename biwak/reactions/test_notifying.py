@@ -244,3 +244,18 @@ class BuiltBeforeTest(TestCase):
             project_ops.add_member(project("Garden"), self.bob, actor=self.ada)
         self.migrate()
         self.assertIsNone(OutgoingMail.objects.get().given_up_at)
+
+    def test_unlinked_mail_goes_as_it_is(self):
+        """A mail ``activity`` migration 0032 left without its notifications
+        (two mails to one person in one run) has none to put back: given
+        up, they'd stay marked sent, never mailed (found 2026-12-04,
+        verification round 15). Its retry goes as it is."""
+        with self.captureOnCommitCallbacks(execute=True):
+            ops.add_comment(self.todo, author=self.bob, content="Ordered")
+        row = self.old_mail()
+        Notification.objects.update(sent_at=row.created_at, mail=None)
+        self.migrate()
+        row.refresh_from_db()
+        self.assertIsNone(row.given_up_at)
+        self.assertIsNotNone(row.next_attempt_at)
+        self.assertEqual(row.last_error, "SMTPException: down")

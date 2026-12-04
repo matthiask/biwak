@@ -93,7 +93,17 @@ coming in are `notifications.md`.
   comment was deleted, and away, one was held with the other's and the
   other sent anyway). Rows made before the link got theirs by that
   time, except two of one run to one person, which go as they are.
-  Addresses that aren't a person's never stop a mail. The first attempt
+  Addresses that aren't a person's never stop a mail. The person
+  checked is the row's (`OutgoingMail.person`, set for notification
+  mails, digests, "added you", check-ins and stale to-dos), not whoever
+  has its address, and the retry goes to their address now (found
+  2026-12-04, verification round 15: a retry after the address changed
+  found nobody by it and skipped every check, sent to the old address
+  though they had unsubscribed, read it or were deactivated; decided
+  2026-12-04: their current address). Somebody deleted meanwhile isn't
+  mailed ("Not sent: the recipient was deleted."). Rows made before the
+  person was kept find them by their notifications
+  (`Notification.mail`), else by the address. The first attempt
   right after the commit doesn't check: its sender just did. Every other
   attempt does, also the first of a mail held for the recipient's
   working time ("added you"), made long before (found 2026-12-03,
@@ -103,7 +113,10 @@ coming in are `notifications.md`.
   more.", decided 2026-12-03 by the user); one naming several projects
   is built again naming only those the recipient is still in
   (`OutgoingMail.added` keeps its actor and message, decided 2026-12-03
-  by the user, `notifications.md`). A retry after a
+  by the user, `notifications.md`), and one whose recipient's mails
+  wait again (away meanwhile, quiet hours; also its retries) is built
+  again for their working time or return (result `held`, decided
+  2026-12-04 by the user, verification round 15). A retry after a
   429 checks too, although the 429 didn't count as an attempt (fixed
   2026-11-28, verification). Withdrawing an invitation whose account is
   deleted gives up what waits for that address alone at once ("Not

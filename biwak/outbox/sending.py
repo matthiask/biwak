@@ -17,7 +17,7 @@ hours, the time we try at most.
 
 import datetime as dt
 import logging
-from email.utils import parseaddr
+from email.utils import formataddr, parseaddr
 from functools import partial
 
 from django.conf import settings
@@ -47,12 +47,21 @@ RETRY_BATCH = 200
 
 
 def send(
-    message, kind, *, item=None, projects=(), added=None, now=None, held_until=None
+    message,
+    kind,
+    *,
+    person=None,
+    item=None,
+    projects=(),
+    added=None,
+    now=None,
+    held_until=None,
 ):
     """Queues the message (a Django ``EmailMessage``) and sends it after the
     commit; returns the row. ``item``: the item it's about, if one, which
     its recipients must still see for a retry (``_undeliverable()``).
-    ``projects``: their IDs, the recipient must still be in one of them.
+    ``person``: who a mail to one person is for, whom a retry checks
+    (``_recipient()``). ``projects``: their IDs, the recipient must still be in one of them.
     ``added``: an "added you" mail's actor and message (``_narrow()``).
     ``now``: when it was made (the notification mails' run), also the
     first attempt's time. ``held_until``: not sent before then (the
@@ -74,6 +83,7 @@ def send(
         # it only if that attempt never happened (a crash in between)
         next_attempt_at=now if held_until else now + BACKOFF[0],
         expires_at=expires_at,
+        person=person,
         item=item,
         projects=list(projects),
         added=added,
@@ -136,49 +146,69 @@ def _undeliverable(row):
     2026-11-28), or who can't see the item it's about any more (decided
     2026-11-29 by the user, verification round 4) or who isn't in any of
     the projects it tells about (an "added you" mail held for their working
-    time, decided 2026-12-03 by the user, verification round 14). Addresses
-    which aren't a person's don't stop anything."""
+    time, decided 2026-12-03 by the user, verification round 14); its
+    person deleted. Addresses which aren't a person's don't stop anything.
+    The person of a mail to one person is the row's (``_recipient()``),
+    whatever their address now."""
     from django.db.models.functions import Lower
 
     from biwak.accounts.models import MailDelivery, User
 
-    addresses = {address.lower() for address in row.recipients}
-    people = list(
-        User.objects
-        .annotate(address=Lower("email"))
-        .filter(address__in=addresses)
-        .values_list("address", "is_active", "mail_undeliverable_at", "mail_delivery")
-    )
-    if not addresses or {address for address, *_rest in people} != addresses:
-        return ""
-    if not any(active for _address, active, *_rest in people):
+    person = _recipient(row)
+    if person is DELETED:
+        return "Not sent: the recipient was deleted."
+    if person is not None:
+        people = [person]
+    else:
+        addresses = {address.lower() for address in row.recipients}
+        people = list(
+            User.objects.annotate(address=Lower("email")).filter(address__in=addresses)
+        )
+        if not addresses or {p.address for p in people} != addresses:
+            return ""
+    if not any(p.is_active for p in people):
         return "Not sent: the recipient was deactivated."
     if row.kind not in STOPPED_BY_UNDELIVERABLE:
         return ""
-    if all(at for _address, _active, at, _delivery in people):
+    if all(p.mail_undeliverable_at for p in people):
         return "Not sent: the address was marked undeliverable."
-    if all(delivery == MailDelivery.NONE for *_rest, delivery in people):
+    if all(p.mail_delivery == MailDelivery.NONE for p in people):
         return "Not sent: the recipient switched to no mails."
-    if row.item_id and not _seeing(row.item_id, addresses):
+    pks = [p.pk for p in people]
+    if row.item_id and not _seeing(row.item_id, pks):
         return "Not sent: the recipient can't see it any more."
-    if row.projects and not _in_projects(row.projects, addresses):
+    if row.projects and not _in_projects(row.projects, pks):
         return "Not sent: the recipient isn't in the project any more."
     return ""
 
 
-def _in_projects(projects, addresses):
-    """Whether one of the people at ``addresses`` is a member of one of
-    ``projects``"""
-    from django.db.models.functions import Lower
+# ``_recipient()``'s answer for a row whose person was deleted
+DELETED = object()
 
+
+def _recipient(row):
+    """The person a mail to one person is for: the row's (``person``); for
+    rows made before it was stored, the person of its notifications
+    (``Notification.mail``) or of its address; ``DELETED`` when the row's
+    person was deleted, None when it isn't a person's"""
+    from biwak.accounts.models import User
+    from biwak.activity.models import Notification
+
+    if len(row.recipients) != 1:
+        return None
+    if row.person_id:
+        return User.objects.filter(pk=row.person_id).first() or DELETED
+    user = Notification.objects.filter(mail=row).values_list("user", flat=True).first()
+    if user is not None:
+        return User.objects.filter(pk=user).first()
+    return User.objects.filter(email__iexact=row.recipients[0]).first()
+
+
+def _in_projects(projects, people):
+    """Whether one of ``people`` (IDs) is a member of one of ``projects``"""
     from biwak.projects.models import Membership
 
-    return (
-        Membership.objects
-        .annotate(address=Lower("user__email"))
-        .filter(project__in=projects, address__in=addresses)
-        .exists()
-    )
+    return Membership.objects.filter(project__in=projects, user__in=people).exists()
 
 
 def _mailed(row):
@@ -188,13 +218,12 @@ def _mailed(row):
     ``sent_at`` before, the run's time, two mails of one run took each
     other's: found 2026-12-03, verification round 14); ``(None, [])`` for
     other mails"""
-    from biwak.accounts.models import User
     from biwak.activity.models import Notification
 
-    if row.kind not in {Kind.NOTIFICATION, Kind.DIGEST} or len(row.recipients) != 1:
+    if row.kind not in {Kind.NOTIFICATION, Kind.DIGEST}:
         return None, []
-    person = User.objects.filter(email__iexact=row.recipients[0]).first()
-    if person is None:
+    person = _recipient(row)
+    if person is None or person is DELETED:
         return None, []
     return person, list(
         Notification.objects
@@ -315,14 +344,12 @@ def _narrow(row, now):
     before (``_undeliverable()``). The row is given up quietly, saying so.
     Rows made before ``added`` was stored go as they are. Returns whether
     it built it again."""
-    from biwak.accounts.models import User
-    from biwak.projects.models import Membership, Project
-    from biwak.projects.operations import tell_added
+    from biwak.projects.models import Membership
 
-    if row.added is None or not row.projects or len(row.recipients) != 1:
+    if row.added is None or not row.projects:
         return False
-    person = User.objects.filter(email__iexact=row.recipients[0]).first()
-    if person is None:
+    person = _recipient(row)
+    if person is None or person is DELETED:
         return False
     still = set(
         Membership.objects.filter(user=person, project__in=row.projects).values_list(
@@ -331,19 +358,30 @@ def _narrow(row, now):
     )
     if still >= set(row.projects):
         return False
-    projects = Project.objects.in_bulk(still)
     reason = (
         "Not sent: the recipient left some of its projects, the mail is built again."
     )
     _give_up(row, now, " ".join(part for part in [reason, row.last_error] if part))
+    _tell_added_again(row, person, still, now)
+    return True
+
+
+def _tell_added_again(row, person, projects, now):
+    """The "added you" mail of the row built again, naming those of its
+    ``projects`` (IDs) that exist, from the same actor with the same
+    message; held for the person's working time (``tell_added()``)"""
+    from biwak.accounts.models import User
+    from biwak.projects.models import Project
+    from biwak.projects.operations import tell_added
+
+    found = Project.objects.in_bulk(projects)
     tell_added(
-        [projects[pk] for pk in row.projects if pk in projects],
+        [found[pk] for pk in row.projects if pk in found],
         person,
         actor=User.objects.filter(pk=row.added.get("actor")).first(),
         message=row.added.get("message", ""),
         now=now,
     )
-    return True
 
 
 def _hold(row, now):
@@ -352,41 +390,73 @@ def _hold(row, now):
     tells about waits again, held, and goes with the mail at the start of
     their working time or after their return, like what happened meanwhile
     (``activity.mails.hold()``; decided 2026-11-29 by the user, verification
-    round 9). The row is given up quietly, saying so. Returns whether it
-    held."""
+    round 9). An "added you" mail, held or retried, is built again for then
+    (``projects.operations.tell_added()``, decided 2026-12-04 by the user,
+    verification round 15: one held for Monday morning went to somebody
+    away since, its retries at night); rows made before ``added`` was
+    stored go as they are. The row is given up quietly, saying so. Returns
+    whether it held."""
     from biwak.accounts.quiet import mails_held
 
+    if row.added is not None:
+        return _hold_added(row, now)
     person, notifications = _mailed(row)
     if not notifications or not mails_held(person, now):
         return False
     _put_back(notifications, held_at=now)
-    reason = "Not sent: the recipient's mails wait, it goes with the mail after."
     _give_up(
         row,
         now,
-        " ".join(part for part in [reason, row.last_error] if part),
+        " ".join(part for part in [HELD_REASON, row.last_error] if part),
         notifications=[n.pk for n in notifications],
     )
     return True
 
 
-def _seeing(item_id, addresses):
-    """Whether one of the people at ``addresses`` can still see the item
-    (``notify.who_can_see()``; none when it was deleted)"""
-    from django.db.models.functions import Lower
+HELD_REASON = "Not sent: the recipient's mails wait, it goes with the mail after."
 
+
+def _hold_added(row, now):
+    from biwak.accounts.quiet import mails_held
+
+    if not row.projects:
+        return False
+    person = _recipient(row)
+    if person is None or person is DELETED or not mails_held(person, now):
+        return False
+    _give_up(row, now, " ".join(p for p in [HELD_REASON, row.last_error] if p))
+    _tell_added_again(row, person, row.projects, now)
+    return True
+
+
+def _seeing(item_id, people):
+    """Whether one of ``people`` (IDs) can still see the item
+    (``notify.who_can_see()``; none when it was deleted)"""
     from biwak.activity.notify import who_can_see
     from biwak.items.models import Item
 
     item = Item.objects.select_related("project").filter(pk=item_id).first()
     if item is None:
         return False
-    return (
-        who_can_see(item)
-        .annotate(address=Lower("email"))
-        .filter(address__in=addresses)
-        .exists()
-    )
+    return who_can_see(item).filter(pk__in=people).exists()
+
+
+def _readdress(row):
+    """A retry goes to its person's address now (the row's ``person``),
+    which may have changed since it was made (decided 2026-12-04,
+    verification round 15)"""
+    if not row.person_id or not row.message:
+        return
+    person = _recipient(row)
+    if person is None or person is DELETED or not person.email:
+        return
+    if [person.email.lower()] == [a.lower() for a in row.recipients]:
+        return
+    to = row.message["to"]
+    if len(to) == 1 and not row.message["cc"] and not row.message["bcc"]:
+        name, _address = parseaddr(to[0])
+        row.message["to"] = [formataddr((name, person.email)) if name else person.email]
+        row.recipients = [person.email]
 
 
 def attempt(row, *, now, fresh=False):
@@ -418,6 +488,8 @@ def attempt(row, *, now, fresh=False):
         return REBUILT
     if retrying and _hold(row, now):
         return HELD
+    if retrying:
+        _readdress(row)
     message = row.email_message()
     # For the Resend backend (biwak.outbox.resend), ignored by the others
     message.outbox_kind = row.kind

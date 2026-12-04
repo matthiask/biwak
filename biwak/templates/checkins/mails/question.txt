@@ -1,10 +1,14 @@
 {% load i18n %}{% autoescape off %}{% if item.is_client_visible %}{% translate "Clients can see this." %}
 
-{% endif %}{{ title }}
+{% endif %}{{ open }}: {{ page_url }}
+
+{{ title }}
 
 {% translate "Answer" %}: {{ url }}
 {% if schedule %}
-{% blocktranslate %}Asked {{ schedule }}.{% endblocktranslate %}{% endif %}
+{% blocktranslate %}Asked {{ schedule }}.{% endblocktranslate %}
+{% endif %}
+{{ open }}: {{ page_url }}
 
 {% if can_reply %}{% translate "Reply to this mail to answer." %}
 {% endif %}
