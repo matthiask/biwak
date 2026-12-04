@@ -94,6 +94,28 @@ class PagesTest(TestCase):
         assert_modal_redirect(self, response, other.get_absolute_url())
         self.assertEqual(other.domains, ["other.org", "other.net"])
 
+    def test_create_refused_meanwhile(self):
+        """A name taken after the form's check is the form's error, not a
+        500 (found 2026-12-04, verification round 15)"""
+        from unittest import mock
+
+        from biwak.organizations import operations as org_ops
+
+        original = org_ops.create_organization
+
+        def taken_meanwhile(**kwargs):
+            Organization.objects.create(name="Other Ltd")
+            return original(**kwargs)
+
+        with mock.patch.object(org_ops, "create_organization", taken_meanwhile):
+            response = self.client.post(
+                "/organizations/new/",
+                {"name": "Other Ltd", "domains": ""},
+                headers=MODAL,
+            )
+        self.assertContains(response, "There is an organization called")
+        self.assertEqual(Organization.objects.filter(name="Other Ltd").count(), 1)
+
     def test_edit(self):
         response = self.client.get(f"/organizations/{self.example.pk}/edit/")
         self.assertContains(response, 'value="example.com"')

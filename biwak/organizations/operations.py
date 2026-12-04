@@ -265,6 +265,14 @@ def gone_meanwhile(org):
     )
 
 
+def org_changed_meanwhile(org):
+    """The refusal for a form saving ``org`` (as stored now) changed after
+    the form was built from it (the Django admin's)"""
+    return _("%(organization)s was changed meanwhile: nothing was saved.") % {
+        "organization": org
+    }
+
+
 def read_again(*organizations, lock=False):
     """Reads ``organizations`` again (the instances take the stored
     values), after their rows' locks, or with ``lock`` locking them
@@ -670,7 +678,15 @@ def _check_domains(actor, org, domains):
 
 @transaction.atomic
 def update_organization(
-    org, *, actor, name=None, domains=None, kind=None, move=(), confirm=None
+    org,
+    *,
+    actor,
+    name=None,
+    domains=None,
+    kind=None,
+    move=(),
+    confirm=None,
+    unchanged=None,
 ):
     """Renames (once, for everybody), changes the kind (client or external,
     only while everybody in it fits) and replaces the domains, what's given;
@@ -680,8 +696,13 @@ def update_organization(
     becomes a client one only with ``confirm``, the key of its
     ``conversion()``, making them all clients (decided 2026-11-30 by the
     user); without it a ``ValidationError`` with the code "confirm"
-    asking, with another key ``ConversionChanged``."""
-    _check_manage(actor)
+    asking, with another key ``ConversionChanged``. ``unchanged`` are
+    fields with the values a form was built from: ``changed_meanwhile()``
+    when any differs under the lock (the Django admin's)."""
+    if not (actor.is_authenticated and actor.is_active and actor.is_admin):
+        # Admins always: moving the own mark in the Django admin, they're
+        # in the organization marked, not yet own staff
+        _check_manage(actor)
     converting = (
         kind == Kind.CLIENT
         and Organization.objects.filter(pk=org.pk, kind=Kind.EXTERNAL).exists()
@@ -707,6 +728,8 @@ def update_organization(
     # cleared the domains of one signing in with single sign-on since);
     # who moves in at the same moment waits (``lock_joined()``)
     read_again(org, lock=True)
+    if unchanged and any(getattr(org, f) != v for f, v in unchanged.items()):
+        raise ValidationError(org_changed_meanwhile(org))
     fields = []
     becoming = []
     if name is not None and normalize_name(name) != org.name:
@@ -921,6 +944,14 @@ def deleted_meanwhile(user):
     """The refusal for acting on ``user`` whose account was deleted after
     the request read them (an invitation withdrawn meanwhile)"""
     return _("The account of %(name)s was deleted meanwhile.") % {
+        "name": user.display_name
+    }
+
+
+def changed_meanwhile(user):
+    """The refusal for a form saving ``user`` (as stored now) changed after
+    the form was built from them (the Django admin's)"""
+    return _("The account of %(name)s was changed meanwhile: nothing was saved.") % {
         "name": user.display_name
     }
 

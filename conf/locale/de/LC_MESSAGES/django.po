@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Biwak\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-04 13:33+0100\n"
+"POT-Creation-Date: 2026-12-04 13:35+0100\n"
 "PO-Revision-Date: 2026-11-22 14:00+0100\n"
 "Last-Translator: Biwak\n"
 "Language-Team: German\n"
@@ -470,6 +470,10 @@ msgstr "Rinde"
 #: biwak/accounts/models.py
 msgid "Berry"
 msgstr "Beere"
+
+#: biwak/accounts/models.py
+msgid "Another account has this address already (capitals don't count)."
+msgstr "Ein anderes Konto hat diese Adresse schon (Gross- und Kleinschreibung zählen nicht)."
 
 #: biwak/accounts/models.py
 msgid "email"
@@ -4736,6 +4740,11 @@ msgstr "%(organization)s wurde inzwischen mit einer anderen Organisation zusamme
 
 #: biwak/organizations/operations.py
 #, python-format
+msgid "%(organization)s was changed meanwhile: nothing was saved."
+msgstr "%(organization)s wurde inzwischen geändert: Nichts wurde gespeichert."
+
+#: biwak/organizations/operations.py
+#, python-format
 msgid "Admins are always in your own organization: make %(names)s no admin first."
 msgstr "Admins sind immer in der eigenen Organisation: Mach %(names)s zuerst zu Nicht-Admins."
 
@@ -4890,6 +4899,11 @@ msgstr "Zu %(organization)s gehören Personen: Führe sie stattdessen zusammen."
 #, python-format
 msgid "The account of %(name)s was deleted meanwhile."
 msgstr "Das Konto von %(name)s wurde inzwischen gelöscht."
+
+#: biwak/organizations/operations.py
+#, python-format
+msgid "The account of %(name)s was changed meanwhile: nothing was saved."
+msgstr "Das Konto von %(name)s wurde inzwischen geändert: Nichts wurde gespeichert."
 
 #: biwak/organizations/operations.py
 #, python-format

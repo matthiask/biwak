@@ -450,7 +450,14 @@ against a real account 2026-11-22) and whoever was imported from it
   What changed meanwhile and is checked again under the locks (the
   person deleted, the last active admin, their organization merged) is
   an error message above the form, nothing saved (found 2026-12-03, the
-  risks of verification round 14: a 500).
+  risks of verification round 14: a 500). So is a person changed
+  meanwhile in any field the form shows, compared under the locks with
+  what the form was built from: "The account of Cleo Example was changed
+  meanwhile: nothing was saved.", as the other forms do (decided
+  2026-12-04 by the user, verification round 15: the save decided on and
+  wrote back the form as read before the locks, so a rename made a
+  person converted to a client meanwhile staff again, one deactivated
+  meanwhile active again).
 
 ## Resetting someone's sign-in
 

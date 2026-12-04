@@ -1,12 +1,14 @@
 from unittest import mock
 
-from django.test import TestCase
+from django.test import TestCase, override_settings
 
 from biwak.accounts.admin import UserAdmin
 from biwak.accounts.models import User
-from biwak.organizations.models import Organization
+from biwak.organizations import operations as org_ops
+from biwak.organizations.admin import OrganizationAdmin
+from biwak.organizations.models import Kind, Organization
 from biwak.projects import locks
-from biwak.test_utils import organization, person
+from biwak.test_utils import SSO_PROVIDERS, organization, person
 
 
 class AdminTest(TestCase):
@@ -95,3 +97,80 @@ class AdminTest(TestCase):
             )
         self.assertEqual(response.status_code, 503)
         self.assertFalse(User.objects.filter(email="finn@example.org").exists())
+
+
+@override_settings(SOCIALACCOUNT_PROVIDERS=SSO_PROVIDERS)
+class ChangedMeanwhileTest(TestCase):
+    """The Django admin's organization form saves through the operations,
+    deciding on the organization read again under its row's lock: changed
+    after the form was built, nothing is saved (found 2026-12-04,
+    verification round 15: checked before any lock, saved unlocked)"""
+
+    def setUp(self):
+        self.root = person("Root", is_admin=True)
+        self.agency = organization("Example Agency", kind=Kind.EXTERNAL)
+        self.client.force_login(self.root)
+        self.url = f"/admin/organizations/organization/{self.agency.pk}/change/"
+
+    def post(self, meanwhile, **changes):
+        real = OrganizationAdmin.save_model
+
+        def save_model(admin, request, obj, form, change):
+            with locks.meanwhile():
+                meanwhile()
+            return real(admin, request, obj, form, change)
+
+        data = {
+            "name": "Example Agency",
+            "domains": "",
+            "kind": "external",
+            "signin": "codes",
+            "idp": "",
+            "tenant_id": "",
+        } | changes
+        with mock.patch.object(OrganizationAdmin, "save_model", save_model):
+            return self.client.post(self.url, data, follow=True)
+
+    def test_converted_meanwhile(self):
+        pia = person("Pia", organization=self.agency)
+
+        def convert():
+            plan = org_ops.conversion(self.agency, Kind.CLIENT)
+            org_ops.update_organization(
+                self.agency, actor=self.root, kind=Kind.CLIENT, confirm=plan.key()
+            )
+
+        response = self.post(convert, name="Example Agency Renamed")
+        self.assertContains(response, "changed meanwhile: nothing was saved.")
+        self.agency.refresh_from_db()
+        self.assertEqual(self.agency.name, "Example Agency")
+        self.assertFalse(User.objects.get(pk=pia.pk).is_client)
+
+    def test_single_sign_on_set_meanwhile(self):
+        self.agency.domains = ["agency.example"]
+        self.agency.save()
+        response = self.post(
+            lambda: org_ops.set_signin(
+                self.agency, signin="sso_required", idp="google", actor=self.root
+            ),
+            name="Example Agency Renamed",
+            domains="agency.example",
+        )
+        self.assertContains(response, "changed meanwhile: nothing was saved.")
+
+    def test_a_client_joined_meanwhile(self):
+        self.agency.kind = Kind.CLIENT
+        self.agency.save()
+        response = self.post(
+            lambda: person("Cleo", client=True, organization=self.agency),
+            kind="external",
+        )
+        self.assertContains(response, "an external organization has only staff")
+        self.agency.refresh_from_db()
+        self.assertEqual(self.agency.kind, Kind.CLIENT)
+
+    def test_saved_otherwise(self):
+        response = self.post(lambda: None, name="Example Agency Renamed")
+        self.assertEqual(response.status_code, 200)
+        self.agency.refresh_from_db()
+        self.assertEqual(self.agency.name, "Example Agency Renamed")
