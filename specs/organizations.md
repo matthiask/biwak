@@ -285,7 +285,15 @@ audit log), delete only without people. Externals manage none
   Made-up staff in the tests (`biwak/test_utils.py`) belong to the own
   organization.
 - **The Django admin:** organizations with their people count, the own
-  mark, a person's organization with autocomplete.
+  mark, a person's organization with autocomplete. Its organization form
+  saves through the operations (`update_organization()`, `set_signin()`,
+  `mark_own()`), which read the organization again under its row's lock
+  and check again; changed meanwhile in any field the form shows, it's
+  refused: "Example Agency was changed meanwhile: nothing was saved."
+  above the form, like a person's (decided 2026-12-04, verification
+  round 15: checked before any lock and saved unlocked, a client joining
+  meanwhile stayed in an organization made external, a conversion or
+  single sign-on set meanwhile was undone by a rename).
 
 ## The People page (decided 2026-11-21)
 

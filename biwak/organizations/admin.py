@@ -1,5 +1,8 @@
 from django import forms
+from django.contrib import messages
+from django.core.exceptions import ValidationError
 from django.db.models import Count
+from django.http import HttpResponseRedirect
 from django.utils.translation import gettext as _
 
 from biwak import admin
@@ -98,35 +101,61 @@ class OrganizationAdmin(admin.ReadWriteModelAdmin):
         form.request = request
         return form
 
-    def save_model(self, request, obj, form, change):
-        if change and {"signin", "idp", "tenant_id"} & set(form.changed_data):
-            # Through the operation, which ends what requiring single
-            # sign-on ends (specs/sso.md)
-            signin = {f: getattr(obj, f) for f in ["signin", "idp", "tenant_id"]}
-            stored = Organization.objects.get(pk=obj.pk)
-            for field in signin:
-                setattr(obj, field, getattr(stored, field))
-            self._save(request, obj, form, change)
-            org_ops.set_signin(obj, actor=request.user, **signin)
-        else:
-            self._save(request, obj, form, change)
-            if change and "domains" in form.changed_data and obj.requires_sso:
-                # Sign-ins through domains it doesn't have anymore end
-                sso.enforce_required_now_and_after_commit(
-                    obj.people.values_list("pk", flat=True)
-                )
+    def changeform_view(self, request, *args, **kwargs):
+        """What the operations refuse under the locks (changed meanwhile,
+        a client joined meanwhile) is a message, nothing saved, as for
+        people (``UserAdmin.changeform_view()``)"""
+        try:
+            return super().changeform_view(request, *args, **kwargs)
+        except (ValidationError, PermissionError) as exc:
+            message = exc.messages[0] if isinstance(exc, ValidationError) else exc
+            self.message_user(request, str(message), messages.ERROR)
+            return HttpResponseRedirect(request.get_full_path())
 
-    def _save(self, request, obj, form, change):
-        # Only one is the own organization: another one loses the mark
-        if obj.is_own and "kind" in form.changed_data:
+    def save_model(self, request, obj, form, change):
+        """A change goes through the operations, which read it again under
+        its row's lock and check again (``update_organization()``,
+        ``set_signin()``, ``mark_own()``): changed meanwhile in any field
+        the form shows, nothing is saved (found 2026-12-04, verification
+        round 15: checked before any lock and saved unlocked, a client
+        joining meanwhile stayed in an organization made external, a
+        conversion or single sign-on set meanwhile was undone by a
+        rename)"""
+        if not change:
+            self._add(request, obj, form)
+            return
+        values = {name: getattr(obj, name) for name in form.fields}
+        unchanged = {name: form.initial.get(name) for name in form.fields}
+        marking = values["kind"] == Kind.OWN and unchanged["kind"] != Kind.OWN
+        if marking:
             # The access of both organizations' people changes: the locks
             # (``org_ops.lock_marking_own()``), before the organization's
             # row
             org_ops.lock_marking_own(obj)
-            obj.kind = (
-                Organization.objects.get(pk=obj.pk).kind if change else Kind.CLIENT
-            )
-            super().save_model(request, obj, form, change)
+        org_ops.update_organization(
+            obj,
+            actor=request.user,
+            name=values["name"],
+            domains=values["domains"],
+            kind=None
+            if marking or values["kind"] == unchanged["kind"]
+            else values["kind"],
+            unchanged=unchanged,
+        )
+        signin = {name: values[name] for name in ["signin", "idp", "tenant_id"]}
+        if signin != {name: getattr(obj, name) for name in signin}:
+            # Ends what requiring single sign-on ends (specs/sso.md)
+            org_ops.set_signin(obj, actor=request.user, **signin)
+        if marking:
+            # Only one is the own organization: another one loses the mark
+            org_ops.mark_own(obj, actor=request.user)
+
+    def _add(self, request, obj, form):
+        if obj.is_own:
+            # Marked through the operation (see above)
+            org_ops.lock_marking_own(obj)
+            obj.kind = Kind.CLIENT
+            super().save_model(request, obj, form, change=False)
             org_ops.mark_own(obj, actor=request.user)
         else:
-            super().save_model(request, obj, form, change)
+            super().save_model(request, obj, form, change=False)
