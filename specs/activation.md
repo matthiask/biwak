@@ -197,7 +197,21 @@ The form is `biwak/projects/invitations.py` with `frontend/invite.js`;
   new address invited twice at once (any case): the second invitation
   adds the person the first one made, as somebody who has an account
   (the "added to" mail, no invitation; decided 2026-12-04 by the user,
-  verification round 16: a 500 before).
+  verification round 16: a 500 before). An invitation locks all its
+  addresses (`accounts.operations.lock_addresses()`: advisory locks,
+  ignoring case, sorted, `locks.lock_values()`) before anything else,
+  on the invitation page before the new organizations' names, in "New
+  project" before the project; whoever comes second finds the account
+  (decided 2026-12-04 by the user, verification round 17: two
+  invitations of the same two new addresses in opposite orders
+  deadlocked at the email index, a 500). On the invitation page the
+  people with an account are read under them: invited by somebody else
+  meanwhile, their row creates no organization and the page says
+  "… has an account already and stays with …" as for anybody with one
+  (found 2026-12-04, the risks of verification round 17: it said
+  nothing). A new organization the page saw free and somebody created
+  meanwhile refuses its row with "Beta Ltd was created meanwhile: pick
+  it." (decided 2026-12-04 by the user, verification round 17: a 500).
 - The new-project modal invites from its rows the same way, filled in
   from the address too, without a role (`organizations.md`, decided
   2026-11-22).

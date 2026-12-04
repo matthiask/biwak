@@ -509,7 +509,11 @@ on the hot path.
     holding anything else, so they close no cycle; an invitation or a
     move creating an organization takes them before its project locks,
     an invitation those of all its new organizations at once (one by
-    one, two naming them in opposite orders deadlocked). Several
+    one, two naming them in opposite orders deadlocked). People's
+    addresses too (decided 2026-12-04 by the user, verification round
+    17: two invitations of the same two new addresses deadlocked at the
+    email index): an invitation and "New project" with invitations take
+    them (`lock_addresses()`) first, before the organizations' names. Several
     namespaces in one operation go in their order (namespace, then key),
     as one call would take them; a request waits for them at most
     `LOCK_TIMEOUT` like for any lock, then "busy" (decided 2026-12-04,

@@ -10,8 +10,8 @@ from biwak.accounts.models import User
 from biwak.items.test_lock_order import Race
 from biwak.organizations import operations as org_ops
 from biwak.organizations.models import Organization
-from biwak.projects import locks, operations as project_ops
-from biwak.test_utils import organization, person, project
+from biwak.projects import invitations, locks, operations as project_ops
+from biwak.test_utils import invite_data, organization, person, project
 
 
 @override_settings(CHECK_LOCK_ORDER=False)
@@ -148,3 +148,114 @@ class SameAddressTwiceTest(TransactionTestCase):
         self.assertEqual(invited.user, dora)
         self.assertFalse(invited.created)
         self.assertEqual(invited.added_to, [two])
+
+
+class TwoNewAddressesTest(TransactionTestCase):
+    def test_in_opposite_orders_at_once(self):
+        """Two invitations of the same two new addresses in opposite row
+        orders: each waited at the email index for the other's insert, a
+        deadlock, a 500 (found 2026-12-04, verification round 17). An
+        invitation locks its new addresses first, sorted (decided
+        2026-12-04 by the user): the second waits, then adds them."""
+        ada = person("Ada", is_admin=True)
+        one = project("One", members=[ada])
+        two = project("Two", members=[ada])
+        dora = {"email": "dora@example.net", "full_name": "Dora Example"}
+        eve = {"email": "Eve@example.net", "full_name": "Eve Example"}
+        race = Race(
+            lambda: project_ops.invite_people([one], [dora, eve], actor=ada),
+            lambda: project_ops.invite_people(
+                [two], [{**eve, "email": "eve@example.net"}, dora], actor=ada
+            ),
+            pause="biwak.projects.operations.add_member",
+        )
+        self.assertEqual(race.errors, {})
+        for email in ["dora@example.net", "eve@example.net"]:
+            user = User.objects.get(email__iexact=email)
+            self.assertEqual(
+                set(user.memberships.values_list("project__name", flat=True)),
+                {"One", "Two"},
+            )
+
+
+class CreatedMeanwhileTest(TestCase):
+    def setUp(self):
+        self.ada = person("Ada", is_admin=True)
+        self.website = project("Website", members=[self.ada])
+        self.client.force_login(self.ada)
+
+    def meanwhile(self, change):
+        """``change`` committed by somebody else before the invite page
+        takes its locks"""
+        real = invitations.lock_addresses
+
+        def lock_addresses(emails):
+            with locks.meanwhile():
+                change()
+            return real(emails)
+
+        return mock.patch.object(invitations, "lock_addresses", lock_addresses)
+
+    def test_a_new_organization(self):
+        """The form saw no "Beta Ltd" and the row ticked "Create"; created
+        meanwhile, ``create_organization()``'s ``ValidationError`` was a
+        500 (found 2026-12-04, verification round 17). The row's error, to
+        pick it (decided 2026-12-04 by the user)."""
+        with self.meanwhile(lambda: organization("beta ltd")):
+            response = self.client.post(
+                reverse("invite_people"),
+                invite_data(
+                    [self.website],
+                    {
+                        "email": "dora@example.net",
+                        "organization": "Beta Ltd",
+                        "create_organization": "on",
+                    },
+                ),
+            )
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Beta Ltd was created meanwhile: pick it.")
+        self.assertFalse(User.objects.filter(email="dora@example.net"))
+
+    def test_the_person(self):
+        """Invited meanwhile by somebody else into another organization:
+        the row created its new one for nobody and said nothing, the
+        person stayed as the first invitation made them (found
+        2026-12-04, the risks of verification round 17). Now as for
+        anybody with an account: no organization created, and a message
+        naming theirs."""
+        ag = organization("Example AG")
+        other = project("Other", members=[self.ada])
+        with self.meanwhile(
+            lambda: project_ops.invite_people(
+                [other],
+                [
+                    {
+                        "email": "dora@example.net",
+                        "full_name": "Dora Example",
+                        "organization": ag,
+                    }
+                ],
+                actor=self.ada,
+            )
+        ):
+            response = self.client.post(
+                reverse("invite_people"),
+                invite_data(
+                    [self.website],
+                    {
+                        "email": "dora@example.net",
+                        "full_name": "Dora Example",
+                        "organization": "Beta Ltd",
+                        "create_organization": "on",
+                    },
+                ),
+                follow=True,
+            )
+        self.assertContains(
+            response, "Dora Example has an account already and stays with Example AG."
+        )
+        self.assertFalse(Organization.objects.filter(name="Beta Ltd"))
+        dora = User.objects.get(email="dora@example.net")
+        self.assertEqual(dora.organization, ag)
+        self.assertTrue(self.website.memberships.filter(user=dora))

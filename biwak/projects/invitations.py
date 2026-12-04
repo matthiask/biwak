@@ -17,6 +17,7 @@ from django.utils.translation import gettext as _, gettext_lazy, ngettext
 from django.views.decorators.http import require_POST
 
 from biwak.accounts.models import User, shows_email
+from biwak.accounts.operations import lock_addresses
 from biwak.forms import Form, next_url
 from biwak.modals import form_response
 from biwak.organizations import operations as org_ops
@@ -146,6 +147,62 @@ def refused_name(user):
     }
 
 
+def _invite_rows(projects, rows, *, actor, notify, message):
+    """``invite_people()`` for the form's ``rows``, creating the new
+    organizations they name; in the caller's transaction, which rolls the
+    organizations back with a refusal"""
+    # Before anything else, the addresses' locks, then the new
+    # organizations' names' (``locks.lock_values()``'s order), all at
+    # once: one by one, two invitations naming two in opposite orders
+    # deadlocked (``org_ops.lock_names()``, ``lock_addresses()``)
+    lock_addresses(row.cleaned_data["email"] for row in rows)
+    org_ops.lock_names(
+        names=[
+            str(org)
+            for row in rows
+            if isinstance(org := row.cleaned_data.get("organization"), NewOrganization)
+        ]
+    )
+    # People with an account keep their organization: their rows create
+    # none (decided 2026-11-29 by the user, verification). Read under the
+    # addresses' locks: invited meanwhile by somebody else, they have one
+    # (found 2026-12-04, the risks of verification round 17)
+    existing = set(
+        User.objects
+        .annotate(lower=Lower("email"))
+        .filter(lower__in=[row.cleaned_data["email"].lower() for row in rows])
+        .values_list("lower", flat=True)
+    )
+    people, errors, created = [], {}, {}
+    for index, row in enumerate(rows):
+        is_client = row.cleaned_data.get("is_client", True)
+        organization = None
+        if row.cleaned_data["email"].lower() not in existing:
+            try:
+                organization = row.organization(
+                    actor, kind=org_ops.kind_for(is_client), created=created
+                )
+            except ValidationError:
+                # Created meanwhile under the name the form saw free
+                # (``org_ops.clean_name()``): the row's error, to pick it
+                # (decided 2026-12-04 by the user, verification round 17;
+                # a 500)
+                errors[index] = _(
+                    "%(organization)s was created meanwhile: pick it."
+                ) % {"organization": row.cleaned_data["organization"]}
+        people.append({
+            "email": row.cleaned_data["email"],
+            "full_name": row.cleaned_data["full_name"],
+            "is_client": is_client,
+            "organization": organization,
+        })
+    if errors:
+        raise project_ops.InvitationErrors(errors)
+    return project_ops.invite_people(
+        projects, people, actor=actor, notify=notify, message=message
+    )
+
+
 def invite_people(request, project=None):
     """The form with the projects and a row per person: a modal, also a
     page; ``project`` is chosen already (a project's people page)"""
@@ -158,52 +215,13 @@ def invite_people(request, project=None):
     )
     if form.is_valid():
         rows = form.rows.person_rows()
-        created = {}
-        # People with an account keep their organization: their rows create
-        # none (decided 2026-11-29 by the user, verification)
-        existing = {
-            user.email.lower(): user
-            for user in User.objects
-            .annotate(lower=Lower("email"))
-            .filter(lower__in=[row.cleaned_data["email"].lower() for row in rows])
-            .select_related("organization")
-        }
         try:
             # New organizations only with the invitations, of the kind
             # the person fits into
             with transaction.atomic():
-                # The new organizations' names locked at once, in one
-                # order: one by one, two invitations naming two of them in
-                # opposite orders deadlocked (``org_ops.lock_names()``)
-                org_ops.lock_names(
-                    names=[
-                        str(org)
-                        for row in rows
-                        if isinstance(
-                            org := row.cleaned_data.get("organization"),
-                            NewOrganization,
-                        )
-                    ]
-                )
-                invited = project_ops.invite_people(
+                invited = _invite_rows(
                     form.cleaned_data["projects"],
-                    [
-                        {
-                            "email": row.cleaned_data["email"],
-                            "full_name": row.cleaned_data["full_name"],
-                            "is_client": row.cleaned_data.get("is_client", True),
-                            "organization": None
-                            if row.cleaned_data["email"].lower() in existing
-                            else row.organization(
-                                request.user,
-                                kind=org_ops.kind_for(
-                                    row.cleaned_data.get("is_client", True)
-                                ),
-                                created=created,
-                            ),
-                        }
-                        for row in rows
-                    ],
+                    rows,
                     actor=request.user,
                     notify=form.cleaned_data["notify"],
                     message=form.cleaned_data["message"],
@@ -224,10 +242,14 @@ def invite_people(request, project=None):
                 )
                 % {"count": len(invited)},
             )
-            for row in rows:
-                user = existing.get(row.cleaned_data["email"].lower())
+            # One per row, in their order (all or nothing)
+            for row, one in zip(rows, invited, strict=True):
+                # As the invitation read them, under the locks: invited by
+                # somebody else meanwhile, as they made them (found
+                # 2026-12-04, the risks of verification round 17)
+                user = one.user
                 named = row.cleaned_data.get("organization")
-                if user is None or named is None or named == user.organization:
+                if one.created or named is None or named == user.organization:
                     continue
                 messages.info(
                     request,
