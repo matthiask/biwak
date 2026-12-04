@@ -513,8 +513,15 @@ personal message, in their language then (decided 2026-12-03 by the
 user; `outbox.sending._narrow()`: the row keeps the actor and message,
 `OutgoingMail.added`; the old row is given up quietly, "Not sent: the
 recipient left some of its projects, the mail is built again.", the new
-one goes at once or waits again for their working time). Rows made
-before the actor was kept go as they are.
+one goes at once or waits again for their working time). Held, or
+retried after a failure, while their mails wait again (away meanwhile,
+quiet hours), it waits like a notification mail's retry (decided
+2026-12-04 by the user, verification round 15: one held for Monday
+morning went to somebody away until Wednesday, its retries at night):
+built again for the start of their working time or their return, the
+old row given up quietly ("Not sent: the recipient's mails wait, it goes
+with the mail after."). Rows made before the actor was kept go as they
+are.
 
 Notification records are kept
 (decided 2026-11-21: small rows, pruned only if the table actually grows

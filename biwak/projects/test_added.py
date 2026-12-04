@@ -246,3 +246,35 @@ class HeldAddedTest(TestCase):
         )
         self.assertEqual(new.projects, [self.garden.pk])
         self.assertIsNotNone(new.sent_at)
+
+    def test_away_meanwhile(self):
+        """Held again while its person is away, like a notification mail's
+        retry, and sent after their return (found 2026-12-04, verification
+        round 15; decided 2026-12-04 by the user)"""
+        self.add(self.garden)
+        self.dora.away_until = dt.date(2026, 12, 9)
+        self.dora.save()
+        self.assertEqual(outbox.retry(now=self.monday), {outbox.HELD: 1})
+        self.assertEqual(mail.outbox, [])
+        old, new = OutgoingMail.objects.order_by("pk")
+        self.assertEqual(
+            old.last_error,
+            "Not sent: the recipient's mails wait, it goes with the mail after.",
+        )
+        thursday = dt.datetime(2026, 12, 10, 8, 0, tzinfo=ZURICH)
+        self.assertEqual(new.next_attempt_at, thursday)
+        self.assertEqual(new.added, old.added)
+        self.assertEqual(outbox.retry(now=thursday), {outbox.SENT: 1})
+        (message,) = mail.outbox
+        self.assertEqual(message.subject, "[Garden] Ada Example added you")
+
+    def test_retry_in_quiet_hours(self):
+        """A retry after a failure waits for the working time too"""
+        self.add(self.garden)
+        OutgoingMail.objects.update(attempts=1, last_error="SMTPException: down")
+        evening = dt.datetime(2026, 12, 7, 19, 0, tzinfo=ZURICH)
+        self.assertEqual(outbox.retry(now=evening), {outbox.HELD: 1})
+        self.assertEqual(mail.outbox, [])
+        new = OutgoingMail.objects.order_by("pk").last()
+        tuesday = dt.datetime(2026, 12, 8, 8, 0, tzinfo=ZURICH)
+        self.assertEqual(new.next_attempt_at, tuesday)
