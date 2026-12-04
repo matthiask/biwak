@@ -86,7 +86,13 @@ coming in are `notifications.md`.
   edit added), only that one waits. A mail given up, held or built
   again counts as never mailed for mentions removed meanwhile, which go
   as unmailed ones (`notifications.md`, "Removed mentions", decided
-  2026-12-03). While the
+  2026-12-03); so a retry of a mail with notifications takes the locks
+  of the projects of their items first, without waiting, before its
+  row's (`_lock_projects()`; found 2026-12-04, the risks of verification
+  round 15: forgetting without them lost an edit's change of the event
+  at the same moment): a project somebody holds leaves it for the next
+  run (result `busy`, not an attempt), as `send_mails`' other jobs skip
+  (`access.md`). While the
   recipient's mails wait (quiet hours, away, `quiet.mails_held()`) it
   isn't sent: what it tells about waits again, held, and goes with the
   mail at the start of the working time or after the return (result

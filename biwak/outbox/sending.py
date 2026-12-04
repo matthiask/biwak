@@ -116,6 +116,8 @@ def deliver(pk, *, now=None, fresh=False):
     returns what ``attempt()`` did, or None. ``fresh``: the attempt right
     after the commit of its sender, who checked"""
     with transaction.atomic():
+        if not fresh and not _lock_projects(pk):
+            return BUSY
         row = (
             OutgoingMail.objects
             .pending()
@@ -128,6 +130,28 @@ def deliver(pk, *, now=None, fresh=False):
         return attempt(row, now=now or timezone.now(), fresh=fresh)
 
 
+def _lock_projects(pk):
+    """The locks of the projects of the items the row's notifications are
+    about, without waiting (``locks.try_lock_projects_of()``); whether it
+    got them. A retry may count them as never mailed and forget the
+    mentions removed meanwhile (``_give_up()``), rewriting their events'
+    ``data`` like the edits, which hold the project's lock (found
+    2026-12-04, the risks of verification round 15: an edit at the same
+    moment lost its change, or the outbox its forgetting). Before the
+    row's lock, like every project lock; a project somebody holds waits for
+    the next run, as ``send_mails``' other jobs do. The row's notifications
+    are those it was made with (``Notification.mail``), and only the
+    outbox changes them while it waits."""
+    from biwak.activity.models import Notification
+    from biwak.projects.locks import try_lock_projects_of
+
+    items = set(
+        Notification.objects.filter(mail=pk).values_list("event__item", flat=True)
+    )
+    items.discard(None)
+    return not items or try_lock_projects_of(*items, job="outbox") is not None
+
+
 SENT = "sent"
 FAILED = "failed"
 RATE_LIMITED = "rate-limited"
@@ -136,6 +160,8 @@ EXPIRED = "expired"
 DROPPED = "dropped"
 HELD = "held"
 REBUILT = "rebuilt"
+# A project of its notifications held by somebody else: the next run
+BUSY = "busy"
 
 # The kinds an address marked undeliverable stops (specs/mail-sending.md),
 # and "No mails" (``MailDelivery.NONE``, decided 2026-11-28); what somebody
