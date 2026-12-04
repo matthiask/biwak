@@ -2660,7 +2660,7 @@ a case twin of somebody invited meanwhile.
 - An attachment's copied download URL ends a day after the file is
   edited out of every text of its item; `files.md` says so (7).
 
-**Data:** whether `activity/0034` gave up unlinked mails in production
-(bug 3, deployed 2026-12-03) and whether case twins exist (6) need a
-copy pulled after that deploy: the local one is from 2026-11-29 (no case
-twins then).
+**Data** (a copy pulled 2026-12-04, after the deploy): no outbox row was
+ever given up or failed in production, so `activity/0034` gave up
+nothing (bug 3 left no damage, fixed in the migration for other
+databases); no two accounts' addresses differ only in case (6).
