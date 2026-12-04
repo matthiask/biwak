@@ -42,7 +42,18 @@ coming in are `notifications.md`.
   that was deployed got a new key (a repeat of an attempt that reached
   Resend just before could go twice: accepted). Resend
   keeps keys 24 hours, **so nothing is tried after 24 hours**: such rows
-  are given up. With other transports (SMTP) a crash between sending and
+  are given up. A mail the outbox built again (held for the working
+  time or the return, rebuilt after an edit) continues the one it came
+  from: given up 24 hours after that one's first attempt
+  (`trying_since`, carried on the new row, on the notifications put
+  back and on the summaries held; found 2026-12-04, the risks of
+  verification round 16: each new row restarted the 24 hours, so while
+  the mailer was down a mail held every evening was never given up and
+  the admins never told). Held past that, it's given up at its release
+  without another attempt. A row never tried carries nothing (a mail
+  held before its first attempt counts from then). The new row has a
+  new key, so an attempt that timed out but reached Resend may go twice
+  (accepted 2026-12-04 by the user). With other transports (SMTP) a crash between sending and
   our commit would send twice.
 - **Giving up** tells the admins in one mail per run (kind,
   recipients, subject, attempts, last error, a link to the admin)

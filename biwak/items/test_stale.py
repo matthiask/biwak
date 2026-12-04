@@ -893,6 +893,7 @@ class WarningRetryTest(StaleBase):
 
     def test_in_quiet_hours(self):
         self.bob.quiet_hours = True
+        self.bob.working_from = dt.time(7)
         self.bob.working_until = dt.time(8, 1)
         self.bob.save()
         self.assertEqual(
@@ -900,18 +901,18 @@ class WarningRetryTest(StaleBase):
         )
         self.assertEqual(self.to_bob(), [])
         held = self.bobs().get(given_up_at=None)
-        self.assertEqual(held.created_at, NOW.replace(day=8, hour=8))
-        self.assertEqual(self.retry(NOW.replace(day=8, hour=8)), {outbox.SENT: 1})
+        self.assertEqual(held.created_at, NOW.replace(day=8, hour=7))
+        self.assertEqual(self.retry(NOW.replace(day=8, hour=7)), {outbox.SENT: 1})
         self.assertEqual(len(self.to_bob()), 1)
 
     def test_away(self):
-        self.bob.away_until = NOW.date() + dt.timedelta(days=2)
+        self.bob.away_until = NOW.date()
         self.bob.save()
         self.assertEqual(
             self.retry(NOW.replace(hour=8, minute=2)), {outbox.HELD: 1, outbox.SENT: 1}
         )
-        self.assertEqual(self.retry(NOW.replace(day=9, hour=23)), {})
-        self.assertEqual(self.retry(NOW.replace(day=10, hour=0)), {outbox.SENT: 1})
+        self.assertEqual(self.retry(NOW.replace(hour=23)), {})
+        self.assertEqual(self.retry(NOW.replace(day=8, hour=0)), {outbox.SENT: 1})
         self.assertEqual(len(self.to_bob()), 1)
 
 

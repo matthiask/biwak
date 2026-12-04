@@ -59,16 +59,16 @@ class CheckinRetryTest(CheckinTestCase):
     def test_a_summary_while_away(self):
         """Waits with the summaries held, goes after the return"""
         self.summary_failing()
-        self.bob.away_until = dt.date(2027, 3, 24)
+        self.bob.away_until = dt.date(2027, 3, 23)
         self.bob.save()
         self.assertEqual(
             self.retry("2027-03-23 07:02"), {outbox.HELD: 1, outbox.SENT: 1}
         )
         self.assertEqual(self.recipients(), [self.ada.email])
         self.assertTrue(HeldSummary.objects.filter(user=self.bob).exists())
-        self.run_at("2027-03-24 23:59")
+        self.run_at("2027-03-23 23:59")
         self.assertEqual(self.sent(), [])
-        self.run_at("2027-03-25 00:00")
+        self.run_at("2027-03-24 00:00")
         (message,) = self.sent(self.bob)
         self.assertIn("answers of 22 March 2027", message.subject)
 

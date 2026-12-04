@@ -33,19 +33,22 @@ from biwak.outbox.models import Kind as MailKind
 logger = logging.getLogger(__name__)
 
 
-def after_commit(build, occurrence, people):
+def after_commit(build, occurrence, people, *, trying_since=None):
     """Sends ``build(person, occurrence)`` to each of the people once the
     transaction has committed, if they're still active and see the question
     then (like ``biwak.activity.mails._deliverable()``) and want mails
     ("No mails" stops these too); a mail which can't
     be sent is logged and doesn't keep the others from going out.
     ``occurrence`` may be several of one question, oldest first (the
-    summaries held while away, ``summary_mail()``)."""
+    summaries held while away, ``summary_mail()``). ``trying_since``: when
+    the mail it continues was first tried (``outbox.sending.since()``)."""
     pks = [person.pk for person in people]
-    transaction.on_commit(lambda: _send_all(build, occurrence, pks), robust=True)
+    transaction.on_commit(
+        lambda: _send_all(build, occurrence, pks, trying_since), robust=True
+    )
 
 
-def _send_all(build, occurrence, pks):
+def _send_all(build, occurrence, pks, trying_since=None):
     occurrences = occurrence if isinstance(occurrence, list) else [occurrence]
     first = occurrences[0]
     # As it is now, not as it was loaded
@@ -81,6 +84,7 @@ def _send_all(build, occurrence, pks):
                     person=user,
                     item=item,
                     source=source,
+                    trying_since=trying_since,
                 )
         except Exception:
             logger.exception("Sending a check-in mail failed")

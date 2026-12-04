@@ -218,6 +218,11 @@ class HeldSummary(models.Model):
         verbose_name=_("person"),
     )
     created_at = models.DateTimeField(_("created at"), default=timezone.now)
+    # When the mail it continues was first tried: a mail built again (held
+    # or rebuilt by the outbox) is given up 24 hours after that (found
+    # 2026-12-04, the risks of verification round 16: each new row
+    # restarted the 24 hours, never given up while the mailer was down)
+    trying_since = models.DateTimeField(_("trying since"), null=True, blank=True)
 
     class Meta:
         constraints = [

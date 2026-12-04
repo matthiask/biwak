@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Biwak\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-04 16:05+0100\n"
+"POT-Creation-Date: 2026-12-04 16:11+0100\n"
 "PO-Revision-Date: 2026-11-22 14:00+0100\n"
 "Last-Translator: Biwak\n"
 "Language-Team: German\n"
@@ -1838,6 +1838,10 @@ msgstr "als ungelesen markiert am"
 #: biwak/activity/models.py
 msgid "held at"
 msgstr "zurückgehalten am"
+
+#: biwak/activity/models.py biwak/checkins/models.py biwak/outbox/models.py
+msgid "trying since"
+msgstr "Versuche seit"
 
 #: biwak/activity/models.py
 msgid "pushed at"

@@ -24,7 +24,8 @@ from functools import partial
 from django.conf import settings
 from django.core import mail as django_mail
 from django.db import transaction
-from django.db.models import Exists, OuterRef, Q
+from django.db.models import Exists, OuterRef, Q, Value
+from django.db.models.functions import Coalesce, Least
 from django.urls import reverse
 from django.utils import timezone
 
@@ -56,6 +57,7 @@ def send(
     projects=(),
     added=None,
     source=None,
+    trying_since=None,
     now=None,
     held_until=None,
 ):
@@ -66,7 +68,8 @@ def send(
     (``_recipient()``). ``projects``: their IDs, the recipient must still be in one of them.
     ``added``: an "added you" mail's actor and message (``_narrow()``).
     ``source``: what a check-in summary or stale to-dos mail tells about
-    (``_rebuild_from_source()``).
+    (``_rebuild_from_source()``). ``trying_since``: the first attempt of
+    the mail it continues (``since()``), given up 24 hours after it.
     ``now``: when it was made (the notification mails' run), also the
     first attempt's time. ``held_until``: not sent before then (the
     recipient's quiet hours or time away), by ``retry()``, dated then."""
@@ -92,6 +95,7 @@ def send(
         projects=list(projects),
         added=added,
         source=source,
+        trying_since=trying_since,
     )
     if not held_until:
         transaction.on_commit(
@@ -363,7 +367,30 @@ def _changed_comments(notifications, built_at):
     return edited or bool(deleted), deleted
 
 
-def _put_back(notifications, *, held_at=None):
+def since(row):
+    """When the mail the row is (or continues) was first tried, which a
+    mail built again from it carries on (``trying_since``) and which it's
+    given up 24 hours after (found 2026-12-04, the risks of verification
+    round 16: each mail built again while its recipient's mails waited
+    restarted the 24 hours, so while the mailer was down one was never
+    given up and the admins never told); None for a row never tried"""
+    if row.trying_since:
+        return row.trying_since
+    return row.created_at if row.attempts else None
+
+
+def _carry(queryset, trying_since):
+    """``trying_since`` on the rows of ``queryset``, the earlier one where
+    they have one"""
+    if trying_since is not None:
+        queryset.update(
+            trying_since=Least(
+                Coalesce("trying_since", Value(trying_since)), Value(trying_since)
+            )
+        )
+
+
+def _put_back(notifications, *, held_at=None, trying_since=None):
     """The notifications wait to be mailed again, as never mailed; one
     whose event has an unsent notification for the person since (a
     mention added meanwhile, ``notify._tell()``) goes, that one tells
@@ -382,6 +409,8 @@ def _put_back(notifications, *, held_at=None):
     Notification.objects.filter(Exists(waiting), pk__in=pks).delete()
     held = {"held_at": held_at} if held_at else {}
     Notification.objects.filter(pk__in=pks).update(sent_at=None, mail=None, **held)
+    # The mail built from them is given up when this one would have been
+    _carry(Notification.objects.filter(pk__in=pks), trying_since)
 
 
 def _edited_texts(notifications, built_at):
@@ -463,6 +492,7 @@ def _rebuild(row, now):
     _put_back(
         [n for n in notifications if n.pk not in deleted],
         held_at=now if mails_held(person, now) else None,
+        trying_since=since(row),
     )
     _give_up(
         row,
@@ -519,6 +549,7 @@ def _tell_added_again(row, person, projects, now):
         actor=User.objects.filter(pk=row.added.get("actor")).first(),
         message=row.added.get("message", ""),
         now=now,
+        trying_since=since(row),
     )
 
 
@@ -544,7 +575,7 @@ def _hold(row, now):
     person, notifications = _mailed(row)
     if not notifications or not mails_held(person, now):
         return False
-    _put_back(notifications, held_at=now)
+    _put_back(notifications, held_at=now, trying_since=since(row))
     _give_up(
         row,
         now,
@@ -574,7 +605,7 @@ def _hold_again(row, now):
         return False
     if occurrences := (row.source or {}).get("occurrences"):
         _give_up(row, now, " ".join(p for p in [HELD_REASON, row.last_error] if p))
-        _hold_summary(person, occurrences)
+        _hold_summary(person, occurrences, trying_since=since(row))
         return True
     _give_up(row, now, " ".join(p for p in [HELD_AGAIN_REASON, row.last_error] if p))
     if (release := next_release(person, now)) is not None:
@@ -584,12 +615,13 @@ def _hold_again(row, now):
             person=person,
             item=row.item_id,
             source=row.source,
+            trying_since=since(row),
             held_until=release,
         )
     return True
 
 
-def _hold_summary(person, occurrences):
+def _hold_summary(person, occurrences, *, trying_since=None):
     """The summary of ``occurrences`` (IDs) waits for the person with the
     summaries held, which ``checkins.operations.send_held_summaries()``
     builds and checks when their mails may go"""
@@ -603,6 +635,10 @@ def _hold_summary(person, occurrences):
             )
         ],
         ignore_conflicts=True,
+    )
+    _carry(
+        HeldSummary.objects.filter(user=person, occurrence__in=occurrences),
+        trying_since,
     )
 
 
@@ -626,7 +662,7 @@ def _rebuild_from_source(row, now):
             "Not sent: an answer was edited or deleted since, the mail is built again."
         )
         _give_up(row, now, " ".join(p for p in [reason, row.last_error] if p))
-        _hold_summary(person, occurrences)
+        _hold_summary(person, occurrences, trying_since=since(row))
         return True
     if row.kind == Kind.STALE and (todos := source.get("todos")) is not None:
         return _rebuild_stale(row, person, todos, now)
@@ -665,7 +701,11 @@ def _rebuild_stale(row, person, todos, now):
     release = next_release(person, now) if mails_held(person, now) else now
     if items and release is not None:
         stale.mail_again(
-            person, items, now=now, held_until=release if release > now else None
+            person,
+            items,
+            now=now,
+            held_until=release if release > now else None,
+            trying_since=since(row),
         )
     return True
 
@@ -725,7 +765,7 @@ def _check(row, *, now, fresh=False):
         )
         _give_up(row, now, error[:2000])
         return EXPIRED
-    if now >= row.created_at + GIVE_UP_AFTER:
+    if now >= (row.trying_since or row.created_at) + GIVE_UP_AFTER:
         _give_up(row, now, row.last_error)
         return GIVEN_UP
     if fresh:
@@ -850,7 +890,8 @@ def tell_admins(rows):
     lines = [
         f"- {row.get_kind_display()} to {', '.join(row.recipients)}:"
         f" {row.subject!r}, {row.attempts} attempts, since"
-        f" {timezone.localtime(row.created_at):%Y-%m-%d %H:%M}; {row.last_error}"
+        f" {timezone.localtime(row.trying_since or row.created_at):%Y-%m-%d %H:%M};"
+        f" {row.last_error}"
         for row in rows
     ]
     url = settings.BASE_URL.rstrip("/") + reverse(
