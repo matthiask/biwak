@@ -543,6 +543,18 @@ class _ListVisibilityMeanwhile(Exception):
     whether it goes into the "(internal)" twin (``Importer._todo()``)"""
 
 
+class _TwinGroup:
+    """The twin of the group ``group`` (Basecamp's ``key``) in the
+    "(internal)" twin a to-do goes into, found or made under the to-do's
+    lock, in its transaction, in the twin as it is then (found 2026-12-04
+    in verification round 15: made before in a twin merged meanwhile,
+    "The group belongs to another list." stopped the run;
+    ``Importer._group_in()``)"""
+
+    def __init__(self, group, key):
+        self.group, self.key = group, key
+
+
 class _FileGoneMeanwhile(Exception):
     """The row of a file imported before, which a text being converted
     uses, was deleted meanwhile (``ops.delete_unused()``): its transaction
@@ -2881,7 +2893,9 @@ class Importer(Resolver):
         stays where it is, ``_place()``)"""
         return nested and parent is None and twinned is not None and not self.dry
 
-    def _internal_list(self, todo_rec, group, creator, where=None, *, make=True):
+    def _internal_list(
+        self, todo_rec, group, creator, where=None, *, make=True, later=False
+    ):
         """The internal list "<list> (internal)" of the list (or card
         table) being imported in a project (``where``, by default the
         list's), and the group of that title in it (created when needed;
@@ -2918,6 +2932,9 @@ class Importer(Resolver):
             item = twin
         if item is None or group is None:
             return item, None
+        if later and not self.dry:
+            # Found or made with the to-do, under its lock (``_group_in()``)
+            return item, _TwinGroup(group, self._group_key)
         return item, self._internal_group(item, group)
 
     def _twin(self, bc_type, container, original_type, where, create, *, make=True):
@@ -3143,30 +3160,41 @@ class Importer(Resolver):
             and (original is None or found.pk != original.pk)
         )
 
-    def _internal_group(self, item, group):
-        """The twin of the group being imported in the internal list ``item``:
-        by its mapping, so a group renamed in Basecamp isn't doubled (found
-        2026-11-28); by its title for twins made before they had one; made
-        when missing. None (ungrouped) when deleted in Biwak. The mapping
-        of one in another list's twin (in another project, ``_twin()``) is
-        "<type>::Internal::<project pk>"."""
-        bc_type, bc_id = self._group_key
+    def _internal_group(self, item, group, group_key=None, *, make=True):
+        """The twin of the group being imported (``group_key``, by default
+        ``_group_key``) in the internal list ``item``: by its mapping, so a
+        group renamed in Basecamp isn't doubled (found 2026-11-28); by its
+        title for twins made before they had one; made when missing. None
+        (ungrouped) when deleted in Biwak. The mapping of one in another
+        list's twin (in another project, ``_twin()``; or in the new twin of
+        a twin merged into a list clients see, ``_shown_by_merge()``) is
+        "<type>::Internal::<project pk>"; one pointing at a group of
+        another list still is replaced (made in a twin merged meanwhile by
+        a run before verification round 15's fix, which stopped every
+        later run). Without ``make`` it writes nothing: ``UNKNOWN`` for
+        one it would make (``_group_in()``)."""
+        bc_type, bc_id = group_key or self._group_key
         key = bc_type + INTERNAL
         mapped, found = self._mapping(key, bc_id)
         if found is not None and found.todolist_id != item.pk:
             key = f"{key}::{item.project_id}"
             mapped, found = self._mapping(key, bc_id)
-        if mapped is not None and found is None:
+        if found is not None and found.todolist_id != item.pk:
+            found = None
+        elif mapped is not None and found is None:
             made_again = self._twins_made_again.get(item.pk)
             if made_again is None or mapped.imported_at >= made_again:
                 return None
             # Deleted with its twin, made again with it (``_twin()``), in
             # this run or a later one (verification round 9: only in the
             # same run); one deleted in the twin made again stays deleted
-            mapped.delete()
-            self._mappings[key, bc_id] = None
+            if make and not self.dry:
+                mapped.delete()
+                self._mappings[key, bc_id] = None
         if found is None:
             found = item.todolist.groups.filter(title=group.title).first()
+            if not make:
+                return UNKNOWN if found is None else found
             if found is None and not self.dry:
                 found = ops.create_group(
                     todolist=item.todolist,
@@ -3177,6 +3205,14 @@ class Importer(Resolver):
             if found is not None and not self.dry:
                 self._remember(key, bc_id, found)
         return found
+
+    def _group_in(self, todolist, group, *, make=True):
+        """The group a to-do goes into in ``todolist``: ``group``, or for a
+        ``_TwinGroup`` its twin there (``_internal_group()``), found or made
+        under the to-do's lock, in the list as it is then"""
+        if not isinstance(group, _TwinGroup):
+            return group
+        return self._internal_group(todolist, group.group, group.key, make=make)
 
     def _rename_twin(self, bc_type, rec, **fields):
         """The internal twins of a visible list, card table or folder (its
@@ -3858,6 +3894,7 @@ class Importer(Resolver):
                 creator,
                 found.project if isinstance(found, Item) else None,
                 make=needed,
+                later=True,
             )
             if (
                 needed
@@ -3913,7 +3950,8 @@ class Importer(Resolver):
                     todolist=item,
                     title=title,
                     creator=creator,
-                    group=group,
+                    # The list as it is under the lock (``_follow_lists()``)
+                    group=self._group_in(item, group),
                     notes=notes(),
                     **dates(),
                     **repeat,
@@ -4120,7 +4158,11 @@ class Importer(Resolver):
         if self.dry or (now and todo.parent_id == todolist.pk):
             return
         group_id = Todo.objects.get(item=todo).group_id
-        if (todo.parent_id, group_id) != (todolist.pk, group.pk if group else None):
+        wanted = self._group_in(todolist, group, make=False)
+        if (todo.parent_id, group_id) != (
+            todolist.pk,
+            wanted.pk if isinstance(wanted, Group) else wanted,
+        ):
             changing = self._now() if now else self._changing(rec, todo, [Action.MOVED])
             # Out of the trash or into it with the move, under its lock
             with self._locked(todo):
@@ -4132,7 +4174,12 @@ class Importer(Resolver):
                     return
                 was_in = self._trashed_at(todo.parent_id)
                 with changing:
-                    ops.move_todo(todo, todolist=todolist, group=group, actor=None)
+                    ops.move_todo(
+                        todo,
+                        todolist=todolist,
+                        group=self._group_in(todolist, group),
+                        actor=None,
+                    )
                 todo.refresh_from_db()
                 self._out_of_trash(todo, was_in, rec)
                 self._in_trash(todo)

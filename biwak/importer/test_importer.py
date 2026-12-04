@@ -6650,6 +6650,86 @@ class ListMergedLaterTest(ImportCase):
         self.assertIn_("Hide the peels", budget, group="Week 1")
         self.assertEqual(visibility.check(), [])
 
+    def grouped_twin(self):
+        """An internal to-do in the group "Week 1" imported (its twin has
+        the group's twin), and a new one"""
+        self.add(
+            "/todolists/3014/todos.json",
+            0,
+            3092,
+            "Hide the peels",
+            visible_to_clients=False,
+        )
+        self.run_import()
+        self.assertIn_(
+            "Hide the peels", self.item("Kitchen plan (internal)"), group="Week 1"
+        )
+        self.add(
+            "/todolists/3014/todos.json",
+            0,
+            3097,
+            "Hide the knives",
+            visible_to_clients=False,
+        )
+
+    def test_grouped_twin_into_a_visible_list_during_a_run(self):
+        """A grouped list's twin merged into a visible list while the run
+        works in it: its group's twin is made in the target's new twin, in
+        the to-do's transaction (found 2026-12-04 in verification round 15:
+        made in the trashed twin, "The group belongs to another list."
+        stopped this run and every later one)"""
+        self.grouped_twin()
+        ops.create_list(
+            project=self.project, title="Menu", creator=self.ada, visible=True
+        )
+        with self.merged_during_run("Kitchen plan (internal)", "Menu", at_todo=3097):
+            self.run_import()
+        twin = self.item("Menu (internal)")
+        self.assertIn_("Hide the knives", twin, group="Week 1")
+        self.assertFalse(
+            Group.objects.filter(
+                todolist_id=self.item("Kitchen plan (internal)").pk
+            ).exists()
+        )
+        self.run_import()
+        self.assertIn_("Hide the knives", twin, group="Week 1")
+        self.assertEqual(visibility.check(), [])
+
+    def test_grouped_twin_with_a_group_left_in_the_trashed_twin(self):
+        """A group's twin a run before the fix made in the trashed twin, and
+        its mapping: replaced, the run goes on"""
+        self.grouped_twin()
+        ops.create_list(
+            project=self.project, title="Menu", creator=self.ada, visible=True
+        )
+        self.merge("Kitchen plan (internal)", "Menu")
+        left = ops.create_group(
+            todolist=self.item("Kitchen plan (internal)").todolist, title="Week 1"
+        )
+        twin_type = importer_module.GROUP + importer_module.INTERNAL
+        mapped = ImportedObject.objects.get(basecamp_type=twin_type, basecamp_id=3014)
+        mapped.pk, mapped.object_id = None, left.pk
+        mapped.basecamp_type = f"{twin_type}::{self.project.pk}"
+        mapped.save()
+        self.run_import()
+        self.assertIn_("Hide the knives", self.item("Menu (internal)"), group="Week 1")
+        self.assertEqual(visibility.check(), [])
+
+    def test_grouped_twin_into_an_internal_list_during_a_run(self):
+        """Into an internal list: into the group's twin merged along"""
+        self.grouped_twin()
+        menu = ops.create_list(
+            project=self.project, title="Menu", creator=self.ada, visible=False
+        )
+        with self.merged_during_run("Kitchen plan (internal)", "Menu", at_todo=3097):
+            self.run_import()
+        self.assertIn_("Hide the knives", menu, group="Week 1")
+        self.assertIn_("Hide the peels", menu, group="Week 1")
+        self.assertEqual(Group.objects.filter(title="Week 1").count(), 2)
+        self.run_import()
+        self.assertIn_("Hide the knives", menu, group="Week 1")
+        self.assertEqual(visibility.check(), [])
+
     def show_budget(self):
         """Budget made visible to clients in Basecamp: its internal to-do
         goes into its own "(internal)" twin"""
@@ -6808,6 +6888,75 @@ class ListMergedLaterTest(ImportCase):
         twin = self.item("Budget (internal)")
         self.assertIn_("Hide the receipts", twin)
         self.assertIn_("Count the coins", twin)
+        self.assertEqual(visibility.check(), [])
+
+
+class CardTwinMergedDuringRunTest(ImportCase):
+    """A card table's twin merged into another list while the run works in
+    it: its column's twin is found or made in the list the card goes into
+    under the card's lock (found 2026-12-04 in verification round 15: made
+    in the trashed twin, "The group belongs to another list." stopped the
+    run)"""
+
+    def setUp(self):
+        data = self.client_.data
+        data["/card_tables/600.json"]["visible_to_clients"] = True
+        cards = data["/card_tables/lists/6001/cards.json"]
+        cards[0]["visible_to_clients"] = True
+        cards.append(
+            cards[0]
+            | {"id": 60012, "title": "Secret card", "visible_to_clients": False}
+        )
+        self.run_import()
+        self.assertEqual(
+            self.item("Secret card").parent.title, "Planning board (internal)"
+        )
+        cards.append(
+            cards[1]
+            | {
+                "id": 60013,
+                "title": "Another secret",
+                "updated_at": "2026-03-01T08:00:00.000Z",
+            }
+        )
+
+    def run_merged(self, target):
+        merged, todo = [], Importer._todo
+
+        def todo_(importer, rec, *args):
+            if rec["id"] == 60013 and not merged:
+                merged.append(True)
+                ops.merge_list(
+                    self.item("Planning board (internal)"), into=target, actor=self.ada
+                )
+            return todo(importer, rec, *args)
+
+        with mock.patch.object(Importer, "_todo", todo_):
+            self.run_import()
+        self.run_import()
+
+    def assertIn_(self, title, todolist):
+        item = self.item(title)
+        self.assertEqual(
+            (item.parent, item.status, item.is_client_visible, item.todo.group.title),
+            (todolist, Status.ACTIVE, False, "Triage"),
+        )
+
+    def test_into_a_visible_list(self):
+        menu = ops.create_list(
+            project=self.project, title="Menu", creator=self.ada, visible=True
+        )
+        self.run_merged(menu)
+        self.assertIn_("Another secret", self.item("Menu (internal)"))
+        self.assertEqual(visibility.check(), [])
+
+    def test_into_an_internal_list(self):
+        menu = ops.create_list(
+            project=self.project, title="Menu", creator=self.ada, visible=False
+        )
+        self.run_merged(menu)
+        self.assertIn_("Another secret", menu)
+        self.assertIn_("Secret card", menu)
         self.assertEqual(visibility.check(), [])
 
 
