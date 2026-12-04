@@ -181,7 +181,12 @@ The form is `biwak/projects/invitations.py` with `frontend/invite.js`;
   Decided on the person read again under their row's lock, as "Edit the
   name…": named or made own staff meanwhile, kept or refused; an
   account deleted meanwhile refuses its row with "The account of … was
-  deleted meanwhile." (found 2026-12-03, verification round 14).
+  deleted meanwhile." (found 2026-12-03, verification round 14). Every
+  person with an account is read again so and checked again as before
+  the locks: deactivated meanwhile, the row is refused with "This person
+  has been deactivated: activate them first." instead of being taken for
+  somebody waiting and activated again (found 2026-12-04, the risks of
+  verification round 15).
 - The new-project modal invites from its rows the same way, filled in
   from the address too, without a role (`organizations.md`, decided
   2026-11-22).

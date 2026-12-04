@@ -313,6 +313,23 @@ class Invited:
     name_given: str = ""
 
 
+def _read_again(user, *, actor, waiting):
+    """``user``, who has an account, read again under their row's lock
+    (as "Edit the name…", ``set_name(actor=)``, found 2026-12-03,
+    verification round 14) and checked again as ``_invitee()`` checks
+    them: ``InvitationError`` for an account deleted or deactivated
+    meanwhile (found 2026-12-04, the risks of verification round 15:
+    taken for somebody waiting and activated again)."""
+    try:
+        org_ops.read_person_again(
+            user, list(User.objects.select_for_update().filter(pk=user.pk))
+        )
+    except ValidationError as exc:
+        raise InvitationError(exc.messages[0]) from exc
+    _check_invitable(user, actor=actor, waiting=waiting)
+    return user
+
+
 def _name_given(user, full_name, *, actor):
     """A name given for a person with an account: filled in when they have
     none and the actor may change it (``activation.can_change()``, the
@@ -320,20 +337,12 @@ def _name_given(user, full_name, *, actor):
     verification round 7); refused, saying why, for an account without one
     (decided 2026-11-29 by the user, verification round 8: "Kept …'s name"
     for no name). Returns ``Invited.name_given``. Decided on the person
-    read again under their row's lock, as "Edit the name…"
-    (``set_name(actor=)``, found 2026-12-03, verification round 14):
-    ``InvitationError`` for an account deleted meanwhile."""
+    as ``_read_again()`` read them."""
     from biwak.accounts import operations as account_ops
     from biwak.organizations import activation
 
     if not full_name.strip():
         return ""
-    try:
-        org_ops.read_person_again(
-            user, list(User.objects.select_for_update().filter(pk=user.pk))
-        )
-    except ValidationError as exc:
-        raise InvitationError(exc.messages[0]) from exc
     if user.full_name:
         return "kept"
     if not activation.can_change(actor, user):
@@ -342,6 +351,24 @@ def _name_given(user, full_name, *, actor):
         user, full_name=full_name, short_name=user.short_name, actor=actor
     )
     return "set"
+
+
+def _check_invitable(user, *, actor, waiting):
+    """``InvitationError`` for a person with an account who can't be
+    invited: deactivated, waiting to be activated but not locked
+    (``waiting``), or waiting and the actor may not activate them"""
+    from biwak.organizations import activation
+
+    if user.left_at is not None:
+        raise InvitationError(
+            _("This person has been deactivated: activate them first.")
+        )
+    if not user.is_active and user.pk not in waiting:
+        raise InvitationError(str(locks.Busy()))
+    if not user.is_active and not activation.can_change(actor, user):
+        # Waiting to be activated: who may activate them (decided
+        # 2026-11-28, ``activation.can_change()``)
+        raise InvitationError(_("Only admins invite your own staff."))
 
 
 def _invitee(
@@ -361,20 +388,10 @@ def _invitee(
     (``locks.lock_access()``); somebody else waiting started meanwhile and
     is refused (``locks.Busy``'s text: their projects aren't locked; found
     2026-12-03, the risks of verification round 14)."""
-    from biwak.organizations import activation
 
     user = User.objects.filter(email__iexact=email).first()
     if user is not None:
-        if user.left_at is not None:
-            raise InvitationError(
-                _("This person has been deactivated: activate them first.")
-            )
-        if not user.is_active and user.pk not in waiting:
-            raise InvitationError(str(locks.Busy()))
-        if not user.is_active and not activation.can_change(actor, user):
-            # Waiting to be activated: who may activate them (decided
-            # 2026-11-28, ``activation.can_change()``)
-            raise InvitationError(_("Only admins invite your own staff."))
+        _check_invitable(user, actor=actor, waiting=waiting)
         return user, False
     if message := org_ops.misfit_message(
         organization, is_client=is_client, name=full_name.strip() or email
@@ -471,6 +488,7 @@ def invite_people(projects, people, *, actor, notify=NOTIFY_TAGGED, message=""):
         ),
         projects=projects,
     )
+    waiting_ids = {user.pk for user in waiting_locked}
     locked = lock_projects(*(project.pk for project in projects))
     projects = [locked[project.pk] for project in projects]
     if archived := [project for project in projects if project.archived_at]:
@@ -493,12 +511,16 @@ def invite_people(projects, people, *, actor, notify=NOTIFY_TAGGED, message=""):
                 is_client=row.get("is_client", True),
                 organization=row.get("organization"),
                 invitation_message=message,
-                waiting={user.pk for user in waiting_locked},
+                waiting=waiting_ids,
             )
             name_given = (
                 ""
                 if created
-                else _name_given(user, row.get("full_name", ""), actor=actor)
+                else _name_given(
+                    _read_again(user, actor=actor, waiting=waiting_ids),
+                    row.get("full_name", ""),
+                    actor=actor,
+                )
             )
         except InvitationError as exc:
             errors[index] = str(exc)
