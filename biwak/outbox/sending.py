@@ -313,6 +313,26 @@ def _not_wanted(row):
     return ""
 
 
+def _not_due(row):
+    """Why a check-in question mail's retry isn't wanted any more, or "":
+    its person isn't due for the occurrence any more, as
+    ``checkins.operations.due()`` decides (no longer asked, the question
+    paused or its project archived, answered, a newer occurrence; decided
+    2026-12-04 by the user, the risks of verification round 16). Rows
+    made before ``source`` was stored go as they are."""
+    from biwak.checkins.operations import due
+
+    occurrence = (row.source or {}).get("occurrence")
+    if row.kind != Kind.CHECKIN or occurrence is None:
+        return ""
+    person = _recipient(row)
+    if person is None or person is DELETED:
+        return ""
+    if any(each.pk == occurrence for each in due(person)):
+        return ""
+    return "Not sent: the question isn't due for them any more."
+
+
 def _changed_comments(notifications, built_at):
     """``(changed, deleted)``: whether a notification tells of a comment
     (``commented``) deleted, or edited after ``built_at``, or gone; the
@@ -715,7 +735,7 @@ def _check(row, *, now, fresh=False):
     # 2026-11-28, verification: the retry after it skipped the check) and
     # the first attempt of a held mail, made long before (found 2026-12-03,
     # verification round 14)
-    if reason := _undeliverable(row) or _not_wanted(row):
+    if reason := _undeliverable(row) or _not_wanted(row) or _not_due(row):
         # Quietly, like expired login codes: nothing for the admins to do
         _give_up(row, now, " ".join(part for part in [reason, row.last_error] if part))
         return DROPPED

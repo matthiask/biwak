@@ -64,7 +64,13 @@ coming in are `notifications.md`.
   check-in's mails: `OutgoingMail.item`), no recipient who can still see
   the item, trashed or deleted meanwhile too ("Not sent: the recipient
   can't see it any more.", decided 2026-11-29 by the user, verification
-  round 4). Mails not about one item (digests, batches, stale to-dos,
+  round 4); a check-in question's retry also once the person isn't due
+  for it any more, as `checkins.operations.due()` decides (removed from
+  "People asked", the question paused, its project archived, answered,
+  a newer occurrence; "Not sent: the question isn't due for them any
+  more.", decided 2026-12-04 by the user, the risks of verification
+  round 16: it went to somebody removed from "People asked"; the row
+  keeps its occurrence, `source`). Mails not about one item (digests, batches, stale to-dos,
   the mail after quiet hours of several items) aren't given up that way:
   they're built again without what the person can't see (below).
   A notification mail's or digest's retry (decided 2026-11-29 by the

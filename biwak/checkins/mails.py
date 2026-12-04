@@ -58,12 +58,14 @@ def _send_all(build, occurrence, pks):
         .exclude(mail_delivery=MailDelivery.NONE)
     )
     # A summary's retry checks its answers and builds it again
-    # (``outbox.sending._rebuild_from_source()``)
-    source = (
-        {"occurrences": [each.pk for each in occurrences]}
-        if build is summary_mail
-        else None
-    )
+    # (``outbox.sending._rebuild_from_source()``), a question's checks the
+    # person is still due for it (``outbox.sending._not_due()``)
+    if build is summary_mail:
+        source = {"occurrences": [each.pk for each in occurrences]}
+    elif build is question_mail:
+        source = {"occurrence": first.pk}
+    else:
+        source = None
     for user in people.order_by("pk"):
         try:
             with (

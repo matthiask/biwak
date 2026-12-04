@@ -140,3 +140,54 @@ class AnswerMailRetryTest(CheckinTestCase):
         (message,) = self.sent(self.bob)
         self.assertIn("Great", message.body)
         self.assertNotIn("Fine", message.body)
+
+
+class QuestionNotDueTest(CheckinTestCase):
+    """A question mail's retry is dropped once the person isn't due for it
+    any more, as ``due()`` decides (decided 2026-12-04 by the user, the
+    risks of verification round 16)"""
+
+    def setUp(self):
+        super().setUp()
+        with (
+            time_machine.travel(at("2027-03-22 09:00"), tick=False),
+            failing(),
+            self.assertLogs("biwak.outbox.sending", "WARNING"),
+        ):
+            self.run_at("2027-03-22 09:00")
+        self.sent()
+
+    def retry(self):
+        with time_machine.travel(at("2027-03-22 09:05"), tick=False):
+            return outbox.retry(now=at("2027-03-22 09:05"))
+
+    def assert_dropped(self):
+        self.assertEqual(self.retry(), {outbox.DROPPED: 1, outbox.SENT: 1})
+        self.assertEqual(self.recipients(), [self.ada.email])
+        row = OutgoingMail.objects.get(recipients=[self.bob.email])
+        self.assertTrue(
+            row.last_error.startswith(
+                "Not sent: the question isn't due for them any more."
+            )
+        )
+
+    def test_removed_from_people_asked(self):
+        ops.set_people(self.item, [self.ada], actor=self.ada)
+        self.assert_dropped()
+
+    def test_paused(self):
+        ops.pause(self.item, actor=self.ada)
+        self.assertEqual(self.retry(), {outbox.DROPPED: 2})
+
+    def test_project_archived(self):
+        from biwak.projects import operations as project_ops
+
+        project_ops.archive_project(self.project, actor=self.ada)
+        self.assertEqual(self.retry(), {outbox.DROPPED: 2})
+
+    def test_answered(self):
+        ops.answer(self.item, user=self.bob, content="Fine")
+        self.assert_dropped()
+
+    def test_still_due(self):
+        self.assertEqual(self.retry(), {outbox.SENT: 2})

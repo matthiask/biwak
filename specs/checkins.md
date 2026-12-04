@@ -312,7 +312,10 @@ Traps the tests cover (`schedule.py`):
   whose mail failed and is retried while their mails wait, or after an
   answer was edited or trashed, waits the same way and is built then;
   a question's retry waits for the working time or the return (decided
-  2026-12-04 by the user, verification round 16, `mail-sending.md`).
+  2026-12-04 by the user, verification round 16, `mail-sending.md`),
+  and is dropped once the person isn't due for it any more (`due()`:
+  no longer asked, paused, archived, answered; decided 2026-12-04 by
+  the user, the risks of verification round 16).
 
 ## Summaries and replies
 
