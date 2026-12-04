@@ -2958,3 +2958,63 @@ up after 24 hours of trying (`specs/mail-sending.md`). Still left: the
 importer creates organizations without the name locks; two new
 people of one organization in one invitation, one of them invited twice
 at once, lock out of order (three transactions at once).
+
+### Round 17 (2026-12-04): round 16's fixes, without the import
+
+Four areas, an agent each, read-only in worktrees at `c4ca2e3c`: the
+outbox's delivery; what rebuilt mails say; file references; people,
+organizations and locks. Every bug shown with a throwaway test, run
+again in this session. The two-step `deliver()` held: no double send
+found.
+
+**To fix**
+
+1. Files: `references.py` finds code spans with its own scanner, the
+   renderer with markdown-it's inline rules and linkify: a backtick in a
+   link's title or destination, an autolink or a linkified URL pairs
+   differently, so a file still shown counts as unused and is deleted
+   (also: uploads never linked, copies without the file, public links'
+   404, mails' raw keys).
+2. Files, a leak: a reference inside code is nobody's; an edit that
+   doesn't touch it (staff closing a client's fence, deleting a
+   backtick) makes it a reference again, new in that save, credited to
+   the editor and shared (`new_references()`, `live.merge()`).
+3. Files: forwarded mails' (and replies') attached files go below the
+   text; an unclosed fence or an indented line in the text puts them in
+   code: never linked, deleted the next day.
+4. Mails, a leak: a digest retry's "Needs you today" and "Waiting on
+   others" aren't checked (`activity/mails.py:1073`): a client's retried
+   digest names a to-do moved into an internal list; a person removed
+   from the project gets its title.
+5. Stale mails go to somebody made a client (first send and retry;
+   `stale._deliverable()`, `still_warned()`), with "Keep open" links a
+   client can use.
+6. "I'm back" (and working times changed) doesn't release held question,
+   stale and "added you" mails (`held_until` fixed when held): a daily
+   question is then dropped as not due, never mailed.
+7. A summary's retry goes after unsubscribing or choosing no mails,
+   unless an answer changed (then `send_held_summaries()` drops it).
+8. Outbox: `retry()` tells the admins only after its loop: a run killed
+   (the CronJob's 300 s deadline while Resend times out) or an exception
+   in one row loses the notice of rows already given up, and one row
+   that raises blocks those behind it.
+9. Outbox: a held question, stale or "added you" mail for somebody away
+   more than a year (`next_release()` looks 370 days ahead) is given up
+   and never sent again; notifications are kept.
+10. People: the invite page is a 500 when a new organization it names
+    was created meanwhile (`create_organization()`'s `ValidationError`).
+11. People: two invitations of the same two new addresses in opposite
+    order deadlock (the email index), a 500.
+12. Locks: `lock_values()` waits without the request's lock timeout
+    (`locks.py:582`): a request waits as long as the holder runs.
+13. Teams: renaming one deleted meanwhile is a 500 (`NotUpdated`).
+14. Django admin: adding a person whose address an invitation creates at
+    the same moment is a 500 (`IntegrityError`).
+
+**Risks** (not shown): `_put_back()` drops `tried_for` of a merged
+notification; a 429 doesn't count as trying, so a lasting quota block
+never gives up (`_check()` and `tried()` disagree); a run judges expiry
+and quiet hours by its start; `tried_for` survives a skipped
+notification brought back; a stale mail with the same to-dos goes with
+old titles; an existing person's role isn't named to the second of two
+double invitations; `lock_values()` isn't in `CHECK_LOCK_ORDER`.
