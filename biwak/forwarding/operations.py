@@ -220,7 +220,7 @@ def _refuse(mail, status, *, user):
             [recipient],
             headers=headers,
         )
-    outbox.send(message, MailKind.REPLY_REFUSED)
+    outbox.send(message, MailKind.REPLY_REFUSED, person=user)
 
 
 # Filing -----------------------------------------------------------------------

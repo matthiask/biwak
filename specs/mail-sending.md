@@ -31,11 +31,16 @@ coming in are `notifications.md`.
   attempt (the run stops, the row waits a minute).
 - **No double sends:** `deliver()` locks the row
   (`select_for_update(skip_locked)`), and an `Idempotency-Key`
-  (`<host>/outgoing-mail/<id>/<created>`: installations may share a
+  (`<host>/outgoing-mail/<id>/<created>/<to>`: installations may share a
   Resend account, and a recreated database starts at the same IDs again,
   which Resend refuses for 24 hours when the body differs; the creation
-  time added 2026-11-23 after that happened) makes Resend answer a repeat
-  with the first mail's ID. Resend
+  time added 2026-11-23 after that happened; `<to>` a hash of the
+  recipients, added 2026-12-04: a retry going to its person's new
+  address is another mail, which Resend refused under the first
+  attempt's key for a day, the risks of verification round 15) makes
+  Resend answer a repeat with the first mail's ID. Rows waiting when
+  that was deployed got a new key (a repeat of an attempt that reached
+  Resend just before could go twice: accepted). Resend
   keeps keys 24 hours, **so nothing is tried after 24 hours**: such rows
   are given up. With other transports (SMTP) a crash between sending and
   our commit would send twice.
@@ -94,8 +99,14 @@ coming in are `notifications.md`.
   other sent anyway). Rows made before the link got theirs by that
   time, except two of one run to one person, which go as they are.
   Addresses that aren't a person's never stop a mail. The person
-  checked is the row's (`OutgoingMail.person`, set for notification
-  mails, digests, "added you", check-ins and stale to-dos), not whoever
+  checked is the row's (`OutgoingMail.person`, set for every mail to one
+  person: notification mails, digests, "added you", check-ins, stale
+  to-dos, and since 2026-12-04 invitations, "Reset sign-in…", security
+  mails and refused replies to the person's own address; found
+  2026-12-04, the risks of verification round 15: an invitation's retry
+  after the typo in its address was corrected and the person
+  deactivated went to the typo; decided 2026-12-04 by the user: they
+  carry their person like notification mails), not whoever
   has its address, and the retry goes to their address now (found
   2026-12-04, verification round 15: a retry after the address changed
   found nobody by it and skipped every check, sent to the old address

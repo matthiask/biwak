@@ -823,7 +823,9 @@ def send_invitation(projects, user, *, actor):
             sender(_("%(name)s (Biwak)") % {"name": actor}),
             [user.email],
         )
-    outbox.send(message, MailKind.INVITATION)
+    # Their person: a retry checks them and goes to their address then
+    # (decided 2026-12-04 by the user, verification round 15)
+    outbox.send(message, MailKind.INVITATION, person=user)
 
 
 def can_manage_project(user):

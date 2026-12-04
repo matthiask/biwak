@@ -16,6 +16,7 @@ hours, the time we try at most.
 """
 
 import datetime as dt
+import hashlib
 import logging
 from email.utils import formataddr, parseaddr
 from functools import partial
@@ -97,13 +98,17 @@ def send(
 
 def idempotency_key(row):
     """The row's ID, with the installation's host (more than one
-    installation may share a Resend account) and the row's creation time
+    installation may share a Resend account), the row's creation time
     (a recreated database starts at the same IDs again, which Resend
-    refuses for 24 hours when the body differs)"""
+    refuses for 24 hours when the body differs) and its recipients,
+    hashed: a retry going to its person's address now (``_readdress()``)
+    is another mail, which Resend would refuse under the first one's key
+    (found 2026-12-04, verification round 15)"""
     from biwak.activity.mails import host
 
     created = row.created_at.astimezone(dt.UTC).strftime("%Y%m%dT%H%M%S.%fZ")
-    return f"{host()}/outgoing-mail/{row.pk}/{created}"
+    to = hashlib.sha256(",".join(row.recipients).lower().encode()).hexdigest()
+    return f"{host()}/outgoing-mail/{row.pk}/{created}/{to[:16]}"
 
 
 def deliver(pk, *, now=None, fresh=False):

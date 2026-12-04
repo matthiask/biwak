@@ -69,4 +69,4 @@ def send(change, user, *, now=None):
             sender("Biwak"),
             [user.email],
         )
-    outbox.send(message, Kind.ACCOUNT)
+    outbox.send(message, Kind.ACCOUNT, person=user)
