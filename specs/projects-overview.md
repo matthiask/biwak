@@ -100,7 +100,10 @@ Decided 2026-11-20: by activity by default, or alphabetical.
   already. `fairy_tasks` recomputes both columns from the events every
   night (`RECOMPUTE_ACTIVITY_SQL` in `biwak/projects/operations.py`;
   reactions, events of trashed items and, for clients, of items not
-  visible now don't count). Projects without events sort last, by name.
+  visible now and events recorded as internal, a public link or "Keep
+  open" on a visible to-do, don't count, as in `record()`: found
+  2026-12-04, verification round 16; the data migration keeps the
+  statement as it was then). Projects without events sort last, by name.
 - **The switch:** "Activity" and "A–Z", `?order=activity|name`, a small
   filter form remembered in the browser (`ui.md`; decided 2026-11-21,
   not a field on `User`).

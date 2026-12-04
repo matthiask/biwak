@@ -3,7 +3,36 @@
 from django.db import migrations, models
 
 from biwak.audit.operations import audit_tables
-from biwak.projects.operations import RECOMPUTE_ACTIVITY_SQL
+
+
+# ``biwak.projects.operations.RECOMPUTE_ACTIVITY_SQL`` as it was then:
+# ``activity_event.is_client_visible``, which it checks since 2026-12-04,
+# doesn't exist yet here (activity 0009)
+RECOMPUTE_ACTIVITY_SQL = """
+UPDATE projects_project p SET
+  last_activity_at = a.last_activity,
+  last_client_activity_at = a.last_client_activity
+FROM (
+  SELECT p2.id,
+    (SELECT max(e.created_at) FROM activity_event e
+       LEFT JOIN items_item i ON i.id = e.item_id
+       WHERE e.project_id = p2.id AND e.action <> 'reacted'
+         AND e.actor_id IS NOT NULL
+         AND (i.id IS NULL OR i.status <> 'trashed')
+    ) AS last_activity,
+    (SELECT max(e.created_at) FROM activity_event e
+       JOIN items_item i ON i.id = e.item_id
+       WHERE e.project_id = p2.id AND e.action <> 'reacted'
+         AND e.actor_id IS NOT NULL
+         AND i.status <> 'trashed' AND i.is_client_visible
+    ) AS last_client_activity
+  FROM projects_project p2
+) a
+WHERE a.id = p.id AND (
+  p.last_activity_at IS DISTINCT FROM a.last_activity
+  OR p.last_client_activity_at IS DISTINCT FROM a.last_client_activity
+)
+"""
 
 
 class Migration(migrations.Migration):

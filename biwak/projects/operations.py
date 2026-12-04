@@ -1375,8 +1375,10 @@ def unarchive_project(project, *, actor):
 # The stored activity times (specs/projects-overview.md). ``record()`` keeps
 # them current; this recomputes them from the events: events of trashed
 # items don't count, and the client column only counts items visible to
-# clients now; reactions and changes by nobody (no actor) don't count, as
-# in ``record()``. Used by ``fairy_tasks`` and the data migration.
+# clients now, and not events recorded as internal on them (a public link,
+# "Keep open": found 2026-12-04, verification round 16); reactions and
+# changes by nobody (no actor) don't count, as in ``record()``. Used by
+# ``fairy_tasks``; the data migration has the statement as it was then.
 RECOMPUTE_ACTIVITY_SQL = """
 UPDATE projects_project p SET
   last_activity_at = a.last_activity,
@@ -1394,6 +1396,7 @@ FROM (
        WHERE e.project_id = p2.id AND e.action <> 'reacted'
          AND e.actor_id IS NOT NULL
          AND i.status <> 'trashed' AND i.is_client_visible
+         AND e.is_client_visible
     ) AS last_client_activity
   FROM projects_project p2
 ) a
