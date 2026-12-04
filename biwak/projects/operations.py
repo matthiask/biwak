@@ -11,7 +11,7 @@ from typing import NamedTuple
 
 from django.core.exceptions import ValidationError
 from django.core.mail import EmailMessage
-from django.db import connection, models, transaction
+from django.db import IntegrityError, connection, models, transaction
 from django.db.models import Q
 from django.db.models.functions import Lower
 from django.template.loader import render_to_string
@@ -420,23 +420,40 @@ def _invitee(
         # Suggested by the domain only: not where they don't fit, nor for
         # others than admins into the own organization
         organization = None
-    if org_ops.lock_joined(organization) is not None and (
-        message := org_ops.misfit_message(
-            organization, is_client=is_client, name=full_name.strip() or email
-        )
-    ):
-        # Changed meanwhile (``lock_joined()``)
-        raise InvitationError(message)
-    user = User.objects.create_user(
-        email,
-        full_name=full_name.strip(),
-        is_client=is_client,
-        organization=organization,
-        invited_by=actor,
-        invited_at=timezone.now(),
-        invitation_message=invitation_message,
-        created_by_invitation=True,
-    )
+    try:
+        # A savepoint: its rollback releases the organization's lock too
+        with transaction.atomic():
+            if org_ops.lock_joined(organization) is not None and (
+                message := org_ops.misfit_message(
+                    organization, is_client=is_client, name=full_name.strip() or email
+                )
+            ):
+                # Changed meanwhile (``lock_joined()``)
+                raise InvitationError(message)
+            user = User.objects.create_user(
+                email,
+                full_name=full_name.strip(),
+                is_client=is_client,
+                organization=organization,
+                invited_by=actor,
+                invited_at=timezone.now(),
+                invitation_message=invitation_message,
+                created_by_invitation=True,
+            )
+    except ValidationError as exc:
+        # Merged or deleted meanwhile (``lock_joined()``): the row's error,
+        # not a 500 (found 2026-12-04, verification round 16)
+        raise InvitationError(exc.messages[0]) from exc
+    except IntegrityError:
+        # Invited at the same time by somebody else, whose transaction made
+        # the account first (``accounts_user_email_ci``): added as somebody
+        # who has one (decided 2026-12-04 by the user, verification round
+        # 16; a 500 before)
+        user = User.objects.filter(email__iexact=email).first()
+        if user is None:
+            raise
+        _check_invitable(user, actor=actor, waiting=waiting)
+        return user, False
     return user, True
 
 
@@ -496,6 +513,20 @@ def invite_people(projects, people, *, actor, notify=NOTIFY_TAGGED, message=""):
             "project": archived[0].name
         }
         raise InvitationErrors(dict.fromkeys(range(len(people)), message))
+    # The rows of the people with an account, locked before any
+    # organization's (``_invitee()``'s ``lock_joined()``), in
+    # ``lock_access()``'s order: merging an organization locks its people's
+    # rows, then its own (found 2026-12-04, verification round 16: an
+    # existing person's row taken after a new one's organization, a
+    # deadlock with a merge); ``_read_again()`` reads them again
+    list(
+        User.objects
+        .annotate(lower_email=Lower("email"))
+        .filter(lower_email__in=addresses)
+        .order_by("pk")
+        .select_for_update()
+        .values_list("pk", flat=True)
+    )
     errors, done, seen, waiting = {}, [], set(), []
     for index, row in enumerate(people):
         email = User.objects.normalize_email(row["email"].strip())
@@ -1375,8 +1406,10 @@ def unarchive_project(project, *, actor):
 # The stored activity times (specs/projects-overview.md). ``record()`` keeps
 # them current; this recomputes them from the events: events of trashed
 # items don't count, and the client column only counts items visible to
-# clients now; reactions and changes by nobody (no actor) don't count, as
-# in ``record()``. Used by ``fairy_tasks`` and the data migration.
+# clients now, and not events recorded as internal on them (a public link,
+# "Keep open": found 2026-12-04, verification round 16); reactions and
+# changes by nobody (no actor) don't count, as in ``record()``. Used by
+# ``fairy_tasks``; the data migration has the statement as it was then.
 RECOMPUTE_ACTIVITY_SQL = """
 UPDATE projects_project p SET
   last_activity_at = a.last_activity,
@@ -1394,6 +1427,7 @@ FROM (
        WHERE e.project_id = p2.id AND e.action <> 'reacted'
          AND e.actor_id IS NOT NULL
          AND i.status <> 'trashed' AND i.is_client_visible
+         AND e.is_client_visible
     ) AS last_client_activity
   FROM projects_project p2
 ) a

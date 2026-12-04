@@ -216,6 +216,26 @@ class RecomputeTest(OverviewTestCase):
         self.assertEqual(p.last_activity_at, when("2026-11-01 10:00"))
         self.assertEqual(p.last_client_activity_at, when("2026-11-01 10:00"))
 
+    def test_staff_only_events_dont_count_for_clients(self):
+        """Events recorded as internal on a visible item (a public link,
+        "Keep open") date the project for staff only, in ``record()`` and
+        the recomputation alike (found 2026-12-04, verification round 16:
+        the nightly job dated clients' projects by them)"""
+        from biwak.items import stale
+        from biwak.public_links.operations import create_public_link
+
+        todo = ops.create_todo(todolist=self.shared, title="A", creator=self.ada)
+        hour_ago = timezone.now() - dt.timedelta(hours=1)
+        Event.objects.update(created_at=hour_ago)
+        project_ops.recompute_activity()
+        create_public_link(todo, days=7, actor=self.ada)
+        stale.keep(todo, actor=self.ada)
+        self.assertEqual(reload(self.project).last_client_activity_at, hour_ago)
+        project_ops.recompute_activity()
+        p = reload(self.project)
+        self.assertEqual(p.last_client_activity_at, hour_ago)
+        self.assertGreater(p.last_activity_at, hour_ago)
+
     def test_projects_without_events(self):
         project_ops.recompute_activity()
         p = reload(self.project)
@@ -233,15 +253,20 @@ class RecomputeTest(OverviewTestCase):
 
 class MigrationFillTest(OverviewTestCase):
     def test_migration_uses_the_nightly_sql(self):
-        """The data migration runs the same statement as fairy_tasks"""
+        """The data migration runs the statement of fairy_tasks as it was
+        then, before events knew whether clients see them (checked since
+        2026-12-04, verification round 16)"""
         from importlib import import_module
 
         migration = import_module("biwak.projects.migrations.0002_project_activity")
-        self.assertIs(
-            migration.RECOMPUTE_ACTIVITY_SQL, project_ops.RECOMPUTE_ACTIVITY_SQL
+        self.assertEqual(
+            migration.RECOMPUTE_ACTIVITY_SQL,
+            project_ops.RECOMPUTE_ACTIVITY_SQL.replace(
+                "\n         AND e.is_client_visible", ""
+            ),
         )
         self.assertIn(
-            project_ops.RECOMPUTE_ACTIVITY_SQL,
+            migration.RECOMPUTE_ACTIVITY_SQL,
             [getattr(op, "sql", None) for op in migration.Migration.operations],
         )
 

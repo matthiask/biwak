@@ -52,6 +52,33 @@ class AdminTest(TestCase):
         )
         self.assertContains(response, "There is always your own organization")
 
+    def test_adding_checks_the_name_and_the_domains(self):
+        """As the pages do (``clean_name()``, ``clean_domains()``): the own
+        organization's domain or a free-mail one in a client organization
+        made "own staff can't invite staff at the own domains" moot (found
+        2026-12-04, verification round 16: the add form saved them)"""
+        self.own.domains = ["team.example"]
+        self.own.save()
+        url = "/admin/organizations/organization/add/"
+        data = {"domains": "", "kind": "client", "signin": "codes"}
+        for name, domains, error in [
+            ("Example Shop", "team.example", "team.example belongs to Example Team"),
+            ("Example Shop", "gmail.com", "gmail.com is a free-mail domain"),
+            ("example  agency", "", "There is an organization called"),
+        ]:
+            with self.subTest(domains=domains, name=name):
+                response = self.client.post(
+                    url, data | {"name": name, "domains": domains}
+                )
+                self.assertContains(response, error)
+        self.assertFalse(Organization.objects.filter(name="Example Shop"))
+        response = self.client.post(
+            url, data | {"name": " Example  Shop ", "domains": "Shop.example"}
+        )
+        self.assertEqual(response.status_code, 302)
+        shop = Organization.objects.get(name="Example Shop")
+        self.assertEqual(shop.domains, ["shop.example"])
+
     def test_people_pick_theirs(self):
         ada = person("Ada")
         response = self.client.get(f"/admin/accounts/user/{ada.pk}/change/")

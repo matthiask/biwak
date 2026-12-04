@@ -462,7 +462,10 @@ on the hot path.
     marked meanwhile, found 2026-11-29, verification round 11), and who
     moves into one (moved, the admin's save or adding, an invitation
     creating them) locks its row
-    `FOR KEY SHARE` after their own and reads it again
+    `FOR KEY SHARE` after their own and reads it again (an invitation
+    locks the rows of every person of the round who has an account
+    before: found 2026-12-04, verification round 16, a deadlock with a
+    merge)
     (`org_ops.lock_joined()`): merged or deleted meanwhile, "…was merged
     into another one or deleted meanwhile."; made the own one or no
     longer, `Busy` (the projects locked were chosen by it); another kind,

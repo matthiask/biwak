@@ -357,10 +357,13 @@ Mitarbeitende ohne Namen, eingeladen von jemandem, der kein Admin ist,
 „Nur Admins geben den eigenen Mitarbeitenden einen Namen: … bleibt ohne
 Namen.“) Vom Import angelegte
 Personen, die auf die Aktivierung warten, werden aktiviert und bekommen
-die Einladung, die alle ihre Projekte nennt. Lässt sich eine Zeile nicht
+die Einladung, die alle ihre Projekte nennt. Wer im gleichen Moment von
+jemand anderem eingeladen wird, wird hinzugefügt wie eine Person mit
+einem Konto. Lässt sich eine Zeile nicht
 einladen (jemand, der nicht mehr dabei ist und zuerst aktiviert werden
 muss, eigene Mitarbeitende, eingeladen von jemandem, der kein Admin
-ist), wird
+ist, eine Organisation, die inzwischen mit einer anderen zusammengeführt
+wurde), wird
 niemand eingeladen, und das Formular sagt, welche Zeile falsch ist.
 
 **Eine persönliche Notiz:** Unter den Zeilen (im Einladungsformular und

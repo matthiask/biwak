@@ -2,12 +2,16 @@
 every change that would make an admin an external is refused, with what to
 do first"""
 
+from unittest import mock
+
 from django.core.exceptions import ValidationError
 from django.test import TestCase
 
+from biwak.accounts.admin import UserAdmin
 from biwak.accounts.models import APIToken
 from biwak.organizations import operations as org_ops
 from biwak.organizations.models import Organization
+from biwak.projects import locks
 from biwak.test_utils import external, organization, person
 
 
@@ -78,6 +82,40 @@ class AdminsTest(TestCase):
         self.assertEqual(self.root.organization, self.own)
         # Into the own one is fine
         org_ops.set_organization(self.other_admin, self.own, actor=self.root)
+
+    def test_the_django_admin_checks_again_under_the_locks(self):
+        """The form's check (``User.clean()``) ran before the locks, on
+        the organization as the request read it: with the own mark moved
+        meanwhile, ticking "is admin" saved an external admin (found
+        2026-12-04, verification round 16)"""
+        bob = person("Bob", organization=self.own)
+        real = UserAdmin.save_model
+
+        def save_model(*args, **kwargs):
+            with locks.meanwhile():
+                Organization.objects.filter(pk=self.own.pk).update(kind="external")
+                Organization.objects.filter(pk=self.agency.pk).update(kind="own")
+            return real(*args, **kwargs)
+
+        self.client.force_login(self.root)
+        with mock.patch.object(UserAdmin, "save_model", save_model):
+            response = self.client.post(
+                f"/admin/accounts/user/{bob.pk}/change/",
+                {
+                    "email": bob.email,
+                    "full_name": bob.full_name,
+                    "short_name": "",
+                    "language": "",
+                    "organization": self.own.pk,
+                    "is_active": "on",
+                    "is_admin": "on",
+                },
+                follow=True,
+            )
+        self.assertContains(response, "an external can&#x27;t be an admin")
+        # Rolled back, the moved mark with it (one transaction in a test)
+        bob.refresh_from_db()
+        self.assertFalse(bob.is_admin)
 
     def test_through_the_api_and_the_page(self):
         _token, secret = APIToken.create_for(user=self.root, title="T", access="write")
