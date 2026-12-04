@@ -345,6 +345,13 @@ Traps the tests cover (`schedule.py`):
   by the user, verification round 3): the summaries, or for who chose
   "a mail for each answer" (or "no mails") "You won't get mails about
   the answers …".
+- **The question mail** links to the answer form ("Answer") and, like
+  other mails about one item (`notifications.md`, "Content"), to the
+  question at the top ("Open this check-in question →") and with a
+  button below ("Open this check-in question", the plain text "Open
+  this check-in question: URL" in both places; decided 2026-12-04 by
+  the user, verification round 15: it had neither). The summary keeps
+  its link to the question at the end.
 - **Replying** to the question mail answers that occurrence
   (`reply_headers()` in `biwak/checkins/mails.py`, `notifications.md`);
   the summary has no `Reply-To`.

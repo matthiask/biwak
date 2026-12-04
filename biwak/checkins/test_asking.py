@@ -81,6 +81,20 @@ class AskingTest(CheckinTestCase):
         self.assertEqual(message.extra_headers["Auto-Submitted"], "auto-generated")
         self.assertIn("https://biwak.example.org", message.alternatives[0].content)
 
+    def test_question_mail_links_to_the_question(self):
+        """At the top and with a button below, like other mails about one
+        item (decided 2026-12-04 by the user, verification round 15)"""
+        self.run_at("2027-03-22 09:00")
+        message = self.sent(self.ada)[0]
+        url = f"https://biwak.example.org{self.item.get_absolute_url()}"
+        self.assertTrue(
+            message.body.startswith(f"Open this check-in question: {url}\n")
+        )
+        self.assertEqual(message.body.count(f"Open this check-in question: {url}"), 2)
+        html = message.alternatives[0].content
+        self.assertEqual(html.count(f'href="{url}"'), 2)
+        self.assertEqual(html.count("Open this check-in question"), 2)
+
     def test_no_question_mail_with_no_mails(self):
         """ "No mails" stops check-in mails too (decided 2026-11-21)"""
         from biwak.accounts.models import MailDelivery

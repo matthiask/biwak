@@ -41,7 +41,8 @@ it anymore (they left the project) aren't added anywhere.
 ## Answering
 
 When the question is due, everybody asked gets a mail with a link to
-the answer form. Anybody who can see the question may answer too, asked
+the answer form, and links to the question at the top and below ("Open
+this check-in question"). Anybody who can see the question may answer too, asked
 or not ("Answer" on the question's page). Open the link, write your answer (Markdown, with
 mentions and attachments) and "Save the answer". When the mail says
 "Reply to this mail to answer.", replying to it answers too. Answering again changes your answer. Staff bring their answer back

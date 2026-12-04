@@ -575,7 +575,8 @@ large).
   button below the item ("Open this to-do", the plain text "Open this
   to-do: URL" in both places), named by its kind (`mails.OPEN`); the
   title stays a link too (decided 2026-12-03 by the user: the link back
-  was hard to spot). Digests keep their linked titles. Clients aren't told where an item
+  was hard to spot), check-in question mails too (decided 2026-12-04
+  by the user, `checkins.md`). Digests keep their linked titles. Clients aren't told where an item
   moved (notifications of moves from before moving became silent): the
   name may be internal.
 - **Headers:** `From: "Ada Lovelace (Biwak)" <DEFAULT_FROM_EMAIL>`;

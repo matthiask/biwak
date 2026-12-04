@@ -48,7 +48,8 @@ verlassen), kommen nirgends dazu.
 ## Antworten
 
 Wenn die Frage fällig ist, bekommen alle Gefragten eine Mail mit einem
-Link zum Antwortformular. Alle, die die Frage sehen können, dürfen auch
+Link zum Antwortformular und Links zur Frage oben und unten („Diese
+Check-in-Frage öffnen“). Alle, die die Frage sehen können, dürfen auch
 antworten, gefragt oder nicht („Antworten“ auf der Seite der Frage).
 Öffne den Link, schreibe deine Antwort (Markdown, mit Erwähnungen und
 Anhängen) und „Antwort speichern“. Steht in der Mail „Antworte auf diese
