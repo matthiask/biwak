@@ -342,9 +342,32 @@ def _check_touch(actor, *organizations, person=None):
         raise PermissionError(str(TOUCH_MESSAGE))
 
 
+# "bwko": the advisory locks' first key for organizations' names and domains
+NAMES_NAMESPACE = int.from_bytes(b"bwko")
+
+
+def lock_names(*, names=(), domains=None):
+    """The locks of the names and the domains organizations are about to
+    get (``locks.lock_values()``, ``None`` skipped), first in the
+    operation, all at once: two creates or renames with one name or
+    domain at the same moment check one after the other, the second gets
+    the error ``clean_name()`` or ``clean_domains()`` gives (found
+    2026-12-04, the risks of verification round 16: one name was a 500,
+    one domain went to both)"""
+    if isinstance(domains, str):
+        domains = domains.replace(",", " ").split()
+    locks.lock_values(
+        NAMES_NAMESPACE,
+        [
+            *(f"name:{normalize_name(name)}" for name in names if name is not None),
+            *(f"domain:{normalize_domain(domain)}" for domain in domains or ()),
+        ],
+    )
+
+
 def clean_name(name, *, instance=None):
     """The normalized name, ``ValidationError`` when empty or taken
-    (ignoring case and spaces)"""
+    (ignoring case and spaces); under ``lock_names()`` in the operations"""
     name = normalize_name(name)
     if not name:
         raise ValidationError(_("Enter a name."))
@@ -628,6 +651,7 @@ def create_organization(*, name, domains=(), kind=Kind.CLIENT, actor, move=()):
     2026-11-28); ``move`` are people without an organization at its domains
     who move into it (``newcomers()``)"""
     _check_manage(actor)
+    lock_names(names=[name], domains=domains)
     if move:
         # Their access changes: the locks of the projects they see
         # (``locks.lock_access()``)
@@ -703,6 +727,8 @@ def update_organization(
         # Admins always: moving the own mark in the Django admin, they're
         # in the organization marked, not yet own staff
         _check_manage(actor)
+    # Before any other lock (``lock_names()``)
+    lock_names(names=[name], domains=domains)
     converting = (
         kind == Kind.CLIENT
         and Organization.objects.filter(pk=org.pk, kind=Kind.EXTERNAL).exists()
@@ -926,12 +952,15 @@ def delete_organization(org, *, actor):
     """Only organizations nobody belongs to, never the own organization; an
     external one by staff too (nobody moves, decided 2026-11-28)"""
     _check_manage(actor)
+    # Who moves in at the same moment is waited for (``lock_joined()``);
+    # decided on as it is now: merged or deleted meanwhile, refused (found
+    # 2026-12-04, the risks of verification round 16: "deleted", nothing
+    # was), marked the own one meanwhile too
+    read_again(org, lock=True)
     if org.is_own:
         raise ValidationError(
             _("Your own organization always exists: rename it instead.")
         )
-    # Who moves in at the same moment is waited for (``lock_joined()``)
-    Organization.objects.select_for_update().filter(pk=org.pk).exists()
     if org.people.exists():
         raise ValidationError(
             _("People belong to %(organization)s: merge it instead.")

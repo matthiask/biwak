@@ -20,7 +20,10 @@ Named "team" because "group" is a list's heading (`core.md`).
   and the members with the people picker) and Delete (a question), also
   in the palette. Nowhere else: not in the Django admin, not on a
   person's page. Externals and clients don't.
-- **A team** has a name (unique, ignoring case) and members: any active
+- **A team** has a name (unique, ignoring case; checked under the
+  name's lock, `team_ops.lock_name()`: two at the same moment with one
+  name, the second gets the form's error, decided 2026-12-04, the risks
+  of verification round 16: it was a 500) and members: any active
   or inactive person, staff, externals and clients alike ("Client X's
   people").
 - **Only staff see teams** (own staff and externals): their names and

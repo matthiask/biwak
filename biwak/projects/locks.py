@@ -579,6 +579,32 @@ def lock_created(project):
     connection.on_commit(_Mark([project.pk]))
 
 
+def lock_values(namespace, values):
+    """Transaction-level advisory locks on ``values`` ignoring case
+    (``hashtext(lower(value))`` under ``namespace``, in the keys' order,
+    all of them in one call): what
+    must stay unique, checked and written under them (an organization's
+    domains, which no constraint sees; names, which the constraint sees
+    only at the insert, a 500). Taken first in the operation, before any
+    project lock, row lock or write: nobody waits for them holding
+    anything else (found 2026-12-04, the risks of verification round 16).
+    A request waits for them as for any lock (``waiting_at_most()``)."""
+    values = sorted({str(value) for value in values if value})
+    if not values or not connection.in_atomic_block:
+        return
+    with connection.cursor() as cursor:
+        cursor.execute(
+            "SELECT DISTINCT hashtext(lower(v)) AS k FROM unnest(%s::text[]) v"
+            " ORDER BY k",
+            [values],
+        )
+        keys = [row[0] for row in cursor.fetchall()]
+    _execute(
+        ["pg_advisory_xact_lock(%s, %s)"] * len(keys),
+        [param for key in keys for param in (namespace, key)],
+    )
+
+
 def _execute(calls, params):
     with connection.cursor() as cursor:
         cursor.execute(f"SELECT {', '.join(calls)}", params)

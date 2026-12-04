@@ -7,11 +7,12 @@ import re
 from unittest import mock
 
 from django.core.exceptions import ValidationError
-from django.test import TestCase
+from django.test import TestCase, TransactionTestCase
 from django.urls import reverse
 
 from biwak.accounts.models import User
 from biwak.audit.models import LoggedAction
+from biwak.items.test_lock_order import Race
 from biwak.teams import operations as team_ops
 from biwak.teams.models import Team, TeamMember
 from biwak.test_utils import external, person, project
@@ -251,3 +252,26 @@ class PagesTest(TestCase):
         )
         self.team.refresh_from_db()
         self.assertEqual(self.team.name, "Design team")
+
+
+class NameRaceTest(TransactionTestCase):
+    """Found 2026-12-04, the risks of verification round 16: the name was
+    checked without a lock, one name twice at the same moment was a 500
+    (the constraint)"""
+
+    def test_one_name_twice(self):
+        ada = person("Ada")
+        other = team_ops.create_team(name="Other", actor=ada)
+        for second in [
+            lambda: team_ops.create_team(name="design", actor=ada),
+            lambda: team_ops.update_team(
+                Team.objects.get(pk=other.pk), name="DESIGN", actor=ada
+            ),
+        ]:
+            Team.objects.filter(name="Design").delete()
+            race = Race(lambda: team_ops.create_team(name="Design", actor=ada), second)
+            self.assertNotIn("first", race.errors)
+            self.assertIsInstance(race.errors["second"], ValidationError)
+            self.assertIn("There is a team called", race.errors["second"].messages[0])
+        other.refresh_from_db()
+        self.assertEqual(other.name, "Other")

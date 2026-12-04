@@ -23,6 +23,15 @@ moving people without an organization along 2026-11-23; the kind stored
   foreign key, empty allowed, protected (an organization with people
   isn't deleted). Names are unique ignoring case (stored with single
   spaces); at most one is of the kind own. In the audit log.
+  Creating or changing one checks its name and domains under their
+  locks (`org_ops.lock_names()`: transaction-level advisory locks on
+  the values, `locks.lock_values()`, the first lock the operation
+  takes): two at the same moment with one name or domain, the second
+  gets the form's or the API's error ("There is an organization called
+  …", "… belongs to … already"), the Django admin's add form too
+  (decided 2026-12-04, the risks of verification round 16: one name was
+  a 500, one domain went to both organizations, after which every save
+  of either sending its domains was refused).
 - **The kind is stored** (decided by the user 2026-11-28; it was derived
   from the people, so an organization changed kind as a side effect of
   moving somebody): `kind` is `own`, `client` or `external` (`Kind`;
@@ -261,7 +270,12 @@ audit log), delete only without people. Externals manage none
   organization). What the operation refuses after the form's checks
   (a name taken meanwhile, a person moving along changed) is the form's
   error, creating as editing (found 2026-12-04, verification round 15:
-  "New organization" was a 500).
+  "New organization" was a 500). Deleting reads the organization again
+  under its row's lock too: merged or deleted meanwhile, "Example Typo
+  was merged into another one or deleted meanwhile." on the
+  organizations' list (the API a 400), as merging and editing refuse
+  (found 2026-12-04, the risks of verification round 16: it said "has
+  been deleted" and deleted nothing).
 - **Picking an organization** (`biwak/organizations/forms.py`): a text
   field completing existing names: the combobox's list (decided
   2026-11-28 by the user: "should use auto complete. Or a combo box"),

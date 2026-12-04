@@ -134,6 +134,9 @@ class OrganizationAdmin(admin.ReadWriteModelAdmin):
         joining meanwhile stayed in an organization made external, a
         conversion or single sign-on set meanwhile was undone by a
         rename)"""
+        # Before any other lock: the name and the domains are checked
+        # under theirs (``org_ops.lock_names()``)
+        org_ops.lock_names(names=[obj.name], domains=obj.domains)
         if not change:
             self._add(request, obj, form)
             return
@@ -179,6 +182,11 @@ class OrganizationAdmin(admin.ReadWriteModelAdmin):
             org_ops.mark_own(obj, actor=request.user)
 
     def _add(self, request, obj, form):
+        # Checked again under their locks: created meanwhile with one of
+        # them, the form's message (found 2026-12-04, the risks of
+        # verification round 16: a 500, or a domain in two organizations)
+        org_ops.clean_name(obj.name)
+        org_ops.clean_domains(obj.domains)
         if obj.is_own:
             # Marked through the operation (see above)
             org_ops.lock_marking_own(obj)
