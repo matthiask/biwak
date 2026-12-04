@@ -672,6 +672,29 @@ def _hold_again(row, now):
     return True
 
 
+def follow_release(person, *, now=None):
+    """The person's mails held for their working time or return (question,
+    stale to-dos and "added you" mails, made for their release: a row
+    never tried made for later) go at their release now: after "I'm back",
+    the time away or the working time changed, like their notifications
+    (``activity.mails.hold_before_release()``; found 2026-12-04,
+    verification round 17: held for the old release, a daily question
+    was dropped as not due then, never mailed). Call it after the change.
+    Returns how many moved."""
+    from biwak.accounts.quiet import next_release
+
+    now = now or timezone.now()
+    release = next_release(person, now)
+    rows = (
+        OutgoingMail.objects
+        .pending()
+        .select_for_update(skip_locked=True)
+        .filter(person=person, attempts=0, created_at__gt=now)
+        .exclude(created_at=release)
+    )
+    return rows.update(created_at=release, next_attempt_at=release)
+
+
 def _hold_summary(person, occurrences, *, tried_for=None):
     """The summary of ``occurrences`` (IDs) waits for the person with the
     summaries held, which ``checkins.operations.send_held_summaries()``

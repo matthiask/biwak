@@ -535,10 +535,11 @@ def set_notification_settings(
     given; raises ``ValidationError`` for working hours which end before
     they start or quiet hours without working days"""
     fields = []
-    if any(
+    timing = any(
         value is not None
         for value in [quiet_hours, working_days, working_from, working_until]
-    ):
+    )
+    if timing:
         from biwak.activity.mails import hold_before_release
 
         # What waits now goes at the next release after the change
@@ -580,10 +581,7 @@ def set_notification_settings(
         user.quiet_hours = bool(quiet_hours)
         fields.append("quiet_hours")
     if working_days is not None:
-        days = sorted(set(working_days))
-        if any(day not in range(7) for day in days):
-            raise ValidationError(gettext("Working days are 0 (Monday) to 6 (Sunday)."))
-        user.working_days = days
+        user.working_days = _working_days(working_days)
         fields.append("working_days")
     if working_from is not None:
         user.working_from = working_from
@@ -597,6 +595,20 @@ def set_notification_settings(
         raise ValidationError(gettext("Choose at least one working day."))
     if fields:
         user.save(update_fields=fields)
+    if timing:
+        from biwak.outbox.sending import follow_release
+
+        # The mails held for the working time go at the next release now
+        follow_release(user)
+
+
+def _working_days(days):
+    """Sorted, without repeats; raises ``ValidationError`` for others than
+    0 to 6"""
+    days = sorted(set(days))
+    if any(day not in range(7) for day in days):
+        raise ValidationError(gettext("Working days are 0 (Monday) to 6 (Sunday)."))
+    return days
 
 
 @transaction.atomic

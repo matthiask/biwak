@@ -220,7 +220,9 @@ coming in are `notifications.md`.
   recipient's mails wait, it goes again then."), however far away the
   return is (`quiet.next_release()`; found 2026-12-04, verification
   round 17: it looked a year ahead, and such a mail, an "added you" one
-  too, for somebody away longer was given up and never sent). What a summary or the
+  too, for somebody away longer was given up and never sent). Held
+  that way, they follow "I'm back", the time away and the working time
+  changed, like notifications (`quiet-hours.md`, `follow_release()`). What a summary or the
   stale to-dos mail tells about is kept on the row (`OutgoingMail.source`:
   the occurrences, the to-dos), so their retries check it too (decided
   2026-12-04 by the user, verification round 16, `_rebuild_from_source()`,

@@ -8,8 +8,9 @@ import datetime as dt
 import time_machine
 from django.utils import timezone
 
+from biwak.accounts.operations import end_away, set_away
 from biwak.activity.mails import send_mails
-from biwak.activity.operations import unsubscribe
+from biwak.activity.operations import set_notification_settings, unsubscribe
 from biwak.checkins import operations as ops
 from biwak.checkins.models import Answer, HeldSummary, Mode
 from biwak.checkins.support import CheckinTestCase, at
@@ -18,7 +19,7 @@ from biwak.outbox.models import OutgoingMail
 from biwak.outbox.test_sending import failing
 
 
-class CheckinRetryTest(CheckinTestCase):
+class RetryBase(CheckinTestCase):
     def run_at(self, text):
         with time_machine.travel(at(text), tick=False):
             return super().run_at(text)
@@ -41,6 +42,8 @@ class CheckinRetryTest(CheckinTestCase):
         ops.answer(self.item, user=self.ada, content="Fine")
         self.fail_at("2027-03-23 07:00")
 
+
+class CheckinRetryTest(RetryBase):
     def test_a_question_in_quiet_hours(self):
         self.bob.quiet_hours = True
         self.bob.working_from = dt.time(10)
@@ -113,7 +116,7 @@ class CheckinRetryTest(CheckinTestCase):
         self.assertEqual(self.retry("2027-03-23 07:02"), {outbox.SENT: 2})
 
 
-class SummaryNotWantedTest(CheckinRetryTest):
+class SummaryNotWantedTest(RetryBase):
     """A summary's retry is dropped once its person doesn't want the
     question's summaries any more, as ``send_held_summaries()`` decides
     (found 2026-12-04, verification round 17: it went after unsubscribing
@@ -148,6 +151,54 @@ class SummaryNotWantedTest(CheckinRetryTest):
         self.summary_failing()
         ops.set_mail_mode(self.item, user=self.bob, mode=Mode.EACH)
         self.assert_dropped()
+
+
+class FollowingTheReleaseTest(RetryBase):
+    """A held question's retry follows "I'm back" and changed working
+    times, like notifications (found 2026-12-04, verification round 17:
+    held for the old return, the daily question was then dropped as not
+    due, never mailed)"""
+
+    def hold(self):
+        self.fail_at("2027-03-22 09:00")
+        self.bob.away_until = dt.date(2027, 3, 26)
+        self.bob.save()
+        self.assertEqual(
+            self.retry("2027-03-22 09:02"), {outbox.HELD: 1, outbox.SENT: 1}
+        )
+        self.sent()
+
+    def held(self):
+        return OutgoingMail.objects.get(recipients=[self.bob.email], given_up_at=None)
+
+    def test_back_early(self):
+        self.hold()
+        with time_machine.travel(at("2027-03-22 09:10"), tick=False):
+            end_away(self.bob, actor=self.bob)
+        self.assertEqual(self.held().created_at, at("2027-03-22 09:10"))
+        self.assertEqual(self.retry("2027-03-22 09:10"), {outbox.SENT: 1})
+        (message,) = self.sent(self.bob)
+        self.assertEqual(message.subject, "[Website] How are you?")
+
+    def test_away_shorter(self):
+        self.hold()
+        with time_machine.travel(at("2027-03-22 09:10"), tick=False):
+            set_away(self.bob, until=dt.date(2027, 3, 22), actor=self.bob)
+        self.assertEqual(self.held().created_at, at("2027-03-23 00:00"))
+
+    def test_working_times_changed(self):
+        """Quiet hours on: back on Saturday, the start of the working time
+        on Monday"""
+        self.hold()
+        self.assertEqual(self.held().created_at, at("2027-03-27 00:00"))
+        with time_machine.travel(at("2027-03-22 09:10"), tick=False):
+            set_notification_settings(
+                self.bob,
+                quiet_hours=True,
+                working_days=[0, 1, 2, 3, 4],
+                working_from=dt.time(10),
+            )
+        self.assertEqual(self.held().created_at, at("2027-03-29 10:00"))
 
 
 class AnswerMailRetryTest(CheckinTestCase):

@@ -15,6 +15,7 @@ import time_machine
 from django.core import mail
 from django.test import override_settings
 
+from biwak.accounts.operations import end_away
 from biwak.activity.test_mails import MailsBase
 from biwak.checkins import operations as checkins
 from biwak.checkins.support import CheckinTestCase, at
@@ -299,3 +300,30 @@ class AwayLongerThanAYearTest(MailsBase):
         self.assertEqual(
             row.created_at, dt.datetime.combine(self.back, dt.time(0), tzinfo=ZURICH)
         )
+
+
+@override_settings(
+    BASE_URL="https://biwak.example.org", DEFAULT_FROM_EMAIL="biwak@example.org"
+)
+class BackEarlyAddedTest(AwayMixin, MailsBase):
+    """Held for Monday, "I'm back" on Saturday: it goes then (found
+    2026-12-04, verification round 17)"""
+
+    def test_back_on_saturday(self):
+        dora = person("Dora")
+        garden = project("Garden", members=[self.ada], all_access=False)
+        with (
+            failing(),
+            self.assertLogs("biwak.outbox.sending", "WARNING"),
+            time_machine.travel(FRIDAY, tick=False),
+            self.captureOnCommitCallbacks(execute=True),
+        ):
+            project_ops.add_member(garden, dora, actor=self.ada)
+        away_for_the_weekend(dora)
+        self.assertIn(outbox.HELD, self.retry(FRIDAY + dt.timedelta(minutes=30)))
+        saturday = FRIDAY + dt.timedelta(hours=18)
+        with time_machine.travel(saturday, tick=False):
+            end_away(dora, actor=dora)
+        mail.outbox.clear()
+        self.assertEqual(self.retry(saturday), {outbox.SENT: 1})
+        self.assertEqual([m.to for m in mail.outbox], [[dora.email]])
