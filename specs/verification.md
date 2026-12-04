@@ -2643,3 +2643,24 @@ deleted meanwhile is a 500 at the commit (`teams/operations.py`
 410 for the whole form; a deleted organization merged during an admin
 save is made again; the importer reads people once per run and may make
 a case twin of somebody invited meanwhile.
+
+**Decided** (2026-12-04, the user):
+
+- Stale to-dos: `unassigned` events before 2026-12-03 stay unmarked
+  (accepted, 1); the obsolete marking's `warned` is left out of the API
+  for clients, like "Tell them now"'s note (2).
+- A held "added you" mail waits for time away and quiet hours like a
+  notification mail's retry (3).
+- Check-in question mails link to their question at the top and with a
+  button, like other mails about one item (4).
+- The Django admin's save of a person changed meanwhile is refused
+  ("changed meanwhile, nothing saved"), as the other forms do (5).
+- Addresses are unique ignoring case, in the database; production's
+  case twins checked (and merged) first (6).
+- An attachment's copied download URL ends a day after the file is
+  edited out of every text of its item; `files.md` says so (7).
+
+**Data:** whether `activity/0034` gave up unlinked mails in production
+(bug 3, deployed 2026-12-03) and whether case twins exist (6) need a
+copy pulled after that deploy: the local one is from 2026-11-29 (no case
+twins then).
