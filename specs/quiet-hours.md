@@ -32,7 +32,9 @@ own time zone per question goes (`checkins.md`, decided 2026-11-22).
   now" wait too.
 - **Not held:** sign-in codes, security mails, invitations, mail reply
   errors, check-in questions (they're asked at their own time, which
-  the person can set). Bounce handling unchanged.
+  the person can set); a question mail's retry after a failed attempt
+  does wait, like other retries (decided 2026-12-04 by the user,
+  verification round 16, `mail-sending.md`). Bounce handling unchanged.
 - **Check-in summaries are held** (decided 2026-11-22) during quiet
   hours and while away, like other mails: `summarize_due()` keeps a
   `HeldSummary` per person whose mails wait, `send_held_summaries()`
@@ -60,7 +62,9 @@ own time zone per question goes (`checkins.md`, decided 2026-11-22).
   notification whose recipient is in quiet time is left unsent and
   looked at again on later runs; nothing is dropped. A mail that failed
   and is retried in quiet time waits the same way (`mail-sending.md`,
-  decided 2026-11-29 by the user, verification round 9).
+  decided 2026-11-29 by the user, verification round 9), check-in and
+  stale to-dos mails too (decided 2026-12-04 by the user, verification
+  round 16).
 
 ## Out of office
 

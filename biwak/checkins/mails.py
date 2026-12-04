@@ -46,7 +46,8 @@ def after_commit(build, occurrence, people):
 
 
 def _send_all(build, occurrence, pks):
-    first = occurrence[0] if isinstance(occurrence, list) else occurrence
+    occurrences = occurrence if isinstance(occurrence, list) else [occurrence]
+    first = occurrences[0]
     # As it is now, not as it was loaded
     item = Item.objects.select_related("project").get(pk=first.question.item_id)
     # Not to addresses which bounced (specs/mail-sending.md), not to people
@@ -55,6 +56,13 @@ def _send_all(build, occurrence, pks):
         who_can_see(item)
         .filter(pk__in=pks, mail_undeliverable_at__isnull=True)
         .exclude(mail_delivery=MailDelivery.NONE)
+    )
+    # A summary's retry checks its answers and builds it again
+    # (``outbox.sending._rebuild_from_source()``)
+    source = (
+        {"occurrences": [each.pk for each in occurrences]}
+        if build is summary_mail
+        else None
     )
     for user in people.order_by("pk"):
         try:
@@ -65,7 +73,13 @@ def _send_all(build, occurrence, pks):
                 message = build(user, occurrence)
             # Its own transaction: the outbox sends it once it's committed
             with transaction.atomic():
-                outbox.send(message, MailKind.CHECKIN, person=user, item=item)
+                outbox.send(
+                    message,
+                    MailKind.CHECKIN,
+                    person=user,
+                    item=item,
+                    source=source,
+                )
         except Exception:
             logger.exception("Sending a check-in mail failed")
 

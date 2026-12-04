@@ -1,0 +1,142 @@
+"""Retries of check-in mails (specs/mail-sending.md, decided 2026-12-04 by
+the user, verification round 16): they wait for the person's working
+time and return like notification mails', and a summary whose answers
+were edited since is built again"""
+
+import datetime as dt
+
+import time_machine
+from django.utils import timezone
+
+from biwak.activity.mails import send_mails
+from biwak.checkins import operations as ops
+from biwak.checkins.models import Answer, HeldSummary, Mode
+from biwak.checkins.support import CheckinTestCase, at
+from biwak.outbox import sending as outbox
+from biwak.outbox.models import OutgoingMail
+from biwak.outbox.test_sending import failing
+
+
+class CheckinRetryTest(CheckinTestCase):
+    def run_at(self, text):
+        with time_machine.travel(at(text), tick=False):
+            return super().run_at(text)
+
+    def retry(self, text):
+        with (
+            time_machine.travel(at(text), tick=False),
+            self.captureOnCommitCallbacks(execute=True),
+        ):
+            return outbox.retry(now=at(text))
+
+    def fail_at(self, text):
+        with failing(), self.assertLogs("biwak.outbox.sending", "WARNING"):
+            self.run_at(text)
+        self.sent()
+
+    def summary_failing(self):
+        self.run_at("2027-03-22 09:00")
+        self.sent()
+        ops.answer(self.item, user=self.ada, content="Fine")
+        self.fail_at("2027-03-23 07:00")
+
+    def test_a_question_in_quiet_hours(self):
+        self.bob.quiet_hours = True
+        self.bob.working_from = dt.time(10)
+        self.bob.save()
+        self.fail_at("2027-03-22 09:00")
+        self.assertEqual(
+            self.retry("2027-03-22 09:02"), {outbox.HELD: 1, outbox.SENT: 1}
+        )
+        self.assertEqual(self.recipients(), [self.ada.email])
+        row = OutgoingMail.objects.get(recipients=[self.bob.email], given_up_at=None)
+        self.assertEqual(row.created_at, at("2027-03-22 10:00"))
+        self.assertEqual(self.retry("2027-03-22 09:59"), {})
+        self.assertEqual(self.retry("2027-03-22 10:00"), {outbox.SENT: 1})
+        (message,) = self.sent(self.bob)
+        self.assertEqual(message.subject, "[Website] How are you?")
+
+    def test_a_summary_while_away(self):
+        """Waits with the summaries held, goes after the return"""
+        self.summary_failing()
+        self.bob.away_until = dt.date(2027, 3, 24)
+        self.bob.save()
+        self.assertEqual(
+            self.retry("2027-03-23 07:02"), {outbox.HELD: 1, outbox.SENT: 1}
+        )
+        self.assertEqual(self.recipients(), [self.ada.email])
+        self.assertTrue(HeldSummary.objects.filter(user=self.bob).exists())
+        self.run_at("2027-03-24 23:59")
+        self.assertEqual(self.sent(), [])
+        self.run_at("2027-03-25 00:00")
+        (message,) = self.sent(self.bob)
+        self.assertIn("answers of 22 March 2027", message.subject)
+
+    def test_a_summary_with_an_answer_edited(self):
+        self.summary_failing()
+        with time_machine.travel(at("2027-03-23 07:01"), tick=False):
+            ops.answer(self.item, user=self.ada, content="Great")
+        self.assertEqual(self.retry("2027-03-23 07:02"), {outbox.REBUILT: 2})
+        self.assertEqual(self.sent(), [])
+        self.assertTrue(
+            OutgoingMail.objects
+            .filter(recipients=[self.bob.email], given_up_at__isnull=False)
+            .get()
+            .last_error.startswith(
+                "Not sent: an answer was edited or deleted since, the mail is built"
+                " again."
+            )
+        )
+        self.run_at("2027-03-23 07:03")
+        (message,) = self.sent(self.bob)
+        self.assertIn("Great", message.body)
+        self.assertNotIn("Fine", message.body)
+
+    def test_a_summary_with_its_answer_trashed(self):
+        """Waits, like a held one, until it's restored"""
+        self.summary_failing()
+        answer = Answer.objects.get()
+        with time_machine.travel(at("2027-03-23 07:01"), tick=False):
+            self.trash(answer)
+        self.assertEqual(self.retry("2027-03-23 07:02"), {outbox.REBUILT: 2})
+        self.run_at("2027-03-23 07:03")
+        self.assertEqual(self.sent(), [])
+
+    def trash(self, answer):
+        from biwak.items import operations as items_ops
+
+        items_ops.trash(answer.item, actor=self.ada)
+
+    def test_a_summary_as_it_was(self):
+        self.summary_failing()
+        self.assertEqual(self.retry("2027-03-23 07:02"), {outbox.SENT: 2})
+
+
+class AnswerMailRetryTest(CheckinTestCase):
+    def test_edited(self):
+        """A mail per answer quoting it edited since: built again"""
+        self.run_at("2027-03-22 09:00")
+        self.sent()
+        ops.set_mail_mode(self.item, user=self.bob, mode=Mode.EACH)
+        later = timezone.now() + dt.timedelta(minutes=11)
+        with self.captureOnCommitCallbacks(execute=True):
+            ops.answer(self.item, user=self.ada, content="Fine")
+        with (
+            failing(),
+            self.assertLogs("biwak.outbox.sending", "WARNING"),
+            self.captureOnCommitCallbacks(execute=True),
+        ):
+            send_mails(now=later)
+        with (
+            time_machine.travel(later + dt.timedelta(minutes=1), tick=False),
+            self.captureOnCommitCallbacks(execute=True),
+        ):
+            ops.answer(self.item, user=self.ada, content="Great")
+        self.assertEqual(
+            outbox.retry(now=later + dt.timedelta(minutes=2)), {outbox.REBUILT: 1}
+        )
+        with self.captureOnCommitCallbacks(execute=True):
+            send_mails(now=later + dt.timedelta(minutes=12))
+        (message,) = self.sent(self.bob)
+        self.assertIn("Great", message.body)
+        self.assertNotIn("Fine", message.body)

@@ -106,6 +106,12 @@ class OutgoingMail(models.Model):
     # in (decided 2026-12-03 by the user, verification round 14). None for
     # other mails.
     added = models.JSONField(_("added by"), null=True, blank=True)
+    # What a check-in summary or stale to-dos mail tells about, so a retry
+    # checks it and builds it again (decided 2026-12-04 by the user,
+    # verification round 16): ``{"occurrences": [pks]}`` of a summary,
+    # ``{"todos": [item pks]}`` of the stale to-dos mail. None for other
+    # mails, and those made before it was stored.
+    source = models.JSONField(_("built from"), null=True, blank=True)
 
     objects = OutgoingMailQuerySet.as_manager()
 

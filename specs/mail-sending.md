@@ -159,7 +159,28 @@ coming in are `notifications.md`.
   by the user, `notifications.md`), and one whose recipient's mails
   wait again (away meanwhile, quiet hours; also its retries) is built
   again for their working time or return (result `held`, decided
-  2026-12-04 by the user, verification round 15). A retry after a
+  2026-12-04 by the user, verification round 15). Check-in and stale
+  to-dos mails' retries wait the same way (decided 2026-12-04 by the
+  user, verification round 16: they went at night and while away;
+  `_hold_again()`, result `held`): a summary waits with the summaries
+  held (`HeldSummary`, "Not sent: the recipient's mails wait, it goes
+  with the mail after."), built and checked then; a question or the
+  stale to-dos mail goes again, the same message as a new row, at the
+  start of the working time or after the return ("Not sent: the
+  recipient's mails wait, it goes again then."). What a summary or the
+  stale to-dos mail tells about is kept on the row (`OutgoingMail.source`:
+  the occurrences, the to-dos), so their retries check it too (decided
+  2026-12-04 by the user, verification round 16, `_rebuild_from_source()`,
+  result `rebuilt`): a summary whose answers were edited or trashed
+  since waits with the summaries held, built then with the answers as
+  they are ("Not sent: an answer was edited or deleted since, the mail
+  is built again."; all trashed, it waits as held ones do); the stale
+  to-dos mail is built again without the to-dos the person can't see
+  or which aren't stale any more, the rule it was built with (kept,
+  commented on, completed, marked obsolete meanwhile; "Not sent: a
+  to-do it names isn't seen or stale any more, the mail is built
+  again."), held while their mails wait; none left, no mail. Rows made
+  before `source` was stored go as they are, held when their mails wait. A retry after a
   429 checks too, although the 429 didn't count as an attempt (fixed
   2026-11-28, verification). Withdrawing an invitation whose account is
   deleted gives up what waits for that address alone at once ("Not

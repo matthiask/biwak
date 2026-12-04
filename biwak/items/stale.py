@@ -477,7 +477,7 @@ def _due(user, local):
     return local.time() >= DIGEST_AT
 
 
-def _still_warned(user, pks, now):
+def still_warned(user, pks, now):
     """The warned to-dos among ``pks`` the person still sees which are
     still stale at ``now`` (the run's rule): not commented on, kept,
     completed or archived since the run"""
@@ -587,9 +587,30 @@ def _send(user, pks, now, local):
     if not claimed or not _deliverable(user) or is_away(user, local.date()):
         return 0
     with translation.override(language_for(user)), mentions.reading_as(user):
-        items = _still_warned(user, claimed, now)
+        items = still_warned(user, claimed, now)
         if not items:
             return 0
         message = warning_mail(user, items)
-    outbox.send(message, MailKind.STALE, person=user)
+    _queue(user, message, items)
     return 1
+
+
+def _queue(user, message, items, **kwargs):
+    """Into the outbox; a retry checks the to-dos and builds it again
+    (``outbox.sending._rebuild_from_source()``)"""
+    outbox.send(
+        message,
+        MailKind.STALE,
+        person=user,
+        source={"todos": [item.pk for item in items]},
+        **kwargs,
+    )
+
+
+def mail_again(user, items, *, now, held_until=None):
+    """The mail about ``items`` (``still_warned()``) built again for a
+    retry (``outbox.sending._rebuild_stale()``), not sent before
+    ``held_until``"""
+    with translation.override(language_for(user)), mentions.reading_as(user):
+        message = warning_mail(user, items)
+    _queue(user, message, items, now=now, held_until=held_until)
