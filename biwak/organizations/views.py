@@ -268,8 +268,17 @@ def organization_create(request):
         else:
             data = {**form.cleaned_data}
             data.pop("confirmed", None)
-            org = org_ops.create_organization(actor=request.user, **data)
-            return redirect(org)
+            # Changed after the form's checks (a name taken, a person moving
+            # along changed): the form's error, as editing (found
+            # 2026-12-04, verification round 15: a 500)
+            try:
+                org = org_ops.create_organization(actor=request.user, **data)
+            except ValidationError as exc:
+                form.add_error(None, exc)
+            except PermissionError as exc:
+                form.add_error(None, str(exc))
+            else:
+                return redirect(org)
     return form_response(
         request,
         form,

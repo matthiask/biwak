@@ -254,7 +254,10 @@ audit log), delete only without people. Externals manage none
   `read_person_again()`; found 2026-12-02, verification round 13: made
   own staff or a client meanwhile, the request's reading decided, so
   staff moved own staff and a client landed in an external
-  organization).
+  organization). What the operation refuses after the form's checks
+  (a name taken meanwhile, a person moving along changed) is the form's
+  error, creating as editing (found 2026-12-04, verification round 15:
+  "New organization" was a 500).
 - **Picking an organization** (`biwak/organizations/forms.py`): a text
   field completing existing names: the combobox's list (decided
   2026-11-28 by the user: "should use auto complete. Or a combo box"),
