@@ -33,7 +33,7 @@ from biwak.accounts.middleware import set_user_name
 from biwak.activity import mentions
 from biwak.activity.mails import sender
 from biwak.activity.notify import can_see
-from biwak.files import attachments
+from biwak.files import attachments, references
 from biwak.forwarding import operations as forwarding
 from biwak.inbound.models import InboundMessage, InboundStatus, ReplyToken
 from biwak.inbound.strip import reply_text
@@ -279,10 +279,13 @@ def _post_stored(message, token, text, uploaded, skipped):
     # labels in their language
     with mentions.reading_as(user), translation.override(language_for(user)):
         text = mentions.resolve(item, text, author=user)
+    # The files below, linked by their rows: below a fence the text leaves
+    # open, or in code, they're no references (decided 2026-12-04 by the
+    # user, verification round 17: never linked, deleted the next day)
     content = "\n\n".join(
         part
         for part in [
-            text,
+            references.closed(text),
             "\n".join(upload.markdown for upload in uploaded),
             "\n".join(too_large),
         ]
@@ -292,8 +295,10 @@ def _post_stored(message, token, text, uploaded, skipped):
         message.answer = answer(
             item, user=user, content=content, occurrence=token.occurrence
         )
+        attachments.attach(message.answer, uploaded)
     else:
         message.comment = add_comment(item, author=user, content=content)
+        attachments.attach(message.comment.item, uploaded)
     if skipped:
         message.error = "Larger than 25 MB, left out: " + ", ".join(skipped)
     return InboundStatus.POSTED

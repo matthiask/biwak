@@ -147,7 +147,12 @@ its item's.
   typed by whoever typed it then (decided 2026-12-04 by the user). A
   forwarded mail filed shares nothing its sender referenced: nobody
   typed it here (found 2026-12-04, verification round 16,
-  `specs/forwarding.md`). The import makes its own rows (`specs/import-basecamp.md`) and
+  `specs/forwarding.md`). Files the system puts below a text (a
+  forwarded mail's, a reply's by mail) are linked by their rows
+  (`attachments.attach()`), whatever the text around them does, a fence
+  the text leaves open closed above them (`references.closed()`; decided
+  2026-12-04 by the user, verification round 17: in code they were
+  never linked and deleted the next day). The import makes its own rows (`specs/import-basecamp.md`) and
   shares nothing.
   Images inline, scaled to the text's width.
 - **Edited out:** a file edited out of a text goes, unless another text

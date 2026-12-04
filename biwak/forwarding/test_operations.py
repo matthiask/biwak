@@ -9,6 +9,7 @@ from django.test import TestCase
 from django.utils import timezone
 
 from biwak.activity.models import Event, Mention, Notification
+from biwak.files import attachments, references
 from biwak.files.models import Attachment
 from biwak.files.test_attachments import upload
 from biwak.forwarding import operations
@@ -237,3 +238,47 @@ class DeleteTest(FilingTestCase):
         self.assertEqual(operations.waiting(self.ada), 1)
         self.assertEqual(operations.waiting(self.cleo), 0)
         self.assertEqual(list(operations.forwarded_for(self.cleo)), [])
+
+
+class CodeTest(FilingTestCase):
+    """The mail's files are linked whatever the text around them does, and
+    the files below an open fence show as files (decided 2026-12-04 by the
+    user, verification round 17: in code, never linked, deleted the next
+    day)"""
+
+    def test_files_below_a_fence_left_open(self):
+        forwarded = operations.store(
+            self.ada,
+            sample(
+                "outlook_en.eml",
+                replace=[("Two changes:", "Our config:\n\n```\nkey: value\n\n")],
+            ),
+        )
+        item = operations.file_as_todo(
+            forwarded, todolist=self.internal, title="Quote", actor=self.ada
+        )
+        files = Attachment.objects.filter(item=item)
+        self.assertEqual(files.count(), 2)
+        self.assertEqual(
+            set(references.keys(item.todo.notes)), {file.key for file in files}
+        )
+
+    def test_files_in_code_are_linked(self):
+        forwarded = self.forwarded()
+        forwarded.text = "Our config:\n\n```\nkey: value\n\n" + forwarded.text
+        forwarded.save()
+        item = operations.file_as_todo(
+            forwarded, todolist=self.internal, title="Quote", actor=self.ada
+        )
+        self.assertEqual(references.keys(item.todo.notes), [])
+        attachments.delete_unlinked(now=timezone.now() + dt.timedelta(days=2))
+        self.assertEqual(Attachment.objects.filter(item=item).count(), 2)
+
+    def test_message_files_in_code_are_linked(self):
+        forwarded = self.forwarded()
+        forwarded.text = "```\n" + forwarded.text
+        forwarded.save()
+        item = operations.file_as_message(
+            forwarded, project=self.project, title="Quote", actor=self.ada
+        )
+        self.assertEqual(Attachment.objects.filter(item=item).count(), 2)

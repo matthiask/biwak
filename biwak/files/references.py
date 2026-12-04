@@ -14,7 +14,7 @@ import re
 
 from markdown_it.rules_inline.backticks import backtick
 
-from biwak.files.models import REFERENCE
+from biwak.files.models import KEY_CHARS, KEY_LENGTH, REFERENCE
 
 
 # Where markdown-it starts a new line (its ``normalize`` rule)
@@ -231,3 +231,29 @@ def replace(text, key, new_key):
         lambda m: f"attachment:{new_key}" if m[1] == key else m[0],
         text,
     )
+
+
+def closed(text):
+    """``text`` with a fence it leaves open closed, so what follows it
+    after a blank line isn't code: the files the system adds below a text
+    (forwarded mails, replies by mail) show as files (decided 2026-12-04
+    by the user, verification round 17). Only a fence keeps what follows a
+    blank line in code (an indented block or one in a list or a quote ends
+    at the next line without indentation)."""
+    text = text or ""
+    if _after(text):
+        return text
+    fences = [t for t in _parser().parse(text) if t.type == "fence"]
+    if fences:
+        candidate = f"{text}\n{fences[-1].markup}"
+        if _after(candidate):
+            return candidate
+    return text
+
+
+def _after(text):
+    """Whether a reference after ``text`` and a blank line is outside code"""
+    return bool(keys(f"{text}\n\n{_PROBE}"))
+
+
+_PROBE = f"attachment:{KEY_CHARS[0] * KEY_LENGTH}"

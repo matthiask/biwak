@@ -141,3 +141,25 @@ RENDERED = [
     (f"a\x00`b [f](attachment:{A})`", set()),
     (f"`x` `attachment:{A}` [f](attachment:{A})", {A}),
 ]
+
+
+class ClosedTest(SimpleTestCase):
+    def test_closes_a_fence_left_open(self):
+        for text, expected in [
+            ("```\nnpm i", "```\nnpm i\n```"),
+            (
+                "Config:\n\n~~~~ yaml\nkey: value\n",
+                "Config:\n\n~~~~ yaml\nkey: value\n\n~~~~",
+            ),
+            ("  ```\nx", "  ```\nx\n```"),
+            ("```\nx\n```", "```\nx\n```"),
+            ("    indented", "    indented"),
+            ("- ```\n  x", "- ```\n  x"),
+            ("`open", "`open"),
+            ("", ""),
+        ]:
+            with self.subTest(text=text):
+                self.assertEqual(references.closed(text), expected)
+                self.assertEqual(
+                    references.keys(f"{expected}\n\n[f](attachment:{A})"), [A]
+                )

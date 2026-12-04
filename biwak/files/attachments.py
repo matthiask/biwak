@@ -183,6 +183,17 @@ def link(item, text, *, actor, before):
     return text
 
 
+def attach(item, rows):
+    """Links ``rows``, attachments the system put into a text of ``item``
+    (a forwarded mail's files, a reply's by mail) and not linked yet, to
+    it by their rows: in code they're no references, so ``link()``
+    doesn't find them (decided 2026-12-04 by the user, verification
+    round 17: never linked, deleted the next day)"""
+    pks = [row.pk for row in rows]
+    if Attachment.objects.filter(pk__in=pks, item=None).update(item=item):
+        added(item)
+
+
 def note_unused(item, keys, *, texts, now=None):
     """Of the attachments of ``item`` with ``keys``, marks those none of
     ``texts`` (the item's texts now, ``items.operations.texts_of()``)

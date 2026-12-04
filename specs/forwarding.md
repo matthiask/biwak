@@ -33,7 +33,11 @@ mails to the inbox (and without a reply token) to
 (`find_header()`, `parse_date()`, an attached `message/rfc822` read from
 its own headers), `store()` keeps a `ForwardedMail` with its
 `ForwardedFile`s, the text referencing them as `forwarded:KEY` (inline
-images where they were, the others below). Refused: the `InboundMessage`
+images where they were, the others below, after closing a fence the
+text leaves open: `references.closed()`). Filing links the files by
+their rows (`attachments.attach()`), also those the text makes code
+(decided 2026-12-04 by the user, verification round 17: in code they
+were never linked and deleted the next day). Refused: the `InboundMessage`
 says why (`wrong_sender`, `unauthenticated`), an answer to `From` when
 the receiving server confirmed it, else to the staff member whose
 address it claims, else none; at most 20 answers per sender and hour.
