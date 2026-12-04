@@ -1171,9 +1171,11 @@ def _stale_banner(request, item):
 
 @require_POST
 def todo_keep(request, pk):
-    """ "Keep open" on a stale to-do (specs/stale-todos.md): whoever sees
-    it, like a comment would; not a completed (or obsolete) one, like the
-    mail's link"""
+    """ "Keep open" on a stale to-do (specs/stale-todos.md): staff who see
+    it, like the warning (decided 2026-12-04 by the user); not a completed
+    (or obsolete) one, like the mail's link"""
+    if request.user.is_client:
+        raise PermissionDenied
     item = item_for(request, pk, Kind.TODO)
     if item.todo.is_completed:
         raise Http404

@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Biwak\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-04 17:02+0100\n"
+"POT-Creation-Date: 2026-12-04 17:22+0100\n"
 "PO-Revision-Date: 2026-11-22 14:00+0100\n"
 "Last-Translator: Biwak\n"
 "Language-Team: German\n"
@@ -3501,6 +3501,10 @@ msgstr "Sende mindestens ein To-do."
 #: biwak/items/api.py
 msgid "Send the due date."
 msgstr "Sende die Fälligkeit."
+
+#: biwak/items/api.py biwak/items/stale.py
+msgid "Only staff keep to-dos open."
+msgstr "Nur Mitarbeitende lassen To-dos offen."
 
 #: biwak/items/api.py
 #, python-format

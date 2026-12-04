@@ -205,6 +205,16 @@ obsolete:
   several at once through `POST /api/v1/todos/keep/` (`ids`), all or
   nothing: a completed one among them keeps none (decided 2026-11-28 by
   the user, verification round 3).
+  **Staff only**, like the warning (decided 2026-12-04 by the user:
+  clients who saw a warned to-do could keep it through the page's
+  `keep/`, the API and the CLI): `stale.keep()` and `keep_todos()` raise
+  `PermissionError` for a client actor, the page's `keep/` answers 403
+  (`PermissionDenied`, like the visibility switch), the API's `keep/`
+  and `todos/keep/` 403 "Only staff keep to-dos open.", so `biwak todos
+  keep` (marked "(staff)" in its help) fails; the banner and the
+  palette weren't offered to clients already, the mail's link is a 404
+  for them (round 17). Clients keep a to-do open by commenting on it or
+  changing it, as anybody can.
   Keeping records an event `kept` (`Action.KEPT`, in the feed and
   history, internal, telling nobody, in `notify.SILENT`) and starts the
   clock again; any other activity does too.
@@ -284,10 +294,10 @@ gets a pointer here.
 
 ## Decided while building (2026-11-26, by the building agent)
 
-- **Who keeps:** the banner and the palette offer "Keep open" to staff
-  only (only they're warned); the API's `keep/`, `biwak todos keep` and
-  the mail's link work for whoever sees the to-do, since a comment would
-  keep it all the same. The link acts as the mail's recipient, without
+- **Who keeps:** staff only (decided 2026-12-04 by the user, above;
+  until then the API's `keep/`, `biwak todos keep` and the page's
+  `keep/` worked for whoever saw the to-do, since a comment would keep
+  it all the same). The link acts as the mail's recipient, without
   logging in (`/keep/<token>/`, signed like the unsubscribe link); 404
   for a bad token or a to-do they don't see. A completed (or obsolete)
   to-do isn't kept anywhere: the link says it's completed, the page's

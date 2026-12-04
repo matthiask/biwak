@@ -322,7 +322,8 @@ nicht. Folgt ihm niemand aus dem Team, geht die Mail an das Team, das
 seine Liste beobachtet, sonst an die Person, die die Liste erstellt hat,
 sonst an das Team des Projekts; abonniert wird es dabei nicht. Zwei Wochen später markiert Biwak es als hinfällig, ausser jemand
 hat es offen gelassen: „Offen lassen“ in der Mail oder im Hinweis auf
-der Seite des To-dos, oder irgendein Kommentar oder eine Änderung. Wer
+der Seite des To-dos (nur das Team), oder irgendein Kommentar oder eine
+Änderung. Wer
 ihm folgt oder die Mail bekommen hat, hört davon; „Wieder öffnen“ holt
 es zurück.
 

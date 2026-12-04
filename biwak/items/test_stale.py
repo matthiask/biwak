@@ -1072,8 +1072,10 @@ class KeepingTest(StaleBase):
             project=self.project, title="Internal", creator=self.ada
         )
         secret = self.make("Secret", todolist=internal)
+        # Clients are refused before looking: the same 403 for every ID,
+        # an internal one too (decided 2026-12-04 by the user)
         response = self.call(self.cleo, f"todos/{secret.pk}/keep/")
-        self.assertEqual(response.status_code, 404)
+        self.assertEqual(response.status_code, 403)
         self.assertEqual(json.loads(response.content).get("stale_warned_at"), None)
 
     def get(self, user, path):
@@ -1111,6 +1113,46 @@ class KeepingTest(StaleBase):
             self.assertIsNone(
                 self.get(self.ada, f"todos/{self.item.pk}/")["stale_warned_at"]
             )
+
+    def test_clients_dont_keep(self):
+        """Keeping is staff's, like the warning (decided 2026-12-04 by the
+        user): Cleo sees the to-do, but neither the page, the API nor the
+        operation keeps it; the palette doesn't offer it"""
+        with time_machine.travel(NOW + dt.timedelta(days=1), tick=False):
+            self.client.force_login(self.cleo)
+            response = self.client.get(self.item.get_absolute_url())
+            self.assertEqual(response.status_code, 200)
+            self.assertNotIn(
+                "Keep open", {a["label"] for a in palette_data(response)["actions"]}
+            )
+            response = self.client.post(f"/todos/{self.item.pk}/keep/")
+            self.assertEqual(response.status_code, 403)
+            response = self.call(self.cleo, f"todos/{self.item.pk}/keep/")
+            self.assertEqual(response.status_code, 403)
+            self.assertEqual(response.json()["detail"], "Only staff keep to-dos open.")
+            _token, secret = APIToken.create_for(
+                user=self.cleo, title="T", access="write"
+            )
+            response = self.client.post(
+                "/api/v1/todos/keep/",
+                {"ids": [self.item.pk]},
+                content_type="application/json",
+                headers={"authorization": f"Bearer {secret}"},
+            )
+            self.assertEqual(response.status_code, 403)
+            self.assertEqual(response.json()["detail"], "Only staff keep to-dos open.")
+            with self.assertRaises(PermissionError):
+                stale.keep(self.item, actor=self.cleo)
+            with self.assertRaises(PermissionError):
+                stale.keep_todos([self.item], actor=self.cleo)
+            self.assertIsNotNone(self.todo(self.item).stale_warned_at)
+            self.assertFalse(
+                Event.objects.filter(item=self.item, action=Action.KEPT).exists()
+            )
+            # Externals are staff: they keep it
+            response = self.call(self.pia, f"todos/{self.item.pk}/keep/")
+            self.assertEqual(response.status_code, 200)
+            self.assertIsNone(self.todo(self.item).stale_warned_at)
 
     def test_completed_ones_arent_kept(self):
         """Like the mail's link (verification round 1, consistent): keeping

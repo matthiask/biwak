@@ -271,7 +271,8 @@ it, the mail goes to the staff watching its list, else to whoever
 created the list, else to the project's staff; they aren't subscribed
 to it. Two weeks later it's
 marked obsolete by Biwak, unless somebody kept it: "Keep open" in the
-mail or in the banner on the to-do's page, or any comment or change.
+mail or in the banner on the to-do's page (staff only), or any comment
+or change.
 Who follows it or got the mail hears about it being marked; "Reopen"
 brings it back.
 

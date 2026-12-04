@@ -1053,7 +1053,9 @@ def todos_obsolete(request, data: TodosIn):
 def todos_keep(request, data: TodosIn):
     """ "Keep open" for each of the to-dos ``ids``, as ``todos/{id}/keep/``
     does. All or nothing: 400 for to-dos the person can't see or completed
-    (or obsolete) ones. Returns the to-dos."""
+    (or obsolete) ones, 403 for clients. Returns the to-dos."""
+    if request.user.is_client:
+        raise HttpError(403, _("Only staff keep to-dos open."))
     todos = _selected(request, data.ids)
     if completed := sum(todo.todo.is_completed for todo in todos):
         bad_request(
@@ -1299,7 +1301,10 @@ def todo_obsolete(request, todo_id: int):
 def todo_keep(request, todo_id: int):
     """ "Keep open": starts the clock of a stale to-do again and ends its
     warning (specs/stale-todos.md); an internal event telling nobody. 400
-    for a completed (or obsolete) one."""
+    for a completed (or obsolete) one; staff only, like the warning (403,
+    decided 2026-12-04 by the user)."""
+    if request.user.is_client:
+        raise HttpError(403, _("Only staff keep to-dos open."))
     item = item_for(request, todo_id, Kind.TODO)
     if item.todo.is_completed:
         bad_request(_("Completed to-dos can't be kept open."))

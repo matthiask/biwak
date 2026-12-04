@@ -1165,6 +1165,21 @@ class CLIListsAndVisibilityTest(CLITest):
         self.assertEqual(result.exit_code, 1)
         self.assertIn("403: Only staff see the trash.", result.output)
 
+    def test_clients_dont_keep_todos_open(self):
+        """Keeping a stale to-do open is staff's (decided 2026-12-04 by the
+        user, specs/stale-todos.md)"""
+        tent = ops.create_todo(todolist=self.list, title="Tent", creator=self.ada)
+        tarp = ops.create_todo(todolist=self.list, title="Tarp", creator=self.ada)
+        Todo.objects.filter(item__in=[tent, tarp]).update(
+            stale_warned_at=timezone.now()
+        )
+        for ids in [[tent.pk], [tent.pk, tarp.pk]]:
+            result = self.biwak("todos", "keep", *ids, user=self.cleo)
+            self.assertEqual(result.exit_code, 1)
+            self.assertIn("403: Only staff keep to-dos open.", result.output)
+        self.assertEqual(Todo.objects.filter(stale_warned_at__isnull=False).count(), 2)
+        self.assertIn("(staff)", self.biwak("todos", "keep", "--help").output)
+
     def test_doc_versions(self):
         """A doc's versions and restoring one (decided 2026-11-29 by the
         user, verification round 6)"""
