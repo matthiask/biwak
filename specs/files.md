@@ -89,18 +89,33 @@ its item's.
   rendered item's own attachments; a reference to another item's (or a
   missing) attachment renders as a plain "attachment", without link or
   name, on pages, in mails and in `*_html`: the name may be internal
-  (decided 2026-11-20 after the visibility review). **Pasted into a text, they get the text's item's own row on
-  save** (decided 2026-11-29 by the user, verification round 5): for
-  references the one saving can see, a row pointing at the same
-  stored file with a new key, the stored text changed to it
+  (decided 2026-11-20 after the visibility review). **Pasted into a
+  text, they get the text's item's own row on save** (decided
+  2026-11-29 by the user, verification round 5): a row pointing at the
+  same stored file with a new key, the stored text changed to it
   (`attachments.share_seen()`), so pages, mails and public links render
-  them. Also from an internal item into a text clients see: whoever
-  pastes it shares it (confirmed by the user 2026-11-29). One mechanism: `attachments.link()` does it for every text it
-  links (to-dos' notes, messages, comments, answers, lists' and files'
-  descriptions, docs made or changed through the API and the CLI) and
-  returns the text the operation stores; docs typed live do it for every
-  typist, and the open editors get the new keys (`live.rewrite()` in
-  `_store()`). What the saver can't see stays a plain "attachment".
+  them. **The rule** (decided 2026-12-04 by the user, verification
+  round 15's risks: checking every reference in the whole text against
+  whoever saved it shared a client's reference to an internal file as
+  soon as staff saved the text for any reason): only references new in
+  a save (not in the text before it) are shared, and only when the
+  person who typed them can see the file: whoever pastes it shares it,
+  also from an internal item into a text clients see (confirmed by the
+  user 2026-11-29). One mechanism: `attachments.link()` does it for
+  every text it links (to-dos' notes, messages, comments, answers,
+  lists' and files' descriptions, docs made through the API and the
+  CLI, through the pages, the API and mail replies), given the text
+  before the save (`before`, empty for a new one); docs typed live, and
+  changed through the API (an edit of the live text), per author:
+  `live.merge()` credits each new reference to the author whose typing
+  completed it, as it credits mentions, and the open editors get the
+  new keys (`live.rewrite()` in `_store()`). A reference nobody who
+  could see it typed stays a plain "attachment" for good, whoever saves
+  the text later; pasting the same reference again doesn't share it
+  either (it isn't new), only taking it out and pasting it in a later
+  save. Restoring a version is the restorer's typing: what it brings
+  back is new in that save. The import makes its own rows (`specs/import-basecamp.md`) and
+  shares nothing.
   Images inline, scaled to the text's width.
 - **Edited out:** a file edited out of a text goes, unless another text
   of its item still uses it (decided 2026-12-02 by the user, after

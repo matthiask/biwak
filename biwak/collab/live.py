@@ -20,6 +20,7 @@ from biwak.activity.mentions import mentioned_ids
 from biwak.activity.operations import is_importing
 from biwak.collab import ytext
 from biwak.collab.models import LiveState, LiveUpdate
+from biwak.files.models import REFERENCE
 from biwak.items import operations as ops
 from biwak.items.models import Doc, Item, Kind
 from biwak.projects.locks import Busy, briefly, try_lock_projects_of
@@ -232,12 +233,16 @@ def merge(doc):
     (found 2026-11-28, verification of the risks). Returns the text, the
     authors (in order, without repetitions), who typed the mentions new in
     the text, by the mentioned person's ID (the author whose updates
-    completed them), and everybody whose updates are in the text (authors
-    and those kept, whose files are linked too)."""
+    completed them), everybody whose updates are in the text (authors
+    and those kept, whose files are linked too), and who typed the
+    attachment references new in the text, by key, credited like the
+    mentions: only those an author typed are shared
+    (``attachments.share_seen()``, decided 2026-12-04 by the user,
+    verification round 15's risks)."""
     state = ensure_state(doc)
     updates = list(doc.live_updates.select_related("user"))
     if not updates:
-        return doc.content, [], {}, []
+        return doc.content, [], {}, [], {}
     LiveUpdate.objects.filter(pk__in=[u.pk for u in updates]).delete()
     people = {u.user_id: u.user for u in updates}
     writers = {pk for pk, user in people.items() if may_write(user, doc.item)}
@@ -248,16 +253,22 @@ def merge(doc):
         kept = updates
     y = ytext.ydoc(state.state)
     known = mentioned_ids(ytext.text(y))
+    keys = set(REFERENCE.findall(ytext.text(y)))
     typed = {}
+    pasted = {}
     for user_id, group in groupby(updates, key=lambda u: u.user_id):
         run = list(group)
         for update in run:
             y.apply_update(bytes(update.data))
-        now = mentioned_ids(ytext.text(y))
+        text = ytext.text(y)
+        now = mentioned_ids(text)
+        now_keys = set(REFERENCE.findall(text))
         if any(update in authored for update in run):
             for pk in now - known:
                 typed.setdefault(pk, authors[user_id])
-        known = now
+            for key in now_keys - keys:
+                pasted.setdefault(key, authors[user_id])
+        known, keys = now, now_keys
     if len(kept) < len(updates):
         without = ytext.ydoc(state.state, [u.data for u in kept])
         if deletion := ytext.edit_to(y, without):
@@ -266,7 +277,7 @@ def merge(doc):
     state.updated_at = timezone.now()
     state.save(update_fields=["state", "updated_at"])
     typists = list({u.user_id: u.user for u in kept}.values())
-    return ytext.text(y, doc.content), list(authors.values()), typed, typists
+    return ytext.text(y, doc.content), list(authors.values()), typed, typists, pasted
 
 
 def rewrite(doc, content):

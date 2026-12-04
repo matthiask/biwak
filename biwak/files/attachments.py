@@ -154,16 +154,19 @@ def stored(*, project, file, uploaded_by, item=None):
     return attachment
 
 
-def link(item, text, *, actor):
+def link(item, text, *, actor, before):
     """Links the attachments ``text`` references to ``item``: those without
     item yet, uploaded by ``actor`` (the one saving the text), in the
     item's project or one it (or what it's in) moved from, for a form left
     open across the move; those come along. Returns the text to store:
-    references to other items' attachments the actor can see changed to
-    rows of the item's own (``share_seen()``). Called by the operations
-    saving texts, in their transaction, before they store it."""
+    references to other items' attachments new in it (not in ``before``,
+    the text before the save, "" for a new one) that the actor can see
+    changed to rows of the item's own (``share_seen()``). Called by the
+    operations saving texts, in their transaction, before they store it."""
     if actor is not None:
-        text = share_seen(item, text, people=[actor])
+        text = share_seen(
+            item, text, typed=dict.fromkeys(new_references(text, before), actor)
+        )
     keys = set(REFERENCE.findall(text or ""))
     if not keys:
         return text
@@ -210,16 +213,24 @@ def note_unused(item, keys, *, texts, now=None):
     ).update(unused_since=now or timezone.now())
 
 
-def share_seen(item, text, *, people):
+def new_references(text, before):
+    """The attachment keys ``text`` references and ``before`` doesn't"""
+    return set(REFERENCE.findall(text or "")) - set(REFERENCE.findall(before or ""))
+
+
+def share_seen(item, text, *, typed):
     """``text`` of ``item`` referencing rows of its own for the attachments
-    of other items it references that one of ``people`` (who typed it)
-    can see: pasted from another item, new keys pointing at the same
-    stored files, the same uploader (like the next to-do of a repeating
-    one); a file is deleted with its last row. Decided 2026-11-29 by the
-    user, verification round 5: they rendered as "attachment". Every text
-    gets them through ``link()``; docs typed live by several people
-    through ``files.operations._store()``."""
-    keys = set(REFERENCE.findall(text or ""))
+    of other items new in the save that who typed them can see
+    (``typed``: the person per key): pasted from another item, new keys
+    pointing at the same stored files, the same uploader (like the next
+    to-do of a repeating one); a file is deleted with its last row.
+    Decided 2026-11-29 by the user, verification round 5: they rendered
+    as "attachment". Only what's new in the save, by who typed it (decided
+    2026-12-04 by the user, verification round 15's risks: a client's
+    reference to an internal file was shared once staff saved the text).
+    Every text gets them through ``link()``; docs typed live, per author
+    (``collab.live.merge()``), through ``files.operations._store()``."""
+    keys = set(REFERENCE.findall(text or "")) & set(typed)
     if not keys:
         return text
     foreign = list(
@@ -242,10 +253,8 @@ def share_seen(item, text, *, people):
         )
         locked = [pk for (pk,) in cursor.fetchall()]
     for attachment in Attachment.objects.filter(pk__in=locked).order_by("pk"):
-        if not any(
-            Attachment.objects.visible_to(person).filter(pk=attachment.pk).exists()
-            for person in people
-        ):
+        person = typed[attachment.key]
+        if not Attachment.objects.visible_to(person).filter(pk=attachment.pk).exists():
             continue
         shared = Attachment.objects.create(
             project=item.project,

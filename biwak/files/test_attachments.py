@@ -797,6 +797,135 @@ class PastedFromAnotherItemTest(Fixture, TestCase):
         self.assertEqual(Attachment.objects.get(pk=self.photo.pk).item_id, self.todo.pk)
 
 
+class SharedWhenNewTest(Fixture, TestCase):
+    """Only references new in a save are shared, and only when who typed
+    them can see the file; in docs per author of the new reference
+    (decided 2026-12-04 by the user, among verification round 15's risks:
+    a client's reference to an internal file got its own row,
+    downloadable by the client, as soon as staff saved the text for any
+    reason)"""
+
+    def setUp(self):
+        super().setUp()
+        self.secret_file = upload(self.project, self.ada, name="secret.png")
+        ops.update_todo(self.secret, actor=self.ada, notes=self.secret_file.markdown)
+        self.photo = upload(self.project, self.ada, name="photo.png")
+        ops.update_todo(self.todo, actor=self.ada, notes=self.photo.markdown)
+        self.typed = ops.create_todo(
+            todolist=self.shared,
+            title="Cleo's",
+            creator=self.cleo,
+            notes=self.secret_file.markdown,
+        )
+        self.typed.refresh_from_db()
+
+    def assertNotShared(self, item):
+        self.assertFalse(
+            Attachment.objects.filter(
+                item=item, file=self.secret_file.file.name
+            ).exists()
+        )
+
+    def test_todo_notes(self):
+        self.assertNotShared(self.typed)
+        ops.update_todo(
+            self.typed, actor=self.ada, notes=self.typed.todo.notes + "\n\nAda"
+        )
+        self.assertNotShared(self.typed)
+        # What Ada pastes is shared, in the same text
+        self.typed.todo.refresh_from_db()
+        ops.update_todo(
+            self.typed,
+            actor=self.ada,
+            notes=f"{self.typed.todo.notes}\n\n{self.photo.markdown}",
+        )
+        self.assertNotShared(self.typed)
+        self.typed.todo.refresh_from_db()
+        own = Attachment.objects.get(item=self.typed, file=self.photo.file.name)
+        self.assertIn(own.key, self.typed.todo.notes)
+        self.assertIn(self.secret_file.key, self.typed.todo.notes)
+
+    def test_todo_page(self):
+        self.client.force_login(self.ada)
+        response = self.client.post(
+            self.typed.get_absolute_url(),
+            {
+                "form": "todo",
+                "title": "Cleo's",
+                "notes": self.typed.todo.notes + "\n\nAda",
+            },
+        )
+        self.assertEqual(response.status_code, 302)
+        self.typed.todo.refresh_from_db()
+        self.assertIn("Ada", self.typed.todo.notes)
+        self.assertNotShared(self.typed)
+
+    def test_todo_api(self):
+        _token, secret = APIToken.create_for(user=self.ada, title="T", access="write")
+        response = self.client.patch(
+            f"/api/v1/todos/{self.typed.pk}/",
+            {"notes": self.typed.todo.notes + "\n\nAda"},
+            content_type="application/json",
+            headers={"authorization": f"Bearer {secret}"},
+        )
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertNotShared(self.typed)
+
+    def test_message(self):
+        message = ops.create_message(
+            project=self.project,
+            title="News",
+            creator=self.cleo,
+            content=self.secret_file.markdown,
+            visible=True,
+        )
+        self.assertNotShared(message)
+        operations.update_message(
+            message, actor=self.ada, content=message.message.content + "\n\nAda"
+        )
+        self.assertNotShared(message)
+
+    def type(self, doc, user, text):
+        from biwak.collab import live, ytext
+
+        live.prepare(doc.pk)
+        live.append(doc.pk, ytext.edit(live.load(doc.pk), text), user)
+
+    def test_doc_saved_later(self):
+        doc = ops.create_doc(
+            project=self.project, title="Minutes", creator=self.cleo, visible=True
+        )
+        self.type(doc, self.cleo, f"# Minutes\n\n{self.secret_file.markdown}")
+        operations.save_live(doc.pk)
+        self.assertNotShared(doc)
+        doc.doc.refresh_from_db()
+        self.type(doc, self.ada, doc.doc.content + "\n\nAda")
+        operations.save_live(doc.pk)
+        self.assertNotShared(doc)
+        # Through the API
+        doc.doc.refresh_from_db()
+        operations.update_doc(doc, actor=self.ada, content=doc.doc.content + " More")
+        self.assertNotShared(doc)
+
+    def test_doc_typed_in_the_same_save(self):
+        """Cleo types the key, Ada elsewhere: shared only what Ada typed"""
+        doc = ops.create_doc(
+            project=self.project, title="Minutes", creator=self.cleo, visible=True
+        )
+        self.type(doc, self.cleo, f"# Minutes\n\n{self.secret_file.markdown}")
+        self.type(
+            doc,
+            self.ada,
+            f"# Minutes\n\n{self.secret_file.markdown}\n\n{self.photo.markdown}",
+        )
+        operations.save_live(doc.pk)
+        self.assertNotShared(doc)
+        doc.doc.refresh_from_db()
+        own = Attachment.objects.get(item=doc, file=self.photo.file.name)
+        self.assertIn(own.key, doc.doc.content)
+        self.assertIn(self.secret_file.key, doc.doc.content)
+
+
 class PastedIntoOtherTextsTest(Fixture, TestCase):
     """Every text that shows attachments gets its own rows for what was
     pasted from another item, on save (``attachments.link()``), like docs
