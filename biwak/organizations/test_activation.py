@@ -1049,6 +1049,42 @@ class DjangoAdminTest(TestCase):
         otto.refresh_from_db()
         self.assertTrue(otto.is_admin)
 
+    def test_refused_when_changed_meanwhile(self):
+        """A save of a person changed after the form was built is refused,
+        nothing saved (found 2026-12-04, verification round 15: a rename
+        made a person converted to a client meanwhile staff again, one
+        deactivated meanwhile active again; decided 2026-12-04)"""
+        from biwak.organizations.models import Kind
+
+        agency = organization("Example Agency", kind=Kind.EXTERNAL)
+        pia = person("Pia", organization=agency)
+
+        def convert():
+            plan = org_ops.conversion(agency, Kind.CLIENT)
+            org_ops.update_organization(
+                agency, actor=self.root, kind=Kind.CLIENT, confirm=plan.key()
+            )
+
+        with self.meanwhile(convert):
+            response = self.post(pia, full_name="Pia Renamed", follow=True)
+        # The change meanwhile stands for another transaction: a
+        # ``TestCase`` rolls it back with the refused save
+        self.assertContains(response, "changed meanwhile: nothing was saved.")
+        pia.refresh_from_db()
+        self.assertEqual(pia.full_name, "Pia Example")
+
+        with self.meanwhile(
+            lambda: activation.deactivate([self.cleo], actor=self.root)
+        ):
+            response = self.post(self.cleo, full_name="Cleo Renamed", follow=True)
+        self.assertContains(response, "changed meanwhile: nothing was saved.")
+        self.cleo.refresh_from_db()
+        self.assertEqual(self.cleo.full_name, "Cleo Example")
+        # Unchanged meanwhile, it's saved
+        self.assertEqual(self.post(pia, full_name="Pia Renamed").status_code, 302)
+        pia.refresh_from_db()
+        self.assertEqual(pia.full_name, "Pia Renamed")
+
     def test_reticking_is_active_activates(self):
         # Like "Activate": an active person isn't among "People who left"
         activation.deactivate([self.cleo], actor=self.root)

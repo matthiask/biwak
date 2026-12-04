@@ -15,6 +15,7 @@ from django.contrib import messages
 from django.contrib.auth.admin import GroupAdmin
 from django.contrib.auth.models import Group
 from django.core.exceptions import ValidationError
+from django.forms.models import model_to_dict
 from django.http import HttpResponseRedirect
 from django.utils.translation import gettext_lazy as _
 
@@ -150,6 +151,7 @@ class UserAdmin(admin.ReadWriteModelAdmin):
         from biwak.files.operations import save_typing
         from biwak.organizations import activation
         from biwak.organizations.operations import (
+            changed_meanwhile,
             check_fits,
             deleted_meanwhile,
             lock_joined,
@@ -173,6 +175,15 @@ class UserAdmin(admin.ReadWriteModelAdmin):
         if not rows:
             raise activation.DeletedMeanwhile(deleted_meanwhile(obj))
         before = rows[0]
+        # The form decided on the person as it was built from them: changed
+        # since (converted to a client, deactivated) it's refused, nothing
+        # saved, as the other forms do (found 2026-12-04, verification
+        # round 15: a rename made them staff or active again)
+        shown = [name for name in form.fields if name in form.initial]
+        if model_to_dict(before, fields=shown) != {
+            name: form.initial[name] for name in shown
+        }:
+            raise ValidationError(changed_meanwhile(before))
         # Moving in at the same moment as it's merged, marked the own one
         # or changes its kind (``org_ops.lock_joined()``)
         if (

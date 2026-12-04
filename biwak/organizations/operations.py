@@ -925,6 +925,14 @@ def deleted_meanwhile(user):
     }
 
 
+def changed_meanwhile(user):
+    """The refusal for a form saving ``user`` (as stored now) changed after
+    the form was built from them (the Django admin's)"""
+    return _("The account of %(name)s was changed meanwhile: nothing was saved.") % {
+        "name": user.display_name
+    }
+
+
 def read_person_again(user, rows):
     """Reads ``user`` again from ``rows``, the people ``locks.lock_access()``
     returned (the instance takes the stored values, its organization read
