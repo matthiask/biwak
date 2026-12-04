@@ -217,7 +217,10 @@ coming in are `notifications.md`.
   with the mail after."), built and checked then; a question or the
   stale to-dos mail goes again, the same message as a new row, at the
   start of the working time or after the return ("Not sent: the
-  recipient's mails wait, it goes again then."). What a summary or the
+  recipient's mails wait, it goes again then."), however far away the
+  return is (`quiet.next_release()`; found 2026-12-04, verification
+  round 17: it looked a year ahead, and such a mail, an "added you" one
+  too, for somebody away longer was given up and never sent). What a summary or the
   stale to-dos mail tells about is kept on the row (`OutgoingMail.source`:
   the occurrences, the to-dos), so their retries check it too (decided
   2026-12-04 by the user, verification round 16, `_rebuild_from_source()`,

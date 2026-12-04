@@ -46,12 +46,18 @@ def last_working_start(user, now):
 def next_release(user, now):
     """When the person's mails stop waiting (``mails_held()``): ``now`` if
     they don't wait, else the next start of their working time or the
-    first day after their return, within a year; None without one"""
+    first day after their return, however far (found 2026-12-04,
+    verification round 17: it looked a year ahead, and a mail held for
+    somebody away longer was given up). Without a working day (quiet
+    hours on, which the settings refuse) a day later, looked at again
+    then."""
     if not mails_held(user, now):
         return now
-    local = timezone.localtime(now)
-    for days in range(370):
-        day = local.date() + dt.timedelta(days=days)
+    first = timezone.localdate(now)
+    if is_away(user, first):
+        first = user.away_until + dt.timedelta(days=1)
+    for days in range(8):
+        day = first + dt.timedelta(days=days)
         starts = [dt.time(0)]
         if user.quiet_hours and day.weekday() in (user.working_days or ()):
             starts.append(user.working_from)
@@ -59,7 +65,7 @@ def next_release(user, now):
             at = timezone.make_aware(dt.datetime.combine(day, start))
             if at > now and not mails_held(user, at):
                 return at
-    return None
+    return now + dt.timedelta(days=1)
 
 
 def mails_held(user, now=None):

@@ -20,8 +20,8 @@ from biwak.checkins import operations as checkins
 from biwak.checkins.support import CheckinTestCase, at
 from biwak.items import operations as ops
 from biwak.outbox import sending as outbox
-from biwak.outbox.models import OutgoingMail
-from biwak.outbox.test_sending import failing
+from biwak.outbox.models import Kind, OutgoingMail
+from biwak.outbox.test_sending import failing, message
 from biwak.projects import operations as project_ops
 from biwak.test_utils import person, project
 
@@ -251,3 +251,51 @@ class AwayCheckinsTest(AwayMixin, CheckinTestCase):
         (message,) = self.sent(self.bob)
         self.assertIn("answers of 22 March 2027", message.subject)
         self.assertFalse(OutgoingMail.objects.pending().exists())
+
+
+class AwayLongerThanAYearTest(MailsBase):
+    """A held mail for somebody away more than a year waits for their
+    return, as notifications do (found 2026-12-04, verification round 17:
+    ``next_release()`` looked a year ahead, and the mail was given up
+    with "it goes again then", never sent)"""
+
+    def setUp(self):
+        super().setUp()
+        self.dora = person("Dora")
+        self.back = MONDAY.date() + dt.timedelta(days=730)
+
+    def away(self):
+        self.dora.away_until = self.back - dt.timedelta(days=1)
+        self.dora.save()
+
+    def test_a_stale_mail(self):
+        with (
+            failing(),
+            self.assertLogs("biwak.outbox.sending", "WARNING"),
+            time_machine.travel(MONDAY, tick=False),
+            self.captureOnCommitCallbacks(execute=True),
+        ):
+            outbox.send(
+                message(to=self.dora.email), Kind.STALE, person=self.dora, now=MONDAY
+            )
+        self.away()
+        later = MONDAY + dt.timedelta(minutes=2)
+        with time_machine.travel(later, tick=False):
+            self.assertEqual(outbox.retry(now=later), {outbox.HELD: 1})
+        row = OutgoingMail.objects.pending().get()
+        self.assertEqual(
+            row.created_at, dt.datetime.combine(self.back, dt.time(0), tzinfo=ZURICH)
+        )
+
+    @override_settings(
+        BASE_URL="https://biwak.example.org", DEFAULT_FROM_EMAIL="biwak@example.org"
+    )
+    def test_added(self):
+        self.away()
+        garden = project("Garden", members=[self.ada], all_access=False)
+        with time_machine.travel(MONDAY, tick=False):
+            project_ops.add_member(garden, self.dora, actor=self.ada)
+        row = OutgoingMail.objects.pending().get()
+        self.assertEqual(
+            row.created_at, dt.datetime.combine(self.back, dt.time(0), tzinfo=ZURICH)
+        )

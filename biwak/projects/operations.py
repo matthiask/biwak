@@ -180,8 +180,6 @@ def tell_added(projects, user, *, actor, message="", now=None, tried_for=None):
         return
     given, now = now, now or timezone.now()
     release = next_release(user, now)
-    if release is None:
-        return
     projects = list(projects)
     context = {
         "actor": actor,

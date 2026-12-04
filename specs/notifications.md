@@ -506,7 +506,8 @@ above, `activation.md`, "Personal message", decided 2026-11-29)
 (`projects.operations.tell_added()` from `add_member()`). Decided building it, as the smallest consistent way:
 a notification mail through the outbox (kind `notification`), in their
 language, waiting for their working time or return
-(`quiet.next_release()`, the row's first attempt then); not for those
+(`quiet.next_release()`, the row's first attempt then, however far
+the return; decided 2026-12-04, verification round 17); not for those
 on "No mails", an address marked undeliverable, inactive people, while
 importing, or for people a mail invites (new ones, those activated by
 inviting): the invitation tells them. It's not in the lantern (no item

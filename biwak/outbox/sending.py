@@ -660,16 +660,15 @@ def _hold_again(row, now):
         _hold_summary(person, occurrences, tried_for=tried(row, now))
         return True
     _give_up(row, now, " ".join(p for p in [HELD_AGAIN_REASON, row.last_error] if p))
-    if (release := next_release(person, now)) is not None:
-        send(
-            row.email_message(),
-            row.kind,
-            person=person,
-            item=row.item_id,
-            source=row.source,
-            tried_for=tried(row, now),
-            held_until=release,
-        )
+    send(
+        row.email_message(),
+        row.kind,
+        person=person,
+        item=row.item_id,
+        source=row.source,
+        tried_for=tried(row, now),
+        held_until=next_release(person, now),
+    )
     return True
 
 
@@ -739,7 +738,7 @@ def _answers_changed(occurrences, built_at):
 
 
 def _rebuild_stale(row, person, todos, now):
-    from biwak.accounts.quiet import mails_held, next_release
+    from biwak.accounts.quiet import next_release
     from biwak.items import stale
 
     items = stale.still_warned(person, todos, now)
@@ -750,8 +749,8 @@ def _rebuild_stale(row, person, todos, now):
         " built again."
     )
     _give_up(row, now, " ".join(p for p in [reason, row.last_error] if p))
-    release = next_release(person, now) if mails_held(person, now) else now
-    if items and release is not None:
+    release = next_release(person, now)
+    if items:
         stale.mail_again(
             person,
             items,
