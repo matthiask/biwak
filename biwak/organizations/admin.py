@@ -16,6 +16,19 @@ class OrganizationForm(forms.ModelForm):
         # Marking another one moves the mark (save_model()): not a clash
         return super()._get_validation_exclusions() | {"kind"}
 
+    # Adding checks what the pages check (``create_organization()``),
+    # under the fields: the own organization's domains or a free-mail one
+    # in another organization defeated "own staff can't invite staff at
+    # the own domains" (found 2026-12-04, verification round 16: the add
+    # form saved them). A change checks them in ``update_organization()``.
+    def clean_name(self):
+        name = self.cleaned_data["name"]
+        return name if self.instance.pk else org_ops.clean_name(name)
+
+    def clean_domains(self):
+        domains = self.cleaned_data["domains"]
+        return domains if self.instance.pk else org_ops.clean_domains(domains)
+
     def clean(self):
         """Admins stay own staff (decided 2026-11-21):
         not unmarking or moving the mark while admins would be left out;

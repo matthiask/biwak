@@ -302,7 +302,11 @@ audit log), delete only without people. Externals manage none
   cleared in the same save), else after them (so single sign-on finds
   the new ones); merged or deleted meanwhile, the message names the
   organization as the form was built from it, not the form's new name
-  (found 2026-12-04, the risks of verification round 15).
+  (found 2026-12-04, the risks of verification round 15). Adding one
+  checks the name and the domains as the pages do (`clean_name()`,
+  `clean_domains()`: taken, free-mail, another organization's), under
+  the fields (found 2026-12-04, verification round 16: the add form
+  saved the own organization's domain into a client organization).
 
 ## The People page (decided 2026-11-21)
 
