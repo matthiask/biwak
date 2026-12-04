@@ -550,7 +550,10 @@ on the hot path.
     the outbox's retries of mails with notifications, which may forget
     removed mentions in their events (the projects of the notifications'
     items before the row's lock, found 2026-12-04, the risks of
-    verification round 15, `mail-sending.md`). The stale to-dos' warnings
+    verification round 15, `mail-sending.md`; only while deciding what
+    becomes of the mail: it's sent after that commits, under the row's
+    lock alone, found 2026-12-04, verification round 16: requests there
+    waited up to the mailer's 10 seconds). The stale to-dos' warnings
     (daily) take each project's lock in turn, waiting, and choose its
     to-dos under it (round 10: chosen before `lock_everything()`, which
     held every project while it computed the recipients). An item moved

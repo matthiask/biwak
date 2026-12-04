@@ -113,21 +113,42 @@ def idempotency_key(row):
 
 def deliver(pk, *, now=None, fresh=False):
     """Sends the row if it's still waiting and nobody else is sending it;
-    returns what ``attempt()`` did, or None. ``fresh``: the attempt right
-    after the commit of its sender, who checked"""
+    returns what it did (``SENT``, ``FAILED``, ...), or None. ``fresh``: the attempt right
+    after the commit of its sender, who checked.
+
+    Two steps: what to do with it is decided under the locks of its
+    notifications' projects and its row's (``_lock_projects()``,
+    ``_check()``) and committed; then it's sent under its row's lock
+    alone, if nobody changed it since (``_send()``): the mailer may take
+    up to 10 seconds, requests in those projects don't wait for it (found
+    2026-12-04, verification round 16). Sent at most once: the second
+    step finds it only while it waits as the first left it."""
+    now = now or timezone.now()
     with transaction.atomic():
         if not fresh and not _lock_projects(pk):
             return BUSY
-        row = (
-            OutgoingMail.objects
-            .pending()
-            .select_for_update(skip_locked=True)
-            .filter(pk=pk)
-            .first()
-        )
+        row = _locked(pk)
         if row is None:
             return None
-        return attempt(row, now=now or timezone.now(), fresh=fresh)
+        if result := _check(row, now=now, fresh=fresh):
+            return result
+        decided = {"attempts": row.attempts, "next_attempt_at": row.next_attempt_at}
+    with transaction.atomic():
+        row = _locked(pk, **decided)
+        if row is None:
+            return None
+        return _send(row, now=now, fresh=fresh)
+
+
+def _locked(pk, **state):
+    """The waiting row, locked, unless somebody else holds it"""
+    return (
+        OutgoingMail.objects
+        .pending()
+        .select_for_update(skip_locked=True)
+        .filter(pk=pk, **state)
+        .first()
+    )
 
 
 def _lock_projects(pk):
@@ -494,9 +515,9 @@ def _readdress(row):
         row.recipients = [person.email]
 
 
-def attempt(row, *, now, fresh=False):
-    """One attempt at the locked row; saves it. ``fresh``: the attempt
-    right after its sender's commit, which skips the checks"""
+def _check(row, *, now, fresh=False):
+    """What becomes of the locked row instead of sending it (saved), or
+    None: it's to be sent"""
     if row.expires_at and now >= row.expires_at:
         # The last error stays: why it wasn't sent
         error = " ".join(
@@ -509,21 +530,27 @@ def attempt(row, *, now, fresh=False):
     if now >= row.created_at + GIVE_UP_AFTER:
         _give_up(row, now, row.last_error)
         return GIVEN_UP
+    if fresh:
+        return None
     # Every attempt but the one right after the commit, which follows the
     # sender's own checks: retries (a 429 undoes its attempt, found
     # 2026-11-28, verification: the retry after it skipped the check) and
     # the first attempt of a held mail, made long before (found 2026-12-03,
     # verification round 14)
-    retrying = not fresh
-    if retrying and (reason := _undeliverable(row) or _not_wanted(row)):
+    if reason := _undeliverable(row) or _not_wanted(row):
         # Quietly, like expired login codes: nothing for the admins to do
         _give_up(row, now, " ".join(part for part in [reason, row.last_error] if part))
         return DROPPED
-    if retrying and (_rebuild(row, now) or _narrow(row, now)):
+    if _rebuild(row, now) or _narrow(row, now):
         return REBUILT
-    if retrying and _hold(row, now):
+    if _hold(row, now):
         return HELD
-    if retrying:
+    return None
+
+
+def _send(row, *, now, fresh=False):
+    """Sends the locked row; saves it"""
+    if not fresh:
         _readdress(row)
     message = row.email_message()
     # For the Resend backend (biwak.outbox.resend), ignored by the others

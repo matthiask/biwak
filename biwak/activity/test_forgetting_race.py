@@ -5,9 +5,12 @@ the outbox read the event without the project's lock and wrote it back
 whole)"""
 
 import datetime as dt
+import threading
+from unittest.mock import patch
 
 import time_machine
 from django.core import mail
+from django.db import close_old_connections, connection, transaction
 from django.test import TransactionTestCase
 from django.utils import timezone
 
@@ -20,6 +23,7 @@ from biwak.items.test_lock_order import Race
 from biwak.outbox import sending as outbox
 from biwak.outbox.models import OutgoingMail
 from biwak.outbox.test_sending import failing
+from biwak.projects.locks import try_lock_projects
 from biwak.test_utils import person, project
 
 
@@ -84,3 +88,88 @@ class ForgettingRaceTest(TransactionTestCase):
         self.assertEqual(outbox.retry(), {outbox.REBUILT: 2})
         event = Event.objects.get(action=Action.COMMENTED)
         self.assertEqual(event.data.get("mentioned"), [self.bob.pk])
+
+
+class SendingOutsideTheLocksTest(TransactionTestCase):
+    """A retry sends after it let go of the projects' locks: requests there
+    don't wait while the mailer answers (found 2026-12-04, verification
+    round 16: up to 10 seconds)"""
+
+    def setUp(self):
+        self.ada = person("Ada")
+        self.bob = person("Bob")
+        self.project = project(members=[self.ada, self.bob])
+        todolist = ops.create_list(
+            project=self.project, title="Chores", creator=self.ada
+        )
+        self.todo = ops.create_todo(todolist=todolist, title="Pack", creator=self.ada)
+        subscribe(self.bob, self.todo)
+        start = timezone.now() - dt.timedelta(minutes=20)
+        with time_machine.travel(start, tick=False):
+            ops.add_comment(self.todo, author=self.ada, content="Tent poles")
+        with failing(), self.assertLogs("biwak.outbox.sending", "WARNING"):
+            send_mails(now=start + dt.timedelta(minutes=11))
+        mail.outbox.clear()
+
+    def test_the_project_free_while_sending(self):
+        sending, go = threading.Event(), threading.Event()
+        send_messages = mail.mailers.default.__class__.send_messages
+        results = []
+
+        def slow(backend, messages):
+            sending.set()
+            go.wait(10)
+            return send_messages(backend, messages)
+
+        def retry():
+            try:
+                results.append(outbox.retry())
+            finally:
+                close_old_connections()
+                connection.close()
+
+        with patch.object(mail.mailers.default.__class__, "send_messages", slow):
+            thread = threading.Thread(target=retry)
+            thread.start()
+            self.assertTrue(sending.wait(10))
+            try:
+                with transaction.atomic():
+                    free = try_lock_projects(self.project)
+            finally:
+                go.set()
+                thread.join(20)
+        self.assertTrue(free)
+        self.assertEqual(results, [{outbox.SENT: 1}])
+        self.assertEqual([m.to for m in mail.outbox], [[self.bob.email]])
+
+    def test_sent_once(self):
+        """Another run trying it between the two steps (failing): the first
+        leaves it to the next attempt, one attempt"""
+        row = OutgoingMail.objects.get()
+        locked = outbox._locked
+        main = threading.current_thread()
+        others = []
+
+        def other():
+            try:
+                others.append(outbox.deliver(row.pk))
+            finally:
+                close_old_connections()
+                connection.close()
+
+        def between(pk, **state):
+            if state and threading.current_thread() is main:
+                thread = threading.Thread(target=other)
+                thread.start()
+                thread.join(20)
+            return locked(pk, **state)
+
+        with (
+            patch.object(outbox, "_locked", between),
+            failing(),
+            self.assertLogs("biwak.outbox.sending", "WARNING"),
+        ):
+            self.assertIsNone(outbox.deliver(row.pk))
+        self.assertEqual(others, [outbox.FAILED])
+        row.refresh_from_db()
+        self.assertEqual(row.attempts, 2)

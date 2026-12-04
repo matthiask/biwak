@@ -96,7 +96,15 @@ coming in are `notifications.md`.
   round 15: forgetting without them lost an edit's change of the event
   at the same moment): a project somebody holds leaves it for the next
   run (result `busy`, not an attempt), as `send_mails`' other jobs skip
-  (`access.md`). While the
+  (`access.md`). Only while deciding: what becomes of it (given up,
+  held, built again, forgotten mentions) is decided under those locks
+  and the row's and committed, then it's sent in a second step under
+  the row's lock alone, if it still waits as the first step left it
+  (same attempts, same next attempt: sent at most once, no second
+  attempt by another run in between; found 2026-12-04, verification
+  round 16: the projects' locks were held while the mailer answered, up
+  to 10 seconds, and requests there waited, "Somebody else is changing
+  this right now"). While the
   recipient's mails wait (quiet hours, away, `quiet.mails_held()`) it
   isn't sent: what it tells about waits again, held, and goes with the
   mail at the start of the working time or after the return (result
