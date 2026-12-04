@@ -65,7 +65,8 @@ coming in are `notifications.md`.
   the item, trashed or deleted meanwhile too ("Not sent: the recipient
   can't see it any more.", decided 2026-11-29 by the user, verification
   round 4). Mails not about one item (digests, batches, stale to-dos,
-  the mail after quiet hours of several items) stay as they are.
+  the mail after quiet hours of several items) aren't given up that way:
+  they're built again without what the person can't see (below).
   A notification mail's or digest's retry (decided 2026-11-29 by the
   user, verification round 9: retries went out after unsubscribing and
   during quiet hours) is also given up when its recipient read
@@ -85,7 +86,20 @@ coming in are `notifications.md`.
   as one; found 2026-12-04, verification round 16: put back as never
   held, the digest waited a day and held mails went separately), which
   builds the mail with the text as it is then, a digest with its "Needs you today"
-  and "Waiting on others"; nothing left, no mail. Of a notification put
+  and "Waiting on others"; nothing left, no mail. Likewise, built
+  again, a retry quoting an answer or message whose text was edited
+  since ("Not sent: an answer or message was edited since, the mail is
+  built again.", an edit of the text recorded after the mail was built;
+  its title alone doesn't), and one telling about something its person
+  can't see any more ("Not sent: the recipient can't see some of it any
+  more, the mail is built again."; its item trashed, hidden, moved into
+  an internal list, or they left the project), which the next mail
+  leaves out as it does when building (kept in the lantern for when it's
+  shown again); nothing left, no mail (decided 2026-12-04 by the user,
+  verification round 16: digests, batches and stale mails were retried
+  as they were, decided 2026-11-29, so a client's retried digest named a
+  to-do moved into an internal list meanwhile; an answer or message
+  edited meanwhile went with the old text). Of a notification put
   back whose event has an unsent one for the person since (a mention the
   edit added), only that one waits. A mail given up, held or built
   again counts as never mailed for mentions removed meanwhile, which go

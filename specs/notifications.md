@@ -310,7 +310,10 @@ outside changed nothing but fields the batch changed (decided
   again: the deleted comments' notifications go, the rest wait to be
   mailed again with the text as it is then; a digest likewise, with its
   to-dos; nothing left, no mail (`mail-sending.md`, "Retries to people
-  who can't get them any more").
+  who can't get them any more"). The same for an answer or message it
+  quotes edited since, and for what the person can't see any more, which
+  the mail built again leaves out (decided 2026-12-04 by the user,
+  verification round 16).
 - **The API and mail replies** may write `@ada@example.org`, the syntax,
   or `@Ada` when exactly one person who can see the item matches. What
   clients write resolves and notifies the project's members only, and

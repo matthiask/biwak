@@ -24,7 +24,7 @@ from functools import partial
 from django.conf import settings
 from django.core import mail as django_mail
 from django.db import transaction
-from django.db.models import Exists, OuterRef
+from django.db.models import Exists, OuterRef, Q
 from django.urls import reverse
 from django.utils import timezone
 
@@ -360,28 +360,86 @@ def _put_back(notifications, *, held_at=None):
     Notification.objects.filter(pk__in=pks).update(sent_at=None, mail=None, **held)
 
 
+def _edited_texts(notifications, built_at):
+    """Whether an answer or message a notification is about (whose text
+    the mail quotes) was edited after ``built_at``: an edit of its text
+    recorded since (merged edits move their event's time)"""
+    from biwak.activity.models import Action, Event
+    from biwak.items.models import Kind
+
+    items = {n.event.item_id for n in notifications} - {None}
+    if not items:
+        return False
+    return Event.objects.filter(
+        Q(item__kind=Kind.ANSWER) | Q(data__fields__contains=["content"]),
+        item__in=items,
+        item__kind__in=[Kind.ANSWER, Kind.MESSAGE],
+        action=Action.EDITED,
+        created_at__gt=built_at,
+    ).exists()
+
+
+def _unseen_now(person, notifications):
+    """Whether the person can't see what a notification is about any more:
+    its item (trashed, hidden from clients, moved into an internal list,
+    not a member), or for clients an event internal when it happened"""
+    from biwak.items.models import Item
+
+    items = {n.event.item_id for n in notifications}
+    visible = set(
+        Item.objects
+        .visible_to(person)
+        .filter(pk__in=items)
+        .values_list("pk", flat=True)
+    )
+    return any(
+        n.event.item_id not in visible
+        or (person.is_client and not n.event.is_client_visible)
+        for n in notifications
+    )
+
+
 def _rebuild(row, now):
     """A notification mail's or digest's retry with a comment deleted, or
     edited after it was built, meanwhile isn't sent with the old text but
     built again: the notifications of deleted comments go, the rest wait
     again for the next ``send_mails``, held while the recipient's mails
-    wait, else as they were (``_put_back()``) (decided 2026-12-03 by the user, verification round 14, replacing
-    2026-12-02's giving up: a typo fixed dropped the mention's mail). A
-    digest likewise, built again with its to-dos; nothing left, no mail.
-    The row is given up quietly, saying so. Returns whether it rebuilt."""
+    wait, else as they were (``_put_back()``) (decided 2026-12-03 by the
+    user, verification round 14, replacing 2026-12-02's giving up: a typo
+    fixed dropped the mention's mail). A digest likewise, built again with
+    its to-dos; nothing left, no mail. The same when an answer or message
+    it quotes was edited since, or when its person can't see some of what
+    it tells about any more, which the next mail leaves out (decided
+    2026-12-04 by the user, verification round 16: a client's digest
+    named a to-do moved into an internal list). The row is given up
+    quietly, saying so. Returns whether it rebuilt."""
     from biwak.accounts.quiet import mails_held
     from biwak.activity.models import Notification
 
     person, notifications = _mailed(row)
+    if not notifications:
+        return False
     changed, deleted = _changed_comments(notifications, row.created_at)
-    if not changed:
+    if changed:
+        reason = (
+            "Not sent: a comment was edited or deleted since, the mail is built again."
+        )
+    elif _edited_texts(notifications, row.created_at):
+        reason = (
+            "Not sent: an answer or message was edited since, the mail is built again."
+        )
+    elif _unseen_now(person, notifications):
+        reason = (
+            "Not sent: the recipient can't see some of it any more, the mail is"
+            " built again."
+        )
+    else:
         return False
     Notification.objects.filter(pk__in=deleted).delete()
     _put_back(
         [n for n in notifications if n.pk not in deleted],
         held_at=now if mails_held(person, now) else None,
     )
-    reason = "Not sent: a comment was edited or deleted since, the mail is built again."
     _give_up(
         row,
         now,
