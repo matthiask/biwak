@@ -925,6 +925,56 @@ class SharedWhenNewTest(Fixture, TestCase):
         self.assertIn(own.key, doc.doc.content)
         self.assertIn(self.secret_file.key, doc.doc.content)
 
+    def test_doc_typed_again_by_somebody_else(self):
+        """In one save Ada types the key and takes it out, Cleo types it
+        again: Cleo's stays, not shared (found 2026-12-04, verification
+        round 16: the first to type it was credited)"""
+        doc = ops.create_doc(
+            project=self.project, title="Minutes", creator=self.cleo, visible=True
+        )
+        ref = self.secret_file.markdown
+        self.type(doc, self.cleo, "# Minutes\n\nA")
+        operations.save_live(doc.pk)
+        self.type(doc, self.ada, f"# Minutes\n\nA\n\n{ref}")
+        self.type(doc, self.cleo, f"# Minutes\n\nAx\n\n{ref}")
+        self.type(doc, self.ada, "# Minutes\n\nAx")
+        self.type(doc, self.cleo, f"# Minutes\n\nAx\n\n{ref}")
+        operations.save_live(doc.pk)
+        doc.doc.refresh_from_db()
+        self.assertIn(self.secret_file.key, doc.doc.content)
+        self.assertNotShared(doc)
+
+    def test_doc_copy_by_somebody_else_stays(self):
+        """Ada types the key, Cleo a second copy, Ada takes one out: the
+        key was there all along, but the one that stays may be Cleo's.
+        Shared only when everybody who typed a copy can see the file."""
+        doc = ops.create_doc(
+            project=self.project, title="Minutes", creator=self.cleo, visible=True
+        )
+        ref = self.secret_file.markdown
+        self.type(doc, self.cleo, "# Minutes\n\nA")
+        operations.save_live(doc.pk)
+        self.type(doc, self.ada, f"# Minutes\n\nA\n\n{ref}")
+        self.type(doc, self.cleo, f"# Minutes\n\nA\n\n{ref}\n\n{ref}")
+        self.type(doc, self.ada, f"# Minutes\n\nA\n\n{ref}")
+        operations.save_live(doc.pk)
+        self.assertNotShared(doc)
+
+    def test_doc_typed_again_by_the_same_person(self):
+        """Taken out and typed again by Ada in the same save: hers, shared"""
+        doc = ops.create_doc(
+            project=self.project, title="Minutes", creator=self.cleo, visible=True
+        )
+        ref = self.photo.markdown
+        self.type(doc, self.ada, f"# Minutes\n\n{ref}")
+        self.type(doc, self.cleo, f"# Minutes\n\nCleo\n\n{ref}")
+        self.type(doc, self.ada, "# Minutes\n\nCleo")
+        self.type(doc, self.ada, f"# Minutes\n\nCleo\n\n{ref}")
+        operations.save_live(doc.pk)
+        doc.doc.refresh_from_db()
+        own = Attachment.objects.get(item=doc, file=self.photo.file.name)
+        self.assertIn(own.key, doc.doc.content)
+
     def test_doc_version_restored(self):
         """A restore shares nothing: a reference it brings back was typed
         by whoever typed it then (decided 2026-12-04 by the user)"""

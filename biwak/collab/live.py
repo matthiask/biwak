@@ -9,6 +9,7 @@ what people type meanwhile. Merging (``files.operations.save_live()``)
 writes ``Doc.content``, the events and the versions.
 """
 
+from collections import Counter
 from itertools import groupby
 
 from asgiref.sync import async_to_sync
@@ -233,12 +234,14 @@ def merge(doc):
     (found 2026-11-28, verification of the risks). Returns the text, the
     authors (in order, without repetitions), who typed the mentions new in
     the text, by the mentioned person's ID (the author whose updates
-    completed them), everybody whose updates are in the text (authors
-    and those kept, whose files are linked too), and who typed the
-    attachment references new in the text, by key, credited like the
-    mentions: only those an author typed are shared
+    completed them last, after they were gone), everybody whose updates
+    are in the text (authors and those kept, whose files are linked too),
+    and who typed the attachment references new in the text, by key: all
+    who typed a copy since it was last gone (``None`` for somebody not an
+    author), shared only when all of them can see the file
     (``attachments.share_seen()``, decided 2026-12-04 by the user,
-    verification round 15's risks)."""
+    verification round 15's risks; found 2026-12-04, verification round
+    16: the first to type a key was credited for the one that stayed)."""
     state = ensure_state(doc)
     updates = list(doc.live_updates.select_related("user"))
     if not updates:
@@ -253,7 +256,7 @@ def merge(doc):
         kept = updates
     y = ytext.ydoc(state.state)
     known = mentioned_ids(ytext.text(y))
-    keys = set(REFERENCE.findall(ytext.text(y)))
+    counts = Counter(REFERENCE.findall(ytext.text(y)))
     typed = {}
     pasted = {}
     for user_id, group in groupby(updates, key=lambda u: u.user_id):
@@ -261,14 +264,27 @@ def merge(doc):
         for update in run:
             y.apply_update(bytes(update.data))
         text = ytext.text(y)
+        # Not an author: what they typed is nobody's
+        author = authors[user_id] if any(u in authored for u in run) else None
         now = mentioned_ids(text)
-        now_keys = set(REFERENCE.findall(text))
-        if any(update in authored for update in run):
-            for pk in now - known:
-                typed.setdefault(pk, authors[user_id])
-            for key in now_keys - keys:
-                pasted.setdefault(key, authors[user_id])
-        known, keys = now, now_keys
+        now_counts = Counter(REFERENCE.findall(text))
+        # Whoever typed it last, after it was gone (found 2026-12-04,
+        # verification round 16: the first to type it was credited, also
+        # when somebody else typed the one that stays)
+        for pk in now - known:
+            typed[pk] = author
+        for pk in known - now:
+            typed.pop(pk, None)
+        # A key new in the save: everybody who typed a copy of it since it
+        # was last gone, which copy stays isn't known
+        for key, count in now_counts.items():
+            if count > counts[key] and (key in pasted or not counts[key]):
+                pasted.setdefault(key, []).append(author)
+        for key in [key for key in pasted if not now_counts[key]]:
+            del pasted[key]
+        known, counts = now, now_counts
+    typed = {pk: author for pk, author in typed.items() if author is not None}
+    pasted = {key: tuple(people) for key, people in pasted.items()}
     if len(kept) < len(updates):
         without = ytext.ydoc(state.state, [u.data for u in kept])
         if deletion := ytext.edit_to(y, without):

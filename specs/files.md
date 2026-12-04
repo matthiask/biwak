@@ -109,7 +109,13 @@ its item's.
   changed through the API (an edit of the live text), per author:
   `live.merge()` credits each new reference to the author whose typing
   completed it, as it credits mentions, and the open editors get the
-  new keys (`live.rewrite()` in `_store()`). A reference nobody who
+  new keys (`live.rewrite()` in `_store()`). Within one save a key taken
+  out and typed again is credited to whoever typed it again, and one
+  typed by several (a copy next to it) is shared only when all of them
+  can see the file, as which copy stays isn't known; a mention typed
+  again likewise to whoever typed it last (found 2026-12-04,
+  verification round 16: the first to type it was credited, also when
+  the one that stayed was typed by somebody who can't see the file). A reference nobody who
   could see it typed stays a plain "attachment" for good, whoever saves
   the text later; pasting the same reference again doesn't share it
   either (it isn't new), only taking it out and pasting it in a later

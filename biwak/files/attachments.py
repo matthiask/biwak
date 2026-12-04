@@ -221,9 +221,11 @@ def new_references(text, before):
 def share_seen(item, text, *, typed):
     """``text`` of ``item`` referencing rows of its own for the attachments
     of other items new in the save that who typed them can see
-    (``typed``: the person per key): pasted from another item, new keys
-    pointing at the same stored files, the same uploader (like the next
-    to-do of a repeating one); a file is deleted with its last row.
+    (``typed``: the person per key, or a tuple of people who all must see
+    it, ``None`` for nobody, ``collab.live.merge()``): pasted from another
+    item, new keys pointing at the same stored files, the same uploader
+    (like the next to-do of a repeating one); a file is deleted with its
+    last row.
     Decided 2026-11-29 by the user, verification round 5: they rendered
     as "attachment". Only what's new in the save, by who typed it (decided
     2026-12-04 by the user, verification round 15's risks: a client's
@@ -253,8 +255,14 @@ def share_seen(item, text, *, typed):
         )
         locked = [pk for (pk,) in cursor.fetchall()]
     for attachment in Attachment.objects.filter(pk__in=locked).order_by("pk"):
-        person = typed[attachment.key]
-        if not Attachment.objects.visible_to(person).filter(pk=attachment.pk).exists():
+        people = typed[attachment.key]
+        if not isinstance(people, tuple):
+            people = (people,)
+        if not all(
+            person is not None
+            and Attachment.objects.visible_to(person).filter(pk=attachment.pk).exists()
+            for person in people
+        ):
             continue
         shared = Attachment.objects.create(
             project=item.project,
