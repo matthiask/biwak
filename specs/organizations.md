@@ -23,6 +23,15 @@ moving people without an organization along 2026-11-23; the kind stored
   foreign key, empty allowed, protected (an organization with people
   isn't deleted). Names are unique ignoring case (stored with single
   spaces); at most one is of the kind own. In the audit log.
+  Creating or changing one checks its name and domains under their
+  locks (`org_ops.lock_names()`: transaction-level advisory locks on
+  the values, `locks.lock_values()`, the first lock the operation
+  takes): two at the same moment with one name or domain, the second
+  gets the form's or the API's error ("There is an organization called
+  …", "… belongs to … already"), the Django admin's add form too
+  (decided 2026-12-04, the risks of verification round 16: one name was
+  a 500, one domain went to both organizations, after which every save
+  of either sending its domains was refused).
 - **The kind is stored** (decided by the user 2026-11-28; it was derived
   from the people, so an organization changed kind as a side effect of
   moving somebody): `kind` is `own`, `client` or `external` (`Kind`;

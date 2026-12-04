@@ -495,6 +495,19 @@ on the hot path.
     skipping a project somebody holds; for one project too, as the
     import needs). Removing a member and making a project limited concern
     one project: its lock.
+  - **Values that stay unique** (decided 2026-12-04, the risks of
+    verification round 16: organizations' and teams' names and domains
+    were checked unlocked, one name twice was a 500, one domain went to
+    two organizations): creating or changing an organization or a team
+    locks the name and domains it's about to get
+    (`locks.lock_values()`: advisory locks of their own namespaces on
+    `hashtext(lower(value))`, in key order, `org_ops.lock_names()`,
+    `team_ops.lock_name()`), first in the operation, before any project
+    lock, row lock or write, and checks under them. Nobody waits for them
+    holding anything else, so they close no cycle; an invitation or a
+    move creating an organization takes them before its project locks,
+    an invitation those of all its new organizations at once (one by
+    one, two naming them in opposite orders deadlocked).
   - **Waiting at most 10 seconds** (decided 2026-11-29 by the user,
     verification round 10): a web request waits for a lock at most
     `LOCK_TIMEOUT` (10 seconds; `lock_timeout` set for the transaction

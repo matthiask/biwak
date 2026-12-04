@@ -172,6 +172,19 @@ def invite_people(request, project=None):
             # New organizations only with the invitations, of the kind
             # the person fits into
             with transaction.atomic():
+                # The new organizations' names locked at once, in one
+                # order: one by one, two invitations naming two of them in
+                # opposite orders deadlocked (``org_ops.lock_names()``)
+                org_ops.lock_names(
+                    names=[
+                        str(org)
+                        for row in rows
+                        if isinstance(
+                            org := row.cleaned_data.get("organization"),
+                            NewOrganization,
+                        )
+                    ]
+                )
                 invited = project_ops.invite_people(
                     form.cleaned_data["projects"],
                     [

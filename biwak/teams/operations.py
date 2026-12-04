@@ -10,10 +10,22 @@ from django.utils.translation import gettext as _
 from biwak.accounts.models import User
 from biwak.organizations.models import normalize_name
 from biwak.organizations.operations import deleted_meanwhile
+from biwak.projects import locks
 from biwak.teams.models import Team, TeamMember
 
 
 NAME_LENGTH = Team._meta.get_field("name").max_length
+# "bwkt": the advisory locks' first key for teams' names
+NAMES_NAMESPACE = int.from_bytes(b"bwkt")
+
+
+def lock_name(name):
+    """The lock of the name a team is about to get
+    (``locks.lock_values()``), first in the operation: two creates or
+    renames with one name at the same moment check one after the other,
+    the second gets the error ``clean_name()`` gives (found 2026-12-04,
+    the risks of verification round 16: a 500)"""
+    locks.lock_values(NAMES_NAMESPACE, [normalize_name(name)])
 
 
 def can_manage(user):
@@ -33,7 +45,8 @@ def _check_manage(actor):
 
 def clean_name(name, *, instance=None):
     """The normalized name, ``ValidationError`` when empty, too long or
-    taken (ignoring case and spaces)"""
+    taken (ignoring case and spaces); under ``lock_name()`` in the
+    operations"""
     name = normalize_name(name)
     if not name:
         raise ValidationError(_("Enter a name."))
@@ -81,6 +94,7 @@ def _people(members):
 @transaction.atomic
 def create_team(*, name, members=(), actor):
     _check_manage(actor)
+    lock_name(name)
     team = Team.objects.create(name=clean_name(name))
     TeamMember.objects.bulk_create([
         TeamMember(team=team, user_id=pk) for pk in _people(members)
@@ -93,6 +107,7 @@ def update_team(team, *, name=None, members=None, actor):
     """Renames and replaces the members (``None`` leaves either alone)"""
     _check_manage(actor)
     if name is not None:
+        lock_name(name)
         team.name = clean_name(name, instance=team)
         team.save(update_fields=["name"])
     if members is not None:
