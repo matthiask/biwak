@@ -173,12 +173,14 @@ def briefly(function, *args, **kwargs):
 class _Mark:
     """An ``on_commit`` hook doing nothing: kept while the transaction
     (or the savepoint it was added in) is, like the locks. The project
-    ids of locks taken, or the first row lock or write (``sql``, for the
-    order check)."""
+    ids of locks taken, the values' locks taken (``values``, pairs of
+    namespace and key, ``lock_values()``), or the first row lock or write
+    (``sql``, for the order check)."""
 
-    def __init__(self, pks=(), *, sql=None):
+    def __init__(self, pks=(), *, sql=None, values=()):
         self.pks = frozenset(pks)
         self.sql = sql
+        self.values = frozenset(values)
 
     def __call__(self):
         pass
@@ -584,11 +586,18 @@ def lock_values(namespace, values):
     (``hashtext(lower(value))`` under ``namespace``, in the keys' order,
     all of them in one call): what
     must stay unique, checked and written under them (an organization's
-    domains, which no constraint sees; names, which the constraint sees
-    only at the insert, a 500). Taken first in the operation, before any
-    project lock, row lock or write: nobody waits for them holding
-    anything else (found 2026-12-04, the risks of verification round 16).
-    A request waits for them as for any lock (``waiting_at_most()``)."""
+    domains, which no constraint sees; names and addresses, which the
+    constraints see only at the insert, a 500). Taken first in the
+    operation, before any project lock, row lock or write: nobody waits
+    for them holding anything else (found 2026-12-04, the risks of
+    verification round 16); several namespaces in one operation in their
+    order (``(namespace, key)``), as one call would take them. Values held
+    already take no lock and aren't checked again. A request waits for
+    them at most as for any lock (``waiting_at_most()``, else ``Busy``;
+    found 2026-12-04, verification round 17: no ``lock_timeout`` was set,
+    they're the first lock). Under ``settings.CHECK_LOCK_ORDER`` (tests)
+    taking them after a project lock, a row lock, a write or a higher
+    value's lock is a ``LockOrderError``."""
     values = sorted({str(value) for value in values if value})
     if not values or not connection.in_atomic_block:
         return
@@ -598,11 +607,58 @@ def lock_values(namespace, values):
             " ORDER BY k",
             [values],
         )
-        keys = [row[0] for row in cursor.fetchall()]
-    _execute(
-        ["pg_advisory_xact_lock(%s, %s)"] * len(keys),
-        [param for key in keys for param in (namespace, key)],
-    )
+        keys = [(namespace, row[0]) for row in cursor.fetchall()]
+    wanted = sorted(set(keys) - _values(_scope() or WHOLE))
+    if not wanted:
+        return
+    _check_values(wanted)
+    have = _values(WHOLE)
+    if missing := [key for key in wanted if key not in have]:
+        timeout = []
+        if (seconds := _waiting.get()) is not None:
+            # For the rest of the transaction, as ``_wait_for()`` sets it
+            timeout = [f"{int(seconds * 1000)}ms"]
+        calls = ["pg_advisory_xact_lock(%s, %s)"] * len(missing)
+        if timeout:
+            calls.insert(0, "set_config('lock_timeout', %s, true)")
+        try:
+            _execute(calls, [*timeout, *(param for key in missing for param in key)])
+        except OperationalError as exc:
+            if getattr(exc.__cause__, "sqlstate", None) == LOCK_NOT_AVAILABLE:
+                raise Busy from exc
+            raise
+    connection.on_commit(_Mark(values=wanted))
+
+
+def _values(scope):
+    """The values' locks (namespace and key) the transaction (``WHOLE``)
+    or the operation took"""
+    return {key for mark in _marks(scope) for key in mark.values}
+
+
+def _check_values(wanted):
+    """``LockOrderError`` for values' locks ``wanted`` after a project
+    lock, a row lock or a write, or a higher value's lock, in the
+    operation"""
+    scope = _scope()
+    if not settings.CHECK_LOCK_ORDER or scope is None:
+        return
+    marks = list(_marks(scope))
+    if wrote := next((mark.sql for mark in marks if mark.sql), None):
+        raise LockOrderError(
+            f"Values' locks {wanted} taken after a row lock or a write in the"
+            f" same transaction: {wrote}"
+        )
+    if projects := {pk for mark in marks for pk in mark.pks}:
+        raise LockOrderError(
+            f"Values' locks {wanted} taken after a project lock"
+            f" {sorted(projects)}: first in the operation"
+        )
+    taken = {key for mark in marks for key in mark.values}
+    if taken and min(wanted) < max(taken):
+        raise LockOrderError(
+            f"Values' locks {wanted} taken after {sorted(taken)}: in key order"
+        )
 
 
 def _execute(calls, params):

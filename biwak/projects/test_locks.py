@@ -251,3 +251,86 @@ class OrderCheckTest(TestCase):
             created = project(members=[self.ada])
             locks.lock_created(created)
             ops.create_list(project=created, title="Chores", creator=self.ada)
+
+
+# A namespace of these tests' own for ``lock_values()``
+VALUES = int.from_bytes(b"bwkx")
+OTHER_VALUES = int.from_bytes(b"bwky")
+
+
+class ValuesWaitingTest(TransactionTestCase):
+    def test_a_request_waits_at_most_its_lock_timeout(self):
+        """A value's lock is the transaction's first: no ``lock_timeout``
+        was set, a request waited as long as the holder ran (found
+        2026-12-04, verification round 17). Now ``Busy``, a 503."""
+        held, release = threading.Event(), threading.Event()
+
+        def holder():
+            try:
+                with transaction.atomic():
+                    locks.lock_values(VALUES, ["Acme"])
+                    held.set()
+                    release.wait(10)
+            finally:
+                close_old_connections()
+                connection.close()
+
+        thread = threading.Thread(target=holder)
+        thread.start()
+        held.wait(10)
+        try:
+            with (
+                self.assertRaises(locks.Busy),
+                locks.waiting_at_most(0.3),
+                transaction.atomic(),
+            ):
+                locks.lock_values(VALUES, ["ACME"])
+        finally:
+            release.set()
+            thread.join(10)
+        with transaction.atomic():
+            # Free again, and jobs wait as long as it takes
+            locks.lock_values(VALUES, ["acme"])
+
+
+@override_settings(CHECK_LOCK_ORDER=True)
+class ValuesOrderCheckTest(TestCase):
+    """Values' locks are taken first in the operation, before any project
+    lock, row lock or write, and across namespaces in their order"""
+
+    def setUp(self):
+        self.ada = person("Ada")
+        self.first = project(members=[self.ada])
+
+    def test_first(self):
+        with transaction.atomic():
+            locks.lock_values(VALUES, ["Acme"])
+            locks.lock_values(OTHER_VALUES, ["Acme"])
+            locks.lock_projects(self.first)
+            # Held already: nothing taken, nothing checked
+            locks.lock_values(VALUES, ["acme"])
+
+    def test_after_a_project_lock(self):
+        with (
+            self.assertRaisesRegex(locks.LockOrderError, "after a project lock"),
+            transaction.atomic(),
+        ):
+            locks.lock_projects(self.first)
+            locks.lock_values(VALUES, ["Acme"])
+
+    def test_after_a_write(self):
+        with (
+            self.assertRaisesRegex(locks.LockOrderError, "after a row lock"),
+            transaction.atomic(),
+        ):
+            self.first.description = "Moved"
+            self.first.save(update_fields=["description"])
+            locks.lock_values(VALUES, ["Acme"])
+
+    def test_namespaces_out_of_order(self):
+        with (
+            self.assertRaisesRegex(locks.LockOrderError, "in key order"),
+            transaction.atomic(),
+        ):
+            locks.lock_values(OTHER_VALUES, ["Acme"])
+            locks.lock_values(VALUES, ["Acme"])
