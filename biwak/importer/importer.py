@@ -16,7 +16,7 @@ import datetime as dt
 import json
 import re
 import time
-from collections import Counter, defaultdict
+from collections import Counter, UserDict, defaultdict
 from contextlib import ExitStack, contextmanager, suppress
 from functools import partial
 from zoneinfo import ZoneInfo
@@ -26,7 +26,7 @@ from django.conf import settings
 from django.contrib.contenttypes.models import ContentType
 from django.core.exceptions import ValidationError
 from django.core.files.base import ContentFile
-from django.db import DatabaseError, connection, transaction
+from django.db import DatabaseError, IntegrityError, connection, transaction
 from django.db.models import Max, Q
 from django.utils import timezone, translation
 
@@ -519,6 +519,37 @@ UNKNOWN = object()
 TOO_LARGE = object()
 
 
+class _Cache(UserDict):
+    """One of the run's caches (the mappings, the "(internal)" twins),
+    noting the keys written while a transaction of
+    ``Importer._locked()`` is open (``written``): rolled back, they're read
+    again (``Importer._rolled_back()``; found 2026-12-04 among verification
+    round 15's risks: a group's twin made in a to-do's transaction begun
+    again stayed in the mappings, and the retry stopped the run)"""
+
+    written = None
+
+    def __setitem__(self, key, value):
+        if self.written is not None:
+            self.written.add(key)
+        super().__setitem__(key, value)
+
+    def __delitem__(self, key):
+        if self.written is not None:
+            self.written.add(key)
+        super().__delitem__(key)
+
+    def setdefault(self, key, default=None):
+        if key not in self:
+            self[key] = default
+        return self[key]
+
+    def __ior__(self, other):
+        for key, value in other.items():
+            self[key] = value
+        return self
+
+
 class _MergedMeanwhile(Exception):
     """The project imported into was merged into another one meanwhile:
     its transaction begun again with that one's lock
@@ -627,7 +658,7 @@ class Importer(Resolver):
         self._users = {}  # Basecamp person ID: User, or None
         # (Basecamp type, ID): ``ImportedObject``, None when not imported
         # (``_preload()``); for one project at a time, people's for the run
-        self._mappings = {}
+        self._mappings = _Cache()
         # ({ID: User}, {address in upper case: User}), read once (``_people()``)
         self._everybody = None
         self._persons = {}  # Basecamp person ID: the person's record
@@ -652,7 +683,7 @@ class Importer(Resolver):
         self._container = None
         self._container_is_board = False
         self._container_project = None
-        self._internal_lists = {}
+        self._internal_lists = _Cache()
         # Item ID of a list: the keys of the mappings it was read through,
         # read again under the locks of what's written in it
         # (``_follow_lists()``); and the key's list
@@ -786,9 +817,9 @@ class Importer(Resolver):
 
     def _forget_mappings(self):
         """Before the next project: only the people's are kept"""
-        self._mappings = {
+        self._mappings = _Cache({
             key: mapped for key, mapped in self._mappings.items() if key[0] == PERSON
-        }
+        })
         self._trashed_listings = {}
 
     def _mapping(self, bc_type, bc_id):
@@ -1035,12 +1066,52 @@ class Importer(Resolver):
         if self._writing:
             yield
             return
-        with self._locking(*found):
+        with self._read_again_if_rolled_back(), self._locking(*found):
             self._writing = True
             try:
                 yield
             finally:
                 self._writing = False
+
+    @contextmanager
+    def _read_again_if_rolled_back(self):
+        """Notes the keys of the run's caches written in ``_locked()``'s
+        transaction (``_Cache``) and reads them again when it's rolled back
+        (``_rolled_back()``)"""
+        caches = (self._mappings, self._internal_lists)
+        for cache in caches:
+            cache.written = set()
+        try:
+            yield
+        except BaseException:
+            written = [cache.written for cache in caches]
+            for cache in caches:
+                cache.written = None
+            self._rolled_back(*written)
+            raise
+        finally:
+            for cache in caches:
+                cache.written = None
+
+    def _rolled_back(self, mappings, internal_lists):
+        """The keys of the run's caches written in a transaction rolled back,
+        read again: the mappings from the database (callers take a missing
+        one for not imported), the "(internal)" twins looked up again"""
+        for key in internal_lists:
+            self._internal_lists.pop(key, None)
+        if not mappings:
+            return
+        either = Q()
+        for bc_type, bc_id in mappings:
+            either |= Q(basecamp_type=bc_type, basecamp_id=bc_id)
+        rows = {
+            (row.basecamp_type, row.basecamp_id): row
+            for row in ImportedObject.objects.filter(either)
+        }
+        for key in mappings:
+            row = self._mappings[key] = rows.get(key)
+            if row is not None and _list_mapping(key[0]):
+                self._read_through(key, row.object_id)
 
     def _locking(self, *found):
         """The transaction of ``_locked()`` with ``_lock()``'s locks taken:
@@ -1205,11 +1276,9 @@ class Importer(Resolver):
             key = (row.basecamp_type, row.basecamp_id)
             self._mappings[key] = row
             self._read_through(key, row.object_id)
-        self._internal_lists = {
-            key: twin
-            for key, twin in self._internal_lists.items()
-            if twin is None or twin.pk != item.pk
-        }
+        for key, twin in list(self._internal_lists.items()):
+            if twin is not None and twin.pk == item.pk:
+                del self._internal_lists[key]
         target = Item.objects.filter(pk=moved[0].object_id).first()
         if target is None:
             return False
@@ -1541,6 +1610,17 @@ class Importer(Resolver):
                 if attempt == LOCK_TRIES - 1:
                     raise
                 organization = again()
+            except IntegrityError:
+                # Somebody with the address added after the run read
+                # everybody (``_people()``): the next run finds them
+                # (decided 2026-12-04 by the user, verification round 15's
+                # risks: a traceback)
+                if not User.objects.filter(email__iexact=email).exists():
+                    raise
+                raise ImportRefused(
+                    f"Somebody with the address {email} (capitals don't count)"
+                    " was added in Biwak meanwhile: run the import again."
+                ) from None
         raise AssertionError("unreachable")
 
     def _misfit(self, name, email, org_name, *, client):
@@ -2794,12 +2874,34 @@ class Importer(Resolver):
         original = self._find(*container)
         if not isinstance(original, Item):
             return False
-        if item.parent_id == original.pk:
+        if self._inside(item, original):
             return True
-        if Item.objects.descendants(original).filter(pk=item.pk).exists():
-            return True
-        # Merged meanwhile into the list it's in (``_follow_lists()``)
-        return self._follow_lists(original) and self._still_inside(item, container)
+        if self.dry:
+            return False
+        # Merged meanwhile into the list it's in: where its mapping points
+        # now, read without following the merge, which is left to the
+        # run's own copy of the list when something is written in it
+        # (``_follow_lists()``; found 2026-12-04 among verification round
+        # 15's risks: followed on this copy, the run's own never followed
+        # again and its later to-dos went into the trashed source)
+        now = (
+            ImportedObject.objects
+            .filter(basecamp_type=container[0], basecamp_id=container[1])
+            .values_list("object_id", flat=True)
+            .first()
+        )
+        if now in {None, original.pk}:
+            return False
+        target = Item.objects.filter(pk=now).first()
+        return target is not None and self._inside(item, target)
+
+    @staticmethod
+    def _inside(item, container):
+        """Whether the item is in the ``container`` item or below it"""
+        return (
+            item.parent_id == container.pk
+            or Item.objects.descendants(container).filter(pk=item.pk).exists()
+        )
 
     def _visibility(self, bc_type, rec, item, visible):
         """The visibility to clients of a container (a list, card table,
