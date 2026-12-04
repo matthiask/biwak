@@ -152,7 +152,11 @@ moving people without an organization along 2026-11-23; the kind stored
   (`_no_admin_externals()`, on the pages, the API and the Django admin).
   A client can't be an admin either, nor an admin made a client
   (`User.clean()`; verification round 2, 2026-11-28: the Django admin
-  took both, and such a client saw "All projects").
+  took both, and such a client saw "All projects"). The Django admin's
+  save checks it again under the person's row lock, with which is the
+  own organization read again (found 2026-12-04, verification round 16:
+  the own mark moved meanwhile, "is admin" ticked saved an external
+  admin); refused, the message above the form, nothing saved.
 - **Leaving the own organization** (moved, merged, another one marked,
   unmarked in the admin) drops the person's subscriptions in projects
   they can't open anymore (`forget_lost_access()`, through

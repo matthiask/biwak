@@ -150,11 +150,13 @@ class UserAdmin(admin.ReadWriteModelAdmin):
         people asked (``left_own_staff()``)."""
         from biwak.files.operations import save_typing
         from biwak.organizations import activation
+        from biwak.organizations.models import forget_own
         from biwak.organizations.operations import (
             changed_meanwhile,
             check_fits,
             deleted_meanwhile,
             lock_joined,
+            read_again,
             role_changed,
             sight,
         )
@@ -191,6 +193,15 @@ class UserAdmin(admin.ReadWriteModelAdmin):
             and lock_joined(obj.organization) is not None
         ):
             check_fits(obj.organization, is_client=obj.is_client, name=obj)
+        elif obj.organization_id is not None:
+            read_again(obj.organization)
+        # Admins are always own staff, checked again on which is the own
+        # organization now (found 2026-12-04, verification round 16: the
+        # own mark moved meanwhile, an external admin was saved). Marking
+        # the own one locks its people's rows first: after theirs, it's
+        # as it is now.
+        forget_own()
+        obj.clean()
         # What they typed while they could (specs/collaboration.md)
         save_typing(people=[obj.pk])
         seen = sight([obj.pk])
