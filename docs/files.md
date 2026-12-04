@@ -170,7 +170,8 @@ a to-do's notes, a message, a comment, an answer) becomes that text's
 own when it's saved, if you can see the item it came from; otherwise it
 shows as "attachment". A file you take out of a text is deleted a day
 later, unless a text of the item (its comments, say) shows it by then;
-putting it back in the meantime keeps it. A doc keeps its files as long as one of its versions shows
+putting it back in the meantime keeps it. A link to it copied elsewhere
+stops working then too. A doc keeps its files as long as one of its versions shows
 them, so restoring a version brings them back.
 
 ## Visibility

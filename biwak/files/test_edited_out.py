@@ -229,12 +229,7 @@ class UsedAgainTest(TestCase):
         self.assertTrue(shared.file.storage.exists(shared.file.name))
 
 
-class DocTest(TestCase):
-    """A doc keeps its files while any version, the typing or a comment
-    uses them: marked unused only when a version starts, older than a
-    version's window, so undo and moving an image (cut, a pause, paste)
-    don't lose it; deleted a day later"""
-
+class DocMixin:
     def setUp(self):
         self.ada = person("Ada")
         self.project = project(members=[self.ada])
@@ -257,6 +252,13 @@ class DocTest(TestCase):
         return sorted(
             Attachment.objects.filter(item=self.doc).values_list("name", flat=True)
         )
+
+
+class DocTest(DocMixin, TestCase):
+    """A doc keeps its files while any version, the typing or a comment
+    uses them: marked unused only when a version starts, older than a
+    version's window, so undo and moving an image (cut, a pause, paste)
+    don't lose it; deleted a day later"""
 
     def test_dropped_once_a_version_starts(self):
         gone = self.upload("gone.png")
@@ -349,3 +351,55 @@ class DocTest(TestCase):
         self.assertEqual(file_ops.mark_unused_docs(now=tonight), 0)
         self.assertEqual(night(tonight), 0)
         self.assertEqual(self.names(), ["commented.png", "typed.png"])
+
+
+class CheckedDocTest(DocMixin, TestCase):
+    """A doc whose versions were all checked: an upload into it, never
+    typed or typed and undone, starts no version (the content stays the
+    same), so it marks the newest version unchecked again (found
+    2026-12-04, verification round 15: kept for good)"""
+
+    def setUp(self):
+        super().setUp()
+        self.type("Text")
+        checked = timezone.now() + file_ops.VERSION_WINDOW + dt.timedelta(minutes=1)
+        file_ops.mark_unused_docs(now=checked)
+        self.assertFalse(DocVersion.objects.filter(files_checked=False).exists())
+        self.later = checked + dt.timedelta(days=3)
+
+    def test_never_typed(self):
+        with time_machine.travel(self.later):
+            orphan = self.upload("orphan.png")
+        tonight = self.later + dt.timedelta(hours=8)
+        self.assertEqual(file_ops.mark_unused_docs(now=tonight), 1)
+        self.assertTrue(Attachment.objects.get(pk=orphan.pk).unused_since)
+        self.assertEqual(night(tonight), 1)
+        self.assertEqual(self.names(), [])
+
+    def test_typed_and_undone(self):
+        with time_machine.travel(self.later):
+            photo = self.upload("photo.png")
+            live.apply_text(
+                self.doc.doc, f"# Plan\n\nText {photo.markdown}", user=self.ada
+            )
+            # Undone: the text as it was
+            live.apply_live_text(self.doc.doc, "# Plan\n\nText", user=self.ada)
+            file_ops.save_live(self.doc.pk)
+            self.assertEqual(DocVersion.objects.count(), 1)
+        tonight = self.later + dt.timedelta(hours=8)
+        self.assertEqual(file_ops.mark_unused_docs(now=tonight), 1)
+        self.assertEqual(night(tonight), 1)
+        self.assertEqual(self.names(), [])
+
+    def test_linked_any_other_way(self):
+        """A file pasted from another item into a comment: its row joins
+        the doc the same way (``attachments.added()``)"""
+        photo = upload(self.project, self.ada, "photo.png")
+        ops.create_message(
+            project=self.project,
+            title="Kickoff",
+            creator=self.ada,
+            content=photo.markdown,
+        )
+        ops.add_comment(self.doc, author=self.ada, content=photo.markdown)
+        self.assertTrue(DocVersion.objects.filter(files_checked=False).exists())
