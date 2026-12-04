@@ -118,6 +118,23 @@ class OutboxTest(TestCase):
         row.refresh_from_db()
         self.assertEqual(row.last_error, "")
 
+    def test_backoff_goes_on_for_a_mail_built_again(self):
+        """A row continuing mails tried before (``tried_for``) waits as if
+        one row had been tried that long: every digest's retry is built
+        again, which tried it every minute while the mailer was down"""
+
+        def wait(attempts, minutes):
+            row = OutgoingMail(
+                attempts=attempts, tried_for=dt.timedelta(minutes=minutes)
+            )
+            return round(outbox._wait(row).total_seconds() / 60)
+
+        self.assertEqual(
+            [wait(1, minutes) for minutes in (0, 1, 2, 3, 8, 18, 47, 48, 600)],
+            [1, 2, 2, 5, 10, 30, 30, 60, 60],
+        )
+        self.assertEqual(wait(2, 3), 10)
+
     def test_given_up_after_a_day_and_the_admins_told(self):
         with failing(), self.assertLogs("biwak.outbox.sending", "WARNING"):
             row = self.queue(subject="Lost")

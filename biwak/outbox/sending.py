@@ -385,6 +385,23 @@ def tried(row, now):
     return row.tried_for + max(now - row.created_at, dt.timedelta())
 
 
+def _wait(row):
+    """The wait after the row's failed attempt: the backoff goes on where
+    the mails it continues stopped (``tried_for``), as if one row had been
+    tried that long (found 2026-12-04, building verification round 17's
+    decisions: every digest's retry is built again, and each new row
+    started at a minute, tried every minute or two while the mailer was
+    down)"""
+    step = row.attempts - 1
+    passed = dt.timedelta()
+    for wait in BACKOFF[:-1]:
+        passed += wait
+        if passed > row.tried_for:
+            break
+        step += 1
+    return BACKOFF[min(step, len(BACKOFF) - 1)]
+
+
 def _carry(queryset, tried_for):
     """``tried_for`` on the rows of ``queryset``, the longer one where they
     have one"""
@@ -466,8 +483,12 @@ def _rebuild(row, now):
     it quotes was edited since, or when its person can't see some of what
     it tells about any more, which the next mail leaves out (decided
     2026-12-04 by the user, verification round 16: a client's digest
-    named a to-do moved into an internal list). The row is given up
-    quietly, saying so. Returns whether it rebuilt."""
+    named a to-do moved into an internal list). Every digest's retry is
+    built again, with its "Needs you today" and "Waiting on others" as
+    they are then (decided 2026-12-04 by the user, verification round 17:
+    one whose notifications hadn't changed named a to-do moved into an
+    internal list, or one of a project its person left). The row is given
+    up quietly, saying so. Returns whether it rebuilt."""
     from biwak.accounts.quiet import mails_held
     from biwak.activity.models import Notification
 
@@ -488,6 +509,8 @@ def _rebuild(row, now):
             "Not sent: the recipient can't see some of it any more, the mail is"
             " built again."
         )
+    elif row.kind == Kind.DIGEST:
+        reason = "Not sent: a digest's retry is built again with what's current."
     else:
         return False
     Notification.objects.filter(pk__in=deleted).delete()
@@ -809,7 +832,7 @@ def _send(row, *, now, fresh=False):
             row.next_attempt_at = now + BACKOFF[0]
             result = RATE_LIMITED
         else:
-            row.next_attempt_at = now + BACKOFF[min(row.attempts, len(BACKOFF)) - 1]
+            row.next_attempt_at = now + _wait(row)
             result = FAILED
         logger.warning("Sending mail %s failed: %s", row.pk, row.last_error)
         row.save()

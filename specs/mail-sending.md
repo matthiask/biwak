@@ -130,7 +130,18 @@ coming in are `notifications.md`.
   verification round 16: digests, batches and stale mails were retried
   as they were, decided 2026-11-29, so a client's retried digest named a
   to-do moved into an internal list meanwhile; an answer or message
-  edited meanwhile went with the old text). Of a notification put
+  edited meanwhile went with the old text). **Every digest's retry is
+  built again** that way, whatever changed ("Not sent: a digest's retry
+  is built again with what's current."), so its "Needs you today",
+  "Waiting on others" and notifications are those of the retry's time
+  (decided 2026-12-04 by the user, verification round 17: one whose
+  notifications hadn't changed went as it was, a client's naming a
+  to-do moved into an internal list, a person removed from a project
+  getting its to-do under "Waiting on others"). The mail built again
+  goes on with the backoff where the one it continues stopped (by its
+  `tried_for`, `_wait()`; found building it: each new row started at a
+  minute again, so while the mailer was down a digest was tried every
+  minute or two). Of a notification put
   back whose event has an unsent one for the person since (a mention the
   edit added), only that one waits. A mail given up, held or built
   again counts as never mailed for mentions removed meanwhile, which go

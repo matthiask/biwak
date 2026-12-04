@@ -313,7 +313,9 @@ outside changed nothing but fields the batch changed (decided
   who can't get them any more"). The same for an answer or message it
   quotes edited since, and for what the person can't see any more, which
   the mail built again leaves out (decided 2026-12-04 by the user,
-  verification round 16).
+  verification round 16). Every digest's retry is built again, with its
+  to-dos as they are then (decided 2026-12-04 by the user, verification
+  round 17).
 - **The API and mail replies** may write `@ada@example.org`, the syntax,
   or `@Ada` when exactly one person who can see the item matches. What
   clients write resolves and notifies the project's members only, and
