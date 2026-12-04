@@ -29,6 +29,12 @@ Named "team" because "group" is a list's heading (`core.md`).
   expanding, below); deleting a person's account removes them, and so
   does making staff a client in the Django admin (decided 2026-11-28,
   `organizations.md`).
+- **Saving the members locks their rows** (`FOR NO KEY UPDATE`, in id
+  order, as `lock_access()`): somebody deleted meanwhile (an invitation
+  withdrawn) is the form's error on the members ("The account of … was
+  deleted meanwhile.") or the API's 400 ("Nobody with the ID …"), not a
+  500 at the commit (found 2026-12-04, the risks of verification round
+  15).
 - `Team(name)`, `TeamMember(team, user)` (`biwak/teams/`), through
   operations (`operations.py`), audited
   (`audit_tables()`). Names up to 100 characters (confirmed by the user

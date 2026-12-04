@@ -1085,6 +1085,31 @@ class DjangoAdminTest(TestCase):
         pia.refresh_from_db()
         self.assertEqual(pia.full_name, "Pia Renamed")
 
+    def test_saves_only_the_forms_fields(self):
+        """What the form doesn't show stays as stored, a first sign-in
+        meanwhile too (found 2026-12-04, the risks of verification round
+        15: the whole person read before the locks was written back)"""
+        now = timezone.now()
+        User.objects.filter(pk=self.cleo.pk).update(invited_at=now)
+        with self.meanwhile(
+            lambda: User.objects.filter(pk=self.cleo.pk).update(
+                last_login=now, invited_at=None
+            )
+        ):
+            response = self.post(self.cleo, full_name="Cleo Renamed")
+        self.assertEqual(response.status_code, 302)
+        self.cleo.refresh_from_db()
+        self.assertEqual(self.cleo.full_name, "Cleo Renamed")
+        self.assertEqual(self.cleo.last_login, now)
+        self.assertIsNone(self.cleo.invited_at)
+        # Unticking ``is_active`` with a rename: both kept
+        response = self.post(self.cleo, full_name="Cleo Left", is_active="")
+        self.assertEqual(response.status_code, 302)
+        self.cleo.refresh_from_db()
+        self.assertEqual(self.cleo.full_name, "Cleo Left")
+        self.assertFalse(self.cleo.is_active)
+        self.assertIsNotNone(self.cleo.left_at)
+
     def test_reticking_is_active_activates(self):
         # Like "Activate": an active person isn't among "People who left"
         activation.deactivate([self.cleo], actor=self.root)

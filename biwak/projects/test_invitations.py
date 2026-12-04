@@ -10,6 +10,7 @@ from unittest import mock
 from django.core import mail
 from django.test import TestCase
 from django.urls import reverse
+from django.utils import timezone
 
 from biwak.accounts.models import APIToken, User
 from biwak.activity.models import Action, Event, LevelOverride
@@ -1351,6 +1352,37 @@ class APITest(TestCase):
                 actor=self.ada,
             )
         self.assertIn("was deleted meanwhile.", caught.exception.errors[0])
+
+    def test_deactivated_meanwhile(self):
+        """Refused, the row says so as for somebody read deactivated; not
+        activated again (found 2026-12-04, the risks of verification round
+        15)"""
+        nina = person("Nina", client=True)
+
+        def left(pk):
+            User.objects.filter(pk=pk).update(
+                is_active=False, left_at=timezone.localdate()
+            )
+
+        with self.changed_meanwhile(left):
+            response = self.call(
+                self.ada,
+                "post",
+                "invitations/",
+                {
+                    "people": [{"email": nina.email, "name": "N"}],
+                    "projects": [self.shop.pk],
+                },
+            )
+        self.assertEqual(response.status_code, 400, response.content)
+        self.assertEqual(
+            response.json()["errors"][0]["detail"],
+            "This person has been deactivated: activate them first.",
+        )
+        # The round rolled back (with the change "meanwhile", in a test)
+        self.assertFalse(
+            Membership.objects.filter(user=nina, project=self.shop).exists()
+        )
 
     def test_members_invite_says_what_happened_to_the_name(self):
         """As ``invitations/`` (verification round 9), the name required"""

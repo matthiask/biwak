@@ -9,6 +9,7 @@ from django.utils.translation import gettext as _
 
 from biwak.accounts.models import User
 from biwak.organizations.models import normalize_name
+from biwak.organizations.operations import deleted_meanwhile
 from biwak.teams.models import Team, TeamMember
 
 
@@ -51,14 +52,29 @@ def clean_name(name, *, instance=None):
 
 
 def _people(members):
-    """Users from users or IDs; ``ValidationError`` for unknown IDs"""
+    """Users from users or IDs, their rows locked (``FOR NO KEY UPDATE``,
+    in id order, as ``locks.lock_access()``): an account deleted meanwhile
+    (an invitation withdrawn) is found missing instead of failing at the
+    commit (found 2026-12-04, the risks of verification round 15).
+    ``ValidationError`` on ``members`` for unknown IDs and accounts
+    deleted meanwhile"""
     ids = {getattr(member, "pk", member) for member in members}
-    found = set(User.objects.filter(pk__in=ids).values_list("pk", flat=True))
+    found = set(
+        User.objects
+        .select_for_update(no_key=True)
+        .filter(pk__in=ids)
+        .order_by("pk")
+        .values_list("pk", flat=True)
+    )
     if missing := ids - found:
-        raise ValidationError(
-            _("Nobody with the ID %(ids)s.")
-            % {"ids": ", ".join(str(pk) for pk in sorted(missing))}
-        )
+        users = {m.pk: m for m in members if isinstance(m, User)}
+        errors = [deleted_meanwhile(users[pk]) for pk in sorted(missing & set(users))]
+        if unknown := sorted(missing - set(users)):
+            errors.append(
+                _("Nobody with the ID %(ids)s.")
+                % {"ids": ", ".join(str(pk) for pk in unknown)}
+            )
+        raise ValidationError({"members": errors})
     return found
 
 

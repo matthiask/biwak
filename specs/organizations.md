@@ -293,7 +293,12 @@ audit log), delete only without people. Externals manage none
   above the form, like a person's (decided 2026-12-04, verification
   round 15: checked before any lock and saved unlocked, a client joining
   meanwhile stayed in an organization made external, a conversion or
-  single sign-on set meanwhile was undone by a rename).
+  single sign-on set meanwhile was undone by a rename). Single sign-on
+  turned off, the sign-in is changed before the domains (so they can be
+  cleared in the same save), else after them (so single sign-on finds
+  the new ones); merged or deleted meanwhile, the message names the
+  organization as the form was built from it, not the form's new name
+  (found 2026-12-04, the risks of verification round 15).
 
 ## The People page (decided 2026-11-21)
 

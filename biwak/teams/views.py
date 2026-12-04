@@ -91,7 +91,8 @@ def team_create(request):
         try:
             team = team_ops.create_team(actor=request.user, **form.cleaned_data)
         except ValidationError as exc:
-            form.add_error("name", exc)
+            # The name's, or the members' (deleted meanwhile)
+            form.add_error(None if hasattr(exc, "error_dict") else "name", exc)
         else:
             return redirect(team)
     return form_response(
@@ -115,7 +116,8 @@ def team_edit(request, pk):
         try:
             team_ops.update_team(team, actor=request.user, **form.cleaned_data)
         except ValidationError as exc:
-            form.add_error("name", exc)
+            # The name's, or the members' (deleted meanwhile)
+            form.add_error(None if hasattr(exc, "error_dict") else "name", exc)
         else:
             return redirect(team)
     return form_response(

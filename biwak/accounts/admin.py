@@ -201,7 +201,16 @@ class UserAdmin(admin.ReadWriteModelAdmin):
         if deactivating or activating:
             # The operations change it
             obj.is_active = before.is_active
-        super().save_model(request, obj, form, change)
+        # Only what the form shows: the rest was read before the locks
+        # (found 2026-12-04, the risks of verification round 15: a first
+        # sign-in meanwhile was undone, ``last_login`` written back)
+        obj.save(
+            update_fields=[
+                field.name
+                for field in obj._meta.concrete_fields
+                if field.name in form.fields
+            ]
+        )
         if deactivating:
             activation.deactivate([obj], actor=request.user)
         if activating:

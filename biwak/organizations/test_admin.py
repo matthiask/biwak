@@ -174,3 +174,33 @@ class ChangedMeanwhileTest(TestCase):
         self.assertEqual(response.status_code, 200)
         self.agency.refresh_from_db()
         self.assertEqual(self.agency.name, "Example Agency Renamed")
+
+    def test_single_sign_on_off_and_domains_cleared(self):
+        """The sign-in loosened before the domains are cleared, in one save
+        (found 2026-12-04, the risks of verification round 15: refused,
+        "… it needs its email domains.")"""
+        self.agency.domains = ["agency.example"]
+        self.agency.signin, self.agency.idp = "sso_required", "google"
+        self.agency.save()
+        response = self.post(lambda: None, signin="codes", idp="", domains="")
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, "it needs its email domains")
+        self.agency.refresh_from_db()
+        self.assertEqual(
+            (self.agency.signin, self.agency.idp, self.agency.domains),
+            ("codes", "", []),
+        )
+
+    def test_merged_meanwhile_names_the_stored_name(self):
+        """Not the form's new one (found 2026-12-04, the risks of
+        verification round 15)"""
+        other = organization("Other Agency", kind=Kind.EXTERNAL)
+        response = self.post(
+            lambda: org_ops.merge(self.agency, other, actor=self.root),
+            name="Example Agency Renamed",
+        )
+        self.assertContains(
+            response,
+            "Example Agency was merged into another one or deleted meanwhile.",
+        )
+        self.assertNotContains(response, "Example Agency Renamed")

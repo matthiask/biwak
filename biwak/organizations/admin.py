@@ -126,17 +126,27 @@ class OrganizationAdmin(admin.ReadWriteModelAdmin):
             return
         values = {name: getattr(obj, name) for name in form.fields}
         unchanged = {name: form.initial.get(name) for name in form.fields}
+        for name, value in unchanged.items():
+            # As stored when the form was built: what a refusal names
+            # (merged meanwhile, found 2026-12-04, the risks of verification
+            # round 15: the form's new name); the operations read it again
+            setattr(obj, name, value)
         marking = values["kind"] == Kind.OWN and unchanged["kind"] != Kind.OWN
         if marking:
             # The access of both organizations' people changes: the locks
             # (``org_ops.lock_marking_own()``), before the organization's
             # row
             org_ops.lock_marking_own(obj)
+        # Single sign-on turned off: the sign-in loosened before the
+        # domains change, so they may be cleared in the same save; else
+        # tightened after, so it finds the new ones (found 2026-12-04, the
+        # risks of verification round 15)
+        loosening = values["signin"] == SignIn.CODES
         org_ops.update_organization(
             obj,
             actor=request.user,
             name=values["name"],
-            domains=values["domains"],
+            domains=None if loosening else values["domains"],
             kind=None
             if marking or values["kind"] == unchanged["kind"]
             else values["kind"],
@@ -146,6 +156,11 @@ class OrganizationAdmin(admin.ReadWriteModelAdmin):
         if signin != {name: getattr(obj, name) for name in signin}:
             # Ends what requiring single sign-on ends (specs/sso.md)
             org_ops.set_signin(obj, actor=request.user, **signin)
+        if loosening:
+            # Under the row's lock taken above: nothing changed meanwhile
+            org_ops.update_organization(
+                obj, actor=request.user, domains=values["domains"]
+            )
         if marking:
             # Only one is the own organization: another one loses the mark
             org_ops.mark_own(obj, actor=request.user)
