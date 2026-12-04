@@ -569,7 +569,13 @@ project. Waiting for Basecamp's account export to confirm the plan.
   outside the to-do's transaction, and "The group belongs to another
   list." stopped the run and, merged into a visible list, every later
   one); a group's twin mapped in another list of the project than the
-  twin is replaced. What the run notes
+  twin is replaced. Whether an internal to-do is still inside a list
+  the run makes visible reads where the list's mapping points now,
+  without following the merge on that copy of the list
+  (`Importer._still_inside()`; found 2026-12-04 among verification
+  round 15's risks: followed there, the run's own copy of the list never
+  followed it, and its later new and changed to-dos went into the
+  trashed source for good). What the run notes
   on a mapping is written into its `done` as it is now, not the run's
   copy of it (`Importer._save_mapping()`).
 - **Archived projects** depend on the export: if it makes a browsable

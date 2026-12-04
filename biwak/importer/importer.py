@@ -2794,12 +2794,34 @@ class Importer(Resolver):
         original = self._find(*container)
         if not isinstance(original, Item):
             return False
-        if item.parent_id == original.pk:
+        if self._inside(item, original):
             return True
-        if Item.objects.descendants(original).filter(pk=item.pk).exists():
-            return True
-        # Merged meanwhile into the list it's in (``_follow_lists()``)
-        return self._follow_lists(original) and self._still_inside(item, container)
+        if self.dry:
+            return False
+        # Merged meanwhile into the list it's in: where its mapping points
+        # now, read without following the merge, which is left to the
+        # run's own copy of the list when something is written in it
+        # (``_follow_lists()``; found 2026-12-04 among verification round
+        # 15's risks: followed on this copy, the run's own never followed
+        # again and its later to-dos went into the trashed source)
+        now = (
+            ImportedObject.objects
+            .filter(basecamp_type=container[0], basecamp_id=container[1])
+            .values_list("object_id", flat=True)
+            .first()
+        )
+        if now in {None, original.pk}:
+            return False
+        target = Item.objects.filter(pk=now).first()
+        return target is not None and self._inside(item, target)
+
+    @staticmethod
+    def _inside(item, container):
+        """Whether the item is in the ``container`` item or below it"""
+        return (
+            item.parent_id == container.pk
+            or Item.objects.descendants(container).filter(pk=item.pk).exists()
+        )
 
     def _visibility(self, bc_type, rec, item, visible):
         """The visibility to clients of a container (a list, card table,

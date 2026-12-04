@@ -6890,6 +6890,30 @@ class ListMergedLaterTest(ImportCase):
         self.assertIn_("Count the coins", twin)
         self.assertEqual(visibility.check(), [])
 
+    def test_made_visible_and_merged_during_a_run(self):
+        """A list the run makes visible, merged while the run checks what's
+        still inside it: its later new to-dos go into the target, as if
+        merged before the run (found 2026-12-04 among verification round
+        15's risks: into the trashed source, for good)"""
+        menu = ops.create_list(
+            project=self.project, title="Menu", creator=self.ada, visible=True
+        )
+        self.show_budget()
+        self.add(
+            "/todolists/302/todos.json",
+            0,
+            3098,
+            "Count the coins",
+            visible_to_clients=True,
+        )
+        # 3021: Budget's internal to-do, unchanged
+        with self.merged_during_run("Budget", "Menu", at_todo=3021):
+            self.run_import()
+        self.assertIn_("Count the coins", menu)
+        self.run_import()
+        self.assertIn_("Count the coins", menu)
+        self.assertEqual(visibility.check(), [])
+
 
 class CardTwinMergedDuringRunTest(ImportCase):
     """A card table's twin merged into another list while the run works in
