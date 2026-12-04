@@ -537,6 +537,12 @@ class _TwinShownMeanwhile(Exception):
     that list's new twin (``Importer._todo()``)"""
 
 
+class _ListVisibilityMeanwhile(Exception):
+    """The list a to-do is read in was merged in Biwak meanwhile into one of
+    the other visibility: the to-do is imported again, deciding again
+    whether it goes into the "(internal)" twin (``Importer._todo()``)"""
+
+
 class _FileGoneMeanwhile(Exception):
     """The row of a file imported before, which a text being converted
     uses, was deleted meanwhile (``ops.delete_unused()``): its transaction
@@ -640,6 +646,13 @@ class Importer(Resolver):
         # (``_follow_lists()``); and the key's list
         self._list_keys = defaultdict(set)
         self._list_of_key = {}
+        # The list the to-do being written is read in (``_reading()``),
+        # followed with what it's written in; and the visibility of a list
+        # of the current list or card table merged meanwhile into one of
+        # the other visibility, by the item ID it has now, which its to-dos
+        # take (``_todo()``)
+        self._reading_in = self._reading_visible = None
+        self._visible_meanwhile = {}
         # The twins made again after staff deleted them (``_twin()``), item
         # ID: when (noted on their mappings): their groups older than that
         # are made again too (``_internal_group()``)
@@ -1124,10 +1137,10 @@ class Importer(Resolver):
             # By its id: the instance may be stale (moved meanwhile), its
             # project is read under the locks
             lock_projects_of(getattr(item, "pk", item))
-        if self._follow_lists(found):
+        if self._follow_lists(found, self._reading_in):
             raise _ListMergedMeanwhile
 
-    def _follow_lists(self, item):
+    def _follow_lists(self, item, reading=None):
         """A list (card table, twin) read through its mappings
         (``_list_keys``), read again under the locks of what's written in
         it: merged in Biwak meanwhile, the instance becomes the list its
@@ -1137,14 +1150,42 @@ class Importer(Resolver):
         the run's mappings are those read now. Whether it changed.
         ``_TwinShownMeanwhile`` for a twin merged into a list clients see
         other than its original: what's internal doesn't go there
-        (``_shown_by_merge()``)."""
-        keys = self._list_keys.get(getattr(item, "pk", None))
-        if not keys or self.dry or not isinstance(item, Item):
+        (``_shown_by_merge()``). ``reading``: the list a to-do is read in
+        (``_reading()``), followed too, in the same query;
+        ``_ListVisibilityMeanwhile`` when it was merged into one of the
+        other visibility (found 2026-12-04 in verification round 15: an
+        internal list's internal to-dos went into the visible target)."""
+        if self.dry:
+            return False
+        lists = []
+        for found in (item, reading if reading is not item else None):
+            if isinstance(found, Item) and (keys := self._list_keys.get(found.pk)):
+                lists.append((found, set(keys)))
+        if not lists:
             return False
         either = Q()
-        for bc_type, bc_id in keys:
-            either |= Q(basecamp_type=bc_type, basecamp_id=bc_id)
+        for _found, keys in lists:
+            for bc_type, bc_id in keys:
+                either |= Q(basecamp_type=bc_type, basecamp_id=bc_id)
         rows = list(ImportedObject.objects.filter(either))
+        changed = moved = False
+        for found, keys in lists:
+            followed = self._follow_list(
+                found,
+                [row for row in rows if (row.basecamp_type, row.basecamp_id) in keys],
+            )
+            changed |= followed
+            moved |= followed and found is reading
+        if moved and reading.visible_to_clients != self._reading_visible:
+            # Decided with the other one: its to-dos take the target's
+            self._visible_meanwhile[reading.pk] = reading.visible_to_clients
+            raise _ListVisibilityMeanwhile
+        return changed
+
+    def _follow_list(self, item, rows):
+        """``_follow_lists()`` for one list and its mappings' ``rows``. A
+        list merged into one of the other visibility notes it for the
+        to-dos read in it (``_visible_meanwhile``)."""
         moved = [row for row in rows if row.object_id != item.pk]
         if not moved:
             return False
@@ -1160,9 +1201,11 @@ class Importer(Resolver):
         target = Item.objects.filter(pk=moved[0].object_id).first()
         if target is None:
             return False
+        twin = False
         for row in moved:
             if not row.basecamp_type.startswith("Todolist::Internal"):
                 continue
+            twin = True
             original = (
                 self._find(*self._twin_key())
                 if self._container is not None
@@ -1171,8 +1214,11 @@ class Importer(Resolver):
             )
             if self._shown_by_merge(row, target, original):
                 raise _TwinShownMeanwhile
+        was = item.visible_to_clients
         item.pk = target.pk
         item.refresh_from_db()
+        if not twin and item.visible_to_clients != was:
+            self._visible_meanwhile[item.pk] = item.visible_to_clients
         return True
 
     def _too_long(self, bc_type, rec):
@@ -3493,6 +3539,7 @@ class Importer(Resolver):
     def _list_content(self, rec, item, visible, project):
         """Its to-dos and the groups with theirs"""
         self._container, self._container_is_board = rec, False
+        self._visible_meanwhile = {}
         self._container_recs["Todolist", rec["id"]] = rec
         self._container_project = item.project if item is not None else project
         self._todos(rec["id"], item, None, visible, project)
@@ -3765,7 +3812,11 @@ class Importer(Resolver):
     def _todo(self, rec, item, group, parent_visible, project, bc_type):
         """Imported again when the twin it goes into was merged meanwhile
         into a list clients see (``_TwinShownMeanwhile``): into that list's
-        new twin, as if merged before the run, the report as if once"""
+        new twin, as if merged before the run, the report as if once; and
+        when the list it's read in was merged meanwhile into one of the
+        other visibility (``_ListVisibilityMeanwhile``): with the target's,
+        as if merged before the run (found 2026-12-04 in verification round
+        15: internal to-dos went into the visible target)"""
         for attempt in range(LOCK_TRIES):
             report = self.report
             saved = (
@@ -3774,11 +3825,13 @@ class Importer(Resolver):
                 len(report.cut),
                 self._items,
             )
+            if item is not None:
+                parent_visible = self._visible_meanwhile.get(item.pk, parent_visible)
             try:
                 return self._todo_once(
                     rec, item, group, parent_visible, project, bc_type
                 )
-            except _TwinShownMeanwhile:
+            except _TwinShownMeanwhile, _ListVisibilityMeanwhile:
                 if attempt == LOCK_TRIES - 1:
                     raise
                 report.counts, internal, cut, self._items = saved
@@ -3790,6 +3843,8 @@ class Importer(Resolver):
             rec, parent_visible, self._twin_key()
         ):
             return
+        # The list it's read in, followed when it's written (``_reading()``)
+        todolist = item
         creator = self._user(rec.get("creator"))
         twinned = not self._inherits(rec, parent_visible, "to-do")
         needed = True
@@ -3877,27 +3932,44 @@ class Importer(Resolver):
             self._link(todo, text, creator)
 
         self._match_next(bc_type, rec, item, repeat)
-        todo = self._upsert(
-            bc_type, rec, create=create, update=update, follow=True, into=item
-        )
+        with self._reading(todolist, parent_visible):
+            todo = self._upsert(
+                bc_type, rec, create=create, update=update, follow=True, into=item
+            )
         if (bc_type, rec["id"]) in self._skipped:
             self._fill_schedule(todo, repeat, rec)
         if todo is not None and self._touch(bc_type, rec):
             if not created:
-                self._move_todo(todo, item, group, rec)
+                with self._reading(todolist, parent_visible):
+                    self._move_todo(todo, item, group, rec)
             self._todo_state(todo, rec, new=bool(created))
         elif todo is not None:
-            self._untouched(
-                bc_type,
-                todo,
-                item,
-                rec,
-                project,
-                twinned=twinned,
-                container=self._twin_key(),
-                group=group,
-            )
+            with self._reading(todolist, parent_visible):
+                self._untouched(
+                    bc_type,
+                    todo,
+                    item,
+                    rec,
+                    project,
+                    twinned=twinned,
+                    container=self._twin_key(),
+                    group=group,
+                )
         self._follow(bc_type, rec, todo)
+
+    @contextmanager
+    def _reading(self, todolist, visible):
+        """While the to-do read in ``todolist`` (decided with ``visible``,
+        its ``parent_visible``) is written or moved, ``_follow_lists()``
+        follows the list too, in the same query: merged meanwhile into one
+        of the other visibility, the to-do is imported again
+        (``_ListVisibilityMeanwhile``)"""
+        saved = self._reading_in, self._reading_visible
+        self._reading_in, self._reading_visible = todolist, visible
+        try:
+            yield
+        finally:
+            self._reading_in, self._reading_visible = saved
 
     def _todo_state(self, todo, rec, *, new):
         """A to-do's assignees, completion and times, in one transaction
@@ -4052,7 +4124,10 @@ class Importer(Resolver):
             changing = self._now() if now else self._changing(rec, todo, [Action.MOVED])
             # Out of the trash or into it with the move, under its lock
             with self._locked(todo):
-                if self._follow_lists(todolist) and todo.parent_id == todolist.pk:
+                if (
+                    self._follow_lists(todolist, self._reading_in)
+                    and todo.parent_id == todolist.pk
+                ):
                     # Merged into where it is meanwhile
                     return
                 was_in = self._trashed_at(todo.parent_id)
@@ -4450,6 +4525,7 @@ class Importer(Resolver):
         if ("Kanban::Board", rec["id"]) in self._gone:
             return
         self._container, self._container_is_board = rec, True
+        self._visible_meanwhile = {}
         self._container_recs["Kanban::Board", rec["id"]] = rec
         if "lists" in rec:
             # Only from a listing that was there (verification round 6's

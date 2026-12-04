@@ -6597,6 +6597,59 @@ class ListMergedLaterTest(ImportCase):
         self.assertFalse(self.item("Hide the receipts").is_client_visible)
         self.assertEqual(visibility.check(), [])
 
+    def test_internal_list_into_a_visible_one_during_a_run(self):
+        """An internal list merged into a visible one while the run works
+        in it: its changed and new internal to-dos go into its "(internal)"
+        twin, as if merged before the run (found 2026-12-04 in
+        verification round 15: they went into the visible list)"""
+        ops.create_list(
+            project=self.project, title="Menu", creator=self.ada, visible=True
+        )
+        self.change("/todolists/302/todos.json", 0, title="Negotiate a better price")
+        self.add("/todolists/302/todos.json", 0, 3095, "Hide the receipts")
+        self.add(
+            "/todolists/302/todos.json",
+            0,
+            3096,
+            "Count the coins",
+            visible_to_clients=True,
+        )
+        with self.merged_during_run("Budget", "Menu", at_todo=3021):
+            self.run_import()
+        twin = self.item("Budget (internal)")
+        self.assertIn_("Negotiate a better price", twin)
+        self.assertIn_("Hide the receipts", twin)
+        self.assertIn_("Count the coins", self.item("Menu"))
+        self.assertEqual(visibility.check(), [])
+
+    def test_visible_list_into_an_internal_one_during_a_run(self):
+        """The other way: its internal to-dos, changed and new, go into the
+        internal target, as if merged before the run, not into its twin"""
+        budget = self.item("Budget")
+        self.change(
+            "/todolists/301/todos.json", 1, title="Raise the rate for Cleo again"
+        )
+        self.add(
+            "/todolists/301/todos.json",
+            1,
+            3093,
+            "Hide the receipts",
+            visible_to_clients=False,
+        )
+        self.add(
+            "/todolists/3014/todos.json",
+            0,
+            3092,
+            "Hide the peels",
+            visible_to_clients=False,
+        )
+        with self.merged_during_run("Kitchen plan", "Budget", at_todo=3013):
+            self.run_import()
+        self.assertIn_("Raise the rate for Cleo again", budget)
+        self.assertIn_("Hide the receipts", budget)
+        self.assertIn_("Hide the peels", budget, group="Week 1")
+        self.assertEqual(visibility.check(), [])
+
     def show_budget(self):
         """Budget made visible to clients in Basecamp: its internal to-do
         goes into its own "(internal)" twin"""
