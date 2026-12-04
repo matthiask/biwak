@@ -8,7 +8,7 @@ decided 2026-11-28 by the user).
 **Status:** spec written (2026-11-28); rounds 1, 2 and 3 run on
 2026-11-28; round 2's questions were answered and built the same day,
 round 3's too; rounds 4 and 5 and a second check of the risks run,
-decided and built on 2026-11-29; round 6 run, decided and built on 2026-11-29; round 7 run, decided and built on 2026-11-29; round 8 run, decided and built on 2026-11-29; round 9 run, decided and built on 2026-11-29; round 12 run, decided and built on 2026-12-02; round 13 run, decided and built on 2026-12-02, its and round 12's risks checked, decided and built the same day; round 14 run, decided and built on 2026-12-03, its risks checked, decided and built the same day; round 15 run, decided and built on 2026-12-04. What's open now is under "Open now";
+decided and built on 2026-11-29; round 6 run, decided and built on 2026-11-29; round 7 run, decided and built on 2026-11-29; round 8 run, decided and built on 2026-11-29; round 9 run, decided and built on 2026-11-29; round 12 run, decided and built on 2026-12-02; round 13 run, decided and built on 2026-12-02, its and round 12's risks checked, decided and built the same day; round 14 run, decided and built on 2026-12-03, its risks checked, decided and built the same day; round 15 run, decided and built on 2026-12-04; rounds 16 and 17 and their risks run, decided and built the same day. What's open now is under "Open now";
 the rounds below are the history (each open list says where it was
 settled).
 
@@ -3037,3 +3037,22 @@ double invitations; `lock_values()` isn't in `CHECK_LOCK_ORDER`.
   lowercased, sorted) before anything else (11); a new organization
   named on the invite page and created meanwhile is the row's error
   (10).
+
+Built (2026-12-04, `fix29-files`, `fix29-notify`, `fix29-people`): round
+17's fourteen findings, its decisions and the risks about `tried_for`
+and double invitations, each in its part's spec. Also decided while
+building: the renderer and `references.py` share one parser
+(`markdown_parser()`), code spans placed back in the source, where one
+can't be placed it counts as no code (keeps files); a key in the text
+before, in code or not, isn't new (a fresh copy outside code next to
+one in code isn't shared); system-added files are linked by their rows
+(`attachments.attach()`) and a mail's open fence is closed; a rebuilt
+digest's backoff continues from its `tried_for`; `next_release()` never
+returns None (holds however far away); `follow_release()` moves held
+rows on "I'm back", time away and working times changing;
+`OutgoingMail.admins_to_tell`, told at a run's start and end; a row
+that raises is logged and left, the others go; the logged-in "Keep
+open" button stays for whoever sees the to-do; an invitation locks all
+its addresses (`lock_addresses()`), before the organizations' names;
+`lock_values()` raises `Busy` after the lock timeout and is checked by
+`CHECK_LOCK_ORDER`; a team changed after it was deleted is a 410.
