@@ -8,7 +8,7 @@ decided 2026-11-28 by the user).
 **Status:** spec written (2026-11-28); rounds 1, 2 and 3 run on
 2026-11-28; round 2's questions were answered and built the same day,
 round 3's too; rounds 4 and 5 and a second check of the risks run,
-decided and built on 2026-11-29; round 6 run, decided and built on 2026-11-29; round 7 run, decided and built on 2026-11-29; round 8 run, decided and built on 2026-11-29; round 9 run, decided and built on 2026-11-29; round 12 run, decided and built on 2026-12-02; round 13 run, decided and built on 2026-12-02, its and round 12's risks checked, decided and built the same day; round 14 run, decided and built on 2026-12-03, its risks checked, decided and built the same day. What's open now is under "Open now";
+decided and built on 2026-11-29; round 6 run, decided and built on 2026-11-29; round 7 run, decided and built on 2026-11-29; round 8 run, decided and built on 2026-11-29; round 9 run, decided and built on 2026-11-29; round 12 run, decided and built on 2026-12-02; round 13 run, decided and built on 2026-12-02, its and round 12's risks checked, decided and built the same day; round 14 run, decided and built on 2026-12-03, its risks checked, decided and built the same day; round 15 run on 2026-12-04. What's open now is under "Open now";
 the rounds below are the history (each open list says where it was
 settled).
 
@@ -2548,3 +2548,98 @@ rebuild at most.
 
 **Small risks left:** `_put_back()`'s delete and update racing a new
 notification (an `IntegrityError`, the next minute heals it).
+
+### Round 15 (2026-12-04): the fixes since round 14
+
+Four areas, an agent each, read-only, each in its own worktree and
+database (`biwak-verify-<area>` at `2991d848`, deployed), pointed at the
+fixes since round 14 (`bc2f35c7..2991d848`): notifications and mails;
+to-dos, lists and the import; files, docs and public links; people,
+organizations and locks. Every bug was shown with a throwaway test, run
+again in this session (people's 3 read from the code).
+
+**To fix**
+
+1. Import, a leak: an internal list merged into a visible list while a
+   run works on it: its new internal to-dos go into the visible list
+   (`_todolist()`/`_card_table()` pass the source's visibility down as
+   `parent_visible`, `importer.py:3437`, `:3509`; `_todo_once()`
+   decides `twinned` with it, `:3795`; `_follow_lists()` swaps the list
+   without deciding again). Changed internal to-dos likewise
+   (`_move_todo()`, `:4055`). Merged before the run, they go into its
+   "(internal)" twin. The reverse merge (visible into internal) puts
+   them into the source's twin, no leak.
+2. Import: a grouped list's (or card table's) "(internal)" twin merged
+   into another list during a run stops it with "The group belongs to
+   another list." (`create_todo`); into a visible list every later run
+   stops the same way: `_internal_group()` runs on the cached trashed
+   twin before `_follow_lists()` (`importer.py:2879`), makes a group
+   there and remembers it outside the to-do's transaction (`:3110-3131`).
+3. Notifications: migration `activity/0034` gave up every waiting item
+   mail and digest and put back their notifications; rows `0032` left
+   unlinked (two mails to one person in one run) have none to put back:
+   given up, their notifications marked sent, never mailed. Deployed
+   (both migrations are in `2991d848`).
+4. Notifications: a held "added you" mail isn't held while its person is
+   away or in quiet hours again (`_hold()` holds only rows with
+   notifications, `outbox/sending.py:359`): sent on Monday at 8 to
+   somebody away until Wednesday; its retries after a failure go at
+   night. A narrowed one waits (`tell_added()`).
+5. Notifications (older than round 14): a retry after the person's
+   address changed skips every check (`_mailed()` and
+   `_undeliverable()` look the person up by the row's address,
+   `sending.py:152`, `:196`): sent to the old address though they
+   unsubscribed, read it or were deactivated.
+6. Files: a doc whose versions were all checked keeps a live-editor
+   upload never typed into it, or typed and undone, for good:
+   `mark_unused_docs()` takes only docs with unchecked versions
+   (`files/operations.py:286`), the unchanged content starts no version.
+7. People, a leak: the Django admin's save of a person decides on and
+   writes back the form as read before its locks
+   (`accounts/admin.py:175-200`): a person converted to a client
+   meanwhile (their organization made a client one) is made staff again
+   by a rename; one deactivated meanwhile is active again.
+8. People: "New organization" is a 500 when a person moving along
+   changed meanwhile (`organizations/views.py:271` doesn't catch
+   `create_organization()`'s `ValidationError`; the edit page and the API
+   do); a name taken meanwhile likewise (read).
+9. People: the Django admin's organization form checks the kind before
+   any lock and saves the whole form unlocked
+   (`organizations/admin.py:36`, `:129`): a client joining meanwhile
+   stays in an organization made external; a conversion or single
+   sign-on set meanwhile is undone by a save of the name (read from the
+   code).
+10. People: the Django admin adds an account whose address differs from
+    another only in case (`User.email` unique, case-sensitive); every
+    lookup is `iexact` with `.first()` (inviting, sign-in, the outbox).
+11. A debug `print("PROV", …)` in `organizations/test_sso_decisions.py:177`.
+
+**Questions**
+
+1. Stale to-dos: `unassigned` events written before 2026-12-03 by hiding
+   or moving a list or removing a member aren't marked `incidental`:
+   mark them in a data migration, or accept?
+2. Stale to-dos: the obsolete marking's event lists the staff warned
+   (`data["warned"]`), shown in the API to clients who see the to-do.
+   Leave it out for clients?
+3. Notifications: should a held "added you" mail wait for time away and
+   quiet hours like a notification mail's retry (4)?
+4. Mails: check-in questions don't get "Open this …" at the top and the
+   button (a546f0de changed notification mails only). Intended?
+5. People: the Django admin's save of a person changed meanwhile:
+   refused ("changed meanwhile") or only the changed fields written (7)?
+6. People: addresses unique ignoring case in the database (production's
+   case twins to merge first)?
+7. Files: a download URL copied elsewhere dies a day after its file is
+   edited out; `files.md` lists "links people copy to share" among the
+   addresses that stay valid. Keep, or say editing out ends them?
+
+**Risks** (not shown): `forget_after_mail()` rewrites `event.data`
+without the project's lock, racing an edit's `forget_mentions()`; a doc
+shares a pasted file when any co-typist of the save can see it, not only
+the one who pasted (`files/operations.py:384-430`); a team's member
+deleted meanwhile is a 500 at the commit (`teams/operations.py`
+`_people()`); inviting somebody deleted meanwhile without a name is a
+410 for the whole form; a deleted organization merged during an admin
+save is made again; the importer reads people once per run and may make
+a case twin of somebody invited meanwhile.
