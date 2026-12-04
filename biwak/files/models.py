@@ -30,7 +30,8 @@ MAX_SIZE = 100 * 1024 * 1024
 
 KEY_LENGTH = 16
 KEY_CHARS = "abcdefghijklmnopqrstuvwxyz0123456789"
-# How texts reference attachments: ![name](attachment:KEY), [name](...)
+# How texts reference attachments: ![name](attachment:KEY), [name](...);
+# not in code spans and blocks, which ``references`` leaves out
 REFERENCE = re.compile(rf"attachment:([{KEY_CHARS}]{{{KEY_LENGTH}}})")
 
 # Shown in the browser (Content-Disposition: inline) and as images in
@@ -170,8 +171,9 @@ class Attachment(ContentTypeMixin, models.Model):
 
     @property
     def markdown(self):
-        """What the text gets: an image or a link"""
-        name = re.sub(r"([\\\[\]])", r"\\\1", " ".join(self.name.split()))
+        """What the text gets: an image or a link; backticks escaped too,
+        two of them would make a code span of what's between them"""
+        name = re.sub(r"([\\\[\]`])", r"\\\1", " ".join(self.name.split()))
         return f"{'!' if self.is_image else ''}[{name}](attachment:{self.key})"
 
 

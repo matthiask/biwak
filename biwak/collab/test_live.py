@@ -236,6 +236,24 @@ class LiveTest(TestCase):
             Subscription.objects.get(item=self.item, user=self.bob).added_by, self.ada
         )
 
+    def test_a_mention_typed_again_is_credited_to_who_typed_it_again(self):
+        """Ada mentions Dora and takes it out, Bob types it again, all in
+        one save: Bob's mention (found 2026-12-04, verification round 16:
+        the first to type it was credited)"""
+        dora = person("Dora")
+        mention = f"[@Dora](person:{dora.pk})"
+        self.type(self.ada, f"Agenda {mention}")
+        self.type(self.bob, f"Agenda {mention} Bob")
+        self.type(self.ada, "Agenda Bob")
+        self.type(self.bob, f"Agenda Bob {mention}")
+        with self.captureOnCommitCallbacks(execute=True):
+            operations.save_live(self.doc.pk)
+        mentioned = {
+            event.actor: event.data.get("mentioned")
+            for event in Event.objects.filter(item=self.item, action="edited")
+        }
+        self.assertEqual(mentioned, {self.ada: None, self.bob: [dora.pk]})
+
     def test_clients_mention_members_only_also_when_typing_with_others(self):
         """Bob is staff and sees the doc, but isn't a member: Cleo's mention
         of him doesn't count, Ada's does; saved again with Ada as the first

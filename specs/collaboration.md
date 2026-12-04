@@ -136,7 +136,8 @@ for or removes somebody else.
   person whose updates it merges (one per editing session of 10
   minutes), mentions and files pasted from other items credited to who
   typed them (a file shared only when they can see it, `files.md`,
-  decided 2026-12-04), a version by the rules
+  decided 2026-12-04; taken out and typed again in the same save, to
+  whoever typed it again, found 2026-12-04), a version by the rules
   of `files.md` (one per 10 minutes, whoever types: kept by whoever
   started it, the others co-authors; decided 2026-11-28 by the user,
   verification round 2). What people typed who can't change the doc anymore is

@@ -415,6 +415,9 @@ class PublicPageTest(Fixture, TestCase):
         self.assertEqual(self.client.get(url.format(commented.key)).status_code, 404)
         ops.update_todo(self.todo, actor=self.ada, notes="Nothing")
         self.assertEqual(self.client.get(url.format(own.key)).status_code, 404)
+        # In code it isn't a reference (decided 2026-12-04 by the user)
+        ops.update_todo(self.todo, actor=self.ada, notes=f"`{own.markdown}`")
+        self.assertEqual(self.client.get(url.format(own.key)).status_code, 404)
 
     def test_file_download_and_preview(self):
         item = ops.create_upload(

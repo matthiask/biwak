@@ -17,10 +17,9 @@ from django.utils.cache import patch_cache_control
 from django.utils.translation import gettext as _
 
 from biwak.activity.models import Action, Event
-from biwak.files import file_urls
+from biwak.files import file_urls, references
 from biwak.files.models import (
     MAX_SIZE,
-    REFERENCE,
     Attachment,
     content_type_for,
     new_key,
@@ -167,7 +166,7 @@ def link(item, text, *, actor, before):
         text = share_seen(
             item, text, typed=dict.fromkeys(new_references(text, before), actor)
         )
-    keys = set(REFERENCE.findall(text or ""))
+    keys = set(references.keys(text))
     if not keys:
         return text
     # Used again: no longer deleted as unused (``note_unused()``)
@@ -199,7 +198,7 @@ def note_unused(item, keys, *, texts, now=None):
         return 0
     used = set()
     for text in texts:
-        used |= set(REFERENCE.findall(text or ""))
+        used |= set(references.keys(text))
     rows = dict(
         Attachment.objects.filter(item=item, key__in=keys).values_list("pk", "key")
     )
@@ -215,22 +214,24 @@ def note_unused(item, keys, *, texts, now=None):
 
 def new_references(text, before):
     """The attachment keys ``text`` references and ``before`` doesn't"""
-    return set(REFERENCE.findall(text or "")) - set(REFERENCE.findall(before or ""))
+    return set(references.keys(text)) - set(references.keys(before))
 
 
 def share_seen(item, text, *, typed):
     """``text`` of ``item`` referencing rows of its own for the attachments
     of other items new in the save that who typed them can see
-    (``typed``: the person per key): pasted from another item, new keys
-    pointing at the same stored files, the same uploader (like the next
-    to-do of a repeating one); a file is deleted with its last row.
+    (``typed``: the person per key, or a tuple of people who all must see
+    it, ``None`` for nobody, ``collab.live.merge()``): pasted from another
+    item, new keys pointing at the same stored files, the same uploader
+    (like the next to-do of a repeating one); a file is deleted with its
+    last row.
     Decided 2026-11-29 by the user, verification round 5: they rendered
     as "attachment". Only what's new in the save, by who typed it (decided
     2026-12-04 by the user, verification round 15's risks: a client's
     reference to an internal file was shared once staff saved the text).
     Every text gets them through ``link()``; docs typed live, per author
     (``collab.live.merge()``), through ``files.operations._store()``."""
-    keys = set(REFERENCE.findall(text or "")) & set(typed)
+    keys = set(references.keys(text)) & set(typed)
     if not keys:
         return text
     foreign = list(
@@ -253,8 +254,14 @@ def share_seen(item, text, *, typed):
         )
         locked = [pk for (pk,) in cursor.fetchall()]
     for attachment in Attachment.objects.filter(pk__in=locked).order_by("pk"):
-        person = typed[attachment.key]
-        if not Attachment.objects.visible_to(person).filter(pk=attachment.pk).exists():
+        people = typed[attachment.key]
+        if not isinstance(people, tuple):
+            people = (people,)
+        if not all(
+            person is not None
+            and Attachment.objects.visible_to(person).filter(pk=attachment.pk).exists()
+            for person in people
+        ):
             continue
         shared = Attachment.objects.create(
             project=item.project,
@@ -267,7 +274,7 @@ def share_seen(item, text, *, typed):
             uploaded_by=attachment.uploaded_by,
         )
         added(item)
-        text = text.replace(f"attachment:{attachment.key}", f"attachment:{shared.key}")
+        text = references.replace(text, attachment.key, shared.key)
     return text
 
 

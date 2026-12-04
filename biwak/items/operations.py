@@ -36,9 +36,8 @@ from biwak.activity.operations import (
     record,
     subscribe,
 )
-from biwak.files import attachments
+from biwak.files import attachments, references
 from biwak.files.models import (
-    REFERENCE,
     Attachment,
     FileVersion,
     content_type_for,
@@ -547,12 +546,15 @@ def create_todo(
     recurrence="",
     recurrence_ends_on=None,
     recurrence_count=None,
+    from_outside=False,
 ):
     """``todolist`` is the list's item; ``InvalidDates`` for a start date
     without a due date or after it, ``ValueError`` for an archived list or
     one in an archived project (``refuse_closed()``), and for dates too far
     (``check_reasonable()``). A rule counts from the due date
-    (``recurrence_anchor``)."""
+    (``recurrence_anchor``). ``from_outside``: notes somebody else wrote
+    (a forwarded mail), whose references to files aren't the creator's
+    (``typed_by_nobody()``)."""
     check_dates(starts_on, due_on)
     check_reasonable(starts_on, due_on)
     if recurrence:
@@ -580,7 +582,9 @@ def create_todo(
         creator=creator,
         position=_next_position(_todos_in(todolist, group)),
     )
-    notes = attachments.link(item, notes, actor=creator, before="")
+    notes = attachments.link(
+        item, notes, actor=creator, before=typed_by_nobody(notes, from_outside)
+    )
     Todo.objects.create(
         item=item,
         group=group,
@@ -598,6 +602,17 @@ def create_todo(
     return item
 
 
+def typed_by_nobody(text, from_outside):
+    """``attachments.link()``'s text before the save for a new text:
+    nothing, or for one from outside (a forwarded mail) the text itself,
+    so its references to other items' files are nobody's new ones and
+    share nothing, as its mention syntax mentions nobody (found
+    2026-12-04, verification round 16: a client mailing an internal
+    file's reference had it shared into the to-do staff filed). The
+    files that came with it are linked anyway: the filer stored them."""
+    return text if from_outside else ""
+
+
 def message_visibility(creator, visible):
     """What clients post is visible to clients (specs/access.md)"""
     return bool(visible) or creator.is_client
@@ -613,11 +628,13 @@ def create_message(
     visible=False,
     category=None,
     also=(),
+    from_outside=False,
 ):
     """Tells those told by default and ``also`` these people
     (``notify_people()``, specs/notifications.md). ``ValueError`` in an
     archived project, read under its lock (``takes_messages()``, decided
-    2026-11-29 by the user: like to-dos); the import brings them anyway."""
+    2026-11-29 by the user: like to-dos); the import brings them anyway.
+    ``from_outside`` as for ``create_todo()``."""
     if not is_importing():
         project = lock_projects(project.pk)[project.pk]
         if not takes_messages(project):
@@ -631,7 +648,9 @@ def create_message(
         creator=creator,
         visible=message_visibility(creator, visible),
     )
-    content = attachments.link(item, content, actor=creator, before="")
+    content = attachments.link(
+        item, content, actor=creator, before=typed_by_nobody(content, from_outside)
+    )
     Message.objects.create(
         item=item, content=content, category=category, last_activity_at=item.created_at
     )
@@ -999,8 +1018,8 @@ def mark_unused(item, previous):
     round 14: deleted at once, a form open meanwhile saved a dead
     reference). Call it once the new text is stored. Docs typed live mark
     theirs when a version starts (``files.operations``)."""
-    if REFERENCE.search(previous or ""):
-        attachments.note_unused(item, REFERENCE.findall(previous), texts=texts_of(item))
+    if keys := references.keys(previous):
+        attachments.note_unused(item, keys, texts=texts_of(item))
 
 
 def delete_unused(*, now=None):
@@ -1034,7 +1053,7 @@ def _delete_unused(pk, cutoff):
         _lock_docs(item)
     used = set()
     for text in texts_of(item):
-        used |= set(REFERENCE.findall(text or ""))
+        used |= set(references.keys(text))
     count = 0
     for attachment in Attachment.objects.filter(
         item=item, unused_since__lt=cutoff
@@ -3198,7 +3217,7 @@ def _share_attachments(text, source, target):
     attachments it references, pointing at the same stored files (the next
     to-do of a repeating one, decided 2026-11-28, specs/files.md): new
     keys, the same uploader; a file is deleted with its last row"""
-    keys = set(REFERENCE.findall(text or ""))
+    keys = set(references.keys(text))
     for attachment in Attachment.objects.filter(key__in=keys, item=source):
         shared = Attachment.objects.create(
             project=target.project,
@@ -3210,14 +3229,14 @@ def _share_attachments(text, source, target):
             content_type=attachment.content_type,
             uploaded_by=attachment.uploaded_by,
         )
-        text = text.replace(f"attachment:{attachment.key}", f"attachment:{shared.key}")
+        text = references.replace(text, attachment.key, shared.key)
     return text
 
 
 def _copy_attachments(text, source, target, *, actor):
     """``text`` of ``source`` with the attachments it references copied
     (new files, not shared rows) for ``target``, and referencing those"""
-    keys = set(REFERENCE.findall(text or ""))
+    keys = set(references.keys(text))
     for attachment in Attachment.objects.filter(key__in=keys, item=source):
         copy = Attachment(
             project=target.project,
@@ -3231,7 +3250,7 @@ def _copy_attachments(text, source, target, *, actor):
         with attachment.file.open("rb") as file:
             attachments.store(copy.file, attachment.name, File(file))
         copy.save()
-        text = text.replace(f"attachment:{attachment.key}", f"attachment:{copy.key}")
+        text = references.replace(text, attachment.key, copy.key)
     return text
 
 

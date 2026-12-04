@@ -925,6 +925,56 @@ class SharedWhenNewTest(Fixture, TestCase):
         self.assertIn(own.key, doc.doc.content)
         self.assertIn(self.secret_file.key, doc.doc.content)
 
+    def test_doc_typed_again_by_somebody_else(self):
+        """In one save Ada types the key and takes it out, Cleo types it
+        again: Cleo's stays, not shared (found 2026-12-04, verification
+        round 16: the first to type it was credited)"""
+        doc = ops.create_doc(
+            project=self.project, title="Minutes", creator=self.cleo, visible=True
+        )
+        ref = self.secret_file.markdown
+        self.type(doc, self.cleo, "# Minutes\n\nA")
+        operations.save_live(doc.pk)
+        self.type(doc, self.ada, f"# Minutes\n\nA\n\n{ref}")
+        self.type(doc, self.cleo, f"# Minutes\n\nAx\n\n{ref}")
+        self.type(doc, self.ada, "# Minutes\n\nAx")
+        self.type(doc, self.cleo, f"# Minutes\n\nAx\n\n{ref}")
+        operations.save_live(doc.pk)
+        doc.doc.refresh_from_db()
+        self.assertIn(self.secret_file.key, doc.doc.content)
+        self.assertNotShared(doc)
+
+    def test_doc_copy_by_somebody_else_stays(self):
+        """Ada types the key, Cleo a second copy, Ada takes one out: the
+        key was there all along, but the one that stays may be Cleo's.
+        Shared only when everybody who typed a copy can see the file."""
+        doc = ops.create_doc(
+            project=self.project, title="Minutes", creator=self.cleo, visible=True
+        )
+        ref = self.secret_file.markdown
+        self.type(doc, self.cleo, "# Minutes\n\nA")
+        operations.save_live(doc.pk)
+        self.type(doc, self.ada, f"# Minutes\n\nA\n\n{ref}")
+        self.type(doc, self.cleo, f"# Minutes\n\nA\n\n{ref}\n\n{ref}")
+        self.type(doc, self.ada, f"# Minutes\n\nA\n\n{ref}")
+        operations.save_live(doc.pk)
+        self.assertNotShared(doc)
+
+    def test_doc_typed_again_by_the_same_person(self):
+        """Taken out and typed again by Ada in the same save: hers, shared"""
+        doc = ops.create_doc(
+            project=self.project, title="Minutes", creator=self.cleo, visible=True
+        )
+        ref = self.photo.markdown
+        self.type(doc, self.ada, f"# Minutes\n\n{ref}")
+        self.type(doc, self.cleo, f"# Minutes\n\nCleo\n\n{ref}")
+        self.type(doc, self.ada, "# Minutes\n\nCleo")
+        self.type(doc, self.ada, f"# Minutes\n\nCleo\n\n{ref}")
+        operations.save_live(doc.pk)
+        doc.doc.refresh_from_db()
+        own = Attachment.objects.get(item=doc, file=self.photo.file.name)
+        self.assertIn(own.key, doc.doc.content)
+
     def test_doc_version_restored(self):
         """A restore shares nothing: a reference it brings back was typed
         by whoever typed it then (decided 2026-12-04 by the user)"""
@@ -1061,3 +1111,66 @@ class PastedIntoOtherTextsTest(Fixture, TestCase):
         )
         doc.doc.refresh_from_db()
         self.assertOwn(doc, doc.doc.content)
+
+
+class CodeIsNoReferenceTest(Fixture, TestCase):
+    """``attachment:KEY`` in code spans and blocks shows as written: it
+    isn't a reference, neither shared, rewritten, linked nor counted as
+    used (decided 2026-12-04 by the user, verification round 16)"""
+
+    def setUp(self):
+        super().setUp()
+        self.secret_file = upload(self.project, self.ada, name="secret.png")
+        ops.update_todo(self.secret, actor=self.ada, notes=self.secret_file.markdown)
+
+    def test_not_shared_nor_rewritten(self):
+        notes = (
+            f"Internal: `attachment:{self.secret_file.key}`\n\n"
+            f"```\n{self.secret_file.markdown}\n```"
+        )
+        ops.update_todo(self.todo, actor=self.ada, notes=notes)
+        self.todo.todo.refresh_from_db()
+        self.assertEqual(self.todo.todo.notes, notes)
+        self.assertFalse(Attachment.objects.filter(item=self.todo).exists())
+
+    def test_shared_outside_code_only(self):
+        """The same key in code and in a link: only the link is rewritten"""
+        key = self.secret_file.key
+        ops.update_todo(
+            self.todo,
+            actor=self.ada,
+            notes=f"`attachment:{key}` {self.secret_file.markdown}",
+        )
+        self.todo.todo.refresh_from_db()
+        own = Attachment.objects.get(item=self.todo)
+        self.assertEqual(
+            self.todo.todo.notes,
+            f"`attachment:{key}` ![secret.png](attachment:{own.key})",
+        )
+
+    def test_not_linked(self):
+        sketch = upload(self.project, self.ada)
+        ops.update_todo(self.todo, actor=self.ada, notes=f"`{sketch.markdown}`")
+        sketch.refresh_from_db()
+        self.assertIsNone(sketch.item)
+
+    def test_not_used(self):
+        ops.update_todo(
+            self.secret, actor=self.ada, notes=f"`{self.secret_file.markdown}`"
+        )
+        self.secret_file.refresh_from_db()
+        self.assertIsNotNone(self.secret_file.unused_since)
+
+    def test_backticks_in_names_are_escaped(self):
+        """Two names with a backtick don't make a code span of what's
+        between them, which would leave both files unlinked"""
+        one = upload(self.project, self.ada, name="a`b.png")
+        two = upload(self.project, self.ada, name="c`d.pdf")
+        ops.update_todo(
+            self.todo, actor=self.ada, notes=f"{one.markdown} and {two.markdown}"
+        )
+        self.assertEqual(
+            set(Attachment.objects.filter(item=self.todo).values_list("pk", flat=True)),
+            {one.pk, two.pk},
+        )
+        self.assertIn("a\\`b.png", one.markdown)
