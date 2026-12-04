@@ -162,6 +162,22 @@ people only).
   for the one typing. Not for the API's and CLI's `short_name` (data),
   the live editor's labels (one for all who see it) or the audit log.
 
+## Addresses
+
+- **One account per address, ignoring case** (decided 2026-12-04 by the
+  user, verification round 15: the Django admin added an account whose
+  address differed from another only in case, and every lookup, inviting,
+  signing in, the outbox, is `iexact`): a unique index on the lowered
+  address (`accounts_user_email_ci`) besides the exact one. Addresses
+  change only in the Django admin; its add and change forms say
+  "Another account has this address already (capitals don't count)."
+  under the address, for the same address exactly too. Inviting finds
+  the account ignoring case already (`activation.md`); what still
+  races (the importer reading people once per run) fails at the index
+  instead of making a twin. Migration `accounts/0035` stops, listing
+  them, while addresses differing only in case exist: merge those
+  accounts first (production checked before deploying).
+
 ## Stage 2: drawn marks
 
 Decided with the user 2026-11-22. **Status:** built (2026-11-22).

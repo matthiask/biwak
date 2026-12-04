@@ -6,7 +6,7 @@ import secrets
 from django.conf import settings
 from django.contrib.auth.models import AbstractBaseUser, BaseUserManager
 from django.contrib.postgres.fields import ArrayField
-from django.core.exceptions import ValidationError
+from django.core.exceptions import NON_FIELD_ERRORS, ValidationError
 from django.db import models
 from django.db.models import Q
 from django.db.models.functions import Lower
@@ -139,6 +139,9 @@ def shows_email(viewer, user):
     )
 
 
+EMAIL_TAKEN = _("Another account has this address already (capitals don't count).")
+
+
 class User(AbstractBaseUser):
     """Staff or client (specs/access.md). Everybody can belong to an
     organization (specs/organizations.md); staff of an organization other
@@ -147,7 +150,15 @@ class User(AbstractBaseUser):
     USERNAME_FIELD = "email"
     EMAIL_FIELD = "email"
 
-    email = models.EmailField(_("email"), max_length=254, unique=True)
+    # Unique ignoring case too (``accounts_user_email_ci``, decided
+    # 2026-12-04 by the user, verification round 15: every lookup is
+    # ``iexact``)
+    email = models.EmailField(
+        _("email"),
+        max_length=254,
+        unique=True,
+        error_messages={"unique": EMAIL_TAKEN},
+    )
     full_name = models.CharField(_("full name"), max_length=200, blank=True)
     short_name = models.CharField(_("short name"), max_length=30, blank=True)
     # Chosen in the settings; empty is "Automatic": pages follow the
@@ -309,6 +320,14 @@ class User(AbstractBaseUser):
         ordering = [Lower("full_name"), "email"]
         verbose_name = _("person")
         verbose_name_plural = _("people")
+        constraints = [
+            models.UniqueConstraint(
+                Lower("email"),
+                name="accounts_user_email_ci",
+                violation_error_message=EMAIL_TAKEN,
+                violation_error_code="email_taken",
+            )
+        ]
 
     def __str__(self):
         from biwak.accounts.readers import reader
@@ -436,6 +455,21 @@ class User(AbstractBaseUser):
                     "Admins are staff of your own organization: a client can't be an admin."
                 )
             )
+
+    def validate_constraints(self, exclude=None):
+        """An address another account has in other case is the address
+        field's error, like the same address exactly"""
+        try:
+            super().validate_constraints(exclude=exclude)
+        except ValidationError as exc:
+            errors = exc.update_error_dict({})
+            general = errors.pop(NON_FIELD_ERRORS, [])
+            taken = [error for error in general if error.code == "email_taken"]
+            if rest := [error for error in general if error.code != "email_taken"]:
+                errors[NON_FIELD_ERRORS] = rest
+            if taken:
+                errors.setdefault("email", []).extend(taken)
+            raise ValidationError(errors) from exc
 
     def get_full_name(self):
         return str(self)
