@@ -2754,3 +2754,14 @@ given up; the `_todo()` retry after a twin's `_upsert()` in the
 "made again" case may hit the mapping's unique constraint; the importer
 matches addresses with Python's `.upper()` ("ß" → "SS"), the index uses
 PostgreSQL's `lower()`.
+
+**Decided** (2026-12-04, the user): only references new in a save are
+shared, and only when the person who typed them can see the file (docs:
+per author, as `live.merge()` credits mentions), "whoever pastes it
+shares it" (1); invitations, "Reset sign-in" and security mails carry
+their person like notification mails, checked on a retry and sent to
+the address the person has now (2); an import run stopped by somebody
+added meanwhile with the same address says so plainly ("run it again")
+instead of a traceback. The Django admin changes only people,
+organizations and message categories, as before (the user: nothing
+else).
