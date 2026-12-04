@@ -1,5 +1,6 @@
 """Stale to-dos: warned, then marked obsolete (specs/stale-todos.md)"""
 
+import copy
 import datetime as dt
 import json
 import threading
@@ -20,6 +21,7 @@ from biwak.activity.operations import set_level_override, subscribe, unsubscribe
 from biwak.audit.models import LoggedAction
 from biwak.items import operations as ops, stale
 from biwak.items.models import Item, StaleWarning, Todo
+from biwak.organizations.operations import role_changed, sight
 from biwak.outbox import sending as outbox
 from biwak.outbox.models import OutgoingMail
 from biwak.outbox.test_sending import failing
@@ -913,6 +915,81 @@ class WarningRetryTest(StaleBase):
         self.assertEqual(self.retry(NOW.replace(day=9, hour=23)), {})
         self.assertEqual(self.retry(NOW.replace(day=10, hour=0)), {outbox.SENT: 1})
         self.assertEqual(len(self.to_bob()), 1)
+
+
+def make_client(user, *, actor):
+    """Staff made a client, as the Django admin's save does"""
+    user.refresh_from_db()
+    before = copy.copy(user)
+    seen = sight([user.pk])
+    user.is_client = True
+    user.save(update_fields=["is_client"])
+    role_changed(user, before, seen=seen, actor=actor)
+
+
+class MadeClientTest(StaleBase):
+    """Stale to-dos mails go only to staff, checked when it's sent and at a
+    retry; a client can't keep a to-do open through the mail's link (found
+    2026-12-04, verification round 17: Pia, made a client after the run,
+    got the mail and its links)"""
+
+    def setUp(self):
+        super().setUp()
+        self.first = self.make("Order the tent", age=100)
+        subscribe(self.pia, self.first)
+        self.at(NOW, lambda: stale.run(NOW))
+        mail.outbox = []
+
+    def send(self, when):
+        with (
+            self.captureOnCommitCallbacks(execute=True),
+            time_machine.travel(when, tick=False),
+        ):
+            return send_mails(now=when)
+
+    def to_pia(self):
+        return [m for m in mail.outbox if m.to == [self.pia.email]]
+
+    def test_before_the_mail(self):
+        make_client(self.pia, actor=self.ada)
+        self.send(NOW.replace(hour=8))
+        self.assertEqual(self.to_pia(), [])
+
+    def test_before_the_retry(self):
+        with failing(), self.assertLogs("biwak.outbox.sending", "WARNING"):
+            self.send(NOW.replace(hour=8))
+        make_client(self.pia, actor=self.ada)
+        when = NOW.replace(hour=8, minute=2)
+        with (
+            self.captureOnCommitCallbacks(execute=True),
+            time_machine.travel(when, tick=False),
+        ):
+            # Ada's goes
+            self.assertEqual(
+                outbox.retry(now=when), {outbox.DROPPED: 1, outbox.SENT: 1}
+            )
+        self.assertEqual(self.to_pia(), [])
+        row = OutgoingMail.objects.get(recipients=[self.pia.email])
+        self.assertTrue(
+            row.last_error.startswith("Not sent: the recipient isn't staff any more.")
+        )
+        self.assertEqual(stale.still_warned(self.pia, [self.first.pk], when), [])
+
+    def test_keep_link(self):
+        """A 404, as for a to-do they don't see: keeping is staff's"""
+        url = stale.keep_url(self.pia, self.first).removeprefix(
+            "https://biwak.example.org"
+        )
+        make_client(self.pia, actor=self.ada)
+        self.assertEqual(self.client.get(url).status_code, 404)
+        self.assertEqual(self.client.post(url).status_code, 404)
+        self.assertIsNotNone(self.todo(self.first).stale_warned_at)
+        # Nor one made for a client seeing it
+        url = stale.keep_url(self.cleo, self.first).removeprefix(
+            "https://biwak.example.org"
+        )
+        self.assertEqual(self.client.post(url).status_code, 404)
+        self.assertIsNotNone(self.todo(self.first).stale_warned_at)
 
 
 class KeepingTest(StaleBase):

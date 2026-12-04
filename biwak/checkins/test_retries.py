@@ -9,6 +9,7 @@ import time_machine
 from django.utils import timezone
 
 from biwak.activity.mails import send_mails
+from biwak.activity.operations import unsubscribe
 from biwak.checkins import operations as ops
 from biwak.checkins.models import Answer, HeldSummary, Mode
 from biwak.checkins.support import CheckinTestCase, at
@@ -110,6 +111,43 @@ class CheckinRetryTest(CheckinTestCase):
     def test_a_summary_as_it_was(self):
         self.summary_failing()
         self.assertEqual(self.retry("2027-03-23 07:02"), {outbox.SENT: 2})
+
+
+class SummaryNotWantedTest(CheckinRetryTest):
+    """A summary's retry is dropped once its person doesn't want the
+    question's summaries any more, as ``send_held_summaries()`` decides
+    (found 2026-12-04, verification round 17: it went after unsubscribing
+    or choosing no mails)"""
+
+    def assert_dropped(self):
+        self.assertEqual(
+            self.retry("2027-03-23 07:02"), {outbox.DROPPED: 1, outbox.SENT: 1}
+        )
+        self.assertEqual(self.sent(self.bob), [])
+        self.assertTrue(
+            OutgoingMail.objects
+            .filter(recipients=[self.bob.email])
+            .latest("pk")
+            .last_error.startswith(
+                "Not sent: the recipient doesn't get the question's summaries any more."
+            )
+        )
+
+    def test_unsubscribed(self):
+        self.summary_failing()
+        with time_machine.travel(at("2027-03-23 07:01"), tick=False):
+            unsubscribe(self.bob, self.item)
+        self.assert_dropped()
+
+    def test_no_mails(self):
+        self.summary_failing()
+        ops.set_mail_mode(self.item, user=self.bob, mode=Mode.NONE)
+        self.assert_dropped()
+
+    def test_a_mail_per_answer(self):
+        self.summary_failing()
+        ops.set_mail_mode(self.item, user=self.bob, mode=Mode.EACH)
+        self.assert_dropped()
 
 
 class AnswerMailRetryTest(CheckinTestCase):

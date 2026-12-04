@@ -95,7 +95,15 @@ coming in are `notifications.md`.
   a newer occurrence; "Not sent: the question isn't due for them any
   more.", decided 2026-12-04 by the user, the risks of verification
   round 16: it went to somebody removed from "People asked"; the row
-  keeps its occurrence, `source`). Mails not about one item (digests, batches, stale to-dos,
+  keeps its occurrence, `source`); a check-in summary's retry once the
+  person doesn't get the question's summaries any more (unsubscribed,
+  another mode, as `send_held_summaries()` decides with
+  `summary_recipients()`: "Not sent: the recipient doesn't get the
+  question's summaries any more.") and the stale to-dos mail's once its
+  person isn't staff ("Not sent: the recipient isn't staff any more.";
+  decided 2026-12-04 by the user, verification round 17: they went after
+  unsubscribing, choosing no mails or being made a client;
+  `_not_theirs()`). Mails not about one item (digests, batches, stale to-dos,
   the mail after quiet hours of several items) aren't given up that way:
   they're built again without what the person can't see (below).
   A notification mail's or digest's retry (decided 2026-11-29 by the

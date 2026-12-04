@@ -480,7 +480,11 @@ def _due(user, local):
 def still_warned(user, pks, now):
     """The warned to-dos among ``pks`` the person still sees which are
     still stale at ``now`` (the run's rule): not commented on, kept,
-    completed or archived since the run"""
+    completed or archived since the run; none for clients (found
+    2026-12-04, verification round 17: staff made a client after the run
+    got the mail)"""
+    if user.is_client:
+        return []
     return list(
         Item.objects
         .visible_to(user)
@@ -541,8 +545,11 @@ def warning_mail(user, items):
 
 
 def _deliverable(user):
+    """Active staff getting mails (``still_warned()`` also leaves clients
+    out)"""
     return (
         user.is_active
+        and not user.is_client
         and user.mail_undeliverable_at is None
         and user.mail_delivery != MailDelivery.NONE
     )

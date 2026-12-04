@@ -338,6 +338,33 @@ def _not_due(row):
     return "Not sent: the question isn't due for them any more."
 
 
+def _not_theirs(row):
+    """Why a check-in summary's or stale to-dos mail's retry isn't wanted
+    any more, or "" (decided 2026-12-04 by the user, verification round
+    17): a summary once its person doesn't get the question's summaries
+    (unsubscribed, another mode; ``checkins.operations.summary_recipients()``,
+    as ``send_held_summaries()`` decides), the stale to-dos mail once its
+    person isn't staff (``stale._deliverable()``)"""
+    from biwak.checkins.models import Question
+    from biwak.checkins.operations import summary_recipients
+
+    if row.kind not in {Kind.CHECKIN, Kind.STALE}:
+        return ""
+    person = _recipient(row)
+    if person is None or person is DELETED:
+        return ""
+    if row.kind == Kind.STALE:
+        return (
+            "Not sent: the recipient isn't staff any more." if person.is_client else ""
+        )
+    if not (occurrences := (row.source or {}).get("occurrences")):
+        return ""
+    questions = Question.objects.filter(occurrences__in=occurrences).distinct()
+    if any(person in summary_recipients(question) for question in questions):
+        return ""
+    return "Not sent: the recipient doesn't get the question's summaries any more."
+
+
 def _changed_comments(notifications, built_at):
     """``(changed, deleted)``: whether a notification tells of a comment
     (``commented``) deleted, or edited after ``built_at``, or gone; the
@@ -801,7 +828,9 @@ def _check(row, *, now, fresh=False):
     # 2026-11-28, verification: the retry after it skipped the check) and
     # the first attempt of a held mail, made long before (found 2026-12-03,
     # verification round 14)
-    if reason := _undeliverable(row) or _not_wanted(row) or _not_due(row):
+    if reason := (
+        _undeliverable(row) or _not_wanted(row) or _not_due(row) or _not_theirs(row)
+    ):
         # Quietly, like expired login codes: nothing for the admins to do
         _give_up(row, now, " ".join(part for part in [reason, row.last_error] if part))
         return DROPPED

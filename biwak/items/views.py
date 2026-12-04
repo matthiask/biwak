@@ -1186,11 +1186,13 @@ def todo_keep(request, pk):
 def todo_keep_link(request, token):
     """ "Keep open" from the warning mail, without logging in: the signed
     link is the key. A GET only asks (link checkers follow links), a POST
-    keeps it as the mail's recipient; 404 for a bad token or a to-do they
-    don't see (any more)."""
+    keeps it as the mail's recipient; 404 for a bad token, a to-do they
+    don't see (any more) or a client: the mail and keeping are staff's
+    (found 2026-12-04, verification round 17: staff made a client kept
+    to-dos through the link)."""
     if not (ids := stale.read_keep_token(token)):
         raise Http404
-    user = User.objects.active().filter(pk=ids[0]).first()
+    user = User.objects.active().filter(pk=ids[0], is_client=False).first()
     item = (
         Item.objects.visible_to(user).filter(pk=ids[1], kind=Kind.TODO).first()
         if user is not None
