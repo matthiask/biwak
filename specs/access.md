@@ -512,8 +512,9 @@ on the hot path.
     one, two naming them in opposite orders deadlocked). People's
     addresses too (decided 2026-12-04 by the user, verification round
     17: two invitations of the same two new addresses deadlocked at the
-    email index): an invitation and "New project" with invitations take
-    them (`lock_addresses()`) first, before the organizations' names. Several
+    email index): an invitation, "New project" with invitations and the
+    Django admin adding a person or changing an address take them
+    (`lock_addresses()`) first, before the organizations' names. Several
     namespaces in one operation go in their order (namespace, then key),
     as one call would take them; a request waits for them at most
     `LOCK_TIMEOUT` like for any lock, then "busy" (decided 2026-12-04,

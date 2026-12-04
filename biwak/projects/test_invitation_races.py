@@ -259,3 +259,45 @@ class CreatedMeanwhileTest(TestCase):
         dora = User.objects.get(email="dora@example.net")
         self.assertEqual(dora.organization, ag)
         self.assertTrue(self.website.memberships.filter(user=dora))
+
+
+class AdminAddingTest(TransactionTestCase):
+    def test_an_address_an_invitation_creates_at_once(self):
+        """The Django admin's form found the address free, the insert
+        failed at the index (``accounts_user_email_ci``): an
+        ``IntegrityError``, a 500 (found 2026-12-04, verification round
+        17). It takes the address's lock first and checks again: the
+        address is taken."""
+        root = person("Root", is_admin=True)
+        website = project("Website", members=[root])
+        self.client.force_login(root)
+        responses = []
+        race = Race(
+            lambda: project_ops.invite_people(
+                [website],
+                [{"email": "finn@example.net", "full_name": "Finn Example"}],
+                actor=root,
+            ),
+            lambda: responses.append(
+                self.client.post(
+                    reverse("admin:accounts_user_add"),
+                    {
+                        "email": "Finn@example.net",
+                        "full_name": "Finn Twin",
+                        "short_name": "",
+                        "language": "",
+                        "is_client": "on",
+                        "is_active": "on",
+                    },
+                    follow=True,
+                )
+            ),
+        )
+        self.assertEqual(race.errors, {})
+        self.assertEqual(
+            User.objects.filter(email__iexact="finn@example.net").count(), 1
+        )
+        self.assertContains(
+            responses[0],
+            "Another account has this address already (capitals don&#x27;t count).",
+        )

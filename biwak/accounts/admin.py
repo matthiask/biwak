@@ -20,7 +20,8 @@ from django.http import HttpResponseRedirect
 from django.utils.translation import gettext_lazy as _
 
 from biwak import admin
-from biwak.accounts.models import User
+from biwak.accounts.models import EMAIL_TAKEN, User
+from biwak.accounts.operations import lock_addresses
 from biwak.organizations.operations import misfit_message
 
 
@@ -162,6 +163,14 @@ class UserAdmin(admin.ReadWriteModelAdmin):
         )
         from biwak.projects import locks
 
+        if not change or "email" in form.changed_data:
+            # The address's lock first, as an invitation takes it, and
+            # checked again under it: the form found it free, one created
+            # meanwhile failed at the index (found 2026-12-04,
+            # verification round 17: a 500)
+            lock_addresses([obj.email])
+            if User.objects.filter(email__iexact=obj.email).exclude(pk=obj.pk):
+                raise ValidationError(EMAIL_TAKEN)
         if not change:
             # Joining its organization at the same moment as it's merged,
             # marked the own one or changes its kind, like a move (found

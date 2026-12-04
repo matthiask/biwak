@@ -492,7 +492,11 @@ against a real account 2026-11-22) and whoever was imported from it
   (`last_login`, `invited_at`, `left_at`, preferences) stay as stored
   (found 2026-12-04, the risks of verification round 15: the whole
   person read before the locks was written back, undoing a first
-  sign-in meanwhile).
+  sign-in meanwhile). Adding a person, or changing an address, takes the
+  address's lock first, as an invitation does, and checks it again
+  under it: created meanwhile, "Another account has this address
+  already (capitals don't count)." (found 2026-12-04, verification
+  round 17: a 500).
 
 ## Resetting someone's sign-in
 
