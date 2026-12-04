@@ -2872,3 +2872,21 @@ credits nobody, so typing appended meanwhile stays raw (no leak);
 unlocked: an `IntegrityError` or a domain in two organizations;
 `delete_organization()` of one merged meanwhile succeeds silently; the
 Django admin can't answer a conversion's question.
+
+**Decided** (2026-12-04, the user):
+
+- Files: taking a link out and pasting it back in a later save shares
+  it when the paster can see the file, as before (1, kept);
+  `attachment:KEY` inside code spans and blocks isn't a reference:
+  neither shared nor rewritten (2).
+- Notifications: a retry of a digest, batch or stale mail checks its
+  notifications against who sees them now and is built again without
+  those the person can't see, like comment mails (3); a retry whose
+  answers or messages were edited or deleted since is built again with
+  the current text, like comments (4); check-in, stale and summary
+  mails' retries wait for working time and return like notification
+  mails' (5).
+- People: the second of two invitations of the same new address at once
+  adds the person the first made (6).
+- Visibility: the completer's name of a to-do completed while internal
+  is shown once it's visible, like comments' authors (7, accepted).
