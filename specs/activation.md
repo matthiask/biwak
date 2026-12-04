@@ -462,7 +462,12 @@ against a real account 2026-11-22) and whoever was imported from it
   2026-12-04 by the user, verification round 15: the save decided on and
   wrote back the form as read before the locks, so a rename made a
   person converted to a client meanwhile staff again, one deactivated
-  meanwhile active again).
+  meanwhile active again). It writes only the fields the form shows,
+  next to what `deactivate()` and `activate()` save; the others
+  (`last_login`, `invited_at`, `left_at`, preferences) stay as stored
+  (found 2026-12-04, the risks of verification round 15: the whole
+  person read before the locks was written back, undoing a first
+  sign-in meanwhile).
 
 ## Resetting someone's sign-in
 
