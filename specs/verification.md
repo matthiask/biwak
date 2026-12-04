@@ -2765,3 +2765,21 @@ added meanwhile with the same address says so plainly ("run it again")
 instead of a traceback. The Django admin changes only people,
 organizations and message categories, as before (the user: nothing
 else).
+
+Built (2026-12-04, `fix24-import`, `fix24-notify`, `fix24-files`,
+`fix24-people`): all nine findings and the decisions above, each in its
+part's spec. Also decided while building: `attachments.link()` takes
+the text `before` the save, `live.merge()` credits pasted files per
+author; a raw reference nobody who could see its file typed stays
+"attachment" (pasting it again isn't new), and restoring a doc version
+counts as the restorer's typing (to confirm); refused replies' answers
+carry their person too; a readdressed retry gets its own Resend key
+(rows waiting at the deploy too: one that reached Resend just before may
+go twice); the outbox's retries take their notifications' projects'
+locks without waiting (`busy`, tried again next run); the importer's
+caches are read again after a rolled-back transaction (people's aren't:
+never written inside one); inviting reads every existing person again
+under their row's lock; the team form names a member deleted meanwhile.
+
+**Small risks left:** `give_up_to()` (an invitation withdrawn) forgets
+mentions under the withdrawal's locks, not the item's project's.
