@@ -238,6 +238,17 @@ class NewEventDataTest(FeedBase):
             with self.subTest(user=user):
                 self.assertEqual("note" in event["data"], reads)
 
+    def test_who_was_warned_is_for_staff(self):
+        """The obsolete marking's ``warned`` (staff warned about the stale
+        to-do) is left out for clients, like "Tell them now"'s note
+        (decided 2026-12-04 by the user, verification round 15)"""
+        from biwak.activity.api import event_out
+
+        ops.mark_obsolete(self.todo, actor=None, warned=[self.ada.pk])
+        event = Event.objects.get(action=Action.MARKED_OBSOLETE)
+        self.assertEqual(event_out(event, self.bob)["data"]["warned"], [self.ada.pk])
+        self.assertNotIn("warned", event_out(event, self.cleo)["data"])
+
     def test_a_limited_projects_list_isnt_named(self):
         """A move's trace names the target list by its title at the time
         only to who can open its project (round 2: own staff outside a

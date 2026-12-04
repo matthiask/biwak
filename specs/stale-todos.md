@@ -239,7 +239,9 @@ were warned, then not told), the same way, without being subscribed:
 the people of the warning's `StaleWarning` rows (kept once mailed or
 dropped, `sent_at` set; those of the warning now, `created_at` equal to
 `stale_warned_at`) go into the event's `data["warned"]`, which
-`notify()` treats like subscribers. Still only who is active staff and
+`notify()` treats like subscribers; the API leaves it out for clients,
+like "Tell them now"'s note (decided 2026-12-04 by the user,
+verification round 15). Still only who is active staff and
 sees the to-do when it's marked, once for someone also subscribed. Who
 unsubscribed from the to-do since isn't told, as a list's watchers who
 unsubscribed from one of its to-dos aren't (decided by the building
