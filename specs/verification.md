@@ -2783,3 +2783,92 @@ under their row's lock; the team form names a member deleted meanwhile.
 
 **Small risks left:** `give_up_to()` (an invitation withdrawn) forgets
 mentions under the withdrawal's locks, not the item's project's.
+
+### Round 16 (2026-12-04): since round 14's fixes, without the import
+
+Four areas, an agent each, read-only in worktrees at `c546dab8`:
+notifications and the outbox; files, docs and sharing; people, the
+Django admin and teams; visibility through every entry point. The
+Basecamp import was left out (the user). Every bug was shown with a
+throwaway test, run again in this session.
+
+**To fix**
+
+1. Forwarding, a leak: filing a forwarded mail credits the attachment
+   references its sender wrote to the filer (`create_todo()` →
+   `link(before="")`, `items/operations.py:583`; `defused()` escapes
+   only mentions, `forwarding/operations.py:270`, `:323`): a client
+   mailing `attachment:KEY` of an internal file gets it shared into the
+   visible to-do. Messages likewise, once shown.
+2. Docs, a leak (narrow): within one merge the first person to type a
+   key is credited (`pasted.setdefault()`, `collab/live.py:270`), even
+   when the reference that stays was typed by somebody who can't see
+   the file. Mentions likewise (`:268`).
+3. Notifications: a digest (or held mails per change) built again after
+   a failed attempt is put back with `held_at=None` during working time
+   (`outbox/sending.py:355`, `:321-335`): a quiet-hours person's digest
+   waits a day, held mails go separately.
+4. Outbox: a retry holds its notifications' projects' locks while the
+   mailer answers (up to 10 s; `outbox/sending.py:118-130`, `:530`):
+   requests there wait, may get "Somebody else is changing this right
+   now". New with `45b7e1cd`.
+5. People: inviting a new person into an organization and an existing
+   person in one round deadlocks with a merge, conversion or own mark of
+   that organization (`lock_joined()` `FOR KEY SHARE` before the
+   person's row, `projects/operations.py:423`, `:325`; `lock_access()`
+   people first): a 500.
+6. People: inviting into an organization merged or deleted meanwhile is
+   a 500 on the invite page and "New project" (`gone_meanwhile()` is a
+   `ValidationError`, `projects/operations.py:507-524`,
+   `projects/invitations.py:198`, `projects/views.py:375`).
+7. People: the same new address invited twice at once (any case) is a
+   500 (`IntegrityError` on `accounts_user_email_ci`,
+   `projects/operations.py:430`).
+8. Django admin: "is admin" ticked while the own mark moved meanwhile
+   saves an external admin (`User.clean()` before the locks,
+   `accounts/admin.py:189-193`).
+9. Django admin: adding an organization skips the pages' checks of name
+   and domains (`organizations/admin.py:168-176`): the own domain (or a
+   free-mail one) in a client organization, which defeats "own staff
+   can't invite staff at the own domains" (`for_email()` takes the
+   first by name).
+10. Projects: the nightly `recompute_activity()` dates clients' projects
+    by staff-only events (public links, "Keep open"):
+    `RECOMPUTE_ACTIVITY_SQL` doesn't check `e.is_client_visible`
+    (`projects/operations.py:1388-1394`); `record()` does.
+
+**Questions**
+
+1. Files: a client's raw reference that staff cut and paste (or undo)
+   across a save is new in that save, credited to staff and shared
+   (shown). Keep "taking out and pasting in a later save shares", or
+   never share a key once stored raw in the item's texts?
+2. Files: `attachment:KEY` inside code spans and blocks is shared and
+   rewritten (shown), while rendering takes only links and images. Not
+   a reference in code?
+3. Notifications: digests, batch and stale mails are retried as they
+   are (decided 2026-11-29), so a client's retried digest names a to-do
+   moved into an internal list meanwhile (shown). Check per
+   notification now that they're linked (`Notification.mail`) and build
+   them again?
+4. Notifications: only edited or deleted comments make a retry be built
+   again; an answer or message edited meanwhile is mailed with the old
+   text. Extend?
+5. Notifications: check-in, stale and summary retries don't wait for
+   quiet hours or time away. Should they?
+6. People: two invitations of the same new address at once (7): the
+   second adds the person who now exists, or refuses its row?
+7. Visibility: a to-do completed while internal by somebody not a member
+   (all-access staff) shows their name to clients once the list is shown
+   (`completed_by`); `access.md` names people "who act in a visible
+   place". Intended?
+
+**Risks** (not shown): "added you" mails are never given up (a new row
+each time a retry is held, while Resend is down rebuilt every evening,
+admins never told); a question mail's retry doesn't check that the
+person is still asked or the question running; a restore's second merge
+credits nobody, so typing appended meanwhile stays raw (no leak);
+`create_organization()` and `create_team()` check names (and domains)
+unlocked: an `IntegrityError` or a domain in two organizations;
+`delete_organization()` of one merged meanwhile succeeds silently; the
+Django admin can't answer a conversion's question.
