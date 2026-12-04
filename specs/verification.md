@@ -3018,3 +3018,22 @@ and quiet hours by its start; `tried_for` survives a skipped
 notification brought back; a stale mail with the same to-dos goes with
 old titles; an existing person's role isn't named to the second of two
 double invitations; `lock_values()` isn't in `CHECK_LOCK_ORDER`.
+
+**Decided** (2026-12-04, the user):
+
+- Files: code stays no reference everywhere; the finder finds code as
+  the renderer does (its own parse, linkify included), a reference
+  leaving code by somebody's edit is credited to nobody (not shared),
+  and files the system attaches (forwarded mails, replies by mail) are
+  linked whatever the text around them does (1-3).
+- Mails: every digest retry is built again, with current sections and
+  notifications (4); a summary's or stale mail's retry is dropped when
+  the person doesn't want it any more (unsubscribed, mode changed, no
+  longer staff for stale mails; 5, 7); held question, stale and "added
+  you" mails follow "I'm back" and changed working times like
+  notifications (6); time getting only 429s counts toward the 24 hours
+  of trying.
+- People: an invitation locks its new addresses (advisory locks,
+  lowercased, sorted) before anything else (11); a new organization
+  named on the invite page and created meanwhile is the row's error
+  (10).
