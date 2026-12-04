@@ -42,21 +42,35 @@ coming in are `notifications.md`.
   that was deployed got a new key (a repeat of an attempt that reached
   Resend just before could go twice: accepted). Resend
   keeps keys 24 hours, **so nothing is tried after 24 hours**: such rows
-  are given up. A mail the outbox built again (held for the working
-  time or the return, rebuilt after an edit) continues the one it came
-  from: given up 24 hours after that one's first attempt
-  (`trying_since`, carried on the new row, on the notifications put
-  back and on the summaries held; found 2026-12-04, the risks of
-  verification round 16: each new row restarted the 24 hours, so while
-  the mailer was down a mail held every evening was never given up and
-  the admins never told). Held past that, it's given up at its release
-  without another attempt. A row never tried carries nothing (a mail
-  held before its first attempt counts from then). The new row has a
-  new key, so an attempt that timed out but reached Resend may go twice
-  (accepted 2026-12-04 by the user). With other transports (SMTP) a crash between sending and
+  are given up. The 24 hours count only the time a mail is tried, not
+  the time it waits for its recipient (quiet hours, away): **a mail is
+  given up after 24 hours of trying in all**. A mail the outbox built
+  again (held for the working time or the return, rebuilt after an
+  edit) continues the one it came from: how long that one was tried
+  (from its row's creation to the hold or rebuild, `tried()`) is
+  carried on as `tried_for` (on the new row, on the notifications put
+  back and on the summaries held; the longest when several go as one),
+  and the new row is given up when its own trying and that make 24
+  hours (found 2026-12-04, the risks of verification round 16: each
+  new row restarted the 24 hours, so while the mailer was down a mail
+  held every evening was never given up and the admins never told). A
+  mail released from waiting gets its attempts again (decided
+  2026-12-04 by the user: "Holding a mail is great, but expiring a
+  mail which didn't go out when the contents still would be
+  interesting to the recipient is worse"; before, the 24 hours counted
+  from the first attempt, and a mail failing once on Friday evening
+  for somebody away until Monday was given up at release without
+  another attempt). A held row is made for its release, so its waiting
+  isn't trying. A row never tried carries what it continues, nothing
+  more. The new row has a new key, so an attempt that timed out but
+  reached Resend may go twice (accepted 2026-12-04 by the user).
+  Migrations `outbox/0011`, `activity/0036` and `checkins/0011` turned
+  `trying_since` into `tried_for` for the rows waiting then, counting
+  from the first attempt to their hold (earlier waits included). With other transports (SMTP) a crash between sending and
   our commit would send twice.
 - **Giving up** tells the admins in one mail per run (kind,
-  recipients, subject, attempts, last error, a link to the admin)
+  recipients, subject, attempts, the row's creation and how long the
+  mails it continues were tried, last error, a link to the admin)
   through the plain mailer, and logs an error (Sentry). That notice goes
   through Resend too, so it may fail while Resend is down (accepted
   2026-11-21). Login codes past their ten minutes are given up quietly, the last error kept after "Not sent before the login code expired." (decided 2026-11-23: it was lost, and with it why the code never came).

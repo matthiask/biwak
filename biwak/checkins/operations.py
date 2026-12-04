@@ -736,13 +736,11 @@ def send_held_summaries(*, now=None):
             occurrences = [h.occurrence for h in going if answers_of(h.occurrence)]
             if not occurrences:
                 continue
-            # Built again by the outbox: given up when the mail it continues
-            # would have been (``outbox.sending.since()``)
-            trying_since = min(
-                (h.trying_since for h in going if h.trying_since), default=None
-            )
+            # Built again by the outbox: given up after 24 hours of trying
+            # in all, the mail it continues included (``outbox.sending.tried()``)
+            tried_for = max((h.tried_for for h in going), default=None)
             mails.after_commit(
-                mails.summary_mail, occurrences, [user], trying_since=trying_since
+                mails.summary_mail, occurrences, [user], tried_for=tried_for
             )
         count += 1
     return count

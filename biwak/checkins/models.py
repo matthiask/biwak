@@ -6,6 +6,8 @@ below the question (kind ``answer``) belonging to one occurrence and one
 person.
 """
 
+import datetime as dt
+
 from django.conf import settings
 from django.db import models
 from django.utils import timezone
@@ -218,11 +220,10 @@ class HeldSummary(models.Model):
         verbose_name=_("person"),
     )
     created_at = models.DateTimeField(_("created at"), default=timezone.now)
-    # When the mail it continues was first tried: a mail built again (held
-    # or rebuilt by the outbox) is given up 24 hours after that (found
-    # 2026-12-04, the risks of verification round 16: each new row
-    # restarted the 24 hours, never given up while the mailer was down)
-    trying_since = models.DateTimeField(_("trying since"), null=True, blank=True)
+    # How long the mail it continues was tried before it was held (or
+    # rebuilt by the outbox): the summary built from it carries it on, given
+    # up after 24 hours of trying in all (``outbox.sending.tried()``)
+    tried_for = models.DurationField(_("tried for"), default=dt.timedelta)
 
     class Meta:
         constraints = [
