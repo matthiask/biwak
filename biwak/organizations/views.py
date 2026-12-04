@@ -420,7 +420,9 @@ def organization_delete(request, pk):
             org_ops.delete_organization(org, actor=request.user)
         except ValidationError as exc:
             messages.error(request, " ".join(exc.messages))
-            return redirect(org)
+            # Merged or deleted meanwhile: its page is gone too
+            gone = not Organization.objects.filter(pk=org.pk).exists()
+            return redirect("organizations" if gone else org)
         messages.success(
             request, _("%(organization)s has been deleted.") % {"organization": org}
         )

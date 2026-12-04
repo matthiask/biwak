@@ -474,7 +474,9 @@ on the hot path.
     the people without somebody moving in at the same moment, and a
     client moved into an organization made external, or by a staff
     member into one marked the own). Merging, changing an organization
-    (its kind, its domains) and its sign-in decide
+    (its kind, its domains), its sign-in and deleting it (found
+    2026-12-04, the risks of verification round 16: deleting one merged
+    meanwhile "succeeded", deleting nothing) decide
     on the organizations read again under their rows' locks
     (`org_ops.read_again()`; changing it after the locks of the people
     it changes, if any; the domains and the sign-in found 2026-12-03, the

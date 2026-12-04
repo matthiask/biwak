@@ -270,7 +270,12 @@ audit log), delete only without people. Externals manage none
   organization). What the operation refuses after the form's checks
   (a name taken meanwhile, a person moving along changed) is the form's
   error, creating as editing (found 2026-12-04, verification round 15:
-  "New organization" was a 500).
+  "New organization" was a 500). Deleting reads the organization again
+  under its row's lock too: merged or deleted meanwhile, "Example Typo
+  was merged into another one or deleted meanwhile." on the
+  organizations' list (the API a 400), as merging and editing refuse
+  (found 2026-12-04, the risks of verification round 16: it said "has
+  been deleted" and deleted nothing).
 - **Picking an organization** (`biwak/organizations/forms.py`): a text
   field completing existing names: the combobox's list (decided
   2026-11-28 by the user: "should use auto complete. Or a combo box"),

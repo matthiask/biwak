@@ -5,6 +5,7 @@ one merged meanwhile refused"""
 from django.core.exceptions import ValidationError
 from django.test import TransactionTestCase
 
+from biwak.accounts.models import APIToken
 from biwak.items.test_lock_order import Race
 from biwak.organizations import operations as org_ops
 from biwak.organizations.models import Organization
@@ -120,3 +121,74 @@ class NamesAndDomainsTest(TransactionTestCase):
         self.assertEqual(
             list(beta.people.values_list("email", flat=True)), ["eve@example.org"]
         )
+
+
+class DeletingMergedMeanwhileTest(TransactionTestCase):
+    """Found 2026-12-04, the risks of verification round 16: deleting one
+    merged meanwhile "succeeded" and deleted nothing"""
+
+    def setUp(self):
+        self.ada = person("Ada")
+        self.source = organization("Acme Typo", domains=["acme.example"])
+        self.target = organization("Acme")
+        self.cleo = person("Cleo", client=True, organization=self.source)
+
+    def race(self, second):
+        return Race(
+            lambda: org_ops.merge(
+                Organization.objects.get(pk=self.source.pk), self.target, actor=self.ada
+            ),
+            second,
+        )
+
+    def assertMerged(self):
+        self.cleo.refresh_from_db()
+        self.assertEqual(self.cleo.organization, self.target)
+        self.target.refresh_from_db()
+        self.assertEqual(self.target.domains, ["acme.example"])
+
+    def test_the_operation(self):
+        stale = Organization.objects.get(pk=self.source.pk)
+        race = self.race(lambda: org_ops.delete_organization(stale, actor=self.ada))
+        self.assertNotIn("first", race.errors)
+        self.assertEqual(
+            race.errors["second"].messages,
+            ["Acme Typo was merged into another one or deleted meanwhile."],
+        )
+        self.assertMerged()
+
+    def test_the_page(self):
+        self.client.force_login(self.ada)
+        responses = []
+        race = self.race(
+            lambda: responses.append(
+                self.client.post(
+                    f"/organizations/{self.source.pk}/delete/", follow=True
+                )
+            )
+        )
+        self.assertEqual(race.errors, {})
+        self.assertContains(
+            responses[0], "Acme Typo was merged into another one or deleted meanwhile."
+        )
+        self.assertNotContains(responses[0], "has been deleted")
+        self.assertMerged()
+
+    def test_the_api(self):
+        _token, secret = APIToken.create_for(user=self.ada, title="T", access="write")
+        responses = []
+        race = self.race(
+            lambda: responses.append(
+                self.client.delete(
+                    f"/api/v1/organizations/{self.source.pk}/",
+                    headers={"authorization": f"Bearer {secret}"},
+                )
+            )
+        )
+        self.assertEqual(race.errors, {})
+        self.assertContains(
+            responses[0],
+            "Acme Typo was merged into another one or deleted meanwhile.",
+            status_code=400,
+        )
+        self.assertMerged()
