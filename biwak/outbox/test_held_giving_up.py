@@ -22,7 +22,7 @@ from biwak.checkins.support import CheckinTestCase, at
 from biwak.items import operations as ops
 from biwak.outbox import sending as outbox
 from biwak.outbox.models import Kind, OutgoingMail
-from biwak.outbox.test_sending import failing, message
+from biwak.outbox.test_sending import RateLimited, failing, message
 from biwak.projects import operations as project_ops
 from biwak.test_utils import person, project
 
@@ -42,12 +42,12 @@ class Down:
     """Runs ``step(now)`` every 10 minutes for four days with the mailer
     down; what the outbox did, summed, and when it first gave up"""
 
-    def __init__(self, test, start, step):
+    def __init__(self, test, start, step, exc=None):
         self.results = {}
         self.given_up_at = None
         now = start
         with (
-            failing(),
+            failing(exc),
             patch.object(outbox, "tell_admins") as self.told,
             test.assertLogs("biwak.outbox.sending", "WARNING"),
         ):
@@ -85,6 +85,21 @@ class NotificationsTest(MailsBase):
             return outbox.retry(now=now)
 
         Down(self, start, step).check(self, start)
+
+    def test_given_up_getting_only_429s(self):
+        """A lasting quota block: the time getting 429s is trying too
+        (decided 2026-12-04 by the user, the risks of verification round
+        17: it wasn't carried on, never given up)"""
+        quiet(self.bob)
+        start = dt.datetime(2026, 12, 2, 9, 0, tzinfo=ZURICH)
+        with time_machine.travel(start, tick=False):
+            self.act(lambda: ops.add_comment(self.todo, author=self.ada, content="One"))
+
+        def step(now):
+            self.send(now)
+            return outbox.retry(now=now)
+
+        Down(self, start, step, RateLimited()).check(self, start)
 
 
 @override_settings(

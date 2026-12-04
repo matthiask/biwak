@@ -406,9 +406,9 @@ def tried(row, now):
     held mail's row is made for its release (decided 2026-12-04 by the
     user: "Holding a mail is great, but expiring a mail which didn't go
     out when the contents still would be interesting to the recipient is
-    worse")"""
-    if not row.attempts:
-        return row.tried_for
+    worse"). The time getting only 429s is trying too, as ``_check()``
+    counts it (decided 2026-12-04 by the user, the risks of verification
+    round 17: not carried on, a lasting quota block was never given up)."""
     return row.tried_for + max(now - row.created_at, dt.timedelta())
 
 

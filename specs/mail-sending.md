@@ -61,8 +61,11 @@ coming in are `notifications.md`.
   from the first attempt, and a mail failing once on Friday evening
   for somebody away until Monday was given up at release without
   another attempt). A held row is made for its release, so its waiting
-  isn't trying. A row never tried carries what it continues, nothing
-  more. The new row has a new key, so an attempt that timed out but
+  isn't trying. The time a row is due counts, whether its attempts
+  failed or got only 429s (decided 2026-12-04 by the user, the risks of
+  verification round 17: a row getting only 429s carried nothing on, so
+  a lasting quota block never ended in giving up); a held row is due
+  from its release. The new row has a new key, so an attempt that timed out but
   reached Resend may go twice (accepted 2026-12-04 by the user).
   Migrations `outbox/0011`, `activity/0036` and `checkins/0011` turned
   `trying_since` into `tried_for` for the rows waiting then, counting
