@@ -185,7 +185,10 @@ its item's.
   under a versioned URL, which beats an hourly one.
 - **The checking downloads stay where an address must stay valid**:
   mails, the API (`*_html`, download fields), the editor's previews of
-  new attachments, links people copy to share.
+  new attachments, links people copy to share. A copied attachment link
+  ends with its file: a day after it's edited out of every text of its
+  item (above; decided 2026-12-04 by the user, verification round 15:
+  editing a file out ends links to it copied elsewhere too).
   `GET /attachments/<key>/<name>` and `GET /files/<pk>/download/` check
   visibility first (`Item.objects.visible_to()`; an unlinked attachment
   only for its uploader), then redirect to the same presigned URL
