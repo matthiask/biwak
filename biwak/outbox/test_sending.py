@@ -1,4 +1,5 @@
 import datetime as dt
+import hashlib
 import json
 import threading
 from unittest.mock import Mock, patch
@@ -364,9 +365,10 @@ class KindsTest(TestCase):
 
 
 def expected_key(row):
-    """The host, the row's ID and its creation time"""
+    """The host, the row's ID, its creation time and its address"""
     created = row.created_at.astimezone(dt.UTC).strftime("%Y%m%dT%H%M%S.%fZ")
-    return f"biwak.example.org/outgoing-mail/{row.pk}/{created}"
+    address = hashlib.sha256(",".join(row.recipients).lower().encode()).hexdigest()
+    return f"biwak.example.org/outgoing-mail/{row.pk}/{created}/{address[:16]}"
 
 
 @override_settings(
@@ -458,6 +460,31 @@ class ResendTest(TestCase):
         row.refresh_from_db()
         self.assertEqual(row.attempts, 2)
         self.assertIsNotNone(row.sent_at)
+
+    def test_another_key_when_readdressed(self):
+        """A retry going to its person's address now has a key of its own:
+        Resend would refuse the first one's with another body for a day
+        (found 2026-12-04, verification round 15)"""
+        ada = person("Ada")
+        with (
+            patch(
+                "requests.Session.request",
+                side_effect=[Mock(status_code=500, text="", json=dict), Mock()],
+            ),
+            self.assertLogs("biwak.outbox.sending", "WARNING"),
+            self.captureOnCommitCallbacks(execute=True),
+        ):
+            row = outbox.send(message(to=ada.email), Kind.ACCOUNT, person=ada)
+        row.refresh_from_db()
+        first = expected_key(row)
+        ada.email = "ada.new@example.org"
+        ada.save()
+        outbox.retry(now=row.next_attempt_at)
+        (params,) = self.requests
+        row.refresh_from_db()
+        self.assertEqual(row.recipients, ["ada.new@example.org"])
+        self.assertEqual(params["headers"]["Idempotency-Key"], expected_key(row))
+        self.assertNotEqual(expected_key(row), first)
 
     def test_admin_mails_tagged(self):
         with override_settings(ADMINS=["admin@example.org"]):

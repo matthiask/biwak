@@ -503,4 +503,4 @@ def send_sign_in_reset(user, removed, *, actor):
             sender(_("%(name)s (Biwak)") % {"name": actor}),
             [user.email],
         )
-    outbox.send(message, Kind.ACCOUNT)
+    outbox.send(message, Kind.ACCOUNT, person=user)

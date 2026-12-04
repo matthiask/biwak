@@ -288,7 +288,13 @@ outside changed nothing but fields the batch changed (decided
   was made (`removed_mention_at`), and when the outbox gives the mail up
   or builds it again (`notify.forget_after_mail()`) it goes then, unless
   the person is mentioned there again; sent after all, it was mailed and
-  stays. Mailed
+  stays. The outbox rewrites the events' `data` then like the edits, so
+  its retries take the locks of the projects of their notifications'
+  items first, without waiting (found 2026-12-04, the risks of
+  verification round 15: reading the event unlocked and writing it back
+  whole, an edit at the same moment lost its change, a mention added
+  say, or the outbox its forgetting; a held project: the next run,
+  `mail-sending.md`). Mailed
   before the mention, the mail was about the event, not the mention: the
   notification waiting since, which only the mention brought, goes, and
   the event no longer "mentions" them (found 2026-12-02, verification

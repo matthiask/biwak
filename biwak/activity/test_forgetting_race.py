@@ -1,0 +1,86 @@
+"""The outbox forgetting a removed mention (``notify.forget_after_mail()``)
+and an edit at the same moment don't lose each other's change of the
+event's ``data`` (found 2026-12-04, the risks of verification round 15:
+the outbox read the event without the project's lock and wrote it back
+whole)"""
+
+import datetime as dt
+
+import time_machine
+from django.core import mail
+from django.test import TransactionTestCase
+from django.utils import timezone
+
+from biwak.activity import mentions
+from biwak.activity.mails import send_mails
+from biwak.activity.models import Action, Event
+from biwak.activity.operations import subscribe
+from biwak.items import operations as ops
+from biwak.items.test_lock_order import Race
+from biwak.outbox import sending as outbox
+from biwak.outbox.models import OutgoingMail
+from biwak.outbox.test_sending import failing
+from biwak.test_utils import person, project
+
+
+class ForgettingRaceTest(TransactionTestCase):
+    def setUp(self):
+        self.ada = person("Ada")
+        self.bob = person("Bob")
+        self.cleo = person("Cleo", client=True)
+        self.project = project(members=[self.ada, self.bob, self.cleo])
+        shared = ops.create_list(
+            project=self.project, title="Shared", creator=self.ada, visible=True
+        )
+        self.todo = ops.create_todo(
+            todolist=shared, title="Order the tent", creator=self.ada
+        )
+        subscribe(self.bob, self.todo)
+        start = timezone.now() - dt.timedelta(minutes=20)
+        with time_machine.travel(start, tick=False):
+            self.comment = ops.add_comment(
+                self.todo,
+                author=self.ada,
+                content=f"Tent poles, {mentions.syntax(self.cleo)}",
+            )
+        with failing(), self.assertLogs("biwak.outbox.sending", "WARNING"):
+            send_mails(now=start + dt.timedelta(minutes=11))
+        mail.outbox.clear()
+        # Cleo's mention removed while her mail waits for a retry
+        with time_machine.travel(start + dt.timedelta(minutes=12), tick=False):
+            self.edit("Tent poles")
+
+    def edit(self, content):
+        self.comment.refresh_from_db()
+        ops.edit_comment(self.comment, actor=self.ada, content=content)
+
+    def test_an_edit_mentioning_somebody_meanwhile(self):
+        """The retry is built again (the comment was edited), so Cleo's
+        removed mention is forgotten; Bob's mention, added at the same
+        moment, stays (the edit waits for the project's lock)"""
+        race = Race(
+            outbox.retry,
+            lambda: self.edit(f"Tent poles, {mentions.syntax(self.bob)}"),
+            pause="biwak.activity.notify.told_anyway",
+        )
+        self.assertEqual(race.errors, {})
+        self.assertIsNotNone(
+            OutgoingMail.objects.get(recipients=[self.cleo.email]).given_up_at
+        )
+        event = Event.objects.get(action=Action.COMMENTED)
+        self.assertEqual(event.data.get("mentioned"), [self.bob.pk])
+
+    def test_the_retry_during_an_edit(self):
+        """The retry waits for the next run while the edit holds the
+        project's lock: then it forgets Cleo's mention, keeping Bob's"""
+        results = []
+        race = Race(
+            lambda: self.edit(f"Tent poles, {mentions.syntax(self.bob)}"),
+            lambda: results.append(outbox.retry()),
+            pause="biwak.items.operations._comment_mentions",
+        )
+        self.assertEqual(race.errors, {})
+        self.assertEqual(results, [{outbox.BUSY: 2}])
+        self.assertEqual(outbox.retry(), {outbox.REBUILT: 2})
+        event = Event.objects.get(action=Action.COMMENTED)
+        self.assertEqual(event.data.get("mentioned"), [self.bob.pk])

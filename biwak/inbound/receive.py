@@ -360,4 +360,7 @@ def _reject(token, mail, status, *, authenticated, now):
     token.error_sent_at = now
     token.save(update_fields=["error_sent_at"])
     # Through the outbox: sent once this commits
-    outbox.send(message, MailKind.REPLY_REFUSED)
+    # Their person when it's their address (a retry checks them), not an
+    # address the receiving server confirmed
+    mine = recipient.lower() == user.email.lower()
+    outbox.send(message, MailKind.REPLY_REFUSED, person=user if mine else None)
