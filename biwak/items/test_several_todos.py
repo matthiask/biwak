@@ -860,14 +860,19 @@ class ObsoleteKeepAPITest(Selection):
         self.assertEqual(Event.objects.filter(action=Action.KEPT).count(), 2)
 
     def test_clients(self):
-        """What they can't see makes it refuse everything"""
+        """What they can't see makes it refuse everything; keeping open is
+        staff's (decided 2026-12-04 by the user)"""
         self.client.force_login(self.cleo)
-        for what in ["obsolete", "keep"]:
+        Todo.objects.filter(item=self.copy).update(stale_warned_at=timezone.now())
+        for what, status in [("obsolete", 400), ("keep", 403)]:
             with self.subTest(what=what):
                 response = self.post(what, [self.copy.pk, self.budget.pk])
-                self.assertEqual(response.status_code, 400)
-                self.assertIn("1 of the selected to-dos", response.json()["detail"])
-                self.assertFalse(Todo.objects.get(item=self.copy).obsolete)
+                self.assertEqual(response.status_code, status)
+                if what == "obsolete":
+                    self.assertIn("1 of the selected to-dos", response.json()["detail"])
+                todo = Todo.objects.get(item=self.copy)
+                self.assertFalse(todo.obsolete)
+                self.assertIsNotNone(todo.stale_warned_at)
                 self.assertFalse(
                     Event.objects.filter(
                         item=self.copy, action__in=[Action.KEPT, Action.MARKED_OBSOLETE]
