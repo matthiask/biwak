@@ -25,6 +25,7 @@ from biwak.files.models import (
     content_type_for,
     new_key,
 )
+from biwak.items.models import DocVersion, Kind
 from biwak.projects import locks
 
 
@@ -112,7 +113,25 @@ def upload(*, project, file, uploaded_by, item=None):
             raise Gone
         attachment.project_id = project_id
     attachment.save()
+    if item is not None:
+        added(item)
     return attachment
+
+
+def added(item):
+    """A file joined ``item``: a doc's newest version is unchecked again,
+    so the nightly job (``files.operations.mark_unused_docs()``) reads the
+    doc once more and marks the file unused if no text uses it. An upload
+    in the live editor never typed into the doc, or typed and undone,
+    leaves its content as it was and starts no version (found 2026-12-04,
+    verification round 15: a doc whose versions were all checked kept it
+    for good). Nothing for other items, which have no versions."""
+    if item.kind != Kind.DOC:
+        return
+    newest = DocVersion.objects.filter(doc=item.pk).values("pk")[:1]
+    DocVersion.objects.filter(pk__in=newest, files_checked=True).update(
+        files_checked=False
+    )
 
 
 def stored(*, project, file, uploaded_by, item=None):
@@ -151,12 +170,14 @@ def link(item, text, *, actor):
     # Used again: no longer deleted as unused (``note_unused()``)
     note_unused(item, keys, texts=[text])
     found = Attachment.objects.filter(key__in=keys, item=None, uploaded_by=actor)
-    found.filter(project=item.project_id).update(item=item)
+    linked = found.filter(project=item.project_id).update(item=item)
     foreign = found.exclude(project=item.project_id)
     if foreign.exists():
-        foreign.filter(project__in=_moved_from(item)).update(
+        linked += foreign.filter(project__in=_moved_from(item)).update(
             item=item, project=item.project_id
         )
+    if linked:
+        added(item)
     return text
 
 
@@ -236,6 +257,7 @@ def share_seen(item, text, *, people):
             content_type=attachment.content_type,
             uploaded_by=attachment.uploaded_by,
         )
+        added(item)
         text = text.replace(f"attachment:{attachment.key}", f"attachment:{shared.key}")
     return text
 

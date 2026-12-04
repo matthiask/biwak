@@ -279,8 +279,9 @@ def mark_unused_docs(*, now=None):
     after verification round 14). fairy_tasks runs it before
     ``delete_unused()``, which deletes them a day later. Only docs with
     versions not checked yet (``DocVersion.files_checked``), so a doc is
-    read once after it changed, not every night. Returns how many files
-    it marked."""
+    read once after it changed, not every night; a file joining it
+    unchecks its newest version (``attachments.added()``). Returns how
+    many files it marked."""
     now = now or _now()
     pks = (
         DocVersion.objects

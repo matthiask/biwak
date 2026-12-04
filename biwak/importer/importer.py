@@ -1961,7 +1961,7 @@ class Importer(Resolver):
             self._count(ATTACHMENT, "updated")
             return found
         self._count(ATTACHMENT, "created")
-        return Attachment.objects.create(
+        shared = Attachment.objects.create(
             project=project,
             item=item,
             key=new_key(),
@@ -1971,6 +1971,9 @@ class Importer(Resolver):
             content_type=known.content_type,
             uploaded_by=author,
         )
+        if item is not None:
+            attachments.added(item)
+        return shared
 
     def _key_share(self, attachment):
         """Locks the attachment's row ``FOR KEY SHARE``; whether it's still

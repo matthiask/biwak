@@ -145,7 +145,13 @@ its item's.
   checked (`DocVersion.files_checked`), not every doc every night;
   under the project's lock without waiting and with the doc's row
   locked, like the deleting; not while a file younger than the window
-  is there (the next night then). A day is enough for docs too
+  is there (the next night then). A file joining a doc (an upload in
+  the live editor, a comment's, one pasted from another item, the
+  import) marks its newest version unchecked again
+  (`attachments.added()`): one never typed into it, or typed and undone,
+  leaves the content as it was and starts no version (found 2026-12-04,
+  verification round 15: a doc whose versions were all checked kept it
+  for good). A day is enough for docs too
   (decided 2026-12-03 by the user): an editor offline or left open
   longer, whose typing still shows a file taken out meanwhile, may
   bring back a reference to a deleted file, shown as "attachment".
