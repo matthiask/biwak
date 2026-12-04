@@ -340,8 +340,16 @@ verification round 8: the dry run crashed).
   query per listing and kept for the project (`Importer._preload()`,
   `_remember()` keeps them up to date), not per Basecamp type for the
   whole account: what was moved to another project in Biwak is still
-  found. Everybody (by ID and address) and the people's mappings are
-  read once per run. The objects themselves are still read each time.
+  found. What a transaction rolled back wrote into the kept mappings and
+  the run's "(internal)" twins is read again (`_Cache`,
+  `Importer._rolled_back()`; found 2026-12-04 among verification round 15's
+  risks: a group's twin made in a to-do's transaction begun again, a
+  file of its text deleted meanwhile, stayed in them, and the retry
+  stopped the run; a risk then too for a twin made in a to-do imported
+  again, its list merged meanwhile). Everybody (by ID and address)
+  and the people's mappings are read once per run; people aren't made
+  in a transaction begun again (a to-do's are read before it). The
+  objects themselves are still read each time.
   Events recorded inside `importing()` don't touch the projects'
   activity times (an UPDATE each): they're recomputed once per project
   (`Importer._recompute()`, `recompute_activity()`'s query), also when

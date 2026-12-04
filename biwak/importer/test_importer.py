@@ -6914,6 +6914,39 @@ class ListMergedLaterTest(ImportCase):
         self.assertIn_("Count the coins", menu)
         self.assertEqual(visibility.check(), [])
 
+    def test_groups_twin_made_again_after_a_file_deleted_meanwhile(self):
+        """A group's twin made in a to-do's transaction begun again (a file
+        of its text deleted meanwhile): made again, the run goes on (found
+        2026-12-04 among verification round 15's risks: the run's mappings
+        pointed at the rolled back group, ``NotUpdated``)"""
+        logo = support.file_entry(7001, "menu.png")
+        self.add(
+            "/todolists/3014/todos.json",
+            0,
+            3097,
+            "Hide the knives",
+            visible_to_clients=False,
+            description=f"<div>See {support.image(logo)}</div>",
+            description_attachments=[logo],
+        )
+        original, deleted = Importer._own_attachment, []
+
+        def own_attachment(importer, known, text):
+            if not deleted:
+                deleted.append(known.key)
+                Attachment.objects.filter(pk=known.pk).delete()
+            return original(importer, known, text)
+
+        with mock.patch.object(Importer, "_own_attachment", own_attachment):
+            self.run_import()
+        twin = self.item("Kitchen plan (internal)")
+        self.assertIn_("Hide the knives", twin, group="Week 1")
+        self.assertIn("(attachment:", self.item("Hide the knives").todo.notes)
+        self.run_import()
+        self.assertIn_("Hide the knives", twin, group="Week 1")
+        self.assertEqual(twin.todolist.groups.filter(title="Week 1").count(), 1)
+        self.assertEqual(visibility.check(), [])
+
 
 class CardTwinMergedDuringRunTest(ImportCase):
     """A card table's twin merged into another list while the run works in
