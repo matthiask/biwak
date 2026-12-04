@@ -172,9 +172,6 @@ class MergingCLITest(CLITest):
         root = person("Root", is_admin=True)
         acme = organization("Acme Ltd", domains=["acme.example"])
         old = organization("Acme Old", domains=["acme-old.example"])
-        from django.conf import settings
-
-        print("PROV", settings.SOCIALACCOUNT_PROVIDERS["google"]["APPS"], root.is_admin)
         org_ops.set_signin(acme, signin="sso_required", idp="google", actor=root)
         result = self.biwak("orgs", "merge", old.pk, acme.pk, user=root)
         self.assertEqual(result.exit_code, 1)
