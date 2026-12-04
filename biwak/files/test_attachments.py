@@ -925,6 +925,22 @@ class SharedWhenNewTest(Fixture, TestCase):
         self.assertIn(own.key, doc.doc.content)
         self.assertIn(self.secret_file.key, doc.doc.content)
 
+    def test_doc_version_restored(self):
+        """A restore shares nothing: a reference it brings back was typed
+        by whoever typed it then (decided 2026-12-04 by the user)"""
+        doc = ops.create_doc(
+            project=self.project, title="Minutes", creator=self.cleo, visible=True
+        )
+        self.type(doc, self.cleo, f"# Minutes\n\n{self.secret_file.markdown}")
+        operations.save_version(doc, actor=self.cleo)
+        typed = doc.doc.versions.first()
+        self.type(doc, self.ada, "# Minutes\n\nAda")
+        operations.save_version(doc, actor=self.ada)
+        operations.restore_doc_version(doc, typed, actor=self.ada)
+        doc.doc.refresh_from_db()
+        self.assertIn(self.secret_file.key, doc.doc.content)
+        self.assertNotShared(doc)
+
 
 class PastedIntoOtherTextsTest(Fixture, TestCase):
     """Every text that shows attachments gets its own rows for what was

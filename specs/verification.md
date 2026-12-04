@@ -2772,7 +2772,7 @@ part's spec. Also decided while building: `attachments.link()` takes
 the text `before` the save, `live.merge()` credits pasted files per
 author; a raw reference nobody who could see its file typed stays
 "attachment" (pasting it again isn't new), and restoring a doc version
-counts as the restorer's typing (to confirm); refused replies' answers
+shares nothing (decided 2026-12-04 by the user: first built as the restorer's typing); refused replies' answers
 carry their person too; a readdressed retry gets its own Resend key
 (rows waiting at the deploy too: one that reached Resend just before may
 go twice); the outbox's retries take their notifications' projects'

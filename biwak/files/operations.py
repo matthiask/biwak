@@ -356,8 +356,13 @@ def _save(item, doc, *, actor=None, new_version=False, name_authors=False, exact
     source of unchanged blocks (found 2026-11-29 after verification round
     6: a restored version lost its line break at the end)."""
     merged = live.merge(doc)
-    if exact is not None and ytext.means(live.load(doc.pk), exact):
-        merged = (exact, *merged[1:])
+    if exact is not None:
+        # A restore shares nothing pasted: what it brings back was typed
+        # by whoever typed it then (decided 2026-12-04 by the user,
+        # verification round 15's risks)
+        merged = (*merged[:4], {})
+        if ytext.means(live.load(doc.pk), exact):
+            merged = (exact, *merged[1:])
     authors = merged[1]
     if not authors or not (name_authors or any(a != actor for a in authors)):
         return _store(item, doc, merged, actor=actor, new_version=new_version)
