@@ -113,8 +113,8 @@ its item's.
   could see it typed stays a plain "attachment" for good, whoever saves
   the text later; pasting the same reference again doesn't share it
   either (it isn't new), only taking it out and pasting it in a later
-  save. Restoring a version is the restorer's typing: what it brings
-  back is new in that save. The import makes its own rows (`specs/import-basecamp.md`) and
+  save. Restoring a version shares nothing: what it brings back was
+  typed by whoever typed it then (decided 2026-12-04 by the user). The import makes its own rows (`specs/import-basecamp.md`) and
   shares nothing.
   Images inline, scaled to the text's width.
 - **Edited out:** a file edited out of a text goes, unless another text
