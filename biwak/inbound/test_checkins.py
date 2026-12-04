@@ -79,6 +79,23 @@ class AnsweringByMailTest(ReceiveMixin, CheckinTestCase):
         self.assertIn("(attachment:", answer.content)
         self.assertEqual(answer.item.attachments.get().name, "Brief v2.pdf")
 
+    def test_attachments_after_a_fence_left_open(self):
+        """Linked and shown as files (decided 2026-12-04 by the user,
+        verification round 17: in code, never linked, deleted the next
+        day)"""
+        from biwak.files import references
+
+        self.receive(
+            sample(
+                "apple_mail_en.eml",
+                self.token(),
+                replace=[("with the new copy.", "with the new copy:\n\n```\nnpm i")],
+            )
+        )
+        answer = Answer.objects.get()
+        key = answer.item.attachments.get().key
+        self.assertEqual(references.keys(answer.content), [key])
+
     def test_removed_from_the_question_still_answers(self):
         """Anybody who sees the question answers (decided 2026-11-21)"""
         token = self.token()

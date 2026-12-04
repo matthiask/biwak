@@ -19,10 +19,17 @@ from biwak.organizations.names import display_name
 
 register = template.Library()
 
-# Texts are stored as Markdown (specs/core.md): no HTML, links clickable
-_markdown = MarkdownIt("commonmark", {"html": False, "linkify": True, "breaks": True})
-_markdown.enable(["linkify", "strikethrough", "table"])
-_markdown.use(tasklists_plugin)
+
+def markdown_parser():
+    """Texts are stored as Markdown (specs/core.md): no HTML, links
+    clickable. The pages' parser without the rules below, which only
+    change tokens: ``files.references`` finds code with it"""
+    parser = MarkdownIt("commonmark", {"html": False, "linkify": True, "breaks": True})
+    parser.enable(["linkify", "strikethrough", "table"])
+    return parser.use(tasklists_plugin)
+
+
+_markdown = markdown_parser()
 
 _PERSON = re.compile(r"person:(\d+)")
 

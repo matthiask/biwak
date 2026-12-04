@@ -241,7 +241,10 @@ def merge(doc):
     author), shared only when all of them can see the file
     (``attachments.share_seen()``, decided 2026-12-04 by the user,
     verification round 15's risks; found 2026-12-04, verification round
-    16: the first to type a key was credited for the one that stayed)."""
+    16: the first to type a key was credited for the one that stayed).
+    Copies in code count, so one leaving code by an edit that doesn't
+    type it is nobody's (decided 2026-12-04 by the user, verification
+    round 17)."""
     state = ensure_state(doc)
     updates = list(doc.live_updates.select_related("user"))
     if not updates:
@@ -256,7 +259,10 @@ def merge(doc):
         kept = updates
     y = ytext.ydoc(state.state)
     known = mentioned_ids(ytext.text(y))
-    counts = Counter(references.keys(ytext.text(y)))
+    # In code too: a reference leaving code isn't new (decided 2026-12-04
+    # by the user, verification round 17), ``share_seen()`` shares only
+    # those outside it
+    counts = Counter(references.all_keys(ytext.text(y)))
     typed = {}
     pasted = {}
     for user_id, group in groupby(updates, key=lambda u: u.user_id):
@@ -267,7 +273,7 @@ def merge(doc):
         # Not an author: what they typed is nobody's
         author = authors[user_id] if any(u in authored for u in run) else None
         now = mentioned_ids(text)
-        now_counts = Counter(references.keys(text))
+        now_counts = Counter(references.all_keys(text))
         # Whoever typed it last, after it was gone (found 2026-12-04,
         # verification round 16: the first to type it was credited, also
         # when somebody else typed the one that stays)

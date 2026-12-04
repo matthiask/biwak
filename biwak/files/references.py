@@ -12,79 +12,175 @@ import bisect
 import functools
 import re
 
-from markdown_it import MarkdownIt
+from markdown_it.rules_inline.backticks import backtick
 
-from biwak.files.models import REFERENCE
+from biwak.files.models import KEY_CHARS, KEY_LENGTH, REFERENCE
 
 
-# The block structure the pages render (``templatetags.biwak._markdown``)
-_parser = MarkdownIt("commonmark", {"html": False}).enable(["strikethrough", "table"])
 # Where markdown-it starts a new line (its ``normalize`` rule)
 _NEWLINE = re.compile(r"\r\n?|\n")
 _MARKER = "attachment:"
+# Where ``_recording()`` puts the code spans it finds, per list of tokens,
+# and ``_inline()`` per inline token
+_SPANS = "biwak_code_spans"
+
+
+def _recording(state, silent):
+    """markdown-it's ``backticks`` rule, noting where the code spans it
+    makes are in the inline text (``state.src``): inline tokens carry no
+    positions"""
+    start = state.pos
+    count = len(state.tokens)
+    found = backtick(state, silent)
+    if (
+        found
+        and not silent
+        and len(state.tokens) > count
+        and state.tokens[-1].type == "code_inline"
+    ):
+        state.env[_SPANS].setdefault(id(state.tokens), []).append((start, state.pos))
+    return found
+
+
+def _inline(state):
+    """markdown-it's core ``inline`` rule, keeping the code spans each
+    inline token's parse found in its ``meta`` (later rules replace its
+    children; an image's description is parsed apart, not counted)"""
+    state.env[_SPANS] = {}
+    for token in state.tokens:
+        if token.type == "inline":
+            token.children = []
+            state.md.inline.parse(token.content, state.md, state.env, token.children)
+            spans = state.env[_SPANS].pop(id(token.children), [])
+            # Task lists' rule changes the text after this parse
+            token.meta[_SPANS] = (token.content, spans)
+            state.env[_SPANS].clear()
+
+
+@functools.cache
+def _parser():
+    """The pages' parser (``templatetags.biwak.markdown_parser()``, linkify
+    included), noting where code spans are"""
+    from biwak.templatetags.biwak import markdown_parser
+
+    parser = markdown_parser()
+    parser.inline.ruler.at("backticks", _recording)
+    parser.core.ruler.at("inline", _inline)
+    return parser
 
 
 def _line_starts(text):
     return [0, *(m.end() for m in _NEWLINE.finditer(text))]
 
 
-def _spans(text, start, end):
-    """The code spans between ``start`` and ``end`` (one block's inline
-    text): a run of backticks up to the next run of as many (CommonMark),
-    outside of them backslashes escaping the next character"""
-    found = []
-    i = start
-    while i < end:
-        char = text[i]
-        if char == "\\":
-            i += 2
+def _pattern(line):
+    r"""``line`` of an inline token's text as found in its source line: a
+    table cell's ``|`` was ``\|`` there"""
+    return "".join(r"\\?\|" if char == "|" else re.escape(char) for char in line)
+
+
+def _align(line, source, start, *, cell):
+    """The positions in ``source`` (a line of the text) of the characters of
+    ``line`` (the same line of an inline token's text) and of its end, or
+    ``None`` where it isn't found. markdown-it strips the block's markers
+    and indentation in front (filling a tab partly used with spaces) and
+    a paragraph's spaces at its end; a table's cells are in a row, from
+    ``start`` on."""
+    stripped = line.lstrip(" \t")
+    dropped = len(line) - len(stripped)
+    pattern = _pattern(stripped)
+    match = None
+    if not cell:
+        match = re.compile(f"{pattern}(?=[ \t]*$)").search(source, start)
+    match = match or re.compile(pattern).search(source, start)
+    if match is None:
+        return None
+    positions = [match.start()] * dropped
+    position = match.start()
+    for char in stripped:
+        if char == "|" and source[position] == "\\":
+            position += 1
+        positions.append(position)
+        position += 1
+    positions.append(position)
+    return positions
+
+
+def _inline_code(text, starts, first, content, spans, *, cell, cursors):
+    """The ``(start, end)`` ranges in ``text`` of the code spans at
+    ``spans`` in ``content``, an inline token's text from line ``first``
+    on; ``cursors``: per line, where a table's next cell is looked for"""
+    lines = content.split("\n")
+    aligned = []
+    for number, line in enumerate(lines):
+        row = first + number
+        if row >= len(starts):
+            aligned.append(None)
             continue
-        if char != "`":
-            i += 1
+        end = starts[row + 1] if row + 1 < len(starts) else len(text)
+        source = _NEWLINE.sub("", text[starts[row] : end]).replace("\0", "\ufffd")
+        positions = _align(line, source, cursors.get(row, 0), cell=cell)
+        if positions is not None:
+            cursors[row] = positions[-1]
+            positions = [starts[row] + p for p in positions]
+        aligned.append(positions)
+
+    def where(offset):
+        """The line and column of ``offset`` in the token's text"""
+        for number, line in enumerate(lines):
+            if offset <= len(line):
+                return number, offset
+            offset -= len(line) + 1
+        return None, None
+
+    ranges = []
+    for start, end in spans:
+        line, column = where(start)
+        last, last_column = where(end - 1)
+        if line is None or last is None or not aligned[line] or not aligned[last]:
+            # Not found where markdown-it read it: counts (keeps files)
             continue
-        opening = i
-        while i < end and text[i] == "`":
-            i += 1
-        length = i - opening
-        j = i
-        while j < end:
-            if text[j] != "`":
-                j += 1
-                continue
-            run = j
-            while j < end and text[j] == "`":
-                j += 1
-            if j - run == length:
-                found.append((opening, j))
-                i = j
-                break
-        # Without a closing run the backticks are text
-    return found
+        ranges.append((aligned[line][column], aligned[last][last_column] + 1))
+    return ranges
 
 
 @functools.lru_cache(maxsize=64)
 def _code(text):
-    """The sorted ``(start, end)`` character ranges of code in ``text``"""
+    """The sorted ``(start, end)`` character ranges of code in ``text``, as
+    the pages find it: one parse with their parser (found 2026-12-04,
+    verification round 17: a scanner of its own read backticks in a
+    link's title or a linkified URL as code, a file shown was deleted)"""
     starts = _line_starts(text)
 
     def offset(line):
         return starts[line] if line < len(starts) else len(text)
 
+    tokens = _parser().parse(text)
     ranges = []
-    seen = set()
-    for token in _parser.parse(text):
-        if token.map is None:
-            continue
-        if token.type in {"fence", "code_block"}:
+    cell = False
+    cursors = {}
+    for token in tokens:
+        if token.type in {"fence", "code_block"} and token.map is not None:
             ranges.append((offset(token.map[0]), offset(token.map[1])))
-        elif (
-            token.type == "inline"
-            and any(child.type == "code_inline" for child in token.children or ())
-            and tuple(token.map) not in seen
-        ):
-            # A table's cells share their row's lines: read once
-            seen.add(tuple(token.map))
-            ranges += _spans(text, offset(token.map[0]), offset(token.map[1]))
+        elif token.type in {"table_open", "table_close"}:
+            cursors = {}
+        elif token.type in {"td_open", "th_open"}:
+            cell = True
+        elif token.type in {"td_close", "th_close"}:
+            cell = False
+        elif token.type == "inline" and token.map is not None:
+            content, found = token.meta[_SPANS]
+            # A table's cells are found one after the other
+            if found or cell:
+                ranges += _inline_code(
+                    text,
+                    starts,
+                    token.map[0],
+                    content,
+                    found,
+                    cell=cell,
+                    cursors=cursors,
+                )
     return sorted(ranges)
 
 
@@ -110,6 +206,15 @@ def keys(text):
     return [m[1] for m in matches(text)]
 
 
+def all_keys(text):
+    """The keys ``text`` mentions, in code too: what was in a text before
+    a save, so a reference leaving code by an edit that doesn't type it
+    (closing a fence, deleting a backtick) isn't new in it (decided
+    2026-12-04 by the user, verification round 17: credited to the
+    editor, it was shared)"""
+    return [m[1] for m in REFERENCE.finditer(text or "")]
+
+
 def sub(pattern, function, text):
     """``pattern.sub(function, text)`` outside code"""
     text = text or ""
@@ -126,3 +231,29 @@ def replace(text, key, new_key):
         lambda m: f"attachment:{new_key}" if m[1] == key else m[0],
         text,
     )
+
+
+def closed(text):
+    """``text`` with a fence it leaves open closed, so what follows it
+    after a blank line isn't code: the files the system adds below a text
+    (forwarded mails, replies by mail) show as files (decided 2026-12-04
+    by the user, verification round 17). Only a fence keeps what follows a
+    blank line in code (an indented block or one in a list or a quote ends
+    at the next line without indentation)."""
+    text = text or ""
+    if _after(text):
+        return text
+    fences = [t for t in _parser().parse(text) if t.type == "fence"]
+    if fences:
+        candidate = f"{text}\n{fences[-1].markup}"
+        if _after(candidate):
+            return candidate
+    return text
+
+
+def _after(text):
+    """Whether a reference after ``text`` and a blank line is outside code"""
+    return bool(keys(f"{text}\n\n{_PROBE}"))
+
+
+_PROBE = f"attachment:{KEY_CHARS[0] * KEY_LENGTH}"

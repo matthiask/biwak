@@ -804,7 +804,11 @@ the webhook `/inbound/resend/`, `./manage.py receive_mail`.
 - **Attachments** become the comment's (`files.md`): every part with a
   file name, except inline parts under 20 KB (signature logos, decided
   2026-11-21). Larger than 25 MB left out, with a line in the comment
-  saying which (decided 2026-11-21; no mail back).
+  saying which (decided 2026-11-21; no mail back). They go below the
+  text, a fence it leaves open closed first (`references.closed()`), and
+  are linked by their rows (`attachments.attach()`), also where the text
+  makes them code (decided 2026-12-04 by the user, verification round
+  17: in code they were never linked and deleted the next day).
 - **Retention:** `InboundMessage` rows and reply tokens expired or
   revoked more than 90 days ago are deleted by `fairy_tasks`
   (`tokens.prune()`, `RETENTION_DAYS`, decided 2026-11-20).

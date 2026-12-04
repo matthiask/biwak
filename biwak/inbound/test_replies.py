@@ -692,3 +692,23 @@ class IdempotencyTest(ReceiveMixin, ReplyTestCase):
             self.receive(sample("forwarded_en.eml", token), provider_id="abc")
         )
         self.assertEqual(len(mail.outbox), 1)
+
+
+class CodeTest(ReceiveMixin, ReplyTestCase):
+    """A reply's files are linked whatever its text does, and show as files
+    below a fence it leaves open (decided 2026-12-04 by the user,
+    verification round 17: in code, never linked, deleted the next day)"""
+
+    def test_files_below_a_fence_left_open(self):
+        from biwak.files import references
+
+        message = self.receive(
+            sample(
+                "apple_mail_en.eml",
+                self.token(),
+                replace=[("with the new copy.", "with the new copy:\n\n```\nnpm i")],
+            )
+        )
+        attachment = Attachment.objects.get()
+        self.assertEqual(attachment.item, self.todo)
+        self.assertEqual(references.keys(message.comment.content), [attachment.key])

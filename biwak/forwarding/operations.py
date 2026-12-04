@@ -21,7 +21,7 @@ from biwak.accounts.middleware import set_user_name
 from biwak.accounts.models import User
 from biwak.activity import mentions
 from biwak.activity.mails import sender
-from biwak.files import attachments
+from biwak.files import attachments, references
 from biwak.files.models import new_key
 from biwak.forwarding.models import KEEP_DAYS, ForwardedFile, ForwardedMail
 from biwak.forwarding.parse import forward
@@ -182,8 +182,11 @@ def store(user, mail, *, now=None):
             % {"name": _markdown_name(name)}
             for name in too_large
         ]
+    # Below a fence the text leaves open they'd be code (decided 2026-12-04
+    # by the user, verification round 17)
+    text = references.closed(text.strip())
     forwarded.text = "\n\n".join(
-        part for part in [text.strip(), "\n".join(below), "\n".join(lines)] if part
+        part for part in [text, "\n".join(below), "\n".join(lines)] if part
     )
     forwarded.save(update_fields=["text"])
     if too_large:
@@ -324,7 +327,8 @@ def _stored_files(mail, *, project, actor):
 def _content(mail, files):
     """The text for the item: the line about the original, the text, the
     files (``_stored_files()``) saved as attachments (linked when the item
-    is saved); under the project's lock"""
+    is saved, in code too: ``attachments.attach()``); under the project's
+    lock"""
     text = defused(mail.text)
     for key, attachment in files.items():
         attachment.save()
@@ -376,6 +380,7 @@ def _file_as_message(mail, files, *, project, title, actor, category):
         visible=False,
         from_outside=True,
     )
+    attachments.attach(item, files.values())
     mail.delete()
     return item
 
@@ -406,6 +411,7 @@ def _file_as_todo(mail, files, *, todolist, title, actor, group):
         notes=_content(mail, files),
         from_outside=True,
     )
+    attachments.attach(item, files.values())
     mail.delete()
     return item
 

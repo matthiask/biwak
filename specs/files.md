@@ -97,7 +97,14 @@ its item's.
   used (marked unused, a public link's check, mails' plain text, copies
   of lists and repeating to-dos); `files/references.py` finds the code as
   the pages' Markdown does, and everything reading references goes
-  through it (`REFERENCE` alone matches code too). Names in
+  through it (`REFERENCE` alone matches code too). It parses with the
+  pages' own parser (`markdown_parser()`, linkify included) and takes
+  the code spans where its backticks rule made them (decided 2026-12-04
+  by the user, verification round 17: a scanner of its own took
+  backticks in a link's title or destination, an autolink or a
+  linkified URL for code, so a file still shown counted as unused and
+  was deleted); where a span can't be placed in the text it counts as
+  no code, which keeps files. Names in
   `Attachment.markdown` escape backticks, so two of them make no code
   span between them. **Pasted into a
   text, they get the text's item's own row on save** (decided
@@ -129,11 +136,23 @@ its item's.
   could see it typed stays a plain "attachment" for good, whoever saves
   the text later; pasting the same reference again doesn't share it
   either (it isn't new), only taking it out and pasting it in a later
-  save. Restoring a version shares nothing: what it brings back was
+  save. A reference leaving code by an edit that doesn't type it
+  (closing a fence, deleting a backtick) is credited to nobody, so it
+  isn't shared (decided 2026-12-04 by the user, verification round 17:
+  staff closing a client's fence shared the client's reference to an
+  internal file): what was in the text before, in code or not
+  (`references.all_keys()`), isn't new in a save, and `live.merge()`
+  counts the copies in code too, sharing only those outside it.
+  Restoring a version shares nothing: what it brings back was
   typed by whoever typed it then (decided 2026-12-04 by the user). A
   forwarded mail filed shares nothing its sender referenced: nobody
   typed it here (found 2026-12-04, verification round 16,
-  `specs/forwarding.md`). The import makes its own rows (`specs/import-basecamp.md`) and
+  `specs/forwarding.md`). Files the system puts below a text (a
+  forwarded mail's, a reply's by mail) are linked by their rows
+  (`attachments.attach()`), whatever the text around them does, a fence
+  the text leaves open closed above them (`references.closed()`; decided
+  2026-12-04 by the user, verification round 17: in code they were
+  never linked and deleted the next day). The import makes its own rows (`specs/import-basecamp.md`) and
   shares nothing.
   Images inline, scaled to the text's width.
 - **Edited out:** a file edited out of a text goes, unless another text
