@@ -26,6 +26,7 @@ from biwak.activity import digest, feed, mentions
 from biwak.activity.models import Action, Notification
 from biwak.activity.operations import is_subscribed
 from biwak.api_conventions import absolute
+from biwak.files import references
 from biwak.files.models import REFERENCE, Attachment
 from biwak.inbound.tokens import reply_to
 from biwak.items import stale
@@ -115,7 +116,7 @@ def plain_text(text, item):
     items' attachments become a plain "attachment", without their names
     (``render_markdown()``)."""
     text = _task_glyphs(mentions.plain(text, item))
-    keys = set(REFERENCE.findall(text))
+    keys = set(references.keys(text))
     if not keys:
         return text
     urls = {
@@ -128,8 +129,8 @@ def plain_text(text, item):
             return match[0]
         return _("attachment")
 
-    text = LABELLED_REFERENCE.sub(foreign, text)
-    return REFERENCE.sub(lambda m: urls.get(m[1], _("attachment")), text)
+    text = references.sub(LABELLED_REFERENCE, foreign, text)
+    return references.sub(REFERENCE, lambda m: urls.get(m[1], _("attachment")), text)
 
 
 def _names(ids, user, item):

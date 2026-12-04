@@ -36,9 +36,8 @@ from biwak.activity.operations import (
     record,
     subscribe,
 )
-from biwak.files import attachments
+from biwak.files import attachments, references
 from biwak.files.models import (
-    REFERENCE,
     Attachment,
     FileVersion,
     content_type_for,
@@ -1019,8 +1018,8 @@ def mark_unused(item, previous):
     round 14: deleted at once, a form open meanwhile saved a dead
     reference). Call it once the new text is stored. Docs typed live mark
     theirs when a version starts (``files.operations``)."""
-    if REFERENCE.search(previous or ""):
-        attachments.note_unused(item, REFERENCE.findall(previous), texts=texts_of(item))
+    if keys := references.keys(previous):
+        attachments.note_unused(item, keys, texts=texts_of(item))
 
 
 def delete_unused(*, now=None):
@@ -1054,7 +1053,7 @@ def _delete_unused(pk, cutoff):
         _lock_docs(item)
     used = set()
     for text in texts_of(item):
-        used |= set(REFERENCE.findall(text or ""))
+        used |= set(references.keys(text))
     count = 0
     for attachment in Attachment.objects.filter(
         item=item, unused_since__lt=cutoff
@@ -3218,7 +3217,7 @@ def _share_attachments(text, source, target):
     attachments it references, pointing at the same stored files (the next
     to-do of a repeating one, decided 2026-11-28, specs/files.md): new
     keys, the same uploader; a file is deleted with its last row"""
-    keys = set(REFERENCE.findall(text or ""))
+    keys = set(references.keys(text))
     for attachment in Attachment.objects.filter(key__in=keys, item=source):
         shared = Attachment.objects.create(
             project=target.project,
@@ -3230,14 +3229,14 @@ def _share_attachments(text, source, target):
             content_type=attachment.content_type,
             uploaded_by=attachment.uploaded_by,
         )
-        text = text.replace(f"attachment:{attachment.key}", f"attachment:{shared.key}")
+        text = references.replace(text, attachment.key, shared.key)
     return text
 
 
 def _copy_attachments(text, source, target, *, actor):
     """``text`` of ``source`` with the attachments it references copied
     (new files, not shared rows) for ``target``, and referencing those"""
-    keys = set(REFERENCE.findall(text or ""))
+    keys = set(references.keys(text))
     for attachment in Attachment.objects.filter(key__in=keys, item=source):
         copy = Attachment(
             project=target.project,
@@ -3251,7 +3250,7 @@ def _copy_attachments(text, source, target, *, actor):
         with attachment.file.open("rb") as file:
             attachments.store(copy.file, attachment.name, File(file))
         copy.save()
-        text = text.replace(f"attachment:{attachment.key}", f"attachment:{copy.key}")
+        text = references.replace(text, attachment.key, copy.key)
     return text
 
 

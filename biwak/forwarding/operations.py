@@ -132,7 +132,7 @@ def receive(message, mail, now):
 
 
 def _markdown_name(name):
-    return re.sub(r"([\\\[\]])", r"\\\1", " ".join(name.split()))
+    return re.sub(r"([\\\[\]`])", r"\\\1", " ".join(name.split()))
 
 
 @attachments.cleans_up_files

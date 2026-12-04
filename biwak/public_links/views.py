@@ -11,8 +11,8 @@ from django.utils.translation import gettext_lazy as _, ngettext
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_POST
 
-from biwak.files import attachments, previews
-from biwak.files.models import REFERENCE, Attachment
+from biwak.files import attachments, previews, references
+from biwak.files.models import Attachment
 from biwak.forms import Form, next_url
 from biwak.items.models import Kind
 from biwak.items.operations import Gone, text_of
@@ -184,7 +184,7 @@ def public_attachment(request, token, key, name):
     text the page shows references, not a comment's or one edited out of
     it (found 2026-12-02, verification of the risks)"""
     link = _open(token)
-    if key not in REFERENCE.findall(text_of(link.item)):
+    if key not in references.keys(text_of(link.item)):
         raise Http404
     attachment = get_object_or_404(Attachment, key=key, item=link.item)
     return _private(attachments.serve(attachment))

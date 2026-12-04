@@ -89,7 +89,17 @@ its item's.
   rendered item's own attachments; a reference to another item's (or a
   missing) attachment renders as a plain "attachment", without link or
   name, on pages, in mails and in `*_html`: the name may be internal
-  (decided 2026-11-20 after the visibility review). **Pasted into a
+  (decided 2026-11-20 after the visibility review). **Not in code**
+  (decided 2026-12-04 by the user, verification round 16: one in a code
+  span was shared and rewritten while the page showed it as code):
+  `attachment:KEY` in code spans and code blocks shows as written and
+  isn't a reference, neither shared, rewritten, linked, nor counted as
+  used (marked unused, a public link's check, mails' plain text, copies
+  of lists and repeating to-dos); `files/references.py` finds the code as
+  the pages' Markdown does, and everything reading references goes
+  through it (`REFERENCE` alone matches code too). Names in
+  `Attachment.markdown` escape backticks, so two of them make no code
+  span between them. **Pasted into a
   text, they get the text's item's own row on save** (decided
   2026-11-29 by the user, verification round 5): a row pointing at the
   same stored file with a new key, the stored text changed to it

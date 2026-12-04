@@ -21,7 +21,7 @@ from biwak.activity.mentions import mentioned_ids
 from biwak.activity.operations import is_importing
 from biwak.collab import ytext
 from biwak.collab.models import LiveState, LiveUpdate
-from biwak.files.models import REFERENCE
+from biwak.files import references
 from biwak.items import operations as ops
 from biwak.items.models import Doc, Item, Kind
 from biwak.projects.locks import Busy, briefly, try_lock_projects_of
@@ -256,7 +256,7 @@ def merge(doc):
         kept = updates
     y = ytext.ydoc(state.state)
     known = mentioned_ids(ytext.text(y))
-    counts = Counter(REFERENCE.findall(ytext.text(y)))
+    counts = Counter(references.keys(ytext.text(y)))
     typed = {}
     pasted = {}
     for user_id, group in groupby(updates, key=lambda u: u.user_id):
@@ -267,7 +267,7 @@ def merge(doc):
         # Not an author: what they typed is nobody's
         author = authors[user_id] if any(u in authored for u in run) else None
         now = mentioned_ids(text)
-        now_counts = Counter(REFERENCE.findall(text))
+        now_counts = Counter(references.keys(text))
         # Whoever typed it last, after it was gone (found 2026-12-04,
         # verification round 16: the first to type it was credited, also
         # when somebody else typed the one that stays)

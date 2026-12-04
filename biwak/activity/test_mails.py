@@ -531,6 +531,25 @@ class MailsTest(MailsBase):
         self.assertIn(f"The [plan]({url})", bob.body)
         self.assertIn(f'href="{url}"', bob.alternatives[0].content)
 
+    def test_attachments_in_code_show_as_written(self):
+        """Not a reference (decided 2026-12-04 by the user), as on pages"""
+        attachment = attachments.upload(
+            project=self.project,
+            file=ContentFile(b"%PDF-", name="plan.pdf"),
+            uploaded_by=self.ada,
+        )
+        ops.update_todo(self.todo, actor=self.ada, notes=attachment.markdown)
+        self.act(
+            lambda: ops.add_comment(
+                self.todo,
+                author=self.ada,
+                content=f"Write `attachment:{attachment.key}`",
+            )
+        )
+        self.send(timezone.now() + dt.timedelta(minutes=11))
+        bob = next(m for m in mail.outbox if m.to == [self.bob.email])
+        self.assertIn(f"Write `attachment:{attachment.key}`", bob.body)
+
     def test_moving_tells_only_of_columns(self):
         """Moving into another list notifies nobody (decided 2026-11-22,
         specs/handover.md): the feed and the history say it; into another

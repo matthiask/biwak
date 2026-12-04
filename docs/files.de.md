@@ -208,7 +208,9 @@ zeigt sie bis dahin; fügst du sie in der Zwischenzeit wieder ein, bleibt
 sie. Ein anderswo hin kopierter Link darauf funktioniert dann auch nicht
 mehr. Ein Dokument behält seine Dateien, solange
 eine seiner Versionen sie zeigt; eine Version wiederherzustellen bringt
-sie also zurück.
+sie also zurück. Als Code geschrieben (zwischen Backticks oder in einem
+Codeblock) ist ein Link auf eine Datei Text: Er erscheint, wie er
+geschrieben ist, und hält keine Datei.
 
 ## Sichtbarkeit
 

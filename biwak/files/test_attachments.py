@@ -1111,3 +1111,66 @@ class PastedIntoOtherTextsTest(Fixture, TestCase):
         )
         doc.doc.refresh_from_db()
         self.assertOwn(doc, doc.doc.content)
+
+
+class CodeIsNoReferenceTest(Fixture, TestCase):
+    """``attachment:KEY`` in code spans and blocks shows as written: it
+    isn't a reference, neither shared, rewritten, linked nor counted as
+    used (decided 2026-12-04 by the user, verification round 16)"""
+
+    def setUp(self):
+        super().setUp()
+        self.secret_file = upload(self.project, self.ada, name="secret.png")
+        ops.update_todo(self.secret, actor=self.ada, notes=self.secret_file.markdown)
+
+    def test_not_shared_nor_rewritten(self):
+        notes = (
+            f"Internal: `attachment:{self.secret_file.key}`\n\n"
+            f"```\n{self.secret_file.markdown}\n```"
+        )
+        ops.update_todo(self.todo, actor=self.ada, notes=notes)
+        self.todo.todo.refresh_from_db()
+        self.assertEqual(self.todo.todo.notes, notes)
+        self.assertFalse(Attachment.objects.filter(item=self.todo).exists())
+
+    def test_shared_outside_code_only(self):
+        """The same key in code and in a link: only the link is rewritten"""
+        key = self.secret_file.key
+        ops.update_todo(
+            self.todo,
+            actor=self.ada,
+            notes=f"`attachment:{key}` {self.secret_file.markdown}",
+        )
+        self.todo.todo.refresh_from_db()
+        own = Attachment.objects.get(item=self.todo)
+        self.assertEqual(
+            self.todo.todo.notes,
+            f"`attachment:{key}` ![secret.png](attachment:{own.key})",
+        )
+
+    def test_not_linked(self):
+        sketch = upload(self.project, self.ada)
+        ops.update_todo(self.todo, actor=self.ada, notes=f"`{sketch.markdown}`")
+        sketch.refresh_from_db()
+        self.assertIsNone(sketch.item)
+
+    def test_not_used(self):
+        ops.update_todo(
+            self.secret, actor=self.ada, notes=f"`{self.secret_file.markdown}`"
+        )
+        self.secret_file.refresh_from_db()
+        self.assertIsNotNone(self.secret_file.unused_since)
+
+    def test_backticks_in_names_are_escaped(self):
+        """Two names with a backtick don't make a code span of what's
+        between them, which would leave both files unlinked"""
+        one = upload(self.project, self.ada, name="a`b.png")
+        two = upload(self.project, self.ada, name="c`d.pdf")
+        ops.update_todo(
+            self.todo, actor=self.ada, notes=f"{one.markdown} and {two.markdown}"
+        )
+        self.assertEqual(
+            set(Attachment.objects.filter(item=self.todo).values_list("pk", flat=True)),
+            {one.pk, two.pk},
+        )
+        self.assertIn("a\\`b.png", one.markdown)

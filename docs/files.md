@@ -172,7 +172,9 @@ shows as "attachment", also when somebody else saves the text later.
 A file you take out of a text is deleted a day later, unless a text of the item (its comments, say) shows it by then;
 putting it back in the meantime keeps it. A link to it copied elsewhere
 stops working then too. A doc keeps its files as long as one of its versions shows
-them, so restoring a version brings them back.
+them, so restoring a version brings them back. Written as code (between
+backticks or in a code block), a link to a file is text: it shows as
+written and keeps no file.
 
 ## Visibility
 
