@@ -177,7 +177,11 @@ obsolete:
   the same, the colleagues following them are told). Two runs at once:
   each marks sent only the warnings it claimed (locked, skipping those
   another run holds), so one failing leaves its warnings for the next
-  (verification, 2026-11-29: the waiting run marked them sent too).
+  (verification, 2026-11-29: the waiting run marked them sent too). A
+  retry of the mail (the outbox) is built again without the to-dos the
+  person can't see or that aren't stale any more, and waits for the
+  working time or the return (decided 2026-12-04 by the user,
+  verification round 16; `mail-sending.md`).
 - **One mail per person and day**, plain text and HTML, in
   `language_for(recipient)`: subject "[Biwak] 12 to-dos will be marked
   as obsolete" (`ngettext`; decided 2026-11-26), heading the same with

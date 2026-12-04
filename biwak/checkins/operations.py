@@ -736,7 +736,14 @@ def send_held_summaries(*, now=None):
             occurrences = [h.occurrence for h in going if answers_of(h.occurrence)]
             if not occurrences:
                 continue
-            mails.after_commit(mails.summary_mail, occurrences, [user])
+            # Built again by the outbox: given up when the mail it continues
+            # would have been (``outbox.sending.since()``)
+            trying_since = min(
+                (h.trying_since for h in going if h.trying_since), default=None
+            )
+            mails.after_commit(
+                mails.summary_mail, occurrences, [user], trying_since=trying_since
+            )
         count += 1
     return count
 

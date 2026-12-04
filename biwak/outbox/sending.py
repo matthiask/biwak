@@ -24,7 +24,8 @@ from functools import partial
 from django.conf import settings
 from django.core import mail as django_mail
 from django.db import transaction
-from django.db.models import Exists, OuterRef
+from django.db.models import Exists, OuterRef, Q, Value
+from django.db.models.functions import Coalesce, Least
 from django.urls import reverse
 from django.utils import timezone
 
@@ -55,6 +56,8 @@ def send(
     item=None,
     projects=(),
     added=None,
+    source=None,
+    trying_since=None,
     now=None,
     held_until=None,
 ):
@@ -64,6 +67,9 @@ def send(
     ``person``: who a mail to one person is for, whom a retry checks
     (``_recipient()``). ``projects``: their IDs, the recipient must still be in one of them.
     ``added``: an "added you" mail's actor and message (``_narrow()``).
+    ``source``: what a check-in summary or stale to-dos mail tells about
+    (``_rebuild_from_source()``). ``trying_since``: the first attempt of
+    the mail it continues (``since()``), given up 24 hours after it.
     ``now``: when it was made (the notification mails' run), also the
     first attempt's time. ``held_until``: not sent before then (the
     recipient's quiet hours or time away), by ``retry()``, dated then."""
@@ -85,9 +91,11 @@ def send(
         next_attempt_at=now if held_until else now + BACKOFF[0],
         expires_at=expires_at,
         person=person,
-        item=item,
+        item_id=getattr(item, "pk", item),
         projects=list(projects),
         added=added,
+        source=source,
+        trying_since=trying_since,
     )
     if not held_until:
         transaction.on_commit(
@@ -113,21 +121,42 @@ def idempotency_key(row):
 
 def deliver(pk, *, now=None, fresh=False):
     """Sends the row if it's still waiting and nobody else is sending it;
-    returns what ``attempt()`` did, or None. ``fresh``: the attempt right
-    after the commit of its sender, who checked"""
+    returns what it did (``SENT``, ``FAILED``, ...), or None. ``fresh``: the attempt right
+    after the commit of its sender, who checked.
+
+    Two steps: what to do with it is decided under the locks of its
+    notifications' projects and its row's (``_lock_projects()``,
+    ``_check()``) and committed; then it's sent under its row's lock
+    alone, if nobody changed it since (``_send()``): the mailer may take
+    up to 10 seconds, requests in those projects don't wait for it (found
+    2026-12-04, verification round 16). Sent at most once: the second
+    step finds it only while it waits as the first left it."""
+    now = now or timezone.now()
     with transaction.atomic():
         if not fresh and not _lock_projects(pk):
             return BUSY
-        row = (
-            OutgoingMail.objects
-            .pending()
-            .select_for_update(skip_locked=True)
-            .filter(pk=pk)
-            .first()
-        )
+        row = _locked(pk)
         if row is None:
             return None
-        return attempt(row, now=now or timezone.now(), fresh=fresh)
+        if result := _check(row, now=now, fresh=fresh):
+            return result
+        decided = {"attempts": row.attempts, "next_attempt_at": row.next_attempt_at}
+    with transaction.atomic():
+        row = _locked(pk, **decided)
+        if row is None:
+            return None
+        return _send(row, now=now, fresh=fresh)
+
+
+def _locked(pk, **state):
+    """The waiting row, locked, unless somebody else holds it"""
+    return (
+        OutgoingMail.objects
+        .pending()
+        .select_for_update(skip_locked=True)
+        .filter(pk=pk, **state)
+        .first()
+    )
 
 
 def _lock_projects(pk):
@@ -288,6 +317,26 @@ def _not_wanted(row):
     return ""
 
 
+def _not_due(row):
+    """Why a check-in question mail's retry isn't wanted any more, or "":
+    its person isn't due for the occurrence any more, as
+    ``checkins.operations.due()`` decides (no longer asked, the question
+    paused or its project archived, answered, a newer occurrence; decided
+    2026-12-04 by the user, the risks of verification round 16). Rows
+    made before ``source`` was stored go as they are."""
+    from biwak.checkins.operations import due
+
+    occurrence = (row.source or {}).get("occurrence")
+    if row.kind != Kind.CHECKIN or occurrence is None:
+        return ""
+    person = _recipient(row)
+    if person is None or person is DELETED:
+        return ""
+    if any(each.pk == occurrence for each in due(person)):
+        return ""
+    return "Not sent: the question isn't due for them any more."
+
+
 def _changed_comments(notifications, built_at):
     """``(changed, deleted)``: whether a notification tells of a comment
     (``commented``) deleted, or edited after ``built_at``, or gone; the
@@ -318,11 +367,39 @@ def _changed_comments(notifications, built_at):
     return edited or bool(deleted), deleted
 
 
-def _put_back(notifications, *, held_at=None):
+def since(row):
+    """When the mail the row is (or continues) was first tried, which a
+    mail built again from it carries on (``trying_since``) and which it's
+    given up 24 hours after (found 2026-12-04, the risks of verification
+    round 16: each mail built again while its recipient's mails waited
+    restarted the 24 hours, so while the mailer was down one was never
+    given up and the admins never told); None for a row never tried"""
+    if row.trying_since:
+        return row.trying_since
+    return row.created_at if row.attempts else None
+
+
+def _carry(queryset, trying_since):
+    """``trying_since`` on the rows of ``queryset``, the earlier one where
+    they have one"""
+    if trying_since is not None:
+        queryset.update(
+            trying_since=Least(
+                Coalesce("trying_since", Value(trying_since)), Value(trying_since)
+            )
+        )
+
+
+def _put_back(notifications, *, held_at=None, trying_since=None):
     """The notifications wait to be mailed again, as never mailed; one
     whose event has an unsent notification for the person since (a
     mention added meanwhile, ``notify._tell()``) goes, that one tells
-    about the event (one unsent notification per person and event)"""
+    about the event (one unsent notification per person and event).
+    ``held_at``: held from then; else when they were held, if they were,
+    stays: what waited for the working time goes as it would have, the
+    digest at its start, held mails per change as one (found 2026-12-04,
+    verification round 16: put back as never held, a quiet-hours
+    person's digest waited a day, held mails went separately)"""
     from biwak.activity.models import Notification
 
     pks = [n.pk for n in notifications]
@@ -330,8 +407,48 @@ def _put_back(notifications, *, held_at=None):
         user=OuterRef("user"), event=OuterRef("event"), sent_at=None
     )
     Notification.objects.filter(Exists(waiting), pk__in=pks).delete()
-    Notification.objects.filter(pk__in=pks).update(
-        sent_at=None, mail=None, held_at=held_at
+    held = {"held_at": held_at} if held_at else {}
+    Notification.objects.filter(pk__in=pks).update(sent_at=None, mail=None, **held)
+    # The mail built from them is given up when this one would have been
+    _carry(Notification.objects.filter(pk__in=pks), trying_since)
+
+
+def _edited_texts(notifications, built_at):
+    """Whether an answer or message a notification is about (whose text
+    the mail quotes) was edited after ``built_at``: an edit of its text
+    recorded since (merged edits move their event's time)"""
+    from biwak.activity.models import Action, Event
+    from biwak.items.models import Kind
+
+    items = {n.event.item_id for n in notifications} - {None}
+    if not items:
+        return False
+    return Event.objects.filter(
+        Q(item__kind=Kind.ANSWER) | Q(data__fields__contains=["content"]),
+        item__in=items,
+        item__kind__in=[Kind.ANSWER, Kind.MESSAGE],
+        action=Action.EDITED,
+        created_at__gt=built_at,
+    ).exists()
+
+
+def _unseen_now(person, notifications):
+    """Whether the person can't see what a notification is about any more:
+    its item (trashed, hidden from clients, moved into an internal list,
+    not a member), or for clients an event internal when it happened"""
+    from biwak.items.models import Item
+
+    items = {n.event.item_id for n in notifications}
+    visible = set(
+        Item.objects
+        .visible_to(person)
+        .filter(pk__in=items)
+        .values_list("pk", flat=True)
+    )
+    return any(
+        n.event.item_id not in visible
+        or (person.is_client and not n.event.is_client_visible)
+        for n in notifications
     )
 
 
@@ -340,23 +457,43 @@ def _rebuild(row, now):
     edited after it was built, meanwhile isn't sent with the old text but
     built again: the notifications of deleted comments go, the rest wait
     again for the next ``send_mails``, held while the recipient's mails
-    wait (decided 2026-12-03 by the user, verification round 14, replacing
-    2026-12-02's giving up: a typo fixed dropped the mention's mail). A
-    digest likewise, built again with its to-dos; nothing left, no mail.
-    The row is given up quietly, saying so. Returns whether it rebuilt."""
+    wait, else as they were (``_put_back()``) (decided 2026-12-03 by the
+    user, verification round 14, replacing 2026-12-02's giving up: a typo
+    fixed dropped the mention's mail). A digest likewise, built again with
+    its to-dos; nothing left, no mail. The same when an answer or message
+    it quotes was edited since, or when its person can't see some of what
+    it tells about any more, which the next mail leaves out (decided
+    2026-12-04 by the user, verification round 16: a client's digest
+    named a to-do moved into an internal list). The row is given up
+    quietly, saying so. Returns whether it rebuilt."""
     from biwak.accounts.quiet import mails_held
     from biwak.activity.models import Notification
 
     person, notifications = _mailed(row)
+    if not notifications:
+        return False
     changed, deleted = _changed_comments(notifications, row.created_at)
-    if not changed:
+    if changed:
+        reason = (
+            "Not sent: a comment was edited or deleted since, the mail is built again."
+        )
+    elif _edited_texts(notifications, row.created_at):
+        reason = (
+            "Not sent: an answer or message was edited since, the mail is built again."
+        )
+    elif _unseen_now(person, notifications):
+        reason = (
+            "Not sent: the recipient can't see some of it any more, the mail is"
+            " built again."
+        )
+    else:
         return False
     Notification.objects.filter(pk__in=deleted).delete()
     _put_back(
         [n for n in notifications if n.pk not in deleted],
         held_at=now if mails_held(person, now) else None,
+        trying_since=since(row),
     )
-    reason = "Not sent: a comment was edited or deleted since, the mail is built again."
     _give_up(
         row,
         now,
@@ -412,6 +549,7 @@ def _tell_added_again(row, person, projects, now):
         actor=User.objects.filter(pk=row.added.get("actor")).first(),
         message=row.added.get("message", ""),
         now=now,
+        trying_since=since(row),
     )
 
 
@@ -425,16 +563,19 @@ def _hold(row, now):
     (``projects.operations.tell_added()``, decided 2026-12-04 by the user,
     verification round 15: one held for Monday morning went to somebody
     away since, its retries at night); rows made before ``added`` was
-    stored go as they are. The row is given up quietly, saying so. Returns
+    stored go as they are. Check-in and stale to-dos mails wait too
+    (``_hold_again()``). The row is given up quietly, saying so. Returns
     whether it held."""
     from biwak.accounts.quiet import mails_held
 
     if row.added is not None:
         return _hold_added(row, now)
+    if row.kind in {Kind.CHECKIN, Kind.STALE}:
+        return _hold_again(row, now)
     person, notifications = _mailed(row)
     if not notifications or not mails_held(person, now):
         return False
-    _put_back(notifications, held_at=now)
+    _put_back(notifications, held_at=now, trying_since=since(row))
     _give_up(
         row,
         now,
@@ -445,6 +586,128 @@ def _hold(row, now):
 
 
 HELD_REASON = "Not sent: the recipient's mails wait, it goes with the mail after."
+
+
+HELD_AGAIN_REASON = "Not sent: the recipient's mails wait, it goes again then."
+
+
+def _hold_again(row, now):
+    """A check-in or stale to-dos mail's retry while its recipient's mails
+    wait (decided 2026-12-04 by the user, verification round 16: they
+    went at night and while away): a summary waits with the summaries
+    held (``HeldSummary``, built then), a question or the stale to-dos
+    mail goes again at the start of their working time or after their
+    return (``quiet.next_release()``), checked then like any retry"""
+    from biwak.accounts.quiet import mails_held, next_release
+
+    person = _recipient(row)
+    if person is None or person is DELETED or not mails_held(person, now):
+        return False
+    if occurrences := (row.source or {}).get("occurrences"):
+        _give_up(row, now, " ".join(p for p in [HELD_REASON, row.last_error] if p))
+        _hold_summary(person, occurrences, trying_since=since(row))
+        return True
+    _give_up(row, now, " ".join(p for p in [HELD_AGAIN_REASON, row.last_error] if p))
+    if (release := next_release(person, now)) is not None:
+        send(
+            row.email_message(),
+            row.kind,
+            person=person,
+            item=row.item_id,
+            source=row.source,
+            trying_since=since(row),
+            held_until=release,
+        )
+    return True
+
+
+def _hold_summary(person, occurrences, *, trying_since=None):
+    """The summary of ``occurrences`` (IDs) waits for the person with the
+    summaries held, which ``checkins.operations.send_held_summaries()``
+    builds and checks when their mails may go"""
+    from biwak.checkins.models import HeldSummary, Occurrence
+
+    HeldSummary.objects.bulk_create(
+        [
+            HeldSummary(occurrence_id=pk, user=person)
+            for pk in Occurrence.objects.filter(pk__in=occurrences).values_list(
+                "pk", flat=True
+            )
+        ],
+        ignore_conflicts=True,
+    )
+    _carry(
+        HeldSummary.objects.filter(user=person, occurrence__in=occurrences),
+        trying_since,
+    )
+
+
+def _rebuild_from_source(row, now):
+    """A check-in summary's retry with an answer edited or trashed since
+    it was built is built again with the answers as they are then (with
+    the summaries held, ``_hold_summary()``); the stale to-dos mail's
+    without the to-dos its person can't see or which aren't stale any
+    more, as it's built (``stale.still_warned()``), none left, no mail
+    (decided 2026-12-04 by the user, verification round 16). The row is
+    given up quietly, saying so. Rows made before ``source`` was stored
+    go as they are. Returns whether it built it again."""
+    source = row.source or {}
+    person = _recipient(row)
+    if person is None or person is DELETED:
+        return False
+    if row.kind == Kind.CHECKIN and (occurrences := source.get("occurrences")):
+        if not _answers_changed(occurrences, row.created_at):
+            return False
+        reason = (
+            "Not sent: an answer was edited or deleted since, the mail is built again."
+        )
+        _give_up(row, now, " ".join(p for p in [reason, row.last_error] if p))
+        _hold_summary(person, occurrences, trying_since=since(row))
+        return True
+    if row.kind == Kind.STALE and (todos := source.get("todos")) is not None:
+        return _rebuild_stale(row, person, todos, now)
+    return False
+
+
+def _answers_changed(occurrences, built_at):
+    """Whether an answer of the occurrences (IDs) was edited or trashed
+    after ``built_at``"""
+    from biwak.activity.models import Action, Event
+    from biwak.checkins.models import Answer
+
+    answers = Answer.objects.filter(occurrence__in=occurrences)
+    return (
+        answers.filter(item__trashed_at__gt=built_at).exists()
+        or Event.objects.filter(
+            item__in=answers.values("item"),
+            action=Action.EDITED,
+            created_at__gt=built_at,
+        ).exists()
+    )
+
+
+def _rebuild_stale(row, person, todos, now):
+    from biwak.accounts.quiet import mails_held, next_release
+    from biwak.items import stale
+
+    items = stale.still_warned(person, todos, now)
+    if {item.pk for item in items} == set(todos):
+        return False
+    reason = (
+        "Not sent: a to-do it names isn't seen or stale any more, the mail is"
+        " built again."
+    )
+    _give_up(row, now, " ".join(p for p in [reason, row.last_error] if p))
+    release = next_release(person, now) if mails_held(person, now) else now
+    if items and release is not None:
+        stale.mail_again(
+            person,
+            items,
+            now=now,
+            held_until=release if release > now else None,
+            trying_since=since(row),
+        )
+    return True
 
 
 def _hold_added(row, now):
@@ -490,9 +753,9 @@ def _readdress(row):
         row.recipients = [person.email]
 
 
-def attempt(row, *, now, fresh=False):
-    """One attempt at the locked row; saves it. ``fresh``: the attempt
-    right after its sender's commit, which skips the checks"""
+def _check(row, *, now, fresh=False):
+    """What becomes of the locked row instead of sending it (saved), or
+    None: it's to be sent"""
     if row.expires_at and now >= row.expires_at:
         # The last error stays: why it wasn't sent
         error = " ".join(
@@ -502,24 +765,30 @@ def attempt(row, *, now, fresh=False):
         )
         _give_up(row, now, error[:2000])
         return EXPIRED
-    if now >= row.created_at + GIVE_UP_AFTER:
+    if now >= (row.trying_since or row.created_at) + GIVE_UP_AFTER:
         _give_up(row, now, row.last_error)
         return GIVEN_UP
+    if fresh:
+        return None
     # Every attempt but the one right after the commit, which follows the
     # sender's own checks: retries (a 429 undoes its attempt, found
     # 2026-11-28, verification: the retry after it skipped the check) and
     # the first attempt of a held mail, made long before (found 2026-12-03,
     # verification round 14)
-    retrying = not fresh
-    if retrying and (reason := _undeliverable(row) or _not_wanted(row)):
+    if reason := _undeliverable(row) or _not_wanted(row) or _not_due(row):
         # Quietly, like expired login codes: nothing for the admins to do
         _give_up(row, now, " ".join(part for part in [reason, row.last_error] if part))
         return DROPPED
-    if retrying and (_rebuild(row, now) or _narrow(row, now)):
+    if _rebuild(row, now) or _narrow(row, now) or _rebuild_from_source(row, now):
         return REBUILT
-    if retrying and _hold(row, now):
+    if _hold(row, now):
         return HELD
-    if retrying:
+    return None
+
+
+def _send(row, *, now, fresh=False):
+    """Sends the locked row; saves it"""
+    if not fresh:
         _readdress(row)
     message = row.email_message()
     # For the Resend backend (biwak.outbox.resend), ignored by the others
@@ -621,7 +890,8 @@ def tell_admins(rows):
     lines = [
         f"- {row.get_kind_display()} to {', '.join(row.recipients)}:"
         f" {row.subject!r}, {row.attempts} attempts, since"
-        f" {timezone.localtime(row.created_at):%Y-%m-%d %H:%M}; {row.last_error}"
+        f" {timezone.localtime(row.trying_since or row.created_at):%Y-%m-%d %H:%M};"
+        f" {row.last_error}"
         for row in rows
     ]
     url = settings.BASE_URL.rstrip("/") + reverse(

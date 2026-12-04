@@ -33,20 +33,24 @@ from biwak.outbox.models import Kind as MailKind
 logger = logging.getLogger(__name__)
 
 
-def after_commit(build, occurrence, people):
+def after_commit(build, occurrence, people, *, trying_since=None):
     """Sends ``build(person, occurrence)`` to each of the people once the
     transaction has committed, if they're still active and see the question
     then (like ``biwak.activity.mails._deliverable()``) and want mails
     ("No mails" stops these too); a mail which can't
     be sent is logged and doesn't keep the others from going out.
     ``occurrence`` may be several of one question, oldest first (the
-    summaries held while away, ``summary_mail()``)."""
+    summaries held while away, ``summary_mail()``). ``trying_since``: when
+    the mail it continues was first tried (``outbox.sending.since()``)."""
     pks = [person.pk for person in people]
-    transaction.on_commit(lambda: _send_all(build, occurrence, pks), robust=True)
+    transaction.on_commit(
+        lambda: _send_all(build, occurrence, pks, trying_since), robust=True
+    )
 
 
-def _send_all(build, occurrence, pks):
-    first = occurrence[0] if isinstance(occurrence, list) else occurrence
+def _send_all(build, occurrence, pks, trying_since=None):
+    occurrences = occurrence if isinstance(occurrence, list) else [occurrence]
+    first = occurrences[0]
     # As it is now, not as it was loaded
     item = Item.objects.select_related("project").get(pk=first.question.item_id)
     # Not to addresses which bounced (specs/mail-sending.md), not to people
@@ -56,6 +60,15 @@ def _send_all(build, occurrence, pks):
         .filter(pk__in=pks, mail_undeliverable_at__isnull=True)
         .exclude(mail_delivery=MailDelivery.NONE)
     )
+    # A summary's retry checks its answers and builds it again
+    # (``outbox.sending._rebuild_from_source()``), a question's checks the
+    # person is still due for it (``outbox.sending._not_due()``)
+    if build is summary_mail:
+        source = {"occurrences": [each.pk for each in occurrences]}
+    elif build is question_mail:
+        source = {"occurrence": first.pk}
+    else:
+        source = None
     for user in people.order_by("pk"):
         try:
             with (
@@ -65,7 +78,14 @@ def _send_all(build, occurrence, pks):
                 message = build(user, occurrence)
             # Its own transaction: the outbox sends it once it's committed
             with transaction.atomic():
-                outbox.send(message, MailKind.CHECKIN, person=user, item=item)
+                outbox.send(
+                    message,
+                    MailKind.CHECKIN,
+                    person=user,
+                    item=item,
+                    source=source,
+                    trying_since=trying_since,
+                )
         except Exception:
             logger.exception("Sending a check-in mail failed")
 

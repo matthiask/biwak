@@ -308,7 +308,14 @@ Traps the tests cover (`schedule.py`):
   occurrence asks them again. Their summaries wait while their mails
   wait (`HeldSummary`), checked again when they go (`quiet-hours.md`),
   one mail per question with the occurrences one after the other
-  (decided 2026-11-28 by the user, verification round 2).
+  (decided 2026-11-28 by the user, verification round 2). A summary
+  whose mail failed and is retried while their mails wait, or after an
+  answer was edited or trashed, waits the same way and is built then;
+  a question's retry waits for the working time or the return (decided
+  2026-12-04 by the user, verification round 16, `mail-sending.md`),
+  and is dropped once the person isn't due for it any more (`due()`:
+  no longer asked, paused, archived, answered; decided 2026-12-04 by
+  the user, the risks of verification round 16).
 
 ## Summaries and replies
 

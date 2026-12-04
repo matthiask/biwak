@@ -42,7 +42,18 @@ coming in are `notifications.md`.
   that was deployed got a new key (a repeat of an attempt that reached
   Resend just before could go twice: accepted). Resend
   keeps keys 24 hours, **so nothing is tried after 24 hours**: such rows
-  are given up. With other transports (SMTP) a crash between sending and
+  are given up. A mail the outbox built again (held for the working
+  time or the return, rebuilt after an edit) continues the one it came
+  from: given up 24 hours after that one's first attempt
+  (`trying_since`, carried on the new row, on the notifications put
+  back and on the summaries held; found 2026-12-04, the risks of
+  verification round 16: each new row restarted the 24 hours, so while
+  the mailer was down a mail held every evening was never given up and
+  the admins never told). Held past that, it's given up at its release
+  without another attempt. A row never tried carries nothing (a mail
+  held before its first attempt counts from then). The new row has a
+  new key, so an attempt that timed out but reached Resend may go twice
+  (accepted 2026-12-04 by the user). With other transports (SMTP) a crash between sending and
   our commit would send twice.
 - **Giving up** tells the admins in one mail per run (kind,
   recipients, subject, attempts, last error, a link to the admin)
@@ -64,8 +75,15 @@ coming in are `notifications.md`.
   check-in's mails: `OutgoingMail.item`), no recipient who can still see
   the item, trashed or deleted meanwhile too ("Not sent: the recipient
   can't see it any more.", decided 2026-11-29 by the user, verification
-  round 4). Mails not about one item (digests, batches, stale to-dos,
-  the mail after quiet hours of several items) stay as they are.
+  round 4); a check-in question's retry also once the person isn't due
+  for it any more, as `checkins.operations.due()` decides (removed from
+  "People asked", the question paused, its project archived, answered,
+  a newer occurrence; "Not sent: the question isn't due for them any
+  more.", decided 2026-12-04 by the user, the risks of verification
+  round 16: it went to somebody removed from "People asked"; the row
+  keeps its occurrence, `source`). Mails not about one item (digests, batches, stale to-dos,
+  the mail after quiet hours of several items) aren't given up that way:
+  they're built again without what the person can't see (below).
   A notification mail's or digest's retry (decided 2026-11-29 by the
   user, verification round 9: retries went out after unsubscribing and
   during quiet hours) is also given up when its recipient read
@@ -79,9 +97,26 @@ coming in are `notifications.md`.
   `_rebuild()`, result `rebuilt`, "Not sent: a comment was edited or
   deleted since, the mail is built again."): the deleted comments'
   notifications go, the rest wait again, as never mailed, for the next
-  `send_mails` (held while the recipient's mails wait), which builds the
-  mail with the text as it is then, a digest with its "Needs you today"
-  and "Waiting on others"; nothing left, no mail. Of a notification put
+  `send_mails` (held while the recipient's mails wait; else held as they
+  were, if they were: what waited for the working time goes as it would
+  have, a quiet-hours person's digest at its start, held mails per change
+  as one; found 2026-12-04, verification round 16: put back as never
+  held, the digest waited a day and held mails went separately), which
+  builds the mail with the text as it is then, a digest with its "Needs you today"
+  and "Waiting on others"; nothing left, no mail. Likewise, built
+  again, a retry quoting an answer or message whose text was edited
+  since ("Not sent: an answer or message was edited since, the mail is
+  built again.", an edit of the text recorded after the mail was built;
+  its title alone doesn't), and one telling about something its person
+  can't see any more ("Not sent: the recipient can't see some of it any
+  more, the mail is built again."; its item trashed, hidden, moved into
+  an internal list, or they left the project), which the next mail
+  leaves out as it does when building (kept in the lantern for when it's
+  shown again); nothing left, no mail (decided 2026-12-04 by the user,
+  verification round 16: digests, batches and stale mails were retried
+  as they were, decided 2026-11-29, so a client's retried digest named a
+  to-do moved into an internal list meanwhile; an answer or message
+  edited meanwhile went with the old text). Of a notification put
   back whose event has an unsent one for the person since (a mention the
   edit added), only that one waits. A mail given up, held or built
   again counts as never mailed for mentions removed meanwhile, which go
@@ -92,7 +127,15 @@ coming in are `notifications.md`.
   round 15: forgetting without them lost an edit's change of the event
   at the same moment): a project somebody holds leaves it for the next
   run (result `busy`, not an attempt), as `send_mails`' other jobs skip
-  (`access.md`). While the
+  (`access.md`). Only while deciding: what becomes of it (given up,
+  held, built again, forgotten mentions) is decided under those locks
+  and the row's and committed, then it's sent in a second step under
+  the row's lock alone, if it still waits as the first step left it
+  (same attempts, same next attempt: sent at most once, no second
+  attempt by another run in between; found 2026-12-04, verification
+  round 16: the projects' locks were held while the mailer answered, up
+  to 10 seconds, and requests there waited, "Somebody else is changing
+  this right now"). While the
   recipient's mails wait (quiet hours, away, `quiet.mails_held()`) it
   isn't sent: what it tells about waits again, held, and goes with the
   mail at the start of the working time or after the return (result
@@ -133,7 +176,28 @@ coming in are `notifications.md`.
   by the user, `notifications.md`), and one whose recipient's mails
   wait again (away meanwhile, quiet hours; also its retries) is built
   again for their working time or return (result `held`, decided
-  2026-12-04 by the user, verification round 15). A retry after a
+  2026-12-04 by the user, verification round 15). Check-in and stale
+  to-dos mails' retries wait the same way (decided 2026-12-04 by the
+  user, verification round 16: they went at night and while away;
+  `_hold_again()`, result `held`): a summary waits with the summaries
+  held (`HeldSummary`, "Not sent: the recipient's mails wait, it goes
+  with the mail after."), built and checked then; a question or the
+  stale to-dos mail goes again, the same message as a new row, at the
+  start of the working time or after the return ("Not sent: the
+  recipient's mails wait, it goes again then."). What a summary or the
+  stale to-dos mail tells about is kept on the row (`OutgoingMail.source`:
+  the occurrences, the to-dos), so their retries check it too (decided
+  2026-12-04 by the user, verification round 16, `_rebuild_from_source()`,
+  result `rebuilt`): a summary whose answers were edited or trashed
+  since waits with the summaries held, built then with the answers as
+  they are ("Not sent: an answer was edited or deleted since, the mail
+  is built again."; all trashed, it waits as held ones do); the stale
+  to-dos mail is built again without the to-dos the person can't see
+  or which aren't stale any more, the rule it was built with (kept,
+  commented on, completed, marked obsolete meanwhile; "Not sent: a
+  to-do it names isn't seen or stale any more, the mail is built
+  again."), held while their mails wait; none left, no mail. Rows made
+  before `source` was stored go as they are, held when their mails wait. A retry after a
   429 checks too, although the 429 didn't count as an attempt (fixed
   2026-11-28, verification). Withdrawing an invitation whose account is
   deleted gives up what waits for that address alone at once ("Not

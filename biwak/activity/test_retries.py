@@ -9,14 +9,16 @@ import time_machine
 from django.core import mail
 from django.utils import timezone
 
+from biwak.accounts.models import MailDelivery
 from biwak.activity import lantern, mentions
 from biwak.activity.models import Action, Event, Notification
 from biwak.activity.operations import subscribe, unsubscribe
 from biwak.activity.test_digest import DigestBase
 from biwak.activity.test_mails import MailsBase
 from biwak.activity.test_quiet_hours import MONDAY, at
+from biwak.files import operations as files
 from biwak.items import operations as ops
-from biwak.items.models import Comment
+from biwak.items.models import Comment, Item
 from biwak.outbox import sending as outbox
 from biwak.outbox.models import OutgoingMail
 from biwak.outbox.test_sending import failing
@@ -516,3 +518,147 @@ class RemovedFromNotesTest(MailsBase):
         )
         first.refresh_from_db()
         self.assertNotIn("mentioned", first.data)
+
+
+class HeldRetryTest(DigestBase):
+    """A mail that waited for the working time, built again after a failed
+    attempt, goes as it would have: keeping when it waited (found
+    2026-12-04, verification round 16: put back as never held, a quiet-hours
+    person's digest waited a day, held mails went separately)"""
+
+    def setUp(self):
+        super().setUp()
+        self.bob.quiet_hours = True
+        self.bob.save()
+        Notification.objects.all().delete()
+
+    def fail_and_edit(self, sent_at):
+        with failing(), self.assertLogs("biwak.outbox.sending", "WARNING"):
+            self.send(sent_at)
+        mail.outbox.clear()
+        comment = Comment.objects.earliest("pk")
+        with time_machine.travel(at(f"{MONDAY} 08:01"), tick=False):
+            self.act(lambda: ops.edit_comment(comment, actor=self.ada, content="Ni 1"))
+        with time_machine.travel(at(f"{MONDAY} 08:02"), tick=False):
+            self.assertEqual(
+                outbox.retry(now=at(f"{MONDAY} 08:02")), {outbox.REBUILT: 1}
+            )
+
+    def test_the_digest(self):
+        self.comment(f"{MONDAY} 02:00", content="Night one")
+        self.send(f"{MONDAY} 02:05")
+        self.fail_and_edit(f"{MONDAY} 08:00")
+        self.send(f"{MONDAY} 08:03")
+        self.assertEqual(len(self.to_bob()), 1)
+        self.send(f"{MONDAY} 12:00")
+        self.assertEqual(self.to_bob(), [])
+
+    def test_held_mails_per_change(self):
+        """Still one mail, the digest's form"""
+        self.bob.mail_delivery = MailDelivery.EACH
+        self.bob.save()
+        self.comment(f"{MONDAY} 02:00", content="Night one")
+        self.comment(f"{MONDAY} 02:00", self.other, content="Night two")
+        self.send(f"{MONDAY} 02:15")
+        self.fail_and_edit(f"{MONDAY} 08:00")
+        self.send(f"{MONDAY} 08:03")
+        (message,) = self.to_bob()
+        self.assertIn("Ni 1", message.body)
+        self.assertIn("Night two", message.body)
+
+
+class SeenNowRetryTest(DigestBase):
+    """A digest's retry is built again without what its person can't see
+    any more (decided 2026-12-04 by the user, verification round 16)"""
+
+    def setUp(self):
+        super().setUp()
+        self.cleo.mail_delivery = MailDelivery.DIGEST
+        self.cleo.save()
+        self.news()
+        with failing(), self.assertLogs("biwak.outbox.sending", "WARNING"):
+            self.send(f"{MONDAY} 07:00")
+        mail.outbox.clear()
+
+    def to_cleo(self):
+        return [m for m in mail.outbox if m.to == [self.cleo.email]]
+
+    def test_moved_into_an_internal_list(self):
+        with time_machine.travel(at(f"{MONDAY} 07:01"), tick=False):
+            self.act(
+                lambda: ops.move_item(self.todo, parent=self.internal, actor=self.ada)
+            )
+        with time_machine.travel(at(f"{MONDAY} 07:02"), tick=False):
+            result = outbox.retry(now=at(f"{MONDAY} 07:02"))
+        # Bob's goes as it is
+        self.assertEqual(result, {outbox.REBUILT: 1, outbox.SENT: 1})
+        self.assertEqual(len(self.to_bob()), 1)
+        row = OutgoingMail.objects.get(recipients=[self.cleo.email])
+        self.assertTrue(
+            row.last_error.startswith(
+                "Not sent: the recipient can't see some of it any more, the mail"
+                " is built again."
+            )
+        )
+        self.send(f"{MONDAY} 07:03")
+        self.send("2026-11-24 07:00")
+        self.assertEqual(self.to_cleo(), [])
+        # Back in the lantern when it's shown again, not mailed late
+        notification = Notification.objects.get(user=self.cleo)
+        self.assertTrue(notification.skipped)
+
+    def test_still_seen(self):
+        with time_machine.travel(at(f"{MONDAY} 07:02"), tick=False):
+            result = outbox.retry(now=at(f"{MONDAY} 07:02"))
+        self.assertEqual(result, {outbox.SENT: 2})
+
+
+class EditedTextRetryTest(MailsBase):
+    """A retry quoting a message or answer edited since is built again with
+    the text as it is now, like comments (decided 2026-12-04 by the user,
+    verification round 16)"""
+
+    def setUp(self):
+        super().setUp()
+        self.later = timezone.now() + dt.timedelta(minutes=11)
+        self.act(
+            lambda: ops.create_message(
+                project=self.project,
+                title="Plan",
+                content="Draft plan",
+                creator=self.ada,
+                also=[self.bob],
+            )
+        )
+        self.message = Item.objects.get(title="Plan")
+        with failing(), self.assertLogs("biwak.outbox.sending", "WARNING"):
+            self.assertEqual(self.send(self.later), 1)
+        mail.outbox.clear()
+
+    def edit(self, **changes):
+        with time_machine.travel(self.later + dt.timedelta(minutes=1), tick=False):
+            self.act(
+                lambda: files.update_message(self.message, actor=self.ada, **changes)
+            )
+
+    def test_edited(self):
+        self.edit(content="Final plan")
+        result = outbox.retry(now=self.later + dt.timedelta(minutes=2))
+        self.assertEqual(result, {outbox.REBUILT: 1})
+        self.assertEqual(mail.outbox, [])
+        self.assertTrue(
+            OutgoingMail.objects.get().last_error.startswith(
+                "Not sent: an answer or message was edited since, the mail is"
+                " built again."
+            )
+        )
+        self.send(self.later + dt.timedelta(minutes=12))
+        (message,) = mail.outbox
+        self.assertIn("Final plan", message.body)
+        self.assertNotIn("Draft plan", message.body)
+
+    def test_only_its_title(self):
+        """Not its text: sent as it is"""
+        self.edit(title="Plan B")
+        result = outbox.retry(now=self.later + dt.timedelta(minutes=2))
+        self.assertEqual(result, {outbox.SENT: 1})

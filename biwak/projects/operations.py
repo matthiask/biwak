@@ -154,7 +154,7 @@ def add_member(
     return created
 
 
-def tell_added(projects, user, *, actor, message="", now=None):
+def tell_added(projects, user, *, actor, message="", now=None, trying_since=None):
     """The mail "Ada added you" to somebody added to ``projects`` (one
     round of inviting names them all) by somebody else (specs/notifications.md, "Added to a project";
     decided 2026-11-29, verification round 9: nobody was told). A
@@ -165,7 +165,9 @@ def tell_added(projects, user, *, actor, message="", now=None):
     the invitation (decided 2026-11-29 by the user, GitHub issue #5).
     The row keeps the actor and message: held, it's built again naming only
     the projects the person is still in (``outbox.sending._narrow()``,
-    decided 2026-12-03 by the user). ``now``: when (that retry's time)."""
+    decided 2026-12-03 by the user). ``now``: when (that retry's time),
+    ``trying_since``: when the mail it continues was first tried (the
+    outbox's ``since()``)."""
     from biwak.accounts.models import MailDelivery
     from biwak.accounts.quiet import next_release
 
@@ -212,6 +214,7 @@ def tell_added(projects, user, *, actor, message="", now=None):
         added={"actor": actor.pk if actor else None, "message": message},
         now=given,
         held_until=release if release > now else None,
+        trying_since=trying_since,
     )
 
 
