@@ -1,8 +1,11 @@
-"""Mails built again while their recipient's mails wait are given up 24
-hours after the first attempt of the mail they continue, and the admins
-told, like any other (found 2026-12-04, the risks of verification round
-16: each new row restarted the 24 hours, so while the mailer was down a
-mail was never given up)"""
+"""Mails built again while their recipient's mails wait are given up after
+24 hours of trying in all, the mails they continue's included, and the
+admins told, like any other (found 2026-12-04, the risks of verification
+round 16: each new row restarted the 24 hours, so while the mailer was
+down a mail was never given up); the time they wait for their recipient
+doesn't count (decided 2026-12-04 by the user: a mail failing once on
+Friday evening for somebody away until Monday was given up on Monday
+without another attempt)"""
 
 import datetime as dt
 import zoneinfo
@@ -36,10 +39,11 @@ def quiet(user):
 
 class Down:
     """Runs ``step(now)`` every 10 minutes for four days with the mailer
-    down; what the outbox did, summed"""
+    down; what the outbox did, summed, and when it first gave up"""
 
     def __init__(self, test, start, step):
         self.results = {}
+        self.given_up_at = None
         now = start
         with (
             failing(),
@@ -54,6 +58,18 @@ class Down:
                 ):
                     for result, count in step(now).items():
                         self.results[result] = self.results.get(result, 0) + count
+                    if outbox.GIVEN_UP in self.results and not self.given_up_at:
+                        self.given_up_at = now
+
+    def check(self, test, start):
+        """Given up and the admins told after 24 hours of trying: with
+        working time from 8 to 18, on the third day (the nights don't
+        count)"""
+        test.assertTrue(self.told.called)
+        test.assertIn(outbox.GIVEN_UP, self.results)
+        test.assertFalse(OutgoingMail.objects.pending().exists())
+        test.assertGreater(self.given_up_at, start + dt.timedelta(days=2))
+        test.assertLess(self.given_up_at, start + dt.timedelta(days=2, hours=7))
 
 
 class NotificationsTest(MailsBase):
@@ -67,19 +83,7 @@ class NotificationsTest(MailsBase):
             self.send(now)
             return outbox.retry(now=now)
 
-        down = Down(self, start, step)
-        self.assertTrue(down.told.called)
-        self.assertIn(outbox.GIVEN_UP, down.results)
-        self.assertFalse(OutgoingMail.objects.pending().exists())
-        # At the first attempt due after 24 hours (hourly by then)
-        bobs = OutgoingMail.objects.filter(recipients=[self.bob.email])
-        self.assertLessEqual(
-            bobs.latest("pk").given_up_at,
-            start
-            + dt.timedelta(minutes=10)
-            + outbox.GIVE_UP_AFTER
-            + outbox.BACKOFF[-1],
-        )
+        Down(self, start, step).check(self, start)
 
 
 @override_settings(
@@ -98,13 +102,14 @@ class AddedTest(MailsBase):
             self.captureOnCommitCallbacks(execute=True),
         ):
             project_ops.add_member(garden, dora, actor=self.ada)
-        down = Down(self, start, lambda now: outbox.retry(now=now))
-        self.assertTrue(down.told.called)
-        self.assertIn(outbox.GIVEN_UP, down.results)
-        self.assertFalse(OutgoingMail.objects.pending().exists())
+        Down(self, start, lambda now: outbox.retry(now=now)).check(self, start)
 
 
 class CheckinsTest(CheckinTestCase):
+    def setUp(self):
+        super().setUp()
+        quiet(self.ada)
+
     def test_a_question(self):
         quiet(self.bob)
         start = at("2027-03-22 09:00")
@@ -114,9 +119,7 @@ class CheckinsTest(CheckinTestCase):
             self.assertLogs("biwak.outbox.sending", "WARNING"),
         ):
             self.run_at("2027-03-22 09:00")
-        down = Down(self, start, lambda now: outbox.retry(now=now))
-        self.assertTrue(down.told.called)
-        self.assertFalse(OutgoingMail.objects.pending().exists())
+        Down(self, start, lambda now: outbox.retry(now=now)).check(self, start)
 
     def test_a_summary(self):
         quiet(self.bob)
@@ -130,6 +133,121 @@ class CheckinsTest(CheckinTestCase):
             return outbox.retry(now=now)
 
         with time_machine.travel(start, tick=False):
-            down = Down(self, start, step)
-        self.assertTrue(down.told.called)
+            Down(self, start, step).check(self, start)
+
+
+# Friday 4 December 2026, 17:00
+FRIDAY = dt.datetime(2026, 12, 4, 17, 0, tzinfo=ZURICH)
+MONDAY = dt.datetime(2026, 12, 7, 0, 0, tzinfo=ZURICH)
+
+
+def away_for_the_weekend(user):
+    user.away_until = dt.date(2026, 12, 6)
+    user.save()
+
+
+class AwayMixin:
+    """The first attempt fails on Friday evening, the retry finds the
+    recipient away until Monday: it goes on Monday, not given up"""
+
+    def retry(self, now):
+        with (
+            time_machine.travel(now, tick=False),
+            self.captureOnCommitCallbacks(execute=True),
+        ):
+            return outbox.retry(now=now)
+
+    def assert_held_then_sent(self, to):
+        held = self.retry(FRIDAY + dt.timedelta(minutes=30))
+        self.assertIn(outbox.HELD, held)
+        mail.outbox.clear()
+        self.assertEqual(self.retry(MONDAY), {outbox.SENT: 1})
+        self.assertEqual([m.to for m in mail.outbox], [[to.email]])
+        self.assertFalse(OutgoingMail.objects.pending().exists())
+
+
+class AwayNotificationsTest(AwayMixin, MailsBase):
+    def test_sent_after_the_weekend(self):
+        with time_machine.travel(FRIDAY, tick=False):
+            self.act(lambda: ops.add_comment(self.todo, author=self.ada, content="One"))
+        with (
+            failing(),
+            self.assertLogs("biwak.outbox.sending", "WARNING"),
+            time_machine.travel(FRIDAY + dt.timedelta(minutes=10), tick=False),
+        ):
+            self.send(FRIDAY + dt.timedelta(minutes=10))
+        away_for_the_weekend(self.bob)
+        self.assertEqual(
+            self.retry(FRIDAY + dt.timedelta(minutes=30)), {outbox.HELD: 1}
+        )
+        with time_machine.travel(MONDAY, tick=False):
+            self.send(MONDAY)
+        (message,) = mail.outbox
+        self.assertEqual(message.to, [self.bob.email])
+        self.assertFalse(OutgoingMail.objects.pending().exists())
+
+
+@override_settings(
+    BASE_URL="https://biwak.example.org", DEFAULT_FROM_EMAIL="biwak@example.org"
+)
+class AwayAddedTest(AwayMixin, MailsBase):
+    def test_sent_after_the_weekend(self):
+        dora = person("Dora")
+        garden = project("Garden", members=[self.ada], all_access=False)
+        with (
+            failing(),
+            self.assertLogs("biwak.outbox.sending", "WARNING"),
+            time_machine.travel(FRIDAY, tick=False),
+            self.captureOnCommitCallbacks(execute=True),
+        ):
+            project_ops.add_member(garden, dora, actor=self.ada)
+        away_for_the_weekend(dora)
+        self.assert_held_then_sent(dora)
+
+
+class AwayCheckinsTest(AwayMixin, CheckinTestCase):
+    """The question on Monday 22 March 2027 at 09:00, Bob away from the
+    first retry until Wednesday"""
+
+    def away(self):
+        self.bob.away_until = dt.date(2027, 3, 24)
+        self.bob.save()
+
+    def test_a_question(self):
+        start = at("2027-03-22 09:00")
+        with (
+            time_machine.travel(start, tick=False),
+            failing(),
+            self.assertLogs("biwak.outbox.sending", "WARNING"),
+        ):
+            self.run_at("2027-03-22 09:00")
+        self.away()
+        self.assertEqual(
+            self.retry(at("2027-03-22 09:02")), {outbox.HELD: 1, outbox.SENT: 1}
+        )
+        mail.outbox.clear()
+        self.assertEqual(self.retry(at("2027-03-25 00:00")), {outbox.SENT: 1})
+        (message,) = self.sent(self.bob)
+        self.assertEqual(message.subject, "[Website] How are you?")
+        self.assertFalse(OutgoingMail.objects.pending().exists())
+
+    def test_a_summary(self):
+        self.run_at("2027-03-22 09:00")
+        mail.outbox.clear()
+        checkins.answer(self.item, user=self.ada, content="Fine")
+        with (
+            time_machine.travel(at("2027-03-23 07:00"), tick=False),
+            failing(),
+            self.assertLogs("biwak.outbox.sending", "WARNING"),
+        ):
+            self.run_at("2027-03-23 07:00")
+        self.away()
+        self.assertEqual(
+            self.retry(at("2027-03-23 07:02")), {outbox.HELD: 1, outbox.SENT: 1}
+        )
+        mail.outbox.clear()
+        with time_machine.travel(at("2027-03-25 00:00"), tick=False):
+            self.run_at("2027-03-25 00:00")
+        (message,) = self.sent(self.bob)
+        self.assertIn("answers of 22 March 2027", message.subject)
         self.assertFalse(OutgoingMail.objects.pending().exists())

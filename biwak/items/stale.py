@@ -607,10 +607,11 @@ def _queue(user, message, items, **kwargs):
     )
 
 
-def mail_again(user, items, *, now, held_until=None, trying_since=None):
+def mail_again(user, items, *, now, held_until=None, tried_for=None):
     """The mail about ``items`` (``still_warned()``) built again for a
     retry (``outbox.sending._rebuild_stale()``), not sent before
-    ``held_until``, given up 24 hours after ``trying_since``"""
+    ``held_until``, given up after 24 hours of trying with ``tried_for``
+    (how long the mail it continues was tried)"""
     with translation.override(language_for(user)), mentions.reading_as(user):
         message = warning_mail(user, items)
     _queue(
@@ -619,5 +620,5 @@ def mail_again(user, items, *, now, held_until=None, trying_since=None):
         items,
         now=now,
         held_until=held_until,
-        trying_since=trying_since,
+        tried_for=tried_for,
     )

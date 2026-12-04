@@ -759,13 +759,11 @@ def _prepare(user, pks, now, build, kind):
     )
     # Made when the notifications were claimed (``sent_at``); a retry
     # finds them by their ``mail`` (``outbox.sending._mailed()``)
-    # Continuing mails the outbox built again (held, rebuilt): given up 24
-    # hours after the first of them was tried (``outbox.sending.since()``)
-    trying_since = min(
-        (n.trying_since for n in deliverable if n.trying_since), default=None
-    )
+    # Continuing mails the outbox built again (held, rebuilt): given up
+    # after 24 hours of trying in all (``outbox.sending.tried()``)
+    tried_for = max((n.tried_for for n in deliverable), default=None)
     row = outbox.send(
-        message, kind, person=user, item=about, now=now, trying_since=trying_since
+        message, kind, person=user, item=about, now=now, tried_for=tried_for
     )
     Notification.objects.filter(pk__in=sent).update(mail=row)
     return True

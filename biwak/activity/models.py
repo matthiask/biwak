@@ -7,6 +7,8 @@ clients only see events of the time the item was visible to them
 (``Event.is_client_visible``, specs/access.md).
 """
 
+import datetime as dt
+
 from django.conf import settings
 from django.db import models
 from django.utils import timezone
@@ -358,11 +360,10 @@ class Notification(models.Model):
     # Waiting for the person's working time or return (specs/quiet-hours.md):
     # what waited goes out as one mail
     held_at = models.DateTimeField(_("held at"), null=True, blank=True)
-    # When the mail it continues was first tried: a mail built again (held
-    # or rebuilt by the outbox) is given up 24 hours after that (found
-    # 2026-12-04, the risks of verification round 16: each new row
-    # restarted the 24 hours, never given up while the mailer was down)
-    trying_since = models.DateTimeField(_("trying since"), null=True, blank=True)
+    # How long the mail it continues was tried before it was put back (held
+    # or rebuilt by the outbox): the mail built from it carries it on, given
+    # up after 24 hours of trying in all (``outbox.sending.tried()``)
+    tried_for = models.DurationField(_("tried for"), default=dt.timedelta)
     # Pushed to the person's devices, or not to be pushed any more (quiet
     # hours, away: nothing later; specs/web-push.md)
     pushed_at = models.DateTimeField(_("pushed at"), null=True, blank=True)

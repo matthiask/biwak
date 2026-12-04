@@ -4,6 +4,7 @@ commits and retried until the transport accepted it. ``mail_admins`` goes
 around it, through the plain mailer."""
 
 import base64
+import datetime as dt
 
 from django.conf import settings
 from django.contrib.postgres.fields import ArrayField
@@ -112,12 +113,13 @@ class OutgoingMail(models.Model):
     # ``{"todos": [item pks]}`` of the stale to-dos mail. None for other
     # mails, and those made before it was stored.
     source = models.JSONField(_("built from"), null=True, blank=True)
-    # When the mail it continues was first tried: this one, built again (held
-    # or rebuilt by the outbox) is given up 24 hours after that (found
-    # 2026-12-04, the risks of verification round 16: each new row
-    # restarted the 24 hours, never given up while the mailer was down)
-    # (``sending.since()``). None: its own first attempt (``created_at``).
-    trying_since = models.DateTimeField(_("trying since"), null=True, blank=True)
+    # How long the mails it continues were tried before (held or rebuilt by
+    # the outbox): it's given up after 24 hours of trying in all
+    # (``sending.tried()``; found 2026-12-04, the risks of verification
+    # round 16: each new row restarted the 24 hours, never given up while
+    # the mailer was down). The time waiting for the recipient (quiet
+    # hours, away) doesn't count (decided 2026-12-04 by the user).
+    tried_for = models.DurationField(_("tried for"), default=dt.timedelta)
 
     objects = OutgoingMailQuerySet.as_manager()
 

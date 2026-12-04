@@ -2936,7 +2936,7 @@ every caller; filed forwarded mails' texts count as typed by nobody;
 `deliver()` decides under the locks, then sends in a second step under
 the row's lock; `OutgoingMail.source` names what a summary, question or
 stale mail was built from; `trying_since` carries the first attempt's
-time onto every mail built again; stale mails are rebuilt by their own
+time onto every mail built again (replaced by `tried_for`, below); stale mails are rebuilt by their own
 rule (kept, commented, done since); summaries wait and are rebuilt
 through `HeldSummary`; invitations lock existing people before any
 organization, a double invitation adds the person; the Django admin's
@@ -2947,7 +2947,14 @@ clients see; migration `projects/0002` keeps its own copy of the old
 statement.
 
 **Left:** a held mail released more than a day after its first failed
-attempt is given up at release, without another attempt (to confirm);
-the importer creates organizations without the name locks; two new
+attempt was given up at release, without another attempt: decided
+2026-12-04 by the user ("Holding a mail is great, but expiring a mail
+which didn't go out when the contents still would be interesting to the
+recipient is worse") and built (`fix28-trying`): the 24 hours count only
+the time a mail is tried, `tried_for` carrying the time tried before a
+hold or rebuild instead of the first attempt's time, so a released mail
+gets its attempts again and a mailer down for days still ends in giving
+up after 24 hours of trying (`specs/mail-sending.md`). Still left: the
+importer creates organizations without the name locks; two new
 people of one organization in one invitation, one of them invited twice
 at once, lock out of order (three transactions at once).

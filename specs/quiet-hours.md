@@ -64,7 +64,8 @@ own time zone per question goes (`checkins.md`, decided 2026-11-22).
   and is retried in quiet time waits the same way (`mail-sending.md`,
   decided 2026-11-29 by the user, verification round 9), check-in and
   stale to-dos mails too (decided 2026-12-04 by the user, verification
-  round 16).
+  round 16). The waiting doesn't count towards the outbox's 24 hours of
+  trying: released, it's tried again (decided 2026-12-04 by the user).
 
 ## Out of office
 
