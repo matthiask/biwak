@@ -76,7 +76,17 @@ coming in are `notifications.md`.
   mails it continues were tried, last error, a link to the admin)
   through the plain mailer, and logs an error (Sentry). That notice goes
   through Resend too, so it may fail while Resend is down (accepted
-  2026-11-21). Login codes past their ten minutes are given up quietly, the last error kept after "Not sent before the login code expired." (decided 2026-11-23: it was lost, and with it why the code never came).
+  2026-11-21); then it's tried again by the next run. A row given up
+  is marked "admins to tell" (`OutgoingMail.admins_to_tell`) in the
+  same transaction, and every `retry()` tells the admins about the
+  marked rows at its start and its end (`tell_admins_waiting()`, those
+  another run is telling about left to it), clearing the mark once the
+  notice went: a run killed after giving one up (the CronJob's 300
+  second deadline while Resend times out) doesn't lose the notice. A
+  row raising in `retry()` is logged and left for the next run, the
+  rows behind it still go (found 2026-12-04, verification round 17:
+  told only after the loop, one exception or a killed run lost the
+  notice, and a row raising blocked those behind it). Login codes past their ten minutes are given up quietly, the last error kept after "Not sent before the login code expired." (decided 2026-11-23: it was lost, and with it why the code never came).
 - **Retries to people who can't get them any more** (decided
   2026-11-28, `_undeliverable()`) are given up quietly the same way
   (result `dropped`, the reason before the last error): every

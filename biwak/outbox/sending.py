@@ -846,8 +846,10 @@ def _check(row, *, now, fresh=False):
         )
         _give_up(row, now, error[:2000])
         return EXPIRED
-    # 24 hours of trying in all (``tried()``)
+    # 24 hours of trying in all (``tried()``); the admins are told by
+    # ``retry()``
     if now >= row.created_at + GIVE_UP_AFTER - row.tried_for:
+        row.admins_to_tell = True
         _give_up(row, now, row.last_error)
         return GIVEN_UP
     if fresh:
@@ -942,8 +944,12 @@ def _give_up(row, now, error, *, notifications=None):
 
 def retry(*, now=None):
     """Sends what's due again (``send_mails``); tells the admins about the
-    mails given up, in one mail. Returns ``{result: count}``."""
+    mails given up, in one mail, at its start (what a run killed or failing
+    before its end gave up) and its end (``tell_admins_waiting()``). A row
+    raising is logged and skipped, the others go (like
+    ``activity.mails._mail()``). Returns ``{result: count}``."""
     now = now or timezone.now()
+    tell_admins_waiting()
     due = list(
         OutgoingMail.objects
         .pending()
@@ -952,23 +958,48 @@ def retry(*, now=None):
         .values_list("pk", flat=True)[:RETRY_BATCH]
     )
     counts = {}
-    given_up = []
     for pk in due:
-        result = deliver(pk, now=now)
+        try:
+            result = deliver(pk, now=now)
+        except Exception:
+            logger.exception("Sending mail %s again failed", pk)
+            continue
         if result is None:
             continue
         counts[result] = counts.get(result, 0) + 1
-        if result == GIVEN_UP:
-            given_up.append(pk)
         if result == RATE_LIMITED:
             # The rest next minute
             break
-    if given_up:
-        tell_admins(OutgoingMail.objects.filter(pk__in=given_up).order_by("pk"))
+    tell_admins_waiting()
     return counts
 
 
+def tell_admins_waiting():
+    """Tells the admins about the mails given up they haven't heard of
+    (``admins_to_tell``), in one mail; those another run is telling about
+    are left to it, and those whose notice failed wait for the next run.
+    Returns how many it told about. Nothing locked without such rows: a
+    run's start, before its projects' locks (``_lock_projects()``)."""
+    if not OutgoingMail.objects.filter(admins_to_tell=True).exists():
+        return 0
+    with transaction.atomic():
+        rows = list(
+            OutgoingMail.objects
+            .filter(admins_to_tell=True)
+            .select_for_update(skip_locked=True)
+            .order_by("pk")
+        )
+        if not rows or not tell_admins(rows):
+            return 0
+        OutgoingMail.objects.filter(pk__in=[row.pk for row in rows]).update(
+            admins_to_tell=False
+        )
+    return len(rows)
+
+
 def tell_admins(rows):
+    """One mail to the admins about the mails given up (``rows``); whether
+    it went"""
     rows = list(rows)
     logger.error("Gave up sending %s mails", len(rows))
     lines = [
@@ -991,6 +1022,8 @@ def tell_admins(rows):
         )
     except Exception:
         logger.exception("Telling the admins about mails not sent failed")
+        return False
+    return True
 
 
 def _before(row):

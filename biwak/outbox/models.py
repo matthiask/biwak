@@ -120,6 +120,11 @@ class OutgoingMail(models.Model):
     # the mailer was down). The time waiting for the recipient (quiet
     # hours, away) doesn't count (decided 2026-12-04 by the user).
     tried_for = models.DurationField(_("tried for"), default=dt.timedelta)
+    # Given up after 24 hours of trying, the admins not told yet: every
+    # ``retry()`` tells them, at its start and its end, so a run killed or
+    # failing after giving it up doesn't lose the notice (found 2026-12-04,
+    # verification round 17)
+    admins_to_tell = models.BooleanField(_("admins to tell"), default=False)
 
     objects = OutgoingMailQuerySet.as_manager()
 
@@ -139,6 +144,11 @@ class OutgoingMail(models.Model):
                 name="outbox_provider_id",
             ),
             models.Index(fields=["created_at"], name="outbox_created_at"),
+            models.Index(
+                fields=["id"],
+                condition=models.Q(admins_to_tell=True),
+                name="outbox_admins_to_tell",
+            ),
         ]
 
     def __str__(self):
