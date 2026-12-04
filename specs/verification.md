@@ -2925,3 +2925,29 @@ its form refuses that conversion before saving, and the pages, the API
 and the CLI convert; a restore's second merge can't hold anybody's
 typing (the doc's row is locked `FOR UPDATE`, typing needs
 `FOR KEY SHARE`).
+
+Built (2026-12-04, `fix26-files`, `fix26-notify`, `fix26-people`,
+`fix27-orgs`): round 16's ten findings, its decisions and the four
+risks above, each in its part's spec. Also decided while building: a
+key several people typed copies of in one save is shared only when
+every one of them sees the file; file names' backticks are escaped in
+links; `biwak/files/references.py` finds references outside code for
+every caller; filed forwarded mails' texts count as typed by nobody;
+`deliver()` decides under the locks, then sends in a second step under
+the row's lock; `OutgoingMail.source` names what a summary, question or
+stale mail was built from; `trying_since` carries the first attempt's
+time onto every mail built again; stale mails are rebuilt by their own
+rule (kept, commented, done since); summaries wait and are rebuilt
+through `HeldSummary`; invitations lock existing people before any
+organization, a double invitation adds the person; the Django admin's
+added organizations are checked as on the pages; organizations' and
+teams' names and domains take advisory locks on their values
+(`locks.lock_values()`); `recompute_activity()` counts only events
+clients see; migration `projects/0002` keeps its own copy of the old
+statement.
+
+**Left:** a held mail released more than a day after its first failed
+attempt is given up at release, without another attempt (to confirm);
+the importer creates organizations without the name locks; two new
+people of one organization in one invitation, one of them invited twice
+at once, lock out of order (three transactions at once).
