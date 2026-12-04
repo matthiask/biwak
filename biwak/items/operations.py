@@ -276,7 +276,7 @@ def create_list(
     item = create_item(
         project=project, kind=Kind.LIST, title=title, creator=creator, visible=visible
     )
-    description = attachments.link(item, description, actor=creator)
+    description = attachments.link(item, description, actor=creator, before="")
     TodoList.objects.create(item=item, description=description, view=view)
     event = created(item, creator)
     # Like every other text (decided 2026-12-02, verification round 12)
@@ -580,7 +580,7 @@ def create_todo(
         creator=creator,
         position=_next_position(_todos_in(todolist, group)),
     )
-    notes = attachments.link(item, notes, actor=creator)
+    notes = attachments.link(item, notes, actor=creator, before="")
     Todo.objects.create(
         item=item,
         group=group,
@@ -631,7 +631,7 @@ def create_message(
         creator=creator,
         visible=message_visibility(creator, visible),
     )
-    content = attachments.link(item, content, actor=creator)
+    content = attachments.link(item, content, actor=creator, before="")
     Message.objects.create(
         item=item, content=content, category=category, last_activity_at=item.created_at
     )
@@ -692,7 +692,7 @@ def create_doc(
     )
     # The live editor counts a line break as one character
     # (biwak/richtext/text.py)
-    content = line_breaks(attachments.link(item, content, actor=creator))
+    content = line_breaks(attachments.link(item, content, actor=creator, before=""))
     Doc.objects.create(item=item, content=content)
     DocVersion.objects.create(
         doc_id=item.pk, title=title, content=content, created_by=creator
@@ -819,7 +819,7 @@ def _create_upload(
         parent=parent,
         visible=visible and parent is None,
     )
-    description = attachments.link(item, description, actor=creator)
+    description = attachments.link(item, description, actor=creator, before="")
     upload = Upload.objects.create(item=item, description=description)
     version.upload = upload
     version.save()
@@ -857,7 +857,7 @@ def add_comment(item, *, author, content):
             raise Gone
         found = Item.objects.select_related("project").get(pk=item.pk)
     item = found
-    content = attachments.link(item, content, actor=author)
+    content = attachments.link(item, content, actor=author, before="")
     comment = Comment.objects.create(item=item, author=author, content=content)
     if subscribe(author, item, explicit=False) is not None:
         bring_back(author, item)
@@ -1063,7 +1063,7 @@ def edit_comment(comment, *, actor, content, base=None):
     item = comment.item
     editing.check_comment_base(comment, base)
     editing.stop(item, actor, comment=comment)
-    content = attachments.link(item, content, actor=actor)
+    content = attachments.link(item, content, actor=actor, before=comment.content)
     if content != comment.content:
         previous = comment.content
         comment.content = content
@@ -1704,7 +1704,7 @@ def update_todo(
     fields = []
     notes_was = todo.notes
     if notes is not _UNCHANGED and notes != todo.notes:
-        todo.notes = attachments.link(item, notes, actor=actor)
+        todo.notes = attachments.link(item, notes, actor=actor, before=notes_was)
         fields.append("notes")
     fields += _set_dates(todo, due_on, starts_on, shifted=shifted)
     given = {
@@ -2896,9 +2896,11 @@ def update_list(
         for name, value in [("description", description), ("view", view)]
         if value is not _UNCHANGED and value != getattr(todolist, name)
     ]
-    if "description" in fields:
-        description = attachments.link(item, description, actor=actor)
     description_was = todolist.description
+    if "description" in fields:
+        description = attachments.link(
+            item, description, actor=actor, before=description_was
+        )
     for name in fields:
         setattr(todolist, name, description if name == "description" else view)
     if fields:

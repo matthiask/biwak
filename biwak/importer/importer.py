@@ -2136,8 +2136,10 @@ class Importer(Resolver):
         """Links the files of a text changed in Basecamp: the operations link
         their actor's uploads, and Basecamp's changes name nobody, while the
         files were uploaded as ``author`` (``_md()``); unlinked, the cleanup
-        deleted them a day later (found 2026-11-28)"""
-        attachments.link(item, text, actor=author)
+        deleted them a day later (found 2026-11-28). Nothing is shared: the
+        operation stored the text already, and the import's own rows are
+        made by ``_own_attachment()``"""
+        attachments.link(item, text, actor=author, before=text)
 
     def _md(self, html, rec_attachments, *, project, author, item=None, plain=False):
         """Markdown of a Basecamp text; files in it are downloaded and

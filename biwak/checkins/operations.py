@@ -1026,7 +1026,7 @@ def create_answer(question_item, user, content, occurrence):
         creator=user,
         position=0,  # Answers are ordered by date
     )
-    content = attachments.link(item, content, actor=user)
+    content = attachments.link(item, content, actor=user, before="")
     Answer.objects.create(
         item=item, content=content, occurrence=occurrence, author=user
     )
@@ -1046,7 +1046,9 @@ def update_answer(answer, content, *, actor, base=None):
     if content == answer.content:
         return
     previous = answer.content
-    answer.content = content = attachments.link(item, content, actor=actor)
+    answer.content = content = attachments.link(
+        item, content, actor=actor, before=previous
+    )
     answer.save(update_fields=["content"])
     items_ops.mark_unused(item, previous)
     item.updated_at = timezone.now()

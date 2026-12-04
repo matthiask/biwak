@@ -381,7 +381,7 @@ class PublicPageTest(Fixture, TestCase):
         ops.update_todo(self.todo, actor=self.ada, notes=own.markdown)
         from biwak.files import attachments
 
-        attachments.link(other_item, other.markdown, actor=self.ada)
+        attachments.link(other_item, other.markdown, actor=self.ada, before="")
         link = self.share()
         response = self.client.get(f"/p/{link.token}/")
         # The page checked the token: the storage's URL, as on other pages

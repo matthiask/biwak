@@ -121,7 +121,9 @@ def update_message(
     fields = []
     content_was = message.content
     if content is not _UNCHANGED and content != message.content:
-        message.content = attachments.link(item, content, actor=actor)
+        message.content = attachments.link(
+            item, content, actor=actor, before=content_was
+        )
         fields.append("content")
     if category is not _UNCHANGED and category != message.category:
         message.category = category
@@ -383,10 +385,12 @@ def _publishing(item, doc, content):
     return True
 
 
-def _own_attachments(item, doc, content, people):
+def _own_attachments(item, doc, content, pasted):
     """``content`` with rows of the doc's own for what was pasted from
-    other items (``attachments.share_seen()``), in the open editors too"""
-    shared = attachments.share_seen(item, content, people=people)
+    other items (``attachments.share_seen()``), in the open editors too;
+    ``pasted``: who typed each reference new in the save
+    (``live.merge()``)"""
+    shared = attachments.share_seen(item, content, typed=pasted)
     if shared != content:
         live.rewrite(doc, shared)
     return shared
@@ -394,8 +398,8 @@ def _own_attachments(item, doc, content, people):
 
 def _store(item, doc, merged, *, actor, new_version):
     """``_save()`` once the audit log's name is set"""
-    content, authors, typed, typists = merged
-    content = _own_attachments(item, doc, content, [*authors, *typists])
+    content, authors, typed, typists, pasted = merged
+    content = _own_attachments(item, doc, content, pasted)
     # Events go to who changed something; who only saved (others' typing
     # as a version, found 2026-11-28, verification round 2) gets none, and
     # is the version's author only when nobody typed
@@ -440,9 +444,10 @@ def _store(item, doc, merged, *, actor, new_version):
         doc.content = content
         doc.save(update_fields=["content"])
         # Also the files of those whose typing stays without them being
-        # authors (they lost access, others built on it)
+        # authors (they lost access, others built on it); what's shared
+        # was, per author (``_own_attachments()``)
         for person in {p.pk: p for p in [*authors, *typists]}.values():
-            attachments.link(item, content, actor=person)
+            attachments.link(item, content, actor=person, before=content)
     if published:
         # Only its creator typed in it; quiet: the subscribers of its
         # folder aren't told, the creator tells people at "Done"
@@ -1020,7 +1025,9 @@ def update_upload(item, *, actor, title=_UNCHANGED, description=_UNCHANGED, base
         edited.append("title")
     if description is not _UNCHANGED and description != upload.description:
         description_was = upload.description
-        upload.description = attachments.link(item, description, actor=actor)
+        upload.description = attachments.link(
+            item, description, actor=actor, before=description_was
+        )
         upload.save(update_fields=["description"])
         ops.mark_unused(item, description_was)
         edited.append("description")
