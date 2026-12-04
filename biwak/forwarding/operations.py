@@ -270,7 +270,8 @@ _PERSON_DEFINITION = re.compile(r"^( {0,3})\[(?=[^\]\n]*\]:\s*<?person:)", re.MU
 def defused(text):
     """A forwarded mail's text with its links to people (mention syntax)
     escaped: they show as written, nobody is mentioned when staff file it
-    (consistent, 2026-11-28)"""
+    (consistent, 2026-11-28). Its references to files share nothing
+    either: filing passes ``from_outside`` (found 2026-12-04, round 16)."""
     text = _PERSON_LINK.sub(r"]\\(", text)
     text = _PERSON_AUTOLINK.sub(r"\\<", text)
     return _PERSON_DEFINITION.sub(r"\1\\[", text)
@@ -373,6 +374,7 @@ def _file_as_message(mail, files, *, project, title, actor, category):
         category=category,
         creator=actor,
         visible=False,
+        from_outside=True,
     )
     mail.delete()
     return item
@@ -402,6 +404,7 @@ def _file_as_todo(mail, files, *, todolist, title, actor, group):
         creator=actor,
         group=group,
         notes=_content(mail, files),
+        from_outside=True,
     )
     mail.delete()
     return item

@@ -128,3 +128,11 @@ Made-up samples of each shape in `biwak/forwarding/samples/`.
   the text (`[@Ada](person:12)`, `<person:12>`, reference definitions;
   `operations.defused()`), so they show as written, and turns mentions
   in the title into "@Ada" (`defused_title()`); nobody is mentioned.
+- **References to files from outside share nothing** (found 2026-12-04,
+  verification round 16: a client mailing `attachment:KEY` of an
+  internal file had it shared into the to-do staff filed in a list
+  clients see): the sender wrote them, not the filer, so filing credits
+  nobody with them (`create_todo()`'s and `create_message()`'s
+  `from_outside`, `items.operations.typed_by_nobody()`); they stay a plain
+  "attachment", as references nobody who could see the file typed do
+  (`specs/files.md`). The mail's own files are attached as before.

@@ -547,12 +547,15 @@ def create_todo(
     recurrence="",
     recurrence_ends_on=None,
     recurrence_count=None,
+    from_outside=False,
 ):
     """``todolist`` is the list's item; ``InvalidDates`` for a start date
     without a due date or after it, ``ValueError`` for an archived list or
     one in an archived project (``refuse_closed()``), and for dates too far
     (``check_reasonable()``). A rule counts from the due date
-    (``recurrence_anchor``)."""
+    (``recurrence_anchor``). ``from_outside``: notes somebody else wrote
+    (a forwarded mail), whose references to files aren't the creator's
+    (``typed_by_nobody()``)."""
     check_dates(starts_on, due_on)
     check_reasonable(starts_on, due_on)
     if recurrence:
@@ -580,7 +583,9 @@ def create_todo(
         creator=creator,
         position=_next_position(_todos_in(todolist, group)),
     )
-    notes = attachments.link(item, notes, actor=creator, before="")
+    notes = attachments.link(
+        item, notes, actor=creator, before=typed_by_nobody(notes, from_outside)
+    )
     Todo.objects.create(
         item=item,
         group=group,
@@ -598,6 +603,17 @@ def create_todo(
     return item
 
 
+def typed_by_nobody(text, from_outside):
+    """``attachments.link()``'s text before the save for a new text:
+    nothing, or for one from outside (a forwarded mail) the text itself,
+    so its references to other items' files are nobody's new ones and
+    share nothing, as its mention syntax mentions nobody (found
+    2026-12-04, verification round 16: a client mailing an internal
+    file's reference had it shared into the to-do staff filed). The
+    files that came with it are linked anyway: the filer stored them."""
+    return text if from_outside else ""
+
+
 def message_visibility(creator, visible):
     """What clients post is visible to clients (specs/access.md)"""
     return bool(visible) or creator.is_client
@@ -613,11 +629,13 @@ def create_message(
     visible=False,
     category=None,
     also=(),
+    from_outside=False,
 ):
     """Tells those told by default and ``also`` these people
     (``notify_people()``, specs/notifications.md). ``ValueError`` in an
     archived project, read under its lock (``takes_messages()``, decided
-    2026-11-29 by the user: like to-dos); the import brings them anyway."""
+    2026-11-29 by the user: like to-dos); the import brings them anyway.
+    ``from_outside`` as for ``create_todo()``."""
     if not is_importing():
         project = lock_projects(project.pk)[project.pk]
         if not takes_messages(project):
@@ -631,7 +649,9 @@ def create_message(
         creator=creator,
         visible=message_visibility(creator, visible),
     )
-    content = attachments.link(item, content, actor=creator, before="")
+    content = attachments.link(
+        item, content, actor=creator, before=typed_by_nobody(content, from_outside)
+    )
     Message.objects.create(
         item=item, content=content, category=category, last_activity_at=item.created_at
     )

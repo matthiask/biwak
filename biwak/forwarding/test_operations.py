@@ -10,12 +10,14 @@ from django.utils import timezone
 
 from biwak.activity.models import Event, Mention, Notification
 from biwak.files.models import Attachment
+from biwak.files.test_attachments import upload
 from biwak.forwarding import operations
 from biwak.forwarding.models import ForwardedFile, ForwardedMail
 from biwak.forwarding.support import IMAGE, sample
 from biwak.inbound.support import replying
 from biwak.items import operations as ops
 from biwak.items.models import MessageCategory
+from biwak.items.operations import text_of
 from biwak.test_utils import person, project
 
 
@@ -35,6 +37,26 @@ class FilingTestCase(TestCase):
 
     def forwarded(self, name="outlook_en.eml", user=None):
         return operations.store(user or self.ada, sample(name))
+
+    def internal_file(self):
+        """A file of an internal to-do, and a forwarded mail referencing it"""
+        secret = ops.create_todo(
+            todolist=self.internal, title="Secret", creator=self.ada
+        )
+        file = upload(self.project, self.ada, name="secret.png")
+        ops.update_todo(secret, actor=self.ada, notes=file.markdown)
+        forwarded = self.forwarded("gmail_en.eml")
+        forwarded.text = f"See {file.markdown} and <attachment:{file.key}>."
+        forwarded.save()
+        return file, forwarded
+
+    def assertNotShared(self, item, file):
+        """Text from outside shares nothing: the sender's references aren't
+        the filer's (found 2026-12-04, verification round 16)"""
+        self.assertFalse(
+            Attachment.objects.filter(item=item, file=file.file.name).exists()
+        )
+        self.assertIn(f"attachment:{file.key}", text_of(item))
 
 
 class FileAsMessageTest(FilingTestCase):
@@ -97,6 +119,13 @@ class FileAsMessageTest(FilingTestCase):
             item.message.content,
         )
 
+    def test_references_from_outside_share_nothing(self):
+        file, forwarded = self.internal_file()
+        item = operations.file_as_message(
+            forwarded, project=self.project, title="Quote", actor=self.ada
+        )
+        self.assertNotShared(item, file)
+
     def test_only_by_the_forwarder(self):
         forwarded = self.forwarded()
         with self.assertRaises(PermissionDenied):
@@ -155,6 +184,16 @@ class FileAsTodoTest(FilingTestCase):
         self.assertNotIn("wb-mention", html)
         self.assertIn(f"Ask [@Bea](person:{pk}) and [Bea]( &lt;person:{pk}&gt;).", html)
         self.assertIn(f"[b]: person:{pk}", html)
+
+    def test_references_from_outside_share_nothing(self):
+        file, forwarded = self.internal_file()
+        item = operations.file_as_todo(
+            forwarded, todolist=self.shared, title="Export", actor=self.ada
+        )
+        self.assertNotShared(item, file)
+        # Saved again later, they aren't new: still nobody's
+        ops.update_todo(item, actor=self.ada, title="Export again")
+        self.assertNotShared(item, file)
 
     def test_into_a_list_clients_see_the_todo_follows_it(self):
         item = operations.file_as_todo(
