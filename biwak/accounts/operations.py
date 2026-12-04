@@ -13,8 +13,28 @@ from django.utils.crypto import get_random_string
 from django.utils.translation import gettext as _
 from PIL import Image, ImageOps
 
-from biwak.accounts.models import Accent, PushSubscription, Theme
+from biwak.accounts.models import Accent, PushSubscription, Theme, User
 from biwak.images import MAX_PIXELS, TooLarge, open_image
+from biwak.projects import locks
+
+
+# "bwka": the advisory locks' first key for people's addresses, below the
+# organizations' names ("bwko"), which an invitation locks after them
+ADDRESSES_NAMESPACE = int.from_bytes(b"bwka")
+
+
+def lock_addresses(emails):
+    """The locks of the addresses accounts are about to get
+    (``locks.lock_values()``, ignoring case, sorted, all at once), first in
+    the operation: an invitation of two new addresses waited at the email
+    index for another one's insert of the other, a deadlock (found
+    2026-12-04, verification round 17); the Django admin adding one an
+    invitation creates at the same moment failed there (a 500). Whoever
+    comes second finds the account under them."""
+    locks.lock_values(
+        ADDRESSES_NAMESPACE,
+        [User.objects.normalize_email(str(email).strip()) for email in emails],
+    )
 
 
 @transaction.atomic
@@ -25,7 +45,6 @@ def set_name(user, *, full_name, short_name, actor=None):
     (found 2026-12-02, verification round 13), ``PermissionError`` unless
     ``activation.can_change()``."""
     if actor is not None and actor.pk != user.pk:
-        from biwak.accounts.models import User
         from biwak.organizations import activation, operations as org_ops
 
         org_ops.read_person_again(

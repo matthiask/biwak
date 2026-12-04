@@ -13,6 +13,7 @@ from django.urls import reverse
 from biwak.accounts.models import User
 from biwak.audit.models import LoggedAction
 from biwak.items.test_lock_order import Race
+from biwak.projects import locks
 from biwak.teams import operations as team_ops
 from biwak.teams.models import Team, TeamMember
 from biwak.test_utils import external, person, project
@@ -275,3 +276,43 @@ class NameRaceTest(TransactionTestCase):
             self.assertIn("There is a team called", race.errors["second"].messages[0])
         other.refresh_from_db()
         self.assertEqual(other.name, "Other")
+
+
+class DeletedMeanwhileTest(TestCase):
+    """A team deleted after the request read it: renaming saved nothing
+    (``NotUpdated``), changing only its members failed at the commit, both
+    500s (found 2026-12-04, verification round 17). Now gone, a 410
+    saying so."""
+
+    def setUp(self):
+        self.ada = person("Ada")
+        self.bob = person("Bob")
+        self.team = team_ops.create_team(name="Design", members=[], actor=self.ada)
+        self.client.force_login(self.ada)
+        real = team_ops.update_team
+
+        def update_team(team, **kwargs):
+            with locks.meanwhile():
+                Team.objects.filter(pk=team.pk).delete()
+            return real(team, **kwargs)
+
+        self.deleted = mock.patch.object(team_ops, "update_team", update_team)
+
+    def test_renaming_on_the_page(self):
+        with self.deleted:
+            response = self.client.post(
+                reverse("team_edit", args=[self.team.pk]),
+                {"name": "Design 2", "members": [self.bob.pk]},
+            )
+        self.assertContains(response, "Design was deleted meanwhile.", status_code=410)
+
+    def test_members_in_the_api(self):
+        with self.deleted:
+            response = self.client.patch(
+                f"/api/v1/teams/{self.team.pk}/",
+                {"members": [self.bob.pk]},
+                content_type="application/json",
+            )
+        self.assertEqual(response.status_code, 410)
+        self.assertEqual(response.json(), {"detail": "Design was deleted meanwhile."})
+        self.assertFalse(TeamMember.objects.filter(team_id=self.team.pk))

@@ -11,6 +11,7 @@ from django.views.decorators.http import require_POST
 
 from biwak import schedules
 from biwak.accounts.models import Color, User, own_staff
+from biwak.accounts.operations import lock_addresses
 from biwak.activity import feed
 from biwak.activity.models import Action, Event
 from biwak.files import queries as file_queries
@@ -296,6 +297,15 @@ InviteRows = forms.formset_factory(InviteRow, extra=3)
 def _create_project(form, data, *, actor):
     """The new project with its people, invitations and, chosen, the copy of
     a template; ``InvitationError`` rolls it all back"""
+    invites = [
+        row
+        for row in (form.invites.cleaned_data if form.stage == PEOPLE else [])
+        if row.get("email")
+    ]
+    # The invited addresses' locks before anything else, as an invitation
+    # takes them (``lock_addresses()``, found 2026-12-04, verification
+    # round 17)
+    lock_addresses(row["email"] for row in invites)
     project = project_ops.create_project(
         actor=actor,
         # Its lock before the new project's (specs/access.md)
@@ -310,16 +320,15 @@ def _create_project(form, data, *, actor):
         # The personal message in their "added you" mail too (decided
         # 2026-11-29 by the user, verification round 10)
         project_ops.add_member(project, user, actor=actor, message=message)
-    for row in form.invites.cleaned_data if form.stage == PEOPLE else []:
-        if row.get("email"):
-            project_ops.invite(
-                project,
-                email=row["email"],
-                full_name=row["full_name"],
-                organization=row["organization"],
-                actor=actor,
-                message=message,
-            )
+    for row in invites:
+        project_ops.invite(
+            project,
+            email=row["email"],
+            full_name=row["full_name"],
+            organization=row["organization"],
+            actor=actor,
+            message=message,
+        )
     if data.get("template"):
         # After the members: assignees who wouldn't see the copy are added
         project_ops.fill_from_template(project, data["template"], actor=actor)

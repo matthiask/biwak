@@ -509,7 +509,19 @@ on the hot path.
     holding anything else, so they close no cycle; an invitation or a
     move creating an organization takes them before its project locks,
     an invitation those of all its new organizations at once (one by
-    one, two naming them in opposite orders deadlocked).
+    one, two naming them in opposite orders deadlocked). People's
+    addresses too (decided 2026-12-04 by the user, verification round
+    17: two invitations of the same two new addresses deadlocked at the
+    email index): an invitation, "New project" with invitations and the
+    Django admin adding a person or changing an address take them
+    (`lock_addresses()`) first, before the organizations' names. Several
+    namespaces in one operation go in their order (namespace, then key),
+    as one call would take them; a request waits for them at most
+    `LOCK_TIMEOUT` like for any lock, then "busy" (decided 2026-12-04,
+    verification round 17: they're the first lock, so no `lock_timeout`
+    was set and a request waited as long as the holder ran). Under
+    `CHECK_LOCK_ORDER` (tests) taking them after a project lock, a row
+    lock, a write or a higher value's lock is a `LockOrderError`.
   - **Waiting at most 10 seconds** (decided 2026-11-29 by the user,
     verification round 10): a web request waits for a lock at most
     `LOCK_TIMEOUT` (10 seconds; `lock_timeout` set for the transaction

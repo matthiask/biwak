@@ -21,6 +21,7 @@ from django.utils.translation import gettext as _
 
 from biwak.accounts.languages import language_for, supported
 from biwak.accounts.models import Color, NotificationLevel, User, own_staff
+from biwak.accounts.operations import lock_addresses
 from biwak.accounts.readers import reading_as
 from biwak.activity.mails import build_mail, sender
 from biwak.activity.models import Action, LevelOverride, Subscription
@@ -492,6 +493,11 @@ def invite_people(projects, people, *, actor, notify=NOTIFY_TAGGED, message=""):
     # Read again under their locks, as archiving takes them: archived
     # meanwhile, nobody is invited (found 2026-11-29, verification round 9)
     people = list(people)
+    # Its addresses' locks before anything else: two invitations creating
+    # the same two people in opposite orders waited at the email index for
+    # each other, a deadlock (decided 2026-12-04 by the user, verification
+    # round 17); all of them, which are new is known only under them
+    lock_addresses(row["email"] for row in people)
     # Somebody waiting to be activated is activated: their access changes
     # in their projects too, locked with the invitation's, in id order, at
     # the start (``locks.lock_access()``; found 2026-11-29, verification

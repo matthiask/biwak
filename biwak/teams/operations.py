@@ -8,6 +8,7 @@ from django.db import transaction
 from django.utils.translation import gettext as _
 
 from biwak.accounts.models import User
+from biwak.items.operations import Gone
 from biwak.organizations.models import normalize_name
 from biwak.organizations.operations import deleted_meanwhile
 from biwak.projects import locks
@@ -108,6 +109,12 @@ def update_team(team, *, name=None, members=None, actor):
     _check_manage(actor)
     if name is not None:
         lock_name(name)
+    # Its row's lock: deleted meanwhile, gone (found 2026-12-04,
+    # verification round 17: a rename saved nothing, ``NotUpdated``, new
+    # members failed at the commit, both 500s); nor deleted until done
+    if not Team.objects.select_for_update(no_key=True).filter(pk=team.pk):
+        raise Gone(_("%(team)s was deleted meanwhile.") % {"team": team})
+    if name is not None:
         team.name = clean_name(name, instance=team)
         team.save(update_fields=["name"])
     if members is not None:
