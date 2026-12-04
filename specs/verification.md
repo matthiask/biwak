@@ -8,7 +8,7 @@ decided 2026-11-28 by the user).
 **Status:** spec written (2026-11-28); rounds 1, 2 and 3 run on
 2026-11-28; round 2's questions were answered and built the same day,
 round 3's too; rounds 4 and 5 and a second check of the risks run,
-decided and built on 2026-11-29; round 6 run, decided and built on 2026-11-29; round 7 run, decided and built on 2026-11-29; round 8 run, decided and built on 2026-11-29; round 9 run, decided and built on 2026-11-29; round 12 run, decided and built on 2026-12-02; round 13 run, decided and built on 2026-12-02, its and round 12's risks checked, decided and built the same day; round 14 run, decided and built on 2026-12-03, its risks checked, decided and built the same day; round 15 run on 2026-12-04. What's open now is under "Open now";
+decided and built on 2026-11-29; round 6 run, decided and built on 2026-11-29; round 7 run, decided and built on 2026-11-29; round 8 run, decided and built on 2026-11-29; round 9 run, decided and built on 2026-11-29; round 12 run, decided and built on 2026-12-02; round 13 run, decided and built on 2026-12-02, its and round 12's risks checked, decided and built the same day; round 14 run, decided and built on 2026-12-03, its risks checked, decided and built the same day; round 15 run, decided and built on 2026-12-04. What's open now is under "Open now";
 the rounds below are the history (each open list says where it was
 settled).
 
@@ -2664,3 +2664,24 @@ a case twin of somebody invited meanwhile.
 ever given up or failed in production, so `activity/0034` gave up
 nothing (bug 3 left no damage, fixed in the migration for other
 databases); no two accounts' addresses differ only in case (6).
+
+Built (2026-12-04, `fix23-import`, `fix23-notify`, `fix23-files`,
+`fix23-people`): all eleven findings and the decisions above, each in
+its part's spec. Also decided while building: a mail's row names its
+person (`OutgoingMail.person`); a retry goes to their address now and
+is dropped when they were deleted; 0034 leaves a row alone only when
+0032 left it unlinked; a held "added you" mail waiting for its person is
+given up and built again for their next working time; the importer
+reads the list a to-do was read in again under its lock and, merged
+into the other visibility, imports the to-do again; groups' twins are
+made under the to-do's lock, a stray one in another list replaced; a
+file joining a doc unchecks its newest version; the Django admin's
+organization form saves through `update_organization()` (`unchanged=`),
+its domains and name checked as on the pages.
+
+**Left:** a doc never versioned keeps an upload never typed into it
+(the nightly job takes docs by their versions); the check-in summary
+mail keeps its plain link (only question mails got "Open this …");
+edits between opening a Django admin page and saving it aren't detected
+(as before); `_still_inside()`'s second copy of a list may stop following
+a merge (read from the code).
