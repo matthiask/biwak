@@ -2685,3 +2685,72 @@ mail keeps its plain link (only question mails got "Open this …");
 edits between opening a Django admin page and saving it aren't detected
 (as before); `_still_inside()`'s second copy of a list may stop following
 a merge (read from the code).
+
+### The risks checked (2026-12-04)
+
+Round 15's risks and what it built, settled by four agents
+(notifications; files and docs; the import; people and the Django
+admin), read-only in worktrees at `70a7d19f`. Every bug was shown by a
+throwaway test, run again in this session (the two needing threads, 3
+and 6, from the agents' tests and the code).
+
+**To fix**
+
+1. Files, a leak: `share_seen()` checks every foreign reference in the
+   whole stored text against whoever saves now, not only those new in
+   the save, by the one who typed them (`files/attachments.py:213-262`;
+   docs pass every author and typist, `files/operations.py:398`): a
+   client's raw reference to an internal item's file in a visible
+   to-do's notes (or a doc) gets the item its own row, downloadable by
+   the client, as soon as staff save that text for any reason.
+   `files.md` says both "for references the one saving can see" and
+   "whoever pastes it shares it".
+2. Mails: invitations, "Reset sign-in" and security mails carry no
+   `person`: a retry after the address was corrected and the person
+   deactivated goes to the old address (round 15's bug 5 for these
+   kinds; `projects/operations.py:826`, `organizations/activation.py:506`,
+   `accounts/security_mails.py:72`).
+3. Notifications: `forget_after_mail()` (from the outbox, without the
+   project's lock) reads events unlocked and writes their whole `data`
+   back (`activity/notify.py:464-526`); an edit removing a mention at the
+   same moment is undone (the person back in `mentioned`), or the
+   outbox's forgetting is. `bring_back()` and `_follow_text()` race the
+   same way.
+4. Import: `_still_inside()` follows a merge on a second copy of the
+   list (`importer.py:2795-2802`), `_read_through()` moves the mapping
+   keys away from the run's own copy, which never follows again: a list
+   made visible in Basecamp and merged during the run puts its later
+   new and changed to-dos into the trashed source, for good.
+5. Import: a group's twin made in a to-do's transaction stays in the
+   run's mapping cache (`_remember()`, `:3209`) when the transaction is
+   begun again (`_FileGoneMeanwhile`): the retry stops the run with
+   `NotUpdated` (`:829`).
+6. Teams: `_people()` checks members unlocked; one deleted meanwhile
+   (invitation withdrawn) fails at the commit: a 500 on the team form
+   and the API (`teams/operations.py:53-89`).
+7. People: inviting somebody deactivated meanwhile activates them again
+   (`_name_given()` reads them again, `invite_people()` takes them for
+   somebody waiting, `projects/operations.py:331`, `:506`).
+8. Django admin: turning single sign-on off and clearing the domains in
+   one save is refused (`update_organization(domains=[])` before
+   `set_signin()`, `organizations/admin.py:135`, `:148`), a regression of
+   round 15.
+9. Django admin: the person's save writes back the fields the form
+   doesn't show as read before the locks (`last_login`, `invited_at`,
+   `left_at`, preferences; `accounts/admin.py:204`): a first sign-in
+   meanwhile is undone, the person "invited" again.
+
+**No bug or accepted:** a doc without a version is a draft, deleted
+with its uploads after a day; every way a file joins a doc unchecks it;
+an organization merged during the admin's save isn't made again (the
+message names the form's new name); inviting somebody deleted meanwhile
+without a name isn't reachable (a name is required everywhere);
+somebody invited during an import run in other case stops the run at
+the index (raw traceback), the next run is right (`people.md`).
+
+**Small risks left:** `_readdress()` keeps Resend's idempotency key, so
+a retry after an attempt that reached Resend is refused for a day, then
+given up; the `_todo()` retry after a twin's `_upsert()` in the
+"made again" case may hit the mapping's unique constraint; the importer
+matches addresses with Python's `.upper()` ("ß" → "SS"), the index uses
+PostgreSQL's `lower()`.
