@@ -9,6 +9,7 @@ import time_machine
 from django.core import mail
 from django.utils import timezone
 
+from biwak.accounts.models import MailDelivery
 from biwak.activity import lantern, mentions
 from biwak.activity.models import Action, Event, Notification
 from biwak.activity.operations import subscribe, unsubscribe
@@ -516,3 +517,50 @@ class RemovedFromNotesTest(MailsBase):
         )
         first.refresh_from_db()
         self.assertNotIn("mentioned", first.data)
+
+
+class HeldRetryTest(DigestBase):
+    """A mail that waited for the working time, built again after a failed
+    attempt, goes as it would have: keeping when it waited (found
+    2026-12-04, verification round 16: put back as never held, a quiet-hours
+    person's digest waited a day, held mails went separately)"""
+
+    def setUp(self):
+        super().setUp()
+        self.bob.quiet_hours = True
+        self.bob.save()
+        Notification.objects.all().delete()
+
+    def fail_and_edit(self, sent_at):
+        with failing(), self.assertLogs("biwak.outbox.sending", "WARNING"):
+            self.send(sent_at)
+        mail.outbox.clear()
+        comment = Comment.objects.earliest("pk")
+        with time_machine.travel(at(f"{MONDAY} 08:01"), tick=False):
+            self.act(lambda: ops.edit_comment(comment, actor=self.ada, content="Ni 1"))
+        with time_machine.travel(at(f"{MONDAY} 08:02"), tick=False):
+            self.assertEqual(
+                outbox.retry(now=at(f"{MONDAY} 08:02")), {outbox.REBUILT: 1}
+            )
+
+    def test_the_digest(self):
+        self.comment(f"{MONDAY} 02:00", content="Night one")
+        self.send(f"{MONDAY} 02:05")
+        self.fail_and_edit(f"{MONDAY} 08:00")
+        self.send(f"{MONDAY} 08:03")
+        self.assertEqual(len(self.to_bob()), 1)
+        self.send(f"{MONDAY} 12:00")
+        self.assertEqual(self.to_bob(), [])
+
+    def test_held_mails_per_change(self):
+        """Still one mail, the digest's form"""
+        self.bob.mail_delivery = MailDelivery.EACH
+        self.bob.save()
+        self.comment(f"{MONDAY} 02:00", content="Night one")
+        self.comment(f"{MONDAY} 02:00", self.other, content="Night two")
+        self.send(f"{MONDAY} 02:15")
+        self.fail_and_edit(f"{MONDAY} 08:00")
+        self.send(f"{MONDAY} 08:03")
+        (message,) = self.to_bob()
+        self.assertIn("Ni 1", message.body)
+        self.assertIn("Night two", message.body)

@@ -322,7 +322,12 @@ def _put_back(notifications, *, held_at=None):
     """The notifications wait to be mailed again, as never mailed; one
     whose event has an unsent notification for the person since (a
     mention added meanwhile, ``notify._tell()``) goes, that one tells
-    about the event (one unsent notification per person and event)"""
+    about the event (one unsent notification per person and event).
+    ``held_at``: held from then; else when they were held, if they were,
+    stays: what waited for the working time goes as it would have, the
+    digest at its start, held mails per change as one (found 2026-12-04,
+    verification round 16: put back as never held, a quiet-hours
+    person's digest waited a day, held mails went separately)"""
     from biwak.activity.models import Notification
 
     pks = [n.pk for n in notifications]
@@ -330,9 +335,8 @@ def _put_back(notifications, *, held_at=None):
         user=OuterRef("user"), event=OuterRef("event"), sent_at=None
     )
     Notification.objects.filter(Exists(waiting), pk__in=pks).delete()
-    Notification.objects.filter(pk__in=pks).update(
-        sent_at=None, mail=None, held_at=held_at
-    )
+    held = {"held_at": held_at} if held_at else {}
+    Notification.objects.filter(pk__in=pks).update(sent_at=None, mail=None, **held)
 
 
 def _rebuild(row, now):
@@ -340,7 +344,7 @@ def _rebuild(row, now):
     edited after it was built, meanwhile isn't sent with the old text but
     built again: the notifications of deleted comments go, the rest wait
     again for the next ``send_mails``, held while the recipient's mails
-    wait (decided 2026-12-03 by the user, verification round 14, replacing
+    wait, else as they were (``_put_back()``) (decided 2026-12-03 by the user, verification round 14, replacing
     2026-12-02's giving up: a typo fixed dropped the mention's mail). A
     digest likewise, built again with its to-dos; nothing left, no mail.
     The row is given up quietly, saying so. Returns whether it rebuilt."""

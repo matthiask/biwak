@@ -79,8 +79,12 @@ coming in are `notifications.md`.
   `_rebuild()`, result `rebuilt`, "Not sent: a comment was edited or
   deleted since, the mail is built again."): the deleted comments'
   notifications go, the rest wait again, as never mailed, for the next
-  `send_mails` (held while the recipient's mails wait), which builds the
-  mail with the text as it is then, a digest with its "Needs you today"
+  `send_mails` (held while the recipient's mails wait; else held as they
+  were, if they were: what waited for the working time goes as it would
+  have, a quiet-hours person's digest at its start, held mails per change
+  as one; found 2026-12-04, verification round 16: put back as never
+  held, the digest waited a day and held mails went separately), which
+  builds the mail with the text as it is then, a digest with its "Needs you today"
   and "Waiting on others"; nothing left, no mail. Of a notification put
   back whose event has an unsent one for the person since (a mention the
   edit added), only that one waits. A mail given up, held or built
