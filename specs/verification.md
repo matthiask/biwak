@@ -2890,3 +2890,38 @@ Django admin can't answer a conversion's question.
   adds the person the first made (6).
 - Visibility: the completer's name of a to-do completed while internal
   is shown once it's visible, like comments' authors (7, accepted).
+
+### The risks checked (2026-12-04, round 16)
+
+Round 16's risks, settled by one agent, read-only at `d138e085`; every
+bug shown by a throwaway test, run again in this session.
+
+**To fix**
+
+1. Outbox: a retry held for quiet hours or time away is built again as
+   a new row (`_hold_added()`, `_hold()` putting notifications back),
+   whose `created_at` restarts the 24 hours: while the mailer is down a
+   mail is never given up and the admins never told
+   (`outbox/sending.py:418-459`, `:505`).
+2. Check-ins: a question mail's retry goes to somebody removed from
+   "People asked" or whose question was paused meanwhile
+   (`_undeliverable()` checks only that they see the question).
+3. Organizations and teams: names and domains are checked unlocked
+   (`organizations/operations.py:345-391`, `:636`, `:741-757`;
+   `teams/operations.py:82-96`): two creates (or renames) with one name
+   at once are a 500 (`IntegrityError`), with one domain both
+   organizations get it (then every save of either is refused).
+4. Organizations: deleting one merged meanwhile "succeeds" ("… has been
+   deleted.", the API a 200), deleting nothing
+   (`delete_organization()`, `:925-940`, ignores its lock's answer).
+
+**Decided** (2026-12-04, the user): a question mail's retry is dropped
+once the person isn't due for it any more, as `due()` decides (2); a
+held mail built again with a new Resend key may go twice when an
+attempt that timed out had reached Resend (accepted).
+
+**No bug:** the Django admin can't answer a conversion's question, but
+its form refuses that conversion before saving, and the pages, the API
+and the CLI convert; a restore's second merge can't hold anybody's
+typing (the doc's row is locked `FOR UPDATE`, typing needs
+`FOR KEY SHARE`).
