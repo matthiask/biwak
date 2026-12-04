@@ -97,7 +97,14 @@ its item's.
   used (marked unused, a public link's check, mails' plain text, copies
   of lists and repeating to-dos); `files/references.py` finds the code as
   the pages' Markdown does, and everything reading references goes
-  through it (`REFERENCE` alone matches code too). Names in
+  through it (`REFERENCE` alone matches code too). It parses with the
+  pages' own parser (`markdown_parser()`, linkify included) and takes
+  the code spans where its backticks rule made them (decided 2026-12-04
+  by the user, verification round 17: a scanner of its own took
+  backticks in a link's title or destination, an autolink or a
+  linkified URL for code, so a file still shown counted as unused and
+  was deleted); where a span can't be placed in the text it counts as
+  no code, which keeps files. Names in
   `Attachment.markdown` escape backticks, so two of them make no code
   span between them. **Pasted into a
   text, they get the text's item's own row on save** (decided
