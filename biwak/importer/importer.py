@@ -26,7 +26,7 @@ from django.conf import settings
 from django.contrib.contenttypes.models import ContentType
 from django.core.exceptions import ValidationError
 from django.core.files.base import ContentFile
-from django.db import DatabaseError, connection, transaction
+from django.db import DatabaseError, IntegrityError, connection, transaction
 from django.db.models import Max, Q
 from django.utils import timezone, translation
 
@@ -1610,6 +1610,17 @@ class Importer(Resolver):
                 if attempt == LOCK_TRIES - 1:
                     raise
                 organization = again()
+            except IntegrityError:
+                # Somebody with the address added after the run read
+                # everybody (``_people()``): the next run finds them
+                # (decided 2026-12-04 by the user, verification round 15's
+                # risks: a traceback)
+                if not User.objects.filter(email__iexact=email).exists():
+                    raise
+                raise ImportRefused(
+                    f"Somebody with the address {email} (capitals don't count)"
+                    " was added in Biwak meanwhile: run the import again."
+                ) from None
         raise AssertionError("unreachable")
 
     def _misfit(self, name, email, org_name, *, client):

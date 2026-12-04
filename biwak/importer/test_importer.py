@@ -5294,6 +5294,35 @@ class CommandTest(ImportCase):
         )
         self.assertFalse(Item.objects.filter(title="Camp rules").exists())
 
+    def added_meanwhile(self, address):
+        """Somebody with ``address`` added in Biwak after the run read
+        everybody, just before it creates Bob"""
+        original = Importer._create_person
+
+        def create_person(importer, email, *args, **kwargs):
+            if email == "bob@example.org":
+                User.objects.create_user(address, full_name="Bob Example")
+            return original(importer, email, *args, **kwargs)
+
+        with (
+            mock.patch.object(Importer, "_create_person", create_person),
+            self.assertRaisesMessage(
+                CommandError,
+                "Somebody with the address bob@example.org (capitals don't"
+                " count) was added in Biwak meanwhile: run the import again.",
+            ),
+        ):
+            self.call("--account", "1000", "--project", str(support.PROJECT))
+        self.assertEqual(User.objects.filter(email__iexact=address).count(), 1)
+
+    def test_somebody_added_meanwhile_in_other_case(self):
+        """The run stops saying so, not with a traceback (decided 2026-12-04
+        by the user, verification round 15's risks)"""
+        self.added_meanwhile("Bob@example.org")
+
+    def test_somebody_added_meanwhile_with_the_same_address(self):
+        self.added_meanwhile("bob@example.org")
+
     def test_full(self):
         args = ("--account", "1000", "--project", str(support.PROJECT))
         self.call(*args)
