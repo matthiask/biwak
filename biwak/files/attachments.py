@@ -213,8 +213,9 @@ def note_unused(item, keys, *, texts, now=None):
 
 
 def new_references(text, before):
-    """The attachment keys ``text`` references and ``before`` doesn't"""
-    return set(references.keys(text)) - set(references.keys(before))
+    """The attachment keys ``text`` references and ``before`` doesn't
+    have, in code or not (``references.all_keys()``)"""
+    return set(references.keys(text)) - set(references.all_keys(before))
 
 
 def share_seen(item, text, *, typed):

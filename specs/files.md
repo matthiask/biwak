@@ -136,7 +136,14 @@ its item's.
   could see it typed stays a plain "attachment" for good, whoever saves
   the text later; pasting the same reference again doesn't share it
   either (it isn't new), only taking it out and pasting it in a later
-  save. Restoring a version shares nothing: what it brings back was
+  save. A reference leaving code by an edit that doesn't type it
+  (closing a fence, deleting a backtick) is credited to nobody, so it
+  isn't shared (decided 2026-12-04 by the user, verification round 17:
+  staff closing a client's fence shared the client's reference to an
+  internal file): what was in the text before, in code or not
+  (`references.all_keys()`), isn't new in a save, and `live.merge()`
+  counts the copies in code too, sharing only those outside it.
+  Restoring a version shares nothing: what it brings back was
   typed by whoever typed it then (decided 2026-12-04 by the user). A
   forwarded mail filed shares nothing its sender referenced: nobody
   typed it here (found 2026-12-04, verification round 16,

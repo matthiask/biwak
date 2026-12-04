@@ -23,3 +23,78 @@ class ShownAsTheFileTest(Fixture, TestCase):
         self.assertIn(sketch.key, str(render_markdown(notes, self.todo)))
         ops.delete_unused(now=timezone.now() + dt.timedelta(days=2))
         self.assertTrue(Attachment.objects.filter(pk=sketch.pk).exists())
+
+
+class LeavingCodeTest(Fixture, TestCase):
+    """A reference leaving code by an edit that doesn't type it is credited
+    to nobody (decided 2026-12-04 by the user, verification round 17: staff
+    closing a client's fence shared the internal file)"""
+
+    def setUp(self):
+        super().setUp()
+        self.secret_file = upload(self.project, self.ada, name="secret.png")
+        ops.update_todo(self.secret, actor=self.ada, notes=self.secret_file.markdown)
+
+    def copies(self, item):
+        return Attachment.objects.filter(item=item, file=self.secret_file.file.name)
+
+    def test_closing_a_fence(self):
+        ops.update_todo(
+            self.todo,
+            actor=self.cleo,
+            notes=f"```\nnpm install\n{self.secret_file.markdown}",
+        )
+        self.todo.todo.refresh_from_db()
+        notes = self.todo.todo.notes.replace("install\n", "install\n```\n")
+        ops.update_todo(self.todo, actor=self.ada, notes=notes)
+        self.assertFalse(self.copies(self.todo).exists())
+        self.todo.todo.refresh_from_db()
+        self.assertIn(self.secret_file.key, self.todo.todo.notes)
+
+    def test_typed_outside_code_is_still_shared(self):
+        ops.update_todo(self.todo, actor=self.cleo, notes="`npm install`")
+        ops.update_todo(
+            self.todo, actor=self.ada, notes=f"`npm` {self.secret_file.markdown}"
+        )
+        self.assertTrue(self.copies(self.todo).exists())
+
+    def type_(self, doc, user, text):
+        from biwak.collab import live, ytext
+
+        live.prepare(doc.pk)
+        live.append(doc.pk, ytext.edit(live.load(doc.pk), text), user)
+
+    def doc(self):
+        return ops.create_doc(
+            project=self.project, title="Minutes", creator=self.cleo, visible=True
+        )
+
+    def test_doc_removing_a_backtick(self):
+        from biwak.files import operations
+
+        doc = self.doc()
+        ref = self.secret_file.markdown
+        self.type_(doc, self.cleo, f"# Minutes\n\nRun `x {ref}`")
+        operations.save_live(doc.pk)
+        self.type_(doc, self.ada, f"# Minutes\n\nRun x {ref}`")
+        operations.save_live(doc.pk)
+        self.assertFalse(self.copies(doc).exists())
+
+    def test_doc_removing_a_backtick_in_the_same_save(self):
+        from biwak.files import operations
+
+        doc = self.doc()
+        ref = self.secret_file.markdown
+        self.type_(doc, self.cleo, f"# Minutes\n\nRun `x {ref}`")
+        self.type_(doc, self.ada, f"# Minutes\n\nRun x {ref}`")
+        operations.save_live(doc.pk)
+        self.assertFalse(self.copies(doc).exists())
+
+    def test_doc_typed_outside_code_is_still_shared(self):
+        from biwak.files import operations
+
+        doc = self.doc()
+        self.type_(doc, self.cleo, "# Minutes\n\nRun `x`")
+        self.type_(doc, self.ada, f"# Minutes\n\nRun `x` {self.secret_file.markdown}")
+        operations.save_live(doc.pk)
+        self.assertTrue(self.copies(doc).exists())

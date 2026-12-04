@@ -75,7 +75,7 @@ def _line_starts(text):
 
 def _pattern(line):
     r"""``line`` of an inline token's text as found in its source line: a
-    table cell's ``|`` was ``\\|`` there"""
+    table cell's ``|`` was ``\|`` there"""
     return "".join(r"\\?\|" if char == "|" else re.escape(char) for char in line)
 
 
@@ -204,6 +204,15 @@ def matches(text, pattern=REFERENCE):
 def keys(text):
     """The keys ``text`` references, in order (repeated as often)"""
     return [m[1] for m in matches(text)]
+
+
+def all_keys(text):
+    """The keys ``text`` mentions, in code too: what was in a text before
+    a save, so a reference leaving code by an edit that doesn't type it
+    (closing a fence, deleting a backtick) isn't new in it (decided
+    2026-12-04 by the user, verification round 17: credited to the
+    editor, it was shared)"""
+    return [m[1] for m in REFERENCE.finditer(text or "")]
 
 
 def sub(pattern, function, text):
