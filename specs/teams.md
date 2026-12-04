@@ -38,6 +38,11 @@ Named "team" because "group" is a list's heading (`core.md`).
   deleted meanwhile.") or the API's 400 ("Nobody with the ID …"), not a
   500 at the commit (found 2026-12-04, the risks of verification round
   15).
+- **Changing a team locks its row** (`FOR NO KEY UPDATE`, after the
+  name's lock): deleted meanwhile, renaming or changing the members is
+  "Design was deleted meanwhile." (`Gone`, a 410 on the page and in the
+  API; found 2026-12-04, verification round 17: a rename was a 500,
+  `NotUpdated`, members alone a 500 at the commit).
 - `Team(name)`, `TeamMember(team, user)` (`biwak/teams/`), through
   operations (`operations.py`), audited
   (`audit_tables()`). Names up to 100 characters (confirmed by the user

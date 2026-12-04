@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Biwak\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-04 16:50+0100\n"
+"POT-Creation-Date: 2026-12-04 16:52+0100\n"
 "PO-Revision-Date: 2026-11-22 14:00+0100\n"
 "Last-Translator: Biwak\n"
 "Language-Team: German\n"
@@ -6724,6 +6724,11 @@ msgstr "Es gibt bereits ein Team namens „%(name)s“."
 #, python-format
 msgid "Nobody with the ID %(ids)s."
 msgstr "Niemand mit der ID %(ids)s."
+
+#: biwak/teams/operations.py
+#, python-format
+msgid "%(team)s was deleted meanwhile."
+msgstr "%(team)s wurde inzwischen gelöscht."
 
 #: biwak/teams/picking.py biwak/templates/organizations/person.html
 #: biwak/templates/teams/team_detail.html
