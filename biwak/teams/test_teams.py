@@ -4,11 +4,13 @@ externals see, clients never do"""
 
 import json
 import re
+from unittest import mock
 
 from django.core.exceptions import ValidationError
 from django.test import TestCase
 from django.urls import reverse
 
+from biwak.accounts.models import User
 from biwak.audit.models import LoggedAction
 from biwak.teams import operations as team_ops
 from biwak.teams.models import Team, TeamMember
@@ -218,3 +220,34 @@ class PagesTest(TestCase):
         response = self.client.post(reverse("team_delete", args=[self.team.pk]))
         self.assertRedirects(response, reverse("people") + "#teams")
         self.assertFalse(Team.objects.exists())
+
+    def test_a_member_deleted_meanwhile(self):
+        """The form's error on the members, naming them (found 2026-12-04,
+        the risks of verification round 15)"""
+        nina = person("Nina", client=True)
+        real = team_ops._people
+
+        def deleted(members):
+            User.objects.filter(pk=nina.pk).delete()
+            return real(members)
+
+        self.client.force_login(self.bob)
+        with mock.patch.object(team_ops, "_people", deleted):
+            response = self.client.post(
+                reverse("team_edit", args=[self.team.pk]),
+                {"name": "Designers", "members": [self.ada.pk, nina.pk]},
+            )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.context["form"].errors,
+            {
+                "members": [
+                    (
+                        "The account of Nina Example, Example Client Ltd"
+                        " was deleted meanwhile."
+                    )
+                ]
+            },
+        )
+        self.team.refresh_from_db()
+        self.assertEqual(self.team.name, "Design team")

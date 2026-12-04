@@ -3,12 +3,13 @@ own staff change, clients get 404"""
 
 import json
 
-from django.test import TestCase
+from django.test import Client, TestCase, TransactionTestCase
 
 from biwak import test_cli
-from biwak.accounts.models import APIToken
+from biwak.accounts.models import APIToken, User
+from biwak.items.test_lock_order import Race
 from biwak.teams import operations as team_ops
-from biwak.teams.models import Team
+from biwak.teams.models import Team, TeamMember
 from biwak.test_utils import external, person, project
 
 
@@ -101,6 +102,36 @@ class APITest(TestCase):
         self.assertFalse(Team.objects.filter(pk=team["id"]).exists())
         self.assertEqual(
             self.api(self.bob, "get", f"teams/{team['id']}/").status_code, 404
+        )
+
+
+class DeletedMeanwhileTest(TransactionTestCase):
+    """A member deleted while the team is saved (an invitation withdrawn):
+    the people's rows are locked, so it's the API's 400, not a 500 at the
+    commit (found 2026-12-04, the risks of verification round 15)"""
+
+    def test_a_member_deleted_meanwhile(self):
+        ada = person("Ada")
+        nina = person("Nina", client=True)
+        team = team_ops.create_team(name="Design team", members=[ada], actor=ada)
+        client = Client()
+        client.force_login(ada)
+        responses = []
+        race = Race(
+            lambda: User.objects.filter(pk=nina.pk).delete(),
+            lambda: responses.append(
+                client.patch(
+                    f"/api/v1/teams/{team.pk}/",
+                    {"members": [ada.pk, nina.pk]},
+                    content_type="application/json",
+                )
+            ),
+        )
+        self.assertEqual(race.errors, {})
+        self.assertEqual(responses[0].status_code, 400)
+        self.assertIn(f"Nobody with the ID {nina.pk}.", responses[0].json()["detail"])
+        self.assertEqual(
+            list(TeamMember.objects.values_list("user", flat=True)), [ada.pk]
         )
 
 
