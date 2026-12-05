@@ -49,7 +49,12 @@ def managing(request):
 def team_for(request, pk):
     seeing(request)
     team = get_object_or_404(Team, pk=pk)
-    [members] = [people for t, people in visible_teams(request.user) if t.pk == pk]
+    # Deleted since the line before: not found either
+    members = next(
+        (people for t, people in visible_teams(request.user) if t.pk == pk), None
+    )
+    if members is None:
+        raise HttpError(404, _("Not found."))
     return team, members
 
 
@@ -115,6 +120,8 @@ def team_delete(request, team_id: int):
     """Deletes the team; returns it. Assignees, subscribers and mentions
     picked with it stay."""
     managing(request)
-    out = team_out(*team_for(request, team_id))
-    team_ops.delete_team(Team.objects.get(pk=team_id), actor=request.user)
+    team, members = team_for(request, team_id)
+    out = team_out(team, members)
+    # Deleted meanwhile: 410 (``ops.Gone``)
+    team_ops.delete_team(team, actor=request.user)
     return out

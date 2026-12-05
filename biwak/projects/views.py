@@ -11,7 +11,6 @@ from django.views.decorators.http import require_POST
 
 from biwak import schedules
 from biwak.accounts.models import Color, User, own_staff
-from biwak.accounts.operations import lock_addresses
 from biwak.activity import feed
 from biwak.activity.models import Action, Event
 from biwak.files import queries as file_queries
@@ -294,41 +293,30 @@ InviteRows = forms.formset_factory(InviteRow, extra=3)
 
 
 @transaction.atomic
-def _create_project(form, data, *, actor):
+def _create_project(data, rows, *, actor):
     """The new project with its people, invitations and, chosen, the copy of
-    a template; ``InvitationError`` rolls it all back"""
+    a template; ``InvitationErrors`` rolls it all back. All the rows in one
+    invitation, as the invite page's (``create_project(invite=)``): its
+    locks before the project is written (found 2026-12-05, verification
+    round 18: a row each, locked out of order)."""
     invites = [
-        row
-        for row in (form.invites.cleaned_data if form.stage == PEOPLE else [])
-        if row.get("email")
+        {
+            field: row.cleaned_data[field]
+            for field in ["email", "full_name", "organization"]
+        }
+        for row in rows
     ]
-    # The invited addresses' locks before anything else, as an invitation
-    # takes them (``lock_addresses()``, found 2026-12-04, verification
-    # round 17)
-    lock_addresses(row["email"] for row in invites)
     project = project_ops.create_project(
         actor=actor,
-        # Its lock before the new project's (specs/access.md)
         template=data.get("template"),
+        members=[*data.get("people", []), *data.get("staff", [])],
+        invite=invites,
+        message=data.get("message", ""),
         **{
             field: data[field]
             for field in ["name", "description", "is_all_access", "color"]
         },
     )
-    message = project_ops.clean_message(data.get("message", ""))
-    for user in [*data.get("people", []), *data.get("staff", [])]:
-        # The personal message in their "added you" mail too (decided
-        # 2026-11-29 by the user, verification round 10)
-        project_ops.add_member(project, user, actor=actor, message=message)
-    for row in invites:
-        project_ops.invite(
-            project,
-            email=row["email"],
-            full_name=row["full_name"],
-            organization=row["organization"],
-            actor=actor,
-            message=message,
-        )
     if data.get("template"):
         # After the members: assignees who wouldn't see the copy are added
         project_ops.fill_from_template(project, data["template"], actor=actor)
@@ -379,10 +367,21 @@ def project_create(request):
                 organizations=data["organizations"],
             )
         else:
+            # The rows with an address, in the invitation's order
+            rows = [
+                row
+                for row in (form.invites.forms if form.stage == PEOPLE else [])
+                if row.cleaned_data.get("email")
+            ]
             try:
-                project = _create_project(form, data, actor=request.user)
-            except project_ops.InvitationError as exc:
-                form.add_error(None, str(exc))
+                project = _create_project(data, rows, actor=request.user)
+            except project_ops.InvitationErrors as exc:
+                # Each on its row, as on the invite page
+                for index, message in exc.errors.items():
+                    rows[index].add_error(None, message)
+                form.add_error(
+                    None, _("Nobody has been invited: correct the rows marked below.")
+                )
             else:
                 return redirect(project)
     template = _template_of(request, form)

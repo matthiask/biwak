@@ -3,7 +3,7 @@
 
 from unittest import mock
 
-from django.test import TestCase, TransactionTestCase, override_settings
+from django.test import Client, TestCase, TransactionTestCase, override_settings
 from django.urls import reverse
 
 from biwak.accounts.models import User
@@ -300,4 +300,51 @@ class AdminAddingTest(TransactionTestCase):
         self.assertContains(
             responses[0],
             "Another account has this address already (capitals don&#x27;t count).",
+        )
+
+
+class WithdrawnMeanwhileTest(TransactionTestCase):
+    def test_withdrawn_between_the_read_and_the_invitation(self):
+        """The invite page reads who has an account under the addresses'
+        locks: their rows create no organization. A withdrawal in between
+        deleted the person, and the invitation created them anew without
+        the organization the row named (found 2026-12-05, the risks of
+        verification round 18). Withdrawing takes the address's lock
+        first: it waits for the invitation, and withdraws it as made."""
+        ada = person("Ada", is_admin=True)
+        other = project("Other", members=[ada])
+        website = project("Website", members=[ada])
+        [invited] = project_ops.invite_people(
+            [other],
+            [{"email": "dora@example.net", "full_name": "Dora Example"}],
+            actor=ada,
+        )
+        client = Client()
+        client.force_login(ada)
+        responses = []
+        race = Race(
+            lambda: responses.append(
+                client.post(
+                    reverse("invite_people"),
+                    invite_data(
+                        [website],
+                        {
+                            "email": "dora@example.net",
+                            "full_name": "Dora Example",
+                            "organization": "Beta Ltd",
+                            "create_organization": "on",
+                        },
+                    ),
+                )
+            ),
+            lambda: project_ops.withdraw_invitation(
+                User.objects.get(pk=invited.user.pk), actor=ada
+            ),
+            # After the page's read of who has an account
+            pause="biwak.projects.operations.invite_people",
+        )
+        self.assertEqual(race.errors, {})
+        self.assertEqual(responses[0].status_code, 302)
+        self.assertFalse(
+            User.objects.filter(email="dora@example.net", organization=None)
         )

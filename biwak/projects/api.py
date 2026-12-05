@@ -259,9 +259,9 @@ def project_create(request, data: ProjectIn):
             color=data.color,
             actor=request.user,
             template=template,
+            # Their rows locked in one id order before it's written
+            members=members,
         )
-        for user in members:
-            project_ops.add_member(project, user, actor=request.user)
         if template is not None:
             project_ops.fill_from_template(project, template, actor=request.user)
     return Status(201, project_out(project, request.user))

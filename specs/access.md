@@ -464,8 +464,11 @@ on the hot path.
     creating them) locks its row
     `FOR KEY SHARE` after their own and reads it again (an invitation
     locks the rows of every person of the round who has an account
-    before: found 2026-12-04, verification round 16, a deadlock with a
-    merge)
+    before, in the same statement as those of the people waiting to be
+    activated, `lock_access(rows=)`, and "New project" those of the
+    people picked too, all before writing the project: found
+    2026-12-04, verification round 16, and 2026-12-05, round 18,
+    deadlocks with a merge)
     (`org_ops.lock_joined()`): merged or deleted meanwhile, "…was merged
     into another one or deleted meanwhile."; made the own one or no
     longer, `Busy` (the projects locked were chosen by it); another kind,
@@ -512,8 +515,10 @@ on the hot path.
     one, two naming them in opposite orders deadlocked). People's
     addresses too (decided 2026-12-04 by the user, verification round
     17: two invitations of the same two new addresses deadlocked at the
-    email index): an invitation, "New project" with invitations and the
-    Django admin adding a person or changing an address take them
+    email index): an invitation, "New project" with invitations,
+    withdrawing an invitation (found 2026-12-05, the risks of
+    verification round 18) and the Django admin adding a person or
+    changing an address take them
     (`lock_addresses()`) first, before the organizations' names. Several
     namespaces in one operation go in their order (namespace, then key),
     as one call would take them; a request waits for them at most

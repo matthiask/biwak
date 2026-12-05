@@ -387,7 +387,18 @@ audit log), delete only without people. Externals manage none
   organizations involved can't change in that step (hidden there), so
   nothing is filled in again for them. Everybody picked becomes a
   member, the invitations go out with the project, and an invitation
-  that fails adds nothing. `form_response(template=)` takes a template
+  that fails adds nothing. The rows are one invitation, as on the invite
+  page (`create_project(members=, invite=)`, `invite_people()`): a
+  refused row says so on the row ("Nobody has been invited: correct the
+  rows marked below."), and the invitation's locks
+  (`lock_invitation()`: the addresses', the projects of people waiting
+  to be activated with the template's, then the rows of everybody
+  picked or with an account at the rows' addresses in one id order) are
+  taken before the project is written (found 2026-12-05, verification
+  round 18: a row each, an existing person's row locked after a new
+  one's organization deadlocked with a merge, and somebody waiting took
+  another project's lock after the new one was written). The API's
+  `POST projects/` adds `member_ids` the same way. `form_response(template=)` takes a template
   extending `modal_form.html` (block `fields`) for the rows.
 - **The project page's "Members"** (decided 2026-11-28 by the user,
   GitHub issue #4: "a compact row of avatars", "the names of

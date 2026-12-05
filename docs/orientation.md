@@ -313,7 +313,8 @@ all their projects. Somebody invited by somebody else at the same moment
 is added like a person who has an account. If a row can't be invited
 (somebody who left, who needs activating first, your own staff invited
 by somebody who isn't an admin, an organization merged into another one
-meanwhile), nobody is, and the form says which row is wrong.
+meanwhile), nobody is, and the form says which row is wrong; among a
+new project's invite rows the project isn't added either.
 
 **A personal message:** below the rows (on the invitation form and
 among a new project's invite rows) you can add a few lines for

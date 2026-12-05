@@ -209,7 +209,12 @@ The form is `biwak/projects/invitations.py` with `frontend/invite.js`;
   meanwhile, their row creates no organization and the page says
   "… has an account already and stays with …" as for anybody with one
   (found 2026-12-04, the risks of verification round 17: it said
-  nothing). A new organization the page saw free and somebody created
+  nothing). Withdrawing an invitation takes the address's lock first
+  too: it waits for such an invitation and withdraws what it made, or
+  goes first and the row invites somebody new, into the organization
+  it names (found 2026-12-05, the risks of verification round 18:
+  withdrawn in between, the person was created anew without it). A new
+  organization the page saw free and somebody created
   meanwhile refuses its row with "Beta Ltd was created meanwhile: pick
   it." (decided 2026-12-04 by the user, verification round 17: a 500).
 - The new-project modal invites from its rows the same way, filled in
