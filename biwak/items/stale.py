@@ -18,6 +18,7 @@ from django.core import signing
 from django.db import transaction
 from django.db.models import (
     DateTimeField,
+    Exists,
     F,
     Func,
     Max,
@@ -491,7 +492,10 @@ def still_warned(user, pks, now):
     still stale at ``now`` (the run's rule): not commented on, kept,
     completed or archived since the run; none for clients (found
     2026-12-04, verification round 17: staff made a client after the run
-    got the mail)"""
+    got the mail), nor unsubscribed from by them since the warning
+    (decided 2026-12-05 by the user, verification round 18)"""
+    from biwak.activity.models import Unsubscription
+
     if user.is_client:
         return []
     return list(
@@ -502,6 +506,15 @@ def still_warned(user, pks, now):
             todo__stale_warned_at__isnull=False,
         )
         .filter(pk__in=stale_todos(now).values("pk"))
+        .exclude(
+            Exists(
+                Unsubscription.objects.filter(
+                    user=user,
+                    item=OuterRef("pk"),
+                    created_at__gte=OuterRef("todo__stale_warned_at"),
+                )
+            )
+        )
         .select_related("project", "parent", "todo")
         .order_by("project__name", "project_id", "parent__position", "position")
     )

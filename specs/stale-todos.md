@@ -187,7 +187,11 @@ obsolete:
   retry of the mail (the outbox) is built again without the to-dos the
   person can't see or that aren't stale any more, and waits for the
   working time or the return (decided 2026-12-04 by the user,
-  verification round 16; `mail-sending.md`).
+  verification round 16; `mail-sending.md`). To-dos the person
+  unsubscribed from since the warning are left out of the mail, when
+  it's first sent and at its retries (`still_warned()`; decided
+  2026-12-05 by the user, verification round 18: they were still
+  named).
 - **One mail per person and day**, plain text and HTML, in
   `language_for(recipient)`: subject "[Biwak] 12 to-dos will be marked
   as obsolete" (`ngettext`; decided 2026-11-26), heading the same with
