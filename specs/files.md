@@ -97,7 +97,10 @@ its item's.
   used (marked unused, a public link's check, mails' plain text, copies
   of lists and repeating to-dos); `files/references.py` finds the code as
   the pages' Markdown does, and everything reading references goes
-  through it (`REFERENCE` alone matches code too). It parses with the
+  through it (`REFERENCE` alone matches code too); its `sub()` leaves a
+  match starting or ending in code as written, so mails' plain text
+  doesn't replace `[name](attachment:KEY)` whose key is in code (found
+  2026-12-05, verification round 18's risks). It parses with the
   pages' own parser (`markdown_parser()`, linkify included) and takes
   the code spans where its backticks rule made them (decided 2026-12-04
   by the user, verification round 17: a scanner of its own took
@@ -106,7 +109,11 @@ its item's.
   was deleted); where a span can't be placed in the text it counts as
   no code, which keeps files. Names in
   `Attachment.markdown` escape backticks, so two of them make no code
-  span between them. **Pasted into a
+  span between them; forwarded files' (`ForwardedFile.markdown`) and the
+  "too large" lines of forwarded mails and replies the same way, one
+  function (`files.models.markdown_name()`; found 2026-12-05,
+  verification round 18: forwarded files' names didn't, the first of two
+  shown as code). **Pasted into a
   text, they get the text's item's own row on save** (decided
   2026-11-29 by the user, verification round 5): a row pointing at the
   same stored file with a new key, the stored text changed to it
@@ -152,7 +159,13 @@ its item's.
   (`attachments.attach()`), whatever the text around them does, a fence
   the text leaves open closed above them (`references.closed()`; decided
   2026-12-04 by the user, verification round 17: in code they were
-  never linked and deleted the next day). The import makes its own rows (`specs/import-basecamp.md`) and
+  never linked and deleted the next day). Those linked in code
+  (`Attachment.linked_in_code`) go once their key is in no text of the
+  item at all, in code or not, and stay while it's still in code
+  (decided 2026-12-05 by the user, verification round 18: never marked
+  unused, they stayed for good; `attachments.used()`, which
+  `mark_unused()`, `note_unused()` and `delete_unused()` ask, so every
+  text's save, docs' versions and the nightly job alike). The import makes its own rows (`specs/import-basecamp.md`) and
   shares nothing.
   Images inline, scaled to the text's width.
 - **Edited out:** a file edited out of a text goes, unless another text

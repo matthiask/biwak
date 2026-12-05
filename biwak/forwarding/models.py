@@ -13,7 +13,13 @@ from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
-from biwak.files.models import KEY_CHARS, KEY_LENGTH, ContentTypeMixin, storage_name
+from biwak.files.models import (
+    KEY_CHARS,
+    KEY_LENGTH,
+    ContentTypeMixin,
+    markdown_name,
+    storage_name,
+)
 
 
 # Unfiled mails are deleted after this many days by fairy_tasks
@@ -99,8 +105,10 @@ class ForwardedFile(ContentTypeMixin, models.Model):
 
     @property
     def markdown(self):
-        """What the text gets until it's filed: an image or a link"""
-        name = re.sub(r"([\\\[\]])", r"\\\1", " ".join(self.name.split()))
+        """What the text gets until it's filed: an image or a link, the
+        name escaped like attachments' (found 2026-12-05, verification
+        round 18: backticks weren't)"""
+        name = markdown_name(self.name)
         return f"{'!' if self.is_image else ''}[{name}](forwarded:{self.key})"
 
 

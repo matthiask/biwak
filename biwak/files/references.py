@@ -216,12 +216,20 @@ def all_keys(text):
 
 
 def sub(pattern, function, text):
-    """``pattern.sub(function, text)`` outside code"""
+    """``pattern.sub(function, text)`` outside code: a match starting or
+    ending in code is left as written (a labelled reference whose key is
+    in code, verification round 18's risks)"""
     text = text or ""
     if _MARKER not in text:
         return text
     ranges = _code(text)
-    return pattern.sub(lambda m: m[0] if _in(ranges, m.start()) else function(m), text)
+
+    def outside(m):
+        if _in(ranges, m.start()) or _in(ranges, m.end() - 1):
+            return m[0]
+        return function(m)
+
+    return pattern.sub(outside, text)
 
 
 def replace(text, key, new_key):

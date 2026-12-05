@@ -34,6 +34,7 @@ from biwak.activity import mentions
 from biwak.activity.mails import sender
 from biwak.activity.notify import can_see
 from biwak.files import attachments, references
+from biwak.files.models import markdown_name
 from biwak.forwarding import operations as forwarding
 from biwak.inbound.models import InboundMessage, InboundStatus, ReplyToken
 from biwak.inbound.strip import reply_text
@@ -271,7 +272,7 @@ def _post_stored(message, token, text, uploaded, skipped):
     with translation.override(language_for(user)):
         too_large = [
             _("An attachment was too large and is not included: %(name)s")
-            % {"name": name}
+            % {"name": markdown_name(name)}
             for name in skipped
         ]
     # Read as the person writing, like the API: their ``@localpart`` of a

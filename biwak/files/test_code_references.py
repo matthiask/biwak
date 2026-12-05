@@ -98,3 +98,23 @@ class LeavingCodeTest(Fixture, TestCase):
         self.type_(doc, self.ada, f"# Minutes\n\nRun `x` {self.secret_file.markdown}")
         operations.save_live(doc.pk)
         self.assertTrue(self.copies(doc).exists())
+
+
+class MailsPlainTextTest(Fixture, TestCase):
+    """Mails' plain text leaves code as written, also where a labelled
+    reference starts outside it and its key is in code (verification round
+    18's risks)"""
+
+    def test_key_in_code(self):
+        from biwak.activity.mails import absolute, plain_text
+
+        sketch = upload(self.project, self.ada)
+        ops.update_todo(self.secret, actor=self.ada, notes=sketch.markdown)
+        own = upload(self.project, self.ada, name="own.png")
+        ops.update_todo(self.todo, actor=self.ada, notes=own.markdown)
+        text = f"See [notes `x](attachment:{sketch.key})` and {own.markdown}"
+        self.assertEqual(
+            plain_text(text, self.todo),
+            f"See [notes `x](attachment:{sketch.key})` and "
+            f"![{own.name}]({absolute(own.get_absolute_url())})",
+        )

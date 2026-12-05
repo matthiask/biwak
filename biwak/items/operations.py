@@ -1017,8 +1017,18 @@ def mark_unused(item, previous):
     (``delete_unused()``; decided 2026-12-03 by the user, verification
     round 14: deleted at once, a form open meanwhile saved a dead
     reference). Call it once the new text is stored. Docs typed live mark
-    theirs when a version starts (``files.operations``)."""
-    if keys := references.keys(previous):
+    theirs when a version starts (``files.operations``). Those linked in
+    code (``attachments.attach()``) also when ``previous`` had them in
+    code (decided 2026-12-05 by the user, verification round 18: never
+    marked, they stayed for good)."""
+    keys = set(references.keys(previous))
+    if in_code := set(references.all_keys(previous)) - keys:
+        keys |= set(
+            Attachment.objects.filter(
+                item=item, key__in=in_code, linked_in_code=True
+            ).values_list("key", flat=True)
+        )
+    if keys:
         attachments.note_unused(item, keys, texts=texts_of(item))
 
 
@@ -1051,13 +1061,17 @@ def _delete_unused(pk, cutoff):
         return 0
     if item.kind == Kind.DOC:
         _lock_docs(item)
-    used = set()
-    for text in texts_of(item):
-        used |= set(references.keys(text))
+    rows = list(
+        Attachment.objects
+        .filter(item=item, unused_since__lt=cutoff)
+        .select_for_update(skip_locked=True)
+        .order_by("pk")
+    )
+    used = attachments.used(
+        [(row.key, row.linked_in_code) for row in rows], texts_of(item)
+    )
     count = 0
-    for attachment in Attachment.objects.filter(
-        item=item, unused_since__lt=cutoff
-    ).select_for_update(skip_locked=True):
+    for attachment in rows:
         if attachment.key in used:
             Attachment.objects.filter(pk=attachment.pk).update(unused_since=None)
         else:
