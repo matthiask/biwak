@@ -479,14 +479,18 @@ def _skip_waiting(user, item):
     list's new to-dos and column moves, a folder's new posts, unless
     they're subscribed to that item themselves (decided 2026-11-29 by the
     user, verification round 5)."""
+    _skip(_skipped(user, item, Notification.objects.filter(user=user, sent_at=None)))
+
+
+def _skipped(user, item, notifications):
+    """Those of ``notifications`` (the person's) unsubscribing from the item
+    skips (``_skip_waiting()``), their IDs"""
     inside = list(Item.objects.descendants(item).values_list("pk", flat=True))
     waiting = list(
-        Notification.objects.filter(
+        notifications.filter(
             Q(event__item=item)
             | Q(event__item__in=inside)
-            | Q(event__data__to_id=item.pk),
-            user=user,
-            sent_at=None,
+            | Q(event__data__to_id=item.pk)
         ).values_list("pk", "event__item", "event__action", "event__data")
     )
     subscribed = set(
@@ -494,7 +498,7 @@ def _skip_waiting(user, item):
             user=user, item__in={pk for _n, pk, _a, _d in waiting} - {item.pk}
         ).values_list("item", flat=True)
     )
-    skipped = [
+    return [
         pk
         for pk, item_id, action, data in waiting
         # A move into the list tells only its watchers (``notify.moved_in()``)
@@ -507,11 +511,41 @@ def _skip_waiting(user, item):
         and user.pk not in data.get("mentioned", ())
         and not (action == Action.ASSIGNED and user.pk in data.get("assignees", ()))
     ]
-    if skipped:
+
+
+def _skip(pks):
+    if pks:
         now = timezone.now()
-        Notification.objects.filter(pk__in=skipped).update(
+        Notification.objects.filter(pk__in=pks).update(
             sent_at=now, skipped=True, pushed_at=Coalesce("pushed_at", now)
         )
+
+
+def unsubscribed_since(user, notifications):
+    """Those of the person's ``notifications`` (mailed, about to be put
+    back: ``outbox.sending``) about items they unsubscribed from since the
+    notifications were made which unsubscribing would have skipped
+    (``_skip_waiting()``), their IDs: they were marked mailed then, and
+    unsubscribing passed them by (found 2026-12-05, verification round 18:
+    a digest built again after a failed attempt named them)"""
+    notifications = list(notifications)
+    if not notifications:
+        return set()
+    since = min(n.created_at for n in notifications)
+    among = Notification.objects.filter(pk__in=[n.pk for n in notifications])
+    skipped = set()
+    for unsubscription in Unsubscription.objects.filter(
+        user=user, created_at__gt=since
+    ).select_related("item"):
+        skipped.update(_skipped(user, unsubscription.item, among))
+    return skipped
+
+
+def skip_unsubscribed(user, notifications):
+    """The person's ``notifications`` put back to be mailed again are
+    skipped as unsubscribing skips what waits, for the items they
+    unsubscribed from since (``unsubscribed_since()``)"""
+    _skip(unsubscribed_since(user, notifications))
 
 
 def is_subscribed(user, item):

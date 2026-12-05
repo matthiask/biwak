@@ -533,7 +533,13 @@ morning went to somebody away until Wednesday, its retries at night):
 built again for the start of their working time or their return, the
 old row given up quietly ("Not sent: the recipient's mails wait, it goes
 with the mail after."). Rows made before the actor was kept go as they
-are.
+are. A held one is replaced by a later one for the same person and
+project (decided 2026-12-05 by the user, verification round 18: removed
+and added again overnight gave two identical mails): given up quietly
+("Not sent: a later mail about the project replaces it."), built again
+naming the rest when it names other projects too; the later one carries
+on how long it was tried (`outbox.sending.replace_added()`). Not a
+member any more when it's released, it's dropped as above.
 
 Notification records are kept
 (decided 2026-11-21: small rows, pruned only if the table actually grows

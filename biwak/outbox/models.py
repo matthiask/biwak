@@ -113,6 +113,11 @@ class OutgoingMail(models.Model):
     # ``{"todos": [item pks]}`` of the stale to-dos mail. None for other
     # mails, and those made before it was stored.
     source = models.JSONField(_("built from"), null=True, blank=True)
+    # The language it was built in, of a mail to one person (``person``):
+    # a retry after they switched theirs is built again in the new one
+    # (decided 2026-12-05 by the user, verification round 18). Empty for
+    # rows made before it was stored.
+    language = models.CharField(_("language"), max_length=10, blank=True)
     # How long the mails it continues were tried before (held or rebuilt by
     # the outbox): it's given up after 24 hours of trying in all
     # (``sending.tried()``; found 2026-12-04, the risks of verification

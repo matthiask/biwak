@@ -5,6 +5,8 @@
 mails, merged per item or as a daily digest.
 """
 
+import datetime as dt
+
 from django.db import models, transaction
 from django.db.models import Case, Q, When
 from django.utils import timezone
@@ -622,6 +624,9 @@ def _tell(people, event):
             last_sent[user] = created_at
     seen_pushes = _seen_pushes(event, existing.filter(user__in=unsent | set(revived)))
     if revived:
+        # A new mail: its own 24 hours of trying, as its push gets its own
+        # (found 2026-12-05, verification round 18: it kept how long the
+        # mail before was tried, ``outbox.sending.tried()``)
         Notification.objects.filter(pk__in=revived.values()).update(
             sent_at=None,
             skipped=False,
@@ -629,6 +634,7 @@ def _tell(people, event):
             waiting_since=now,
             read_at=None,
             held_at=None,
+            tried_for=dt.timedelta(),
             pushed_at=None,
             push_tried_at=None,
             push_skipped=False,

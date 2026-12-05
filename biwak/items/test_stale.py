@@ -753,6 +753,15 @@ class WarningMailTest(StaleBase):
         self.assertNotIn("Order the tent", message.body)
         self.assertIn("Book the bus", message.body)
 
+    def test_unsubscribed_since(self):
+        """Left out (decided 2026-12-05 by the user, verification round
+        18)"""
+        self.at(NOW.replace(hour=5), lambda: unsubscribe(self.bob, self.first))
+        self.send(NOW.replace(hour=8))
+        [message] = self.mails_to(self.bob)
+        self.assertNotIn("Order the tent", message.body)
+        self.assertIn("Book the bus", message.body)
+
     def test_list_archived_since(self):
         ops.archive(self.list, actor=self.ada)
         self.send(NOW.replace(hour=8))
@@ -882,6 +891,17 @@ class WarningRetryTest(StaleBase):
         self.retry(NOW.replace(hour=8, minute=2))
         [message] = self.to_bob()
         self.assertNotIn("Order the tent", message.body)
+
+    def test_unsubscribed(self):
+        """Left out (decided 2026-12-05 by the user, verification round
+        18)"""
+        self.at(
+            NOW.replace(hour=8, minute=1), lambda: unsubscribe(self.bob, self.first)
+        )
+        self.retry(NOW.replace(hour=8, minute=2))
+        [message] = self.to_bob()
+        self.assertNotIn("Order the tent", message.body)
+        self.assertIn("Book the bus", message.body)
 
     def test_none_left(self):
         for item in [self.first, self.second]:

@@ -166,7 +166,9 @@ def tell_added(projects, user, *, actor, message="", now=None, tried_for=None):
     the invitation (decided 2026-11-29 by the user, GitHub issue #5).
     The row keeps the actor and message: held, it's built again naming only
     the projects the person is still in (``outbox.sending._narrow()``,
-    decided 2026-12-03 by the user). ``now``: when (that retry's time),
+    decided 2026-12-03 by the user); it replaces the person's held ones
+    naming one of its projects (``outbox.replace_added()``, decided
+    2026-12-05 by the user). ``now``: when (that retry's time),
     ``tried_for``: how long the mail it continues was tried (the outbox's
     ``tried()``)."""
     from biwak.accounts.models import MailDelivery
@@ -205,7 +207,7 @@ def tell_added(projects, user, *, actor, message="", now=None, tried_for=None):
             context=context,
             from_name=_("%(name)s (Biwak)") % {"name": actor} if actor else "Biwak",
         )
-    outbox.send(
+    row = outbox.send(
         mail,
         MailKind.NOTIFICATION,
         person=user,
@@ -215,6 +217,8 @@ def tell_added(projects, user, *, actor, message="", now=None, tried_for=None):
         held_until=release if release > now else None,
         tried_for=tried_for,
     )
+    # One mail per person and project (decided 2026-12-05 by the user)
+    outbox.replace_added(row, now=now)
 
 
 @transaction.atomic

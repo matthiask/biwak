@@ -60,6 +60,7 @@ def send(
     tried_for=None,
     now=None,
     held_until=None,
+    language=None,
 ):
     """Queues the message (a Django ``EmailMessage``) and sends it after the
     commit; returns the row. ``item``: the item it's about, if one, which
@@ -73,7 +74,11 @@ def send(
     in all.
     ``now``: when it was made (the notification mails' run), also the
     first attempt's time. ``held_until``: not sent before then (the
-    recipient's quiet hours or time away), by ``retry()``, dated then."""
+    recipient's quiet hours or time away), by ``retry()``, dated then.
+    ``language``: the one it's built in, the person's (``language_for()``)
+    unless given; a retry after they switched is built again."""
+    from biwak.accounts.languages import language_for
+
     given = now
     now = held_until or now or timezone.now()
     kind = Kind(kind)
@@ -97,6 +102,13 @@ def send(
         added=added,
         source=source,
         tried_for=tried_for or dt.timedelta(),
+        language=(
+            language
+            if language is not None
+            else language_for(person)
+            if hasattr(person, "language")
+            else ""
+        ),
     )
     if not held_until:
         transaction.on_commit(
@@ -442,7 +454,7 @@ def _carry(queryset, tried_for):
         queryset.update(tried_for=Greatest("tried_for", Value(tried_for)))
 
 
-def _put_back(notifications, *, held_at=None, tried_for=None):
+def _put_back(person, notifications, *, held_at=None, tried_for=None):
     """The notifications wait to be mailed again, as never mailed; one
     whose event has an unsent notification for the person since (a
     mention added meanwhile, ``notify._tell()``) goes, that one tells
@@ -452,8 +464,12 @@ def _put_back(notifications, *, held_at=None, tried_for=None):
     stays: what waited for the working time goes as it would have, the
     digest at its start, held mails per change as one (found 2026-12-04,
     verification round 16: put back as never held, a quiet-hours
-    person's digest waited a day, held mails went separately)"""
+    person's digest waited a day, held mails went separately). Those of
+    items the person unsubscribed from since are skipped, as unsubscribing
+    skips what waits (``activity.operations.skip_unsubscribed()``, found
+    2026-12-05, verification round 18)."""
     from biwak.activity.models import Notification
+    from biwak.activity.operations import skip_unsubscribed
 
     pks = [n.pk for n in notifications]
     waiting = Notification.objects.filter(
@@ -470,22 +486,34 @@ def _put_back(notifications, *, held_at=None, tried_for=None):
     Notification.objects.filter(pk__in=pks).update(sent_at=None, mail=None, **held)
     # The mail built from them carries on how long this one was tried
     _carry(Notification.objects.filter(pk__in=pks), tried_for)
+    skip_unsubscribed(person, notifications)
+
+
+# The texts the mails quote (``activity.mails._item()``), by the name an
+# edit records them under (``data["fields"]``)
+QUOTED_TEXTS = ["content", "notes", "description"]
 
 
 def _edited_texts(notifications, built_at):
-    """Whether an answer or message a notification is about (whose text
-    the mail quotes) was edited after ``built_at``: an edit of its text
-    recorded since (merged edits move their event's time)"""
+    """Whether a text the mail quotes of an item a notification is about
+    was edited after ``built_at``: an edit of it recorded since (merged
+    edits move their event's time). An answer's edits are of its text, a
+    list's don't say what changed: any (decided 2026-12-05 by the user,
+    verification round 18: to-do notes, docs, lists' and files'
+    descriptions too, not only answers and messages)"""
+    from functools import reduce
+    from operator import or_
+
     from biwak.activity.models import Action, Event
     from biwak.items.models import Kind
 
     items = {n.event.item_id for n in notifications} - {None}
     if not items:
         return False
+    texts = reduce(or_, (Q(data__fields__contains=[name]) for name in QUOTED_TEXTS))
     return Event.objects.filter(
-        Q(item__kind=Kind.ANSWER) | Q(data__fields__contains=["content"]),
+        Q(item__kind__in=[Kind.ANSWER, Kind.LIST]) | texts,
         item__in=items,
-        item__kind__in=[Kind.ANSWER, Kind.MESSAGE],
         action=Action.EDITED,
         created_at__gt=built_at,
     ).exists()
@@ -519,19 +547,23 @@ def _rebuild(row, now):
     wait, else as they were (``_put_back()``) (decided 2026-12-03 by the
     user, verification round 14, replacing 2026-12-02's giving up: a typo
     fixed dropped the mention's mail). A digest likewise, built again with
-    its to-dos; nothing left, no mail. The same when an answer or message
-    it quotes was edited since, or when its person can't see some of what
+    its to-dos; nothing left, no mail. The same when a text it quotes was
+    edited since (``_edited_texts()``), or when its person can't see some of what
     it tells about any more, which the next mail leaves out (decided
     2026-12-04 by the user, verification round 16: a client's digest
     named a to-do moved into an internal list). Every digest's retry is
     built again, with its "Needs you today" and "Waiting on others" as
     they are then (decided 2026-12-04 by the user, verification round 17:
     one whose notifications hadn't changed named a to-do moved into an
-    internal list, or one of a project its person left). The row is given
-    up quietly, saying so. Returns whether it rebuilt."""
+    internal list, or one of a project its person left). Likewise a mail
+    about several items (files uploaded together) naming one its person
+    unsubscribed from since, which the next mail leaves out (found
+    2026-12-05, verification round 18). The row is given up quietly,
+    saying so. Returns whether it rebuilt."""
     from biwak.accounts.quiet import mails_held
     from biwak.activity.models import Notification
     from biwak.activity.notify import answers_not_wanted
+    from biwak.activity.operations import unsubscribed_since
 
     person, notifications = _mailed(row)
     if not notifications:
@@ -542,9 +574,7 @@ def _rebuild(row, now):
             "Not sent: a comment was edited or deleted since, the mail is built again."
         )
     elif _edited_texts(notifications, row.created_at):
-        reason = (
-            "Not sent: an answer or message was edited since, the mail is built again."
-        )
+        reason = "Not sent: a text it quotes was edited since, the mail is built again."
     elif answers_not_wanted(person, notifications):
         reason = (
             "Not sent: the recipient doesn't get a mail for each answer any more,"
@@ -555,12 +585,18 @@ def _rebuild(row, now):
             "Not sent: the recipient can't see some of it any more, the mail is"
             " built again."
         )
+    elif unsubscribed_since(person, notifications):
+        reason = (
+            "Not sent: the recipient unsubscribed from some of it, the mail is built"
+            " again."
+        )
     elif row.kind == Kind.DIGEST:
         reason = "Not sent: a digest's retry is built again with what's current."
     else:
         return False
     Notification.objects.filter(pk__in=deleted).delete()
     _put_back(
+        person,
         [n for n in notifications if n.pk not in deleted],
         held_at=now if mails_held(person, now) else None,
         tried_for=tried(row, now),
@@ -624,6 +660,42 @@ def _tell_added_again(row, person, projects, now):
     )
 
 
+REPLACED_REASON = "Not sent: a later mail about the project replaces it."
+
+
+def replace_added(row, *, now=None):
+    """A new "added you" mail (``row``) replaces the person's held ones
+    naming one of its projects (removed and added again overnight: two
+    identical mails; decided 2026-12-05 by the user, verification round
+    18): given up quietly, saying so; one naming other projects too is
+    built again naming those (``_tell_added_again()``). The new row
+    carries on how long they were tried. Held ones only: made for a
+    release after ``now``. One a retry is deciding about (locked) stays."""
+    if row.added is None or not row.projects or not row.person_id:
+        return
+    now = now or timezone.now()
+    earlier = (
+        OutgoingMail.objects
+        .pending()
+        .select_for_update(skip_locked=True)
+        .filter(
+            person=row.person_id,
+            added__isnull=False,
+            projects__overlap=row.projects,
+            created_at__gt=now,
+        )
+        .exclude(pk=row.pk)
+        .select_related("person")
+    )
+    for each in earlier:
+        _carry(OutgoingMail.objects.filter(pk=row.pk), tried(each, now))
+        _give_up(
+            each, now, " ".join(p for p in [REPLACED_REASON, each.last_error] if p)
+        )
+        if rest := [pk for pk in each.projects if pk not in row.projects]:
+            _tell_added_again(each, each.person, rest, now)
+
+
 def _hold(row, now):
     """A notification mail's or digest's retry while its recipient's mails
     wait (quiet hours, away; ``quiet.mails_held()``) isn't sent: what it
@@ -646,7 +718,7 @@ def _hold(row, now):
     person, notifications = _mailed(row)
     if not notifications or not mails_held(person, now):
         return False
-    _put_back(notifications, held_at=now, tried_for=tried(row, now))
+    _put_back(person, notifications, held_at=now, tried_for=tried(row, now))
     _give_up(
         row,
         now,
@@ -687,6 +759,9 @@ def _hold_again(row, now):
         source=row.source,
         tried_for=tried(row, now),
         held_until=next_release(person, now),
+        # The same message: its language, built again at its release if
+        # theirs changed (``_relanguage()``)
+        language=row.language,
     )
     return True
 
@@ -816,6 +891,86 @@ def _hold_added(row, now):
     return True
 
 
+LANGUAGE_REASON = "Not sent: the recipient's language changed, the mail is built again."
+
+
+def _relanguage(row, now):
+    """A retry whose person switched their language since it was built is
+    built again in theirs (decided 2026-12-05 by the user, verification
+    round 18): a notification mail's notifications are put back
+    (``_put_back()``), an "added you" mail is told again
+    (``_tell_added_again()``), a summary waits with the summaries held
+    (``_hold_summary()``), a question and the stale to-dos mail are built
+    again at once. After the other checks: held mails are built for their
+    release, and checked again then. The row is given up quietly, saying
+    so. Rows made before ``language`` was stored, and other kinds, go as
+    they are. Returns whether it built it again."""
+    from biwak.accounts.languages import language_for
+
+    if not row.language:
+        return False
+    person = _recipient(row)
+    if person is None or person is DELETED or language_for(person) == row.language:
+        return False
+    source = row.source or {}
+    error = " ".join(p for p in [LANGUAGE_REASON, row.last_error] if p)
+    if row.added is not None and row.projects:
+        _give_up(row, now, error)
+        _tell_added_again(row, person, row.projects, now)
+    elif row.kind in {Kind.NOTIFICATION, Kind.DIGEST}:
+        person, notifications = _mailed(row)
+        if not notifications:
+            return False
+        _put_back(person, notifications, tried_for=tried(row, now))
+        _give_up(row, now, error, notifications=[n.pk for n in notifications])
+    elif row.kind == Kind.CHECKIN and (occurrences := source.get("occurrences")):
+        _give_up(row, now, error)
+        _hold_summary(person, occurrences, tried_for=tried(row, now))
+    elif row.kind == Kind.CHECKIN and source.get("occurrence") is not None:
+        _give_up(row, now, error)
+        _ask_again(row, person, source["occurrence"], now)
+    elif row.kind == Kind.STALE and (todos := source.get("todos")) is not None:
+        from biwak.items import stale
+
+        _give_up(row, now, error)
+        if items := stale.still_warned(person, todos, now):
+            stale.mail_again(person, items, now=now, tried_for=tried(row, now))
+    else:
+        return False
+    return True
+
+
+def _ask_again(row, person, occurrence, now):
+    """The check-in question mail of the row built again for its person
+    (``checkins.mails.question_mail()``), in their language now"""
+    from django.utils import translation
+
+    from biwak.accounts.languages import language_for
+    from biwak.activity import mentions
+    from biwak.checkins.mails import question_mail
+    from biwak.checkins.models import Occurrence
+
+    found = (
+        Occurrence.objects
+        .select_related("question__item__project")
+        .filter(pk=occurrence)
+        .first()
+    )
+    if found is None:
+        return
+    with translation.override(language_for(person)), mentions.reading_as(person):
+        message = question_mail(person, found)
+    send(
+        message,
+        row.kind,
+        person=person,
+        item=row.item_id,
+        source=row.source,
+        now=now,
+        tried_for=tried(row, now),
+    )
+
+
 def _seeing(item_id, people):
     """Whether one of ``people`` (IDs) can still see the item
     (``notify.who_can_see()``; none when it was deleted)"""
@@ -881,6 +1036,8 @@ def _check(row, *, now, fresh=False):
         return REBUILT
     if _hold(row, now):
         return HELD
+    if _relanguage(row, now):
+        return REBUILT
     return None
 
 

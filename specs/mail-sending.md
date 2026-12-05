@@ -58,6 +58,11 @@ coming in are `notifications.md`.
   hours (found 2026-12-04, the risks of verification round 16: each
   new row restarted the 24 hours, so while the mailer was down a mail
   held every evening was never given up and the admins never told). A
+  notification skipped or read and then told again (a mention,
+  `notify._tell()`) is a new mail: it starts its own 24 hours, as its
+  push does (found 2026-12-05, verification round 18: it kept the
+  mail before's `tried_for` and was given up after the rest of that
+  mail's 24 hours). A
   mail released from waiting gets its attempts again (decided
   2026-12-04 by the user: "Holding a mail is great, but expiring a
   mail which didn't go out when the contents still would be
@@ -152,10 +157,14 @@ coming in are `notifications.md`.
   held, the digest waited a day and held mails went separately), which
   builds the mail with the text as it is then, a digest with its "Needs you today"
   and "Waiting on others"; nothing left, no mail. Likewise, built
-  again, a retry quoting an answer or message whose text was edited
-  since ("Not sent: an answer or message was edited since, the mail is
-  built again.", an edit of the text recorded after the mail was built;
-  its title alone doesn't), and one telling about something its person
+  again, a retry quoting a text edited since ("Not sent: a text it
+  quotes was edited since, the mail is built again.", an edit of the
+  text recorded after the mail was built: an answer's, a message's or
+  doc's content, a to-do's notes, a file's description, any edit of a
+  list, whose edits don't record what changed; its title alone or a
+  to-do's dates don't; decided 2026-12-04 for answers and messages,
+  2026-12-05 by the user for every quoted text, verification round 18:
+  notes and descriptions went as they were), and one telling about something its person
   can't see any more ("Not sent: the recipient can't see some of it any
   more, the mail is built again."; its item trashed, hidden, moved into
   an internal list, or they left the project), which the next mail
@@ -179,7 +188,19 @@ coming in are `notifications.md`.
   back whose event has an unsent one for the person since (a mention the
   edit added), only that one waits, carrying how long the mail was
   tried (found 2026-12-04, the risks of verification round 17: it was
-  lost with the one deleted). A mail given up, held or built
+  lost with the one deleted). Those put back about items the person
+  unsubscribed from since are skipped as unsubscribing skips what
+  waits (kept in the lantern; mentions of them, assigning them, sharing
+  with them and reactions to theirs still go; `skip_unsubscribed()`),
+  and a mail about several items (files uploaded together) naming one
+  is built again for it ("Not sent: the recipient unsubscribed from
+  some of it, the mail is built again."; found 2026-12-05, verification
+  round 18: unsubscribing passed them by as mailed, so a digest built
+  again, a held mail or a batch's retry still named them). One read
+  meanwhile is put back unsent and read, as one read before it was
+  mailed (the mail never went): not in the mail built again, and to
+  merging and removed mentions what it is, read and never mailed
+  (checked 2026-12-05, the risks of verification round 18). A mail given up, held or built
   again counts as never mailed for mentions removed meanwhile, which go
   as unmailed ones (`notifications.md`, "Removed mentions", decided
   2026-12-03); so a retry of a mail with notifications takes the locks
@@ -263,7 +284,21 @@ coming in are `notifications.md`.
   commented on, completed, marked obsolete meanwhile; "Not sent: a
   to-do it names isn't seen or stale any more, the mail is built
   again."), held while their mails wait; none left, no mail. Rows made
-  before `source` was stored go as they are, held when their mails wait. A retry after a
+  before `source` was stored go as they are, held when their mails wait. **Every retry is
+  in its person's language then** (decided 2026-12-05 by the user,
+  verification round 18: digests built again followed a switch,
+  one-change mails, summaries and held question or stale mails went in
+  the old one): the row keeps the language it was built in
+  (`OutgoingMail.language`, of mails to one person), and a retry after
+  they switched is built again in theirs ("Not sent: the recipient's
+  language changed, the mail is built again.", `_relanguage()`, result
+  `rebuilt`, after the other checks): a notification mail's
+  notifications put back, an "added you" mail told again, a summary
+  waiting with the summaries held, a question or the stale to-dos mail
+  built again at once. A held question or stale to-dos mail keeps the
+  language of the message it copies and is built again at its release
+  if theirs changed meanwhile. Rows made before the language was kept,
+  and other kinds (invitations, sign-in mails), go as they are. A retry after a
   429 checks too, although the 429 didn't count as an attempt (fixed
   2026-11-28, verification). Withdrawing an invitation whose account is
   deleted gives up what waits for that address alone at once ("Not

@@ -7,6 +7,7 @@ import zoneinfo
 
 import time_machine
 from django.core import mail
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.utils import timezone
 
 from biwak.accounts.models import MailDelivery
@@ -15,7 +16,7 @@ from biwak.activity.models import Action, Event, Notification
 from biwak.activity.operations import subscribe, unsubscribe
 from biwak.activity.test_digest import DigestBase
 from biwak.activity.test_mails import MailsBase
-from biwak.activity.test_quiet_hours import MONDAY, at
+from biwak.activity.test_quiet_hours import MONDAY, QuietBase, Uploading, at
 from biwak.files import operations as files
 from biwak.items import operations as ops
 from biwak.items.models import Comment, Item
@@ -494,9 +495,12 @@ class RemovedMentionTest(MailsBase):
 
 
 class RemovedFromNotesTest(MailsBase):
-    def test_the_retry_sent(self):
+    def test_the_retry_built_again(self):
         """A mention removed from a to-do's notes while its mail waits: the
-        retry goes, it was mailed (decided 2026-12-02)"""
+        retry is built again with the notes as they are (decided 2026-12-05
+        by the user, verification round 18; it went as it was, mailed,
+        before), so the mention counts as never mailed and is forgotten,
+        as one removed from a comment (decided 2026-12-03)"""
         later = timezone.now() + dt.timedelta(minutes=11)
         self.act(
             lambda: ops.update_todo(
@@ -512,10 +516,10 @@ class RemovedFromNotesTest(MailsBase):
         notification = Notification.objects.get(user=self.cleo, event=first)
         self.assertIsNotNone(notification.removed_mention_at)
         outbox.retry(now=later + dt.timedelta(minutes=2))
-        self.assertIn([self.cleo.email], [m.to for m in mail.outbox])
-        self.assertTrue(Notification.objects.filter(pk=notification.pk).exists())
+        self.assertEqual(mail.outbox, [])
+        self.assertFalse(Notification.objects.filter(pk=notification.pk).exists())
         first.refresh_from_db()
-        self.assertEqual(first.data["mentioned"], [self.cleo.pk])
+        self.assertNotIn("mentioned", first.data)
 
     def test_the_retry_given_up(self):
         later = timezone.now() + dt.timedelta(minutes=11)
@@ -734,8 +738,7 @@ class EditedTextRetryTest(MailsBase):
         self.assertEqual(mail.outbox, [])
         self.assertTrue(
             OutgoingMail.objects.get().last_error.startswith(
-                "Not sent: an answer or message was edited since, the mail is"
-                " built again."
+                "Not sent: a text it quotes was edited since, the mail is built again."
             )
         )
         self.send(self.later + dt.timedelta(minutes=12))
@@ -746,5 +749,192 @@ class EditedTextRetryTest(MailsBase):
     def test_only_its_title(self):
         """Not its text: sent as it is"""
         self.edit(title="Plan B")
+        result = outbox.retry(now=self.later + dt.timedelta(minutes=2))
+        self.assertEqual(result, {outbox.SENT: 1})
+
+
+class UnsubscribedRetryTest(DigestBase):
+    """A mail built again after a failed attempt leaves out the items its
+    person unsubscribed from since, as unsubscribing skips what waits
+    (found 2026-12-05, verification round 18: put back after
+    ``_skip_waiting()`` passed them by, they were mailed again)"""
+
+    def fail_first(self):
+        with failing(), self.assertLogs("biwak.outbox.sending", "WARNING"):
+            self.send(f"{MONDAY} 07:00")
+        mail.outbox.clear()
+
+    def test_the_digest(self):
+        self.comment("2026-11-22 14:00")
+        self.comment("2026-11-22 15:00", item=self.other, content="Packing")
+        self.fail_first()
+        with time_machine.travel(at(f"{MONDAY} 07:01"), tick=False):
+            self.act(lambda: unsubscribe(self.bob, self.other))
+        with time_machine.travel(at(f"{MONDAY} 07:02"), tick=False):
+            result = outbox.retry(now=at(f"{MONDAY} 07:02"))
+        self.assertEqual(result, {outbox.REBUILT: 1})
+        self.send(f"{MONDAY} 07:03")
+        (message,) = self.to_bob()
+        self.assertIn("Order the tent", message.body)
+        self.assertNotIn("Pack", message.body)
+        self.assertTrue(
+            Notification.objects.get(user=self.bob, event__item=self.other).skipped
+        )
+
+    def test_mentioned_there(self):
+        """A mention still goes, as unsubscribing leaves it waiting"""
+        self.comment("2026-11-22 14:00")
+        self.comment(
+            "2026-11-22 15:00",
+            item=self.other,
+            content=f"Packing, {mentions.syntax(self.bob)}",
+        )
+        self.fail_first()
+        with time_machine.travel(at(f"{MONDAY} 07:01"), tick=False):
+            self.act(lambda: unsubscribe(self.bob, self.other))
+        with time_machine.travel(at(f"{MONDAY} 07:02"), tick=False):
+            outbox.retry(now=at(f"{MONDAY} 07:02"))
+        self.send(f"{MONDAY} 07:03")
+        (message,) = self.to_bob()
+        self.assertIn("Packing", message.body)
+
+
+class ReadThenPutBackTest(DigestBase):
+    """A notification read after the failed attempt and put back is unsent
+    and read, as one read before it was mailed: the mail never went
+    (checked 2026-12-05, the risks of verification round 18)"""
+
+    def setUp(self):
+        super().setUp()
+        self.comment("2026-11-22 14:00")
+        self.comment(
+            "2026-11-22 15:00",
+            item=self.other,
+            content=f"Packing, {mentions.syntax(self.bob)}",
+        )
+        with failing(), self.assertLogs("biwak.outbox.sending", "WARNING"):
+            self.send(f"{MONDAY} 07:00")
+        mail.outbox.clear()
+        with time_machine.travel(at(f"{MONDAY} 07:01"), tick=False):
+            lantern.read(self.bob, item=self.other)
+        with time_machine.travel(at(f"{MONDAY} 07:02"), tick=False):
+            outbox.retry(now=at(f"{MONDAY} 07:02"))
+        self.send(f"{MONDAY} 07:03")
+        (message,) = self.to_bob()
+        self.assertNotIn("Packing", message.body)
+        self.notification = Notification.objects.get(
+            user=self.bob, event__item=self.other
+        )
+        self.assertIsNone(self.notification.sent_at)
+        self.assertIsNotNone(self.notification.read_at)
+
+    def test_the_mention_removed_stays_seen(self):
+        comment = Comment.objects.get(item=self.other)
+        with time_machine.travel(at(f"{MONDAY} 07:10"), tick=False):
+            self.act(
+                lambda: ops.edit_comment(comment, actor=self.ada, content="Packing")
+            )
+        self.notification.refresh_from_db()
+        self.assertEqual(self.notification.event.data["mentioned"], [self.bob.pk])
+
+
+class UnsubscribedBatchRetryTest(Uploading, QuietBase):
+    """Files uploaded together: a retry after unsubscribing from one of
+    them is built again without it (found 2026-12-05, verification round
+    18)"""
+
+    def test_unsubscribed_from_one(self):
+        self.bob.quiet_hours = False
+        self.bob.mail_delivery = MailDelivery.EACH
+        self.bob.save()
+        self.folder = ops.create_folder(
+            project=self.project, title="Minutes", creator=self.ada, visible=True
+        )
+        subscribe(self.bob, self.folder)
+        self.upload(f"{MONDAY} 09:00", "a.txt", more=True)
+        self.upload(f"{MONDAY} 09:01", "b.txt", more=False)
+        with failing(), self.assertLogs("biwak.outbox.sending", "WARNING"):
+            self.send(f"{MONDAY} 09:15")
+        row = OutgoingMail.objects.get(recipients=[self.bob.email])
+        self.assertIsNone(row.item_id)
+        mail.outbox.clear()
+        with time_machine.travel(at(f"{MONDAY} 09:16"), tick=False):
+            self.act(lambda: unsubscribe(self.bob, Item.objects.get(title="a.txt")))
+        with time_machine.travel(at(f"{MONDAY} 09:17"), tick=False):
+            result = outbox.retry(now=at(f"{MONDAY} 09:17"))
+        self.assertEqual(result.get(outbox.REBUILT), 1)
+        row.refresh_from_db()
+        self.assertTrue(
+            row.last_error.startswith(
+                "Not sent: the recipient unsubscribed from some of it"
+            )
+        )
+        self.send(f"{MONDAY} 09:30")
+        (message,) = self.to_bob()
+        self.assertIn("b.txt", message.body)
+        self.assertNotIn("a.txt", message.body)
+
+
+class EditedQuotedTextRetryTest(MailsBase):
+    """A retry quoting any text edited since is built again with the
+    current one: a to-do's notes, a list's or a file's description, a
+    doc, not only answers and messages (decided 2026-12-05 by the user,
+    verification round 18)"""
+
+    def setUp(self):
+        super().setUp()
+        self.later = timezone.now() + dt.timedelta(minutes=11)
+
+    def fail_on(self, item):
+        self.act(lambda: ops.add_comment(item, author=self.ada, content="Look"))
+        with failing(), self.assertLogs("biwak.outbox.sending", "WARNING"):
+            self.assertEqual(self.send(self.later), 1)
+        mail.outbox.clear()
+
+    def retried(self, edit):
+        with time_machine.travel(self.later + dt.timedelta(minutes=1), tick=False):
+            self.act(edit)
+        result = outbox.retry(now=self.later + dt.timedelta(minutes=2))
+        self.assertEqual(result, {outbox.REBUILT: 1})
+        self.assertTrue(
+            OutgoingMail.objects.get().last_error.startswith(
+                "Not sent: a text it quotes was edited since, the mail is built again."
+            )
+        )
+        self.send(self.later + dt.timedelta(minutes=12))
+        (message,) = mail.outbox
+        return message
+
+    def test_notes(self):
+        self.fail_on(self.todo)
+        message = self.retried(
+            lambda: ops.update_todo(self.todo, actor=self.ada, notes="Three poles")
+        )
+        self.assertIn("Three poles", message.body)
+
+    def test_file_description(self):
+        upload = ops.create_upload(
+            project=self.project,
+            file=SimpleUploadedFile("tent.pdf", b"x"),
+            creator=self.ada,
+            description="Old plan",
+        )
+        subscribe(self.bob, upload)
+        self.fail_on(upload)
+        message = self.retried(
+            lambda: files.update_upload(upload, actor=self.ada, description="New plan")
+        )
+        self.assertIn("New plan", message.body)
+        self.assertNotIn("Old plan", message.body)
+
+    def test_only_the_due_date(self):
+        """Not a text: sent as it is"""
+        self.fail_on(self.todo)
+        with time_machine.travel(self.later + dt.timedelta(minutes=1), tick=False):
+            self.act(
+                lambda: ops.update_todo(
+                    self.todo, actor=self.ada, due_on=dt.date(2026, 12, 24)
+                )
+            )
         result = outbox.retry(now=self.later + dt.timedelta(minutes=2))
         self.assertEqual(result, {outbox.SENT: 1})
