@@ -316,3 +316,53 @@ class DeletedMeanwhileTest(TestCase):
         self.assertEqual(response.status_code, 410)
         self.assertEqual(response.json(), {"detail": "Design was deleted meanwhile."})
         self.assertFalse(TeamMember.objects.filter(team_id=self.team.pk))
+
+
+class DeletingMeanwhileTest(TestCase):
+    """Deleting a team deleted after the request read it: two deletes at
+    once both "succeeded", the API's read twice was a 500 in between
+    (found 2026-12-05, the risks of verification round 18). Now gone, a
+    410 saying so, as for changing it."""
+
+    def setUp(self):
+        self.ada = person("Ada")
+        self.team = team_ops.create_team(name="Design", members=[], actor=self.ada)
+        self.client.force_login(self.ada)
+        real = team_ops.delete_team
+
+        def delete_team(team, **kwargs):
+            with locks.meanwhile():
+                Team.objects.filter(pk=team.pk).delete()
+            return real(team, **kwargs)
+
+        self.deleted = mock.patch.object(team_ops, "delete_team", delete_team)
+
+    def test_on_the_page(self):
+        with self.deleted:
+            response = self.client.post(reverse("team_delete", args=[self.team.pk]))
+        self.assertContains(response, "Design was deleted meanwhile.", status_code=410)
+
+    def test_in_the_api(self):
+        with self.deleted:
+            response = self.client.delete(f"/api/v1/teams/{self.team.pk}/")
+        self.assertEqual(response.status_code, 410)
+        self.assertEqual(response.json(), {"detail": "Design was deleted meanwhile."})
+
+
+class DeleteWhileChangingTest(TransactionTestCase):
+    """Deleting a team while its members are saved was a 500 at the commit:
+    the delete didn't lock the team's row (found 2026-12-05, verification
+    round 18)"""
+
+    def test_deleting_a_team_whose_members_change_at_once(self):
+        ada = person("Ada")
+        bob = person("Bob")
+        team = team_ops.create_team(name="Design", members=[ada], actor=ada)
+        race = Race(
+            lambda: team_ops.update_team(
+                Team.objects.get(pk=team.pk), members=[ada, bob], actor=ada
+            ),
+            lambda: team_ops.delete_team(Team.objects.get(pk=team.pk), actor=ada),
+        )
+        self.assertEqual(race.errors, {})
+        self.assertFalse(Team.objects.filter(pk=team.pk))

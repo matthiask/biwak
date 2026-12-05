@@ -42,7 +42,13 @@ Named "team" because "group" is a list's heading (`core.md`).
   name's lock): deleted meanwhile, renaming or changing the members is
   "Design was deleted meanwhile." (`Gone`, a 410 on the page and in the
   API; found 2026-12-04, verification round 17: a rename was a 500,
-  `NotUpdated`, members alone a 500 at the commit).
+  `NotUpdated`, members alone a 500 at the commit). **Deleting one
+  locks its row too** (`_lock()`): deleted meanwhile, the same 410 on
+  the page and in the API, so the second of two deletes at once is
+  refused, and a delete while its members are saved waits for them
+  (found 2026-12-05, verification round 18: a 500 at the commit; two
+  deletes both "succeeded", the API's DELETE read the team twice, a 500
+  in between).
 - `Team(name)`, `TeamMember(team, user)` (`biwak/teams/`), through
   operations (`operations.py`), audited
   (`audit_tables()`). Names up to 100 characters (confirmed by the user

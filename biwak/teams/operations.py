@@ -92,6 +92,17 @@ def _people(members):
     return found
 
 
+def _lock(team):
+    """Locks the team's row (``FOR NO KEY UPDATE``): deleted meanwhile,
+    ``Gone`` (found 2026-12-04, verification round 17: a rename saved
+    nothing, ``NotUpdated``, new members failed at the commit, both 500s);
+    nor deleted or changed by others until done (found 2026-12-05,
+    verification round 18: a delete while the members were saved was a
+    500 at the commit, two deletes at once both "succeeded")"""
+    if not Team.objects.select_for_update(no_key=True).filter(pk=team.pk):
+        raise Gone(_("%(team)s was deleted meanwhile.") % {"team": team})
+
+
 @transaction.atomic
 def create_team(*, name, members=(), actor):
     _check_manage(actor)
@@ -109,11 +120,7 @@ def update_team(team, *, name=None, members=None, actor):
     _check_manage(actor)
     if name is not None:
         lock_name(name)
-    # Its row's lock: deleted meanwhile, gone (found 2026-12-04,
-    # verification round 17: a rename saved nothing, ``NotUpdated``, new
-    # members failed at the commit, both 500s); nor deleted until done
-    if not Team.objects.select_for_update(no_key=True).filter(pk=team.pk):
-        raise Gone(_("%(team)s was deleted meanwhile.") % {"team": team})
+    _lock(team)
     if name is not None:
         team.name = clean_name(name, instance=team)
         team.save(update_fields=["name"])
@@ -131,4 +138,5 @@ def update_team(team, *, name=None, members=None, actor):
 def delete_team(team, *, actor):
     """What was picked with it stays: only people were stored"""
     _check_manage(actor)
+    _lock(team)
     team.delete()
