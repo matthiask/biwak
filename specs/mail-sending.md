@@ -179,7 +179,11 @@ coming in are `notifications.md`.
   is built again for it ("Not sent: the recipient unsubscribed from
   some of it, the mail is built again."; found 2026-12-05, verification
   round 18: unsubscribing passed them by as mailed, so a digest built
-  again, a held mail or a batch's retry still named them). A mail given up, held or built
+  again, a held mail or a batch's retry still named them). One read
+  meanwhile is put back unsent and read, as one read before it was
+  mailed (the mail never went): not in the mail built again, and to
+  merging and removed mentions what it is, read and never mailed
+  (checked 2026-12-05, the risks of verification round 18). A mail given up, held or built
   again counts as never mailed for mentions removed meanwhile, which go
   as unmailed ones (`notifications.md`, "Removed mentions", decided
   2026-12-03); so a retry of a mail with notifications takes the locks

@@ -796,6 +796,45 @@ class UnsubscribedRetryTest(DigestBase):
         self.assertIn("Packing", message.body)
 
 
+class ReadThenPutBackTest(DigestBase):
+    """A notification read after the failed attempt and put back is unsent
+    and read, as one read before it was mailed: the mail never went
+    (checked 2026-12-05, the risks of verification round 18)"""
+
+    def setUp(self):
+        super().setUp()
+        self.comment("2026-11-22 14:00")
+        self.comment(
+            "2026-11-22 15:00",
+            item=self.other,
+            content=f"Packing, {mentions.syntax(self.bob)}",
+        )
+        with failing(), self.assertLogs("biwak.outbox.sending", "WARNING"):
+            self.send(f"{MONDAY} 07:00")
+        mail.outbox.clear()
+        with time_machine.travel(at(f"{MONDAY} 07:01"), tick=False):
+            lantern.read(self.bob, item=self.other)
+        with time_machine.travel(at(f"{MONDAY} 07:02"), tick=False):
+            outbox.retry(now=at(f"{MONDAY} 07:02"))
+        self.send(f"{MONDAY} 07:03")
+        (message,) = self.to_bob()
+        self.assertNotIn("Packing", message.body)
+        self.notification = Notification.objects.get(
+            user=self.bob, event__item=self.other
+        )
+        self.assertIsNone(self.notification.sent_at)
+        self.assertIsNotNone(self.notification.read_at)
+
+    def test_the_mention_removed_stays_seen(self):
+        comment = Comment.objects.get(item=self.other)
+        with time_machine.travel(at(f"{MONDAY} 07:10"), tick=False):
+            self.act(
+                lambda: ops.edit_comment(comment, actor=self.ada, content="Packing")
+            )
+        self.notification.refresh_from_db()
+        self.assertEqual(self.notification.event.data["mentioned"], [self.bob.pk])
+
+
 class UnsubscribedBatchRetryTest(Uploading, QuietBase):
     """Files uploaded together: a retry after unsubscribing from one of
     them is built again without it (found 2026-12-05, verification round
