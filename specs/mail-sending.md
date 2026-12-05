@@ -22,8 +22,12 @@ coming in are `notifications.md`.
   verification round 4).
 - **Queued in the transaction of the change** (notifications and
   digests where they're marked sent, invitations, refused replies,
-  login codes); check-in mails after the commit (they look at who sees
-  the question then).
+  login codes, check-in questions and summaries where the occurrence is
+  asked or summarized). Every row a change makes is committed before
+  any attempt (found 2026-12-05, verification round 18: check-in mails
+  were made one person at a time after the commit, each attempting at
+  once, and a run killed during a slow attempt, the CronJob's 300
+  seconds, left everybody after that person unmailed for good).
 - **Sending:** at once after the commit (one attempt, 10 second
   timeout); a new row is due for `retry()` only a minute later, so the
   two don't race. `send_mails` retries with backoff (1, 2, 5, 10, 30

@@ -1,6 +1,7 @@
 """Mails of check-ins (specs/checkins.md): the question and the summary of
-the answers. Everything goes out after the transaction commits
-(``after_commit``), through the outbox (specs/mail-sending.md); the mails of single answers are the normal
+the answers. Put into the outbox in the transaction which asks or
+summarizes (``queue()``), attempted after it commits
+(specs/mail-sending.md); the mails of single answers are the normal
 notifications (``biwak.activity``)."""
 
 import logging
@@ -33,31 +34,32 @@ from biwak.outbox.models import Kind as MailKind
 logger = logging.getLogger(__name__)
 
 
-def after_commit(build, occurrence, people, *, tried_for=None):
-    """Sends ``build(person, occurrence)`` to each of the people once the
-    transaction has committed, if they're still active and see the question
-    then (like ``biwak.activity.mails._deliverable()``) and want mails
-    ("No mails" stops these too); a mail which can't
-    be sent is logged and doesn't keep the others from going out.
-    ``occurrence`` may be several of one question, oldest first (the
-    summaries held while away, ``summary_mail()``). ``tried_for``: how long
-    the mail it continues was tried (``outbox.sending.tried()``)."""
-    pks = [person.pk for person in people]
-    transaction.on_commit(
-        lambda: _send_all(build, occurrence, pks, tried_for), robust=True
-    )
-
-
-def _send_all(build, occurrence, pks, tried_for=None):
+def queue(build, occurrence, people, *, tried_for=None):
+    """Puts ``build(person, occurrence)`` into the outbox for each of the
+    people, in the current transaction, if they're still active, see the
+    question and want mails ("No mails" stops these too; like
+    ``biwak.activity.mails._deliverable()``); the outbox attempts them
+    after the commit. Every row is committed with what marks them asked
+    or summarized, before any attempt (found 2026-12-05, verification
+    round 18: made one at a time after the commit, each attempting at
+    once, a run killed during a slow attempt left the rest unmailed for
+    good). A mail which can't be built is logged and rolled back alone,
+    the others go out. ``occurrence`` may be several of one question,
+    oldest first (the summaries held while away, ``summary_mail()``).
+    ``tried_for``: how long the mail it continues was tried
+    (``outbox.sending.tried()``)."""
     occurrences = occurrence if isinstance(occurrence, list) else [occurrence]
     first = occurrences[0]
     # As it is now, not as it was loaded
     item = Item.objects.select_related("project").get(pk=first.question.item_id)
     # Not to addresses which bounced (specs/mail-sending.md), not to people
     # who want no mails (decided 2026-11-21: check-ins aren't special)
-    people = (
+    users = (
         who_can_see(item)
-        .filter(pk__in=pks, mail_undeliverable_at__isnull=True)
+        .filter(
+            pk__in=[person.pk for person in people],
+            mail_undeliverable_at__isnull=True,
+        )
         .exclude(mail_delivery=MailDelivery.NONE)
     )
     # A summary's retry checks its answers and builds it again
@@ -69,15 +71,15 @@ def _send_all(build, occurrence, pks, tried_for=None):
         source = {"occurrence": first.pk}
     else:
         source = None
-    for user in people.order_by("pk"):
+    for user in users.order_by("pk"):
         try:
-            with (
-                translation.override(language_for(user)),
-                mentions.reading_as(user),
-            ):
-                message = build(user, occurrence)
-            # Its own transaction: the outbox sends it once it's committed
+            # A savepoint each: one failing doesn't take the others along
             with transaction.atomic():
+                with (
+                    translation.override(language_for(user)),
+                    mentions.reading_as(user),
+                ):
+                    message = build(user, occurrence)
                 outbox.send(
                     message,
                     MailKind.CHECKIN,
@@ -87,7 +89,7 @@ def _send_all(build, occurrence, pks, tried_for=None):
                     tried_for=tried_for,
                 )
         except Exception:
-            logger.exception("Sending a check-in mail failed")
+            logger.exception("Building a check-in mail failed")
 
 
 def question_url(occurrence):
