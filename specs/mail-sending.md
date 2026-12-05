@@ -271,7 +271,21 @@ coming in are `notifications.md`.
   commented on, completed, marked obsolete meanwhile; "Not sent: a
   to-do it names isn't seen or stale any more, the mail is built
   again."), held while their mails wait; none left, no mail. Rows made
-  before `source` was stored go as they are, held when their mails wait. A retry after a
+  before `source` was stored go as they are, held when their mails wait. **Every retry is
+  in its person's language then** (decided 2026-12-05 by the user,
+  verification round 18: digests built again followed a switch,
+  one-change mails, summaries and held question or stale mails went in
+  the old one): the row keeps the language it was built in
+  (`OutgoingMail.language`, of mails to one person), and a retry after
+  they switched is built again in theirs ("Not sent: the recipient's
+  language changed, the mail is built again.", `_relanguage()`, result
+  `rebuilt`, after the other checks): a notification mail's
+  notifications put back, an "added you" mail told again, a summary
+  waiting with the summaries held, a question or the stale to-dos mail
+  built again at once. A held question or stale to-dos mail keeps the
+  language of the message it copies and is built again at its release
+  if theirs changed meanwhile. Rows made before the language was kept,
+  and other kinds (invitations, sign-in mails), go as they are. A retry after a
   429 checks too, although the 429 didn't count as an attempt (fixed
   2026-11-28, verification). Withdrawing an invitation whose account is
   deleted gives up what waits for that address alone at once ("Not

@@ -60,6 +60,7 @@ def send(
     tried_for=None,
     now=None,
     held_until=None,
+    language=None,
 ):
     """Queues the message (a Django ``EmailMessage``) and sends it after the
     commit; returns the row. ``item``: the item it's about, if one, which
@@ -73,7 +74,11 @@ def send(
     in all.
     ``now``: when it was made (the notification mails' run), also the
     first attempt's time. ``held_until``: not sent before then (the
-    recipient's quiet hours or time away), by ``retry()``, dated then."""
+    recipient's quiet hours or time away), by ``retry()``, dated then.
+    ``language``: the one it's built in, the person's (``language_for()``)
+    unless given; a retry after they switched is built again."""
+    from biwak.accounts.languages import language_for
+
     given = now
     now = held_until or now or timezone.now()
     kind = Kind(kind)
@@ -97,6 +102,13 @@ def send(
         added=added,
         source=source,
         tried_for=tried_for or dt.timedelta(),
+        language=(
+            language
+            if language is not None
+            else language_for(person)
+            if hasattr(person, "language")
+            else ""
+        ),
     )
     if not held_until:
         transaction.on_commit(
@@ -735,6 +747,9 @@ def _hold_again(row, now):
         source=row.source,
         tried_for=tried(row, now),
         held_until=next_release(person, now),
+        # The same message: its language, built again at its release if
+        # theirs changed (``_relanguage()``)
+        language=row.language,
     )
     return True
 
@@ -864,6 +879,86 @@ def _hold_added(row, now):
     return True
 
 
+LANGUAGE_REASON = "Not sent: the recipient's language changed, the mail is built again."
+
+
+def _relanguage(row, now):
+    """A retry whose person switched their language since it was built is
+    built again in theirs (decided 2026-12-05 by the user, verification
+    round 18): a notification mail's notifications are put back
+    (``_put_back()``), an "added you" mail is told again
+    (``_tell_added_again()``), a summary waits with the summaries held
+    (``_hold_summary()``), a question and the stale to-dos mail are built
+    again at once. After the other checks: held mails are built for their
+    release, and checked again then. The row is given up quietly, saying
+    so. Rows made before ``language`` was stored, and other kinds, go as
+    they are. Returns whether it built it again."""
+    from biwak.accounts.languages import language_for
+
+    if not row.language:
+        return False
+    person = _recipient(row)
+    if person is None or person is DELETED or language_for(person) == row.language:
+        return False
+    source = row.source or {}
+    error = " ".join(p for p in [LANGUAGE_REASON, row.last_error] if p)
+    if row.added is not None and row.projects:
+        _give_up(row, now, error)
+        _tell_added_again(row, person, row.projects, now)
+    elif row.kind in {Kind.NOTIFICATION, Kind.DIGEST}:
+        person, notifications = _mailed(row)
+        if not notifications:
+            return False
+        _put_back(person, notifications, tried_for=tried(row, now))
+        _give_up(row, now, error, notifications=[n.pk for n in notifications])
+    elif row.kind == Kind.CHECKIN and (occurrences := source.get("occurrences")):
+        _give_up(row, now, error)
+        _hold_summary(person, occurrences, tried_for=tried(row, now))
+    elif row.kind == Kind.CHECKIN and source.get("occurrence") is not None:
+        _give_up(row, now, error)
+        _ask_again(row, person, source["occurrence"], now)
+    elif row.kind == Kind.STALE and (todos := source.get("todos")) is not None:
+        from biwak.items import stale
+
+        _give_up(row, now, error)
+        if items := stale.still_warned(person, todos, now):
+            stale.mail_again(person, items, now=now, tried_for=tried(row, now))
+    else:
+        return False
+    return True
+
+
+def _ask_again(row, person, occurrence, now):
+    """The check-in question mail of the row built again for its person
+    (``checkins.mails.question_mail()``), in their language now"""
+    from django.utils import translation
+
+    from biwak.accounts.languages import language_for
+    from biwak.activity import mentions
+    from biwak.checkins.mails import question_mail
+    from biwak.checkins.models import Occurrence
+
+    found = (
+        Occurrence.objects
+        .select_related("question__item__project")
+        .filter(pk=occurrence)
+        .first()
+    )
+    if found is None:
+        return
+    with translation.override(language_for(person)), mentions.reading_as(person):
+        message = question_mail(person, found)
+    send(
+        message,
+        row.kind,
+        person=person,
+        item=row.item_id,
+        source=row.source,
+        now=now,
+        tried_for=tried(row, now),
+    )
+
+
 def _seeing(item_id, people):
     """Whether one of ``people`` (IDs) can still see the item
     (``notify.who_can_see()``; none when it was deleted)"""
@@ -929,6 +1024,8 @@ def _check(row, *, now, fresh=False):
         return REBUILT
     if _hold(row, now):
         return HELD
+    if _relanguage(row, now):
+        return REBUILT
     return None
 
 
