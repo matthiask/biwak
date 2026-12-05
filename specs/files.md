@@ -107,7 +107,7 @@ its item's.
   no code, which keeps files. Names in
   `Attachment.markdown` escape backticks, so two of them make no code
   span between them; forwarded files' (`ForwardedFile.markdown`) and the
-  "too large" lines of forwarded mails the same way, one
+  "too large" lines of forwarded mails and replies the same way, one
   function (`files.models.markdown_name()`; found 2026-12-05,
   verification round 18: forwarded files' names didn't, the first of two
   shown as code). **Pasted into a

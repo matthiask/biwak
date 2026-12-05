@@ -807,7 +807,10 @@ the webhook `/inbound/resend/`, `./manage.py receive_mail`.
 - **Attachments** become the comment's (`files.md`): every part with a
   file name, except inline parts under 20 KB (signature logos, decided
   2026-11-21). Larger than 25 MB left out, with a line in the comment
-  saying which (decided 2026-11-21; no mail back). They go below the
+  saying which (decided 2026-11-21; no mail back), the name escaped
+  like the files' (`files.models.markdown_name()`; found 2026-12-05,
+  verification round 18's risks: a backtick started a code span). They
+  go below the
   text, a fence it leaves open closed first (`references.closed()`), and
   are linked by their rows (`attachments.attach()`), also where the text
   makes them code (decided 2026-12-04 by the user, verification round

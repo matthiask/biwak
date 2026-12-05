@@ -712,3 +712,20 @@ class CodeTest(ReceiveMixin, ReplyTestCase):
         attachment = Attachment.objects.get()
         self.assertEqual(attachment.item, self.todo)
         self.assertEqual(references.keys(message.comment.content), [attachment.key])
+
+    def test_names_of_files_too_large_are_escaped(self):
+        """Like the files' own names (found 2026-12-05, verification round
+        18's risks: a backtick in the name started a code span)"""
+        with patch.object(receive_module, "MAX_ATTACHMENT_SIZE", 50):
+            message = self.receive(
+                sample(
+                    "apple_mail_en.eml",
+                    self.token(),
+                    replace=[("Brief v2.pdf", "Brief `v2].pdf")],
+                )
+            )
+        self.assertEqual(
+            message.comment.content,
+            "Here’s the brief with the new copy.\n\n"
+            "An attachment was too large and is not included: Brief \\`v2\\].pdf",
+        )
