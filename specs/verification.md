@@ -3144,3 +3144,19 @@ domains and the collation).
    that reached Resend sends a second digest. Accepted like held mails?
 7. Files: a file `attach()` linked in code (5): it goes once its key is
    in no text at all, or also while it's still in code?
+
+**Decided** (2026-12-05, the user):
+
+- Mails: every retry is built in the person's current language (1);
+  a retry quoting any text edited since (notes, docs, descriptions too)
+  is built again with the current one (2); a per-answer mail's retry is
+  dropped once the person switched that question to the summary or to
+  none (3); stale mails leave out to-dos the person unsubscribed from
+  since the warning, first send and retry (4).
+- Outbox: a held "added you" mail for the same person and project
+  replaces the earlier one, and is dropped if they're no longer a member
+  at release (5); a digest retry built again may go twice when a timed
+  out attempt reached Resend (6, accepted like held mails).
+- Files: a file `attach()` linked in code is marked unused once its key
+  is in no text at all, in code or not; kept while it's still in code
+  (7).
