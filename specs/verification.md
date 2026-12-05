@@ -8,7 +8,7 @@ decided 2026-11-28 by the user).
 **Status:** spec written (2026-11-28); rounds 1, 2 and 3 run on
 2026-11-28; round 2's questions were answered and built the same day,
 round 3's too; rounds 4 and 5 and a second check of the risks run,
-decided and built on 2026-11-29; round 6 run, decided and built on 2026-11-29; round 7 run, decided and built on 2026-11-29; round 8 run, decided and built on 2026-11-29; round 9 run, decided and built on 2026-11-29; round 12 run, decided and built on 2026-12-02; round 13 run, decided and built on 2026-12-02, its and round 12's risks checked, decided and built the same day; round 14 run, decided and built on 2026-12-03, its risks checked, decided and built the same day; round 15 run, decided and built on 2026-12-04; rounds 16 and 17 and their risks run, decided and built the same day; round 18 run on 2026-12-05. What's open now is under "Open now";
+decided and built on 2026-11-29; round 6 run, decided and built on 2026-11-29; round 7 run, decided and built on 2026-11-29; round 8 run, decided and built on 2026-11-29; round 9 run, decided and built on 2026-11-29; round 12 run, decided and built on 2026-12-02; round 13 run, decided and built on 2026-12-02, its and round 12's risks checked, decided and built the same day; round 14 run, decided and built on 2026-12-03, its risks checked, decided and built the same day; round 15 run, decided and built on 2026-12-04; rounds 16 and 17 and their risks run, decided and built the same day; round 18 run, decided and built on 2026-12-05. What's open now is under "Open now";
 the rounds below are the history (each open list says where it was
 settled).
 
@@ -3160,3 +3160,31 @@ domains and the collation).
 - Files: a file `attach()` linked in code is marked unused once its key
   is in no text at all, in code or not; kept while it's still in code
   (7).
+
+Built (2026-12-05, `fix31-files`, `fix31-people`, `fix31-checkins`,
+`fix31-mails`): round 18's eight findings and its decisions, each in its
+part's spec, and these risks: replies' "too large" lines escape names
+(one `markdown_name()`); mails' plain text leaves a reference starting
+or ending in code as written; a team's API delete reads it once (a
+410), two deletes at once refuse the second; a withdrawal takes the
+address's lock (a row created the person without its organization);
+batch mails' retries are built again after unsubscribing. Also decided
+while building: `Attachment.linked_in_code` marks the files `attach()`
+linked in code (rows from before aren't flagged); "New project" calls
+`create_project(members=, invite=)`, its locks (`lock_invitation()`)
+taken before the project is written, the API and templates likewise,
+the same address in two rows refused; check-in mails are queued in the
+transaction that asks or summarizes (`checkins.mails.queue()`), the
+first attempt not checking visibility again; answers' notifications
+not wanted any more are marked sent without a mail, a mention still
+goes; `OutgoingMail.language` keeps the language a mail was built in,
+a retry in another one is built again; any list edit counts as an
+edited text; a mention removed from notes while its mail waits is
+forgotten, like comments'. Not a bug: a notification read and then put
+back is read and never mailed (tested). Filing into a list moved
+meanwhile was refused already (tested).
+
+**Left:** a one-item mail's retry is dropped on unsubscribing even when
+it carries a mention (round 9's decision); `record()` doesn't merge into
+an event whose mail was given up, while `forget_mentions()` treats it as
+never mailed (harmless).
