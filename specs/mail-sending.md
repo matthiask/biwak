@@ -54,6 +54,11 @@ coming in are `notifications.md`.
   hours (found 2026-12-04, the risks of verification round 16: each
   new row restarted the 24 hours, so while the mailer was down a mail
   held every evening was never given up and the admins never told). A
+  notification skipped or read and then told again (a mention,
+  `notify._tell()`) is a new mail: it starts its own 24 hours, as its
+  push does (found 2026-12-05, verification round 18: it kept the
+  mail before's `tried_for` and was given up after the rest of that
+  mail's 24 hours). A
   mail released from waiting gets its attempts again (decided
   2026-12-04 by the user: "Holding a mail is great, but expiring a
   mail which didn't go out when the contents still would be

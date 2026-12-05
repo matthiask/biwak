@@ -16,10 +16,15 @@ from django.core import mail
 from django.test import override_settings
 
 from biwak.accounts.operations import end_away
+from biwak.activity import mentions
+from biwak.activity.models import Notification
+from biwak.activity.operations import unsubscribe
 from biwak.activity.test_mails import MailsBase
+from biwak.activity.test_quiet_hours import QuietBase, at as at_zurich
 from biwak.checkins import operations as checkins
 from biwak.checkins.support import CheckinTestCase, at
 from biwak.items import operations as ops
+from biwak.items.models import Comment
 from biwak.outbox import sending as outbox
 from biwak.outbox.models import Kind, OutgoingMail
 from biwak.outbox.test_sending import RateLimited, failing, message
@@ -342,3 +347,39 @@ class BackEarlyAddedTest(AwayMixin, MailsBase):
         mail.outbox.clear()
         self.assertEqual(self.retry(saturday), {outbox.SENT: 1})
         self.assertEqual([m.to for m in mail.outbox], [[dora.email]])
+
+
+class RevivedTest(QuietBase):
+    """A skipped notification told again (a mention) is a new mail: its
+    own 24 hours of trying, as its push gets its own (found 2026-12-05,
+    verification round 18: it kept how long the mail before was tried,
+    given up after the rest of that mail's 24 hours)"""
+
+    def test_its_own_day_of_trying(self):
+        self.bob.working_days = list(range(7))
+        self.bob.save()
+        self.comment("2026-11-23 09:00", content="Tent poles")
+        with failing(), self.assertLogs("biwak.outbox.sending", "WARNING"):
+            self.send("2026-11-23 09:10")
+        with time_machine.travel(at_zurich("2026-11-23 18:05"), tick=False):
+            self.assertEqual(
+                outbox.retry(now=at_zurich("2026-11-23 18:05")), {outbox.HELD: 1}
+            )
+        with time_machine.travel(at_zurich("2026-11-23 19:00"), tick=False):
+            unsubscribe(self.bob, self.todo)
+        self.assertTrue(
+            Notification.objects.get(user=self.bob, event__item=self.todo).skipped
+        )
+        comment = Comment.objects.get()
+        with time_machine.travel(at_zurich("2026-11-24 08:30"), tick=False):
+            self.act(
+                lambda: ops.edit_comment(
+                    comment,
+                    actor=self.ada,
+                    content=f"Tent poles, {mentions.syntax(self.bob)}",
+                )
+            )
+        with failing(), self.assertLogs("biwak.outbox.sending", "WARNING"):
+            self.send("2026-11-24 08:45")
+        row = OutgoingMail.objects.filter(given_up_at=None).get()
+        self.assertEqual(row.tried_for, dt.timedelta())
