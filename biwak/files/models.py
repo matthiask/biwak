@@ -153,6 +153,10 @@ class Attachment(ContentTypeMixin, models.Model):
     # out, cleared by a save using it again; fairy_tasks deletes it after
     # a day (``items.operations.delete_unused()``)
     unused_since = models.DateTimeField(_("unused since"), null=True, blank=True)
+    # Linked by its row while its text made it code (``attachments.attach()``):
+    # kept while its key is in a text of its item, in code too (decided
+    # 2026-12-05 by the user, verification round 18)
+    linked_in_code = models.BooleanField(_("linked in code"), default=False)
 
     objects = AttachmentQuerySet.as_manager()
 

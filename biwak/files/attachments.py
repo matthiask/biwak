@@ -166,11 +166,12 @@ def link(item, text, *, actor, before):
         text = share_seen(
             item, text, typed=dict.fromkeys(new_references(text, before), actor)
         )
+    # Used again: no longer deleted as unused (``note_unused()``), in code
+    # too for those linked in code
+    note_unused(item, references.all_keys(text), texts=[text], mark=False)
     keys = set(references.keys(text))
     if not keys:
         return text
-    # Used again: no longer deleted as unused (``note_unused()``)
-    note_unused(item, keys, texts=[text])
     found = Attachment.objects.filter(key__in=keys, item=None, uploaded_by=actor)
     linked = found.filter(project=item.project_id).update(item=item)
     foreign = found.exclude(project=item.project_id)
@@ -188,13 +189,37 @@ def attach(item, rows):
     (a forwarded mail's files, a reply's by mail) and not linked yet, to
     it by their rows: in code they're no references, so ``link()``
     doesn't find them (decided 2026-12-04 by the user, verification
-    round 17: never linked, deleted the next day)"""
+    round 17: never linked, deleted the next day). They go once their key
+    is in no text of the item at all, in code or not (decided 2026-12-05
+    by the user, verification round 18: never marked unused, they stayed
+    for good)."""
     pks = [row.pk for row in rows]
-    if Attachment.objects.filter(pk__in=pks, item=None).update(item=item):
+    # Those ``link()`` didn't link are in code: kept while their key is in a
+    # text, in code too (``used()``)
+    if Attachment.objects.filter(pk__in=pks, item=None).update(
+        item=item, linked_in_code=True
+    ):
         added(item)
 
 
-def note_unused(item, keys, *, texts, now=None):
+def used(rows, texts):
+    """The keys of ``rows`` (``(key, linked_in_code)``) that ``texts`` use:
+    referenced outside code, or anywhere for those linked in code
+    (``attach()``)"""
+    rows = list(rows)
+    referenced, anywhere = set(), set()
+    for text in texts:
+        referenced |= set(references.keys(text))
+        if any(in_code for key, in_code in rows):
+            anywhere |= set(references.all_keys(text))
+    return {
+        key
+        for key, in_code in rows
+        if key in referenced or (in_code and key in anywhere)
+    }
+
+
+def note_unused(item, keys, *, texts, now=None, mark=True):
     """Of the attachments of ``item`` with ``keys``, marks those none of
     ``texts`` (the item's texts now, ``items.operations.texts_of()``)
     references as unused since ``now`` (one marked already keeps its
@@ -202,23 +227,28 @@ def note_unused(item, keys, *, texts, now=None):
     or a deleted comment's goes once no text has used it for a day
     (``UNUSED_DAYS``, ``items.operations.delete_unused()``; decided
     2026-12-03 by the user, verification round 14: deleted at once, a
-    form open meanwhile saved a dead reference). Under the item's
-    project's lock, as every change. Returns how many were marked."""
+    form open meanwhile saved a dead reference). Used is what ``used()``
+    says. ``mark=False`` only clears (a save using them again). Under the
+    item's project's lock, as every change. Returns how many were
+    marked."""
     keys = set(keys)
     if not keys:
         return 0
-    used = set()
-    for text in texts:
-        used |= set(references.keys(text))
-    rows = dict(
-        Attachment.objects.filter(item=item, key__in=keys).values_list("pk", "key")
-    )
+    rows = {
+        pk: (key, in_code)
+        for pk, key, in_code in Attachment.objects.filter(
+            item=item, key__in=keys
+        ).values_list("pk", "key", "linked_in_code")
+    }
+    in_use = used(rows.values(), texts)
     Attachment.objects.filter(
-        pk__in=[pk for pk, key in rows.items() if key in used],
+        pk__in=[pk for pk, (key, _) in rows.items() if key in in_use],
         unused_since__isnull=False,
     ).update(unused_since=None)
+    if not mark:
+        return 0
     return Attachment.objects.filter(
-        pk__in=[pk for pk, key in rows.items() if key not in used],
+        pk__in=[pk for pk, (key, _) in rows.items() if key not in in_use],
         unused_since=None,
     ).update(unused_since=now or timezone.now())
 

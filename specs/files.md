@@ -156,7 +156,13 @@ its item's.
   (`attachments.attach()`), whatever the text around them does, a fence
   the text leaves open closed above them (`references.closed()`; decided
   2026-12-04 by the user, verification round 17: in code they were
-  never linked and deleted the next day). The import makes its own rows (`specs/import-basecamp.md`) and
+  never linked and deleted the next day). Those linked in code
+  (`Attachment.linked_in_code`) go once their key is in no text of the
+  item at all, in code or not, and stay while it's still in code
+  (decided 2026-12-05 by the user, verification round 18: never marked
+  unused, they stayed for good; `attachments.used()`, which
+  `mark_unused()`, `note_unused()` and `delete_unused()` ask, so every
+  text's save, docs' versions and the nightly job alike). The import makes its own rows (`specs/import-basecamp.md`) and
   shares nothing.
   Images inline, scaled to the text's width.
 - **Edited out:** a file edited out of a text goes, unless another text
