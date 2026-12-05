@@ -8,7 +8,7 @@ decided 2026-11-28 by the user).
 **Status:** spec written (2026-11-28); rounds 1, 2 and 3 run on
 2026-11-28; round 2's questions were answered and built the same day,
 round 3's too; rounds 4 and 5 and a second check of the risks run,
-decided and built on 2026-11-29; round 6 run, decided and built on 2026-11-29; round 7 run, decided and built on 2026-11-29; round 8 run, decided and built on 2026-11-29; round 9 run, decided and built on 2026-11-29; round 12 run, decided and built on 2026-12-02; round 13 run, decided and built on 2026-12-02, its and round 12's risks checked, decided and built the same day; round 14 run, decided and built on 2026-12-03, its risks checked, decided and built the same day; round 15 run, decided and built on 2026-12-04; rounds 16 and 17 and their risks run, decided and built the same day. What's open now is under "Open now";
+decided and built on 2026-11-29; round 6 run, decided and built on 2026-11-29; round 7 run, decided and built on 2026-11-29; round 8 run, decided and built on 2026-11-29; round 9 run, decided and built on 2026-11-29; round 12 run, decided and built on 2026-12-02; round 13 run, decided and built on 2026-12-02, its and round 12's risks checked, decided and built the same day; round 14 run, decided and built on 2026-12-03, its risks checked, decided and built the same day; round 15 run, decided and built on 2026-12-04; rounds 16 and 17 and their risks run, decided and built the same day; round 18 run on 2026-12-05. What's open now is under "Open now";
 the rounds below are the history (each open list says where it was
 settled).
 
@@ -3056,3 +3056,91 @@ open" button stays for whoever sees the to-do; an invitation locks all
 its addresses (`lock_addresses()`), before the organizations' names;
 `lock_values()` raises `Busy` after the lock timeout and is checked by
 `CHECK_LOCK_ORDER`; a team changed after it was deleted is a 410.
+
+### Round 18 (2026-12-05): round 17's fixes, without the import
+
+Four areas, an agent each, read-only in worktrees at `6a3efcf1`: the
+outbox's delivery; what mails and their retries say; file references;
+people, organizations, teams and locks. Every bug shown with a
+throwaway test, run again in this session. Held: the two-step
+`deliver()` (a four-day outage gave a digest up once, the admins told
+once), "Keep open" staff's at every entry point, stale mails only to
+staff, the shared parser (about 30 written cases and 120,000 random
+texts: no key shown but not counted, none in code counted), the value
+locks' order and `Busy` as a 503 everywhere.
+
+**To fix**
+
+1. Mails: a digest rebuilt after a failed attempt names items the
+   person unsubscribed from meanwhile: `_put_back()` makes its
+   notifications unsent after `_skip_waiting()` passed them by
+   (`outbox/sending.py:439-466`, `activity/operations.py:470`);
+   `_not_wanted()` checks only mails about one item (`:297-318`). The
+   hold path (`_hold()`) and batch mails likewise.
+2. Outbox: a skipped or read notification told again (`notify._tell`,
+   `activity/notify.py:584-613`) keeps its old `tried_for`: its new mail
+   is given up after the rest of the old mail's 24 hours (pushes get
+   their own, `:629`). Round 17's risk.
+3. Check-ins: question and summary mails are made one person at a time
+   after the commit, each attempting at once (`checkins/mails.py:51-90`):
+   a run killed while Resend times out leaves everybody after that
+   person without a row, never mailed (the occurrence asked,
+   `summarized_at` and `HeldSummary` already committed).
+4. Forwarding: forwarded files' names don't escape backticks
+   (`forwarding/models.py:101-104`, unlike `Attachment.markdown` and
+   `_markdown_name`): two such names make a code span, the first file
+   shown as code, not a link.
+5. Files: a file `attach()` linked while in code is never marked unused
+   (`mark_unused()` takes `references.keys(previous)`, which skips code;
+   `items/operations.py:1021`): edited out of every text it stays for
+   good.
+6. Teams: deleting a team while its members are saved is a 500 at the
+   commit (`delete_team()` doesn't lock the team's row first,
+   `teams/operations.py:131-134`).
+7. "New project": a new person and an existing person in its rows
+   deadlock with a merge of the new person's organization: each row is
+   its own `invite()` (`projects/views.py:323-330`), so round 16's order
+   (people before organizations) holds only within a row.
+8. "New project": a person waiting to be activated, member of another
+   project, takes that project's lock after the new project was written
+   (`LockOrderError` in tests; in production a possible cycle). Same
+   cause as 7.
+
+**Risks** (not shown): batch mails' retries aren't checked for
+unsubscribing (as 1); a digest notification read and then put back has
+`sent_at=None` with `read_at` set, which `record()`'s merging and
+forgetting removed mentions read as unsent; a client's retry names a
+list hidden since as a move's target; filing into a list moved meanwhile
+leaves files in code in the old project (`attach()` sets no project);
+replies' "too large" lines aren't escaped; mails' plain text replaces a
+labelled reference whose key is in code; `attachment&#58;KEY` and
+`attachment\:KEY` are shown but not counted; `retry()` runs last in
+`send_mails` and can be starved by the CronJob's deadline while Resend
+times out; `tell_admins_waiting()` mails inside its transaction (a kill
+before the commit tells twice); "I'm back" can race a retry holding a
+row; the API's team delete reads the team twice (a 500 in between); two
+deletes of one team both "succeed" (organizations refuse the second
+since round 16); a withdrawal between the invite page's read and
+`invite_people()` creates the person without the new organization the
+row named; the Django admin stores addresses as typed (non-ASCII
+domains and the collation).
+
+**Questions**
+
+1. Mails: digests built again follow a changed language; one-change
+   mails, summaries and held question or stale mails go in the old one.
+   Follow the language everywhere?
+2. Mails: only edited answers and messages make a retry be built
+   again; mails also quote to-do notes, docs, descriptions. Every quoted
+   text?
+3. Check-ins: a per-answer mail's retry still goes after the person
+   switched the question to the summary (then twice) or to none. Drop
+   it?
+4. Stale mails: a warned to-do the staff person unsubscribed from since
+   is still named. Leave it out?
+5. Outbox: held "added you" mails aren't merged: removed and added again
+   overnight gives two identical mails. Merge them?
+6. Outbox: every digest retry gets a new key now, so a timed-out attempt
+   that reached Resend sends a second digest. Accepted like held mails?
+7. Files: a file `attach()` linked in code (5): it goes once its key is
+   in no text at all, or also while it's still in code?
