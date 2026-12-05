@@ -627,6 +627,42 @@ def _tell_added_again(row, person, projects, now):
     )
 
 
+REPLACED_REASON = "Not sent: a later mail about the project replaces it."
+
+
+def replace_added(row, *, now=None):
+    """A new "added you" mail (``row``) replaces the person's held ones
+    naming one of its projects (removed and added again overnight: two
+    identical mails; decided 2026-12-05 by the user, verification round
+    18): given up quietly, saying so; one naming other projects too is
+    built again naming those (``_tell_added_again()``). The new row
+    carries on how long they were tried. Held ones only: made for a
+    release after ``now``. One a retry is deciding about (locked) stays."""
+    if row.added is None or not row.projects or not row.person_id:
+        return
+    now = now or timezone.now()
+    earlier = (
+        OutgoingMail.objects
+        .pending()
+        .select_for_update(skip_locked=True)
+        .filter(
+            person=row.person_id,
+            added__isnull=False,
+            projects__overlap=row.projects,
+            created_at__gt=now,
+        )
+        .exclude(pk=row.pk)
+        .select_related("person")
+    )
+    for each in earlier:
+        _carry(OutgoingMail.objects.filter(pk=row.pk), tried(each, now))
+        _give_up(
+            each, now, " ".join(p for p in [REPLACED_REASON, each.last_error] if p)
+        )
+        if rest := [pk for pk in each.projects if pk not in row.projects]:
+            _tell_added_again(each, each.person, rest, now)
+
+
 def _hold(row, now):
     """A notification mail's or digest's retry while its recipient's mails
     wait (quiet hours, away; ``quiet.mails_held()``) isn't sent: what it

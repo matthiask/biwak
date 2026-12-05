@@ -247,6 +247,47 @@ class HeldAddedTest(TestCase):
         self.assertEqual(new.projects, [self.garden.pk])
         self.assertIsNotNone(new.sent_at)
 
+    def test_removed_and_added_again(self):
+        """One mail: the later replaces the earlier (decided 2026-12-05 by
+        the user, verification round 18)"""
+        self.add(self.garden)
+        project_ops.remove_member(self.garden, self.dora, actor=self.ada)
+        self.add(self.garden)
+        self.assertEqual(outbox.retry(now=self.monday), {outbox.SENT: 1})
+        self.assertEqual(len(mail.outbox), 1)
+        old, _new = OutgoingMail.objects.order_by("pk")
+        self.assertEqual(
+            old.last_error, "Not sent: a later mail about the project replaces it."
+        )
+
+    def test_replaced_naming_another_project(self):
+        """The earlier names the projects the later one doesn't"""
+        orchard = project("Orchard", members=[self.ada], all_access=False)
+        evening = dt.datetime(2026, 12, 4, 18, 30, tzinfo=ZURICH)
+        with (
+            time_machine.travel(evening, tick=False),
+            self.captureOnCommitCallbacks(execute=True),
+        ):
+            project_ops.invite_people(
+                [self.garden, orchard],
+                [{"email": self.dora.email, "full_name": "Dora Example"}],
+                actor=self.ada,
+            )
+        project_ops.remove_member(self.garden, self.dora, actor=self.ada)
+        self.add(self.garden)
+        self.assertEqual(outbox.retry(now=self.monday), {outbox.SENT: 2})
+        subjects = sorted(m.subject for m in mail.outbox)
+        self.assertEqual(
+            subjects,
+            ["[Garden] Ada Example added you", "[Orchard] Ada Example added you"],
+        )
+
+    def test_another_person_or_project(self):
+        orchard = project("Orchard", members=[self.ada], all_access=False)
+        self.add(self.garden)
+        self.add(orchard)
+        self.assertEqual(outbox.retry(now=self.monday), {outbox.SENT: 2})
+
     def test_away_meanwhile(self):
         """Held again while its person is away, like a notification mail's
         retry, and sent after their return (found 2026-12-04, verification
