@@ -347,7 +347,11 @@ Traps the tests cover (`schedule.py`):
 - **`each`** goes through the normal notifications to the question's
   subscribers; everybody else gets nothing per answer unless mentioned.
   "Each" counts only while the person is subscribed to the question (decided 2026-11-21): a choice left from before
-  unsubscribing doesn't bring the answers back. Staff answering again,
+  unsubscribing doesn't bring the answers back. Switched to the summary
+  or to none, an answer's mail not sent yet, held or
+  retried, isn't sent, unless it mentions them (decided 2026-12-05 by
+  the user, verification round 18: it went, with the summary too;
+  `notify.answers_not_wanted()`, `mail-sending.md`). Staff answering again,
   restoring their answer from the trash and changing it, isn't mailed
   as an answer (decided 2026-11-29 by the user, verification round 5):
   it's the restoring and an edit of the old answer, told as those are.

@@ -92,7 +92,8 @@ answers ("Mails about answers"):
   with all the answers of that round (while you're away or in quiet
   hours it waits, and what waited comes as one mail per question; it
   doesn't come if you chose another way or unsubscribed meanwhile);
-- **a mail for each answer**;
+- **a mail for each answer** (one not sent yet doesn't come if you chose
+  another way meanwhile, unless it mentions you);
 - **no mails**.
 
 While a question is in the trash, or all of a round's answers are, its

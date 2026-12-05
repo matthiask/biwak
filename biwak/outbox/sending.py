@@ -300,6 +300,7 @@ def _not_wanted(row):
     it tells about in Biwak meanwhile, or unsubscribed from its item
     after the last change it tells about."""
     from biwak.activity.models import Unsubscription
+    from biwak.activity.notify import answers_not_wanted
 
     person, notifications = _mailed(row)
     if not notifications:
@@ -315,6 +316,11 @@ def _not_wanted(row):
         ).exists()
     ):
         return "Not sent: the recipient unsubscribed."
+    # A mail per answer of a question switched to the summary or to none
+    # since (decided 2026-12-05 by the user, verification round 18); with
+    # more in it, it's built again without them (``_rebuild()``)
+    if len(answers_not_wanted(person, notifications)) == len(notifications):
+        return "Not sent: the recipient doesn't get a mail for each answer any more."
     return ""
 
 
@@ -525,6 +531,7 @@ def _rebuild(row, now):
     up quietly, saying so. Returns whether it rebuilt."""
     from biwak.accounts.quiet import mails_held
     from biwak.activity.models import Notification
+    from biwak.activity.notify import answers_not_wanted
 
     person, notifications = _mailed(row)
     if not notifications:
@@ -537,6 +544,11 @@ def _rebuild(row, now):
     elif _edited_texts(notifications, row.created_at):
         reason = (
             "Not sent: an answer or message was edited since, the mail is built again."
+        )
+    elif answers_not_wanted(person, notifications):
+        reason = (
+            "Not sent: the recipient doesn't get a mail for each answer any more,"
+            " the mail is built again."
         )
     elif _unseen_now(person, notifications):
         reason = (
