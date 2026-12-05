@@ -471,20 +471,31 @@ def _put_back(person, notifications, *, held_at=None, tried_for=None):
     skip_unsubscribed(person, notifications)
 
 
+# The texts the mails quote (``activity.mails._item()``), by the name an
+# edit records them under (``data["fields"]``)
+QUOTED_TEXTS = ["content", "notes", "description"]
+
+
 def _edited_texts(notifications, built_at):
-    """Whether an answer or message a notification is about (whose text
-    the mail quotes) was edited after ``built_at``: an edit of its text
-    recorded since (merged edits move their event's time)"""
+    """Whether a text the mail quotes of an item a notification is about
+    was edited after ``built_at``: an edit of it recorded since (merged
+    edits move their event's time). An answer's edits are of its text, a
+    list's don't say what changed: any (decided 2026-12-05 by the user,
+    verification round 18: to-do notes, docs, lists' and files'
+    descriptions too, not only answers and messages)"""
+    from functools import reduce
+    from operator import or_
+
     from biwak.activity.models import Action, Event
     from biwak.items.models import Kind
 
     items = {n.event.item_id for n in notifications} - {None}
     if not items:
         return False
+    texts = reduce(or_, (Q(data__fields__contains=[name]) for name in QUOTED_TEXTS))
     return Event.objects.filter(
-        Q(item__kind=Kind.ANSWER) | Q(data__fields__contains=["content"]),
+        Q(item__kind__in=[Kind.ANSWER, Kind.LIST]) | texts,
         item__in=items,
-        item__kind__in=[Kind.ANSWER, Kind.MESSAGE],
         action=Action.EDITED,
         created_at__gt=built_at,
     ).exists()
@@ -518,8 +529,8 @@ def _rebuild(row, now):
     wait, else as they were (``_put_back()``) (decided 2026-12-03 by the
     user, verification round 14, replacing 2026-12-02's giving up: a typo
     fixed dropped the mention's mail). A digest likewise, built again with
-    its to-dos; nothing left, no mail. The same when an answer or message
-    it quotes was edited since, or when its person can't see some of what
+    its to-dos; nothing left, no mail. The same when a text it quotes was
+    edited since (``_edited_texts()``), or when its person can't see some of what
     it tells about any more, which the next mail leaves out (decided
     2026-12-04 by the user, verification round 16: a client's digest
     named a to-do moved into an internal list). Every digest's retry is
@@ -544,9 +555,7 @@ def _rebuild(row, now):
             "Not sent: a comment was edited or deleted since, the mail is built again."
         )
     elif _edited_texts(notifications, row.created_at):
-        reason = (
-            "Not sent: an answer or message was edited since, the mail is built again."
-        )
+        reason = "Not sent: a text it quotes was edited since, the mail is built again."
     elif _unseen_now(person, notifications):
         reason = (
             "Not sent: the recipient can't see some of it any more, the mail is"

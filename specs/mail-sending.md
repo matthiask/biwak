@@ -144,10 +144,14 @@ coming in are `notifications.md`.
   held, the digest waited a day and held mails went separately), which
   builds the mail with the text as it is then, a digest with its "Needs you today"
   and "Waiting on others"; nothing left, no mail. Likewise, built
-  again, a retry quoting an answer or message whose text was edited
-  since ("Not sent: an answer or message was edited since, the mail is
-  built again.", an edit of the text recorded after the mail was built;
-  its title alone doesn't), and one telling about something its person
+  again, a retry quoting a text edited since ("Not sent: a text it
+  quotes was edited since, the mail is built again.", an edit of the
+  text recorded after the mail was built: an answer's, a message's or
+  doc's content, a to-do's notes, a file's description, any edit of a
+  list, whose edits don't record what changed; its title alone or a
+  to-do's dates don't; decided 2026-12-04 for answers and messages,
+  2026-12-05 by the user for every quoted text, verification round 18:
+  notes and descriptions went as they were), and one telling about something its person
   can't see any more ("Not sent: the recipient can't see some of it any
   more, the mail is built again."; its item trashed, hidden, moved into
   an internal list, or they left the project), which the next mail
