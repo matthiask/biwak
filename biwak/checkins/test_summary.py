@@ -1,5 +1,6 @@
 import datetime as dt
 
+import time_machine
 from django.core import mail
 from django.db import connection
 from django.test import override_settings
@@ -13,6 +14,8 @@ from biwak.checkins.models import Mode, Occurrence
 from biwak.checkins.support import CheckinTestCase, at
 from biwak.items import operations as item_ops
 from biwak.items.models import Item
+from biwak.outbox import sending as outbox
+from biwak.outbox.test_sending import failing
 from biwak.test_utils import person
 
 
@@ -260,23 +263,29 @@ class SummaryTest(CheckinTestCase):
         self.summarize("2027-03-30 07:00")
         self.assertNotIn(self.cleo.email, [m.to[0] for m in self.summaries()])
 
-    def test_visibility_is_checked_again_when_sending(self):
-        """The mails go out after the commit: a question turned internal
-        in between doesn't reach the client (like ``_deliverable()``)"""
+    def test_visibility_is_checked_again_when_retrying(self):
+        """Who sees the question is decided in the transaction which
+        summarizes (``mails.queue()``, like notification mails); a retry
+        after the question turned internal doesn't reach the client"""
         visible = self.question("Shared", visible=True, people=[self.ada, self.cleo])
         self.run_at("2027-03-29 09:00")
         ops.set_mail_mode(visible, user=self.cleo, mode=Mode.SUMMARY)
         ops.answer(visible, user=self.ada, content="One")
         self.sent()
-        with self.captureOnCommitCallbacks() as callbacks:
-            ops.run(now=at("2027-03-30 07:00"))
+        with (
+            time_machine.travel(at("2027-03-30 07:00"), tick=False),
+            failing(),
+            self.assertLogs("biwak.outbox.sending", "WARNING"),
+        ):
+            self.run_at("2027-03-30 07:00")
         item_ops.set_visibility(
             Item.objects.get(pk=visible.pk), visible=False, actor=self.ada
         )
-        # The outbox sends after its own commit
-        with self.captureOnCommitCallbacks(execute=True):
-            for callback in callbacks:
-                callback()
+        with (
+            time_machine.travel(at("2027-03-30 07:02"), tick=False),
+            self.captureOnCommitCallbacks(execute=True),
+        ):
+            outbox.retry(now=at("2027-03-30 07:02"))
         recipients = [m.to[0] for m in self.summaries()]
         self.assertIn(self.ada.email, recipients)
         self.assertNotIn(self.cleo.email, recipients)

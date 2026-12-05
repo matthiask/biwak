@@ -107,7 +107,9 @@ Antworten hören („Mails zu Antworten“):
   oder in deinen Ruhezeiten, wartet sie, und was gewartet hat, kommt als
   eine Mail pro Frage; sie kommt nicht, wenn du inzwischen etwas anderes
   gewählt oder nicht mehr abonniert hast);
-- **eine Mail pro Antwort**;
+- **eine Mail pro Antwort** (eine noch nicht verschickte kommt nicht,
+  wenn du inzwischen etwas anderes gewählt hast, ausser sie erwähnt
+  dich);
 - **keine Mails**.
 
 Solange eine Frage im Papierkorb ist, oder alle Antworten einer Runde,

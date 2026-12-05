@@ -595,7 +595,7 @@ def _ask(question, date, now):
         if not is_away(person, date) and person.pk not in asked
     ]
     occurrence.asked.add(*people)
-    mails.after_commit(
+    mails.queue(
         mails.question_mail,
         occurrence,
         [person for person in people if person.pk not in answered],
@@ -686,7 +686,7 @@ def summarize_due(*, now=None):
                 )
                 people = [person for person in people if person not in held]
                 if people:
-                    mails.after_commit(mails.summary_mail, occurrence, people)
+                    mails.queue(mails.summary_mail, occurrence, people)
             done.append(occurrence)
     return done
 
@@ -739,9 +739,7 @@ def send_held_summaries(*, now=None):
             # Built again by the outbox: given up after 24 hours of trying
             # in all, the mail it continues included (``outbox.sending.tried()``)
             tried_for = max((h.tried_for for h in going), default=None)
-            mails.after_commit(
-                mails.summary_mail, occurrences, [user], tried_for=tried_for
-            )
+            mails.queue(mails.summary_mail, occurrences, [user], tried_for=tried_for)
         count += 1
     return count
 

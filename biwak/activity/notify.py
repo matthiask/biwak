@@ -390,6 +390,43 @@ def event_mentions(event):
     return Mention.objects.filter(item=event.item_id, comment=comment)
 
 
+def answers_not_wanted(user, notifications):
+    """The IDs of the person's notifications of new check-in answers they
+    don't get a mail each for any more: switched the question to the
+    summary or to none since; not those mentioning them (decided
+    2026-12-05 by the user, verification round 18, like summaries'
+    retries). Unsubscribing is ``operations._skip_waiting()``'s: those
+    subscribed to the answer itself still get it (decided 2026-11-29)."""
+    from biwak.checkins.models import DEFAULT_MODE, Mode, QuestionMail
+
+    created = [
+        n
+        for n in notifications
+        if n.event.action == Action.CREATED
+        and user.pk not in n.event.data.get("mentioned", ())
+    ]
+    # Answer ID: its question's
+    answers = dict(
+        Item.objects.filter(
+            pk__in={n.event.item_id for n in created}, kind=Kind.ANSWER
+        ).values_list("pk", "parent_id")
+    )
+    if not answers:
+        return set()
+    questions = set(answers.values())
+    modes = dict(
+        QuestionMail.objects.filter(question__in=questions, user=user).values_list(
+            "question", "mode"
+        )
+    )
+    return {
+        n.pk
+        for n in created
+        if (question := answers.get(n.event.item_id))
+        and Mode(modes.get(question, DEFAULT_MODE)) != Mode.EACH
+    }
+
+
 def told_anyway(event, user_id, since):
     """Whether the event tells the person without mentioning them, who was
     mentioned at ``since`` (``forget_mentions()``): subscribed to the item

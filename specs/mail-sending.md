@@ -22,8 +22,12 @@ coming in are `notifications.md`.
   verification round 4).
 - **Queued in the transaction of the change** (notifications and
   digests where they're marked sent, invitations, refused replies,
-  login codes); check-in mails after the commit (they look at who sees
-  the question then).
+  login codes, check-in questions and summaries where the occurrence is
+  asked or summarized). Every row a change makes is committed before
+  any attempt (found 2026-12-05, verification round 18: check-in mails
+  were made one person at a time after the commit, each attempting at
+  once, and a run killed during a slow attempt, the CronJob's 300
+  seconds, left everybody after that person unmailed for good).
 - **Sending:** at once after the commit (one attempt, 10 second
   timeout); a new row is due for `retry()` only a minute later, so the
   two don't race. `send_mails` retries with backoff (1, 2, 5, 10, 30
@@ -124,7 +128,16 @@ coming in are `notifications.md`.
   during quiet hours) is also given up when its recipient read
   everything it tells about meanwhile ("Not sent: the recipient read it
   in Biwak.") or unsubscribed from its item after the last change it
-  tells about ("Not sent: the recipient unsubscribed."). One with a
+  tells about ("Not sent: the recipient unsubscribed."), or when it tells
+  only of new check-in answers of a question its person switched to the
+  summary or to none since ("Not sent: the recipient doesn't get a mail
+  for each answer any more."; not those mentioning them; decided 2026-12-05 by the user, verification round
+  18: it went, with the summary too, like summaries' retries
+  `_not_theirs()`; `notify.answers_not_wanted()`). With more in it, it's
+  built again without them ("Not sent: the recipient doesn't get a mail
+  for each answer any more, the mail is built again."), and those put
+  back or not mailed yet are marked sent without a mail when the mail is
+  built (`activity.mails._prepare()`, kept in the lantern). One with a
   comment deleted, or edited after the mail was built, meanwhile isn't
   sent with the old text but built again (decided 2026-12-03 by the
   user, verification round 14, replacing 2026-12-02's giving up when

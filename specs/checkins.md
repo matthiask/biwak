@@ -29,7 +29,7 @@ and answering, `mails.py`).
   many), `each` or `none`; choosing a mode other than `none` subscribes.
 - **"No mails" stops them all** (decided 2026-11-21: check-ins aren't
   special compared to assigned to-dos): people whose mail delivery is
-  "none" get neither question mails nor summaries (`mails._send_all()`);
+  "none" get neither question mails nor summaries (`mails.queue()`);
   "due" on Home still asks them.
 - **People asked and subscribers are two lists** (decided 2026-11-21):
   the people asked get the question mail and are "due"; the question's
@@ -220,9 +220,16 @@ and answering, `mails.py`).
 ## Asking
 
 `./manage.py send_mails` (every minute) creates the occurrences due and
-mails the question to its people, after the commit, one mail per person,
-only to people still active and seeing the question then (checked again
-after the commit). A mail which can't be sent is logged.
+mails the question to its people, one mail per person, only to people
+still active and seeing the question. The mails are put into the outbox
+in the transaction which asks (or summarizes), under the project's
+lock, and attempted after it commits (`mails.queue()`): a run killed
+during an attempt leaves the others' rows to the outbox's retries
+(found 2026-12-05, verification round 18: made one at a time after the
+commit, each attempting at once, everybody after the person whose
+attempt was killed was never mailed). Who sees the question is decided
+there, like notification mails; the outbox's retries check it again. A
+mail which can't be built is logged, the others go out.
 
 Traps the tests cover (`schedule.py`):
 
@@ -340,7 +347,11 @@ Traps the tests cover (`schedule.py`):
 - **`each`** goes through the normal notifications to the question's
   subscribers; everybody else gets nothing per answer unless mentioned.
   "Each" counts only while the person is subscribed to the question (decided 2026-11-21): a choice left from before
-  unsubscribing doesn't bring the answers back. Staff answering again,
+  unsubscribing doesn't bring the answers back. Switched to the summary
+  or to none, an answer's mail not sent yet, held or
+  retried, isn't sent, unless it mentions them (decided 2026-12-05 by
+  the user, verification round 18: it went, with the summary too;
+  `notify.answers_not_wanted()`, `mail-sending.md`). Staff answering again,
   restoring their answer from the trash and changing it, isn't mailed
   as an answer (decided 2026-11-29 by the user, verification round 5):
   it's the restoring and an edit of the old answer, told as those are.
