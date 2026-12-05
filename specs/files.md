@@ -97,7 +97,10 @@ its item's.
   used (marked unused, a public link's check, mails' plain text, copies
   of lists and repeating to-dos); `files/references.py` finds the code as
   the pages' Markdown does, and everything reading references goes
-  through it (`REFERENCE` alone matches code too). It parses with the
+  through it (`REFERENCE` alone matches code too); its `sub()` leaves a
+  match starting or ending in code as written, so mails' plain text
+  doesn't replace `[name](attachment:KEY)` whose key is in code (found
+  2026-12-05, verification round 18's risks). It parses with the
   pages' own parser (`markdown_parser()`, linkify included) and takes
   the code spans where its backticks rule made them (decided 2026-12-04
   by the user, verification round 17: a scanner of its own took
