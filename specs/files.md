@@ -106,7 +106,11 @@ its item's.
   was deleted); where a span can't be placed in the text it counts as
   no code, which keeps files. Names in
   `Attachment.markdown` escape backticks, so two of them make no code
-  span between them. **Pasted into a
+  span between them; forwarded files' (`ForwardedFile.markdown`) and the
+  "too large" lines of forwarded mails the same way, one
+  function (`files.models.markdown_name()`; found 2026-12-05,
+  verification round 18: forwarded files' names didn't, the first of two
+  shown as code). **Pasted into a
   text, they get the text's item's own row on save** (decided
   2026-11-29 by the user, verification round 5): a row pointing at the
   same stored file with a new key, the stored text changed to it

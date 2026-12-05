@@ -22,7 +22,7 @@ from biwak.accounts.models import User
 from biwak.activity import mentions
 from biwak.activity.mails import sender
 from biwak.files import attachments, references
-from biwak.files.models import new_key
+from biwak.files.models import markdown_name, new_key
 from biwak.forwarding.models import KEEP_DAYS, ForwardedFile, ForwardedMail
 from biwak.forwarding.parse import forward
 from biwak.inbound import tokens
@@ -131,10 +131,6 @@ def receive(message, mail, now):
     return status
 
 
-def _markdown_name(name):
-    return re.sub(r"([\\\[\]`])", r"\\\1", " ".join(name.split()))
-
-
 @attachments.cleans_up_files
 @transaction.atomic
 def store(user, mail, *, now=None):
@@ -179,7 +175,7 @@ def store(user, mail, *, now=None):
     with translation.override(language_for(user)):
         lines = [
             _("An attachment was too large and is not included: %(name)s")
-            % {"name": _markdown_name(name)}
+            % {"name": markdown_name(name)}
             for name in too_large
         ]
     # Below a fence the text leaves open they'd be code (decided 2026-12-04

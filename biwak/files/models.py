@@ -56,6 +56,13 @@ class ContentTypeMixin:
         return self.content_type in INLINE_TYPES
 
 
+def markdown_name(name):
+    """A file's name as a link's text: on one line, brackets, backslashes
+    and backticks escaped (two backticks would make a code span of what's
+    between them, decided 2026-12-04, verification round 16)"""
+    return re.sub(r"([\\\[\]`])", r"\\\1", " ".join(name.split()))
+
+
 def new_key():
     return get_random_string(KEY_LENGTH, KEY_CHARS)
 
@@ -171,9 +178,8 @@ class Attachment(ContentTypeMixin, models.Model):
 
     @property
     def markdown(self):
-        """What the text gets: an image or a link; backticks escaped too,
-        two of them would make a code span of what's between them"""
-        name = re.sub(r"([\\\[\]`])", r"\\\1", " ".join(self.name.split()))
+        """What the text gets: an image or a link"""
+        name = markdown_name(self.name)
         return f"{'!' if self.is_image else ''}[{name}](attachment:{self.key})"
 
 
