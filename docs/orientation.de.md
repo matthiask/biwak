@@ -364,7 +364,9 @@ einladen (jemand, der nicht mehr dabei ist und zuerst aktiviert werden
 muss, eigene Mitarbeitende, eingeladen von jemandem, der kein Admin
 ist, eine Organisation, die inzwischen mit einer anderen zusammengeführt
 wurde), wird
-niemand eingeladen, und das Formular sagt, welche Zeile falsch ist.
+niemand eingeladen, und das Formular sagt, welche Zeile falsch ist; bei
+den Einladungszeilen eines neuen Projekts wird auch das Projekt nicht
+hinzugefügt.
 
 **Eine persönliche Notiz:** Unter den Zeilen (im Einladungsformular und
 bei den Einladungszeilen eines neuen Projekts) kannst du ein paar Worte

@@ -432,7 +432,9 @@ class _Grown(Exception):
         self.projects = projects
 
 
-def lock_access(people, *, staff=False, admins=False, organizations=(), projects=()):
+def lock_access(
+    people, *, staff=False, admins=False, organizations=(), projects=(), rows=()
+):
     """The locks of the projects where the access of ``people`` (users or
     ids, or a function returning them, called again under the locks)
     changes, then their rows (``FOR UPDATE``, with ``admins`` every
@@ -453,7 +455,14 @@ def lock_access(people, *, staff=False, admins=False, organizations=(), projects
     ``FOR SHARE`` after their own row (``organizations.operations.
     lock_joined()``), so nobody joins unseen until the commit; somebody
     who joined before is added (rolled back and taken again: their row
-    comes before the organizations')."""
+    comes before the organizations').
+
+    ``rows``: other people (users or ids, or a function returning them,
+    called under the project locks) whose rows the operation locks, in
+    the same statement as the people's, without their projects (an
+    invitation's people who have an account, the members of a new
+    project): all its people's rows in one id order, as a merge takes
+    them (found 2026-12-05, verification round 18)."""
     from django.db.models import Q
 
     from biwak.accounts.models import User, own_staff
@@ -492,8 +501,13 @@ def lock_access(people, *, staff=False, admins=False, organizations=(), projects
             )
         return projects
 
+    others = rows
+
     def rows(pks):
         also = Q(is_active=True, is_admin=True) if admins else Q(pk__in=())
+        if others:
+            found = others() if callable(others) else others
+            also |= Q(pk__in={getattr(user, "pk", user) for user in found})
         return [
             user
             for user in User.objects

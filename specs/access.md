@@ -464,8 +464,11 @@ on the hot path.
     creating them) locks its row
     `FOR KEY SHARE` after their own and reads it again (an invitation
     locks the rows of every person of the round who has an account
-    before: found 2026-12-04, verification round 16, a deadlock with a
-    merge)
+    before, in the same statement as those of the people waiting to be
+    activated, `lock_access(rows=)`, and "New project" those of the
+    people picked too, all before writing the project: found
+    2026-12-04, verification round 16, and 2026-12-05, round 18,
+    deadlocks with a merge)
     (`org_ops.lock_joined()`): merged or deleted meanwhile, "…was merged
     into another one or deleted meanwhile."; made the own one or no
     longer, `Busy` (the projects locked were chosen by it); another kind,

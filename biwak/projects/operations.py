@@ -459,6 +459,49 @@ def _invitee(
     return user, True
 
 
+def lock_invitation(people, *, projects=(), members=()):
+    """The locks of inviting ``people`` (``invite_people()``'s rows) to
+    ``projects``, first in the operation; returns the ids of the people
+    waiting to be activated it locked. "New project" takes them before
+    creating the project, with its template and members
+    (``create_project()``), so nothing is locked out of order after it's
+    written (found 2026-12-05, verification round 18: a person waiting
+    took another project's lock after the new one was written, each row's
+    own ``invite()`` locked an existing person after a new one's
+    organization, a deadlock with a merge). Taken again, they cost
+    nothing."""
+    # Its addresses' locks before anything else: two invitations creating
+    # the same two people in opposite orders waited at the email index for
+    # each other, a deadlock (decided 2026-12-04 by the user, verification
+    # round 17); all of them, which are new is known only under them
+    lock_addresses(row["email"] for row in people)
+    addresses = {
+        User.objects.normalize_email(row["email"].strip()).lower() for row in people
+    }
+    at_addresses = User.objects.annotate(lower_email=Lower("email")).filter(
+        lower_email__in=addresses
+    )
+    # Somebody waiting to be activated is activated: their access changes
+    # in their projects too, locked with the invitation's, in id order, at
+    # the start (``locks.lock_access()``; found 2026-11-29, verification
+    # round 11: locked after the invitation's, a deadlock with a move).
+    # With their rows the rows of the people with an account, and of the
+    # members added with them, in one id order before any organization's
+    # (``_invitee()``'s ``lock_joined()``): merging an organization locks
+    # its people's rows, then its own (found 2026-12-04, verification
+    # round 16: an existing person's row taken after a new one's
+    # organization, a deadlock with a merge); ``_read_again()`` reads them
+    # again
+    waiting = locks.lock_access(
+        lambda: at_addresses.filter(is_active=False, left_at__isnull=True).values_list(
+            "pk", flat=True
+        ),
+        projects=projects,
+        rows=lambda: [*at_addresses.values_list("pk", flat=True), *members],
+    )
+    return {user.pk for user in waiting}
+
+
 @transaction.atomic
 def invite_people(projects, people, *, actor, notify=NOTIFY_TAGGED, message=""):
     """Invites ``people`` (dicts of ``email`` and optionally ``full_name``,
@@ -491,28 +534,7 @@ def invite_people(projects, people, *, actor, notify=NOTIFY_TAGGED, message=""):
     # Read again under their locks, as archiving takes them: archived
     # meanwhile, nobody is invited (found 2026-11-29, verification round 9)
     people = list(people)
-    # Its addresses' locks before anything else: two invitations creating
-    # the same two people in opposite orders waited at the email index for
-    # each other, a deadlock (decided 2026-12-04 by the user, verification
-    # round 17); all of them, which are new is known only under them
-    lock_addresses(row["email"] for row in people)
-    # Somebody waiting to be activated is activated: their access changes
-    # in their projects too, locked with the invitation's, in id order, at
-    # the start (``locks.lock_access()``; found 2026-11-29, verification
-    # round 11: locked after the invitation's, a deadlock with a move)
-    addresses = {
-        User.objects.normalize_email(row["email"].strip()).lower() for row in people
-    }
-    waiting_locked = locks.lock_access(
-        lambda: (
-            User.objects
-            .annotate(lower_email=Lower("email"))
-            .filter(lower_email__in=addresses, is_active=False, left_at__isnull=True)
-            .values_list("pk", flat=True)
-        ),
-        projects=projects,
-    )
-    waiting_ids = {user.pk for user in waiting_locked}
+    waiting_ids = lock_invitation(people, projects=projects)
     locked = lock_projects(*(project.pk for project in projects))
     projects = [locked[project.pk] for project in projects]
     if archived := [project for project in projects if project.archived_at]:
@@ -520,20 +542,6 @@ def invite_people(projects, people, *, actor, notify=NOTIFY_TAGGED, message=""):
             "project": archived[0].name
         }
         raise InvitationErrors(dict.fromkeys(range(len(people)), message))
-    # The rows of the people with an account, locked before any
-    # organization's (``_invitee()``'s ``lock_joined()``), in
-    # ``lock_access()``'s order: merging an organization locks its people's
-    # rows, then its own (found 2026-12-04, verification round 16: an
-    # existing person's row taken after a new one's organization, a
-    # deadlock with a merge); ``_read_again()`` reads them again
-    list(
-        User.objects
-        .annotate(lower_email=Lower("email"))
-        .filter(lower_email__in=addresses)
-        .order_by("pk")
-        .select_for_update()
-        .values_list("pk", flat=True)
-    )
     errors, done, seen, waiting = {}, [], set(), []
     for index, row in enumerate(people):
         email = User.objects.normalize_email(row["email"].strip())
@@ -910,15 +918,34 @@ def suggested_color():
 
 @transaction.atomic
 def create_project(
-    *, name, description="", is_all_access=True, color=None, actor, template=None
+    *,
+    name,
+    description="",
+    is_all_access=True,
+    color=None,
+    actor,
+    template=None,
+    members=(),
+    invite=(),
+    message="",
 ):
-    """The creator becomes a member (``can_create_project()``). Without
-    ``color`` the project gets ``suggested_color()``; ``""`` is none. The
-    ``template`` it's filled from (``fill_from_template()``) locked first
-    (``locks.lock_projects()``), the new one's lock taken once it's
-    saved (``locks.lock_created()``)."""
+    """The creator becomes a member (``can_create_project()``), and so do
+    ``members`` (``add_member()``, told with the personal ``message``) and
+    the people of ``invite`` (``invite_people()``'s rows and refusals,
+    the ``message`` in their mails). Without ``color`` the project gets
+    ``suggested_color()``; ``""`` is none. The ``template`` it's filled
+    from (``fill_from_template()``, by the caller, after the members)
+    locked first (``locks.lock_projects()``), with the locks of the
+    invitation and the members' rows (``lock_invitation()``), the new
+    one's lock taken once it's saved (``locks.lock_created()``)."""
     if not can_create_project(actor):
         raise PermissionError("Only staff create projects.")
+    message = clean_message(message)
+    invite, members = list(invite), list(members)
+    if invite or members:
+        lock_invitation(
+            invite, projects=[template] if template else [], members=members
+        )
     locks.lock_projects(template)
     project = Project(
         name=name.strip(),
@@ -930,6 +957,12 @@ def create_project(
     project.save()
     locks.lock_created(project)
     Membership.objects.create(project=project, user=actor)
+    for user in members:
+        # The personal message in their "added you" mail too (decided
+        # 2026-11-29 by the user, verification round 10)
+        add_member(project, user, actor=actor, message=message)
+    if invite:
+        invite_people([project], invite, actor=actor, message=message)
     return project
 
 
@@ -985,9 +1018,7 @@ def fill_from_template(project, template, *, actor):
 def create_from_template(template, *, actor, members=(), **fields):
     """A new project (``create_project()`` with ``fields``) with
     ``members`` and everything the template holds"""
-    project = create_project(actor=actor, template=template, **fields)
-    for user in members:
-        add_member(project, user, actor=actor)
+    project = create_project(actor=actor, template=template, members=members, **fields)
     fill_from_template(project, template, actor=actor)
     return project
 
