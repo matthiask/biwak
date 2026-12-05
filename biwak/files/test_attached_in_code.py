@@ -79,3 +79,30 @@ class AttachedInCodeTest(FilingTestCase):
         ops.update_todo(item, actor=self.ada, notes=f"`{file.markdown}`")
         self.delete_unused()
         self.assertFalse(Attachment.objects.filter(pk=file.pk).exists())
+
+
+class MovedMeanwhileTest(FilingTestCase):
+    """Filing into a list moved to another project after the form read it
+    (its files stored in the old one, outside the lock) is refused, so no
+    file linked in code stays in the old project (verification round 18's
+    risks: ``attach()`` sets no project)"""
+
+    def test_refused(self):
+        from biwak.forwarding.models import ForwardedMail
+        from biwak.test_utils import project
+
+        forwarded = self.forwarded()
+        forwarded.text = "```\n" + forwarded.text
+        forwarded.save()
+        elsewhere = project(members=[self.ada])
+        stale = ops.Item.objects.get(pk=self.internal.pk)
+        ops.move_to_project(self.internal, project=elsewhere, actor=self.ada)
+        with (
+            self.captureOnCommitCallbacks(execute=True),
+            self.assertRaises(ops.MovedAway),
+        ):
+            operations.file_as_todo(
+                forwarded, todolist=stale, title="Quote", actor=self.ada
+            )
+        self.assertFalse(Attachment.objects.exists())
+        self.assertTrue(ForwardedMail.objects.filter(pk=forwarded.pk).exists())

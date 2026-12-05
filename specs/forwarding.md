@@ -83,7 +83,11 @@ Made-up samples of each shape in `biwak/forwarding/samples/`.
   archived) after the form offered it is refused with "No to-dos can be
   added to this list." (`refuse_closed()`), the form's error, a 400 in
   the API; the mail stays (decided 2026-11-29, after verification
-  round 6: a 500).
+  round 6: a 500). A list moved to another project after the form read it is
+  refused the same way ("It was moved to another project meanwhile:
+  nothing was changed.", `MovedAway`, a 410 in the API), its files stored
+  in the old project deleted again (checked 2026-12-05, verification
+  round 18's risks: no file linked in code stays in the old project).
 - **API and CLI**, so agents can file mails too
   (`biwak/forwarding/api.py`): `GET /forwarded/` is paginated like
   other lists (decided 2026-11-22: adding pagination later would
