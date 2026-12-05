@@ -829,6 +829,12 @@ def withdraw_invitation(user, *, actor):
             )
             % {"name": user.display_name}
         )
+    # The address's lock before anything else, as an invitation takes it
+    # (``lock_addresses()``): an invitation reading who has an account
+    # under it (the invite page) finds them until it's done, or not at all
+    # (found 2026-12-05, the risks of verification round 18: deleted in
+    # between, they were created anew without the row's organization)
+    lock_addresses([user.email])
     # Out of every project they're in: those projects' locks
     # (``locks.lock_access()``), and the active admins' rows with theirs,
     # which deactivating them below takes: after their row alone, a
