@@ -436,7 +436,7 @@ def _carry(queryset, tried_for):
         queryset.update(tried_for=Greatest("tried_for", Value(tried_for)))
 
 
-def _put_back(notifications, *, held_at=None, tried_for=None):
+def _put_back(person, notifications, *, held_at=None, tried_for=None):
     """The notifications wait to be mailed again, as never mailed; one
     whose event has an unsent notification for the person since (a
     mention added meanwhile, ``notify._tell()``) goes, that one tells
@@ -446,8 +446,12 @@ def _put_back(notifications, *, held_at=None, tried_for=None):
     stays: what waited for the working time goes as it would have, the
     digest at its start, held mails per change as one (found 2026-12-04,
     verification round 16: put back as never held, a quiet-hours
-    person's digest waited a day, held mails went separately)"""
+    person's digest waited a day, held mails went separately). Those of
+    items the person unsubscribed from since are skipped, as unsubscribing
+    skips what waits (``activity.operations.skip_unsubscribed()``, found
+    2026-12-05, verification round 18)."""
     from biwak.activity.models import Notification
+    from biwak.activity.operations import skip_unsubscribed
 
     pks = [n.pk for n in notifications]
     waiting = Notification.objects.filter(
@@ -464,6 +468,7 @@ def _put_back(notifications, *, held_at=None, tried_for=None):
     Notification.objects.filter(pk__in=pks).update(sent_at=None, mail=None, **held)
     # The mail built from them carries on how long this one was tried
     _carry(Notification.objects.filter(pk__in=pks), tried_for)
+    skip_unsubscribed(person, notifications)
 
 
 def _edited_texts(notifications, built_at):
@@ -521,10 +526,14 @@ def _rebuild(row, now):
     built again, with its "Needs you today" and "Waiting on others" as
     they are then (decided 2026-12-04 by the user, verification round 17:
     one whose notifications hadn't changed named a to-do moved into an
-    internal list, or one of a project its person left). The row is given
-    up quietly, saying so. Returns whether it rebuilt."""
+    internal list, or one of a project its person left). Likewise a mail
+    about several items (files uploaded together) naming one its person
+    unsubscribed from since, which the next mail leaves out (found
+    2026-12-05, verification round 18). The row is given up quietly,
+    saying so. Returns whether it rebuilt."""
     from biwak.accounts.quiet import mails_held
     from biwak.activity.models import Notification
+    from biwak.activity.operations import unsubscribed_since
 
     person, notifications = _mailed(row)
     if not notifications:
@@ -543,12 +552,18 @@ def _rebuild(row, now):
             "Not sent: the recipient can't see some of it any more, the mail is"
             " built again."
         )
+    elif unsubscribed_since(person, notifications):
+        reason = (
+            "Not sent: the recipient unsubscribed from some of it, the mail is built"
+            " again."
+        )
     elif row.kind == Kind.DIGEST:
         reason = "Not sent: a digest's retry is built again with what's current."
     else:
         return False
     Notification.objects.filter(pk__in=deleted).delete()
     _put_back(
+        person,
         [n for n in notifications if n.pk not in deleted],
         held_at=now if mails_held(person, now) else None,
         tried_for=tried(row, now),
@@ -634,7 +649,7 @@ def _hold(row, now):
     person, notifications = _mailed(row)
     if not notifications or not mails_held(person, now):
         return False
-    _put_back(notifications, held_at=now, tried_for=tried(row, now))
+    _put_back(person, notifications, held_at=now, tried_for=tried(row, now))
     _give_up(
         row,
         now,

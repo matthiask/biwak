@@ -166,7 +166,15 @@ coming in are `notifications.md`.
   back whose event has an unsent one for the person since (a mention the
   edit added), only that one waits, carrying how long the mail was
   tried (found 2026-12-04, the risks of verification round 17: it was
-  lost with the one deleted). A mail given up, held or built
+  lost with the one deleted). Those put back about items the person
+  unsubscribed from since are skipped as unsubscribing skips what
+  waits (kept in the lantern; mentions of them, assigning them, sharing
+  with them and reactions to theirs still go; `skip_unsubscribed()`),
+  and a mail about several items (files uploaded together) naming one
+  is built again for it ("Not sent: the recipient unsubscribed from
+  some of it, the mail is built again."; found 2026-12-05, verification
+  round 18: unsubscribing passed them by as mailed, so a digest built
+  again, a held mail or a batch's retry still named them). A mail given up, held or built
   again counts as never mailed for mentions removed meanwhile, which go
   as unmailed ones (`notifications.md`, "Removed mentions", decided
   2026-12-03); so a retry of a mail with notifications takes the locks

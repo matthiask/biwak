@@ -15,7 +15,7 @@ from biwak.activity.models import Action, Event, Notification
 from biwak.activity.operations import subscribe, unsubscribe
 from biwak.activity.test_digest import DigestBase
 from biwak.activity.test_mails import MailsBase
-from biwak.activity.test_quiet_hours import MONDAY, at
+from biwak.activity.test_quiet_hours import MONDAY, QuietBase, Uploading, at
 from biwak.files import operations as files
 from biwak.items import operations as ops
 from biwak.items.models import Comment, Item
@@ -748,3 +748,86 @@ class EditedTextRetryTest(MailsBase):
         self.edit(title="Plan B")
         result = outbox.retry(now=self.later + dt.timedelta(minutes=2))
         self.assertEqual(result, {outbox.SENT: 1})
+
+
+class UnsubscribedRetryTest(DigestBase):
+    """A mail built again after a failed attempt leaves out the items its
+    person unsubscribed from since, as unsubscribing skips what waits
+    (found 2026-12-05, verification round 18: put back after
+    ``_skip_waiting()`` passed them by, they were mailed again)"""
+
+    def fail_first(self):
+        with failing(), self.assertLogs("biwak.outbox.sending", "WARNING"):
+            self.send(f"{MONDAY} 07:00")
+        mail.outbox.clear()
+
+    def test_the_digest(self):
+        self.comment("2026-11-22 14:00")
+        self.comment("2026-11-22 15:00", item=self.other, content="Packing")
+        self.fail_first()
+        with time_machine.travel(at(f"{MONDAY} 07:01"), tick=False):
+            self.act(lambda: unsubscribe(self.bob, self.other))
+        with time_machine.travel(at(f"{MONDAY} 07:02"), tick=False):
+            result = outbox.retry(now=at(f"{MONDAY} 07:02"))
+        self.assertEqual(result, {outbox.REBUILT: 1})
+        self.send(f"{MONDAY} 07:03")
+        (message,) = self.to_bob()
+        self.assertIn("Order the tent", message.body)
+        self.assertNotIn("Pack", message.body)
+        self.assertTrue(
+            Notification.objects.get(user=self.bob, event__item=self.other).skipped
+        )
+
+    def test_mentioned_there(self):
+        """A mention still goes, as unsubscribing leaves it waiting"""
+        self.comment("2026-11-22 14:00")
+        self.comment(
+            "2026-11-22 15:00",
+            item=self.other,
+            content=f"Packing, {mentions.syntax(self.bob)}",
+        )
+        self.fail_first()
+        with time_machine.travel(at(f"{MONDAY} 07:01"), tick=False):
+            self.act(lambda: unsubscribe(self.bob, self.other))
+        with time_machine.travel(at(f"{MONDAY} 07:02"), tick=False):
+            outbox.retry(now=at(f"{MONDAY} 07:02"))
+        self.send(f"{MONDAY} 07:03")
+        (message,) = self.to_bob()
+        self.assertIn("Packing", message.body)
+
+
+class UnsubscribedBatchRetryTest(Uploading, QuietBase):
+    """Files uploaded together: a retry after unsubscribing from one of
+    them is built again without it (found 2026-12-05, verification round
+    18)"""
+
+    def test_unsubscribed_from_one(self):
+        self.bob.quiet_hours = False
+        self.bob.mail_delivery = MailDelivery.EACH
+        self.bob.save()
+        self.folder = ops.create_folder(
+            project=self.project, title="Minutes", creator=self.ada, visible=True
+        )
+        subscribe(self.bob, self.folder)
+        self.upload(f"{MONDAY} 09:00", "a.txt", more=True)
+        self.upload(f"{MONDAY} 09:01", "b.txt", more=False)
+        with failing(), self.assertLogs("biwak.outbox.sending", "WARNING"):
+            self.send(f"{MONDAY} 09:15")
+        row = OutgoingMail.objects.get(recipients=[self.bob.email])
+        self.assertIsNone(row.item_id)
+        mail.outbox.clear()
+        with time_machine.travel(at(f"{MONDAY} 09:16"), tick=False):
+            self.act(lambda: unsubscribe(self.bob, Item.objects.get(title="a.txt")))
+        with time_machine.travel(at(f"{MONDAY} 09:17"), tick=False):
+            result = outbox.retry(now=at(f"{MONDAY} 09:17"))
+        self.assertEqual(result.get(outbox.REBUILT), 1)
+        row.refresh_from_db()
+        self.assertTrue(
+            row.last_error.startswith(
+                "Not sent: the recipient unsubscribed from some of it"
+            )
+        )
+        self.send(f"{MONDAY} 09:30")
+        (message,) = self.to_bob()
+        self.assertIn("b.txt", message.body)
+        self.assertNotIn("a.txt", message.body)
