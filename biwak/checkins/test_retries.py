@@ -462,6 +462,29 @@ class SwitchingModesTest(CheckinTestCase):
         self.send("2027-03-22 11:11")
         self.assertEqual(self.sent(self.bob), [])
 
+    def test_to_the_summary_after_it(self):
+        """A late answer's mail is kept: the summary went before it"""
+        self.switch("2027-03-22 09:30", Mode.EACH)
+        self.run_at("2027-03-23 07:00")
+        self.answer("2027-03-23 08:00")
+        self.switch("2027-03-23 08:01", Mode.SUMMARY)
+        self.send("2027-03-23 08:11")
+        (message,) = self.sent(self.bob)
+        self.assertIn("Fine", message.body)
+
+    def test_to_the_summary_before_it(self):
+        """An answer's mail retried after the summary carried it: dropped
+        (decided 2026-12-05, verification round 18)"""
+        self.switch("2027-03-22 09:30", Mode.EACH)
+        self.answer("2027-03-22 10:00")
+        with failing(), self.assertLogs("biwak.outbox.sending", "WARNING"):
+            self.send("2027-03-22 10:11")
+        self.switch("2027-03-22 10:12", Mode.SUMMARY)
+        self.run_at("2027-03-23 07:00")
+        self.assertEqual(len(self.sent(self.bob)), 1)
+        self.at("2027-03-23 07:05", lambda: outbox.retry(now=at("2027-03-23 07:05")))
+        self.assertEqual(self.sent(self.bob), [])
+
 
 class QuestionNotDueTest(CheckinTestCase):
     """A question mail's retry is dropped once the person isn't due for it

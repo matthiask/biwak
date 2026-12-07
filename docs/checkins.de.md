@@ -110,7 +110,7 @@ Antworten hören („Mails zu Antworten“):
   Antwort, kommen die Antworten, die sie gehabt hätte, als ihre Mails);
 - **eine Mail pro Antwort** (eine noch nicht verschickte kommt nicht,
   wenn du inzwischen etwas anderes gewählt hast, ausser sie erwähnt
-  dich);
+  dich oder die Antwort kam nach der Zusammenfassung der Runde);
 - **keine Mails**.
 
 Solange eine Frage im Papierkorb ist, oder alle Antworten einer Runde,

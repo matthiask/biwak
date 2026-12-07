@@ -357,7 +357,17 @@ Traps the tests cover (`schedule.py`):
   or to none, an answer's mail not sent yet, held or
   retried, isn't sent, unless it mentions them (decided 2026-12-05 by
   the user, verification round 18: it went, with the summary too;
-  `notify.answers_not_wanted()`, `mail-sending.md`). Staff answering again,
+  `notify.answers_not_wanted()`, `mail-sending.md`). **A late answer's
+  mail is kept** (decided 2026-12-07 by the user, verification round 19:
+  switched to the summary after the occurrence was summarized, it was
+  marked sent without a mail, though no summary carried it): an answer
+  given after its occurrence's `summarized_at` keeps its mail, unless
+  the person's summary of it still waits (`HeldSummary`), which carries
+  it. The rule (decided by the building agent 2026-12-07): the answer's
+  time, not the switch's (`QuestionMail` has none), so an answer given
+  before 07:00 whose mail still waited after it (held, retried) for who
+  was on "each" at 07:00 and switched later is dropped, though that
+  summary left them out. Staff answering again,
   restoring their answer from the trash and changing it, isn't mailed
   as an answer (decided 2026-11-29 by the user, verification round 5):
   it's the restoring and an edit of the old answer, told as those are.

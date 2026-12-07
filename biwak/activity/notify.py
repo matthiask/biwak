@@ -8,7 +8,7 @@ mails, merged per item or as a daily digest.
 import datetime as dt
 
 from django.db import models, transaction
-from django.db.models import Case, Q, When
+from django.db.models import Case, F, Q, When
 from django.utils import timezone
 from django.utils.text import get_text_list
 from django.utils.translation import gettext, ngettext
@@ -401,8 +401,18 @@ def answers_not_wanted(user, notifications):
     summary or to none since; not those mentioning them (decided
     2026-12-05 by the user, verification round 18, like summaries'
     retries). Unsubscribing is ``operations._skip_waiting()``'s: those
-    subscribed to the answer itself still get it (decided 2026-11-29)."""
-    from biwak.checkins.models import DEFAULT_MODE, Mode, QuestionMail
+    subscribed to the answer itself still get it (decided 2026-11-29).
+    Nor those of late answers, given after their occurrence was
+    summarized, unless its summary waits for the person (``HeldSummary``):
+    no summary carries them (decided 2026-12-07 by the user, verification
+    round 19)."""
+    from biwak.checkins.models import (
+        DEFAULT_MODE,
+        Answer,
+        HeldSummary,
+        Mode,
+        QuestionMail,
+    )
 
     created = [
         n
@@ -424,10 +434,22 @@ def answers_not_wanted(user, notifications):
             "question", "mode"
         )
     )
+    summarized = set(
+        Answer.objects
+        .filter(
+            item__in=answers,
+            item__created_at__gt=F("occurrence__summarized_at"),
+        )
+        .exclude(
+            occurrence__in=HeldSummary.objects.filter(user=user).values("occurrence")
+        )
+        .values_list("item", flat=True)
+    )
     return {
         n.pk
         for n in created
         if (question := answers.get(n.event.item_id))
+        and n.event.item_id not in summarized
         and Mode(modes.get(question, DEFAULT_MODE)) != Mode.EACH
     }
 

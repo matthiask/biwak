@@ -95,7 +95,8 @@ answers ("Mails about answers"):
   choosing a mail for each answer, the answers it would have had come
   as their mails);
 - **a mail for each answer** (one not sent yet doesn't come if you chose
-  another way meanwhile, unless it mentions you);
+  another way meanwhile, unless it mentions you or the answer came after
+  the round's summary);
 - **no mails**.
 
 While a question is in the trash, or all of a round's answers are, its

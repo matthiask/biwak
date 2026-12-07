@@ -136,7 +136,9 @@ coming in are `notifications.md`.
   tells about ("Not sent: the recipient unsubscribed."), or when it tells
   only of new check-in answers of a question its person switched to the
   summary or to none since ("Not sent: the recipient doesn't get a mail
-  for each answer any more."; not those mentioning them; decided 2026-12-05 by the user, verification round
+  for each answer any more."; not those mentioning them, nor late
+  answers given after their occurrence's summary, decided 2026-12-07,
+  `checkins.md`; decided 2026-12-05 by the user, verification round
   18: it went, with the summary too, like summaries' retries
   `_not_theirs()`; `notify.answers_not_wanted()`). With more in it, it's
   built again without them ("Not sent: the recipient doesn't get a mail
