@@ -13,7 +13,11 @@ from django.utils import timezone
 from biwak.accounts.models import MailDelivery
 from biwak.activity import lantern, mentions
 from biwak.activity.models import Action, Event, Notification
-from biwak.activity.operations import subscribe, unsubscribe
+from biwak.activity.operations import (
+    set_notification_settings,
+    subscribe,
+    unsubscribe,
+)
 from biwak.activity.test_digest import DigestBase
 from biwak.activity.test_mails import MailsBase
 from biwak.activity.test_quiet_hours import MONDAY, QuietBase, Uploading, at
@@ -445,6 +449,66 @@ class DigestRetryTest(DigestBase):
         self.send(f"{MONDAY} 07:03")
         self.send("2026-11-24 07:00")
         self.assertEqual(self.to_bob(), [])
+
+
+class SwitchedFromDigestRetryTest(DigestBase):
+    """A digest's retry is put back held: after switching to a mail per
+    change it goes as one mail, as what piled up does (decided 2026-12-07
+    by the user, verification round 19: a mail per item)"""
+
+    # When the digest goes (with quiet hours: the working time's start)
+    digest_at = "07:00"
+
+    def setUp(self):
+        super().setUp()
+        self.with_quiet_hours()
+        Notification.objects.all().delete()
+        self.comment("2026-11-22 14:00", content="Tent one")
+        self.comment("2026-11-22 15:00", item=self.other, content="Pack two")
+        with failing(), self.assertLogs("biwak.outbox.sending", "WARNING"):
+            self.assertEqual(self.send(self.after(0)), 1)
+        mail.outbox.clear()
+
+    def with_quiet_hours(self):
+        pass
+
+    def after(self, minutes):
+        start = dt.datetime.fromisoformat(f"{MONDAY} {self.digest_at}")
+        return str(start + dt.timedelta(minutes=minutes))
+
+    def retry(self):
+        with time_machine.travel(at(self.after(2)), tick=False):
+            self.assertEqual(outbox.retry(now=at(self.after(2))), {outbox.REBUILT: 1})
+
+    def test_each_change(self):
+        with time_machine.travel(at(self.after(1)), tick=False):
+            set_notification_settings(self.bob, delivery=MailDelivery.EACH)
+        self.retry()
+        self.send(self.after(3))
+        (message,) = self.to_bob()
+        self.assertIn("Order the tent", message.body)
+        self.assertIn("Pack", message.body)
+
+    def test_still_the_digest(self):
+        """Without a switch it goes at once, not with the next digest"""
+        self.retry()
+        self.send(self.after(3))
+        (message,) = self.to_bob()
+        self.assertIn("Order the tent", message.body)
+        self.assertIn("Pack", message.body)
+
+
+class SwitchedFromQuietDigestRetryTest(SwitchedFromDigestRetryTest):
+    """With quiet hours the digest goes at the start of the working time"""
+
+    digest_at = "08:00"
+
+    def with_quiet_hours(self):
+        self.bob.quiet_hours = True
+        self.bob.working_days = list(range(7))
+        self.bob.working_from = dt.time(8)
+        self.bob.working_until = dt.time(18)
+        self.bob.save()
 
 
 class RemovedMentionTest(MailsBase):

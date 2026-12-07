@@ -119,7 +119,10 @@ own time zone per question goes (`checkins.md`, decided 2026-11-22).
   switching back to a mail per change sends them, and whatever piled up
   meanwhile, as this one mail (decided 2026-11-28, `lantern.md`);
   switching from the daily digest to a mail per change sends what
-  waited for the digest as this one mail too (decided 2026-11-28).
+  waited for the digest as this one mail too (decided 2026-11-28), a
+  digest whose mail failed and waits for its retry too: its retry puts
+  them back held, since when they were due (decided 2026-12-07 by the
+  user, verification round 19: they went as a mail per item).
 - **Digests** with quiet hours: due whenever the person is in their
   working time (so at its start on working days), with the
   notifications before today's midnight and everything held; without

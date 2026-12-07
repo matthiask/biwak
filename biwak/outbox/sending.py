@@ -596,10 +596,22 @@ def _rebuild(row, now):
     else:
         return False
     Notification.objects.filter(pk__in=deleted).delete()
+    held_at = None
+    if mails_held(person, now):
+        held_at = now
+    elif row.kind == Kind.DIGEST:
+        from django.db.models import F
+        from django.db.models.functions import Coalesce
+
+        # A digest's are put back held, so after a switch to a mail per
+        # change they go as one mail, as what piled up does; held since
+        # they were due, so the digest isn't put off to the next day
+        # (decided 2026-12-07 by the user, verification round 19)
+        held_at = Coalesce(F("held_at"), F("created_at"))
     _put_back(
         person,
         [n for n in notifications if n.pk not in deleted],
-        held_at=now if mails_held(person, now) else None,
+        held_at=held_at,
         tried_for=tried(row, now),
     )
     _give_up(

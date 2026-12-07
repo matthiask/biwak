@@ -158,7 +158,11 @@ coming in are `notifications.md`.
   were, if they were: what waited for the working time goes as it would
   have, a quiet-hours person's digest at its start, held mails per change
   as one; found 2026-12-04, verification round 16: put back as never
-  held, the digest waited a day and held mails went separately), which
+  held, the digest waited a day and held mails went separately; a
+  digest's always held, since they were due, so after a switch to a
+  mail per change they go as one mail and else with the next run, not
+  the next digest: decided 2026-12-07 by the user, verification round
+  19, they went as a mail per item), which
   builds the mail with the text as it is then, a digest with its "Needs you today"
   and "Waiting on others"; nothing left, no mail. Likewise, built
   again, a retry quoting a text edited since ("Not sent: a text it
