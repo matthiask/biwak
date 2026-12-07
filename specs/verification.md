@@ -3286,3 +3286,25 @@ live typing.
     makes the whole request a 410: a form error instead?
 12. API: `POST projects/` `member_ids` accepts any active person, the
     page only the chosen organizations' people and own staff: the same?
+
+**Decided** (2026-12-07, the user, as recommended):
+
+- Files: a shared row names the person who shared it, shown only to
+  whoever may know them (like `assigned_by`, 1); "Add from text" links
+  like the to-do form, references credited to the adder (2); copies
+  keep code as no reference, files `attach()` linked in code aren't
+  carried (3); mention labels strip backticks like brackets, on the
+  server, in `mentions.js` and in the editor (4).
+- Stale: a warning whose mail was dropped is cleared, the to-do warned
+  again at the next run (5); people warned by the fallback who
+  unsubscribed from the to-do before the warning aren't warned, and a
+  watcher who stops watching the list after it isn't named (8).
+- Check-ins: answers given before switching from the summary to "a mail
+  each" go as their per-answer mails (6); a late answer's mail is kept
+  when its occurrence was summarized already (7).
+- Outbox: a digest's retry is put back held, so it goes as one mail
+  after switching to "each change" (9); ticking a box in a comment is
+  an edit for retries (10).
+- "New project": a picked person deactivated or withdrawn meanwhile is
+  a form error (11); the API's `member_ids` accepts what the page offers
+  (12).
