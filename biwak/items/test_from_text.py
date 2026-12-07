@@ -11,6 +11,8 @@ from biwak.accounts.models import APIToken
 from biwak.activity import mails
 from biwak.activity.models import Action, Event, Notification, Subscription
 from biwak.activity.operations import subscribe
+from biwak.files.models import Attachment
+from biwak.files.test_attachments import upload
 from biwak.items import from_text, operations as ops, visibility
 from biwak.items.models import Item, Kind
 from biwak.palette.test_actions import palette_data
@@ -273,6 +275,47 @@ class OperationTest(Fixture, TestCase):
         ops.archive(self.list, actor=self.ada)
         with self.assertRaises(ops.FromTextRefused):
             ops.add_from_text(self.list, "- One\n", actor=self.ada)
+
+
+class AttachmentsTest(Fixture, TestCase):
+    """The to-dos' notes link their files like the to-do form's
+    (``attachments.link()``, references credited to the adder; decided
+    2026-12-07 by the user, verification round 19: other items' files
+    stayed "attachment", an own upload was deleted the next day)"""
+
+    def added(self, text):
+        ops.add_from_text(self.list, text, actor=self.ada)
+        return Item.objects.get(parent=self.list, title="New")
+
+    def test_another_items_file_is_shared(self):
+        secret = ops.create_todo(
+            todolist=self.internal, title="Secret", creator=self.ada
+        )
+        file = upload(self.project, self.ada)
+        ops.update_todo(secret, actor=self.ada, notes=file.markdown)
+        todo = self.added(f"- New\n\n  {file.markdown}\n")
+        shared = Attachment.objects.get(item=todo)
+        self.assertEqual(shared.uploaded_by, self.ada)
+        self.assertEqual(todo.todo.notes, shared.markdown)
+        self.assertEqual(Attachment.objects.get(pk=file.pk).item_id, secret.pk)
+
+    def test_own_upload_is_linked(self):
+        file = upload(self.project, self.ada)
+        todo = self.added(f"- New\n\n  {file.markdown}\n")
+        self.assertEqual(Attachment.objects.get(pk=file.pk).item_id, todo.pk)
+        self.assertEqual(todo.todo.notes, file.markdown)
+
+    def test_not_what_the_adder_cant_see(self):
+        """A client's reference to an internal file isn't shared"""
+        secret = ops.create_todo(
+            todolist=self.internal, title="Secret", creator=self.ada
+        )
+        file = upload(self.project, self.ada)
+        ops.update_todo(secret, actor=self.ada, notes=file.markdown)
+        ops.add_from_text(self.list, f"- New\n\n  {file.markdown}\n", actor=self.cleo)
+        todo = Item.objects.get(parent=self.list, title="New")
+        self.assertFalse(Attachment.objects.filter(item=todo).exists())
+        self.assertEqual(todo.todo.notes, file.markdown)
 
 
 class ViewTest(Fixture, TestCase):

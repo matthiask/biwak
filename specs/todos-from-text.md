@@ -78,6 +78,12 @@ disabled and the preview says why.
   to-dos one by one, decided 2026-11-28), the adder subscribed to the
   to-dos as their creator, and the list's watchers subscribed to them
   too (decided 2026-11-28, `notifications.md`, "Watching a list"). Live updates reload the list once.
+- **Files** in the notes are linked as the to-do form links them
+  (`attachments.link()`, `specs/files.md`): the adder's own uploads
+  join the to-do, references to other items' files the adder sees get
+  rows of the to-do's own, credited to the adder (decided 2026-12-07 by
+  the user, verification round 19: other items' files stayed
+  "attachment" for good, an own upload was deleted the next day).
 - **Visibility** is the list's: the to-dos inherit it.
 - **Who:** whoever may add to-dos to the list. Headings that need a new
   group follow the rule for creating groups (`access.md`: clients only

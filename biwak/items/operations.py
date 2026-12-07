@@ -4139,7 +4139,8 @@ def add_from_text(todolist, text, *, actor):
     ``create_group()`` for the others), the to-dos are appended to their
     group in order, ticked ones completed. Created silently like
     ``copy_list()``'s, with the list's visibility; the adder subscribed
-    to each as its creator; one ``added_todos`` event on the list. Returns
+    to each as its creator; one ``added_todos`` event on the list. Their
+    notes link files as ``create_todo()``'s (``attachments.link()``). Returns
     the plan; ``FromTextRefused`` with its problem, nothing added
     (``Gone`` for a list trashed or moved out of sight meanwhile)."""
     if not may_add_to(actor, todolist):
@@ -4192,7 +4193,11 @@ def add_from_text(todolist, text, *, actor):
             Todo.objects.create(
                 item=item,
                 group=group,
-                notes=todo.notes,
+                # Linked like the to-do form's, references credited to the
+                # adder (decided 2026-12-07 by the user, verification round
+                # 19: other items' files stayed "attachment", an own
+                # upload was deleted the next day)
+                notes=attachments.link(item, todo.notes, actor=actor, before=""),
                 completed_at=now if todo.completed else None,
                 completed_by=actor if todo.completed else None,
             )

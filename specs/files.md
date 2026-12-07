@@ -133,7 +133,8 @@ its item's.
   person). Rows from before keep the original uploader: who shared them
   isn't known, and the API names nobody the reader may not know (below).
   One mechanism: `attachments.link()` does it for
-  every text it links (to-dos' notes, messages, comments, answers,
+  every text it links (to-dos' notes, also those added from text since
+  2026-12-07, messages, comments, answers,
   lists' and files' descriptions, docs made through the API and the
   CLI, through the pages, the API and mail replies), given the text
   before the save (`before`, empty for a new one); docs typed live, and

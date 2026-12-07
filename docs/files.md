@@ -166,7 +166,8 @@ the text. Files up to 100 MB. Attachments belong to the item whose text
 they're in and aren't listed in folders. Who can open an attachment is
 who can see the item. In a doc, an image shows at once in everybody's
 editor. An image or file copied from another item into a text (a doc,
-a to-do's notes, a message, a comment, an answer) becomes that text's
+a to-do's notes, also of to-dos added from text, a message, a comment,
+an answer) becomes that text's
 own when it's saved, if you can see the item it came from; otherwise it
 shows as "attachment", also when somebody else saves the text later.
 A file you take out of a text is deleted a day later, unless a text of the item (its comments, say) shows it by then;

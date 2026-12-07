@@ -199,8 +199,8 @@ Eintrag, in dessen Text sie stehen, und erscheinen nicht in Ordnern.
 Einen Anhang öffnen kann, wer den Eintrag sehen kann. In einem Dokument
 erscheint ein Bild sofort in allen offenen Editoren. Ein Bild oder eine
 Datei, die aus einem anderen Eintrag in einen Text kopiert wurde (ein
-Dokument, die Notizen einer Aufgabe, eine Mitteilung, einen Kommentar,
-eine Antwort), wird beim Speichern zu einer des Texts, wenn du den
+Dokument, die Notizen einer Aufgabe, auch einer aus Text
+hinzugefügten, eine Mitteilung, einen Kommentar, eine Antwort), wird beim Speichern zu einer des Texts, wenn du den
 Eintrag sehen kannst, aus dem sie stammt; sonst erscheint sie als
 „Anhang“, auch wenn später jemand anderes den Text speichert. Eine
 Datei, die du aus einem Text herausnimmst, wird einen Tag später gelöscht, ausser ein Text des Eintrags (etwa ein Kommentar)
