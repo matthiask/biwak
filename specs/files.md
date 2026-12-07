@@ -176,7 +176,11 @@ its item's.
   (decided 2026-12-05 by the user, verification round 18: never marked
   unused, they stayed for good; `attachments.used()`, which
   `mark_unused()`, `note_unused()` and `delete_unused()` ask, so every
-  text's save, docs' versions and the nightly job alike). The import makes its own rows (`specs/import-basecamp.md`) and
+  text's save, docs' versions and the nightly job alike). Copies (of
+  lists, templates, repeating to-dos, messages, docs) don't carry them:
+  code is no reference there either, so the copy shows the reference as
+  written and has no row for it (decided 2026-12-07 by the user,
+  verification round 19). The import makes its own rows (`specs/import-basecamp.md`) and
   shares nothing.
   Images inline, scaled to the text's width.
 - **Edited out:** a file edited out of a text goes, unless another text
