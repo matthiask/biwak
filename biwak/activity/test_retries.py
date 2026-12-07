@@ -24,6 +24,7 @@ from biwak.outbox import sending as outbox
 from biwak.outbox.models import OutgoingMail
 from biwak.outbox.test_sending import failing
 from biwak.projects.models import Membership
+from biwak.richtext import checklists
 from biwak.test_utils import project
 
 
@@ -222,6 +223,31 @@ class RetryTest(MailsBase):
                 user=self.bob, sent_at=None, held_at__isnull=False
             ).exists()
         )
+
+    def test_box_ticked_after_the_mail_was_built(self):
+        """Ticking a box in the comment is an edit for retries: built again
+        with the box as it is now (decided 2026-12-07 by the user,
+        verification round 19: the retry showed the old box), without the
+        comment showing "edited" on the page"""
+        later = timezone.now() + dt.timedelta(minutes=11)
+        comment = self.comment_failing(later, content="- [ ] Tent poles")
+        with time_machine.travel(later + dt.timedelta(minutes=1), tick=False):
+            self.act(
+                lambda: ops.tick(
+                    self.todo,
+                    actor=self.ada,
+                    index=0,
+                    version=checklists.text_hash(comment.content),
+                    comment=comment,
+                )
+            )
+        with self.captureOnCommitCallbacks(execute=True):
+            result = outbox.retry(now=later + dt.timedelta(minutes=2))
+        self.assertEqual(result, {outbox.REBUILT: 1})
+        self.assertIsNone(Comment.objects.get().edited_at)
+        self.assertEqual(self.send(later + dt.timedelta(minutes=3)), 1)
+        (message,) = mail.outbox
+        self.assertIn("☑ Tent poles", message.body)
 
     def test_in_quiet_hours(self):
         """Changed at 17:45, failing at 17:56, retried at 19:00: it waits

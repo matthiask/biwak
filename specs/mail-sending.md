@@ -149,7 +149,10 @@ coming in are `notifications.md`.
   user, verification round 14, replacing 2026-12-02's giving up when
   every comment changed: a typo fixed dropped a mention's mail;
   `_rebuild()`, result `rebuilt`, "Not sent: a comment was edited or
-  deleted since, the mail is built again."): the deleted comments'
+  deleted since, the mail is built again."; a box ticked in it is an
+  edit there, `updated_at`, though the page doesn't call it edited:
+  decided 2026-12-07 by the user, verification round 19, the retry
+  showed the old box): the deleted comments'
   notifications go, the rest wait again, as never mailed, for the next
   `send_mails` (held while the recipient's mails wait; else held as they
   were, if they were: what waited for the working time goes as it would

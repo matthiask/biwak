@@ -385,8 +385,9 @@ def _not_theirs(row):
 
 def _changed_comments(notifications, built_at):
     """``(changed, deleted)``: whether a notification tells of a comment
-    (``commented``) deleted, or edited after ``built_at``, or gone; the
-    notifications of those deleted or gone"""
+    (``commented``) deleted, or edited after ``built_at`` (``updated_at``:
+    a box ticked too, decided 2026-12-07 by the user, verification round
+    19), or gone; the notifications of those deleted or gone"""
     from biwak.activity.models import Action
     from biwak.items.models import Comment
 
@@ -403,7 +404,7 @@ def _changed_comments(notifications, built_at):
         )
     )
     edited = Comment.objects.filter(
-        pk__in=set(about.values()), deleted_at=None, edited_at__gt=built_at
+        pk__in=set(about.values()), deleted_at=None, updated_at__gt=built_at
     ).exists()
     deleted = [
         pk
