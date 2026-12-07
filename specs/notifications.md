@@ -179,7 +179,11 @@ outside changed nothing but fields the batch changed (decided
   `resolve(…, previous=)`).
   Brackets are left out of a label (an organization "Example [Zurich]"
   ended the syntax early, found 2026-11-29, verification round 8;
-  `names.safe_label()`, like `frontend/mentions.js`). **Stored neutral
+  `names.safe_label()`, like `frontend/mentions.js`), and so are
+  backticks and backslashes, also by the editor's serializer
+  (`frontend/editor/markdown.js`; decided 2026-12-07 by the user,
+  verification round 19: a short name with a backtick made code of the
+  rest of the paragraph, its files never linked and deleted). **Stored neutral
   labels** ("Someone at Old Ltd", "Jemand von …", in the typist's
   language, stale after renames and moves) are shown as the reader's
   current name for the person, in the reader's language (decided

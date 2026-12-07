@@ -1135,3 +1135,48 @@ class RuleWidgetTest(E2ETestCase):
             "of every month"
         )
         self.assertEqual(self.errors, [])
+
+
+class MentionLabelTest(E2ETestCase):
+    """Mention labels without backticks and backslashes, as the server's
+    ``safe_label()`` (decided 2026-12-07 by the user, verification round
+    19: a short name with a backtick made code of the rest of the
+    paragraph, its files never linked)"""
+
+    def setUp(self):
+        super().setUp()
+        self.bob.short_name = "Bo`b\\"
+        self.bob.save()
+        self.todolist = self.make_list(todos=["Plan"])
+        self.todo = Item.objects.get(title="Plan")
+
+    def test_the_list(self):
+        """``frontend/mentions.js``: in a plain field and in the editor"""
+        page = self.page
+        self.goto(page, self.todolist)
+        add = page.locator("[data-add-todo]").first
+        add.locator("summary").click()
+        title = add.locator("[name=title]")
+        title.press_sequentially("Ask @Bob")
+        listbox = page.locator(".wb-mentions:not([hidden])")
+        listbox.wait_for()
+        title.press("Enter")
+        expect(title).to_have_value(f"Ask [@Bob](person:{self.bob.pk}) ")
+
+        self.goto(page, self.todo)
+        textarea = page.locator("form:has([name=form][value=comment]) textarea")
+        self.editor(textarea).click()
+        self.editor(textarea).press_sequentially("Hi @Bob")
+        listbox.wait_for()
+        self.editor(textarea).press("Enter")
+        expect(textarea).to_have_value(f"Hi [@Bob](person:{self.bob.pk}) ")
+        self.assertEqual(self.errors, [])
+
+    def test_the_editor(self):
+        """The editor's serializer, for a mention node with such a label"""
+        page = self.page
+        self.goto(page, self.todo)
+        textarea = page.locator("form:has([name=form][value=comment]) textarea")
+        self.set_markdown(textarea, f"Hi [@Bo\\`b\\\\](person:{self.bob.pk}) there")
+        expect(textarea).to_have_value(f"Hi [@Bob](person:{self.bob.pk}) there")
+        self.assertEqual(self.errors, [])

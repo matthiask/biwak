@@ -283,10 +283,12 @@ export function mentionList({
 
 // The short name: pages show the current one, the label is a fallback,
 // shown to readers who may not know the person: ``label``, never an
-// address (verification round 7)
+// address (verification round 7). Without brackets, backticks and
+// backslashes, as ``safe_label()`` (verification round 19: a backtick
+// made code of the rest of the paragraph)
 const syntax = (person) => {
   const label = (person.label || person.short_name || person.name).replace(
-    /[[\]]/g,
+    /[[\]`\\]/g,
     "",
   )
   return `[@${label}](person:${person.id}) `

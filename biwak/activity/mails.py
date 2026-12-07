@@ -114,11 +114,17 @@ def plain_text(text, item):
     name, the item's attachments (``attachment:KEY``) as their download
     URLs; the download checks access, as on the pages. References to other
     items' attachments become a plain "attachment", without their names
-    (``render_markdown()``)."""
-    text = _task_glyphs(mentions.plain(text, item))
+    (``render_markdown()``). References first: the current names may
+    have backticks, which would make code (verification round 19's
+    risks)."""
+    text = str(text or "")
     keys = set(references.keys(text))
-    if not keys:
-        return text
+    if keys:
+        text = _attachment_urls(text, item, keys)
+    return _task_glyphs(mentions.plain(text, item))
+
+
+def _attachment_urls(text, item, keys):
     urls = {
         a.key: absolute(a.get_absolute_url())
         for a in Attachment.objects.filter(key__in=keys, item=item)

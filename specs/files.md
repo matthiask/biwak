@@ -100,7 +100,10 @@ its item's.
   through it (`REFERENCE` alone matches code too); its `sub()` leaves a
   match starting or ending in code as written, so mails' plain text
   doesn't replace `[name](attachment:KEY)` whose key is in code (found
-  2026-12-05, verification round 18's risks). It parses with the
+  2026-12-05, verification round 18's risks). Mails' plain text finds
+  the references before it shows mentions as the current names, which
+  may have backticks (2026-12-07, verification round 19's risks);
+  mention labels have none (`specs/notifications.md`). It parses with the
   pages' own parser (`markdown_parser()`, linkify included) and takes
   the code spans where its backticks rule made them (decided 2026-12-04
   by the user, verification round 17: a scanner of its own took
