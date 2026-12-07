@@ -677,13 +677,14 @@ REPLACED_REASON = "Not sent: a later mail about the project replaces it."
 
 
 def replace_added(row, *, now=None):
-    """A new "added you" mail (``row``) replaces the person's held ones
+    """A new "added you" mail (``row``) replaces the person's waiting ones
     naming one of its projects (removed and added again overnight: two
     identical mails; decided 2026-12-05 by the user, verification round
-    18): given up quietly, saying so; one naming other projects too is
-    built again naming those (``_tell_added_again()``). The new row
-    carries on how long they were tried. Held ones only: made for a
-    release after ``now``. One a retry is deciding about (locked) stays."""
+    18), held or retried (the risks of verification round 19: a retry
+    during the working time went with the new one): given up quietly,
+    saying so; one naming other projects too is built again naming those
+    (``_tell_added_again()``). The new row carries on how long they were
+    tried. One a retry is deciding about (locked) stays."""
     if row.added is None or not row.projects or not row.person_id:
         return
     now = now or timezone.now()
@@ -695,7 +696,6 @@ def replace_added(row, *, now=None):
             person=row.person_id,
             added__isnull=False,
             projects__overlap=row.projects,
-            created_at__gt=now,
         )
         .exclude(pk=row.pk)
         .select_related("person")

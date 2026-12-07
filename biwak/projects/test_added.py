@@ -9,11 +9,13 @@ import time_machine
 from django.core import mail
 from django.test import TestCase, override_settings
 from django.urls import reverse
+from django.utils import timezone
 
 from biwak.accounts.models import MailDelivery
 from biwak.items import operations as ops
 from biwak.outbox import sending as outbox
 from biwak.outbox.models import Kind, OutgoingMail
+from biwak.outbox.test_sending import failing
 from biwak.projects import operations as project_ops
 from biwak.test_utils import person, project
 
@@ -142,6 +144,28 @@ class AddedTest(TestCase):
         self.assertEqual(outbox.retry(now=monday), {outbox.SENT: 1})
         self.assertEqual(
             self.told(), [([self.bob.email], "[Website] Ada Example added you")]
+        )
+
+    def test_removed_and_added_again_while_retried(self):
+        """A waiting retry is replaced too, as a held one is (the risks of
+        verification round 19: two identical mails)"""
+        with (
+            failing(),
+            self.assertLogs("biwak.outbox.sending", "WARNING"),
+            self.captureOnCommitCallbacks(execute=True),
+        ):
+            project_ops.add_member(self.website, self.bob, actor=self.ada)
+        project_ops.remove_member(self.website, self.bob, actor=self.ada)
+        with self.captureOnCommitCallbacks(execute=True):
+            project_ops.add_member(self.website, self.bob, actor=self.ada)
+        self.assertEqual(len(mail.outbox), 1)
+        later = timezone.now() + dt.timedelta(hours=1)
+        self.assertEqual(outbox.retry(now=later), {})
+        self.assertEqual(len(mail.outbox), 1)
+        old, _new = OutgoingMail.objects.order_by("pk")
+        self.assertEqual(
+            old.last_error,
+            "Not sent: a later mail about the project replaces it. OSError: down",
         )
 
 
