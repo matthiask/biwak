@@ -31,19 +31,21 @@ class StartDateFieldTest(E2ETestCase):
         )
         expect(add.locator("label:has([name=starts_on])")).to_contain_text("Start")
         expect(add.locator("label:has([name=due_on])")).to_contain_text("Due")
-        due.fill("2026-12-07")
-        expect(starts).to_have_attribute("max", "2026-12-07")
-        starts.fill("2026-12-03")
+        # Next year's dates: never today, the range always "3–7 Mar"
+        year = dt.date.today().year + 1
+        due.fill(f"{year}-03-07")
+        expect(starts).to_have_attribute("max", f"{year}-03-07")
+        starts.fill(f"{year}-03-03")
         add.locator("[name=title]").fill("Book the hall")
         add.locator("[name=title]").press("ControlOrMeta+Enter")
         row = page.locator("[data-todo]").filter(has_text="Book the hall")
-        expect(row).to_contain_text("3–7 Dec")
+        expect(row).to_contain_text("3–7 Mar")
         # Ready for the next one: no dates
         expect(due).to_have_value("")
         expect(starts).to_have_value("")
-        expect(starts).not_to_have_attribute("max", "2026-12-07")
+        expect(starts).not_to_have_attribute("max", f"{year}-03-07")
         todo = Item.objects.get(title="Book the hall").todo
-        self.assertEqual(str(todo.starts_on), "2026-12-03")
+        self.assertEqual(str(todo.starts_on), f"{year}-03-03")
         self.assertEqual(self.errors, [])
 
     def test_the_edit_form_as_a_client(self):

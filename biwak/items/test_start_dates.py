@@ -246,11 +246,13 @@ class FormsTest(StartDatesBase):
         page = self.client.get(url).content.decode()
         self.assertIn('name="starts_on"', page)
         self.assertIn("data-starts-on", page)
-        response = self.client.post(
-            url,
-            {"title": "Book", "due_on": "2026-12-07", "starts_on": "2026-12-03"},
-            headers=self.FRAGMENT,
-        )
+        # Before the dates: on the due day itself, the row says "Today"
+        with on("2026-11-20"):
+            response = self.client.post(
+                url,
+                {"title": "Book", "due_on": "2026-12-07", "starts_on": "2026-12-03"},
+                headers=self.FRAGMENT,
+            )
         self.assertEqual(response.status_code, 201)
         self.assertIn("3–7 Dec", response.content.decode())
         self.assertEqual(Item.objects.get(title="Book").todo.starts_on, d("2026-12-03"))
