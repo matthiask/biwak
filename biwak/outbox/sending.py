@@ -248,7 +248,9 @@ def _undeliverable(row):
     if all(p.mail_delivery == MailDelivery.NONE for p in people):
         return "Not sent: the recipient switched to no mails."
     pks = [p.pk for p in people]
-    if row.item_id and not _seeing(row.item_id, pks):
+    # A summary waits for its question in the trash (``_rebuild_from_source()``)
+    summary = row.kind == Kind.CHECKIN and bool((row.source or {}).get("occurrences"))
+    if row.item_id and not _seeing(row.item_id, pks, even_trashed=summary):
         return "Not sent: the recipient can't see it any more."
     if row.projects and not _in_projects(row.projects, pks):
         return "Not sent: the recipient isn't in the project any more."
@@ -378,7 +380,10 @@ def _not_theirs(row):
     if not (occurrences := (row.source or {}).get("occurrences")):
         return ""
     questions = Question.objects.filter(occurrences__in=occurrences).distinct()
-    if any(person in summary_recipients(question) for question in questions):
+    if any(
+        person in summary_recipients(question, even_trashed=True)
+        for question in questions
+    ):
         return ""
     return "Not sent: the recipient doesn't get the question's summaries any more."
 
@@ -839,13 +844,15 @@ def _rebuild_from_source(row, now):
 
 def _answers_changed(occurrences, built_at):
     """Whether an answer of the occurrences (IDs) was edited or trashed
-    after ``built_at``"""
+    after ``built_at``, or their question trashed (found 2026-12-07,
+    verification round 19: dropped for good instead of waiting)"""
     from biwak.activity.models import Action, Event
     from biwak.checkins.models import Answer
 
     answers = Answer.objects.filter(occurrence__in=occurrences)
     return (
         answers.filter(item__trashed_at__gt=built_at).exists()
+        or answers.filter(occurrence__question__item__trashed_at__gt=built_at).exists()
         or Event.objects.filter(
             item__in=answers.values("item"),
             action=Action.EDITED,
@@ -971,7 +978,7 @@ def _ask_again(row, person, occurrence, now):
     )
 
 
-def _seeing(item_id, people):
+def _seeing(item_id, people, *, even_trashed=False):
     """Whether one of ``people`` (IDs) can still see the item
     (``notify.who_can_see()``; none when it was deleted)"""
     from biwak.activity.notify import who_can_see
@@ -980,7 +987,7 @@ def _seeing(item_id, people):
     item = Item.objects.select_related("project").filter(pk=item_id).first()
     if item is None:
         return False
-    return who_can_see(item).filter(pk__in=people).exists()
+    return who_can_see(item, even_trashed=even_trashed).filter(pk__in=people).exists()
 
 
 def _readdress(row):

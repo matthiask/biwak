@@ -115,11 +115,14 @@ def people_who_see(project, visible, *, active=True):
     return people.filter(can_see).distinct()
 
 
-def who_can_see(item):
+def who_can_see(item, *, even_trashed=False):
     """The people who can see the item now: ``can_see()`` for everybody; a
     draft only its creator, as ``visible_to(drafts=True)``: nobody else is
-    told of it (decided 2026-11-29 by the user, verification round 5)"""
-    if item.status == Status.TRASHED:
+    told of it (decided 2026-11-29 by the user, verification round 5).
+    ``even_trashed``: who would see it restored (a check-in summary waiting
+    for its question in the trash, found 2026-12-07, verification round
+    19)."""
+    if item.status == Status.TRASHED and not even_trashed:
         return User.objects.none()
     people = people_who_see(item.project, item.is_client_visible)
     if item.is_draft:

@@ -318,6 +318,12 @@ Traps the tests cover (`schedule.py`):
   (decided 2026-11-28 by the user, verification round 2). A summary
   whose mail failed and is retried while their mails wait, or after an
   answer was edited or trashed, waits the same way and is built then;
+  so does one whose question was trashed since (2026-12-07,
+  verification round 19: dropped for good, `_undeliverable()` judging
+  the question in the trash unseen): it waits until the question is
+  restored, judged then as if restored (`who_can_see(even_trashed=True)`,
+  `summary_recipients(even_trashed=True)`), so who lost access
+  meanwhile (removed, a client on a question made internal) gets none;
   a question's retry waits for the working time or the return (decided
   2026-12-04 by the user, verification round 16, `mail-sending.md`),
   and is dropped once the person isn't due for it any more (`due()`:

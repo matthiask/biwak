@@ -113,6 +113,47 @@ class CheckinRetryTest(RetryBase):
 
         items_ops.trash(answer.item, actor=self.ada)
 
+    def question_trashed(self):
+        """The question trashed between the failure and the retry: waits
+        like a trashed answer (found 2026-12-07, verification round 19:
+        dropped for good)"""
+        from biwak.items import operations as items_ops
+
+        self.summary_failing()
+        with time_machine.travel(at("2027-03-23 07:01"), tick=False):
+            items_ops.trash(self.item, actor=self.ada)
+        self.assertEqual(self.retry("2027-03-23 07:02"), {outbox.REBUILT: 2})
+        self.run_at("2027-03-23 07:03")
+        self.assertEqual(self.sent(), [])
+
+    def test_a_summary_with_its_question_trashed(self):
+        from biwak.items import operations as items_ops
+
+        self.question_trashed()
+        with time_machine.travel(at("2027-03-23 08:00"), tick=False):
+            items_ops.restore(self.item, actor=self.ada)
+        self.run_at("2027-03-23 08:01")
+        self.retry("2027-03-23 08:02")
+        self.run_at("2027-03-23 08:03")
+        self.assertEqual(len(self.sent(self.bob)), 1)
+
+    def test_a_summary_with_its_question_trashed_and_bob_removed(self):
+        """Who lost access meanwhile gets nothing once it's restored"""
+        from biwak.items import operations as items_ops
+        from biwak.projects.operations import remove_member
+
+        self.project.is_all_access = False
+        self.project.save()
+        self.question_trashed()
+        with time_machine.travel(at("2027-03-23 07:30"), tick=False):
+            remove_member(self.project, self.bob, actor=self.ada)
+        with time_machine.travel(at("2027-03-23 08:00"), tick=False):
+            items_ops.restore(self.item, actor=self.ada)
+        self.run_at("2027-03-23 08:01")
+        self.retry("2027-03-23 08:02")
+        self.run_at("2027-03-23 08:03")
+        self.assertEqual(self.recipients(), [self.ada.email])
+
     def test_a_summary_as_it_was(self):
         self.summary_failing()
         self.assertEqual(self.retry("2027-03-23 07:02"), {outbox.SENT: 2})
