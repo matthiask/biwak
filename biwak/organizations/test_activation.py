@@ -181,19 +181,29 @@ class ActivateTest(Base):
         """Two requests deactivating the last two admins at the same time
         would both see the other one still active: every active admin's row
         is locked first, with the people deactivated, in the order of their
-        IDs (no deadlocks between requests locking several)"""
+        IDs (no deadlocks between requests locking several); the admins'
+        ``FOR NO KEY UPDATE``, which a foreign key to them doesn't wait for
+        (found 2026-12-07, verification round 19), then the people's ``FOR
+        UPDATE``"""
         from django.db import connection
         from django.test.utils import CaptureQueriesContext
 
         otto = person("Otto", is_admin=True)
         with CaptureQueriesContext(connection) as queries:
             activation.deactivate([self.cleo], actor=self.root)
-        locks = [q["sql"] for q in queries if "FOR UPDATE" in q["sql"]]
+        locks = [
+            q["sql"]
+            for q in queries
+            if '"accounts_user"' in q["sql"] and q["sql"].endswith("UPDATE")
+        ]
         self.assertTrue(locks)
         where = locks[0].split(" WHERE ", 1)[1]
         self.assertIn('"accounts_user"."is_admin"', where)
         self.assertIn(f"IN ({self.cleo.pk})", where)
-        self.assertTrue(where.endswith('ORDER BY "accounts_user"."id" ASC FOR UPDATE'))
+        self.assertTrue(where.endswith(" ASC FOR NO KEY UPDATE"))
+        then = locks[1].split(" WHERE ", 1)[1]
+        self.assertNotIn('"is_admin"', then)
+        self.assertTrue(then.endswith('ORDER BY "accounts_user"."id" ASC FOR UPDATE'))
         # The admins once (``locks.lock_access(admins=True)``)
         self.assertEqual(
             len([sql for sql in locks if '"is_admin"' in sql.split(" WHERE ", 1)[1]]),

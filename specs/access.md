@@ -493,7 +493,19 @@ on the hot path.
     and the admin's save of a person, in their first `lock_access()`
     (found 2026-12-03, the risks of verification round 14: withdrawing
     took the admins' rows after the invitee's, a deadlock with a
-    deactivation of the invitee). The jobs
+    deactivation of the invitee). The admins' rows are locked `FOR NO KEY
+    UPDATE` (with the people's, one statement in id order; then the
+    people's `FOR UPDATE`): enough for the last admin, as every change of
+    an admin's row waits for it, while a foreign key's check (`FOR KEY
+    SHARE`) doesn't. The rule: a row the operation only needs kept as it
+    is gets `FOR NO KEY UPDATE`, never `FOR UPDATE`, because rows pointing
+    at it are written under other locks, their keys checked only at the
+    commit (decided 2026-12-07, verification round 19: an admin adding or
+    inviting a person locks their row, then names itself in the
+    membership and the event, `FOR KEY SHARE` on its row at the commit; a
+    deactivation of that person by another admin held the admins' rows
+    `FOR UPDATE` and waited for the person's, a deadlock with "New
+    project", the invite page and invitations). The jobs
     writing in many projects work per project, each in a transaction of
     its own: the stale to-dos' warnings (chosen under the lock),
     clearing them, the projects' activity times (`recompute_activity()`,

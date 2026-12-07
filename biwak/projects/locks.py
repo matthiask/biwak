@@ -437,8 +437,9 @@ def lock_access(
 ):
     """The locks of the projects where the access of ``people`` (users or
     ids, or a function returning them, called again under the locks)
-    changes, then their rows (``FOR UPDATE``, with ``admins`` every
-    active admin's too, one statement in id order); returns the people
+    changes, then their rows (``FOR UPDATE``, one statement in id order;
+    with ``admins`` every active admin's too, ``FOR NO KEY UPDATE``, which
+    a foreign key to them doesn't wait for); returns the people
     read under the locks. The projects: their memberships', the docs'
     they typed in and didn't save, their open to-dos', and with own staff among them or
     ``staff`` (becoming own staff) every all-access project; and
@@ -504,10 +505,27 @@ def lock_access(
     others = rows
 
     def rows(pks):
-        also = Q(is_active=True, is_admin=True) if admins else Q(pk__in=())
+        also = Q(pk__in=())
         if others:
             found = others() if callable(others) else others
             also |= Q(pk__in={getattr(user, "pk", user) for user in found})
+        if admins:
+            # The active admins' rows ``FOR NO KEY UPDATE``, which a
+            # foreign key's check (``FOR KEY SHARE``) doesn't wait for: an
+            # invitation holding a person's row writes rows naming its
+            # actor, an admin (the membership, the event), checked at the
+            # commit; locked ``FOR UPDATE`` before the person's, a deadlock
+            # (found 2026-12-07, verification round 19). One statement in
+            # id order with the people's, then the people's ``FOR UPDATE``:
+            # nobody else takes those in between (``FOR NO KEY UPDATE``
+            # waits for every lock but a foreign key's)
+            list(
+                User.objects
+                .select_for_update(no_key=True)
+                .filter(Q(pk__in=pks) | also | Q(is_active=True, is_admin=True))
+                .order_by("pk")
+                .values_list("pk", flat=True)
+            )
         return [
             user
             for user in User.objects
