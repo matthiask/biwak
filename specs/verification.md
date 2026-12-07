@@ -3329,7 +3329,7 @@ text tell the list's watchers and the mentioned, once each per adding
 (`specs/todos-from-text.md`). Also fixed: the stale mails' tests ran
 their commit callbacks after the frozen time (failing from 2026-12-07).
 
-**Open:** file versions' and completions' uploader and `completed_by`,
-named to clients although the version was uploaded (or the to-do
-completed) while the item was internal: leave as decided in round 4,
-or hide (asked 2026-12-07).
+**Decided, no change** (2026-12-07, the user): file versions'
+`uploaded_by` and to-dos' `completed_by` stay named to clients even when
+the version was uploaded (or the to-do completed) while the item was
+internal, as decided in round 4: they acted on that item.
