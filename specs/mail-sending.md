@@ -62,7 +62,8 @@ coming in are `notifications.md`.
   `notify._tell()`) is a new mail: it starts its own 24 hours, as its
   push does (found 2026-12-05, verification round 18: it kept the
   mail before's `tried_for` and was given up after the rest of that
-  mail's 24 hours). A
+  mail's 24 hours; found 2026-12-07, verification round 19: so did one
+  put back and read, or marked unread by hand, and then told again). A
   mail released from waiting gets its attempts again (decided
   2026-12-04 by the user: "Holding a mail is great, but expiring a
   mail which didn't go out when the contents still would be
@@ -148,13 +149,20 @@ coming in are `notifications.md`.
   user, verification round 14, replacing 2026-12-02's giving up when
   every comment changed: a typo fixed dropped a mention's mail;
   `_rebuild()`, result `rebuilt`, "Not sent: a comment was edited or
-  deleted since, the mail is built again."): the deleted comments'
+  deleted since, the mail is built again."; a box ticked in it is an
+  edit there, `updated_at`, though the page doesn't call it edited:
+  decided 2026-12-07 by the user, verification round 19, the retry
+  showed the old box): the deleted comments'
   notifications go, the rest wait again, as never mailed, for the next
   `send_mails` (held while the recipient's mails wait; else held as they
   were, if they were: what waited for the working time goes as it would
   have, a quiet-hours person's digest at its start, held mails per change
   as one; found 2026-12-04, verification round 16: put back as never
-  held, the digest waited a day and held mails went separately), which
+  held, the digest waited a day and held mails went separately; a
+  digest's always held, since they were due, so after a switch to a
+  mail per change they go as one mail and else with the next run, not
+  the next digest: decided 2026-12-07 by the user, verification round
+  19, they went as a mail per item), which
   builds the mail with the text as it is then, a digest with its "Needs you today"
   and "Waiting on others"; nothing left, no mail. Likewise, built
   again, a retry quoting a text edited since ("Not sent: a text it

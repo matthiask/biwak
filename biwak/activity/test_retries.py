@@ -13,7 +13,11 @@ from django.utils import timezone
 from biwak.accounts.models import MailDelivery
 from biwak.activity import lantern, mentions
 from biwak.activity.models import Action, Event, Notification
-from biwak.activity.operations import subscribe, unsubscribe
+from biwak.activity.operations import (
+    set_notification_settings,
+    subscribe,
+    unsubscribe,
+)
 from biwak.activity.test_digest import DigestBase
 from biwak.activity.test_mails import MailsBase
 from biwak.activity.test_quiet_hours import MONDAY, QuietBase, Uploading, at
@@ -24,6 +28,7 @@ from biwak.outbox import sending as outbox
 from biwak.outbox.models import OutgoingMail
 from biwak.outbox.test_sending import failing
 from biwak.projects.models import Membership
+from biwak.richtext import checklists
 from biwak.test_utils import project
 
 
@@ -223,6 +228,31 @@ class RetryTest(MailsBase):
             ).exists()
         )
 
+    def test_box_ticked_after_the_mail_was_built(self):
+        """Ticking a box in the comment is an edit for retries: built again
+        with the box as it is now (decided 2026-12-07 by the user,
+        verification round 19: the retry showed the old box), without the
+        comment showing "edited" on the page"""
+        later = timezone.now() + dt.timedelta(minutes=11)
+        comment = self.comment_failing(later, content="- [ ] Tent poles")
+        with time_machine.travel(later + dt.timedelta(minutes=1), tick=False):
+            self.act(
+                lambda: ops.tick(
+                    self.todo,
+                    actor=self.ada,
+                    index=0,
+                    version=checklists.text_hash(comment.content),
+                    comment=comment,
+                )
+            )
+        with self.captureOnCommitCallbacks(execute=True):
+            result = outbox.retry(now=later + dt.timedelta(minutes=2))
+        self.assertEqual(result, {outbox.REBUILT: 1})
+        self.assertIsNone(Comment.objects.get().edited_at)
+        self.assertEqual(self.send(later + dt.timedelta(minutes=3)), 1)
+        (message,) = mail.outbox
+        self.assertIn("☑ Tent poles", message.body)
+
     def test_in_quiet_hours(self):
         """Changed at 17:45, failing at 17:56, retried at 19:00: it waits
         for the working time and goes then with the mail after it"""
@@ -419,6 +449,66 @@ class DigestRetryTest(DigestBase):
         self.send(f"{MONDAY} 07:03")
         self.send("2026-11-24 07:00")
         self.assertEqual(self.to_bob(), [])
+
+
+class SwitchedFromDigestRetryTest(DigestBase):
+    """A digest's retry is put back held: after switching to a mail per
+    change it goes as one mail, as what piled up does (decided 2026-12-07
+    by the user, verification round 19: a mail per item)"""
+
+    # When the digest goes (with quiet hours: the working time's start)
+    digest_at = "07:00"
+
+    def setUp(self):
+        super().setUp()
+        self.with_quiet_hours()
+        Notification.objects.all().delete()
+        self.comment("2026-11-22 14:00", content="Tent one")
+        self.comment("2026-11-22 15:00", item=self.other, content="Pack two")
+        with failing(), self.assertLogs("biwak.outbox.sending", "WARNING"):
+            self.assertEqual(self.send(self.after(0)), 1)
+        mail.outbox.clear()
+
+    def with_quiet_hours(self):
+        pass
+
+    def after(self, minutes):
+        start = dt.datetime.fromisoformat(f"{MONDAY} {self.digest_at}")
+        return str(start + dt.timedelta(minutes=minutes))
+
+    def retry(self):
+        with time_machine.travel(at(self.after(2)), tick=False):
+            self.assertEqual(outbox.retry(now=at(self.after(2))), {outbox.REBUILT: 1})
+
+    def test_each_change(self):
+        with time_machine.travel(at(self.after(1)), tick=False):
+            set_notification_settings(self.bob, delivery=MailDelivery.EACH)
+        self.retry()
+        self.send(self.after(3))
+        (message,) = self.to_bob()
+        self.assertIn("Order the tent", message.body)
+        self.assertIn("Pack", message.body)
+
+    def test_still_the_digest(self):
+        """Without a switch it goes at once, not with the next digest"""
+        self.retry()
+        self.send(self.after(3))
+        (message,) = self.to_bob()
+        self.assertIn("Order the tent", message.body)
+        self.assertIn("Pack", message.body)
+
+
+class SwitchedFromQuietDigestRetryTest(SwitchedFromDigestRetryTest):
+    """With quiet hours the digest goes at the start of the working time"""
+
+    digest_at = "08:00"
+
+    def with_quiet_hours(self):
+        self.bob.quiet_hours = True
+        self.bob.working_days = list(range(7))
+        self.bob.working_from = dt.time(8)
+        self.bob.working_until = dt.time(18)
+        self.bob.save()
 
 
 class RemovedMentionTest(MailsBase):

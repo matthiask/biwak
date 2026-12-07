@@ -385,8 +385,9 @@ def _not_theirs(row):
 
 def _changed_comments(notifications, built_at):
     """``(changed, deleted)``: whether a notification tells of a comment
-    (``commented``) deleted, or edited after ``built_at``, or gone; the
-    notifications of those deleted or gone"""
+    (``commented``) deleted, or edited after ``built_at`` (``updated_at``:
+    a box ticked too, decided 2026-12-07 by the user, verification round
+    19), or gone; the notifications of those deleted or gone"""
     from biwak.activity.models import Action
     from biwak.items.models import Comment
 
@@ -403,7 +404,7 @@ def _changed_comments(notifications, built_at):
         )
     )
     edited = Comment.objects.filter(
-        pk__in=set(about.values()), deleted_at=None, edited_at__gt=built_at
+        pk__in=set(about.values()), deleted_at=None, updated_at__gt=built_at
     ).exists()
     deleted = [
         pk
@@ -595,10 +596,22 @@ def _rebuild(row, now):
     else:
         return False
     Notification.objects.filter(pk__in=deleted).delete()
+    held_at = None
+    if mails_held(person, now):
+        held_at = now
+    elif row.kind == Kind.DIGEST:
+        from django.db.models import F
+        from django.db.models.functions import Coalesce
+
+        # A digest's are put back held, so after a switch to a mail per
+        # change they go as one mail, as what piled up does; held since
+        # they were due, so the digest isn't put off to the next day
+        # (decided 2026-12-07 by the user, verification round 19)
+        held_at = Coalesce(F("held_at"), F("created_at"))
     _put_back(
         person,
         [n for n in notifications if n.pk not in deleted],
-        held_at=now if mails_held(person, now) else None,
+        held_at=held_at,
         tried_for=tried(row, now),
     )
     _give_up(
@@ -664,13 +677,14 @@ REPLACED_REASON = "Not sent: a later mail about the project replaces it."
 
 
 def replace_added(row, *, now=None):
-    """A new "added you" mail (``row``) replaces the person's held ones
+    """A new "added you" mail (``row``) replaces the person's waiting ones
     naming one of its projects (removed and added again overnight: two
     identical mails; decided 2026-12-05 by the user, verification round
-    18): given up quietly, saying so; one naming other projects too is
-    built again naming those (``_tell_added_again()``). The new row
-    carries on how long they were tried. Held ones only: made for a
-    release after ``now``. One a retry is deciding about (locked) stays."""
+    18), held or retried (the risks of verification round 19: a retry
+    during the working time went with the new one): given up quietly,
+    saying so; one naming other projects too is built again naming those
+    (``_tell_added_again()``). The new row carries on how long they were
+    tried. One a retry is deciding about (locked) stays."""
     if row.added is None or not row.projects or not row.person_id:
         return
     now = now or timezone.now()
@@ -682,7 +696,6 @@ def replace_added(row, *, now=None):
             person=row.person_id,
             added__isnull=False,
             projects__overlap=row.projects,
-            created_at__gt=now,
         )
         .exclude(pk=row.pk)
         .select_related("person")
