@@ -8,7 +8,7 @@ decided 2026-11-28 by the user).
 **Status:** spec written (2026-11-28); rounds 1, 2 and 3 run on
 2026-11-28; round 2's questions were answered and built the same day,
 round 3's too; rounds 4 and 5 and a second check of the risks run,
-decided and built on 2026-11-29; round 6 run, decided and built on 2026-11-29; round 7 run, decided and built on 2026-11-29; round 8 run, decided and built on 2026-11-29; round 9 run, decided and built on 2026-11-29; round 12 run, decided and built on 2026-12-02; round 13 run, decided and built on 2026-12-02, its and round 12's risks checked, decided and built the same day; round 14 run, decided and built on 2026-12-03, its risks checked, decided and built the same day; round 15 run, decided and built on 2026-12-04; rounds 16 and 17 and their risks run, decided and built the same day; round 18 run, decided and built on 2026-12-05. What's open now is under "Open now";
+decided and built on 2026-11-29; round 6 run, decided and built on 2026-11-29; round 7 run, decided and built on 2026-11-29; round 8 run, decided and built on 2026-11-29; round 9 run, decided and built on 2026-11-29; round 12 run, decided and built on 2026-12-02; round 13 run, decided and built on 2026-12-02, its and round 12's risks checked, decided and built the same day; round 14 run, decided and built on 2026-12-03, its risks checked, decided and built the same day; round 15 run, decided and built on 2026-12-04; rounds 16 and 17 and their risks run, decided and built the same day; round 18 run, decided and built on 2026-12-05; round 19 run, decided and built on 2026-12-07. What's open now is under "Open now";
 the rounds below are the history (each open list says where it was
 settled).
 
@@ -3308,3 +3308,28 @@ live typing.
 - "New project": a picked person deactivated or withdrawn meanwhile is
   a form error (11); the API's `member_ids` accepts what the page offers
   (12).
+
+Built (2026-12-07, `fix32-people`, `fix32-files`, `fix32-mails`,
+`fix32-checkins`): round 19's nine findings and its decisions, each in
+its part's spec, and these risks: the Django admin locks an address's
+old value too; marked unread by hand, then mentioned starts its own 24
+hours; a waiting "added you" retry is replaced like a held one; mails'
+plain text finds references before swapping mentions. Also decided
+while building: `lock_access(admins=True)` locks the admins' rows
+`FOR NO KEY UPDATE` (a row only kept as it is), a second
+`lock_access()` for people it covers already doesn't chase projects
+created since; the API's `member_ids` ignores the creator's own id;
+no migration for shared rows' uploaders (unknown ones are "Someone");
+a stale warning is cleared for the whole to-do when it isn't stale at
+mail time, a fallback step emptied by unsubscriptions gives way to the
+next, a watcher who stopped watching isn't told when it's marked
+either (`StaleWarning.watching`); a late answer is one after its
+occurrence's `summarized_at`. Changed by the user: to-dos added from
+text tell the list's watchers and the mentioned, once each per adding
+(`specs/todos-from-text.md`). Also fixed: the stale mails' tests ran
+their commit callbacks after the frozen time (failing from 2026-12-07).
+
+**Open:** file versions' and completions' uploader and `completed_by`,
+named to clients although the version was uploaded (or the to-do
+completed) while the item was internal: leave as decided in round 4,
+or hide (asked 2026-12-07).
