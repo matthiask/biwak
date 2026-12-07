@@ -493,9 +493,14 @@ def still_warned(user, pks, now):
     completed or archived since the run; none for clients (found
     2026-12-04, verification round 17: staff made a client after the run
     got the mail), nor unsubscribed from by them since the warning
-    (decided 2026-12-05 by the user, verification round 18)"""
+    (decided 2026-12-05 by the user, verification round 18).
+
+    Clears the warnings of those among ``pks`` that aren't stale at
+    ``now`` (``clear_unstale()``): a mail about them is dropped, so they
+    are warned again when they're stale again."""
     from biwak.activity.models import Unsubscription
 
+    clear_unstale(pks, now)
     if user.is_client:
         return []
     return list(
@@ -517,6 +522,25 @@ def still_warned(user, pks, now):
         )
         .select_related("project", "parent", "todo")
         .order_by("project__name", "project_id", "parent__position", "position")
+    )
+
+
+def clear_unstale(pks, now):
+    """Clears the warnings of the to-dos among ``pks`` which aren't stale at
+    ``now`` (commented on, completed, their list or project archived or
+    trashed), as the daily run does (``clear_warnings()``), at once: their
+    mail is dropped, so the next run warns again about those stale again
+    by then (decided 2026-12-07 by the user, verification round 19: a
+    to-do whose list was archived at mail time and unarchived before the
+    next run was marked obsolete without its warning ever mailed). For
+    every person warned about it, also who was mailed already: the
+    warning is the to-do's. Rows dropped because of the person (no mails,
+    away, made a client, unsubscribed, not seeing it) don't clear it."""
+    return (
+        Todo.objects
+        .filter(item__in=pks, stale_warned_at__isnull=False)
+        .exclude(item__in=stale_todos(now).values("pk"))
+        .update(stale_warned_at=None)
     )
 
 

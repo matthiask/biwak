@@ -937,6 +937,82 @@ class WarningRetryTest(StaleBase):
         self.assertEqual(len(self.to_bob()), 1)
 
 
+class DroppedWarningTest(StaleBase):
+    """A warning whose mail was dropped because of the to-do (not stale at
+    mail time: its list or project archived, trashed) is cleared, the
+    to-do warned again at the next run (decided 2026-12-07 by the user,
+    verification round 19: marked obsolete without the warning ever
+    mailed)"""
+
+    def setUp(self):
+        super().setUp()
+        self.item = self.make("Order the tent", age=100)
+        subscribe(self.bob, self.item)
+        self.at(NOW, lambda: stale.run(NOW))
+
+    def send(self, when):
+        with (
+            time_machine.travel(when, tick=False),
+            self.captureOnCommitCallbacks(execute=True),
+        ):
+            return send_mails(now=when)
+
+    def run_at(self, when):
+        with self.captureOnCommitCallbacks(execute=True):
+            return self.at(when, lambda: stale.run(when))
+
+    def to_bob(self):
+        return [m for m in mail.outbox if m.to == [self.bob.email]]
+
+    def warned_again(self):
+        """Warned again the next day, mailed, the date 14 days from then"""
+        tomorrow = NOW + dt.timedelta(days=1)
+        self.run_at(tomorrow)
+        self.send(tomorrow.replace(hour=8))
+        [message] = self.to_bob()
+        self.assertIn("on 22 December 2026", message.body)
+        self.run_at(NOW + dt.timedelta(days=14))
+        self.assertFalse(self.todo(self.item).obsolete)
+
+    def test_list_archived_at_mail_time(self):
+        self.at(NOW.replace(hour=5), lambda: ops.archive(self.list, actor=self.ada))
+        self.send(NOW.replace(hour=8))
+        self.assertEqual(self.to_bob(), [])
+        self.at(NOW.replace(hour=9), lambda: ops.unarchive(self.list, actor=self.ada))
+        self.warned_again()
+
+    def test_project_archived_at_retry_time(self):
+        with failing(), self.assertLogs("biwak.outbox.sending", "WARNING"):
+            self.send(NOW.replace(hour=8))
+        mail.outbox = []
+        self.at(
+            NOW.replace(hour=8, minute=1),
+            lambda: project_ops.archive_project(self.project, actor=self.ada),
+        )
+        with (
+            time_machine.travel(NOW.replace(hour=8, minute=2), tick=False),
+            self.captureOnCommitCallbacks(execute=True),
+        ):
+            outbox.retry(now=NOW.replace(hour=8, minute=2))
+        self.assertEqual(self.to_bob(), [])
+        self.at(
+            NOW.replace(hour=9),
+            lambda: project_ops.unarchive_project(self.project, actor=self.ada),
+        )
+        self.warned_again()
+
+    def test_not_for_the_person(self):
+        """Dropped because of the person (away): the warning stays, the
+        to-do is marked obsolete on the day promised"""
+        self.bob.away_until = NOW.date()
+        self.bob.save()
+        self.send(NOW.replace(hour=8))
+        self.assertEqual(self.to_bob(), [])
+        self.assertIsNotNone(self.todo(self.item).stale_warned_at)
+        self.run_at(NOW + dt.timedelta(days=14))
+        self.assertTrue(self.todo(self.item).obsolete)
+
+
 def make_client(user, *, actor):
     """Staff made a client, as the Django admin's save does"""
     user.refresh_from_db()

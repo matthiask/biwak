@@ -315,6 +315,21 @@ gets a pointer here.
   that aren't stale any more since the run (commented on, edited, their
   list or project archived), checked with the run's rule when the mail
   is built (verification round 1, 2026-11-28, consistent).
+  **A warning whose mail is dropped because of the to-do is cleared**
+  (decided 2026-12-07 by the user, verification round 19: a to-do
+  whose list was archived at mail time and unarchived before the next
+  run was marked obsolete without its warning ever mailed): a warned
+  to-do not stale when a mail about it is built, first or at a retry
+  (archived, trashed, its list or project too; commented on, completed),
+  has its warning cleared at once (`stale.clear_unstale()`, from
+  `still_warned()`), as the next daily run would; stale again by then,
+  that run warns about it anew, with a new date. The rule (decided by
+  the building agent 2026-12-07): the warning is the to-do's, so it's
+  cleared for everybody warned, also who was mailed earlier that day
+  (their mail's date only moves later); rows dropped because of the
+  person (no mails, inactive, bounced, away, made a client,
+  unsubscribed, not seeing it) clear nothing, the to-do is marked
+  obsolete on the day promised, as before.
 - **Clearing:** the daily run clears the warning of every warned to-do
   which isn't stale any more (touched, its dates moved, its group kept
   for a year now) or isn't open; keeping clears it at once. Until the
