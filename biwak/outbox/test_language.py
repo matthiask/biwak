@@ -88,15 +88,15 @@ class StaleTest(StaleBase):
 
     def send(self, when):
         with (
-            self.captureOnCommitCallbacks(execute=True),
             time_machine.travel(when, tick=False),
+            self.captureOnCommitCallbacks(execute=True),
         ):
             return send_mails(now=when)
 
     def retry(self, when):
         with (
-            self.captureOnCommitCallbacks(execute=True),
             time_machine.travel(when, tick=False),
+            self.captureOnCommitCallbacks(execute=True),
         ):
             return outbox.retry(now=when)
 
