@@ -587,6 +587,16 @@ class FallbackTest(StaleBase):
         Membership.objects.filter(user=self.pia).delete()
         self.assertEqual(self.recipients(), {self.ada.pk, self.bob.pk})
 
+    def test_not_who_unsubscribed_from_it(self):
+        """The fallback leaves out who unsubscribed from the to-do before
+        the warning, the next in the order coming in their place (decided
+        2026-12-07 by the user, verification round 19)"""
+        self.watch(self.bob)
+        unsubscribe(self.bob, self.item)
+        self.assertEqual(self.recipients(), {self.ada.pk})
+        unsubscribe(self.ada, self.item)
+        self.assertEqual(self.recipients(), {self.pia.pk})
+
     def test_never_clients(self):
         lonely = project("Lonely", members=[self.cleo])
         todolist = ops.create_list(
@@ -596,6 +606,65 @@ class FallbackTest(StaleBase):
         self.item.subscriptions.exclude(user=self.cleo).delete()
         self.watch(self.cleo, todolist)
         self.assertEqual(self.recipients(), set())
+
+
+class StoppedWatchingTest(StaleBase):
+    """A list's watcher warned as such who stops watching the list after
+    the warning isn't named in its mail, nor told when it's marked
+    obsolete (decided 2026-12-07 by the user, verification round 19)"""
+
+    def setUp(self):
+        super().setUp()
+        self.item = self.make("Old", age=100)
+        self.item.subscriptions.all().delete()
+        self.list.subscriptions.all().delete()
+        set_level_override(self.bob, NotificationLevel.EVERYTHING, item=self.list)
+        self.at(NOW, lambda: stale.run(NOW))
+
+    def send(self, when):
+        with (
+            time_machine.travel(when, tick=False),
+            self.captureOnCommitCallbacks(execute=True),
+        ):
+            return send_mails(now=when)
+
+    def to_bob(self):
+        return [m for m in mail.outbox if m.to == [self.bob.email]]
+
+    def test_still_watching(self):
+        self.send(NOW.replace(hour=8))
+        self.assertEqual(len(self.to_bob()), 1)
+
+    def test_unsubscribed_from_the_list(self):
+        self.at(NOW.replace(hour=5), lambda: unsubscribe(self.bob, self.list))
+        self.send(NOW.replace(hour=8))
+        self.assertEqual(self.to_bob(), [])
+
+    def test_level_lowered(self):
+        self.at(
+            NOW.replace(hour=5),
+            lambda: set_level_override(
+                self.bob, NotificationLevel.CONCERNS_ME, item=self.list
+            ),
+        )
+        self.send(NOW.replace(hour=8))
+        self.assertEqual(self.to_bob(), [])
+
+    def test_subscribed_to_the_todo_since(self):
+        """Following the to-do itself now, they're named"""
+        self.at(NOW.replace(hour=4), lambda: subscribe(self.bob, self.item))
+        self.at(NOW.replace(hour=5), lambda: unsubscribe(self.bob, self.list))
+        self.send(NOW.replace(hour=8))
+        self.assertEqual(len(self.to_bob()), 1)
+
+    def test_not_told_when_marked(self):
+        self.send(NOW.replace(hour=8))
+        unsubscribe(self.bob, self.list)
+        later = NOW + dt.timedelta(days=14)
+        with self.captureOnCommitCallbacks(execute=True):
+            self.at(later, lambda: stale.run(later))
+        event = Event.objects.get(item=self.item, action=Action.MARKED_OBSOLETE)
+        self.assertFalse(Notification.objects.filter(event=event).exists())
 
 
 class ToldWhenMarkedTest(StaleBase):

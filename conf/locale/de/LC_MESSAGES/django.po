@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Biwak\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-05 10:49+0100\n"
+"POT-Creation-Date: 2026-12-07 14:41+0100\n"
 "PO-Revision-Date: 2026-11-22 14:00+0100\n"
 "Last-Translator: Biwak\n"
 "Language-Team: German\n"
@@ -4108,6 +4108,10 @@ msgstr "vorheriges"
 #: biwak/items/models.py
 msgid "to-dos"
 msgstr "To-dos"
+
+#: biwak/items/models.py
+msgid "watching the list"
+msgstr "beobachtet die Liste"
 
 #: biwak/items/models.py
 msgid "stale warning"

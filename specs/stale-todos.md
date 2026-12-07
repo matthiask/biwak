@@ -172,7 +172,19 @@ obsolete:
   them too (below). This replaces the same day's first decision
   (who moved a list or to-dos, hid a list or removed somebody from a
   project followed the to-dos left without assignees): the fallback
-  covers every way to such a to-do and subscribes nobody.
+  covers every way to such a to-do and subscribes nobody. **Who
+  unsubscribed from the to-do** before the warning isn't warned by the
+  fallback either (decided 2026-12-07 by the user, verification round
+  19: they were): each step leaves them out, and when nobody is left
+  the next step comes in their place (decided by the building agent
+  2026-12-07, as for people not seeing it). **A watcher who stops
+  watching the list** after the warning (unsubscribed from the list, its
+  level lowered) isn't named in the mail, first or at a retry, unless
+  subscribed to the to-do by then (decided 2026-12-07 by the user,
+  verification round 19): `StaleWarning.watching` records who was
+  warned as a watcher, `stale.stopped_watching()` leaves them out of
+  `still_warned()` and, decided by the building agent the same day, of
+  `warned()`: they aren't told when it's marked obsolete either.
 - **A mail of its own** (decided 2026-11-26, not a section of the
   digest), whatever the delivery (each change or the daily digest);
   "No mails", inactive people and bounced addresses
