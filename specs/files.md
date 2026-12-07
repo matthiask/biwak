@@ -125,7 +125,14 @@ its item's.
   a save (not in the text before it) are shared, and only when the
   person who typed them can see the file: whoever pastes it shares it,
   also from an internal item into a text clients see (confirmed by the
-  user 2026-11-29). One mechanism: `attachments.link()` does it for
+  user 2026-11-29). **The row names who shared it** as its uploader
+  (the last of several who typed it in a doc), not who uploaded the file
+  (decided 2026-12-07 by the user, verification round 19: everybody
+  seeing the item learned the original uploader, a client the name,
+  organization and away note of another client organization's
+  person). Rows from before keep the original uploader: who shared them
+  isn't known, and the API names nobody the reader may not know (below).
+  One mechanism: `attachments.link()` does it for
   every text it links (to-dos' notes, messages, comments, answers,
   lists' and files' descriptions, docs made through the API and the
   CLI, through the pages, the API and mail replies), given the text
@@ -726,7 +733,11 @@ versions.
 ## API and CLI
 
 `POST /api/v1/projects/{id}/attachments/` (multipart `file`, answering
-the key and the Markdown), `GET /api/v1/attachments/{key}/`; messages
+the key and the Markdown), `GET /api/v1/attachments/{key}/`, whose
+`uploaded_by` is "Someone" for a reader who may not know them
+(`Project.known_ids()`, like who assigned a to-do; decided 2026-12-07 by
+the user, verification round 19); the pages and the CLI don't show an
+attachment's uploader; messages
 (list with `order`, create with `also`, update, pin), the board
 (`GET`/`PATCH projects/{id}/message-board/` with `order`), folders (contents, create,
 move, `PATCH folders/{id}/` with `title` and `ordering`), the top level

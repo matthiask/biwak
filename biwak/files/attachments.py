@@ -264,9 +264,12 @@ def share_seen(item, text, *, typed):
     of other items new in the save that who typed them can see
     (``typed``: the person per key, or a tuple of people who all must see
     it, ``None`` for nobody, ``collab.live.merge()``): pasted from another
-    item, new keys pointing at the same stored files, the same uploader
-    (like the next to-do of a repeating one); a file is deleted with its
-    last row.
+    item, new keys pointing at the same stored files (like the next to-do
+    of a repeating one); a file is deleted with its last row. Their
+    uploader is who shared them, the last of several who typed it
+    (decided 2026-12-07 by the user, verification round 19: the original
+    uploader was named to everybody seeing the item, a client to another
+    client organization's people).
     Decided 2026-11-29 by the user, verification round 5: they rendered
     as "attachment". Only what's new in the save, by who typed it (decided
     2026-12-04 by the user, verification round 15's risks: a client's
@@ -313,7 +316,7 @@ def share_seen(item, text, *, typed):
             name=attachment.name,
             size=attachment.size,
             content_type=attachment.content_type,
-            uploaded_by=attachment.uploaded_by,
+            uploaded_by=people[-1],
         )
         added(item)
         text = references.replace(text, attachment.key, shared.key)
