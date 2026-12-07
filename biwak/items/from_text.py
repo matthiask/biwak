@@ -35,6 +35,8 @@ _parser.enable("strikethrough")
 # A list item's line up to its text: indentation, the marker, the box
 _ITEM = re.compile(r"^(\s*)([-*+]|\d{1,9}[.)])(?:[ \t]+|$)(?:\[([ xX])\](?:[ \t]+|$))?")
 _BOX = re.compile(r"^\[([ xX])\](?:[ \t]+|$)")
+# A mention's link (``mentions.MENTION``)
+PERSON = re.compile(r"person:\d+")
 # What isn't an item or a heading and isn't left out either
 _IGNORED = {"hr"}
 
@@ -87,13 +89,24 @@ class Parsed:
 
 def _plain(children, *, first_line=True):
     """The text of inline tokens without Markdown: the first line only, or
-    every line joined"""
+    every line joined. Mentions stay (``[@Ada](person:12)``): a to-do's
+    title may have them, and they tell (decided 2026-12-07 by the user)."""
     parts = []
+    mention = None
     for token in children or ():
         if token.type in {"softbreak", "hardbreak"}:
             if first_line:
                 break
             parts.append(" ")
+        elif token.type == "link_open" and PERSON.fullmatch(
+            token.attrGet("href") or ""
+        ):
+            mention = (len(parts), token.attrGet("href"))
+        elif token.type == "link_close" and mention is not None:
+            start, href = mention
+            label = "".join(parts[start:])
+            parts[start:] = [f"[{label}]({href})"]
+            mention = None
         elif token.type in {"text", "code_inline"} or token.type == "image":
             parts.append(token.content)
     return " ".join("".join(parts).split())

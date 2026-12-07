@@ -4137,9 +4137,11 @@ def add_from_text(todolist, text, *, actor):
     """The to-dos of the text (``biwak/items/from_text.py``) added to the
     list (its item): headings become groups (existing ones matched,
     ``create_group()`` for the others), the to-dos are appended to their
-    group in order, ticked ones completed. Created silently like
-    ``copy_list()``'s, with the list's visibility; the adder subscribed
-    to each as its creator; one ``added_todos`` event on the list. Their
+    group in order, ticked ones completed. Created with the list's
+    visibility; the adder subscribed to each as its creator; one
+    ``added_todos`` event on the list, which tells its watchers and the
+    people the to-dos mention (stored as ``create_todo()`` stores them),
+    once each. Their
     notes link files as ``create_todo()``'s (``attachments.link()``). Returns
     the plan; ``FromTextRefused`` with its problem, nothing added
     (``Gone`` for a list trashed or moved out of sight meanwhile)."""
@@ -4169,6 +4171,9 @@ def add_from_text(todolist, text, *, actor):
         raise FromTextRefused(plan.problem)
     now = timezone.now()
     added = []
+    # Who the to-dos newly mention, and which mention them: told once, by
+    # the list's event (decided 2026-12-07 by the user: no longer silent)
+    mentioned, mentioning = set(), []
     for section in plan.sections:
         group = section.group
         if section.is_new:
@@ -4178,6 +4183,8 @@ def add_from_text(todolist, text, *, actor):
             section.created = True
         position = _next_position(_todos_in(todolist, group))
         for todo in section.todos:
+            # Labels safe for every reader, as the forms' (``safe_labels()``)
+            todo.title = mentions.safe_labels(todo.title)
             item = Item(
                 project=todolist.project,
                 parent=todolist,
@@ -4190,6 +4197,7 @@ def add_from_text(todolist, text, *, actor):
             item.save()
             position += 1
             todo.id = item.pk
+            notes = mentions.safe_labels(todo.notes)
             Todo.objects.create(
                 item=item,
                 group=group,
@@ -4197,11 +4205,19 @@ def add_from_text(todolist, text, *, actor):
                 # adder (decided 2026-12-07 by the user, verification round
                 # 19: other items' files stayed "attachment", an own
                 # upload was deleted the next day)
-                notes=attachments.link(item, todo.notes, actor=actor, before=""),
+                notes=attachments.link(item, notes, actor=actor, before=""),
                 completed_at=now if todo.completed else None,
                 completed_by=actor if todo.completed else None,
             )
             added.append(item)
+            text = f"{item.title}\n\n{notes}"
+            # Stored like ``create_todo()``'s, so a later edit doesn't tell
+            # them again; the newly mentioned subscribed
+            if mentions.mentioned_ids(text) and (
+                newly := mentions.update(item, text, actor=actor)
+            ):
+                mentioned.update(user.pk for user in newly)
+                mentioning.append(item.pk)
     # The adder follows them as their creator (``created()``); new items,
     # nobody unsubscribed yet
     Subscription.objects.bulk_create(
@@ -4211,12 +4227,17 @@ def add_from_text(todolist, text, *, actor):
     # The list's watchers too, like new to-dos (decided 2026-11-28); told
     # by the one event below
     subscribe_watchers(todolist, added)
+    # The one event tells the watchers and those mentioned, one
+    # notification each (``mentioning``: the to-dos whose mentions it tells
+    # of, ``notify.event_mentions()``)
+    told = {"mentioned": sorted(mentioned), "mentioning": mentioning}
     record(
         actor=actor,
         action=Action.ADDED_TODOS,
         project=todolist.project,
         item=todolist,
         todos=len(added),
+        **(told if mentioned else {}),
     )
     return plan
 

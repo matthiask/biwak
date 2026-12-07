@@ -371,9 +371,10 @@ subscribed to a list with "everything" as their level for it
   (`add_from_text()`), the same way (`ops.subscribe_watchers()`), those
   who see them only. Added from text, they're told by the list's one
   `added_todos` event ("Bob added 12 to-dos.", `todos-from-text.md`),
-  only they (decided 2026-11-28, like new to-dos one by one: the list's
-  subscribers on "only what concerns me" aren't told; the text assigns
-  and mentions nobody).
+  only they and the people the to-dos mention, once each (decided
+  2026-11-28, like new to-dos one by one: the list's subscribers on
+  "only what concerns me" aren't told; the mentioned since 2026-12-07,
+  decided by the user: no longer silent; the text assigns nobody).
 - **To-dos moved in tell them** (decided 2026-11-28 with the user):
   the to-dos' `moved` events into the list (`notify.moved_in()`, from
   another list or project) tell the list's watchers who see them, unless
@@ -491,7 +492,8 @@ unseen, and counts again on coming back).
    subscribers about a new item on "everything" (`effective_levels()`,
    the same number of queries for any number of people); of the list's
    subscribers, those on "everything" about to-dos added from text
-   (`added_todos`, decided 2026-11-28). Check-in
+   (`added_todos`, decided 2026-11-28), and those the to-dos mention
+   (decided 2026-12-07). Check-in
    answers: `checkins.md`.
 4. One `Notification(user, event, created_at, sent_at, read_at)` per
    person, at most one unsent per person and event (a database

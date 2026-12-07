@@ -1,15 +1,20 @@
 """Adding to-dos from text (specs/todos-from-text.md): the parser, the
 operation, the modal and its preview, the API"""
 
+import datetime as dt
 import json
 
+from django.core import mail
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.core.management import call_command
 from django.test import TestCase
 from django.urls import reverse
+from django.utils import timezone
 
 from biwak.accounts.models import APIToken
 from biwak.activity import mails
-from biwak.activity.models import Action, Event, Notification, Subscription
+from biwak.activity.mentions import syntax
+from biwak.activity.models import Action, Event, Mention, Notification, Subscription
 from biwak.activity.operations import subscribe
 from biwak.files.models import Attachment
 from biwak.files.test_attachments import upload
@@ -316,6 +321,142 @@ class AttachmentsTest(Fixture, TestCase):
         todo = Item.objects.get(parent=self.list, title="New")
         self.assertFalse(Attachment.objects.filter(item=todo).exists())
         self.assertEqual(todo.todo.notes, file.markdown)
+
+
+class TellingTest(Fixture, TestCase):
+    """Adding from text tells the people mentioned in the to-dos, once
+    per person and adding, by the list's ``added_todos`` event (decided
+    2026-12-07 by the user: no longer silent)"""
+
+    def setUp(self):
+        super().setUp()
+        self.dan = person("Dan")
+        self.project.memberships.create(user=self.dan)
+
+    def text(self):
+        bob, cleo = syntax(self.bob), syntax(self.cleo)
+        return (
+            f"- Call {bob}\n"
+            f"- Book the hall\n\n  Ask {bob} and {cleo}\n"
+            f"- Print\n\n  {bob} knows\n"
+        )
+
+    def add(self, todolist=None):
+        Event.objects.all().delete()
+        with self.captureOnCommitCallbacks(execute=True):
+            ops.add_from_text(todolist or self.list, self.text(), actor=self.ada)
+        return Event.objects.get(action=Action.ADDED_TODOS)
+
+    def test_one_notification_per_person(self):
+        event = self.add()
+        self.assertEqual(event.data["mentioned"], sorted([self.bob.pk, self.cleo.pk]))
+        self.assertEqual(
+            sorted(Notification.objects.values_list("user", "event")),
+            sorted([(self.bob.pk, event.pk), (self.cleo.pk, event.pk)]),
+        )
+        # Stored and subscribed like the to-do form's mentions; the title
+        # keeps the mention
+        call = Item.objects.get(parent=self.list, title=f"Call {syntax(self.bob)}")
+        hall = Item.objects.get(parent=self.list, title="Book the hall")
+        self.assertEqual(
+            set(Mention.objects.values_list("item", "user")),
+            {
+                (call.pk, self.bob.pk),
+                (hall.pk, self.bob.pk),
+                (hall.pk, self.cleo.pk),
+                (Item.objects.get(title="Print").pk, self.bob.pk),
+            },
+        )
+        self.assertTrue(Subscription.objects.filter(user=self.cleo, item=hall).exists())
+        # One mail each, about the list
+        Notification.objects.update(created_at=timezone.now() - dt.timedelta(hours=1))
+        with self.captureOnCommitCallbacks(execute=True):
+            call_command("send_mails", verbosity=0)
+        self.assertEqual(
+            sorted(m.to[0] for m in mail.outbox), [self.bob.email, self.cleo.email]
+        )
+        self.assertIn("Ada Example added 3 to-dos.", mail.outbox[0].body)
+
+    def test_watchers_and_the_mentioned_once(self):
+        subscribe(self.bob, self.list)
+        subscribe(self.dan, self.list)
+        self.add()
+        self.assertEqual(
+            sorted(Notification.objects.values_list("user", flat=True)),
+            sorted([self.bob.pk, self.cleo.pk, self.dan.pk]),
+        )
+
+    def test_clients_not_about_internal_to_dos(self):
+        event = self.add(self.internal)
+        self.assertFalse(event.is_client_visible)
+        self.assertEqual(event.data["mentioned"], [self.bob.pk])
+        self.assertFalse(Mention.objects.filter(user=self.cleo).exists())
+        self.assertEqual(
+            list(Notification.objects.values_list("user", flat=True)), [self.bob.pk]
+        )
+
+    def test_a_later_edit_doesnt_mention_again(self):
+        """Told of the edit as subscribers, not mentioned anew"""
+        self.add()
+        hall = Item.objects.get(parent=self.list, title="Book the hall")
+        with self.captureOnCommitCallbacks(execute=True):
+            ops.update_todo(
+                hall, actor=self.ada, notes=f"{hall.todo.notes}\n\nAnd more"
+            )
+        edit = Event.objects.get(item=hall, action=Action.EDITED)
+        self.assertNotIn("mentioned", edit.data)
+        self.assertEqual(Mention.objects.filter(item=hall).count(), 2)
+
+    def test_removing_the_mention_before_the_mail(self):
+        """Like any mention removed before its mail (``forget_mentions()``),
+        unless another to-do of the adding still mentions the person"""
+        event = self.add()
+        hall = Item.objects.get(parent=self.list, title="Book the hall")
+        with self.captureOnCommitCallbacks(execute=True):
+            ops.update_todo(hall, actor=self.ada, notes="Ask nobody")
+        event.refresh_from_db()
+        self.assertEqual(event.data["mentioned"], [self.bob.pk])
+        self.assertEqual(
+            list(
+                Notification.objects.filter(event=event).values_list("user", flat=True)
+            ),
+            [self.bob.pk],
+        )
+
+    def test_through_the_page(self):
+        self.client.force_login(self.ada)
+        with self.captureOnCommitCallbacks(execute=True):
+            self.client.post(
+                reverse("list_from_text", args=[self.list.pk]),
+                {"todolist": self.list.pk, "text": self.text()},
+            )
+        self.assertEqual(
+            sorted(Notification.objects.values_list("user", flat=True)),
+            sorted([self.bob.pk, self.cleo.pk]),
+        )
+
+    def test_the_preview_shows_mentions_as_names(self):
+        self.client.force_login(self.ada)
+        response = self.client.post(
+            reverse("list_from_text_preview", args=[self.list.pk]),
+            {"todolist": self.list.pk, "text": self.text()},
+        )
+        self.assertContains(response, "Call @Bob")
+        self.assertNotContains(response, "person:")
+
+    def test_through_the_api(self):
+        _token, secret = APIToken.create_for(user=self.ada, title="T", access="write")
+        with self.captureOnCommitCallbacks(execute=True):
+            response = self.client.post(
+                f"/api/v1/lists/{self.internal.pk}/todos/from-text/",
+                {"text": self.text()},
+                content_type="application/json",
+                headers={"authorization": f"Bearer {secret}"},
+            )
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(
+            list(Notification.objects.values_list("user", flat=True)), [self.bob.pk]
+        )
 
 
 class ViewTest(Fixture, TestCase):
