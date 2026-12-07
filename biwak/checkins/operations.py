@@ -12,7 +12,7 @@ import logging
 
 from dateutil.relativedelta import relativedelta
 from django.db import transaction
-from django.db.models import Exists, OuterRef
+from django.db.models import Exists, OuterRef, Q
 from django.utils import timezone
 from django.utils.translation import gettext
 
@@ -1066,17 +1066,49 @@ def update_answer(answer, content, *, actor, base=None):
 def set_mail_mode(item, *, user, mode):
     """How the person hears about answers; choosing a mail subscribes
     them: under the question's project lock, ``Gone`` when they don't see
-    it anymore (decided 2026-11-29 by the user, verification round 10)"""
+    it anymore (decided 2026-11-29 by the user, verification round 10).
+    From the summary to a mail each, the answers their summary would have
+    carried go as their mails (``_tell_unsummarized()``)."""
     from biwak.activity.operations import locked_seen
 
     mode = Mode(mode)
     locked_seen(user, item)
+    summary = user in summary_recipients(item.question)
     QuestionMail.objects.update_or_create(
         question=item.question, user=user, defaults={"mode": mode}
     )
     if mode != Mode.NONE:
         subscribe(user, item)
+    if summary and mode == Mode.EACH:
+        _tell_unsummarized(item.question, user)
     return mode
+
+
+def _tell_unsummarized(question, user):
+    """Answers given before switching from the summary to a mail each, of
+    the occurrences not summarized yet or whose summary waits for the
+    person (``HeldSummary``), go as their mails (decided 2026-12-07 by the
+    user, verification round 19: the summary at 07:00 left them out, they
+    weren't summary people any more): their ``created`` events notify the
+    person again, after the commit, as ``notify()`` decides (seeing them,
+    not their own)"""
+    from biwak.activity.models import Event
+    from biwak.activity.notify import notify
+
+    held = HeldSummary.objects.filter(user=user, occurrence__question=question)
+    occurrences = Occurrence.objects.filter(question=question).filter(
+        Q(summarized_at__isnull=True) | Q(pk__in=held.values("occurrence"))
+    )
+    answers = Answer.objects.filter(occurrence__in=occurrences).not_trashed()
+    events = list(
+        Event.objects
+        .filter(item__in=answers.values("item"), action=Action.CREATED)
+        .order_by("created_at", "pk")
+        .values_list("pk", flat=True)
+    )
+    held.delete()
+    for pk in events:
+        transaction.on_commit(lambda pk=pk: notify(pk, only=[user.pk]), robust=True)
 
 
 def due(user, *, project=None):

@@ -391,6 +391,78 @@ class AnswerMailNotWantedTest(CheckinTestCase):
         self.assertEqual(self.sent(self.bob), [])
 
 
+class SwitchingModesTest(CheckinTestCase):
+    """Switching between the summary and a mail each loses no answer
+    (decided 2026-12-07 by the user, verification round 19)"""
+
+    def setUp(self):
+        super().setUp()
+        self.run_at("2027-03-22 09:00")
+        self.sent()
+
+    def at(self, text, change):
+        with (
+            time_machine.travel(at(text), tick=False),
+            self.captureOnCommitCallbacks(execute=True),
+        ):
+            return change()
+
+    def send(self, text):
+        self.at(text, lambda: send_mails(now=at(text)))
+
+    def answer(self, text, user=None, content="Fine"):
+        self.at(
+            text,
+            lambda: ops.answer(self.item, user=user or self.ada, content=content),
+        )
+
+    def switch(self, text, mode):
+        self.at(text, lambda: ops.set_mail_mode(self.item, user=self.bob, mode=mode))
+
+    def test_to_each_before_the_summary(self):
+        """The answers before the switch go as their mails"""
+        self.answer("2027-03-22 10:00")
+        self.answer("2027-03-22 10:01", user=self.bob, content="Busy")
+        self.switch("2027-03-22 11:00", Mode.EACH)
+        self.send("2027-03-22 11:11")
+        (message,) = self.sent(self.bob)
+        self.assertIn("Fine", message.body)
+        self.assertNotIn("Busy", message.body)
+        self.run_at("2027-03-23 07:00")
+        self.assertEqual(self.sent(self.bob), [])
+
+    def test_to_each_after_the_summary(self):
+        """They went with the summary"""
+        self.answer("2027-03-22 10:00")
+        self.run_at("2027-03-23 07:00")
+        self.assertEqual(len(self.sent(self.bob)), 1)
+        self.switch("2027-03-23 08:00", Mode.EACH)
+        self.send("2027-03-23 08:11")
+        self.assertEqual(self.sent(self.bob), [])
+
+    def test_to_each_with_the_summary_held(self):
+        """Away at 07:00, the summary waited for them: its answers go as
+        their mails"""
+        self.answer("2027-03-22 10:00")
+        self.bob.away_until = dt.date(2027, 3, 23)
+        self.bob.save()
+        self.run_at("2027-03-23 07:00")
+        self.assertTrue(HeldSummary.objects.filter(user=self.bob).exists())
+        self.switch("2027-03-23 08:00", Mode.EACH)
+        self.run_at("2027-03-24 07:00")
+        self.send("2027-03-24 07:11")
+        (message,) = self.sent(self.bob)
+        self.assertIn("Fine", message.body)
+
+    def test_from_none(self):
+        """Who chose no mails didn't get the summary either"""
+        self.switch("2027-03-22 09:30", Mode.NONE)
+        self.answer("2027-03-22 10:00")
+        self.switch("2027-03-22 11:00", Mode.EACH)
+        self.send("2027-03-22 11:11")
+        self.assertEqual(self.sent(self.bob), [])
+
+
 class QuestionNotDueTest(CheckinTestCase):
     """A question mail's retry is dropped once the person isn't due for it
     any more, as ``due()`` decides (decided 2026-12-04 by the user, the

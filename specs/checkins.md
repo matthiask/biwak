@@ -361,6 +361,17 @@ Traps the tests cover (`schedule.py`):
   restoring their answer from the trash and changing it, isn't mailed
   as an answer (decided 2026-11-29 by the user, verification round 5):
   it's the restoring and an edit of the old answer, told as those are.
+  **Switched from the summary to "each"**, the answers the summary would
+  have carried go as their mails (decided 2026-12-07 by the user,
+  verification round 19: no notification was made for them, and at
+  07:00 they weren't summary people any more, so they were lost):
+  `set_mail_mode()` notifies the person (`notify(only=)`, after the
+  commit) of the `created` events of the active answers of the
+  question's occurrences not summarized yet, and of those whose summary
+  waits for them (their `HeldSummary` rows deleted); only who got the
+  summaries before (`summary_recipients()`: subscribed, seeing it), not
+  from "none"; not their own answers, mentions told already aren't told
+  twice (`_tell()`).
 - **"Unsubscribe from this"** in the question mail (and the summary)
   unsubscribes from the question: the summaries stop, as before. The
   page says so honestly (decided 2026-11-28 by the user, verification
