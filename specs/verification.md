@@ -3188,3 +3188,101 @@ meanwhile was refused already (tested).
 it carries a mention (round 9's decision); `record()` doesn't merge into
 an event whose mail was given up, while `forget_mentions()` treats it as
 never mailed (harmless).
+
+### Round 19 (2026-12-07): round 18's fixes, without the import
+
+Four areas, an agent each, read-only in worktrees at `e0270d4d`: the
+outbox and mail retries; check-in and stale mails; file references;
+people, new projects, teams and locks. Every bug shown with a throwaway
+test, run again in this session. Held: no leak in rebuilt or held mails
+(`_deliverable()`, `_unseen_now()`, `still_warned()`), `_relanguage()`,
+`replace_added()` with `_narrow()`, `follow_release()` at every entry
+point, per-answer mails dropped after a mode switch, check-in rows
+committed in the asking transaction, `attach()`'s `linked_in_code`,
+`markdown_name()`, mails' plain text, the address locks of invitations
+and withdrawals, team deletes.
+
+**To fix**
+
+1. Locks, a deadlock: an admin adding or inviting an existing person
+   while another admin deactivates (or withdraws, or saves in the Django
+   admin) that person; `lock_access(admins=True)` locks the admins' rows
+   `FOR UPDATE` before the person's, the invitation locks the person's
+   row first and then the actor's (`FOR KEY SHARE`, a foreign key to the
+   actor: `Membership(user=actor)`, `record()`'s event). "New project"
+   (`create_project(members=)`, `projects/operations.py:955-968`, since
+   round 18) and the invite page, `members/invite/`, `invitations/`
+   (`add_member()` → `record()`, `:139`, since round 16). A 500
+   (`is_busy()` doesn't cover 40P01).
+2. Locks: inviting own staff waiting to be activated while an
+   all-access project is created meanwhile: `activate()`'s own
+   `lock_access()` (`organizations/activation.py:91`) finds the new
+   project and locks it after rows and writes (`LockOrderError` in
+   tests; invite page and "New project" rows).
+3. Check-ins: a failed summary whose question is trashed before the
+   retry is dropped for good, not kept until it's restored: `_check()`
+   runs `_undeliverable()` before `_rebuild_from_source()`
+   (`outbox/sending.py:1029-1031`); trashing only an answer waits.
+4. Stale: a warned to-do whose list is archived at mail time and
+   unarchived before the next run is marked obsolete without the
+   warning ever mailed: `stale._send()` marks every claimed row sent
+   before `still_warned()` filters (`items/stale.py:614-616`).
+5. Files, a leak: rows `share_seen()` makes keep the original uploader
+   (`files/attachments.py:316`), which the API shows to everybody
+   (`files/api.py:89`): a client learns the name, organization and away
+   note of another client organization's uploader.
+6. Files: "Add from text" never calls `attachments.link()`
+   (`items/operations.py:4192`): referenced files of other items aren't
+   shared ("attachment" for good), an own upload is never linked and
+   deleted the next day.
+7. Files and mentions: mention labels don't escape backticks
+   (`safe_label()`, `organizations/names.py:109-113`;
+   `frontend/mentions.js:287-292`; `frontend/editor/markdown.js:407-410`):
+   a short name with a backtick makes the rest of the paragraph code, its
+   files never linked and deleted.
+8. Outbox: a put-back notification read and then told again (a mention)
+   keeps the old mail's `tried_for` (`activity/notify.py:657`; round
+   18 reset only skipped ones): given up early.
+9. Outbox: ticking a box in a comment doesn't rebuild its retry
+   (`tick()` sets no `edited_at`, `_changed_comments()` looks only at it,
+   `outbox/sending.py:406`): the retry shows the old box.
+
+**Risks** (not shown): `set_organization()` → `unassign_unseen(actor=)`
+and `activate()` on a person in no project, deadlocking like 1; an
+address change in the Django admin locks only the new address
+(`accounts/admin.py:171`), the withdrawal shape of round 18; the
+importer creates people without `lock_addresses()` (outside this round);
+a question mail's retry keeps the old question text and schedule, a
+summary's retry an old question title (`_edited_texts()` covers
+notification mails only); a summary's retry leaves out answers restored
+or new since it was built; a held summary built later includes answers
+after 07:00; marked unread by hand, then mentioned keeps `tried_for` (as
+8); a waiting (not held) "added you" retry isn't replaced; `_skipped()`
+judges the tree at put-back time; mails' plain text swaps mention labels
+before finding code; template copies copy a doc's saved content, not its
+live typing.
+
+**Questions**
+
+1. Files: whom does a shared row name as uploader (5)?
+2. Files: does "Add from text" link like the to-do form, references
+   credited to the adder, or as typed by nobody (6)?
+3. Files: do copies (lists, templates, repeats, messages, docs) carry
+   files `attach()` linked in code, or is code no reference there too?
+4. Mentions: escape backticks in labels, or strip them like brackets (7)?
+5. Stale: a warning whose mail was dropped (4): warn again, or accept?
+6. Check-ins: switching from the summary to "a mail each" between the
+   answers and 07:00 loses those answers: send them?
+7. Check-ins: switching from "a mail each" to the summary after the
+   occurrence was summarized drops a late answer's mail: keep it?
+8. Stale: people warned by the fallback (list watchers, creator,
+   members) who unsubscribed from the to-do before the warning are still
+   warned; and a watcher who stops watching the list after the warning
+   is still named. Leave them out?
+9. Outbox: a digest retry after switching to "each change" goes as a
+   mail per item: put back held, so it goes as one mail?
+10. Outbox: is ticking a box in a comment an edit for retries (9)?
+11. "New project": a picked person deactivated or withdrawn meanwhile
+    makes the whole request a 410: a form error instead?
+12. API: `POST projects/` `member_ids` accepts any active person, the
+    page only the chosen organizations' people and own staff: the same?
