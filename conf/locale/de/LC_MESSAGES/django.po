@@ -4110,6 +4110,10 @@ msgid "to-dos"
 msgstr "To-dos"
 
 #: biwak/items/models.py
+msgid "watching the list"
+msgstr "beobachtet die Liste"
+
+#: biwak/items/models.py
 msgid "stale warning"
 msgstr "Warnung vor dem Veralten"
 

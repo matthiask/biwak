@@ -587,6 +587,16 @@ class FallbackTest(StaleBase):
         Membership.objects.filter(user=self.pia).delete()
         self.assertEqual(self.recipients(), {self.ada.pk, self.bob.pk})
 
+    def test_not_who_unsubscribed_from_it(self):
+        """The fallback leaves out who unsubscribed from the to-do before
+        the warning, the next in the order coming in their place (decided
+        2026-12-07 by the user, verification round 19)"""
+        self.watch(self.bob)
+        unsubscribe(self.bob, self.item)
+        self.assertEqual(self.recipients(), {self.ada.pk})
+        unsubscribe(self.ada, self.item)
+        self.assertEqual(self.recipients(), {self.pia.pk})
+
     def test_never_clients(self):
         lonely = project("Lonely", members=[self.cleo])
         todolist = ops.create_list(
@@ -596,6 +606,65 @@ class FallbackTest(StaleBase):
         self.item.subscriptions.exclude(user=self.cleo).delete()
         self.watch(self.cleo, todolist)
         self.assertEqual(self.recipients(), set())
+
+
+class StoppedWatchingTest(StaleBase):
+    """A list's watcher warned as such who stops watching the list after
+    the warning isn't named in its mail, nor told when it's marked
+    obsolete (decided 2026-12-07 by the user, verification round 19)"""
+
+    def setUp(self):
+        super().setUp()
+        self.item = self.make("Old", age=100)
+        self.item.subscriptions.all().delete()
+        self.list.subscriptions.all().delete()
+        set_level_override(self.bob, NotificationLevel.EVERYTHING, item=self.list)
+        self.at(NOW, lambda: stale.run(NOW))
+
+    def send(self, when):
+        with (
+            time_machine.travel(when, tick=False),
+            self.captureOnCommitCallbacks(execute=True),
+        ):
+            return send_mails(now=when)
+
+    def to_bob(self):
+        return [m for m in mail.outbox if m.to == [self.bob.email]]
+
+    def test_still_watching(self):
+        self.send(NOW.replace(hour=8))
+        self.assertEqual(len(self.to_bob()), 1)
+
+    def test_unsubscribed_from_the_list(self):
+        self.at(NOW.replace(hour=5), lambda: unsubscribe(self.bob, self.list))
+        self.send(NOW.replace(hour=8))
+        self.assertEqual(self.to_bob(), [])
+
+    def test_level_lowered(self):
+        self.at(
+            NOW.replace(hour=5),
+            lambda: set_level_override(
+                self.bob, NotificationLevel.CONCERNS_ME, item=self.list
+            ),
+        )
+        self.send(NOW.replace(hour=8))
+        self.assertEqual(self.to_bob(), [])
+
+    def test_subscribed_to_the_todo_since(self):
+        """Following the to-do itself now, they're named"""
+        self.at(NOW.replace(hour=4), lambda: subscribe(self.bob, self.item))
+        self.at(NOW.replace(hour=5), lambda: unsubscribe(self.bob, self.list))
+        self.send(NOW.replace(hour=8))
+        self.assertEqual(len(self.to_bob()), 1)
+
+    def test_not_told_when_marked(self):
+        self.send(NOW.replace(hour=8))
+        unsubscribe(self.bob, self.list)
+        later = NOW + dt.timedelta(days=14)
+        with self.captureOnCommitCallbacks(execute=True):
+            self.at(later, lambda: stale.run(later))
+        event = Event.objects.get(item=self.item, action=Action.MARKED_OBSOLETE)
+        self.assertFalse(Notification.objects.filter(event=event).exists())
 
 
 class ToldWhenMarkedTest(StaleBase):
@@ -935,6 +1004,82 @@ class WarningRetryTest(StaleBase):
         self.assertEqual(self.retry(NOW.replace(day=9, hour=23)), {})
         self.assertEqual(self.retry(NOW.replace(day=10, hour=0)), {outbox.SENT: 1})
         self.assertEqual(len(self.to_bob()), 1)
+
+
+class DroppedWarningTest(StaleBase):
+    """A warning whose mail was dropped because of the to-do (not stale at
+    mail time: its list or project archived, trashed) is cleared, the
+    to-do warned again at the next run (decided 2026-12-07 by the user,
+    verification round 19: marked obsolete without the warning ever
+    mailed)"""
+
+    def setUp(self):
+        super().setUp()
+        self.item = self.make("Order the tent", age=100)
+        subscribe(self.bob, self.item)
+        self.at(NOW, lambda: stale.run(NOW))
+
+    def send(self, when):
+        with (
+            time_machine.travel(when, tick=False),
+            self.captureOnCommitCallbacks(execute=True),
+        ):
+            return send_mails(now=when)
+
+    def run_at(self, when):
+        with self.captureOnCommitCallbacks(execute=True):
+            return self.at(when, lambda: stale.run(when))
+
+    def to_bob(self):
+        return [m for m in mail.outbox if m.to == [self.bob.email]]
+
+    def warned_again(self):
+        """Warned again the next day, mailed, the date 14 days from then"""
+        tomorrow = NOW + dt.timedelta(days=1)
+        self.run_at(tomorrow)
+        self.send(tomorrow.replace(hour=8))
+        [message] = self.to_bob()
+        self.assertIn("on 22 December 2026", message.body)
+        self.run_at(NOW + dt.timedelta(days=14))
+        self.assertFalse(self.todo(self.item).obsolete)
+
+    def test_list_archived_at_mail_time(self):
+        self.at(NOW.replace(hour=5), lambda: ops.archive(self.list, actor=self.ada))
+        self.send(NOW.replace(hour=8))
+        self.assertEqual(self.to_bob(), [])
+        self.at(NOW.replace(hour=9), lambda: ops.unarchive(self.list, actor=self.ada))
+        self.warned_again()
+
+    def test_project_archived_at_retry_time(self):
+        with failing(), self.assertLogs("biwak.outbox.sending", "WARNING"):
+            self.send(NOW.replace(hour=8))
+        mail.outbox = []
+        self.at(
+            NOW.replace(hour=8, minute=1),
+            lambda: project_ops.archive_project(self.project, actor=self.ada),
+        )
+        with (
+            time_machine.travel(NOW.replace(hour=8, minute=2), tick=False),
+            self.captureOnCommitCallbacks(execute=True),
+        ):
+            outbox.retry(now=NOW.replace(hour=8, minute=2))
+        self.assertEqual(self.to_bob(), [])
+        self.at(
+            NOW.replace(hour=9),
+            lambda: project_ops.unarchive_project(self.project, actor=self.ada),
+        )
+        self.warned_again()
+
+    def test_not_for_the_person(self):
+        """Dropped because of the person (away): the warning stays, the
+        to-do is marked obsolete on the day promised"""
+        self.bob.away_until = NOW.date()
+        self.bob.save()
+        self.send(NOW.replace(hour=8))
+        self.assertEqual(self.to_bob(), [])
+        self.assertIsNotNone(self.todo(self.item).stale_warned_at)
+        self.run_at(NOW + dt.timedelta(days=14))
+        self.assertTrue(self.todo(self.item).obsolete)
 
 
 def make_client(user, *, actor):

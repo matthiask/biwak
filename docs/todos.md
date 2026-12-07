@@ -272,8 +272,12 @@ before its start.
 The staff following a stale to-do get a mail ("12 to-dos will be marked
 as obsolete"), at most one a day; clients don't. When no staff follow
 it, the mail goes to the staff watching its list, else to whoever
-created the list, else to the project's staff; they aren't subscribed
-to it. Unsubscribing from a to-do leaves it out of the mail. Two weeks later it's
+created the list, else to the project's staff, but not to who
+unsubscribed from the to-do; they aren't subscribed to it. Unsubscribing
+from a to-do leaves it out of the mail, and so does no longer watching
+the list for who got it as its watcher. One
+archived or in the trash when the mail goes (also its list or project)
+is left out too, and warned again if it's stale once it's back. Two weeks later it's
 marked obsolete by Biwak, unless somebody kept it: "Keep open" in the
 mail or in the banner on the to-do's page (staff only), or any comment
 or change.

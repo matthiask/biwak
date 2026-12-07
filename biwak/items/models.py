@@ -508,6 +508,9 @@ class StaleWarning(models.Model):
     created_at = models.DateTimeField(_("created at"), default=timezone.now)
     # Mailed, or dropped (no mails, away, kept meanwhile)
     sent_at = models.DateTimeField(_("sent at"), null=True, blank=True)
+    # Warned as a watcher of the to-do's list (``stale.recipients()``'
+    # fallback): not named once they stop watching it
+    watching = models.BooleanField(_("watching the list"), default=False)
 
     class Meta:
         indexes = [

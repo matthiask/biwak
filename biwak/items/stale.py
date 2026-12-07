@@ -309,16 +309,22 @@ def warned(item, warned_at):
     ``StaleWarning`` rows of that warning, kept once mailed or dropped),
     but those who unsubscribed from it since: told when it's marked
     obsolete as its subscribers are, not subscribed (decided 2026-12-03
-    by the user, verification round 14). Who of them is active staff
-    seeing it then, ``notify()`` decides."""
+    by the user, verification round 14); nor list watchers who stopped
+    watching it (``stopped_watching()``, decided by the building agent
+    2026-12-07, like their mail). Who of them is active staff seeing it
+    then, ``notify()`` decides."""
     from biwak.activity.models import Unsubscription
 
-    return sorted(
+    people = set(
         StaleWarning.objects
         .filter(item=item, created_at=warned_at)
         .exclude(user__in=Unsubscription.objects.filter(item=item).values("user"))
         .values_list("user", flat=True)
-        .distinct()
+    )
+    return sorted(
+        user.pk
+        for user in User.objects.filter(pk__in=people)
+        if not stopped_watching(user, [item], warned_at=warned_at)
     )
 
 
@@ -344,9 +350,12 @@ def warn(now):
             )
             for item in chosen:
                 Todo.objects.filter(item=item).update(stale_warned_at=now)
+                people, watching = _recipients(item)
                 StaleWarning.objects.bulk_create(
-                    StaleWarning(user=user, item=item, created_at=now)
-                    for user in recipients(item)
+                    StaleWarning(
+                        user=user, item=item, created_at=now, watching=watching
+                    )
+                    for user in people
                 )
             count += len(chosen)
     return count
@@ -359,20 +368,33 @@ def recipients(item):
     (``notify.watchers()``), else the list's creator if they are, else the
     project's members who are (decided 2026-12-03 by the user,
     verification round 14: a to-do of only clients warned nobody). The
-    fallback is warned only, not subscribed."""
+    fallback is warned only, not subscribed, and leaves out who
+    unsubscribed from the to-do, the next in the order coming in their
+    place (decided 2026-12-07 by the user, verification round 19)."""
+    return _recipients(item)[0]
+
+
+def _recipients(item):
+    """``(recipients(), whether they're the list's watchers)``"""
+    from biwak.activity.models import Unsubscription
     from biwak.activity.notify import watchers
 
     todolist = item.parent
-    for people in (
-        lambda: User.objects.filter(subscriptions__item=item),
-        lambda: watchers(todolist),
-        lambda: [todolist.creator] if todolist.creator_id else [],
-        lambda: User.objects.filter(memberships__project=item.project_id),
+    unsubscribed = set(
+        Unsubscription.objects.filter(item=item).values_list("user", flat=True)
+    )
+    for people, watching in (
+        (lambda: User.objects.filter(subscriptions__item=item), False),
+        (lambda: watchers(todolist), True),
+        (lambda: [todolist.creator] if todolist.creator_id else [], False),
+        (lambda: User.objects.filter(memberships__project=item.project_id), False),
     ):
-        found = _warnable(people(), item)
+        found = _warnable(
+            [user for user in people() if user.pk not in unsubscribed], item
+        )
         if found:
-            return found
-    return []
+            return found, watching
+    return [], False
 
 
 def _warnable(people, item):
@@ -387,6 +409,30 @@ def _warnable(people, item):
         ),
         key=lambda user: user.pk,
     )
+
+
+def stopped_watching(user, items, *, warned_at=None):
+    """The IDs of the to-dos among ``items`` the person was warned about as
+    a watcher of the list (at the warning now or ``warned_at``,
+    ``StaleWarning.watching``) who doesn't watch it any more nor is
+    subscribed to the to-do: not
+    named in the mail, not told when it's marked obsolete (decided
+    2026-12-07 by the user, verification round 19)"""
+    from biwak.activity.models import Subscription
+    from biwak.activity.notify import watchers
+
+    as_watcher = [
+        item
+        for item in items
+        if StaleWarning.objects.filter(
+            user=user,
+            item=item,
+            created_at=warned_at or item.todo.stale_warned_at,
+            watching=True,
+        ).exists()
+        and not Subscription.objects.filter(user=user, item=item).exists()
+    ]
+    return {item.pk for item in as_watcher if user not in watchers(item.parent)}
 
 
 def report(now=None, *, project=None):
@@ -493,12 +539,20 @@ def still_warned(user, pks, now):
     completed or archived since the run; none for clients (found
     2026-12-04, verification round 17: staff made a client after the run
     got the mail), nor unsubscribed from by them since the warning
-    (decided 2026-12-05 by the user, verification round 18)"""
+    (decided 2026-12-05 by the user, verification round 18), nor whose
+    list they were warned as watchers of and stopped watching
+    (``stopped_watching()``, decided 2026-12-07 by the user, verification
+    round 19).
+
+    Clears the warnings of those among ``pks`` that aren't stale at
+    ``now`` (``clear_unstale()``): a mail about them is dropped, so they
+    are warned again when they're stale again."""
     from biwak.activity.models import Unsubscription
 
+    clear_unstale(pks, now)
     if user.is_client:
         return []
-    return list(
+    items = list(
         Item.objects
         .visible_to(user)
         .filter(
@@ -517,6 +571,27 @@ def still_warned(user, pks, now):
         )
         .select_related("project", "parent", "todo")
         .order_by("project__name", "project_id", "parent__position", "position")
+    )
+    left_out = stopped_watching(user, items)
+    return [item for item in items if item.pk not in left_out]
+
+
+def clear_unstale(pks, now):
+    """Clears the warnings of the to-dos among ``pks`` which aren't stale at
+    ``now`` (commented on, completed, their list or project archived or
+    trashed), as the daily run does (``clear_warnings()``), at once: their
+    mail is dropped, so the next run warns again about those stale again
+    by then (decided 2026-12-07 by the user, verification round 19: a
+    to-do whose list was archived at mail time and unarchived before the
+    next run was marked obsolete without its warning ever mailed). For
+    every person warned about it, also who was mailed already: the
+    warning is the to-do's. Rows dropped because of the person (no mails,
+    away, made a client, unsubscribed, not seeing it) don't clear it."""
+    return (
+        Todo.objects
+        .filter(item__in=pks, stale_warned_at__isnull=False)
+        .exclude(item__in=stale_todos(now).values("pk"))
+        .update(stale_warned_at=None)
     )
 
 

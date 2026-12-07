@@ -106,10 +106,11 @@ Antworten hören („Mails zu Antworten“):
   um 07:00 mit allen Antworten dieser Runde (während du abwesend bist
   oder in deinen Ruhezeiten, wartet sie, und was gewartet hat, kommt als
   eine Mail pro Frage; sie kommt nicht, wenn du inzwischen etwas anderes
-  gewählt oder nicht mehr abonniert hast);
+  gewählt oder nicht mehr abonniert hast; wählst du eine Mail pro
+  Antwort, kommen die Antworten, die sie gehabt hätte, als ihre Mails);
 - **eine Mail pro Antwort** (eine noch nicht verschickte kommt nicht,
   wenn du inzwischen etwas anderes gewählt hast, ausser sie erwähnt
-  dich);
+  dich oder die Antwort kam nach der Zusammenfassung der Runde);
 - **keine Mails**.
 
 Solange eine Frage im Papierkorb ist, oder alle Antworten einer Runde,

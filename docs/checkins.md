@@ -91,9 +91,12 @@ answers ("Mails about answers"):
 - **one summary the morning after** (the default): one mail at 07:00
   with all the answers of that round (while you're away or in quiet
   hours it waits, and what waited comes as one mail per question; it
-  doesn't come if you chose another way or unsubscribed meanwhile);
+  doesn't come if you chose another way or unsubscribed meanwhile;
+  choosing a mail for each answer, the answers it would have had come
+  as their mails);
 - **a mail for each answer** (one not sent yet doesn't come if you chose
-  another way meanwhile, unless it mentions you);
+  another way meanwhile, unless it mentions you or the answer came after
+  the round's summary);
 - **no mails**.
 
 While a question is in the trash, or all of a round's answers are, its

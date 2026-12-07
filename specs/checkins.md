@@ -318,6 +318,12 @@ Traps the tests cover (`schedule.py`):
   (decided 2026-11-28 by the user, verification round 2). A summary
   whose mail failed and is retried while their mails wait, or after an
   answer was edited or trashed, waits the same way and is built then;
+  so does one whose question was trashed since (2026-12-07,
+  verification round 19: dropped for good, `_undeliverable()` judging
+  the question in the trash unseen): it waits until the question is
+  restored, judged then as if restored (`who_can_see(even_trashed=True)`,
+  `summary_recipients(even_trashed=True)`), so who lost access
+  meanwhile (removed, a client on a question made internal) gets none;
   a question's retry waits for the working time or the return (decided
   2026-12-04 by the user, verification round 16, `mail-sending.md`),
   and is dropped once the person isn't due for it any more (`due()`:
@@ -351,10 +357,31 @@ Traps the tests cover (`schedule.py`):
   or to none, an answer's mail not sent yet, held or
   retried, isn't sent, unless it mentions them (decided 2026-12-05 by
   the user, verification round 18: it went, with the summary too;
-  `notify.answers_not_wanted()`, `mail-sending.md`). Staff answering again,
+  `notify.answers_not_wanted()`, `mail-sending.md`). **A late answer's
+  mail is kept** (decided 2026-12-07 by the user, verification round 19:
+  switched to the summary after the occurrence was summarized, it was
+  marked sent without a mail, though no summary carried it): an answer
+  given after its occurrence's `summarized_at` keeps its mail, unless
+  the person's summary of it still waits (`HeldSummary`), which carries
+  it. The rule (decided by the building agent 2026-12-07): the answer's
+  time, not the switch's (`QuestionMail` has none), so an answer given
+  before 07:00 whose mail still waited after it (held, retried) for who
+  was on "each" at 07:00 and switched later is dropped, though that
+  summary left them out. Staff answering again,
   restoring their answer from the trash and changing it, isn't mailed
   as an answer (decided 2026-11-29 by the user, verification round 5):
   it's the restoring and an edit of the old answer, told as those are.
+  **Switched from the summary to "each"**, the answers the summary would
+  have carried go as their mails (decided 2026-12-07 by the user,
+  verification round 19: no notification was made for them, and at
+  07:00 they weren't summary people any more, so they were lost):
+  `set_mail_mode()` notifies the person (`notify(only=)`, after the
+  commit) of the `created` events of the active answers of the
+  question's occurrences not summarized yet, and of those whose summary
+  waits for them (their `HeldSummary` rows deleted); only who got the
+  summaries before (`summary_recipients()`: subscribed, seeing it), not
+  from "none"; not their own answers, mentions told already aren't told
+  twice (`_tell()`).
 - **"Unsubscribe from this"** in the question mail (and the summary)
   unsubscribes from the question: the summaries stop, as before. The
   page says so honestly (decided 2026-11-28 by the user, verification

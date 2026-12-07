@@ -325,8 +325,13 @@ Das Team, das einem veralteten To-do folgt, bekommt eine Mail („12 To-dos
 werden als hinfällig markiert“), höchstens eine pro Tag; Kund:innen
 nicht. Folgt ihm niemand aus dem Team, geht die Mail an das Team, das
 seine Liste beobachtet, sonst an die Person, die die Liste erstellt hat,
-sonst an das Team des Projekts; abonniert wird es dabei nicht. Wer ein
-To-do nicht mehr abonniert, findet es nicht mehr in der Mail. Zwei Wochen später markiert Biwak es als hinfällig, ausser jemand
+sonst an das Team des Projekts, aber nicht an Personen, die das To-do
+nicht mehr abonniert haben; abonniert wird es dabei nicht. Wer ein To-do nicht mehr
+abonniert, findet es nicht mehr in der Mail, ebenso wer sie als
+Beobachter:in der Liste bekommt und die Liste nicht mehr beobachtet. Ist es
+archiviert oder im Papierkorb, wenn die Mail geht (auch seine Liste oder
+sein Projekt), fehlt es ebenfalls, und ist es zurück und noch veraltet,
+wird erneut gewarnt. Zwei Wochen später markiert Biwak es als hinfällig, ausser jemand
 hat es offen gelassen: „Offen lassen“ in der Mail oder im Hinweis auf
 der Seite des To-dos (nur das Team), oder irgendein Kommentar oder eine
 Änderung. Wer

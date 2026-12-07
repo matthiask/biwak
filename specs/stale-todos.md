@@ -172,7 +172,19 @@ obsolete:
   them too (below). This replaces the same day's first decision
   (who moved a list or to-dos, hid a list or removed somebody from a
   project followed the to-dos left without assignees): the fallback
-  covers every way to such a to-do and subscribes nobody.
+  covers every way to such a to-do and subscribes nobody. **Who
+  unsubscribed from the to-do** before the warning isn't warned by the
+  fallback either (decided 2026-12-07 by the user, verification round
+  19: they were): each step leaves them out, and when nobody is left
+  the next step comes in their place (decided by the building agent
+  2026-12-07, as for people not seeing it). **A watcher who stops
+  watching the list** after the warning (unsubscribed from the list, its
+  level lowered) isn't named in the mail, first or at a retry, unless
+  subscribed to the to-do by then (decided 2026-12-07 by the user,
+  verification round 19): `StaleWarning.watching` records who was
+  warned as a watcher, `stale.stopped_watching()` leaves them out of
+  `still_warned()` and, decided by the building agent the same day, of
+  `warned()`: they aren't told when it's marked obsolete either.
 - **A mail of its own** (decided 2026-11-26, not a section of the
   digest), whatever the delivery (each change or the daily digest);
   "No mails", inactive people and bounced addresses
@@ -315,6 +327,21 @@ gets a pointer here.
   that aren't stale any more since the run (commented on, edited, their
   list or project archived), checked with the run's rule when the mail
   is built (verification round 1, 2026-11-28, consistent).
+  **A warning whose mail is dropped because of the to-do is cleared**
+  (decided 2026-12-07 by the user, verification round 19: a to-do
+  whose list was archived at mail time and unarchived before the next
+  run was marked obsolete without its warning ever mailed): a warned
+  to-do not stale when a mail about it is built, first or at a retry
+  (archived, trashed, its list or project too; commented on, completed),
+  has its warning cleared at once (`stale.clear_unstale()`, from
+  `still_warned()`), as the next daily run would; stale again by then,
+  that run warns about it anew, with a new date. The rule (decided by
+  the building agent 2026-12-07): the warning is the to-do's, so it's
+  cleared for everybody warned, also who was mailed earlier that day
+  (their mail's date only moves later); rows dropped because of the
+  person (no mails, inactive, bounced, away, made a client,
+  unsubscribed, not seeing it) clear nothing, the to-do is marked
+  obsolete on the day promised, as before.
 - **Clearing:** the daily run clears the warning of every warned to-do
   which isn't stale any more (touched, its dates moved, its group kept
   for a year now) or isn't open; keeping clears it at once. Until the

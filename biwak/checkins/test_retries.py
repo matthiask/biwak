@@ -113,6 +113,47 @@ class CheckinRetryTest(RetryBase):
 
         items_ops.trash(answer.item, actor=self.ada)
 
+    def question_trashed(self):
+        """The question trashed between the failure and the retry: waits
+        like a trashed answer (found 2026-12-07, verification round 19:
+        dropped for good)"""
+        from biwak.items import operations as items_ops
+
+        self.summary_failing()
+        with time_machine.travel(at("2027-03-23 07:01"), tick=False):
+            items_ops.trash(self.item, actor=self.ada)
+        self.assertEqual(self.retry("2027-03-23 07:02"), {outbox.REBUILT: 2})
+        self.run_at("2027-03-23 07:03")
+        self.assertEqual(self.sent(), [])
+
+    def test_a_summary_with_its_question_trashed(self):
+        from biwak.items import operations as items_ops
+
+        self.question_trashed()
+        with time_machine.travel(at("2027-03-23 08:00"), tick=False):
+            items_ops.restore(self.item, actor=self.ada)
+        self.run_at("2027-03-23 08:01")
+        self.retry("2027-03-23 08:02")
+        self.run_at("2027-03-23 08:03")
+        self.assertEqual(len(self.sent(self.bob)), 1)
+
+    def test_a_summary_with_its_question_trashed_and_bob_removed(self):
+        """Who lost access meanwhile gets nothing once it's restored"""
+        from biwak.items import operations as items_ops
+        from biwak.projects.operations import remove_member
+
+        self.project.is_all_access = False
+        self.project.save()
+        self.question_trashed()
+        with time_machine.travel(at("2027-03-23 07:30"), tick=False):
+            remove_member(self.project, self.bob, actor=self.ada)
+        with time_machine.travel(at("2027-03-23 08:00"), tick=False):
+            items_ops.restore(self.item, actor=self.ada)
+        self.run_at("2027-03-23 08:01")
+        self.retry("2027-03-23 08:02")
+        self.run_at("2027-03-23 08:03")
+        self.assertEqual(self.recipients(), [self.ada.email])
+
     def test_a_summary_as_it_was(self):
         self.summary_failing()
         self.assertEqual(self.retry("2027-03-23 07:02"), {outbox.SENT: 2})
@@ -347,6 +388,101 @@ class AnswerMailNotWantedTest(CheckinTestCase):
         self.assertEqual(self.retry(), {outbox.HELD: 1})
         ops.set_mail_mode(self.item, user=self.bob, mode=Mode.SUMMARY)
         self.send("2027-03-23 08:00")
+        self.assertEqual(self.sent(self.bob), [])
+
+
+class SwitchingModesTest(CheckinTestCase):
+    """Switching between the summary and a mail each loses no answer
+    (decided 2026-12-07 by the user, verification round 19)"""
+
+    def setUp(self):
+        super().setUp()
+        self.run_at("2027-03-22 09:00")
+        self.sent()
+
+    def at(self, text, change):
+        with (
+            time_machine.travel(at(text), tick=False),
+            self.captureOnCommitCallbacks(execute=True),
+        ):
+            return change()
+
+    def send(self, text):
+        self.at(text, lambda: send_mails(now=at(text)))
+
+    def answer(self, text, user=None, content="Fine"):
+        self.at(
+            text,
+            lambda: ops.answer(self.item, user=user or self.ada, content=content),
+        )
+
+    def switch(self, text, mode):
+        self.at(text, lambda: ops.set_mail_mode(self.item, user=self.bob, mode=mode))
+
+    def test_to_each_before_the_summary(self):
+        """The answers before the switch go as their mails"""
+        self.answer("2027-03-22 10:00")
+        self.answer("2027-03-22 10:01", user=self.bob, content="Busy")
+        self.switch("2027-03-22 11:00", Mode.EACH)
+        self.send("2027-03-22 11:11")
+        (message,) = self.sent(self.bob)
+        self.assertIn("Fine", message.body)
+        self.assertNotIn("Busy", message.body)
+        self.run_at("2027-03-23 07:00")
+        self.assertEqual(self.sent(self.bob), [])
+
+    def test_to_each_after_the_summary(self):
+        """They went with the summary"""
+        self.answer("2027-03-22 10:00")
+        self.run_at("2027-03-23 07:00")
+        self.assertEqual(len(self.sent(self.bob)), 1)
+        self.switch("2027-03-23 08:00", Mode.EACH)
+        self.send("2027-03-23 08:11")
+        self.assertEqual(self.sent(self.bob), [])
+
+    def test_to_each_with_the_summary_held(self):
+        """Away at 07:00, the summary waited for them: its answers go as
+        their mails"""
+        self.answer("2027-03-22 10:00")
+        self.bob.away_until = dt.date(2027, 3, 23)
+        self.bob.save()
+        self.run_at("2027-03-23 07:00")
+        self.assertTrue(HeldSummary.objects.filter(user=self.bob).exists())
+        self.switch("2027-03-23 08:00", Mode.EACH)
+        self.run_at("2027-03-24 07:00")
+        self.send("2027-03-24 07:11")
+        (message,) = self.sent(self.bob)
+        self.assertIn("Fine", message.body)
+
+    def test_from_none(self):
+        """Who chose no mails didn't get the summary either"""
+        self.switch("2027-03-22 09:30", Mode.NONE)
+        self.answer("2027-03-22 10:00")
+        self.switch("2027-03-22 11:00", Mode.EACH)
+        self.send("2027-03-22 11:11")
+        self.assertEqual(self.sent(self.bob), [])
+
+    def test_to_the_summary_after_it(self):
+        """A late answer's mail is kept: the summary went before it"""
+        self.switch("2027-03-22 09:30", Mode.EACH)
+        self.run_at("2027-03-23 07:00")
+        self.answer("2027-03-23 08:00")
+        self.switch("2027-03-23 08:01", Mode.SUMMARY)
+        self.send("2027-03-23 08:11")
+        (message,) = self.sent(self.bob)
+        self.assertIn("Fine", message.body)
+
+    def test_to_the_summary_before_it(self):
+        """An answer's mail retried after the summary carried it: dropped
+        (decided 2026-12-05, verification round 18)"""
+        self.switch("2027-03-22 09:30", Mode.EACH)
+        self.answer("2027-03-22 10:00")
+        with failing(), self.assertLogs("biwak.outbox.sending", "WARNING"):
+            self.send("2027-03-22 10:11")
+        self.switch("2027-03-22 10:12", Mode.SUMMARY)
+        self.run_at("2027-03-23 07:00")
+        self.assertEqual(len(self.sent(self.bob)), 1)
+        self.at("2027-03-23 07:05", lambda: outbox.retry(now=at("2027-03-23 07:05")))
         self.assertEqual(self.sent(self.bob), [])
 
 
