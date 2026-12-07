@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Biwak\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-05 10:49+0100\n"
+"POT-Creation-Date: 2026-12-07 14:48+0100\n"
 "PO-Revision-Date: 2026-11-22 14:00+0100\n"
 "Last-Translator: Biwak\n"
 "Language-Team: German\n"
@@ -6086,6 +6086,11 @@ msgstr "%(actor)s hat dich zu %(project)s eingeladen"
 #, python-format
 msgid "%(actor)s invited you to Biwak"
 msgstr "%(actor)s hat dich zu Biwak eingeladen"
+
+#: biwak/projects/operations.py
+#, python-format
+msgid "%(name)s has been deactivated meanwhile."
+msgstr "%(name)s wurde inzwischen deaktiviert."
 
 #: biwak/projects/operations.py
 msgid "Templates are for all staff."

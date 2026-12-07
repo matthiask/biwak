@@ -301,11 +301,13 @@ def quoted(message, *, author):
 
 class InvitationErrors(InvitationError):
     """What ``invite_people()`` refused, ``{row's index: message}``; nothing
-    of the round was saved"""
+    of the round was saved. ``create_project()``'s with the ``members``
+    refused too, ``{user id: message}``."""
 
-    def __init__(self, errors):
+    def __init__(self, errors, *, members=None):
         self.errors = errors
-        super().__init__(" ".join(errors.values()))
+        self.members = members or {}
+        super().__init__(" ".join([*self.members.values(), *errors.values()]))
 
 
 @dataclass
@@ -942,12 +944,15 @@ def create_project(
     """The creator becomes a member (``can_create_project()``), and so do
     ``members`` (``add_member()``, told with the personal ``message``) and
     the people of ``invite`` (``invite_people()``'s rows and refusals,
-    the ``message`` in their mails). Without ``color`` the project gets
+    the ``message`` in their mails); ``InvitationErrors`` with the rows
+    and the ``members`` refused (deactivated or deleted meanwhile). Without ``color`` the project gets
     ``suggested_color()``; ``""`` is none. The ``template`` it's filled
     from (``fill_from_template()``, by the caller, after the members)
     locked first (``locks.lock_projects()``), with the locks of the
     invitation and the members' rows (``lock_invitation()``), the new
     one's lock taken once it's saved (``locks.lock_created()``)."""
+    from biwak.items.operations import Gone
+
     if not can_create_project(actor):
         raise PermissionError("Only staff create projects.")
     message = clean_message(message)
@@ -967,13 +972,34 @@ def create_project(
     project.save()
     locks.lock_created(project)
     Membership.objects.create(project=project, user=actor)
+    refused = {}
     for user in members:
-        # The personal message in their "added you" mail too (decided
-        # 2026-11-29 by the user, verification round 10)
-        add_member(project, user, actor=actor, message=message)
+        try:
+            # The personal message in their "added you" mail too (decided
+            # 2026-11-29 by the user, verification round 10)
+            add_member(project, user, actor=actor, message=message)
+        except Gone as exc:
+            refused[user.pk] = _gone_message(user, exc)
+    rows = {}
     if invite:
-        invite_people([project], invite, actor=actor, message=message)
+        try:
+            invite_people([project], invite, actor=actor, message=message)
+        except InvitationErrors as exc:
+            rows = exc.errors
+    if refused or rows:
+        # Rolls it all back (decided 2026-12-07 by the user, verification
+        # round 19: somebody deactivated meanwhile was a 410, not an error
+        # on them)
+        raise InvitationErrors(rows, members=refused)
     return project
+
+
+def _gone_message(user, exc):
+    """Why ``add_member()`` refused ``user`` picked for a new project, naming
+    them: deleted (an invitation withdrawn) or deactivated meanwhile"""
+    if not User.objects.filter(pk=user.pk).exists():
+        return str(exc)
+    return _("%(name)s has been deactivated meanwhile.") % {"name": user.display_name}
 
 
 # Templates (specs/templates.md) ----------------------------------------------
