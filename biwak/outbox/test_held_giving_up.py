@@ -16,7 +16,7 @@ from django.core import mail
 from django.test import override_settings
 
 from biwak.accounts.operations import end_away
-from biwak.activity import mentions
+from biwak.activity import lantern, mentions
 from biwak.activity.models import Notification
 from biwak.activity.operations import unsubscribe
 from biwak.activity.test_mails import MailsBase
@@ -382,4 +382,49 @@ class RevivedTest(QuietBase):
         with failing(), self.assertLogs("biwak.outbox.sending", "WARNING"):
             self.send("2026-11-24 08:45")
         row = OutgoingMail.objects.filter(given_up_at=None).get()
+        self.assertEqual(row.tried_for, dt.timedelta())
+
+    def mention_after(self, step):
+        """The comment's mail fails and is put back held, ``step`` runs at
+        19:00, Ada mentions Bob the next morning, that mail fails too: the
+        row waiting"""
+        self.bob.working_days = list(range(7))
+        self.bob.save()
+        self.comment("2026-11-23 09:00", content="Tent poles")
+        with failing(), self.assertLogs("biwak.outbox.sending", "WARNING"):
+            self.send("2026-11-23 09:10")
+        with time_machine.travel(at_zurich("2026-11-23 18:05"), tick=False):
+            self.assertEqual(
+                outbox.retry(now=at_zurich("2026-11-23 18:05")), {outbox.HELD: 1}
+            )
+        with time_machine.travel(at_zurich("2026-11-23 19:00"), tick=False):
+            step()
+        comment = Comment.objects.get()
+        with time_machine.travel(at_zurich("2026-11-24 08:30"), tick=False):
+            self.act(
+                lambda: ops.edit_comment(
+                    comment,
+                    actor=self.ada,
+                    content=f"Tent poles, {mentions.syntax(self.bob)}",
+                )
+            )
+        with failing(), self.assertLogs("biwak.outbox.sending", "WARNING"):
+            self.send("2026-11-24 08:45")
+        return OutgoingMail.objects.filter(given_up_at=None).get()
+
+    def test_read_then_mentioned(self):
+        """Read and then told again: a new mail too (found 2026-12-07,
+        verification round 19: the put-back one kept its ``tried_for``)"""
+        row = self.mention_after(lambda: lantern.read(self.bob, item=self.todo))
+        self.assertEqual(row.tried_for, dt.timedelta())
+
+    def test_marked_unread_then_mentioned(self):
+        """Marked unread by hand, then mentioned: a new mail (the risks of
+        verification round 19)"""
+
+        def step():
+            lantern.read(self.bob, item=self.todo)
+            lantern.unread(self.bob, item=self.todo)
+
+        row = self.mention_after(step)
         self.assertEqual(row.tried_for, dt.timedelta())

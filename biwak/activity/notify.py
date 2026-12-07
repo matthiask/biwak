@@ -650,9 +650,11 @@ def _tell(people, event):
     # Sent meanwhile (send_mails claimed it): that mail has the change
     # already, which is told before this notify() runs. Read in the lantern
     # meanwhile: unread again, the change is new (specs/lantern.md).
-    # Read: what's new waits from now (``mails.WAIT_AT_MOST``)
+    # Read: what's new waits from now (``mails.WAIT_AT_MOST``), a new mail
+    # with its own 24 hours of trying, as when revived (found 2026-12-07,
+    # verification round 19: one put back kept how long it was tried)
     existing.filter(user__in=unsent, sent_at=None, read_at__isnull=False).update(
-        waiting_since=now
+        waiting_since=now, tried_for=dt.timedelta()
     )
     existing.filter(user__in=unsent, sent_at=None).update(created_at=now, read_at=None)
     # Marked unread by hand (never mailed): a first mention merged in since
@@ -671,9 +673,13 @@ def _tell(people, event):
             if created_at > marked[user]
         }
         # Its own 12 hours of trying, as when revived (found 2026-11-29,
-        # verification)
+        # verification), and its mail its own 24 (2026-12-07, round 19)
         existing.filter(user__in=mentioned_after_marking, sent_at=None).update(
-            marked_unread_at=None, pushed_at=None, push_tried_at=None, waiting_since=now
+            marked_unread_at=None,
+            pushed_at=None,
+            push_tried_at=None,
+            waiting_since=now,
+            tried_for=dt.timedelta(),
         )
     for pk, seen_at in seen_pushes.items():
         if seen_at is None:

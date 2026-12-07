@@ -62,7 +62,8 @@ coming in are `notifications.md`.
   `notify._tell()`) is a new mail: it starts its own 24 hours, as its
   push does (found 2026-12-05, verification round 18: it kept the
   mail before's `tried_for` and was given up after the rest of that
-  mail's 24 hours). A
+  mail's 24 hours; found 2026-12-07, verification round 19: so did one
+  put back and read, or marked unread by hand, and then told again). A
   mail released from waiting gets its attempts again (decided
   2026-12-04 by the user: "Holding a mail is great, but expiring a
   mail which didn't go out when the contents still would be
