@@ -538,7 +538,10 @@ on the hot path.
     email index): an invitation, "New project" with invitations,
     withdrawing an invitation (found 2026-12-05, the risks of
     verification round 18) and the Django admin adding a person or
-    changing an address take them
+    changing an address (the old one and the new one: found 2026-12-07,
+    the risks of verification round 19, an invitation read the old one
+    taken and created somebody new there without the row's organization)
+    take them
     (`lock_addresses()`) first, before the organizations' names. Several
     namespaces in one operation go in their order (namespace, then key),
     as one call would take them; a request waits for them at most

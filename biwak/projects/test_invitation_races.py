@@ -348,3 +348,61 @@ class WithdrawnMeanwhileTest(TransactionTestCase):
         self.assertFalse(
             User.objects.filter(email="dora@example.net", organization=None)
         )
+
+
+class AddressChangedMeanwhileTest(TransactionTestCase):
+    def test_changed_in_the_admin_between_the_read_and_the_invitation(self):
+        """The invite page reads who has an account under the addresses'
+        locks: their rows create no organization. The Django admin
+        changing that person's address locked only the new one: the
+        invitation created a person at the old address without the
+        organization the row named (found 2026-12-07, the risks of
+        verification round 19). It locks the old address too: it waits
+        for the invitation, which adds the person as they were."""
+        ada = person("Ada", is_admin=True)
+        website = project("Website", members=[ada])
+        dora = person("Dora", client=True)
+        client, admin = Client(), Client()
+        client.force_login(ada)
+        admin.force_login(ada)
+        responses = []
+        race = Race(
+            lambda: responses.append(
+                client.post(
+                    reverse("invite_people"),
+                    invite_data(
+                        [website],
+                        {
+                            "email": "dora@example.org",
+                            "full_name": "Dora Example",
+                            "organization": "Beta Ltd",
+                            "create_organization": "on",
+                        },
+                    ),
+                )
+            ),
+            lambda: responses.append(
+                admin.post(
+                    f"/admin/accounts/user/{dora.pk}/change/",
+                    {
+                        "email": "dora@example.net",
+                        "full_name": dora.full_name,
+                        "short_name": "",
+                        "language": "",
+                        "is_client": "on",
+                        "organization": dora.organization_id,
+                        "is_active": "on",
+                        "mail_undeliverable_at_0": "",
+                        "mail_undeliverable_at_1": "",
+                    },
+                )
+            ),
+            # After the page's read of who has an account
+            pause="biwak.projects.operations.invite_people",
+        )
+        self.assertEqual(race.errors, {})
+        self.assertEqual([r.status_code for r in responses], [302, 302])
+        self.assertFalse(User.objects.filter(email="dora@example.org"))
+        dora.refresh_from_db()
+        self.assertEqual(dora.email, "dora@example.net")
+        self.assertTrue(website.memberships.filter(user=dora))
