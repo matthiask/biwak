@@ -397,8 +397,21 @@ audit log), delete only without people. Externals manage none
   taken before the project is written (found 2026-12-05, verification
   round 18: a row each, an existing person's row locked after a new
   one's organization deadlocked with a merge, and somebody waiting took
-  another project's lock after the new one was written). The API's
-  `POST projects/` adds `member_ids` the same way. `form_response(template=)` takes a template
+  another project's lock after the new one was written). Somebody
+  picked who was deactivated or whose invitation was withdrawn between
+  the form and the save is an error on the people picked, naming them
+  ("… has been deactivated meanwhile.", "The account of … was deleted
+  meanwhile."), with the rows' errors, and nothing is created (decided
+  2026-12-07 by the user, verification round 19: the whole request was
+  a 410; `InvitationErrors.members`). The API's
+  `POST projects/` adds `member_ids` the same way (the same refusal, a
+  400), and accepts exactly whom the page offers: active people of an
+  organization (any but the own one, which are those it lets you choose
+  as involved) and own staff, the creator ignored, else a 400 "Only
+  active people of an organization involved and your own staff can be
+  added." (`new_project_people()`; decided 2026-12-07 by the user,
+  verification round 19: it accepted any active person, an individual
+  too). `form_response(template=)` takes a template
   extending `modal_form.html` (block `fields`) for the rows.
 - **The project page's "Members"** (decided 2026-11-28 by the user,
   GitHub issue #4: "a compact row of avatars", "the names of

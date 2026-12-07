@@ -157,3 +157,54 @@ class RowErrorsTest(TestCase):
         )
         self.assertFalse(Project.objects.filter(name="Camp"))
         self.assertFalse(User.objects.filter(email="dora@example.com"))
+
+
+class PickedGoneMeanwhileTest(TestCase):
+    """A person picked, deactivated or their invitation withdrawn between
+    the form and the save, is an error on the people picked, nothing
+    created (decided 2026-12-07 by the user, verification round 19: the
+    whole request was a 410)"""
+
+    def setUp(self):
+        self.ada = person("Ada", is_admin=True)
+        self.ltd = organization("Example Ltd")
+        self.cleo = person("Cleo", client=True, organization=self.ltd)
+        self.client.force_login(self.ada)
+
+    def post(self, meanwhile):
+        from unittest import mock
+
+        from biwak.projects import locks, operations as project_ops
+
+        original = project_ops.lock_invitation
+
+        def locking(*args, **kwargs):
+            with locks.meanwhile():
+                meanwhile()
+            return original(*args, **kwargs)
+
+        with mock.patch.object(project_ops, "lock_invitation", locking):
+            return self.client.post(
+                "/projects/new/",
+                {**new_project([self.ltd]), "people": [self.cleo.pk]},
+            )
+
+    def test_deactivated(self):
+        from biwak.organizations import activation
+
+        response = self.post(lambda: activation.deactivate([self.cleo], actor=self.ada))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.context["form"].errors["people"],
+            ["Cleo Example, Example Ltd has been deactivated meanwhile."],
+        )
+        self.assertFalse(Project.objects.filter(name="Camp"))
+
+    def test_withdrawn(self):
+        response = self.post(lambda: User.objects.filter(pk=self.cleo.pk).delete())
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.context["form"].errors["people"],
+            ["The account of Cleo Example, Example Ltd was deleted meanwhile."],
+        )
+        self.assertFalse(Project.objects.filter(name="Camp"))

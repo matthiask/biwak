@@ -190,3 +190,73 @@ class ProjectGapsAPITest(TestCase):
                 headers=headers,
             )
             self.assertEqual(response.status_code, 403, path)
+
+
+class NewProjectMembersAPITest(TestCase):
+    """``member_ids`` accepts what "New project" offers: active people of an
+    organization (not the own one) and own staff (decided 2026-12-07 by
+    the user, verification round 19: any active person)"""
+
+    def setUp(self):
+        self.ada = person("Ada")
+        self.bob = person("Bob")
+        self.cleo = person("Cleo", client=True)
+        self.pia = person("Pia", organization=None)
+
+    def create(self, *people):
+        _token, secret = APIToken.create_for(user=self.ada, title="T", access="write")
+        return self.client.post(
+            "/api/v1/projects/",
+            {"name": "Camp", "member_ids": [user.pk for user in people]},
+            content_type="application/json",
+            headers={"authorization": f"Bearer {secret}"},
+        )
+
+    def test_offered(self):
+        response = self.create(self.bob, self.cleo)
+        self.assertEqual(response.status_code, 201, response.content)
+        camp = Project.objects.get(name="Camp")
+        self.assertEqual(
+            set(camp.memberships.values_list("user", flat=True)),
+            {self.ada.pk, self.bob.pk, self.cleo.pk},
+        )
+
+    def test_without_an_organization(self):
+        response = self.create(self.bob, self.pia)
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(
+            response.json()["detail"],
+            "Only active people of an organization involved and your own"
+            " staff can be added.",
+        )
+        self.assertFalse(Project.objects.filter(name="Camp"))
+
+    def test_inactive(self):
+        self.cleo.is_active = False
+        self.cleo.save()
+        self.assertEqual(self.create(self.cleo).status_code, 400)
+        self.assertFalse(Project.objects.filter(name="Camp"))
+
+    def test_deactivated_meanwhile(self):
+        """As on the page (``PickedGoneMeanwhileTest``): a 400 naming them,
+        not a 410"""
+        from unittest import mock
+
+        from biwak.organizations import activation
+        from biwak.projects import locks, operations as project_ops
+
+        original = project_ops.lock_invitation
+
+        def locking(*args, **kwargs):
+            with locks.meanwhile():
+                activation.deactivate([self.cleo], actor=self.bob)
+            return original(*args, **kwargs)
+
+        with mock.patch.object(project_ops, "lock_invitation", locking):
+            response = self.create(self.cleo)
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(
+            response.json()["detail"],
+            "Cleo Example, Example Client Ltd has been deactivated meanwhile.",
+        )
+        self.assertFalse(Project.objects.filter(name="Camp"))

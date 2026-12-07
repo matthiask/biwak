@@ -444,7 +444,15 @@ on the hot path.
     grown, everything is rolled back to a savepoint taken before and
     taken again with both sets (taking the missing ones on top would wait
     for a project lock while holding the people's rows, which a
-    membership being added there waits for). A project made all-access
+    membership being added there waits for). Taken again for the same
+    people later in the operation (activating somebody an invitation or
+    "New project" activates, saving their typing), nothing more is locked
+    but their rows: every membership, typing and assignment of theirs
+    waits for those rows, so what their set gained since holds nothing of
+    theirs (an all-access project created meanwhile), and its lock would
+    come after rows and writes (decided 2026-12-07, verification round
+    19: inviting own staff waiting to be activated locked an all-access
+    project created meanwhile out of order). A project made all-access
     isn't in that set until it commits (not even read under the rows), so
     making one all-access locks the rows of the people it decides on,
     those asked on its check-ins (`checkins.asked_sight(lock=True)`, after
@@ -493,7 +501,19 @@ on the hot path.
     and the admin's save of a person, in their first `lock_access()`
     (found 2026-12-03, the risks of verification round 14: withdrawing
     took the admins' rows after the invitee's, a deadlock with a
-    deactivation of the invitee). The jobs
+    deactivation of the invitee). The admins' rows are locked `FOR NO KEY
+    UPDATE` (with the people's, one statement in id order; then the
+    people's `FOR UPDATE`): enough for the last admin, as every change of
+    an admin's row waits for it, while a foreign key's check (`FOR KEY
+    SHARE`) doesn't. The rule: a row the operation only needs kept as it
+    is gets `FOR NO KEY UPDATE`, never `FOR UPDATE`, because rows pointing
+    at it are written under other locks, their keys checked only at the
+    commit (decided 2026-12-07, verification round 19: an admin adding or
+    inviting a person locks their row, then names itself in the
+    membership and the event, `FOR KEY SHARE` on its row at the commit; a
+    deactivation of that person by another admin held the admins' rows
+    `FOR UPDATE` and waited for the person's, a deadlock with "New
+    project", the invite page and invitations). The jobs
     writing in many projects work per project, each in a transaction of
     its own: the stale to-dos' warnings (chosen under the lock),
     clearing them, the projects' activity times (`recompute_activity()`,
@@ -518,7 +538,10 @@ on the hot path.
     email index): an invitation, "New project" with invitations,
     withdrawing an invitation (found 2026-12-05, the risks of
     verification round 18) and the Django admin adding a person or
-    changing an address take them
+    changing an address (the old one and the new one: found 2026-12-07,
+    the risks of verification round 19, an invitation read the old one
+    taken and created somebody new there without the row's organization)
+    take them
     (`lock_addresses()`) first, before the organizations' names. Several
     namespaces in one operation go in their order (namespace, then key),
     as one call would take them; a request waits for them at most

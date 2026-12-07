@@ -248,22 +248,42 @@ def project_create(request, data: ProjectIn):
             pk=data.template,
             archived_at__isnull=True,
         )
-    members = list(User.objects.active().filter(pk__in=data.member_ids))
-    if len(members) != len(set(data.member_ids)):
-        raise HttpError(400, _("Only active people can be added."))
-    with transaction.atomic():
-        project = project_ops.create_project(
-            name=data.name,
-            description=data.description,
-            is_all_access=data.is_all_access,
-            color=data.color,
-            actor=request.user,
-            template=template,
-            # Their rows locked in one id order before it's written
-            members=members,
+    # What "New project" offers (decided 2026-12-07 by the user,
+    # verification round 19: any active person); the creator is a member
+    # anyway
+    wanted = set(data.member_ids) - {request.user.pk}
+    members = list(
+        project_ops
+        .new_project_people(request.user)
+        .filter(pk__in=wanted)
+        .order_by("pk")
+    )
+    if len(members) != len(wanted):
+        raise HttpError(
+            400,
+            _(
+                "Only active people of an organization involved and your own"
+                " staff can be added."
+            ),
         )
-        if template is not None:
-            project_ops.fill_from_template(project, template, actor=request.user)
+    try:
+        with transaction.atomic():
+            project = project_ops.create_project(
+                name=data.name,
+                description=data.description,
+                is_all_access=data.is_all_access,
+                color=data.color,
+                actor=request.user,
+                template=template,
+                # Their rows locked in one id order before it's written
+                members=members,
+            )
+            if template is not None:
+                project_ops.fill_from_template(project, template, actor=request.user)
+    except project_ops.InvitationErrors as exc:
+        # Somebody deactivated or deleted meanwhile, as the page's error
+        # (decided 2026-12-07 by the user, verification round 19)
+        raise HttpError(400, str(exc)) from exc
     return Status(201, project_out(project, request.user))
 
 

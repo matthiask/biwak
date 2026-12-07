@@ -167,8 +167,14 @@ class UserAdmin(admin.ReadWriteModelAdmin):
             # The address's lock first, as an invitation takes it, and
             # checked again under it: the form found it free, one created
             # meanwhile failed at the index (found 2026-12-04,
-            # verification round 17: a 500)
-            lock_addresses([obj.email])
+            # verification round 17: a 500). The old one's too: the invite
+            # page reads who has an account under its lock, as withdrawing
+            # takes it (found 2026-12-07, the risks of verification round
+            # 19: an invitation created somebody new at the old address)
+            lock_addresses([
+                obj.email,
+                *([form.initial.get("email")] if change else []),
+            ])
             if User.objects.filter(email__iexact=obj.email).exclude(pk=obj.pk):
                 raise ValidationError(EMAIL_TAKEN)
         if not change:
