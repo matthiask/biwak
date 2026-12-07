@@ -444,7 +444,15 @@ on the hot path.
     grown, everything is rolled back to a savepoint taken before and
     taken again with both sets (taking the missing ones on top would wait
     for a project lock while holding the people's rows, which a
-    membership being added there waits for). A project made all-access
+    membership being added there waits for). Taken again for the same
+    people later in the operation (activating somebody an invitation or
+    "New project" activates, saving their typing), nothing more is locked
+    but their rows: every membership, typing and assignment of theirs
+    waits for those rows, so what their set gained since holds nothing of
+    theirs (an all-access project created meanwhile), and its lock would
+    come after rows and writes (decided 2026-12-07, verification round
+    19: inviting own staff waiting to be activated locked an all-access
+    project created meanwhile out of order). A project made all-access
     isn't in that set until it commits (not even read under the rows), so
     making one all-access locks the rows of the people it decides on,
     those asked on its check-ins (`checkins.asked_sight(lock=True)`, after

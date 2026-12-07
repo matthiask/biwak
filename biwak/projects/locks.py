@@ -174,13 +174,17 @@ class _Mark:
     """An ``on_commit`` hook doing nothing: kept while the transaction
     (or the savepoint it was added in) is, like the locks. The project
     ids of locks taken, the values' locks taken (``values``, pairs of
-    namespace and key, ``lock_values()``), or the first row lock or write
-    (``sql``, for the order check)."""
+    namespace and key, ``lock_values()``), the first row lock or write
+    (``sql``, for the order check), or the people whose access
+    ``lock_access()`` locked (``people``, with every all-access project
+    when ``everywhere``)."""
 
-    def __init__(self, pks=(), *, sql=None, values=()):
+    def __init__(self, pks=(), *, sql=None, values=(), people=(), everywhere=False):
         self.pks = frozenset(pks)
         self.sql = sql
         self.values = frozenset(values)
+        self.people = frozenset(people)
+        self.everywhere = everywhere
 
     def __call__(self):
         pass
@@ -464,7 +468,6 @@ def lock_access(
     invitation's people who have an account, the members of a new
     project): all its people's rows in one id order, as a merge takes
     them (found 2026-12-05, verification round 18)."""
-    from django.db.models import Q
 
     from biwak.accounts.models import User, own_staff
     from biwak.items.models import Item, Kind
@@ -475,6 +478,9 @@ def lock_access(
         return {getattr(user, "pk", user) for user in found}
 
     also = _ids(projects)
+
+    def everywhere(pks):
+        return staff or User.objects.filter(own_staff(), pk__in=pks).exists()
 
     def affected(pks):
         projects = also | set(
@@ -496,7 +502,7 @@ def lock_access(
                 todo__completed_at__isnull=True,
             ).values_list("project", flat=True)
         )
-        if staff or User.objects.filter(own_staff(), pk__in=pks).exists():
+        if everywhere(pks):
             projects |= set(
                 Project.objects.filter(is_all_access=True).values_list("pk", flat=True)
             )
@@ -505,35 +511,7 @@ def lock_access(
     others = rows
 
     def rows(pks):
-        also = Q(pk__in=())
-        if others:
-            found = others() if callable(others) else others
-            also |= Q(pk__in={getattr(user, "pk", user) for user in found})
-        if admins:
-            # The active admins' rows ``FOR NO KEY UPDATE``, which a
-            # foreign key's check (``FOR KEY SHARE``) doesn't wait for: an
-            # invitation holding a person's row writes rows naming its
-            # actor, an admin (the membership, the event), checked at the
-            # commit; locked ``FOR UPDATE`` before the person's, a deadlock
-            # (found 2026-12-07, verification round 19). One statement in
-            # id order with the people's, then the people's ``FOR UPDATE``:
-            # nobody else takes those in between (``FOR NO KEY UPDATE``
-            # waits for every lock but a foreign key's)
-            list(
-                User.objects
-                .select_for_update(no_key=True)
-                .filter(Q(pk__in=pks) | also | Q(is_active=True, is_admin=True))
-                .order_by("pk")
-                .values_list("pk", flat=True)
-            )
-        return [
-            user
-            for user in User.objects
-            .select_for_update()
-            .filter(Q(pk__in=pks) | also)
-            .order_by("pk")
-            if user.pk in pks
-        ]
+        return _lock_rows(pks, others=others, admins=admins)
 
     @transaction.atomic
     def attempt(wanted):
@@ -549,16 +527,79 @@ def lock_access(
                 raise _Grown(affected(joined))
         if not (now := affected(pks)) <= taken():
             raise _Grown(now)
+        connection.on_commit(_Mark(people=pks, everywhere=everywhere(pks)))
         return users
 
     if not connection.in_atomic_block:
         return rows(ids())
+    if not organizations and _covered(pks := ids(), everywhere):
+        # Taken again in the operation (activating somebody it invites,
+        # saving the typing of people it changes): their projects were
+        # locked with their rows, which every membership, typing and
+        # assignment of theirs waits for, so what's new in their set
+        # holds nothing of theirs (an all-access project created
+        # meanwhile). Not locked after the rows and writes: out of
+        # order (found 2026-12-07, verification round 19, inviting own
+        # staff waiting to be activated)
+        lock_projects(*also)
+        return rows(pks)
     wanted = affected(ids())
     while True:
         try:
             return attempt(wanted)
         except _Grown as grown:
             wanted |= grown.projects
+
+
+def _lock_rows(pks, *, others, admins):
+    """``lock_access()``'s rows: the people's (``pks``) and ``others``
+    ``FOR UPDATE`` in id order, with ``admins`` the active admins' first
+    (``FOR NO KEY UPDATE``); returns the people's"""
+    from django.db.models import Q
+
+    from biwak.accounts.models import User
+
+    also = Q(pk__in=())
+    if others:
+        found = others() if callable(others) else others
+        also |= Q(pk__in={getattr(user, "pk", user) for user in found})
+    if admins:
+        # The active admins' rows ``FOR NO KEY UPDATE``, which a
+        # foreign key's check (``FOR KEY SHARE``) doesn't wait for: an
+        # invitation holding a person's row writes rows naming its
+        # actor, an admin (the membership, the event), checked at the
+        # commit; locked ``FOR UPDATE`` before the person's, a deadlock
+        # (found 2026-12-07, verification round 19). One statement in
+        # id order with the people's, then the people's ``FOR UPDATE``:
+        # nobody else takes those in between (``FOR NO KEY UPDATE``
+        # waits for every lock but a foreign key's)
+        list(
+            User.objects
+            .select_for_update(no_key=True)
+            .filter(Q(pk__in=pks) | also | Q(is_active=True, is_admin=True))
+            .order_by("pk")
+            .values_list("pk", flat=True)
+        )
+    return [
+        user
+        for user in User.objects
+        .select_for_update()
+        .filter(Q(pk__in=pks) | also)
+        .order_by("pk")
+        if user.pk in pks
+    ]
+
+
+def _covered(pks, everywhere):
+    """Whether ``lock_access()`` locked the access of all of ``pks`` in
+    the operation already, with every all-access project if they need
+    them (``everywhere(pks)``)"""
+    marks = [mark for mark in _marks(_scope() or WHOLE) if mark.people]
+    if not pks or not pks <= {pk for mark in marks for pk in mark.people}:
+        return False
+    return pks <= {
+        pk for mark in marks if mark.everywhere for pk in mark.people
+    } or not everywhere(pks)
 
 
 def _organization_ids(organizations):

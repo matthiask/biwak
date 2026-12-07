@@ -6,6 +6,7 @@ from django.test import TransactionTestCase, override_settings
 from biwak.accounts.models import User
 from biwak.items.test_lock_order import Race
 from biwak.organizations import activation
+from biwak.organizations.models import Organization
 from biwak.projects import operations as project_ops
 from biwak.projects.models import Membership, Project
 from biwak.test_utils import person, project
@@ -55,3 +56,53 @@ class AddedWhileDeactivatedTest(TransactionTestCase):
         self.assertEqual(race.errors, {})
         self.assertTrue(Membership.objects.filter(project=website, user=self.cleo))
         self.assertFalse(fresh(self.cleo).is_active)
+
+
+class OwnStaffWaitingTest(TransactionTestCase):
+    """Inviting own staff waiting to be activated while an all-access
+    project is created: ``activate()``'s own ``lock_access()`` found the
+    new project and locked it after the invitation's rows and writes (a
+    ``LockOrderError``; found 2026-12-07, verification round 19)"""
+
+    def setUp(self):
+        self.ada = person("Ada", is_admin=True)
+        self.bea = person("Bea", is_admin=True)
+        self.wim = User.objects.create_user(
+            "wim@own.example",
+            full_name="Wim Example",
+            is_client=False,
+            organization=Organization.objects.own(),
+            is_active=False,
+        )
+
+    def race(self, first):
+        race = Race(
+            first,
+            lambda: project_ops.create_project(name="Other", actor=fresh(self.bea)),
+            pause="biwak.organizations.activation.activate",
+        )
+        self.assertEqual(race.errors, {})
+        self.assertTrue(fresh(self.wim).is_active)
+        self.assertTrue(Project.objects.filter(name="Other").exists())
+
+    def test_inviting(self):
+        website = project("Website", members=[self.ada])
+        self.race(
+            lambda: project_ops.invite_people(
+                [website],
+                [{"email": self.wim.email, "full_name": ""}],
+                actor=fresh(self.ada),
+            )
+        )
+        self.assertTrue(Membership.objects.filter(project=website, user=self.wim))
+
+    def test_new_project_rows(self):
+        self.race(
+            lambda: project_ops.create_project(
+                name="Camp",
+                actor=fresh(self.ada),
+                invite=[{"email": self.wim.email, "full_name": ""}],
+            )
+        )
+        camp = Project.objects.get(name="Camp")
+        self.assertTrue(Membership.objects.filter(project=camp, user=self.wim))
