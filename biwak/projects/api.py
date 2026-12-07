@@ -248,9 +248,24 @@ def project_create(request, data: ProjectIn):
             pk=data.template,
             archived_at__isnull=True,
         )
-    members = list(User.objects.active().filter(pk__in=data.member_ids))
-    if len(members) != len(set(data.member_ids)):
-        raise HttpError(400, _("Only active people can be added."))
+    # What "New project" offers (decided 2026-12-07 by the user,
+    # verification round 19: any active person); the creator is a member
+    # anyway
+    wanted = set(data.member_ids) - {request.user.pk}
+    members = list(
+        project_ops
+        .new_project_people(request.user)
+        .filter(pk__in=wanted)
+        .order_by("pk")
+    )
+    if len(members) != len(wanted):
+        raise HttpError(
+            400,
+            _(
+                "Only active people of an organization involved and your own"
+                " staff can be added."
+            ),
+        )
     try:
         with transaction.atomic():
             project = project_ops.create_project(

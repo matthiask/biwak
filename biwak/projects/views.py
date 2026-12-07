@@ -188,11 +188,10 @@ class NewProjectForm(ProjectForm):
             )
         self.chosen = list(organizations)
         self.fields["organizations"].widget = forms.MultipleHiddenInput()
+        offered = project_ops.new_project_people(actor)
         people = (
-            User.objects
-            .active()
+            offered
             .filter(organization__in=self.chosen)
-            .exclude(pk=actor.pk)
             .select_related("organization")
             .order_by(Lower("organization__name"), Lower("full_name"), "email")
         )
@@ -207,11 +206,7 @@ class NewProjectForm(ProjectForm):
         self.fields["people"].label_from_instance = lambda user: user.display_name
         self.fields["staff"] = forms.ModelMultipleChoiceField(
             label=_("Staff"),
-            queryset=User.objects
-            .active()
-            .filter(own_staff())
-            .exclude(pk=actor.pk)
-            .order_by(Lower("full_name"), "email"),
+            queryset=offered.filter(own_staff()).order_by(Lower("full_name"), "email"),
             required=False,
             widget=forms.CheckboxSelectMultiple,
             help_text=_("You're a member anyway."),

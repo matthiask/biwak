@@ -919,6 +919,21 @@ def can_create_project(user):
     return user.is_authenticated and user.sees_all_access
 
 
+def new_project_people(actor):
+    """Whom "New project" offers to add: the active people of the
+    organizations involved, which are any but the own one, and own staff;
+    not the actor, a member anyway. The API's ``member_ids`` accepts the
+    same (decided 2026-12-07 by the user, verification round 19)."""
+    return (
+        User.objects
+        .active()
+        .filter(
+            (Q(organization__isnull=False) & ~Q(organization__kind="own")) | own_staff()
+        )
+        .exclude(pk=actor.pk)
+    )
+
+
 def suggested_color():
     """A color of the palette which no active project has, the one used
     least when all are taken; the first in the palette's order on ties"""

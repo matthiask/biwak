@@ -405,7 +405,13 @@ audit log), delete only without people. Externals manage none
   2026-12-07 by the user, verification round 19: the whole request was
   a 410; `InvitationErrors.members`). The API's
   `POST projects/` adds `member_ids` the same way (the same refusal, a
-  400). `form_response(template=)` takes a template
+  400), and accepts exactly whom the page offers: active people of an
+  organization (any but the own one, which are those it lets you choose
+  as involved) and own staff, the creator ignored, else a 400 "Only
+  active people of an organization involved and your own staff can be
+  added." (`new_project_people()`; decided 2026-12-07 by the user,
+  verification round 19: it accepted any active person, an individual
+  too). `form_response(template=)` takes a template
   extending `modal_form.html` (block `fields`) for the rows.
 - **The project page's "Members"** (decided 2026-11-28 by the user,
   GitHub issue #4: "a compact row of avatars", "the names of

@@ -221,6 +221,16 @@ class NewProjectMembersAPITest(TestCase):
             {self.ada.pk, self.bob.pk, self.cleo.pk},
         )
 
+    def test_without_an_organization(self):
+        response = self.create(self.bob, self.pia)
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(
+            response.json()["detail"],
+            "Only active people of an organization involved and your own"
+            " staff can be added.",
+        )
+        self.assertFalse(Project.objects.filter(name="Camp"))
+
     def test_inactive(self):
         self.cleo.is_active = False
         self.cleo.save()

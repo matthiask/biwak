@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Biwak\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-07 14:48+0100\n"
+"POT-Creation-Date: 2026-12-07 14:49+0100\n"
 "PO-Revision-Date: 2026-11-22 14:00+0100\n"
 "Last-Translator: Biwak\n"
 "Language-Team: German\n"
@@ -5695,8 +5695,8 @@ msgid "Templates have no members."
 msgstr "Vorlagen haben keine Mitglieder."
 
 #: biwak/projects/api.py
-msgid "Only active people can be added."
-msgstr "Nur aktive Personen können hinzugefügt werden."
+msgid "Only active people of an organization involved and your own staff can be added."
+msgstr "Nur aktive Personen einer beteiligten Organisation und eigene Mitarbeitende können hinzugefügt werden."
 
 #: biwak/projects/api.py
 msgid "Only staff can join projects."
@@ -9748,6 +9748,9 @@ msgstr "bearbeitet"
 #, python-format
 msgid "Color: %(color)s"
 msgstr "Farbe: %(color)s"
+
+#~ msgid "Only active people can be added."
+#~ msgstr "Nur aktive Personen können hinzugefügt werden."
 
 #, python-format
 #~ msgid "%(count)d reaction by %(people)s."
