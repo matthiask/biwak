@@ -673,8 +673,8 @@ class WarningMailTest(StaleBase):
 
     def send(self, when):
         with (
-            self.captureOnCommitCallbacks(execute=True),
             time_machine.travel(when, tick=False),
+            self.captureOnCommitCallbacks(execute=True),
         ):
             return send_mails(now=when)
 
@@ -842,15 +842,15 @@ class WarningRetryTest(StaleBase):
 
     def send(self, when):
         with (
-            self.captureOnCommitCallbacks(execute=True),
             time_machine.travel(when, tick=False),
+            self.captureOnCommitCallbacks(execute=True),
         ):
             return send_mails(now=when)
 
     def retry(self, when):
         with (
-            self.captureOnCommitCallbacks(execute=True),
             time_machine.travel(when, tick=False),
+            self.captureOnCommitCallbacks(execute=True),
         ):
             return outbox.retry(now=when)
 
@@ -962,8 +962,8 @@ class MadeClientTest(StaleBase):
 
     def send(self, when):
         with (
-            self.captureOnCommitCallbacks(execute=True),
             time_machine.travel(when, tick=False),
+            self.captureOnCommitCallbacks(execute=True),
         ):
             return send_mails(now=when)
 
@@ -981,8 +981,8 @@ class MadeClientTest(StaleBase):
         make_client(self.pia, actor=self.ada)
         when = NOW.replace(hour=8, minute=2)
         with (
-            self.captureOnCommitCallbacks(execute=True),
             time_machine.travel(when, tick=False),
+            self.captureOnCommitCallbacks(execute=True),
         ):
             # Ada's goes
             self.assertEqual(
