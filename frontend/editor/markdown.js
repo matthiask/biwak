@@ -404,10 +404,13 @@ export function createSerializer(options = {}) {
         : ""
       state.write(`![${state.esc(node.attrs.alt || "")}](${src}${title})`)
     },
+    // Without backticks and backslashes, as ``safe_label()`` (verification
+    // round 19: a backtick made code of the rest of the paragraph)
     mention(state, node) {
-      state.write(
-        `[@${node.attrs.label.replace(/[\\[\]]/g, "\\$&")}](person:${node.attrs.id})`,
-      )
+      const label = node.attrs.label
+        .replace(/[`\\]/g, "")
+        .replace(/[[\]]/g, "\\$&")
+      state.write(`[@${label}](person:${node.attrs.id})`)
     },
     hard_break(state, node, parent, index) {
       // a trailing break would vanish anyway

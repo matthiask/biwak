@@ -4,9 +4,12 @@ import json
 import tempfile
 from pathlib import Path
 
+from biwak.activity.mentions import syntax
+from biwak.activity.models import Action, Mention, Notification
 from biwak.items import operations as ops
 from biwak.items.models import Item, Kind
 from biwak.test_cli import CLITest
+from biwak.test_utils import person
 
 
 TEXT = "- Book the hall\n\n# Design\n- [x] Logo\n  - colors\n  - fonts\n"
@@ -49,3 +52,15 @@ class FromTextCLITest(CLITest):
         )
         self.assertNotEqual(result.exit_code, 0)
         self.assertIn("This text has no to-dos.", result.output)
+
+    def test_tells_the_mentioned(self):
+        """Once, by the list's event (decided 2026-12-07 by the user)"""
+        bob = person("Bob")
+        self.project.memberships.create(user=bob)
+        text = f"- Call {syntax(bob)}\n- Write\n\n  {syntax(bob)} knows\n"
+        with self.captureOnCommitCallbacks(execute=True):
+            result = self.biwak("lists", "add-from-text", self.list.pk, input=text)
+        self.assertEqual(result.exit_code, 0, result.output)
+        notification = Notification.objects.get(user=bob)
+        self.assertEqual(notification.event.action, Action.ADDED_TODOS)
+        self.assertEqual(Mention.objects.filter(user=bob).count(), 2)

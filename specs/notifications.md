@@ -179,7 +179,11 @@ outside changed nothing but fields the batch changed (decided
   `resolve(…, previous=)`).
   Brackets are left out of a label (an organization "Example [Zurich]"
   ended the syntax early, found 2026-11-29, verification round 8;
-  `names.safe_label()`, like `frontend/mentions.js`). **Stored neutral
+  `names.safe_label()`, like `frontend/mentions.js`), and so are
+  backticks and backslashes, also by the editor's serializer
+  (`frontend/editor/markdown.js`; decided 2026-12-07 by the user,
+  verification round 19: a short name with a backtick made code of the
+  rest of the paragraph, its files never linked and deleted). **Stored neutral
   labels** ("Someone at Old Ltd", "Jemand von …", in the typist's
   language, stale after renames and moves) are shown as the reader's
   current name for the person, in the reader's language (decided
@@ -367,9 +371,10 @@ subscribed to a list with "everything" as their level for it
   (`add_from_text()`), the same way (`ops.subscribe_watchers()`), those
   who see them only. Added from text, they're told by the list's one
   `added_todos` event ("Bob added 12 to-dos.", `todos-from-text.md`),
-  only they (decided 2026-11-28, like new to-dos one by one: the list's
-  subscribers on "only what concerns me" aren't told; the text assigns
-  and mentions nobody).
+  only they and the people the to-dos mention, once each (decided
+  2026-11-28, like new to-dos one by one: the list's subscribers on
+  "only what concerns me" aren't told; the mentioned since 2026-12-07,
+  decided by the user: no longer silent; the text assigns nobody).
 - **To-dos moved in tell them** (decided 2026-11-28 with the user):
   the to-dos' `moved` events into the list (`notify.moved_in()`, from
   another list or project) tell the list's watchers who see them, unless
@@ -487,7 +492,8 @@ unseen, and counts again on coming back).
    subscribers about a new item on "everything" (`effective_levels()`,
    the same number of queries for any number of people); of the list's
    subscribers, those on "everything" about to-dos added from text
-   (`added_todos`, decided 2026-11-28). Check-in
+   (`added_todos`, decided 2026-11-28), and those the to-dos mention
+   (decided 2026-12-07). Check-in
    answers: `checkins.md`.
 4. One `Notification(user, event, created_at, sent_at, read_at)` per
    person, at most one unsent per person and event (a database

@@ -387,7 +387,13 @@ def notify(event_pk, *, only=None):
 
 def event_mentions(event):
     """The mentions an event tells of: its comment's for ``commented``
-    (``data["comment"]``, its ID), the item's own texts' for the others"""
+    (``data["comment"]``, its ID), those of the to-dos added from text
+    for ``added_todos`` (``data["mentioning"]``), the item's own texts'
+    for the others"""
+    if event.action == Action.ADDED_TODOS:
+        return Mention.objects.filter(
+            item__in=event.data.get("mentioning", ()), comment=None
+        )
     comment = event.data.get("comment") if event.action == Action.COMMENTED else None
     return Mention.objects.filter(item=event.item_id, comment=comment)
 
@@ -443,6 +449,14 @@ def told_anyway(event, user_id, since):
     and posting subscribes those told by default after its event but
     before the mentions: the mention's time."""
     item = event.item
+    if event.action == Action.ADDED_TODOS:
+        # The list's watchers (``wanting()``), watching before the mention
+        return Subscription.objects.filter(
+            item=item, user=user_id, created_at__lte=since
+        ).exists() and (
+            effective_level(User.objects.get(pk=user_id), item)
+            == NotificationLevel.EVERYTHING
+        )
     if event.action == Action.COMMENTED:
         since = min(since, event.created_at)
     created = (
@@ -505,9 +519,25 @@ def forget_mentions(item, removed, *, comment=None, events=()):
         found = found.filter(action=Action.COMMENTED, data__comment=comment.pk)
     else:
         found = found.exclude(action__in=[Action.COMMENTED, Action.ASSIGNED])
+        if item.parent_id is not None:
+            # A to-do added from text: its list's event told of its
+            # mentions (``event_mentions()``)
+            found = found | Event.objects.filter(
+                item=item.parent_id,
+                action=Action.ADDED_TODOS,
+                data__mentioning__contains=[item.pk],
+            )
     for stored in found.select_related("item"):
         event = own.get(stored.pk, stored)
         ids = set(event.data.get("mentioned", ())) & set(removed)
+        if ids and event.item_id != item.pk:
+            # Still mentioned by another to-do of the adding: still told
+            ids -= set(
+                event_mentions(event)
+                .exclude(item=item)
+                .filter(user__in=ids)
+                .values_list("user", flat=True)
+            )
         if not ids:
             continue
         notifications = Notification.objects.filter(event=event, user__in=ids)

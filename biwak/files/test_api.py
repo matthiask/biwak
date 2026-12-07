@@ -4,8 +4,10 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase
 
 from biwak.accounts.models import APIToken
-from biwak.files.test_attachments import PNG, Fixture
-from biwak.test_utils import project
+from biwak.files.models import Attachment
+from biwak.files.test_attachments import PNG, Fixture, upload
+from biwak.items import operations as ops
+from biwak.test_utils import person, project
 
 
 class APITest(Fixture, TestCase):
@@ -70,3 +72,52 @@ class APITest(Fixture, TestCase):
             headers=self.api(self.cleo),
         )
         self.assertEqual(response.status_code, 404)
+
+
+class SharedUploaderTest(Fixture, TestCase):
+    """A row ``share_seen()`` makes names who shared it, and the API names
+    an uploader only to whoever may know them, "Someone" otherwise (decided
+    2026-12-07 by the user, verification round 19: a client learned the
+    name, organization and away note of another client's uploader)"""
+
+    def uploader(self, user, attachment):
+        response = self.client.get(
+            f"/api/v1/attachments/{attachment.key}/",
+            headers=APITest.api(self, user, access="read"),
+        )
+        self.assertEqual(response.status_code, 200)
+        return response.json()["uploaded_by"]
+
+    def test_from_another_clients_project(self):
+        olga = person("Olga", client=True, organization="Other Client Ltd")
+        other = project("Other", members=[self.ada, olga])
+        theirs_list = ops.create_list(
+            project=other, title="Theirs", creator=self.ada, visible=True
+        )
+        theirs = ops.create_todo(todolist=theirs_list, title="Theirs", creator=olga)
+        file = upload(other, olga)
+        ops.update_todo(theirs, actor=olga, notes=file.markdown)
+        todo = ops.create_todo(todolist=self.shared, title="Shared", creator=self.ada)
+        ops.update_todo(todo, actor=self.ada, notes=f"See {file.markdown}")
+        shared = Attachment.objects.get(item=todo)
+        self.assertEqual(shared.uploaded_by, self.ada)
+        self.assertEqual(self.uploader(self.cleo, shared)["name"], str(self.ada))
+
+    def test_from_an_internal_item(self):
+        file = upload(self.project, self.bob)
+        ops.update_todo(self.secret, actor=self.bob, notes=file.markdown)
+        ops.update_todo(self.todo, actor=self.ada, notes=f"See {file.markdown}")
+        shared = Attachment.objects.get(item=self.todo)
+        self.assertEqual(shared.uploaded_by, self.ada)
+        self.assertEqual(self.uploader(self.cleo, shared)["id"], self.ada.pk)
+
+    def test_unknown_uploader_is_someone(self):
+        """A row from before (or a repeat's copy) naming somebody the
+        reader may not know"""
+        file = upload(self.project, self.bob)
+        ops.update_todo(self.todo, actor=self.bob, notes=file.markdown)
+        self.assertEqual(
+            self.uploader(self.cleo, file), {"id": None, "name": "Someone"}
+        )
+        self.assertEqual(self.uploader(self.ada, file)["id"], self.bob.pk)
+        self.assertEqual(self.uploader(self.bob, file)["id"], self.bob.pk)

@@ -118,3 +118,53 @@ class MailsPlainTextTest(Fixture, TestCase):
             f"See [notes `x](attachment:{sketch.key})` and "
             f"![{own.name}]({absolute(own.get_absolute_url())})",
         )
+
+
+class BacktickInANameTest(Fixture, TestCase):
+    """Mention labels strip backticks like brackets, so a name with one
+    makes no code of the rest of the paragraph (decided 2026-12-07 by the
+    user, verification round 19: its files were never linked and deleted)"""
+
+    def setUp(self):
+        super().setUp()
+        self.bob.short_name = "Bo`b"
+        self.bob.save()
+        self.sketch = upload(self.project, self.ada)
+
+    def test_label(self):
+        from biwak.activity import mentions
+
+        self.assertEqual(
+            mentions.syntax(self.bob, self.ada), f"[@Bob](person:{self.bob.pk})"
+        )
+        self.bob.short_name = "Bo\\`b]"
+        self.assertEqual(
+            mentions.syntax(self.bob, self.ada), f"[@Bob](person:{self.bob.pk})"
+        )
+
+    def test_linked(self):
+        from biwak.activity import mentions
+
+        m = mentions.syntax(self.bob, self.ada)
+        notes = f"{m} the plan: {self.sketch.markdown} thanks {m}"
+        ops.update_todo(self.todo, actor=self.ada, notes=notes)
+        self.assertEqual(
+            Attachment.objects.get(pk=self.sketch.pk).item_id, self.todo.pk
+        )
+
+    def test_mails_plain_text(self):
+        """Mails' plain text finds code before showing the current names
+        (verification round 19's risks)"""
+        from biwak.accounts.readers import reading_as
+        from biwak.activity.mails import absolute, plain_text
+
+        m = f"[@Bob](person:{self.bob.pk})"
+        notes = f"{m} the plan: {self.sketch.markdown} thanks {m}"
+        ops.update_todo(self.todo, actor=self.ada, notes=notes)
+        url = absolute(self.sketch.get_absolute_url())
+        with reading_as(self.ada):
+            text = plain_text(notes, self.todo)
+        self.assertEqual(
+            text,
+            f"@Bo`b the plan: ![{self.sketch.name}]({url}) thanks @Bo`b",
+        )

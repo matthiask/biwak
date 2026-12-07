@@ -74,7 +74,9 @@ through every entry point (`AGENTS.md`).
     is about (assignees, people asked) read "someone" when unknown, and
     who assigned somebody (the API's `assigned_by`: "Someone", decided
     2026-11-29 by the user, verification round 4; the pages don't show
-    it), and who was added to or removed from a project (its "added" and
+    it), who uploaded an attachment (the API's `uploaded_by`, decided
+    2026-12-07 by the user, verification round 19; a row shared into
+    another item names who shared it, `specs/files.md`), and who was added to or removed from a project (its "added" and
     "removed" events: the current name by `data["user"]`, "Someone"
     otherwise, the API without the ID; `feed.add_member_names()`,
     decided 2026-11-29 by the user, verification round 5: externals saw

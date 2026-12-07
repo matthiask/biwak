@@ -780,7 +780,8 @@ class PastedFromAnotherItemTest(Fixture, TestCase):
         )
         own = Attachment.objects.get(item=doc)
         self.assertEqual(own.file.name, self.photo.file.name)
-        self.assertEqual(own.uploaded_by, self.ada)
+        # Who shared it (decided 2026-12-07, verification round 19)
+        self.assertEqual(own.uploaded_by, self.cleo)
         content = doc.doc.content
         self.assertIn(f"attachment:{own.key}", content)
         self.assertNotIn(self.photo.key, content)
@@ -1007,12 +1008,14 @@ class PastedIntoOtherTextsTest(Fixture, TestCase):
 
     def assertOwn(self, item, text, *, secret_seen=False):
         """``text`` references the item's own row of the photo (and of the
-        secret file when the saver sees it), the other items keep theirs"""
+        secret file when the saver sees it), the other items keep theirs;
+        their uploader is who pasted them: Ada, who sees the secret file,
+        or Cleo (decided 2026-12-07 by the user, verification round 19)"""
         rows = Attachment.objects.filter(item=item, file=self.photo.file.name)
         self.assertEqual(rows.count(), 1)
         self.assertIn(f"attachment:{rows.get().key}", text)
         self.assertNotIn(self.photo.key, text)
-        self.assertEqual(rows.get().uploaded_by, self.ada)
+        self.assertEqual(rows.get().uploaded_by, self.ada if secret_seen else self.cleo)
         self.assertIn(rows.get().file.url, str(markdown(text, item)))
         secret = Attachment.objects.filter(item=item, file=self.secret_file.file.name)
         self.assertEqual(secret.exists(), secret_seen)

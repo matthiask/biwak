@@ -36,7 +36,7 @@
             {% for todo in section.todos %}
               <li class="wb-from-text-todo{% if todo.completed %} is-completed{% endif %}">
                 {% if todo.completed %}{% icon "check-square" %}{% else %}{% icon "square" %}{% endif %}
-                <span>{{ todo.title }}</span>
+                <span>{{ todo.title|title_text }}</span>
                 {% include "items/_checklist_signal.html" with done=todo.done total=todo.total %}
               </li>
             {% endfor %}

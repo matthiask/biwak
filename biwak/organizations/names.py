@@ -109,8 +109,13 @@ def neutral_words():
 def safe_label(label):
     """Without brackets, which would end the syntax's ``[@…]`` early: an
     organization's name "Example [Zurich]" (found 2026-11-29, verification
-    round 8; ``frontend/mentions.js`` strips them the same way)"""
-    return re.sub(r"[\[\]]", "", label)
+    round 8); without backticks, which made code of the text up to the
+    next one, and backslashes, which escape what follows them (decided
+    2026-12-07 by the user, verification round 19: a short name with a
+    backtick hid the paragraph's files, never linked and deleted).
+    ``frontend/mentions.js`` and the editor's serializer strip them the
+    same way."""
+    return re.sub(r"[\[\]`\\]", "", label)
 
 
 @functools.cache

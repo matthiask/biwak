@@ -100,7 +100,10 @@ its item's.
   through it (`REFERENCE` alone matches code too); its `sub()` leaves a
   match starting or ending in code as written, so mails' plain text
   doesn't replace `[name](attachment:KEY)` whose key is in code (found
-  2026-12-05, verification round 18's risks). It parses with the
+  2026-12-05, verification round 18's risks). Mails' plain text finds
+  the references before it shows mentions as the current names, which
+  may have backticks (2026-12-07, verification round 19's risks);
+  mention labels have none (`specs/notifications.md`). It parses with the
   pages' own parser (`markdown_parser()`, linkify included) and takes
   the code spans where its backticks rule made them (decided 2026-12-04
   by the user, verification round 17: a scanner of its own took
@@ -125,8 +128,16 @@ its item's.
   a save (not in the text before it) are shared, and only when the
   person who typed them can see the file: whoever pastes it shares it,
   also from an internal item into a text clients see (confirmed by the
-  user 2026-11-29). One mechanism: `attachments.link()` does it for
-  every text it links (to-dos' notes, messages, comments, answers,
+  user 2026-11-29). **The row names who shared it** as its uploader
+  (the last of several who typed it in a doc), not who uploaded the file
+  (decided 2026-12-07 by the user, verification round 19: everybody
+  seeing the item learned the original uploader, a client the name,
+  organization and away note of another client organization's
+  person). Rows from before keep the original uploader: who shared them
+  isn't known, and the API names nobody the reader may not know (below).
+  One mechanism: `attachments.link()` does it for
+  every text it links (to-dos' notes, also those added from text since
+  2026-12-07, messages, comments, answers,
   lists' and files' descriptions, docs made through the API and the
   CLI, through the pages, the API and mail replies), given the text
   before the save (`before`, empty for a new one); docs typed live, and
@@ -165,7 +176,11 @@ its item's.
   (decided 2026-12-05 by the user, verification round 18: never marked
   unused, they stayed for good; `attachments.used()`, which
   `mark_unused()`, `note_unused()` and `delete_unused()` ask, so every
-  text's save, docs' versions and the nightly job alike). The import makes its own rows (`specs/import-basecamp.md`) and
+  text's save, docs' versions and the nightly job alike). Copies (of
+  lists, templates, repeating to-dos, messages, docs) don't carry them:
+  code is no reference there either, so the copy shows the reference as
+  written and has no row for it (decided 2026-12-07 by the user,
+  verification round 19). The import makes its own rows (`specs/import-basecamp.md`) and
   shares nothing.
   Images inline, scaled to the text's width.
 - **Edited out:** a file edited out of a text goes, unless another text
@@ -726,7 +741,11 @@ versions.
 ## API and CLI
 
 `POST /api/v1/projects/{id}/attachments/` (multipart `file`, answering
-the key and the Markdown), `GET /api/v1/attachments/{key}/`; messages
+the key and the Markdown), `GET /api/v1/attachments/{key}/`, whose
+`uploaded_by` is "Someone" for a reader who may not know them
+(`Project.known_ids()`, like who assigned a to-do; decided 2026-12-07 by
+the user, verification round 19); the pages and the CLI don't show an
+attachment's uploader; messages
 (list with `order`, create with `also`, update, pin), the board
 (`GET`/`PATCH projects/{id}/message-board/` with `order`), folders (contents, create,
 move, `PATCH folders/{id}/` with `title` and `ordering`), the top level

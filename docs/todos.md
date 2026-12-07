@@ -18,7 +18,11 @@ title, a description, and whether it's shown as a list or a board.
   a checklist. A text without list items gives a to-do per line. The
   preview shows what will be added before you press "Add 12 to-dos";
   you can pick another list there. Up to 500 to-dos and 200 KB at once.
-  Clients add new groups only in lists they created.
+  Clients add new groups only in lists they created. Those watching the
+  list (Everything in its "Notifications...") and the people mentioned
+  in the to-dos (the syntax `[@Ada](person:12)`; a plain "@Ada" stays
+  text) get one notification for all of them ("Ada added 12 to-dos."),
+  not one per to-do. Clients only hear about to-dos they can see.
 - **Groups** are cards inside a list, each with its name as the heading
   ("New group"); the to-dos outside groups come first, in a card of
   their own. The "…" next to a group's name edits it (its name and a

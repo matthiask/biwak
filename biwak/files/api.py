@@ -23,6 +23,7 @@ from biwak.api_conventions import (
     ItemOut,
     PersonOut,
     Refused,
+    SomeoneOut,
     Text,
     absolute,
     ask,
@@ -33,6 +34,7 @@ from biwak.api_conventions import (
     person_out,
     refusal,
     refuse_client_switch,
+    someone_out,
 )
 from biwak.files import attachments, operations, queries
 from biwak.files.library import (
@@ -67,7 +69,10 @@ class AttachmentOut(Schema):
     content_type: str
     project_id: int
     item_id: int | None
-    uploaded_by: PersonOut
+    uploaded_by: PersonOut | SomeoneOut | None = Field(
+        description='"Someone" when you may not know them (specs/access.md),'
+        " null for nobody (imported)."
+    )
     created_at: dt.datetime
     # The download on the web, for people
     url: str
@@ -78,7 +83,10 @@ class AttachmentOut(Schema):
     markdown: str
 
 
-def attachment_out(attachment):
+def attachment_out(attachment, user):
+    """The uploader only for whoever may know them, "Someone" otherwise,
+    like who assigned a to-do (decided 2026-12-07 by the user, verification
+    round 19)"""
     return {
         "key": attachment.key,
         "name": attachment.name,
@@ -86,7 +94,7 @@ def attachment_out(attachment):
         "content_type": attachment.content_type,
         "project_id": attachment.project_id,
         "item_id": attachment.item_id,
-        "uploaded_by": person_out(attachment.uploaded_by),
+        "uploaded_by": _uploader(attachment, user),
         "created_at": attachment.created_at,
         "url": absolute(attachment.get_absolute_url()),
         "download_url": absolute(
@@ -94,6 +102,17 @@ def attachment_out(attachment):
         ),
         "markdown": attachment.markdown,
     }
+
+
+def _uploader(attachment, user):
+    from biwak.projects.models import known_ids_for
+
+    if attachment.uploaded_by_id is None:
+        return None
+    known = known_ids_for(user, attachment)
+    if known is not None and attachment.uploaded_by_id not in known:
+        return someone_out()
+    return person_out(attachment.uploaded_by)
 
 
 def attachment_for(request, key):
@@ -125,12 +144,12 @@ def attachment_upload(request, project_id: int, file: File[UploadedFile]):
         )
     except attachments.UploadError as exc:
         raise HttpError(413, str(exc)) from exc
-    return Status(201, attachment_out(attachment))
+    return Status(201, attachment_out(attachment, request.user))
 
 
 @router.get("attachments/{key}/", response=AttachmentOut)
 def attachment_detail(request, key: str):
-    return attachment_out(attachment_for(request, key))
+    return attachment_out(attachment_for(request, key), request.user)
 
 
 @router.get("attachments/{key}/download/", url_name="attachment_download")

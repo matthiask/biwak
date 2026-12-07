@@ -11,7 +11,8 @@ goes into **one existing list**, and **headings become groups**.
 `biwak/items/from_text_views.py` (`items/from_text_form.html`,
 `items/_from_text_preview.html`), dropping `frontend/from-text.js`
 (`items/_drop_text.html`), the event `added_todos`, the API and
-`biwak lists add-from-text`.
+`biwak lists add-from-text`. Telling the watchers and the mentioned
+once each: 2026-12-07 (branch `fix32-files`).
 
 ## Where
 
@@ -59,7 +60,10 @@ same for the modal, the API and the CLI:
   aren't list items and are left out.").
 - No guessing beyond that: no due dates, assignees or repeats from the
   text; "@Ada" stays text. People are assigned afterwards ("Assign…",
-  `handover.md`).
+  `handover.md`). Mentions in the syntax (`[@Ada](person:12)`, as the
+  CLI and agents write them) are mentions, also in titles: the title
+  keeps them when the rest of its Markdown goes (decided 2026-12-07,
+  with telling the mentioned below).
 
 ## The preview
 
@@ -72,12 +76,39 @@ disabled and the preview says why.
 
 - An operation `add_from_text(todolist, text, *, actor)`,
   `@transaction.atomic`: groups through `create_group()`, to-dos created
-  silently like `copy_list()`'s, **one event** "added 12 to-dos to
-  Launch" (the list's watchers hear about it once, the lantern shows one
-  entry; its subscribers on "only what concerns me" don't, like new
-  to-dos one by one, decided 2026-11-28), the adder subscribed to the
-  to-dos as their creator, and the list's watchers subscribed to them
-  too (decided 2026-11-28, `notifications.md`, "Watching a list"). Live updates reload the list once.
+  without an event each, **one event** "added 12 to-dos to Launch"
+  (`added_todos` on the list), the adder subscribed to the to-dos as
+  their creator, and the list's watchers subscribed to them too
+  (decided 2026-11-28, `notifications.md`, "Watching a list"). Live
+  updates reload the list once.
+- **Who's told** (decided 2026-12-07 by the user, replacing "created
+  silently" of 2026-11-22: "To do items added from text should be
+  batched but I don't think it makes sense to not tell anyone about
+  them. I was worried about a notification avalanche."): the one event
+  tells, **one notification per person and adding**, never one per
+  to-do: the list's watchers (its subscribers on "only what concerns me"
+  aren't told, like new to-dos one by one, decided 2026-11-28) and the
+  people the to-dos' titles and notes mention. The mentions are stored
+  as `create_todo()` stores them (`mentions.update()`: those who see the
+  to-dos and whom the adder may know, `access.md`; the mentioned
+  subscribed to their to-dos), so a later edit doesn't mention them
+  again; the event lists them (`mentioned`) and the to-dos mentioning
+  them (`mentioning`, `notify.event_mentions()`). A mention removed
+  before the mail goes like any other (`forget_mentions()`), unless
+  another to-do of the adding still mentions the person. Clients hear
+  only of to-dos they see: the event is the list's, internal for an
+  internal list, and clients can't be mentioned there. The mail and the
+  lantern say "Bob added 12 to-dos." about the list ("You were
+  mentioned." in the lantern and the push). Nobody is assigned, so
+  nobody is told as an assignee. The existing batching was reused: the
+  list's one event, not a batch of `created` events (the upload
+  batches, `lantern.Batch`), which would have needed new wording.
+- **Files** in the notes are linked as the to-do form links them
+  (`attachments.link()`, `specs/files.md`): the adder's own uploads
+  join the to-do, references to other items' files the adder sees get
+  rows of the to-do's own, credited to the adder (decided 2026-12-07 by
+  the user, verification round 19: other items' files stayed
+  "attachment" for good, an own upload was deleted the next day).
 - **Visibility** is the list's: the to-dos inherit it.
 - **Who:** whoever may add to-dos to the list. Headings that need a new
   group follow the rule for creating groups (`access.md`: clients only
@@ -138,7 +169,8 @@ disabled and the preview says why.
 
 - Parser tests with the examples above (headings to existing and new
   groups, nesting into notes, ticked items, plain lines, paragraphs
-  left out, long titles); the operation (one event, silent to-dos,
+  left out, long titles); the operation (one event telling the
+  watchers and the mentioned once each,
   visibility, a client's group rule); the modal as staff and client,
   the API with `preview`, the CLI.
 - Browser tests for dropping a file onto a list and onto a list on the
