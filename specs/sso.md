@@ -174,7 +174,10 @@ one), so codes and passkeys keep working for staff.
   websockets check theirs again. It runs again after the commit
   (`enforce_required_now_and_after_commit()`), so what other requests
   made meanwhile goes too; also after changing the domains of an
-  organization requiring it.
+  organization requiring it. What it deletes and cuts is locked before
+  anything else, as deactivating does (`locks.lock_sign_in()`, decided
+  2026-12-08 by the user, verification round 21: their own API request
+  or sign-in deadlocked with it; `access.md`).
 - **Sessions:** signing in through a provider keeps what counted in the
   server-side session (`biwak_sso`, `sso.remember_sign_in()`: person,
   address, organization, provider, `hd`, `tid`, time).

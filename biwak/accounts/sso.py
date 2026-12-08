@@ -428,14 +428,19 @@ def enforce_required(users):
     from django.db.models import F
 
     from biwak.accounts.models import APIToken, CalendarToken
+    from biwak.projects import locks
 
     current = getattr(context.request, "session", None)
     current_key = getattr(current, "session_key", None)
-    users = list(users)
-    for user in users:
-        org = required_organization(user)
-        if org is None:
-            continue
+    required = [(user, org) for user in users if (org := required_organization(user))]
+    # What it deletes and cuts is locked first in the operation, as ending
+    # somebody's access does (decided 2026-12-08 by the user, verification
+    # round 21: their own request, or a sign-in recording its
+    # authenticator's use, deadlocked with it)
+    locks.check_sign_in_locked(
+        [user for user, _org in required], why="Requiring single sign-on"
+    )
+    for user, org in required:
         Authenticator.objects.filter(user=user).delete()
         APIToken.objects.filter(
             user=user, expires_at__gt=F("created_at") + SSO_MAX_AGE

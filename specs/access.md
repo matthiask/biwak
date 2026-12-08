@@ -530,7 +530,19 @@ on the hot path.
     its authenticator's use each held a row it deleted and then waited
     for the person's). Their own
     request finishes first; one waiting for the deactivation finds its
-    token gone and is refused (401). The order check makes it the first
+    token gone and is refused (401). Requiring single sign-on of people
+    (`sso.enforce_required()`: switching an organization to it, changing
+    its domains, moving somebody into it on the pages, the API or the
+    Django admin, merging into it) deletes and cuts the same rows, so it
+    locks them first the same way (decided 2026-12-08 by the user,
+    verification round 21: their own request, or a sign-in recording its
+    authenticator's use, deadlocked with it): the people moving in, or
+    all the organization's people before its row
+    (`org_ops.lock_sign_in_of()`). Read before the locks, somebody who
+    joined meanwhile, or an organization that came to require it
+    meanwhile, is "busy, try again" (`org_ops.check_sign_in_locked()`);
+    under `CHECK_LOCK_ORDER` `enforce_required()` without their sign-in
+    locked in the operation is a `LockOrderError`. The order check makes it the first
     lock of the operation (`LockOrderError` after a project lock, a row
     lock or a write; taken once per transaction). The jobs
     writing in many projects work per project, each in a transaction of

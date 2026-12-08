@@ -769,7 +769,7 @@ def lock_sign_in(people):
     pks = {getattr(user, "pk", user) for user in people} - {None}
     if not pks or not connection.in_atomic_block:
         return
-    if pks <= {pk for mark in _marks(WHOLE) for pk in mark.sign_in}:
+    if pks <= sign_in_locked():
         return
     _check_sign_in(pks)
     for model in _sign_in_models():
@@ -781,6 +781,28 @@ def lock_sign_in(people):
             .values_list("pk", flat=True)
         )
     connection.on_commit(_Mark(sign_in=pks))
+
+
+def sign_in_locked():
+    """The people whose sign-in the operation locked (``lock_sign_in()``):
+    the transaction's in production, in a ``TestCase`` the outermost atomic
+    block's outside its own"""
+    return {pk for mark in _marks(_scope() or WHOLE) for pk in mark.sign_in}
+
+
+def check_sign_in_locked(people, *, why):
+    """``LockOrderError`` (``CHECK_LOCK_ORDER``) when the operation
+    changes the sign-in of ``people`` (users or ids) without having locked
+    it first (``lock_sign_in()``); ``why`` says what changes it"""
+    pks = {getattr(user, "pk", user) for user in people} - {None}
+    scope = _scope()
+    if not pks or not settings.CHECK_LOCK_ORDER or scope is None:
+        return
+    if missing := pks - sign_in_locked():
+        raise LockOrderError(
+            f"{why} changes the sign-in of {sorted(missing)} without"
+            " lock_sign_in() first in the operation"
+        )
 
 
 def _check_sign_in(pks):
