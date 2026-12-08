@@ -205,7 +205,11 @@ outside changed nothing but fields the batch changed (decided
   (found 2026-12-08, verification round 21: the match ran from the first
   `[@` to the last mention on the line, every save stripped the
   backticks between, `plain()` swallowed the sentence, and 0033 did the
-  same to stored texts). `frontend/editor/plugins.js` reads only the
+  same to stored texts: a text still as 0033 left it gets its value
+  from before, from the audit log, cleaned the right way,
+  `items/migrations/0036_mention_labels_restored.py`; decided
+  2026-12-08 by the user; doc versions aren't in the audit log and stay).
+  `frontend/editor/plugins.js` reads only the
   syntax the `@` list gives. **Stored neutral
   labels** ("Someone at Old Ltd", "Jemand von …", in the typist's
   language, stale after renames and moves) are shown as the reader's
