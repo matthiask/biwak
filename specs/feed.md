@@ -80,6 +80,14 @@ From the events (`biwak/activity/`, `notifications.md`);
   every comment above them, as before. Home, the project page's latest
   events and a person's page merge what they fetched and don't fetch
   more.
+- **Visibility changing between pages** (decided 2026-12-08 by the
+  user, verification round 20): an item restored, moved in or out, or
+  a filter's kind changing between loading two pages can leave a
+  conversation's older comments of that day on no page of that pass;
+  accepted, right again on reload.
+- **No cap on a conversation's length** (decided 2026-12-08 by the
+  user, verification round 20): a whole day's conversation comes
+  complete on its page, however long.
 - **A page has 50 events of its own** (decided 2026-12-08 by the user,
   verification round 20: "Older" never leads to an empty page): its own
   events are those which aren't older comments of a conversation
@@ -108,6 +116,18 @@ From the events (`biwak/activity/`, `notifications.md`);
   database's, decided 2026-12-08, verification round 20), 50 events of
   its own a page (see above), on the index `(-created_at, -id)` (about 1 ms per page on 240,000
   events, checked with `EXPLAIN` for staff, clients and per project).
+  Measured again with the conversations' exclusion (2026-12-08,
+  verification round 20; `EXPLAIN ANALYZE` on 206,000 made-up events in
+  6 projects, for a client, a team filter and staff, 100, 2,000 and
+  20,000 events deep): the next page's query runs on the index, the
+  exclusion's comments of the cursor's day on the same index (a bitmap
+  scan of that one day), the projects and items for visibility on small
+  hashed subqueries; 8 to 15 ms with `ANALYZE`'s overhead, the same at
+  every depth, the next page's `EXISTS` 1.5 to 5.5 ms. It found that the
+  cursor's `created_at < t OR (created_at = t AND id < i)` alone didn't
+  start the index scan at the cursor: the scan read every event above it
+  (20,000 deep: 85 to 210 ms); `feed._below()` adds `created_at <= t`,
+  which does.
 - **Rendering** per action in one template (`activity/_event.html`) with
   the event's `data` (title at the time, assignees, where it moved);
   later parts add their actions there.
