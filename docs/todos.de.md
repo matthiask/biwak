@@ -31,8 +31,10 @@ oder als Board erscheint.
   hinzugefügt.“), nicht eine pro To-do. Kund:innen hören nur von To-dos,
   die sie sehen. Eine Erwähnung in einer Überschrift ist keine: Die
   Gruppe heisst „Frag @Ada“. Die Benachrichtigung zählt die To-dos, die noch in der
-  Liste sind; eines, das vor der Mail in eine andere Liste oder in den
-  Papierkorb verschoben wird, erwähnt niemanden mehr.
+  Liste sind. Eines, das vor der Mail in den Papierkorb kommt, erwähnt
+  niemanden mehr; eines, das in eine andere Liste verschoben wird,
+  erreicht die darin Erwähnten weiterhin, wenn sie es dort sehen, und
+  zählt für sie.
 - **Gruppen** sind Karten in einer Liste, jede mit ihrem Namen als
   Überschrift („Neue Gruppe“); die To-dos ausserhalb von Gruppen kommen
   zuerst, in einer eigenen Karte. Das „…“ neben dem Namen einer Gruppe

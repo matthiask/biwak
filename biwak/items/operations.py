@@ -2437,10 +2437,10 @@ def move_todos(
     # Moved in from another list (or project): the list's watchers follow
     # them like new to-dos (decided 2026-11-28)
     subscribe_watchers(todolist, [i for i in items if i.pk in moved_in])
-    # Added from text and moved away before the mail: the adding no longer
-    # tells of their mentions (decided 2026-12-08 by the user,
-    # verification round 20)
-    forget_left([i for i in items if i.pk in moved_in])
+    # Added from text and moved away before the mail: the adding tells of
+    # their mentions only those who see them there (decided 2026-12-08 by
+    # the user, verification round 21: mentions follow the to-do)
+    forget_left([i for i in items if i.pk in moved_in], moved=True)
     # Into an internal list: who can't open them any more is unassigned
     # (decided 2026-11-29 by the user, verification round 5)
     unassign_hidden(list(moved_in), actor=actor)

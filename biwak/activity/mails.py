@@ -23,7 +23,7 @@ from django.utils.translation import gettext as _, gettext_lazy, ngettext
 from biwak.accounts.languages import language_for
 from biwak.accounts.models import MailDelivery, User
 from biwak.activity import digest, feed, mentions
-from biwak.activity.models import Action, Notification
+from biwak.activity.models import Action, Mention, Notification
 from biwak.activity.operations import is_subscribed
 from biwak.api_conventions import absolute
 from biwak.files import references
@@ -239,8 +239,10 @@ def describe(event, user):
 def added_count(event, user):
     """How many of the to-dos an ``added_todos`` event added the person
     sees in the list now, not trashed nor moved away (decided 2026-12-08
-    by the user, verification round 20); the count of the adding for
-    events from before (no ``added``)"""
+    by the user, verification round 20), and those mentioning them they
+    see where they were moved (mentions follow the to-do, decided
+    2026-12-08 by the user, verification round 21); the count of the
+    adding for events from before (no ``added``)"""
     add_added_counts([event], user)
     return event.added_counts[user.pk]
 
@@ -261,11 +263,21 @@ def add_added_counts(events, user):
         if ids
         else ()
     )
+    mentioning = set(
+        Mention.objects.filter(user=user, item__in=parents, comment=None).values_list(
+            "item", flat=True
+        )
+        if parents
+        else ()
+    )
     for event in events:
         if not hasattr(event, "added_counts"):
             event.added_counts = {}
         event.added_counts[user.pk] = (
-            sum(parents.get(pk) == event.item_id for pk in event.data["added"])
+            sum(
+                pk in parents and (parents[pk] == event.item_id or pk in mentioning)
+                for pk in event.data["added"]
+            )
             if "added" in event.data
             else event.data.get("todos", 0)
         )

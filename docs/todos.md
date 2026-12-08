@@ -25,8 +25,10 @@ title, a description, and whether it's shown as a list or a board.
   text) get one notification for all of them ("Ada added 12 to-dos."),
   not one per to-do. Clients only hear about to-dos they can see. A
   mention in a heading isn't one: the group is called "Ask @Ada". The
-  notification counts the to-dos still in the list; one moved to another
-  list or into the trash before the mail no longer mentions anybody.
+  notification counts the to-dos still in the list. One moved into the
+  trash before the mail no longer mentions anybody; one moved to another
+  list still tells the people it mentions who can see it there, and
+  counts for them.
 - **Groups** are cards inside a list, each with its name as the heading
   ("New group"); the to-dos outside groups come first, in a card of
   their own. The "…" next to a group's name edits it (its name and a

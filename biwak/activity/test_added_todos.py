@@ -88,10 +88,13 @@ class ForgettingTest(AddedTodosBase, TestCase):
 
 @override_settings(BASE_URL="https://biwak.example.org")
 class MovedAwayTest(AddedTodosBase, TestCase):
-    """A to-do added from text and trashed or moved away before the mail
-    drops its mentions, as removing them does (decided 2026-12-08 by the
-    user, verification round 20: a client was still told of a to-do moved
-    into an internal list)"""
+    """A to-do added from text and trashed before the mail drops its
+    mentions, as removing them does (decided 2026-12-08 by the user,
+    verification round 20). Moved away, its mentions follow it, as a form's
+    to-do's do: told while they see it in its new place (decided 2026-12-08
+    by the user, verification round 21, replacing round 20's "moved away
+    drops its mentions"; a client was still told of a to-do moved into an
+    internal list)"""
 
     def mailed(self):
         Notification.objects.update(created_at=timezone.now() - dt.timedelta(hours=1))
@@ -122,14 +125,47 @@ class MovedAwayTest(AddedTodosBase, TestCase):
             ops.move_todos([call], todolist=self.internal, actor=self.ada)
         self.assertEqual(self.mailed(), [])
 
+    def test_a_form_created_to_do_moved_where_they_see_it(self):
+        """The control: a to-do created by the form still tells of its
+        mention after moving into a list the person sees"""
+        Event.objects.all().delete()
+        with self.captureOnCommitCallbacks(execute=True):
+            call = ops.create_todo(
+                todolist=self.list, title=f"Call {syntax(self.bob)}", creator=self.ada
+            )
+        with self.captureOnCommitCallbacks(execute=True):
+            ops.move_todos([call], todolist=self.internal, actor=self.ada)
+        self.assertEqual(self.mailed(), [self.bob.email])
+
+    def test_moved_where_they_see_it(self):
+        self.add(f"- Call {syntax(self.bob)}\n- Other\n")
+        call = self.todo(f"Call {syntax(self.bob)}")
+        with self.captureOnCommitCallbacks(execute=True):
+            ops.move_todos([call], todolist=self.internal, actor=self.ada)
+        self.assertEqual(self.mailed(), [self.bob.email])
+        self.assertIn("Ada Example added 2 to-dos.", mail.outbox[0].body)
+        notification = Notification.objects.get(user=self.bob)
+        self.assertTrue(lantern.prepare([notification], self.bob)[0].mentioned)
+
+    def test_the_only_one_moved_where_they_see_it(self):
+        """Counted where it is now: the list has none of the adding left"""
+        self.add(f"- Call {syntax(self.bob)}\n")
+        call = self.todo(f"Call {syntax(self.bob)}")
+        with self.captureOnCommitCallbacks(execute=True):
+            ops.move_todos([call], todolist=self.internal, actor=self.ada)
+        self.assertEqual(self.mailed(), [self.bob.email])
+        self.assertIn("Ada Example added 1 to-do.", mail.outbox[0].body)
+
     def test_moved_to_another_project(self):
         other = project("Other", members=[self.ada, self.bob])
         target = ops.create_list(project=other, title="Elsewhere", creator=self.ada)
         self.add(f"- Call {syntax(self.cleo)}\n- Ask {syntax(self.bob)}\n")
         call = self.todo(f"Call {syntax(self.cleo)}")
+        ask = self.todo(f"Ask {syntax(self.bob)}")
         with self.captureOnCommitCallbacks(execute=True):
-            ops.move_todos_to([call], todolist=target, actor=self.ada)
+            ops.move_todos_to([call, ask], todolist=target, actor=self.ada)
         self.assertEqual(self.mailed(), [self.bob.email])
+        self.assertFalse(Notification.objects.filter(user=self.cleo).exists())
 
     def test_trashed(self):
         """Staff too: not told as mentioned"""
@@ -150,21 +186,33 @@ class MovedAwayTest(AddedTodosBase, TestCase):
         self.assertEqual(self.mailed(), [self.bob.email])
         self.assertNotIn("You were mentioned", mail.outbox[0].body)
 
-    def test_another_to_do_still_mentions_them(self):
+    def test_trashed_another_to_do_still_mentions_them(self):
         self.add(f"- Call {syntax(self.bob)}\n- Ask {syntax(self.bob)}\n")
         call = self.todo(f"Call {syntax(self.bob)}")
         with self.captureOnCommitCallbacks(execute=True):
-            ops.move_todos([call], todolist=self.internal, actor=self.ada)
+            ops.trash(call, actor=self.ada)
         self.assertEqual(self.mailed(), [self.bob.email])
 
-    def test_both_moved_away(self):
-        self.add(f"- Call {syntax(self.bob)}\n- Ask {syntax(self.bob)}\n- Other\n")
-        todos = [
-            self.todo(f"Call {syntax(self.bob)}"),
-            self.todo(f"Ask {syntax(self.bob)}"),
-        ]
+    def test_both_moved_out_of_sight_one_after_the_other(self):
+        """The other to-do mentioning them counts only while they see it"""
+        self.add(f"- Call {syntax(self.cleo)}\n- Ask {syntax(self.cleo)}\n- Other\n")
+        for title in [f"Call {syntax(self.cleo)}", f"Ask {syntax(self.cleo)}"]:
+            with self.captureOnCommitCallbacks(execute=True):
+                ops.move_todos(
+                    [self.todo(title)], todolist=self.internal, actor=self.ada
+                )
+        self.assertEqual(self.mailed(), [])
+        self.assertFalse(Notification.objects.filter(user=self.cleo).exists())
+
+    def test_moved_out_of_sight_and_back(self):
+        """Nobody is told again"""
+        self.add(f"- Call {syntax(self.cleo)}\n- Other\n")
+        call = self.todo(f"Call {syntax(self.cleo)}")
         with self.captureOnCommitCallbacks(execute=True):
-            ops.move_todos(todos, todolist=self.internal, actor=self.ada)
+            ops.move_todos([call], todolist=self.internal, actor=self.ada)
+        call.refresh_from_db()
+        with self.captureOnCommitCallbacks(execute=True):
+            ops.move_todos([call], todolist=self.list, actor=self.ada)
         self.assertEqual(self.mailed(), [])
 
 
@@ -205,6 +253,26 @@ class CountTest(AddedTodosBase, TestCase):
             ops.trash(self.todo("One"), actor=self.ada)
             ops.trash(self.todo("Two"), actor=self.ada)
         self.assertEqual(self.mailed(), {})
+
+    def test_all_gone_then_restored_or_moved_back(self):
+        """The adding still tells nobody (decided 2026-12-08 by the user, verification round
+        21)"""
+        self.add("- One\n- Two\n")
+        one, two = self.todo("One"), self.todo("Two")
+        with self.captureOnCommitCallbacks(execute=True):
+            ops.trash(one, actor=self.ada)
+            ops.move_todos([two], todolist=self.internal, actor=self.ada)
+        self.assertEqual(self.mailed(), {})
+        one.refresh_from_db()
+        two.refresh_from_db()
+        with self.captureOnCommitCallbacks(execute=True):
+            ops.restore(one, actor=self.ada)
+            ops.move_todos([two], todolist=self.list, actor=self.ada)
+        # The restoring tells the to-do's subscribers, as any restoring
+        self.assertNotIn("added", self.mailed().get(self.bob.email, ""))
+        self.assertFalse(
+            Notification.objects.filter(event__action=Action.ADDED_TODOS).exists()
+        )
 
     def test_the_api_names_only_to_dos_the_reader_sees(self):
         self.add(f"- Call {syntax(self.cleo)}\n- Ask {syntax(self.bob)}\n")
