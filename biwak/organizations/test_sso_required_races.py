@@ -17,7 +17,8 @@ from biwak.items.models import Todo
 from biwak.items.test_lock_order import Race
 from biwak.organizations import operations as org_ops
 from biwak.organizations.models import Kind, Organization
-from biwak.projects.locks import LockOrderError
+from biwak.projects import locks
+from biwak.projects.locks import Busy, LockOrderError
 from biwak.test_utils import SSO_PROVIDERS, organization, person, project
 
 
@@ -211,6 +212,25 @@ class EnforcingLockOrderTest(TestCase):
             transaction.atomic(),
         ):
             sso.enforce_required([cleo])
+
+    def test_required_after_reading_it(self):
+        """The organization read before the locks didn't require single
+        sign-on (or the person wasn't in it): required under its row's lock,
+        "try again", which then locks their sign-in first"""
+        group = organization(
+            "Acme Group",
+            kind=Kind.CLIENT,
+            domains=["acme-group.example"],
+            signin="sso_required",
+            idp="google",
+        )
+        cleo = person("Cleo", client=True, organization=group)
+        with transaction.atomic():
+            with self.assertRaises(Busy):
+                org_ops.check_sign_in_locked(group, [cleo])
+            locks.lock_sign_in([cleo])
+            org_ops.check_sign_in_locked(group, [cleo.pk])
+            org_ops.check_sign_in_locked(None, [cleo])
 
     def test_moved_in_the_django_admin(self):
         # Locked before the person's projects and row

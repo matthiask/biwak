@@ -19,6 +19,7 @@ from django.contrib.messages.middleware import MessageMiddleware
 from django.contrib.sessions.middleware import SessionMiddleware
 from django.core import mail
 from django.core.cache import cache
+from django.core.exceptions import PermissionDenied
 from django.http import HttpResponse
 from django.test import Client, RequestFactory, TestCase, override_settings
 from django.utils import timezone
@@ -610,3 +611,11 @@ class CalendarTest(RequiredTestCase):
         self.assertContains(response, "there is none")
         self.client.post("/accounts/calendar/")
         self.assertEqual(CalendarToken.objects.filter(user=self.cleo).count(), 1)
+
+    def test_renewing_refused(self):
+        """Moved into an organization requiring single sign-on while the
+        request waited: no new link (verification round 21)"""
+        self.require()
+        with self.assertRaisesMessage(PermissionDenied, "requires single sign-on"):
+            CalendarToken.renew(self.cleo)
+        self.assertFalse(CalendarToken.objects.exists())
