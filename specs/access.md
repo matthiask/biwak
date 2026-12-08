@@ -523,7 +523,12 @@ on the hot path.
     API tokens (decided 2026-12-08 by the user, verification round 20:
     every request of a token updates its row first and then waits for
     project locks and rows, the person's own too; deleting the tokens
-    after the deactivation's locks was a deadlock, a 500). Their own
+    after the deactivation's locks was a deadlock, a 500), and the rest
+    of their sign-in: authenticators, calendar links, push devices and
+    sessions (found 2026-12-08, the risks of verification round 20: a
+    new calendar link, a device changing hands and a sign-in recording
+    its authenticator's use each held a row it deleted and then waited
+    for the person's). Their own
     request finishes first; one waiting for the deactivation finds its
     token gone and is refused (401). The order check makes it the first
     lock of the operation (`LockOrderError` after a project lock, a row

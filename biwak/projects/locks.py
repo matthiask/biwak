@@ -739,9 +739,12 @@ def _check_values(wanted):
 
 
 def _sign_in_models():
-    from biwak.accounts.models import APIToken
+    from allauth.mfa.models import Authenticator
+    from allauth.usersessions.models import UserSession
 
-    return [APIToken]
+    from biwak.accounts.models import APIToken, CalendarToken, PushSubscription
+
+    return [APIToken, Authenticator, CalendarToken, PushSubscription, UserSession]
 
 
 def lock_sign_in(people):
@@ -754,8 +757,15 @@ def lock_sign_in(people):
     locks and rows, their own too; deleting the tokens after the
     deactivation's locks closed the cycle (a deadlock, a 500). This way
     their request finishes first, and one waiting for the deactivation
-    finds its token gone (401). Taken once per transaction: locked
-    already, nothing more."""
+    finds its token gone (401). The rest of their sign-in the same way
+    (found 2026-12-08, the risks of verification round 20): a new
+    calendar link deletes the old one and names them in the new one, a
+    device subscribed by somebody else deletes its subscription and names
+    the new person, a sign-in records its authenticator's use and then
+    writes their row; sessions for good measure (requests end them
+    holding nothing else). Resetting doesn't delete calendar links, and
+    deactivating no authenticators: locked anyway, one rule. Taken once
+    per transaction: locked already, nothing more."""
     pks = {getattr(user, "pk", user) for user in people} - {None}
     if not pks or not connection.in_atomic_block:
         return
@@ -817,7 +827,8 @@ OUTSIDE_PROJECTS = re.compile(
     r'|INSERT INTO "organizations_organization")'
     r'|^\s*SELECT .* FROM "inbound_replytoken" .*'
     r'FOR UPDATE OF "inbound_replytoken"\s*$'
-    r'|^\s*SELECT .* FROM "(?P<sign_in>accounts_apitoken)" .*'
+    r'|^\s*SELECT .* FROM "(?P<sign_in>accounts_apitoken|accounts_calendartoken'
+    r'|accounts_pushsubscription|mfa_authenticator|usersessions_usersession)" .*'
     r'FOR UPDATE OF "(?P=sign_in)"\s*$',
     re.DOTALL,
 )
