@@ -38,7 +38,11 @@ from biwak.organizations.names import (
 from biwak.projects.models import knows_everybody, knows_people_of
 
 
-MENTION = re.compile(r"\[@([^\]\n]*)\]\(person:(\d+)\)")
+# A backslash escapes what follows it in the label, as the pages' parser
+# reads it: "[@Bob\](person:1)" is text, not a mention (verification
+# round 20's risks), "[@Cleo \[x\]](person:1)" (the editor's escaped
+# brackets) a mention; as ``frontend/editor/plugins.js``
+MENTION = re.compile(r"\[@((?:[^\]\n\\]|\\.)*)\]\(person:(\d+)\)")
 # What the API (and later mail replies) may write instead of the syntax:
 # ``@ada@example.org``, or ``@Ada`` when exactly one person matches
 MENTION_EMAIL = re.compile(r"(?<![\w@\[])@([\w.+-]+@[\w-]+(?:\.[\w-]+)+)")
@@ -339,13 +343,22 @@ def resolve(item, text, *, author, previous=""):
     return "".join(result)
 
 
+def clean_label(label):
+    """A label as written in the syntax without backticks and backslashes
+    (decided 2026-12-08 by the user, verification round 20: a backtick
+    made code of the rest of the paragraph); escaped brackets stay
+    escaped, as the editors' serializers write them"""
+    return re.sub(r"\\([\[\]])|[`\\]", lambda m: m[0] if m[1] else "", label)
+
+
 def safe_labels(text, previous=""):
     """The syntax's labels safe for every reader (``mention_label()``): an
     address or its local part written as the label is the neutral name
     (the API, mail replies, and forms of pages, where it's typed by hand:
-    verification round 8). Mentions already in ``previous`` (the text
-    before) stay as they are: saving a text unchanged changes nothing
-    (found 2026-11-29, verification round 9)."""
+    verification round 8), without backticks and backslashes
+    (``clean_label()``, verification round 20). Mentions already in
+    ``previous`` (the text before) stay as they are: saving a text
+    unchanged changes nothing (found 2026-11-29, verification round 9)."""
     if "](person:" not in (text or ""):
         return text
     kept = {match[0] for match in MENTION.finditer(previous or "")}
@@ -354,11 +367,14 @@ def safe_labels(text, previous=""):
     def label(match):
         if match[0] in kept:
             return match[0]
+        clean = clean_label(match[1])
         if user := written.get(int(match[2])):
-            safe = mention_label(user, match[1])
-            if safe != match[1]:
-                return f"[@{safe_label(safe)}](person:{match[2]})"
-        return match[0]
+            safe = mention_label(user, clean)
+            if safe != clean:
+                clean = safe_label(safe)
+        if clean == match[1]:
+            return match[0]
+        return f"[@{clean}](person:{match[2]})"
 
     return MENTION.sub(label, text)
 

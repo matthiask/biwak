@@ -187,7 +187,18 @@ outside changed nothing but fields the batch changed (decided
   server's of live docs (`richtext/serialize.py`, the parity test's
   random labels have both; found 2026-12-08, verification round 20: an
   old label kept its backtick, inline code typed later made a file's
-  reference code, the file deleted). **Stored neutral
+  reference code, the file deleted). Every label new in a save loses
+  them, through every entry point: the API, the CLI, mail replies, the
+  pages' forms, adding from text (`mentions.safe_labels()`,
+  `clean_label()`; escaped brackets stay escaped, as the editors write
+  them), and labels stored before lost them in a migration
+  (`items/migrations/0033_mention_labels_cleaned.py`: labels only, not
+  in code; decided 2026-12-08 by the user, verification round 20:
+  hand-typed labels were stored as written). A backslash in the syntax
+  escapes what follows it, as the pages read it: `[@Bob\](person:12)`
+  is text everywhere, not a mention to the server and text to the pages
+  (`mentions.MENTION`, as `frontend/editor/plugins.js`; found
+  2026-12-08, verification round 20's risks). **Stored neutral
   labels** ("Someone at Old Ltd", "Jemand von …", in the typist's
   language, stale after renames and moves) are shown as the reader's
   current name for the person, in the reader's language (decided

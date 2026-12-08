@@ -147,6 +147,19 @@ class MailClientsTest(ReceiveMixin, ReplyTestCase):
         )
         self.assertTrue(Mention.objects.filter(user=olga).exists())
 
+    def test_a_label_with_a_backtick(self):
+        """Labels new in a reply lose backticks and backslashes (decided
+        2026-12-08, verification round 20)"""
+        mail = sample(
+            "gmail_en.eml",
+            self.token(),
+            replace=[
+                ("@bea@example.org can", f"[@Be`a\\\\](person:{self.bea.pk}) can")
+            ],
+        )
+        message = self.receive(mail)
+        self.assertIn(f"[@Bea](person:{self.bea.pk}) can", message.comment.content)
+
     def test_attachments(self):
         message = self.receive(sample("apple_mail_en.eml", self.token()))
         attachment = Attachment.objects.get()
