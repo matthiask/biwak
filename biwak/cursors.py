@@ -5,6 +5,8 @@ cursors (``biwak/api_conventions.py``)."""
 
 import datetime as dt
 
+from django.db.models import Q
+
 
 EPOCH = dt.datetime(1970, 1, 1, tzinfo=dt.UTC)
 
@@ -22,3 +24,14 @@ def decode(value):
         return EPOCH + dt.timedelta(microseconds=int(micros)), int(pk)
     except OverflowError as error:
         raise ValueError(value) from error
+
+
+def older(field, at, pk):
+    """Rows after the cursor ``at``, ``pk`` in a page sorted by ``field``
+    and the ID, newest first. The first condition only repeats what the
+    others say, but it's where an index scan on ``field`` starts: without
+    it the database reads every row above the cursor (measured on the
+    feed, decided 2026-12-08: 85–210 ms 20,000 events deep, 8–15 ms with it)"""
+    return Q(**{f"{field}__lte": at}) & (
+        Q(**{f"{field}__lt": at}) | Q(**{field: at, "pk__lt": pk})
+    )

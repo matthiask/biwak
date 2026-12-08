@@ -604,9 +604,7 @@ def page(user, *, unread=None, mentions=False, before=None, size=50):
     )
     if before:
         at, pk = cursors.decode(before)
-        notifications = notifications.filter(
-            models.Q(created_at__lt=at) | models.Q(created_at=at, pk__lt=pk)
-        )
+        notifications = notifications.filter(cursors.older("created_at", at, pk))
     rows = list(notifications[: size + 1])
     more = len(rows) > size
     rows = rows[:size]

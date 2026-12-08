@@ -144,11 +144,7 @@ def _day_range(day):
 
 
 def _below(created_at, pk):
-    # The first condition is the index's start, without it the database
-    # reads every event above the cursor
-    return Q(created_at__lte=created_at) & (
-        Q(created_at__lt=created_at) | Q(created_at=created_at, pk__lt=pk)
-    )
+    return cursors.older("created_at", created_at, pk)
 
 
 # Reads of a page at most while conversations' older comments take the

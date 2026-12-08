@@ -3471,6 +3471,6 @@ moved into such an organization) updates API tokens and deletes calendar
 links under project locks, the deactivation's deadlock shape
 (`sso.enforce_required()`, `organizations/operations.py:797,946,1217`);
 a covered `lock_access(admins=True)` re-locks admins after writes
-(`locks.py:535-545`); the lantern, search, the files board and the
-items' paging use the same cursor condition the feed had
-(`created_at < t OR …` without `created_at <= t`): slow deep down.
+(`locks.py:535-545`). The lantern, search, the files board and
+completed to-dos page with the feed's cursor condition now
+(`cursors.older()`, 2026-12-08).

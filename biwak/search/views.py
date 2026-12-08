@@ -1,7 +1,6 @@
 """The search page (specs/search.md)"""
 
 from django import forms
-from django.db.models import Q
 from django.http import HttpResponseBadRequest
 from django.shortcuts import render
 from django.urls import reverse
@@ -73,9 +72,7 @@ def search(request):
                 updated_at, pk = cursors.decode(before)
             except ValueError:
                 return HttpResponseBadRequest("Invalid cursor.")
-            found = found.filter(
-                Q(updated_at__lt=updated_at) | Q(updated_at=updated_at, pk__lt=pk)
-            )
+            found = found.filter(cursors.older("updated_at", updated_at, pk))
         page = list(found[: queries.PAGE_SIZE + 1])
         more = len(page) > queries.PAGE_SIZE
         page = page[: queries.PAGE_SIZE]

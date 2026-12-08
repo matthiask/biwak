@@ -2,7 +2,6 @@
 
 from django import forms
 from django.core.exceptions import PermissionDenied
-from django.db.models import Q
 from django.http import HttpResponseBadRequest
 from django.shortcuts import redirect, render
 from django.utils.translation import gettext_lazy as _
@@ -44,7 +43,7 @@ def project_messages(request, pk):
             at, last = cursors.decode(before)
         except ValueError:
             return HttpResponseBadRequest("Invalid cursor.")
-        latest = latest.filter(Q(sort_at__lt=at) | Q(sort_at=at, pk__lt=last))
+        latest = latest.filter(cursors.older("sort_at", at, last))
     else:
         pinned = list(pinned_messages(messages))
     rows = list(latest[: PAGE_SIZE + 1])

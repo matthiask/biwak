@@ -6,7 +6,6 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_not_required
 from django.core.exceptions import BadRequest, PermissionDenied
 from django.core.validators import MinValueValidator
-from django.db.models import Q
 from django.http import (
     Http404,
     HttpResponse,
@@ -272,9 +271,7 @@ def _completed_page(todos, *, size, before=None):
             at, pk = cursors.decode(before)
         except ValueError as error:
             raise Http404("Bad cursor") from error
-        todos = todos.filter(
-            Q(todo__completed_at__lt=at) | Q(todo__completed_at=at, pk__lt=pk)
-        )
+        todos = todos.filter(cursors.older("todo__completed_at", at, pk))
     rows = list(todos.order_by("-todo__completed_at", "-pk")[: size + 1])
     more = len(rows) > size
     rows = rows[:size]
