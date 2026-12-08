@@ -391,12 +391,15 @@ def notify(event_pk, *, only=None):
 def event_mentions(event):
     """The mentions an event tells of: its comment's for ``commented``
     (``data["comment"]``, its ID), those of the to-dos added from text
-    for ``added_todos`` (``data["mentioning"]``), the item's own texts'
-    for the others"""
+    for ``added_todos`` (``data["mentioning"]``) still in the list and
+    not trashed (``forget_left()``), the item's own texts' for the
+    others"""
     if event.action == Action.ADDED_TODOS:
         return Mention.objects.filter(
-            item__in=event.data.get("mentioning", ()), comment=None
-        )
+            item__in=event.data.get("mentioning", ()),
+            item__parent=event.item_id,
+            comment=None,
+        ).exclude(item__status=Status.TRASHED)
     comment = event.data.get("comment") if event.action == Action.COMMENTED else None
     return Mention.objects.filter(item=event.item_id, comment=comment)
 
@@ -515,6 +518,29 @@ def told_anyway(event, user_id, since):
     return effective_level(user, item) == NotificationLevel.EVERYTHING
 
 
+def forget_left(todos):
+    """To-dos added from text left their list, moved away or trashed,
+    before the mail: the list's ``added_todos`` event drops their mentions
+    as if they had been removed (``forget_mentions()``), unless another
+    to-do of the adding still in the list mentions the person (decided
+    2026-12-08 by the user, verification round 20: a client mentioned was
+    still told after the to-do moved into an internal list)"""
+    removed = {}
+    for item_id, user_id, at in Mention.objects.filter(
+        item__in=[todo.pk for todo in todos], comment=None
+    ).values_list("item", "user", "created_at"):
+        removed.setdefault(item_id, {})[user_id] = at
+    for todo in todos:
+        if mentioned := removed.get(todo.pk):
+            forget_mentions(
+                todo,
+                mentioned,
+                only=Event.objects.filter(
+                    action=Action.ADDED_TODOS, data__mentioning__contains=[todo.pk]
+                ),
+            )
+
+
 def forget_mentions(item, removed, *, comment=None, events=(), only=None):
     """A save removed these mentions (``{person ID: when mentioned}``,
     ``mentions.update()``) from the item's texts or from ``comment``: what
@@ -536,7 +562,8 @@ def forget_mentions(item, removed, *, comment=None, events=(), only=None):
     (found 2026-12-02, verification round 12). The subscription the
     mention made stays (decided 2026-12-02: undoing it would need more
     stored data). ``events``: this save's instances, changed in place;
-    ``only``: this event alone (``forget_after_mail()``)."""
+    ``only``: these events alone (``forget_after_mail()``,
+    ``forget_left()``)."""
     if not removed:
         return
     own = {event.pk: event for event in events if event is not None}
@@ -611,7 +638,7 @@ def forget_mentions(item, removed, *, comment=None, events=(), only=None):
 def _telling(item, comment, only):
     """The events telling of the mentions ``forget_mentions()`` forgets"""
     if only is not None:
-        return Event.objects.filter(pk=only.pk, data__has_key="mentioned")
+        return only.filter(data__has_key="mentioned")
     found = Event.objects.filter(item=item, data__has_key="mentioned")
     if comment is not None:
         return found.filter(action=Action.COMMENTED, data__comment=comment.pk)
@@ -654,7 +681,7 @@ def forget_after_mail(pks):
             event.item,
             {notification.user_id: notification.removed_mention_at},
             comment=comment,
-            only=event,
+            only=Event.objects.filter(pk=event.pk),
         )
 
 

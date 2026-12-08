@@ -102,7 +102,16 @@ disabled and the preview says why.
   again forgets only its own event's mention
   (`notify.forget_after_mail()`, found 2026-12-08: for the list's
   event it also dropped a still valid mention of the list's
-  description). Clients hear
+  description). **A to-do trashed or moved away** (to another list or
+  project) before the mail drops its mentions as if they had been
+  removed (decided 2026-12-08 by the user, verification round 20: a
+  client mentioned was still told, mail, lantern and push, after the
+  to-do moved into an internal list): `notify.forget_left()`, called by
+  `trash()` and `move_todos()` (`move_todos_to()` too), and
+  `event_mentions()` counts only the adding's to-dos still in the list
+  and not trashed. Staff too; a watcher of the list is still told of
+  the adding, not as mentioned. Restored or moved back, nobody is told
+  again. Clients hear
   only of to-dos they see: the event is the list's, internal for an
   internal list, and clients can't be mentioned there. The mail and the
   lantern say "Bob added 12 to-dos." about the list ("You were

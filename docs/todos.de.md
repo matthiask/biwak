@@ -28,7 +28,8 @@ oder als Board erscheint.
   Schreibweise `[@Ada](person:12)`; ein einfaches „@Ada“ bleibt Text),
   bekommt eine Benachrichtigung für alle („Ada hat 12 To-dos
   hinzugefügt.“), nicht eine pro To-do. Kund:innen hören nur von To-dos,
-  die sie sehen.
+  die sie sehen. Ein To-do, das vor der Mail in eine andere Liste oder
+  in den Papierkorb verschoben wird, erwähnt niemanden mehr.
 - **Gruppen** sind Karten in einer Liste, jede mit ihrem Namen als
   Überschrift („Neue Gruppe“); die To-dos ausserhalb von Gruppen kommen
   zuerst, in einer eigenen Karte. Das „…“ neben dem Namen einer Gruppe
