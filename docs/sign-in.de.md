@@ -37,7 +37,8 @@ Fingerabdruck.
 **Handy oder Laptop verloren, oder hatte vielleicht jemand anderes
 Zugriff?** Bitte um ein Zurücksetzen: Auf deiner Seite entfernt
 „Anmeldung zurücksetzen…“ deine Authenticator-App, deine Passkeys,
-deine API-Tokens und deine Geräte für Push-Benachrichtigungen, meldet dich überall ab und mailt dir, was entfernt
+deine API-Tokens, deine Geräte für Push-Benachrichtigungen und deinen
+Kalenderlink, meldet dich überall ab und mailt dir, was entfernt
 wurde und von wem. Du meldest dich dann mit einem Code oder über die
 Anmeldung deiner Organisation an und richtest alles neu ein; wo deine
 Organisation einen zweiten Faktor verlangt, führt dich Biwak zuerst
@@ -88,8 +89,8 @@ Jede Organisation entscheidet, wie sich ihre Personen anmelden (Admins
   werden abgelehnt, Passkeys und Authenticator-Apps werden nicht
   angeboten (der Wechsel zu „verlangt“ entfernt sie), und du meldest
   dich alle 24 Stunden wieder über den Provider an, meist mit einem
-  Klick. API-Tokens laufen 24 Stunden nach dem Erstellen ab, und es gibt
-  keine Kalenderlinks.
+  Klick. API-Tokens laufen drei Tage nach dem Tag ab, an dem du sie
+  erstellst, und es gibt keine Kalenderlinks.
 
 Eine Anmeldung mit Google zählt nur für ein Konto, das das Google
 Workspace der Organisation verwaltet (ihre Mail-Domains), mit deiner

@@ -63,7 +63,7 @@
       {% endblocktranslate %}
     {% else %}
       {% blocktranslate trimmed with provider=organization.get_idp_display %}
-        Sign-in: only {{ provider }}; sessions and API tokens last 24 hours.
+        Sign-in: only {{ provider }}; sessions last 24 hours, API tokens three days after the day they were created.
       {% endblocktranslate %}
     {% endif %}
     {% if organization.two_factor_required %}

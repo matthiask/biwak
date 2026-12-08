@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Biwak\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-08 21:51+0100\n"
+"POT-Creation-Date: 2026-12-08 22:06+0100\n"
 "PO-Revision-Date: 2026-11-22 14:00+0100\n"
 "Last-Translator: Biwak\n"
 "Language-Team: German\n"
@@ -647,6 +647,12 @@ msgstr "Admins gehören zur eigenen Organisation, Externe können keine Admins s
 msgid "Admins are staff of your own organization: a client can't be an admin."
 msgstr "Admins sind Mitarbeitende der eigenen Organisation: Kund:innen können keine Admins sein."
 
+#: biwak/accounts/models.py biwak/organizations/people.py
+#: biwak/projects/locks.py
+#, python-format
+msgid "%(name)s has been deactivated."
+msgstr "%(name)s wurde deaktiviert."
+
 #: biwak/accounts/models.py
 msgid "read only"
 msgstr "nur lesen"
@@ -681,12 +687,11 @@ msgid "created at"
 msgstr "erstellt am"
 
 #: biwak/accounts/models.py biwak/templates/accounts/api_tokens.html
-msgid "last used at"
+msgid "last used on"
 msgstr "zuletzt verwendet am"
 
-#: biwak/accounts/models.py biwak/inbound/models.py biwak/outbox/models.py
-#: biwak/public_links/models.py biwak/templates/accounts/api_tokens.html
-msgid "expires at"
+#: biwak/accounts/models.py biwak/templates/accounts/api_tokens.html
+msgid "expires on"
 msgstr "läuft ab am"
 
 #: biwak/accounts/models.py
@@ -709,6 +714,11 @@ msgstr "Kalender-Link"
 #: biwak/accounts/models.py
 msgid "calendar links"
 msgstr "Kalender-Links"
+
+#: biwak/accounts/models.py biwak/templates/accounts/calendar.html
+#, python-format
+msgid "%(organization)s requires single sign-on: a calendar link would work without signing in, so there is none."
+msgstr "%(organization)s verlangt Single Sign-on: Ein Kalenderlink würde ohne Anmeldung funktionieren, deshalb gibt es keinen."
 
 #: biwak/accounts/models.py
 msgid "endpoint"
@@ -3209,6 +3219,10 @@ msgstr "Antworten per Mail"
 msgid "check-in occurrence"
 msgstr "Check-in-Durchführung"
 
+#: biwak/inbound/models.py biwak/outbox/models.py biwak/public_links/models.py
+msgid "expires at"
+msgstr "läuft ab am"
+
 #: biwak/inbound/models.py
 msgid "revoked at"
 msgstr "widerrufen am"
@@ -4614,6 +4628,14 @@ msgstr[0] "%(count)s Gerät für Push-Benachrichtigungen"
 msgstr[1] "%(count)s Geräte für Push-Benachrichtigungen"
 
 #: biwak/organizations/activation.py
+msgid "their calendar link"
+msgstr "den Kalenderlink"
+
+#: biwak/organizations/activation.py
+msgid "your calendar link"
+msgstr "deinen Kalenderlink"
+
+#: biwak/organizations/activation.py
 #, python-format
 msgid "%(actor)s reset your sign-in to Biwak"
 msgstr "%(actor)s hat deine Anmeldung bei Biwak zurückgesetzt"
@@ -4876,8 +4898,8 @@ msgstr "%(organization)s meldet sich mit %(provider)s an: Dafür braucht es ihre
 
 #: biwak/organizations/operations.py
 #, python-format
-msgid "The people of %(source)s will sign in only with %(provider)s, as %(target)s requires: their passkeys are removed, sign-in codes are refused, their API tokens are cut to 24 hours after their creation, their sessions not signed in through %(provider)s end and their calendar links are deleted."
-msgstr "Die Personen von %(source)s melden sich nur noch mit %(provider)s an, wie es %(target)s verlangt: ihre Passkeys werden entfernt, Anmeldecodes abgelehnt, ihre API-Tokens auf 24 Stunden nach ihrer Erstellung gekürzt, ihre nicht über %(provider)s angemeldeten Sitzungen beendet und ihre Kalenderlinks gelöscht."
+msgid "The people of %(source)s will sign in only with %(provider)s, as %(target)s requires: their passkeys are removed, sign-in codes are refused, their API tokens are cut to three days after the day they were created, their sessions not signed in through %(provider)s end and their calendar links are deleted."
+msgstr "Die Personen von %(source)s melden sich nur noch mit %(provider)s an, wie es %(target)s verlangt: ihre Passkeys werden entfernt, Anmeldecodes abgelehnt, ihre API-Tokens auf drei Tage nach dem Tag ihrer Erstellung gekürzt, ihre nicht über %(provider)s angemeldeten Sitzungen beendet und ihre Kalenderlinks gelöscht."
 
 #: biwak/organizations/operations.py
 #, python-format
@@ -5038,11 +5060,6 @@ msgstr "Die Person kann sich wieder anmelden, bekommt Benachrichtigungen und abo
 #: biwak/organizations/people.py
 msgid "Activate"
 msgstr "Aktivieren"
-
-#: biwak/organizations/people.py
-#, python-format
-msgid "%(name)s has been deactivated."
-msgstr "%(name)s wurde deaktiviert."
 
 #: biwak/organizations/people.py
 #, python-format
@@ -5251,8 +5268,8 @@ msgid "Sign-in of %(organization)s"
 msgstr "Anmeldung von %(organization)s"
 
 #: biwak/organizations/views.py
-msgid "Single sign-on required: its people sign in only through the identity provider, their passkeys are removed, sessions and API tokens last 24 hours."
-msgstr "Single Sign-on verlangt: Die Personen der Organisation melden sich nur über den Identitätsanbieter an, ihre Passkeys werden entfernt, Sitzungen und API-Tokens gelten 24 Stunden."
+msgid "Single sign-on required: its people sign in only through the identity provider, their passkeys are removed, sessions last 24 hours and API tokens three days after the day they were created."
+msgstr "Single Sign-on verlangt: Die Personen der Organisation melden sich nur über den Identitätsanbieter an, ihre Passkeys werden entfernt, Sitzungen gelten 24 Stunden und API-Tokens drei Tage nach dem Tag ihrer Erstellung."
 
 #: biwak/outbox/admin.py biwak/outbox/models.py
 msgid "waiting"
@@ -6977,8 +6994,8 @@ msgstr "Noch keine API-Tokens."
 
 #: biwak/templates/accounts/api_tokens.html
 #, python-format
-msgid "Tokens expire 24 hours after they were created: %(organization)s requires single sign-on. A token sees what you see, clients' tokens only what is visible to clients."
-msgstr "Tokens laufen 24 Stunden nach ihrer Erstellung ab: %(organization)s verlangt Single Sign-on. Ein Token sieht, was du siehst, Tokens von Kund:innen nur, was für Kund:innen sichtbar ist."
+msgid "Tokens expire %(sso_days)s days after the day they were created: %(organization)s requires single sign-on. A token sees what you see, clients' tokens only what is visible to clients."
+msgstr "Tokens laufen %(sso_days)s Tage nach dem Tag ihrer Erstellung ab: %(organization)s verlangt Single Sign-on. Ein Token sieht, was du siehst, Tokens von Kund:innen nur, was für Kund:innen sichtbar ist."
 
 #: biwak/templates/accounts/api_tokens.html
 #, python-format
@@ -7022,11 +7039,6 @@ msgid "Calendar"
 msgstr "Kalender"
 
 #: biwak/templates/accounts/calendar.html
-#, python-format
-msgid "%(organization)s requires single sign-on: a calendar link would work without signing in, so there is none."
-msgstr "%(organization)s verlangt Single Sign-on: Ein Kalenderlink würde ohne Anmeldung funktionieren, deshalb gibt es keinen."
-
-#: biwak/templates/accounts/calendar.html
 msgid "Your open to-dos with a due date as a calendar feed (iCal): add the link to your calendar app as a subscription. It shows what you can see in Biwak and doesn't need a login, so keep it to yourself."
 msgstr "Deine offenen To-dos mit Fälligkeit als Kalender-Abo (iCal): Füge den Link in deiner Kalender-App als Abonnement hinzu. Er zeigt, was du in Biwak sehen kannst, und braucht keine Anmeldung, also behalte ihn für dich."
 
@@ -7062,8 +7074,8 @@ msgstr "Die Kommandozeile <code>biwak</code> möchte in deinem Namen auf Biwak z
 
 #: biwak/templates/accounts/cli_login.html
 #, python-format
-msgid "The access expires 24 hours from now (%(organization)s requires single sign-on); <code>biwak</code> asks you again then."
-msgstr "Der Zugriff läuft in 24 Stunden ab (%(organization)s verlangt Single Sign-on); <code>biwak</code> fragt dich dann wieder."
+msgid "The access expires %(sso_days)s days after today (%(organization)s requires single sign-on); <code>biwak</code> asks you again then."
+msgstr "Der Zugriff läuft %(sso_days)s Tage nach heute ab (%(organization)s verlangt Single Sign-on); <code>biwak</code> fragt dich dann wieder."
 
 #: biwak/templates/accounts/cli_login.html
 #, python-format
@@ -9006,8 +9018,8 @@ msgstr "Anmeldung: %(provider)s, Codes und Passkeys."
 
 #: biwak/templates/organizations/organization_detail.html
 #, python-format
-msgid "Sign-in: only %(provider)s; sessions and API tokens last 24 hours."
-msgstr "Anmeldung: nur %(provider)s; Sitzungen und API-Tokens gelten 24 Stunden."
+msgid "Sign-in: only %(provider)s; sessions last 24 hours, API tokens three days after the day they were created."
+msgstr "Anmeldung: nur %(provider)s; Sitzungen gelten 24 Stunden, API-Tokens drei Tage nach dem Tag ihrer Erstellung."
 
 #: biwak/templates/organizations/organization_detail.html
 msgid "A second factor is required: a passkey, the identity provider, or a code and an authenticator app."

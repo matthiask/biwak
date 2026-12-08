@@ -113,6 +113,16 @@ class Busy(Exception):
         )
 
 
+class SignedOut(Exception):
+    """The person a request acts for was deactivated, or the API token it
+    came with deleted (a deactivation, a sign-in reset), before it got its
+    first project lock (``check_actor()``): refused, nothing written"""
+
+    def __init__(self, user):
+        super().__init__(f"{user} was deactivated or their token deleted meanwhile")
+        self.user = user
+
+
 def is_busy(exc):
     """Whether ``exc`` is a lock waited for too long (``lock_timeout``,
     PostgreSQL's ``lock_not_available``) or ``Busy``"""
@@ -264,7 +274,8 @@ def _take(pks, *, wait=True, ordered=True):
         # Autocommit: released at once, nothing to hold (every operation
         # is atomic)
         return True
-    wanted = sorted(set(pks) - taken())
+    first = not (already := taken())
+    wanted = sorted(set(pks) - already)
     if not wanted:
         return True
     _check(wanted, ordered=ordered)
@@ -289,7 +300,35 @@ def _take(pks, *, wait=True, ordered=True):
                 except _NotAll:
                     return False
     connection.on_commit(_Mark(wanted))
+    if first:
+        check_actor()
     return True
+
+
+def check_actor():
+    """``SignedOut`` when the person the web request acts for is inactive
+    now, or the API token it came with gone: after the operation's first
+    project lock, so a deactivation or a sign-in reset that held it
+    meanwhile is seen (one query). Requests write their API token at most
+    once a day (``APIToken.objects.extend()``), so most don't wait for a
+    deactivation at the token's row anymore, and the operations judge
+    their actor before the locks (decided 2026-12-08 by the user,
+    verification round 21: refused once they get their first project
+    lock; round 20: their own request finishes first, one whose token is
+    gone is a 401)."""
+    from biwak.accounts.models import User
+
+    request = _request.get()
+    user = getattr(request, "user", None)
+    if user is None or not user.is_authenticated:
+        return
+    token = getattr(request, "api_token", None)
+    if not User.objects.filter(
+        pk=user.pk,
+        is_active=True,
+        **({"api_tokens": token.pk} if token is not None else {}),
+    ).exists():
+        raise SignedOut(user)
 
 
 def _wait_for(missing):
@@ -654,8 +693,11 @@ def lock_created(project):
     writing it: nobody else knows it yet, so the order doesn't matter"""
     if not connection.in_atomic_block:
         return
+    first = not taken()
     _execute(["pg_advisory_xact_lock(%s, %s)"], [NAMESPACE, project.pk])
     connection.on_commit(_Mark([project.pk]))
+    if first:
+        check_actor()
 
 
 def lock_values(namespace, values):
@@ -752,8 +794,8 @@ def lock_sign_in(people):
     locked (``FOR UPDATE``, per table in id order) first in the operation,
     before any project lock, row lock or write; values' locks may come
     before (decided 2026-12-08 by the user, verification round 20). Their
-    own requests lock them first: every request of an API token updates
-    its row (``APIToken.objects.extend()``) and then waits for project
+    own requests lock them first: the day's first request of an API token
+    updates its row (``APIToken.objects.extend()``) and then waits for project
     locks and rows, their own too; deleting the tokens after the
     deactivation's locks closed the cycle (a deadlock, a 500). This way
     their request finishes first, and one waiting for the deactivation
@@ -763,13 +805,13 @@ def lock_sign_in(people):
     device subscribed by somebody else deletes its subscription and names
     the new person, a sign-in records its authenticator's use and then
     writes their row; sessions for good measure (requests end them
-    holding nothing else). Resetting doesn't delete calendar links, and
-    deactivating no authenticators: locked anyway, one rule. Taken once
+    holding nothing else). Deactivating deletes no authenticators: locked
+    anyway, one rule. Taken once
     per transaction: locked already, nothing more."""
     pks = {getattr(user, "pk", user) for user in people} - {None}
     if not pks or not connection.in_atomic_block:
         return
-    if pks <= {pk for mark in _marks(WHOLE) for pk in mark.sign_in}:
+    if pks <= sign_in_locked():
         return
     _check_sign_in(pks)
     for model in _sign_in_models():
@@ -781,6 +823,28 @@ def lock_sign_in(people):
             .values_list("pk", flat=True)
         )
     connection.on_commit(_Mark(sign_in=pks))
+
+
+def sign_in_locked():
+    """The people whose sign-in the operation locked (``lock_sign_in()``):
+    the transaction's in production, in a ``TestCase`` the outermost atomic
+    block's outside its own"""
+    return {pk for mark in _marks(_scope() or WHOLE) for pk in mark.sign_in}
+
+
+def check_sign_in_locked(people, *, why):
+    """``LockOrderError`` (``CHECK_LOCK_ORDER``) when the operation
+    changes the sign-in of ``people`` (users or ids) without having locked
+    it first (``lock_sign_in()``); ``why`` says what changes it"""
+    pks = {getattr(user, "pk", user) for user in people} - {None}
+    scope = _scope()
+    if not pks or not settings.CHECK_LOCK_ORDER or scope is None:
+        return
+    if missing := pks - sign_in_locked():
+        raise LockOrderError(
+            f"{why} changes the sign-in of {sorted(missing)} without"
+            " lock_sign_in() first in the operation"
+        )
 
 
 def _check_sign_in(pks):
@@ -813,7 +877,8 @@ _ROW_LOCK = re.compile(
     re.IGNORECASE,
 )
 # Written or locked before anything else, outside any project: by every
-# request of an API token (``last_used_at``), a person's API tokens and the
+# request of an API token writing it (``last_used_on``, the day's first),
+# a person's API tokens and the
 # rest of their sign-in ending their access deletes (``lock_sign_in()``,
 # of the table alone), every mail received (its
 # record, and the reply token's row, locked alone, ``of`` itself: two
@@ -912,6 +977,11 @@ class RefusedMiddleware:
             message = str(exception if isinstance(exception, Busy) else Busy())
         elif isinstance(exception, Gone):
             status, message = 410, str(exception)
+        elif isinstance(exception, SignedOut):
+            status = 403
+            message = gettext("%(name)s has been deactivated.") % {
+                "name": exception.user
+            }
         else:
             return None
         return render(request, "refused.html", {"message": message}, status=status)

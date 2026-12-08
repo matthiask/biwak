@@ -86,6 +86,7 @@ def api_tokens(request):
             "tokens": request.user.api_tokens.all(),
             "secret": secret,
             "days": API_TOKEN_LIFETIME.days,
+            "sso_days": sso.SSO_TOKEN_LIFETIME.days,
             "sso_organization": sso.required_organization(request.user),
             "access_choices": APIToken.Access.choices,
             "api_url": request.build_absolute_uri("/api/v1/"),
@@ -141,6 +142,7 @@ def cli_login(request):
         {
             "name": name,
             "days": API_TOKEN_LIFETIME.days,
+            "sso_days": sso.SSO_TOKEN_LIFETIME.days,
             "sso_organization": sso.required_organization(request.user),
             "access": APIToken.Access(access),
         },

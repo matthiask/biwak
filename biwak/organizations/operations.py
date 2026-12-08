@@ -243,8 +243,8 @@ def lock_joined(org):
         return None
     with connection.cursor() as cursor:
         cursor.execute(
-            f"SELECT kind FROM {Organization._meta.db_table} WHERE id = %s"
-            " FOR KEY SHARE",
+            f"SELECT kind, signin FROM {Organization._meta.db_table}"
+            " WHERE id = %s FOR KEY SHARE",
             [org.pk],
         )
         row = cursor.fetchone()
@@ -252,8 +252,29 @@ def lock_joined(org):
         raise gone_meanwhile(org)
     if (row[0] == Kind.OWN) != org.is_own:
         raise locks.Busy
-    org.kind = row[0]
+    org.kind, org.signin = row
     return org
+
+
+def lock_sign_in_of(*, people=(), org=None):
+    """Locks the sign-in of ``people`` (users or ids) and of everybody in
+    ``org`` (``locks.lock_sign_in()``), first in an operation that may
+    require single sign-on of them (``sso.enforce_required()``: decided
+    2026-12-08 by the user, verification round 21, as deactivating does)"""
+    pks = {getattr(user, "pk", user) for user in people}
+    if org is not None:
+        pks.update(org.people.values_list("pk", flat=True))
+    locks.lock_sign_in(pks)
+
+
+def check_sign_in_locked(org, people):
+    """``locks.Busy`` when ``org`` (read again under its row's lock)
+    requires single sign-on of ``people`` (users or ids) whose sign-in the
+    operation didn't lock first: read before the locks, it didn't require
+    it or they weren't in it yet; trying again locks them"""
+    pks = {getattr(user, "pk", user) for user in people}
+    if org is not None and org.requires_sso and pks - locks.sign_in_locked():
+        raise locks.Busy
 
 
 def gone_meanwhile(org):
@@ -700,6 +721,16 @@ def _check_domains(actor, org, domains):
         )
 
 
+def _lock_requiring(org, *, move, domains):
+    """The sign-in of who'll have to use the single sign-on ``org``
+    requires: the people moving in, and with new domains everybody in it
+    (``lock_sign_in_of()``)"""
+    if (move or domains is not None) and Organization.objects.filter(
+        pk=org.pk, signin=SignIn.SSO_REQUIRED
+    ).exists():
+        lock_sign_in_of(people=move, org=org if domains is not None else None)
+
+
 @transaction.atomic
 def update_organization(
     org,
@@ -729,6 +760,7 @@ def update_organization(
         _check_manage(actor)
     # Before any other lock (``lock_names()``)
     lock_names(names=[name], domains=domains)
+    _lock_requiring(org, move=move, domains=domains)
     converting = (
         kind == Kind.CLIENT
         and Organization.objects.filter(pk=org.pk, kind=Kind.EXTERNAL).exists()
@@ -754,6 +786,7 @@ def update_organization(
     # cleared the domains of one signing in with single sign-on since);
     # who moves in at the same moment waits (``lock_joined()``)
     read_again(org, lock=True)
+    check_sign_in_locked(org, move)
     if unchanged and any(getattr(org, f) != v for f, v in unchanged.items()):
         raise ValidationError(org_changed_meanwhile(org))
     fields = []
@@ -794,9 +827,9 @@ def update_organization(
         # Sign-ins through domains it doesn't have anymore end
         from biwak.accounts import sso
 
-        sso.enforce_required_now_and_after_commit(
-            org.people.values_list("pk", flat=True)
-        )
+        people = list(org.people.values_list("pk", flat=True))
+        check_sign_in_locked(org, people)
+        sso.enforce_required_now_and_after_commit(people)
     _move_newcomers(org, org.domains, move, actor=actor)
     return org
 
@@ -830,9 +863,9 @@ def merge_warning(source, target):
         return _(
             "The people of %(source)s will sign in only with %(provider)s, as"
             " %(target)s requires: their passkeys are removed, sign-in codes"
-            " are refused, their API tokens are cut to 24 hours after their"
-            " creation, their sessions not signed in through %(provider)s end"
-            " and their calendar links are deleted."
+            " are refused, their API tokens are cut to three days after the"
+            " day they were created, their sessions not signed in through"
+            " %(provider)s end and their calendar links are deleted."
         ) % {"source": source, "target": target, "provider": target.idp_name}
     return _(
         "The people of %(source)s will sign in as %(target)s allows: by code,"
@@ -866,6 +899,9 @@ def merge(source, target, *, actor, confirmed=False):
     # every all-access one when they become own staff), read again under
     # them (``locks.lock_access()``)
     staff = target.is_own
+    if target.requires_sso:
+        # Their sign-in first (``lock_sign_in_of()``)
+        lock_sign_in_of(org=source)
     locks.lock_access(
         lambda: source.people.values_list("pk", flat=True),
         staff=staff,
@@ -943,6 +979,7 @@ def merge(source, target, *, actor, confirmed=False):
     if target.requires_sso:
         from biwak.accounts import sso
 
+        check_sign_in_locked(target, moved)
         sso.enforce_required_now_and_after_commit(moved)
     return target
 
@@ -1032,6 +1069,9 @@ def set_organization(user, org, *, actor):
     if user.organization_id == (org.pk if org else None):
         return user
     _check_move(user, org, actor=actor)
+    if org is not None and org.requires_sso:
+        # Their sign-in first (``lock_sign_in_of()``)
+        lock_sign_in_of(people=[user])
     # Their access changes: the locks of the projects they see, and every
     # all-access one when they become own staff (``locks.lock_access()``)
     rows = locks.lock_access([user], staff=org is not None and org.is_own)
@@ -1043,6 +1083,7 @@ def set_organization(user, org, *, actor):
     _check_move(user, org, actor=actor)
     if lock_joined(org) is not None:
         check_fits(org, is_client=user.is_client, name=user)
+        check_sign_in_locked(org, [user])
     was_own_staff = user.sees_all_access
     # What they typed while they could (specs/collaboration.md)
     save_typing(people=[user])
@@ -1200,6 +1241,9 @@ def set_signin(org, *, signin, idp="", tenant_id="", two_factor=None, actor):
     their next request (``two_factor.setup_middleware``)."""
     if not can_change_signin(actor):
         raise PermissionError(_("Only admins change how an organization signs in."))
+    if signin == SignIn.SSO_REQUIRED:
+        # Its people's sign-in first, before its row (``lock_sign_in_of()``)
+        lock_sign_in_of(org=org)
     # Decided on as it is now, under its row's lock: single sign-on needs
     # its domains (found 2026-12-03, the risks of verification round 14)
     read_again(org, lock=True)
@@ -1214,9 +1258,9 @@ def set_signin(org, *, signin, idp="", tenant_id="", two_factor=None, actor):
     if org.requires_sso and before != (signin, idp, tenant_id):
         from biwak.accounts import sso
 
-        sso.enforce_required_now_and_after_commit(
-            org.people.values_list("pk", flat=True)
-        )
+        people = list(org.people.values_list("pk", flat=True))
+        check_sign_in_locked(org, people)
+        sso.enforce_required_now_and_after_commit(people)
     return org
 
 

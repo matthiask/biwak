@@ -18,8 +18,8 @@
       {% endif %}
       {% if sso_organization %}
         {% blocktranslate trimmed with organization=sso_organization %}
-          The access expires 24 hours from now ({{ organization }} requires single sign-on); <code>biwak</code> asks you
-          again then.
+          The access expires {{ sso_days }} days after today ({{ organization }} requires single sign-on);
+          <code>biwak</code> asks you again then.
         {% endblocktranslate %}
       {% else %}
         {% blocktranslate trimmed %}

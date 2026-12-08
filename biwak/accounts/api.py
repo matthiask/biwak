@@ -5,7 +5,6 @@ import datetime as dt
 from typing import Literal
 
 from django.shortcuts import get_object_or_404
-from django.utils import timezone
 from django.utils.translation import gettext as _
 from ninja import Field, File, Router, Schema, UploadedFile
 from ninja.errors import HttpError
@@ -13,7 +12,7 @@ from ninja.errors import HttpError
 from biwak.accounts import operations
 from biwak.accounts.api_auth import user_auth
 from biwak.accounts.marks import MARKS
-from biwak.accounts.models import Accent, APIToken, Theme
+from biwak.accounts.models import Accent, APIToken, Theme, today
 from biwak.api_conventions import Date, PersonOut, person_out
 
 
@@ -164,8 +163,10 @@ class APITokenOut(Schema):
     title: str
     access: Literal["read", "write"]
     created_at: dt.datetime
-    last_used_at: dt.datetime | None
-    expires_at: dt.datetime
+    # Days in the installation's time zone: it works until the end of
+    # ``expires_on`` (decided 2026-12-08 by the user, verification round 21)
+    last_used_on: dt.date | None
+    expires_on: dt.date
     current: bool = Field(description="Whether this token authenticated the request.")
 
 
@@ -176,8 +177,8 @@ def api_token_out(token, request):
         "title": token.title,
         "access": token.access,
         "created_at": token.created_at,
-        "last_used_at": token.last_used_at,
-        "expires_at": token.expires_at,
+        "last_used_on": token.last_used_on,
+        "expires_on": token.expires_on,
         "current": bool(current and current.pk == token.pk),
     }
 
@@ -187,7 +188,7 @@ def api_token_list(request):
     """The person's API tokens which haven't expired"""
     return [
         api_token_out(token, request)
-        for token in request.user.api_tokens.filter(expires_at__gt=timezone.now())
+        for token in request.user.api_tokens.filter(expires_on__gte=today())
     ]
 
 

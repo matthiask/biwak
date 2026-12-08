@@ -298,6 +298,15 @@ class SessionsTest(RequiredTestCase):
         self.assertEqual(self.client.get("/").status_code, 200)
 
 
+def made_on(token):
+    return timezone.localdate(token.created_at)
+
+
+def start_of(day):
+    """Midnight of ``day`` in the installation's time zone"""
+    return timezone.make_aware(dt.datetime.combine(day, dt.time()))
+
+
 class SwitchingTest(RequiredTestCase):
     def setUp(self):
         super().setUp()
@@ -305,7 +314,7 @@ class SwitchingTest(RequiredTestCase):
             user=self.cleo, title="Old", access="read"
         )
         APIToken.objects.filter(pk=self.old_token.pk).update(
-            created_at=timezone.now() - dt.timedelta(days=3)
+            created_at=timezone.now() - dt.timedelta(days=4)
         )
         self.new_token, _secret = APIToken.create_for(
             user=self.cleo, title="New", access="read"
@@ -332,7 +341,7 @@ class SwitchingTest(RequiredTestCase):
         self.assertFalse(Authenticator.objects.filter(user=user).exists())
         self.assertFalse(CalendarToken.objects.filter(user=user).exists())
         for token in APIToken.objects.filter(user=user):
-            self.assertEqual(token.expires_at, token.created_at + sso.SSO_MAX_AGE)
+            self.assertEqual(token.expires_on, made_on(token) + dt.timedelta(days=3))
 
     def test_switching_to_required(self):
         by_code = self.sessions(self.cleo)
@@ -342,7 +351,7 @@ class SwitchingTest(RequiredTestCase):
         self.require()
         self.assert_enforced(self.cleo)
         self.old_token.refresh_from_db()
-        self.assertLess(self.old_token.expires_at, timezone.now())
+        self.assertLess(self.old_token.expires_on, timezone.localdate())
         self.assertEqual(
             set(UserSession.objects.values_list("session_key", flat=True)),
             {by_google, ada_session},
@@ -527,26 +536,38 @@ class APITokensTest(RequiredTestCase):
     def headers(self, secret):
         return {"authorization": f"Bearer {secret}"}
 
-    def test_24_hours_after_creation(self):
+    def test_three_days_after_the_day_they_were_made(self):
+        # Decided 2026-12-08 by the user, verification round 21 (it was 24
+        # hours after their creation)
         self.require()
         token, secret = APIToken.create_for(user=self.cleo, title="T", access="read")
-        self.assertEqual(token.expires_at, token.created_at + sso.SSO_MAX_AGE)
+        today = timezone.localdate()
+        self.assertEqual(token.expires_on, today + dt.timedelta(days=3))
         response = self.client.get("/api/v1/me/", headers=self.headers(secret))
         self.assertEqual(response.status_code, 200)
         # Using it doesn't extend it
         token.refresh_from_db()
-        self.assertEqual(token.expires_at, token.created_at + sso.SSO_MAX_AGE)
-        # Checked on authenticating, whatever expires_at says
+        self.assertEqual(token.expires_on, today + dt.timedelta(days=3))
+        # Checked on authenticating, whatever expires_on says: the whole
+        # third day after the day it was made
         APIToken.objects.filter(pk=token.pk).update(
-            created_at=timezone.now() - dt.timedelta(hours=24, seconds=1),
-            expires_at=timezone.now() + dt.timedelta(days=10),
+            created_at=start_of(today - dt.timedelta(days=3)),
+            expires_on=today + dt.timedelta(days=10),
+        )
+        response = self.client.get("/api/v1/me/", headers=self.headers(secret))
+        self.assertEqual(response.status_code, 200)
+        APIToken.objects.filter(pk=token.pk).update(
+            created_at=start_of(today - dt.timedelta(days=3)) - dt.timedelta(seconds=1)
         )
         response = self.client.get("/api/v1/me/", headers=self.headers(secret))
         self.assertEqual(response.status_code, 401)
 
+    def test_sessions_keep_their_24_hours(self):
+        self.assertEqual(sso.SSO_MAX_AGE, dt.timedelta(hours=24))
+
     def test_others_30_days_after_the_last_use(self):
         token, secret = APIToken.create_for(user=self.cleo, title="T", access="read")
-        self.assertGreater(token.expires_at, timezone.now() + dt.timedelta(days=29))
+        self.assertEqual(token.expires_on, timezone.localdate() + dt.timedelta(days=30))
         APIToken.objects.filter(pk=token.pk).update(
             created_at=timezone.now() - dt.timedelta(days=3)
         )
@@ -557,18 +578,19 @@ class APITokensTest(RequiredTestCase):
         self.require()
         sign_in_with(self.client, self.cleo)
         self.assertContains(
-            self.client.get("/accounts/api-tokens/"), "24 hours after they were created"
+            self.client.get("/accounts/api-tokens/"),
+            "3 days after the day they were created",
         )
         response = self.client.get(
             "/accounts/cli-login/",
             {"port": 8123, "state": "a" * 20, "access": "read"},
         )
-        self.assertContains(response, "24 hours from now")
+        self.assertContains(response, "3 days after today")
         response = self.client.post(
             "/accounts/cli-login/?port=8123&state=" + "a" * 20 + "&access=read"
         )
         token = APIToken.objects.get(user=self.cleo)
-        self.assertEqual(token.expires_at, token.created_at + sso.SSO_MAX_AGE)
+        self.assertEqual(token.expires_on, made_on(token) + dt.timedelta(days=3))
 
 
 class CalendarTest(RequiredTestCase):

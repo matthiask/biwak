@@ -89,6 +89,16 @@ class UserAdminForm(forms.ModelForm):
         return data
 
 
+def _ends_sign_in(obj, form):
+    """Whether the change ends some of the person's sign-in: deactivating
+    them, moving them into an organization requiring single sign-on"""
+    return not obj.is_active or (
+        "organization" in form.changed_data
+        and obj.organization is not None
+        and obj.organization.requires_sso
+    )
+
+
 @admin.register(User)
 class UserAdmin(admin.ReadWriteModelAdmin):
     """Added and changed here; deactivated, never deleted (specs/activation.md)"""
@@ -155,6 +165,7 @@ class UserAdmin(admin.ReadWriteModelAdmin):
         from biwak.organizations.operations import (
             changed_meanwhile,
             check_fits,
+            check_sign_in_locked,
             deleted_meanwhile,
             lock_joined,
             read_again,
@@ -177,9 +188,9 @@ class UserAdmin(admin.ReadWriteModelAdmin):
             ])
             if User.objects.filter(email__iexact=obj.email).exclude(pk=obj.pk):
                 raise ValidationError(EMAIL_TAKEN)
-        if change and not obj.is_active:
-            # Deactivating ends their access: what it deletes before
-            # anything else (``locks.lock_sign_in()``)
+        if change and _ends_sign_in(obj, form):
+            # What that deletes before anything else
+            # (``locks.lock_sign_in()``)
             locks.lock_sign_in([obj])
         if not change:
             # Joining its organization at the same moment as it's merged,
@@ -212,6 +223,7 @@ class UserAdmin(admin.ReadWriteModelAdmin):
             and lock_joined(obj.organization) is not None
         ):
             check_fits(obj.organization, is_client=obj.is_client, name=obj)
+            check_sign_in_locked(obj.organization, [obj])
         elif obj.organization_id is not None:
             read_again(obj.organization)
         # Admins are always own staff, checked again on which is the own

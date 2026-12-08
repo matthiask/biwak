@@ -291,12 +291,26 @@ def add_device(user, data, *, user_agent=""):
     """Subscribes the device (the JSON of ``PushSubscription.toJSON()``):
     the browser's subscription is the device's, so subscribing again
     updates it; somebody else's on that browser becomes the person's"""
-    from biwak.accounts.models import PushSubscription
+    from biwak.accounts.models import PushSubscription, lock_active
+    from biwak.projects import locks
 
     endpoint, p256dh, auth = subscription_data(data)
+    # The device's sign-in rows with the person's, then their row: refused
+    # when they're inactive (``lock_active()``); somebody else's device
+    # is theirs until it's deleted
+    owner = (
+        PushSubscription.objects
+        .filter(endpoint=endpoint)
+        .values_list("user", flat=True)
+        .first()
+    )
+    user = lock_active(user, others=[owner] if owner is not None else [])
     subscription = (
         PushSubscription.objects.select_for_update().filter(endpoint=endpoint).first()
     )
+    if subscription is not None and subscription.user_id not in {user.pk, owner}:
+        # Changed hands again meanwhile: its sign-in wasn't locked
+        raise locks.Busy
     if subscription is None or subscription.user_id != user.pk:
         # Somebody else's before: theirs no more, and nothing of before
         # pushed (``push.pending()``)

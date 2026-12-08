@@ -389,8 +389,12 @@ class DeactivateTest(Base):
         yet) goes too, like ``sso.enforce_required_now_and_after_commit()``"""
         with self.captureOnCommitCallbacks() as callbacks:
             activation.deactivate([self.cleo], actor=self.ada)
-            APIToken.create_for(user=self.cleo, title="Meanwhile", access="read")
-            CalendarToken.renew(self.cleo)
+            # Rows written as a request that read them active would
+            # (``create_for()`` and ``renew()`` refuse them now)
+            APIToken.objects.create(
+                user=self.cleo, title="Meanwhile", access="read", key_hash="x"
+            )
+            CalendarToken.objects.create(user=self.cleo, token="meanwhile")
             UserSession.objects.create(
                 user=self.cleo, session_key="meanwhile", ip="127.0.0.1", user_agent="x"
             )

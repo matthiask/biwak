@@ -32,8 +32,8 @@ is enough alone: it already needs your device and its PIN or fingerprint.
 
 **Lost your phone or laptop, or someone else may have had access?** Ask
 for a reset: on your page, "Reset sign-in…" removes your authenticator
-app, your passkeys, your API tokens and your devices for push
-notifications, signs you out everywhere and
+app, your passkeys, your API tokens, your devices for push
+notifications and your calendar link, signs you out everywhere and
 mails you what was removed and by whom. You sign in with a code or
 through your organization's sign-in then and set things up again; where
 your organization requires a second factor, Biwak leads you to adding
@@ -79,7 +79,8 @@ organization's page, "Sign-in…"):
   and authenticator apps aren't offered (switching to "required" removes
   them), and you sign in
   again through the provider every 24 hours, usually one click. API tokens
-  expire 24 hours after you create them, and there are no calendar links.
+  expire three days after the day you create them, and there are no
+  calendar links.
 
 A Google sign-in counts only for an account managed by the organization's
 Google Workspace (its email domains), with your address in Biwak. A

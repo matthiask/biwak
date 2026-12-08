@@ -5,12 +5,19 @@ so their own request finishes first (decided 2026-12-08 by the user,
 verification round 20, specs/access.md)"""
 
 from allauth.mfa.models import Authenticator
+from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.test import Client, TestCase, TransactionTestCase
 from django.utils import timezone
 
 from biwak.accounts import operations as account_ops
-from biwak.accounts.models import APIToken, CalendarToken, PushSubscription, User
+from biwak.accounts.models import (
+    APIToken,
+    CalendarToken,
+    PushSubscription,
+    User,
+    today,
+)
 from biwak.items import operations as ops
 from biwak.items.models import Todo
 from biwak.items.test_lock_order import Race
@@ -141,6 +148,66 @@ class ApiRequestWhileEndingAccessTest(TransactionTestCase):
         self.assertFalse(Project.objects.filter(name="Camp").exists())
 
 
+class RequestWritingNothingTest(TransactionTestCase):
+    """A token used today already isn't written (decided 2026-12-08 by the
+    user, verification round 21), so its request doesn't wait for a
+    deactivation at the token's row: it's refused once it gets the
+    project lock the deactivation held (``locks.check_actor()``)"""
+
+    def setUp(self):
+        self.bea = person("Bea", is_admin=True)
+        self.pia = person("Pia")
+        self.website = project("Website", members=[self.bea, self.pia])
+        todos = ops.create_list(
+            project=self.website, title="Chores", creator=self.bea, visible=True
+        )
+        self.todo = ops.create_todo(todolist=todos, title="Water", creator=self.bea)
+        self.path = f"/api/v1/todos/{self.todo.pk}/"
+
+    def race(self, client, second, **kwargs):
+        responses = []
+
+        def request():
+            responses.append(
+                client.patch(
+                    self.path,
+                    {"notes": "Feed them"},
+                    content_type="application/json",
+                    **kwargs,
+                )
+            )
+
+        race = Race(
+            lambda: second(fresh(self.pia), actor=fresh(self.bea)),
+            request,
+        )
+        self.assertEqual(race.errors, {})
+        self.assertEqual(Todo.objects.get(pk=self.todo.pk).notes, "")
+        return responses[0]
+
+    def token(self):
+        _token, secret = APIToken.create_for(user=self.pia, title="CLI", access="write")
+        APIToken.objects.filter(user=self.pia).update(last_used_on=today())
+        return {"headers": {"authorization": f"Bearer {secret}"}}
+
+    def test_deactivated(self):
+        response = self.race(
+            Client(),
+            lambda user, actor: activation.deactivate([user], actor=actor),
+            **self.token(),
+        )
+        self.assertEqual(response.status_code, 401)
+
+    def test_a_session(self):
+        client = Client()
+        client.force_login(self.pia)
+        response = self.race(
+            client,
+            lambda user, actor: activation.deactivate([user], actor=actor),
+        )
+        self.assertEqual(response.status_code, 401)
+
+
 class SignInRowsWhileEndingAccessTest(TransactionTestCase):
     """Found 2026-12-08, the risks of verification round 20: the other
     rows ending the access deletes, locked by a request that then needs
@@ -202,6 +269,55 @@ class SignInRowsWhileEndingAccessTest(TransactionTestCase):
         )
         self.assertEqual(race.errors, {})
         self.assertFalse(Authenticator.objects.filter(user=self.pia).exists())
+
+
+class MadeWhileEndingAccessTest(TransactionTestCase):
+    """Found 2026-12-08, verification round 21: a calendar link (API
+    token, push device) made by the person's own request that waited for
+    the deactivation survived its after-commit run and worked again once
+    they came back. Decided by the user: refused under the person's row
+    lock when they're inactive."""
+
+    def setUp(self):
+        self.bea = person("Bea", is_admin=True)
+        self.pia = person("Pia")
+        project("Website", members=[self.bea, self.pia])
+
+    def deactivate(self):
+        activation.deactivate([fresh(self.pia)], actor=fresh(self.bea))
+
+    def assertRefused(self, race):
+        self.assertEqual(set(race.errors), {"second"})
+        self.assertIsInstance(race.errors["second"], PermissionDenied)
+        self.assertFalse(fresh(self.pia).is_active)
+        activation.activate([fresh(self.pia)], actor=fresh(self.bea))
+
+    def test_a_calendar_link(self):
+        CalendarToken.renew(self.pia)
+        race = Race(self.deactivate, lambda: CalendarToken.renew(fresh(self.pia)))
+        self.assertRefused(race)
+        self.assertFalse(CalendarToken.objects.exists())
+
+    def test_an_api_token(self):
+        race = Race(
+            self.deactivate,
+            lambda: APIToken.create_for(
+                user=fresh(self.pia), title="x", access="write"
+            ),
+        )
+        self.assertRefused(race)
+        self.assertFalse(APIToken.objects.exists())
+
+    def test_a_push_device(self):
+        data = {
+            "endpoint": "https://push.example.org/1",
+            "keys": {"p256dh": "k", "auth": "a"},
+        }
+        race = Race(
+            self.deactivate, lambda: account_ops.add_device(fresh(self.pia), data)
+        )
+        self.assertRefused(race)
+        self.assertFalse(PushSubscription.objects.exists())
 
 
 class SignInLockOrderTest(TestCase):

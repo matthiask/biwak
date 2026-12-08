@@ -530,7 +530,36 @@ on the hot path.
     its authenticator's use each held a row it deleted and then waited
     for the person's). Their own
     request finishes first; one waiting for the deactivation finds its
-    token gone and is refused (401). The order check makes it the first
+    token gone and is refused (401). Requiring single sign-on of people
+    (`sso.enforce_required()`: switching an organization to it, changing
+    its domains, moving somebody into it on the pages, the API or the
+    Django admin, merging into it) deletes and cuts the same rows, so it
+    locks them first the same way (decided 2026-12-08 by the user,
+    verification round 21: their own request, or a sign-in recording its
+    authenticator's use, deadlocked with it): the people moving in, or
+    all the organization's people before its row
+    (`org_ops.lock_sign_in_of()`). Read before the locks, somebody who
+    joined meanwhile, or an organization that came to require it
+    meanwhile, is "busy, try again" (`org_ops.check_sign_in_locked()`);
+    under `CHECK_LOCK_ORDER` `enforce_required()` without their sign-in
+    locked in the operation is a `LockOrderError`. Making an API token, a
+    calendar link or a push device locks the person's sign-in rows (a
+    device's former owner's too), then their row `FOR NO KEY UPDATE`, and
+    refuses inactive people (`accounts.models.lock_active()`; decided
+    2026-12-08 by the user, verification round 21: rows made by a request
+    that waited for the deactivation were left over); a calendar link is
+    refused too where single sign-on is required by then. Since a request
+    writes its API token at most once a day (decided 2026-12-08 by the
+    user, verification round 21, `api-cli.md`), most requests don't wait
+    for a deactivation at the token's row; the operations judge their
+    actor before the locks, so a web request is judged again at its
+    operation's first project lock (`locks.check_actor()`, one query):
+    the person inactive by then, or its API token gone (a deactivation, a
+    sign-in reset), it's refused, nothing written (`locks.SignedOut`:
+    the API's 401, a page's 403). Creating a project takes no lock a
+    deactivation holds: such a request waits only for the person's row
+    (its membership's key) and finishes after it, a new project with its
+    creator inactive, as a session's request always could. The order check makes it the first
     lock of the operation (`LockOrderError` after a project lock, a row
     lock or a write; taken once per transaction). The jobs
     writing in many projects work per project, each in a transaction of
@@ -680,7 +709,8 @@ on the hot path.
     where the row lock was; so a new operation can't bring deadlocks
     back. A lock taken without waiting is free of the id order (it can't
     close a cycle). Outside projects, before
-    anything else: an API token's `last_used_at`, the rows ending a
+    anything else: an API token's day of use (`last_used_on`, written
+    once a day), the rows ending a
     person's access deletes (`lock_sign_in()`), a mail received and
     its reply token's row (locked alone), an organization created for
     invitations or a move.

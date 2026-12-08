@@ -147,6 +147,10 @@ class OrganizationAdmin(admin.ReadWriteModelAdmin):
             # (merged meanwhile, found 2026-12-04, the risks of verification
             # round 15: the form's new name); the operations read it again
             setattr(obj, name, value)
+        if values["signin"] == SignIn.SSO_REQUIRED:
+            # Then the sign-in of its people, who may have to use single
+            # sign-on now (``org_ops.lock_sign_in_of()``)
+            org_ops.lock_sign_in_of(org=obj)
         marking = values["kind"] == Kind.OWN and unchanged["kind"] != Kind.OWN
         if marking:
             # The access of both organizations' people changes: the locks

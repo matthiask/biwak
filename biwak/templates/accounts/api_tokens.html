@@ -18,8 +18,8 @@
             <tr>
               <th>{% translate "title" %}</th>
               <th>{% translate "access" %}</th>
-              <th>{% translate "last used at" %}</th>
-              <th>{% translate "expires at" %}</th>
+              <th>{% translate "last used on" %}</th>
+              <th>{% translate "expires on" %}</th>
               <th></th>
             </tr>
           </thead>
@@ -28,8 +28,8 @@
               <tr>
                 <td>{{ token }}</td>
                 <td>{{ token.get_access_display }}</td>
-                <td>{{ token.last_used_at|moment|default:"–" }}</td>
-                <td>{{ token.expires_at|dateformat:"SHORT_DATE_FORMAT" }}</td>
+                <td>{{ token.last_used_on|dateformat:"SHORT_DATE_FORMAT"|default:"–" }}</td>
+                <td>{{ token.expires_on|dateformat:"SHORT_DATE_FORMAT" }}</td>
                 <td class="text-end">
                   <form method="post" action="{% url 'api_token_delete' token.pk %}">
                     {% csrf_token %}
@@ -48,8 +48,8 @@
       <p class="small text-body-secondary">
         {% if sso_organization %}
           {% blocktranslate trimmed with organization=sso_organization %}
-            Tokens expire 24 hours after they were created: {{ organization }} requires single sign-on. A token sees
-            what you see, clients' tokens only what is visible to clients.
+            Tokens expire {{ sso_days }} days after the day they were created: {{ organization }} requires single
+            sign-on. A token sees what you see, clients' tokens only what is visible to clients.
           {% endblocktranslate %}
         {% else %}
           {% blocktranslate trimmed %}

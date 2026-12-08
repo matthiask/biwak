@@ -23,7 +23,7 @@ from biwak.items.api import router as items_router
 from biwak.items.operations import Gone
 from biwak.organizations.api import router as organizations_router
 from biwak.projects.api import router as projects_router
-from biwak.projects.locks import Busy, is_busy
+from biwak.projects.locks import Busy, SignedOut, is_busy
 from biwak.public_links.api import router as public_links_router
 from biwak.reactions.api import router as reactions_router
 from biwak.search.api import router as search_router
@@ -104,6 +104,14 @@ def busy(request, exc):
 
 api.add_exception_handler(Busy, busy)
 api.add_exception_handler(OperationalError, busy)
+
+
+@api.exception_handler(SignedOut)
+def signed_out(request, exc):
+    """Deactivated, or the token deleted, while the request waited for its
+    first project lock (``locks.check_actor()``): 401 like a token that's
+    gone (decided 2026-12-08 by the user, verification rounds 20 and 21)"""
+    return api.create_response(request, {"detail": "Unauthorized"}, status=401)
 
 
 @api.exception_handler(Refused)
