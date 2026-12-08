@@ -472,7 +472,41 @@ def with_attachments(project_id, text, paths):
                 files={"file": (os.path.basename(path), file)},
             )
         inserted.append(data["markdown"])
-    return "\n\n".join(part for part in [text.rstrip(), *inserted] if part)
+    return "\n\n".join(part for part in [closed(text.rstrip()), *inserted] if part)
+
+
+def closed(text):
+    """``text`` with a fence it leaves open closed, so the files added
+    below it aren't code (decided 2026-12-08 by the user, verification
+    round 20: their references were code, the files deleted the next
+    day); the server's ``files.references.closed()`` for mails' texts"""
+    if not text or not _code_after(text):
+        return text
+    fences = [t for t in _markdown().parse(text) if t.type == "fence"]
+    if fences:
+        candidate = f"{text}\n{fences[-1].markup}"
+        if not _code_after(candidate):
+            return candidate
+    return text
+
+
+def _code_after(text):
+    """Whether a line after ``text`` and a blank line is code: only a
+    fence keeps what follows a blank line in code"""
+    line = text.count("\n") + 2
+    return any(
+        token.type in {"fence", "code_block"}
+        and token.map is not None
+        and token.map[0] <= line < token.map[1]
+        for token in _markdown().parse(f"{text}\n\nx")
+    )
+
+
+@cache
+def _markdown():
+    from markdown_it import MarkdownIt
+
+    return MarkdownIt("commonmark", {"html": False})
 
 
 # The palette (biwak.accounts.models.Color; a test keeps both in step)

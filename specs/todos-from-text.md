@@ -12,7 +12,9 @@ goes into **one existing list**, and **headings become groups**.
 `items/_from_text_preview.html`), dropping `frontend/from-text.js`
 (`items/_drop_text.html`), the event `added_todos`, the API and
 `biwak lists add-from-text`. Telling the watchers and the mentioned
-once each: 2026-12-07 (branch `fix32-files`).
+once each: 2026-12-07 (branch `fix32-files`). Headings with mentions,
+files on a first line, titles cut before a mention: 2026-12-08 (branch
+`fix33-files`).
 
 ## Where
 
@@ -47,7 +49,14 @@ same for the modal, the API and the CLI:
   **to-dos**, appended at the end of their group in the text's order.
   The first line is the title, as plain text (inline Markdown removed;
   the title of a to-do isn't Markdown); a title over 500 characters is
-  cut and the whole line kept in the notes.
+  cut and the whole line kept in the notes. Files referenced on the
+  first line (`![sketch.png](attachment:…)`, also as links) go into the
+  notes, at the top, each a paragraph; the title keeps their names where
+  they stood ("sketch.png" alone, "See sketch.png now"). The same for a
+  line of a text without list items (decided 2026-12-08 by the user,
+  verification round 20: the reference was lost, the file never linked
+  and deleted the next day; the title by the agent: the name, as the
+  title had it).
 - **Ticked items** (`[x]`) are added as completed (decided 2026-11-22:
   a list moved over from elsewhere keeps its state).
 - **What's indented under an item** becomes its notes: nested items as
@@ -63,7 +72,12 @@ same for the modal, the API and the CLI:
   `handover.md`). Mentions in the syntax (`[@Ada](person:12)`, as the
   CLI and agents write them) are mentions, also in titles: the title
   keeps them when the rest of its Markdown goes (decided 2026-12-07,
-  with telling the mentioned below).
+  with telling the mentioned below). Not in headings: a group's title
+  isn't Markdown, a heading "Ask [@Bob](person:12)" gives the group
+  "Ask @Bob" and matches an existing "Ask @Bob" (decided 2026-12-08 by
+  the user, verification round 20: since 2026-12-07 groups were titled
+  with the syntax, shown to clients with the person's ID; those groups
+  were renamed in a migration, `items/0034_group_titles_without_mentions`).
 
 ## The preview
 
@@ -145,7 +159,9 @@ disabled and the preview says why.
   horizontal rule is neither a to-do nor "left out". With list items,
   code blocks, quotes and tables at the top level count as "paragraphs
   left out".
-- **Titles:** a title over 500 characters is cut with "…". An item whose
+- **Titles:** a title over 500 characters is cut with "…", never
+  inside a mention: before it (found 2026-12-08, verification round
+  20's risks: the syntax counts, half a mention was the title). An item whose
   first line isn't a paragraph (`- ```…`) takes the line as written.
   The rest of the first paragraph (lines after the first) goes into the
   notes.

@@ -795,6 +795,41 @@ class CLICommandsTest(CLITest):
         self.assertTrue(comment.content.startswith("Both\n\n[plan.pdf](attachment:"))
         self.assertEqual(Attachment.objects.filter(item_id=data["id"]).count(), 4)
 
+    def test_attach_after_an_open_fence(self):
+        """The fence is closed first, as below a mail's text (decided
+        2026-12-08 by the user, verification round 20: the reference was
+        code, the file deleted the next day)"""
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        plan = Path(directory.name) / "plan.pdf"
+        plan.write_bytes(b"%PDF-1.7")
+        todo = ops.create_todo(todolist=self.list, title="Tent", creator=self.ada)
+        self.biwak(
+            "todos", "comment", todo.pk, "The log:\n\n~~~~\nerror 42", "--attach", plan
+        )
+        attachment = Attachment.objects.get()
+        self.assertEqual(
+            Comment.objects.get().content,
+            f"The log:\n\n~~~~\nerror 42\n~~~~\n\n[plan.pdf](attachment:{attachment.key})",
+        )
+        self.assertEqual(attachment.item_id, todo.pk)
+
+    def test_closed_as_the_server_closes(self):
+        from biwak.files import references
+
+        for text in [
+            "Plain",
+            "```\ncode",
+            "```\ncode\n```",
+            "- item\n\n  ```\n  code",
+            "> ```\n> quoted",
+            "````\n```\nstill",
+            "    indented",
+            "```js\nlet a",
+        ]:
+            with self.subTest(text):
+                self.assertEqual(biwak_cli.core.closed(text), references.closed(text))
+
     def test_notifications(self):
         output = self.biwak("notifications").output
         self.assertIn("Level: everything", output)

@@ -18,7 +18,8 @@ oder als Board erscheint.
   Überschriften werden zu Gruppen (eine Überschrift mit dem Namen einer
   bestehenden Gruppe fügt dort hinzu), Listenpunkte zu To-dos (`- [x]`
   als erledigte), und was unter einem Punkt eingerückt ist, zu seinen
-  Notizen, verschachtelte Punkte als Checkliste. Ein Text ohne
+  Notizen, verschachtelte Punkte als Checkliste; Dateien auf der ersten
+  Zeile eines Punkts kommen auch in seine Notizen. Ein Text ohne
   Listenpunkte gibt ein To-do pro Zeile. Die Vorschau zeigt, was
   hinzukommt, bevor du „12 To-dos hinzufügen“ drückst; dort kannst du
   auch eine andere Liste wählen. Bis zu 500 To-dos und 200 KB auf
@@ -28,7 +29,8 @@ oder als Board erscheint.
   Schreibweise `[@Ada](person:12)`; ein einfaches „@Ada“ bleibt Text),
   bekommt eine Benachrichtigung für alle („Ada hat 12 To-dos
   hinzugefügt.“), nicht eine pro To-do. Kund:innen hören nur von To-dos,
-  die sie sehen.
+  die sie sehen. Eine Erwähnung in einer Überschrift ist keine: Die
+  Gruppe heisst „Frag @Ada“.
 - **Gruppen** sind Karten in einer Liste, jede mit ihrem Namen als
   Überschrift („Neue Gruppe“); die To-dos ausserhalb von Gruppen kommen
   zuerst, in einer eigenen Karte. Das „…“ neben dem Namen einer Gruppe

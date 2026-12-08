@@ -168,3 +168,56 @@ class BacktickInANameTest(Fixture, TestCase):
             text,
             f"@Bo`b the plan: ![{self.sketch.name}]({url}) thanks @Bo`b",
         )
+
+
+class LiveDocLabelTest(TestCase):
+    """The server's serializer of live docs strips backticks and
+    backslashes from labels as the browser's does (verification round 20:
+    an old label with a backtick and inline code typed later made the
+    file's reference code, the file deleted)"""
+
+    def test_serializer(self):
+        from biwak.richtext.parse import parse
+        from biwak.richtext.serialize import serialize
+
+        doc = parse("[@Bob](person:2)")
+        paragraph = doc.children[0]
+        paragraph.children[0].attrs["label"] = "Bo`b\\ [x]"
+        self.assertEqual(serialize(doc), "[@Bob \\[x\\]](person:2)")
+
+    def test_file_after_an_old_label(self):
+        from django.core.files.base import ContentFile
+
+        from biwak.collab import live, ytext
+        from biwak.files import attachments, operations
+        from biwak.items.models import Item
+        from biwak.test_utils import bare_doc, person, project
+
+        ada, bob = person("Ada"), person("Bob")
+        site = project(members=[ada, bob])
+        # Stored before verification round 19 stripped backticks
+        item = bare_doc(
+            project=site,
+            title="Minutes",
+            content=f"Plan [@Bo`b](person:{bob.pk})",
+            creator=ada,
+        )
+        photo = attachments.upload(
+            project=site,
+            file=ContentFile(b"x", name="photo.png"),
+            uploaded_by=ada,
+            item=item,
+        )
+        live.prepare(item.pk)
+        y = live.load(item.pk)
+        # The label's backtick escaped only to build the same node
+        text = f"Plan [@Bo\\`b](person:{bob.pk}) see {photo.markdown} and `x`"
+        live.append(item.pk, ytext.edit(y, text), ada)
+        operations.save_live(item.pk)
+        content = Item.objects.get(pk=item.pk).doc.content
+        self.assertEqual(
+            content, f"Plan [@Bob](person:{bob.pk}) see {photo.markdown} and `x`"
+        )
+        later = timezone.now() + dt.timedelta(hours=2)
+        operations._mark_unused(item, now=later)
+        self.assertIsNone(Attachment.objects.get(pk=photo.pk).unused_since)

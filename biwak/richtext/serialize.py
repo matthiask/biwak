@@ -520,7 +520,10 @@ class Serializer:
         state.write(f"![{state.esc(node.attrs['alt'] or '')}]({src}{title})")
 
     def node_mention(self, state, node, parent, index):
-        label = re.sub(r"[\\\[\]]", lambda m: "\\" + m[0], node.attrs["label"])
+        # Without backticks and backslashes, as ``safe_label()`` and the
+        # browser's (verification round 20: the server's kept them)
+        label = re.sub(r"[`\\]", "", node.attrs["label"])
+        label = re.sub(r"[\[\]]", lambda m: "\\" + m[0], label)
         state.write(f"[@{label}](person:{node.attrs['id']})")
 
     def node_hard_break(self, state, node, parent, index):

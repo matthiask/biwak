@@ -137,6 +137,14 @@ class ParserTest(TestCase):
         self.assertTrue(todo.title.endswith("…"))
         self.assertEqual(todo.notes, f"{line.strip()}\n\nmore")
 
+    def test_long_titles_arent_cut_in_a_mention(self):
+        """Cut before it (verification round 20's risks: half a mention was
+        the title)"""
+        line = "x" * 490 + " [@Bob](person:12) and more"
+        todo = from_text.parse(f"- {line}\n").todos[0]
+        self.assertEqual(todo.title, "x" * 490 + "…")
+        self.assertEqual(todo.notes, line)
+
     def test_titles_are_plain_text(self):
         todo = from_text.parse("- Call [Ada](https://example.com) about `x` ~~y~~\n")
         self.assertEqual(todo.todos[0].title, "Call Ada about x y")
@@ -310,6 +318,30 @@ class AttachmentsTest(Fixture, TestCase):
         self.assertEqual(Attachment.objects.get(pk=file.pk).item_id, todo.pk)
         self.assertEqual(todo.todo.notes, file.markdown)
 
+    def test_a_file_on_the_first_line(self):
+        """Goes into the notes, the title keeps its name (decided
+        2026-12-08 by the user, verification round 20: the reference was
+        lost, the file deleted the next day)"""
+        file, other = upload(self.project, self.ada), upload(self.project, self.ada)
+        ops.add_from_text(
+            self.list,
+            f"- {file.markdown}\n- See {other.markdown} now\n  more\n",
+            actor=self.ada,
+        )
+        alone = Item.objects.get(parent=self.list, title=file.name)
+        self.assertEqual(alone.todo.notes, file.markdown)
+        self.assertEqual(Attachment.objects.get(pk=file.pk).item_id, alone.pk)
+        see = Item.objects.get(parent=self.list, title=f"See {other.name} now")
+        self.assertEqual(see.todo.notes, f"{other.markdown}\n\nmore")
+        self.assertEqual(Attachment.objects.get(pk=other.pk).item_id, see.pk)
+
+    def test_a_file_on_a_line_of_plain_text(self):
+        file = upload(self.project, self.ada)
+        ops.add_from_text(self.list, f"Look at {file.markdown}\n", actor=self.ada)
+        todo = Item.objects.get(parent=self.list, title=f"Look at {file.name}")
+        self.assertEqual(todo.todo.notes, file.markdown)
+        self.assertEqual(Attachment.objects.get(pk=file.pk).item_id, todo.pk)
+
     def test_not_what_the_adder_cant_see(self):
         """A client's reference to an internal file isn't shared"""
         secret = ops.create_todo(
@@ -443,6 +475,27 @@ class TellingTest(Fixture, TestCase):
         )
         self.assertContains(response, "Call @Bob")
         self.assertNotContains(response, "person:")
+
+    def test_a_heading_with_a_mention(self):
+        """Groups are titled "Ask @Bob", their titles aren't Markdown
+        (decided 2026-12-08 by the user, verification round 20: the syntax
+        with the person's ID was the group's title, shown to clients)"""
+        text = f"## Ask {syntax(self.bob)}\n\n- Call\n"
+        self.assertEqual(from_text.parse(text).sections[1].title, "Ask @Bob")
+        self.client.force_login(self.ada)
+        response = self.client.post(
+            reverse("list_from_text_preview", args=[self.list.pk]),
+            {"todolist": self.list.pk, "text": text},
+        )
+        self.assertContains(response, "Ask @Bob")
+        self.assertNotContains(response, "person:")
+        ops.add_from_text(self.list, text, actor=self.ada)
+        call = Item.objects.get(parent=self.list, title="Call")
+        self.assertEqual(call.todo.group.title, "Ask @Bob")
+        # And again into the same group
+        ops.add_from_text(self.list, text.replace("Call", "Mail"), actor=self.ada)
+        mail = Item.objects.get(parent=self.list, title="Mail")
+        self.assertEqual(mail.todo.group, call.todo.group)
 
     def test_through_the_api(self):
         _token, secret = APIToken.create_for(user=self.ada, title="T", access="write")
@@ -661,3 +714,22 @@ class APITest(Fixture, TestCase):
         self.assertEqual(response.status_code, 400)
         self.assertIn("creator", json.dumps(response.json()))
         self.assertEqual(self.post(self.cleo, "- x\n").status_code, 201)
+
+
+class GroupTitlesMigrationTest(Fixture, TestCase):
+    def test_titles_with_the_syntax(self):
+        from importlib import import_module
+
+        from django.apps import apps
+
+        from biwak.items.models import Group
+
+        migration = import_module(
+            "biwak.items.migrations.0034_group_titles_without_mentions"
+        )
+        group = ops.create_group(
+            todolist=self.list.todolist, title=f"Ask {syntax(self.bob)}"
+        )
+        migration.plain_titles(apps, None)
+        self.assertEqual(Group.objects.get(pk=group.pk).title, "Ask @Bob")
+        self.assertEqual(Group.objects.get(pk=self.design.pk).title, "Design")
