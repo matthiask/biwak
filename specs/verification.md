@@ -3333,3 +3333,93 @@ their commit callbacks after the frozen time (failing from 2026-12-07).
 `uploaded_by` and to-dos' `completed_by` stay named to clients even when
 the version was uploaded (or the to-do completed) while the item was
 internal, as decided in round 4: they acted on that item.
+
+### Round 20 (2026-12-08): round 19's fixes and the feed's day-long conversations
+
+Four areas, an agent each, read-only in worktrees at `7a7ce92e`: the
+feed; people and locks; notifications and mails; files and mentions.
+Every bug shown with a throwaway test, run again in this session. Held:
+no leak in the feed's completed conversations (`_older_comments()` and
+the exclusion start from the same filtered events), cursors at midnight
+and on DST days; admins' rows `FOR NO KEY UPDATE` still serialize
+deactivations, admin changes and the last-admin check; `_covered()`'s
+marks dropped on commit and rollback; `new_project_people()` as the
+page; the held digest retry; `even_trashed` summaries; `clear_unstale()`
+with other people's warnings; the API's uploader the only one shown.
+
+**To fix**
+
+1. Feed: "Older" can lead to an empty page: `more` and the cursor are
+   decided before `_older_comments()` completes the conversations
+   (`activity/feed.py:173-177`).
+2. Feed: a cursor near year 9999 is a 500 (`OverflowError` in
+   `timezone.localtime()` and `_day_range()`, `feed.py:122,147`; the
+   view catches `ValueError` only).
+3. Feed: a comment created between two page loads with an earlier time
+   (the import's Basecamp time; in a transaction committed after the
+   read) hides a conversation no page showed: `until` is a time
+   (`feed.py:156-157`).
+4. Notifications, a leak: a client mentioned in a to-do added from
+   text is still told ("added 2 to-dos", "You were mentioned") after
+   the to-do moved into an internal list or another project: the list's
+   event checks only the list (`activity/notify.py:373`, mails).
+5. Notifications: removing a mention from a to-do added from text after
+   it moved to another list doesn't forget it: `forget_mentions()` looks
+   for the event on `item.parent_id` (`notify.py:546-554`).
+6. Check-ins: switching from the summary to "a mail each" while a failed
+   summary waits for its retry loses those answers (`_not_theirs()`
+   drops the retry, `_tell_unsummarized()` doesn't cover it;
+   `checkins/operations.py:1087-1111`, `outbox/sending.py:361-388`).
+7. Files: the server's serializer of live docs keeps backticks in
+   mention labels (`richtext/serialize.py:522-524`), unlike the
+   browser's: an old label and inline code typed later make a file's
+   reference code, the file deleted.
+8. Add from text: a heading with a mention becomes a group titled with
+   the raw syntax (`_plain()`, `items/from_text.py:90-112,246`), shown
+   to clients with the person's ID.
+9. CLI: `--attach` after an unclosed fence puts the reference in code,
+   the file deleted the next day (`cli/biwak_cli/core.py:461-475`).
+10. Locks, a deadlock: deactivating someone (or resetting their
+    sign-in) while their own API request writes: the request updates
+    its token row first, `end_access()` deletes the tokens while holding
+    the project locks and the person's row (`organizations/activation.py:243,334`,
+    `accounts/models.py:679`). A 500.
+
+**Risks** (not shown): the exclusion's query plan with clients' and
+teams' subqueries not measured again; legacy two-part cursors count less
+after one page; `forget_after_mail()` on an `added_todos` notification
+can forget a list description's mention; switching to "each" with all
+answers trashed loses an answer restored later; `stopped_watching()`
+judges the to-do's list now, not the one warned for; `clear_unstale()`
+in the retry path without a project lock; `added_todos` mentions' time
+taken from an arbitrary Mention; hand-typed labels with backticks (API,
+CLI, mail replies, forms) stored as written; a label ending in a
+backslash is a mention to the server, text to the renderer; the API's
+`mentioning` IDs unfiltered; titles cut at 500 characters cut a
+mention; `|` in names inserted into textarea tables; `end_access()`
+holding locks while deleting sessions, calendar tokens and push
+subscriptions; a covered `lock_access(admins=True)` re-locking admins
+after writes.
+
+**Questions**
+
+1. Feed: an "Older" page left empty or nearly empty by completed
+   conversations: drop the link, or read on to fill the page?
+2. Feed: visibility changing between pages (an item restored, moved in,
+   a filter's kind) can leave its older comments of that day on no
+   page of that pass (back on reload): accept?
+3. Feed: a whole day's conversation comes complete, however long: a cap?
+4. Notifications: a to-do added from text and trashed or moved away
+   before the mail: drop its mentions, as removing them does?
+5. Notifications: "added 12 to-dos" counts the adding; count what the
+   reader sees now?
+6. Check-ins: a summary retry dropped for switching to "a mail each":
+   turn it into per-answer mails?
+7. Mentions: strip backticks and backslashes from every label new in a
+   save (API, CLI, mail replies, forms), and clean stored texts?
+8. Add from text: headings with mentions become "Ask @Bob" again?
+9. Add from text: a file reference on a to-do's first line goes into
+   its notes (now it's lost)?
+10. CLI: `--attach` after an open fence: the CLI closes the fence first?
+11. Locks: the API request and the deactivation run one after the other
+    (the deactivation locks the person's tokens first), or a 503?
