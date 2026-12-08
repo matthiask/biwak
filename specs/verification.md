@@ -8,7 +8,7 @@ decided 2026-11-28 by the user).
 **Status:** spec written (2026-11-28); rounds 1, 2 and 3 run on
 2026-11-28; round 2's questions were answered and built the same day,
 round 3's too; rounds 4 and 5 and a second check of the risks run,
-decided and built on 2026-11-29; round 6 run, decided and built on 2026-11-29; round 7 run, decided and built on 2026-11-29; round 8 run, decided and built on 2026-11-29; round 9 run, decided and built on 2026-11-29; round 12 run, decided and built on 2026-12-02; round 13 run, decided and built on 2026-12-02, its and round 12's risks checked, decided and built the same day; round 14 run, decided and built on 2026-12-03, its risks checked, decided and built the same day; round 15 run, decided and built on 2026-12-04; rounds 16 and 17 and their risks run, decided and built the same day; round 18 run, decided and built on 2026-12-05; round 19 run, decided and built on 2026-12-07; round 20 run, decided and built on 2026-12-08; round 21 run on 2026-12-08. What's open now is under "Open now";
+decided and built on 2026-11-29; round 6 run, decided and built on 2026-11-29; round 7 run, decided and built on 2026-11-29; round 8 run, decided and built on 2026-11-29; round 9 run, decided and built on 2026-11-29; round 12 run, decided and built on 2026-12-02; round 13 run, decided and built on 2026-12-02, its and round 12's risks checked, decided and built the same day; round 14 run, decided and built on 2026-12-03, its risks checked, decided and built the same day; round 15 run, decided and built on 2026-12-04; rounds 16 and 17 and their risks run, decided and built the same day; round 18 run, decided and built on 2026-12-05; round 19 run, decided and built on 2026-12-07; round 20 run, decided and built on 2026-12-08; round 21 run, decided and built on 2026-12-08. What's open now is under "Open now";
 the rounds below are the history (each open list says where it was
 settled).
 
@@ -3612,3 +3612,39 @@ projects.
   API's token list renamed alike. A request that doesn't write its
   token no longer waits for a deactivation: check that operations judge
   the actor again under their locks.
+
+Built (2026-12-08, `fix34-feed`, `fix34-files`, `fix34-mails`,
+`fix34-people`): round 21's ten findings and its decisions, each in its
+part's spec. Also decided while building (the user agreed to the
+notifications' three): a feed page reads one more page beyond its 50th
+own event even past its read cap; the lantern reads on without a cap
+(the rows it skips are few) and fills its 50, the API's lantern pages
+may still hold fewer; `MENTION` doesn't start after an unescaped
+backslash and stops at an unescaped `[`; `items/0036` restores what 0033
+stripped by mistake (doc versions aren't audited: theirs stay), `items/0037`
+names group titles 0034 made from an address label neutrally (groups
+made since 0034 was deployed stay "Ask @zed": matching by an address's
+local part could rename an ordinary "@team"); a heading with a file is
+refused, naming it; an adding is carried by a merge when nobody was
+mailed about it and a notification still waits or it's at most
+`MERGE_AFTER` (10 minutes) old, a failed mail waiting for its retry
+counts as mailed; the merge moves the adding's event to the target
+list (the feed shows it there); a to-do moved into a list still tells
+its watchers "moved it to …" (the rule is about the adding only); a
+retry of an adding is built again after a trash, move or restore of
+its to-dos since it was built; sign-in locked first only for moves into
+an organization requiring single sign-on (an organization created in
+the same request can't be locked after its write); a calendar link
+isn't renewed once single sign-on is required; a token written after a
+move into single sign-on is cut again (`extend()` reads the person
+again, once a day per token); the actor judged again at a web request's
+first project lock (`locks.check_actor()`: inactive, or the API token
+gone: a 401 in the API, a 403 on pages); `accounts/0036` converts the
+token times to days in the installation's time zone.
+
+**Open** (risks, not shown): a member removed while their request waits
+for a lock still gets through (item access is judged before the locks,
+as before); creating a project takes no lock a deactivation holds and
+can finish with an inactive creator (`access.md`); a session request
+that waited for a sign-in reset isn't refused (only "active" is checked
+for sessions); round 21's risks above.
