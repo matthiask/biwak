@@ -3443,3 +3443,34 @@ after writes.
 - CLI: `--attach` closes an open fence before the reference (10).
 - Locks: a deactivation and a sign-in reset lock the person's API tokens
   before anything else, so the person's own request finishes first (11).
+
+Built (2026-12-08, `fix33-feed`, `fix33-people`, `fix33-files`,
+`fix33-mails`): round 20's ten findings and its decisions, each in its
+part's spec, and these risks: legacy feed cursors (the third part is an
+event ID now, old ones get one); `forget_after_mail()` forgetting a list
+description's mention; switching to "a mail each" with answers in the
+trash; `stopped_watching()` judging the list warned for
+(`StaleWarning.todolist`; a list merge showed it); labels ending in a
+backslash are text everywhere; the API's `mentioning` filtered; long
+titles not cut inside a mention; calendar links, push devices and
+authenticators locked up front with the API tokens (`lock_sign_in()`).
+Also decided while building: a page has 50 events of its own (all but
+older comments of conversations further up), read in at most four
+bounded reads; the feed's cursor condition starts its index scan at the
+cursor (`created_at <= t` added: 85–210 ms to 8–15 ms 20,000 events
+deep); a request whose token a deactivation deleted meanwhile is a 401;
+stored labels cleaned by `items/0033`, group titles with mention syntax
+renamed by `items/0034`; a to-do whose first line is a file keeps the
+file's name as its title; the CLI closes an open fence as the server
+does (0.101.2); a to-do restored or moved back doesn't tell its mentions
+again; an adding with nothing left tells nobody; the feed keeps the
+adding's count, mails count what's there.
+
+**Open** (risks, not shown): single sign-on made required (or a person
+moved into such an organization) updates API tokens and deletes calendar
+links under project locks, the deactivation's deadlock shape
+(`sso.enforce_required()`, `organizations/operations.py:797,946,1217`);
+a covered `lock_access(admins=True)` re-locks admins after writes
+(`locks.py:535-545`); the lantern, search, the files board and the
+items' paging use the same cursor condition the feed had
+(`created_at < t OR …` without `created_at <= t`): slow deep down.
