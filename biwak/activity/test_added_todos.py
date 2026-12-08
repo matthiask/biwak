@@ -241,3 +241,56 @@ class LanternTest(AddedTodosBase, TestCase):
         ).json()
         self.assertEqual((data["unread"], data["unread_items"]), (0, 0))
         self.assertEqual(data["results"], [])
+
+
+@override_settings(BASE_URL="https://biwak.example.org")
+class RetryTest(AddedTodosBase, TestCase):
+    """A retry of an "added N to-dos" mail says what its reader sees now:
+    built again when an added to-do was trashed, moved or restored since
+    (found 2026-12-08, verification round 21: a client mentioned in a
+    to-do moved into an internal list was still told, staff got the old
+    count)"""
+
+    def failed(self, text):
+        self.add(text)
+        self.later = timezone.now() + dt.timedelta(minutes=11)
+        with (
+            failing(),
+            self.assertLogs("biwak.outbox.sending", "WARNING"),
+            self.captureOnCommitCallbacks(execute=True),
+        ):
+            send_mails(now=self.later)
+        mail.outbox.clear()
+
+    def meanwhile(self):
+        """After the mail was built"""
+        return time_machine.travel(self.later + dt.timedelta(minutes=1), tick=False)
+
+    def retried(self):
+        at = self.later + dt.timedelta(hours=1)
+        with self.captureOnCommitCallbacks(execute=True):
+            outbox.retry(now=at)
+            send_mails(now=at + dt.timedelta(minutes=11))
+            outbox.retry(now=at + dt.timedelta(minutes=11))
+        return {m.to[0]: m.body for m in mail.outbox}
+
+    def test_moved_into_an_internal_list(self):
+        self.failed(f"- Call {syntax(self.cleo)}\n- Other\n")
+        call = self.todo(f"Call {syntax(self.cleo)}")
+        with self.meanwhile(), self.captureOnCommitCallbacks(execute=True):
+            ops.move_todos([call], todolist=self.internal, actor=self.ada)
+        self.assertNotIn(self.cleo.email, self.retried())
+
+    def test_trashed_staff_get_the_count_now(self):
+        subscribe(self.bob, self.list)
+        self.failed("- One\n- Two\n")
+        with self.meanwhile(), self.captureOnCommitCallbacks(execute=True):
+            ops.trash(self.todo("One"), actor=self.ada)
+        body = self.retried()[self.bob.email]
+        self.assertIn("Ada Example added 1 to-do.", body)
+
+    def test_unchanged_goes_as_it_is(self):
+        subscribe(self.bob, self.list)
+        self.failed("- One\n- Two\n")
+        body = self.retried()[self.bob.email]
+        self.assertIn("Ada Example added 2 to-dos.", body)

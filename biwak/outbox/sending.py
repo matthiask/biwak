@@ -561,6 +561,31 @@ def _unseen_now(person, notifications):
     )
 
 
+def _changed_additions(notifications, built_at):
+    """Whether a to-do an ``added_todos`` notification counts ("Ada added
+    2 to-dos.", ``activity.mails.added_count()``) was trashed, moved or
+    restored after ``built_at``: the count, and who is mentioned, may
+    differ now (found 2026-12-08, verification round 21: a client
+    mentioned in a to-do moved into an internal list was still told,
+    staff got the old count)"""
+    from biwak.activity.models import Action, Event
+
+    added = {
+        pk
+        for n in notifications
+        if n.event.action == Action.ADDED_TODOS
+        for pk in n.event.data.get("added", ())
+    }
+    return (
+        bool(added)
+        and Event.objects.filter(
+            item__in=added,
+            action__in=[Action.TRASHED, Action.MOVED, Action.RESTORED],
+            created_at__gt=built_at,
+        ).exists()
+    )
+
+
 def _rebuild(row, now):
     """A notification mail's or digest's retry with a comment deleted, or
     edited after it was built, meanwhile isn't sent with the old text but
@@ -580,7 +605,9 @@ def _rebuild(row, now):
     internal list, or one of a project its person left). Likewise a mail
     about several items (files uploaded together) naming one its person
     unsubscribed from since, which the next mail leaves out (found
-    2026-12-05, verification round 18). The row is given up quietly,
+    2026-12-05, verification round 18), and one counting to-dos added
+    from text of which one was trashed, moved or restored since
+    (``_changed_additions()``, found 2026-12-08, verification round 21). The row is given up quietly,
     saying so. Returns whether it rebuilt."""
     from biwak.accounts.quiet import mails_held
     from biwak.activity.models import Notification
@@ -606,6 +633,11 @@ def _rebuild(row, now):
         reason = (
             "Not sent: the recipient can't see some of it any more, the mail is"
             " built again."
+        )
+    elif _changed_additions(notifications, row.created_at):
+        reason = (
+            "Not sent: to-dos it counts were trashed, moved or restored since,"
+            " the mail is built again."
         )
     elif unsubscribed_since(person, notifications):
         reason = (
