@@ -183,7 +183,11 @@ outside changed nothing but fields the batch changed (decided
   backticks and backslashes, also by the editor's serializer
   (`frontend/editor/markdown.js`; decided 2026-12-07 by the user,
   verification round 19: a short name with a backtick made code of the
-  rest of the paragraph, its files never linked and deleted). **Stored neutral
+  rest of the paragraph, its files never linked and deleted) and the
+  server's of live docs (`richtext/serialize.py`, the parity test's
+  random labels have both; found 2026-12-08, verification round 20: an
+  old label kept its backtick, inline code typed later made a file's
+  reference code, the file deleted). **Stored neutral
   labels** ("Someone at Old Ltd", "Jemand von …", in the typist's
   language, stale after renames and moves) are shown as the reader's
   current name for the person, in the reader's language (decided

@@ -86,7 +86,15 @@ function inline(allowBreaks = true) {
       nodes.push(
         schema.nodes.mention.create({
           id: String(1 + Math.floor(rand() * 50)),
-          label: pick(["Ada Example", "Bob", "Cleo [x]"]),
+          // Backticks and backslashes are left out (verification round 20)
+          label: pick([
+            "Ada Example",
+            "Bob",
+            "Cleo [x]",
+            "Bo`b",
+            "Dan\\",
+            "E\\`v]",
+          ]),
         }),
       )
     } else if (r < 0.12) {
@@ -219,6 +227,12 @@ function strip(json) {
     json.attrs = { ...json.attrs, tight: null }
   if (json.type === "image" && !json.attrs.alt)
     json.attrs = { ...json.attrs, alt: null }
+  // labels are saved without backticks and backslashes
+  if (json.type === "mention")
+    json.attrs = {
+      ...json.attrs,
+      label: json.attrs.label.replace(/[`\\]/g, ""),
+    }
   if (json.marks)
     json.marks = json.marks.map((m) =>
       m.attrs && "markup" in m.attrs
