@@ -81,7 +81,9 @@ From the events (`biwak/activity/`, `notifications.md`);
   trashed items are hidden; of items deleted for good, gone.
 - **Paginated** by time with a cursor (`?before=<microseconds since the
   epoch>,<id>` of a page's last event, then the first page's time, see
-  above; 400 if malformed), 50 events a
+  above; 400 if malformed or out of range: times within two days of
+  `datetime`'s limits, IDs beyond the database's, decided 2026-12-08,
+  verification round 20), 50 events a
   page, on the index `(-created_at, -id)` (about 1 ms per page on 240,000
   events, checked with `EXPLAIN` for staff, clients and per project).
 - **Rendering** per action in one template (`activity/_event.html`) with

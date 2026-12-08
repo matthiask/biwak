@@ -104,6 +104,13 @@ def cursor_for(event, until=None):
     return cursor
 
 
+# Times a cursor may have: a local day around them stays in ``datetime``'s
+# range, IDs in the database's (decided 2026-12-08, verification round 20)
+EARLIEST = dt.datetime.min.replace(tzinfo=dt.UTC) + dt.timedelta(days=2)
+LATEST = dt.datetime.max.replace(tzinfo=dt.UTC) - dt.timedelta(days=2)
+LARGEST_ID = 2**63 - 1
+
+
 def _decode(before):
     """The time and ID of a cursor and its ``until`` (None in cursors
     without it); ``ValueError`` if it isn't one"""
@@ -112,6 +119,11 @@ def _decode(before):
         raise ValueError(before)
     created_at, pk = cursors.decode(f"{at},{pk}")
     until = cursors.decode(f"{rest[0]},0")[0] if rest else None
+    for time in [created_at, until]:
+        if time is not None and not EARLIEST <= time <= LATEST:
+            raise ValueError(before)
+    if abs(pk) > LARGEST_ID:
+        raise ValueError(before)
     return created_at, pk, until
 
 

@@ -683,7 +683,18 @@ class FeedViewsTest(FeedBase):
             (event.created_at, event.pk, until),
         )
         self.client.force_login(self.ada)
-        for cursor in ["1,2,x", "1,2,3,4", "1,2," + "9" * 30]:
+        for cursor in [
+            "1,2,x",
+            "1,2,3,4",
+            "1,2," + "9" * 30,
+            # Near the year 9999, beyond a local day
+            "253402300799999999,1",
+            "253402257600000000,1",
+            "1,2,253402300799999999",
+            "1,2,253402257600000000",
+            # Beyond the database's IDs
+            "1," + "9" * 20,
+        ]:
             response = self.client.get("/feed/", {"before": cursor})
             self.assertEqual(response.status_code, 400)
 
