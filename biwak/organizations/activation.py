@@ -210,6 +210,10 @@ def deactivate(users, *, actor):
     deleted meanwhile; all or nothing. Returns the people deactivated."""
     from biwak.files.operations import save_typing
 
+    # What ending their access deletes, first: their own requests lock
+    # their API tokens first and finish (decided 2026-12-08 by the user,
+    # verification round 20: a deadlock, ``locks.lock_sign_in()``)
+    locks.lock_sign_in(users)
     # Their access ends in every project they see: those projects' locks,
     # then their rows and the active admins' (``locks.lock_access()``)
     users = _read_again(users, locks.lock_access([u.pk for u in users], admins=True))
@@ -405,6 +409,9 @@ def reset_sign_in(user, *, actor):
     nothing happens."""
     from biwak.collab import live
 
+    # What it deletes, first, as deactivating does
+    # (``locks.lock_sign_in()``)
+    locks.lock_sign_in([user])
     [user] = _read_again(
         [user], list(User.objects.select_for_update().filter(pk=user.pk))
     )

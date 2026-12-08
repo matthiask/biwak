@@ -669,14 +669,18 @@ class APITokenQuerySet(models.QuerySet):
 
     def extend(self, token):
         """Each use extends the token, but never past 24 hours after its
-        creation for people whose organization requires single sign-on"""
+        creation for people whose organization requires single sign-on;
+        returns whether it's still there (deleted by a deactivation or a
+        sign-in reset this request waited for: refused)"""
         from biwak.accounts import sso
 
         now = timezone.now()
         expires_at = now + API_TOKEN_LIFETIME
         if limit := sso.token_expiry(token.user, created_at=token.created_at):
             expires_at = min(expires_at, limit)
-        self.filter(pk=token.pk).update(last_used_at=now, expires_at=expires_at)
+        return bool(
+            self.filter(pk=token.pk).update(last_used_at=now, expires_at=expires_at)
+        )
 
 
 class APIToken(models.Model):

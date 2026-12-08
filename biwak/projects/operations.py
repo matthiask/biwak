@@ -841,6 +841,9 @@ def withdraw_invitation(user, *, actor):
     # (found 2026-12-05, the risks of verification round 18: deleted in
     # between, they were created anew without the row's organization)
     lock_addresses([user.email])
+    # Deactivating them below ends their access: what it deletes before
+    # anything else (``locks.lock_sign_in()``)
+    locks.lock_sign_in([user])
     # Out of every project they're in: those projects' locks
     # (``locks.lock_access()``), and the active admins' rows with theirs,
     # which deactivating them below takes: after their row alone, a

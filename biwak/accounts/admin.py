@@ -177,6 +177,10 @@ class UserAdmin(admin.ReadWriteModelAdmin):
             ])
             if User.objects.filter(email__iexact=obj.email).exclude(pk=obj.pk):
                 raise ValidationError(EMAIL_TAKEN)
+        if change and not obj.is_active:
+            # Deactivating ends their access: what it deletes before
+            # anything else (``locks.lock_sign_in()``)
+            locks.lock_sign_in([obj])
         if not change:
             # Joining its organization at the same moment as it's merged,
             # marked the own one or changes its kind, like a move (found

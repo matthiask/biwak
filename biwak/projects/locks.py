@@ -177,14 +177,18 @@ class _Mark:
     namespace and key, ``lock_values()``), the first row lock or write
     (``sql``, for the order check), or the people whose access
     ``lock_access()`` locked (``people``, with every all-access project
-    when ``everywhere``)."""
+    when ``everywhere``), or the people whose sign-in ``lock_sign_in()``
+    locked (``sign_in``)."""
 
-    def __init__(self, pks=(), *, sql=None, values=(), people=(), everywhere=False):
+    def __init__(
+        self, pks=(), *, sql=None, values=(), people=(), everywhere=False, sign_in=()
+    ):
         self.pks = frozenset(pks)
         self.sql = sql
         self.values = frozenset(values)
         self.people = frozenset(people)
         self.everywhere = everywhere
+        self.sign_in = frozenset(sign_in)
 
     def __call__(self):
         pass
@@ -734,6 +738,60 @@ def _check_values(wanted):
         )
 
 
+def _sign_in_models():
+    from biwak.accounts.models import APIToken
+
+    return [APIToken]
+
+
+def lock_sign_in(people):
+    """The rows ending the access of ``people`` (users or ids) deletes,
+    locked (``FOR UPDATE``, per table in id order) first in the operation,
+    before any project lock, row lock or write; values' locks may come
+    before (decided 2026-12-08 by the user, verification round 20). Their
+    own requests lock them first: every request of an API token updates
+    its row (``APIToken.objects.extend()``) and then waits for project
+    locks and rows, their own too; deleting the tokens after the
+    deactivation's locks closed the cycle (a deadlock, a 500). This way
+    their request finishes first, and one waiting for the deactivation
+    finds its token gone (401). Taken once per transaction: locked
+    already, nothing more."""
+    pks = {getattr(user, "pk", user) for user in people} - {None}
+    if not pks or not connection.in_atomic_block:
+        return
+    if pks <= {pk for mark in _marks(WHOLE) for pk in mark.sign_in}:
+        return
+    _check_sign_in(pks)
+    for model in _sign_in_models():
+        list(
+            model.objects
+            .select_for_update(of=("self",))
+            .filter(user__in=pks)
+            .order_by("pk")
+            .values_list("pk", flat=True)
+        )
+    connection.on_commit(_Mark(sign_in=pks))
+
+
+def _check_sign_in(pks):
+    """``LockOrderError`` for ``lock_sign_in()`` after a project lock, a
+    row lock or a write in the operation"""
+    scope = _scope()
+    if not settings.CHECK_LOCK_ORDER or scope is None:
+        return
+    marks = list(_marks(scope))
+    if wrote := next((mark.sql for mark in marks if mark.sql), None):
+        raise LockOrderError(
+            f"The sign-in of {sorted(pks)} locked after a row lock or a write in"
+            f" the same transaction: {wrote}"
+        )
+    if projects := {pk for mark in marks for pk in mark.pks}:
+        raise LockOrderError(
+            f"The sign-in of {sorted(pks)} locked after a project lock"
+            f" {sorted(projects)}: first in the operation"
+        )
+
+
 def _execute(calls, params):
     with connection.cursor() as cursor:
         cursor.execute(f"SELECT {', '.join(calls)}", params)
@@ -745,7 +803,9 @@ _ROW_LOCK = re.compile(
     re.IGNORECASE,
 )
 # Written or locked before anything else, outside any project: by every
-# request of an API token (``last_used_at``), every mail received (its
+# request of an API token (``last_used_at``), a person's API tokens and the
+# rest of their sign-in ending their access deletes (``lock_sign_in()``,
+# of the table alone), every mail received (its
 # record, and the reply token's row, locked alone, ``of`` itself: two
 # deliveries of one reply wait for each other before its attachments are
 # stored, outside the project's lock; biwak/inbound/receive.py), an
@@ -756,7 +816,9 @@ OUTSIDE_PROJECTS = re.compile(
     r'^\s*(UPDATE "accounts_apitoken"|INSERT INTO "inbound_inboundmessage"'
     r'|INSERT INTO "organizations_organization")'
     r'|^\s*SELECT .* FROM "inbound_replytoken" .*'
-    r'FOR UPDATE OF "inbound_replytoken"\s*$',
+    r'FOR UPDATE OF "inbound_replytoken"\s*$'
+    r'|^\s*SELECT .* FROM "(?P<sign_in>accounts_apitoken)" .*'
+    r'FOR UPDATE OF "(?P=sign_in)"\s*$',
     re.DOTALL,
 )
 
