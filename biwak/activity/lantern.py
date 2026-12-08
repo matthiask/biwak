@@ -605,9 +605,20 @@ def page(user, *, unread=None, mentions=False, before=None, size=50):
     if before:
         at, pk = cursors.decode(before)
         notifications = notifications.filter(cursors.older("created_at", at, pk))
-    rows = list(notifications[: size + 1])
+    # ``size`` of those ``wanted()`` keeps, reading on past the others, and
+    # a cursor only when one is left below them: "Older" never leads to an
+    # empty page (decided 2026-12-08, verification round 21)
+    rows = []
+    while True:
+        batch = list(notifications[: size + 1])
+        rows += wanted(batch, user)
+        if len(rows) > size or len(batch) <= size:
+            break
+        last = batch[-1]
+        notifications = notifications.filter(
+            cursors.older("created_at", last.created_at, last.pk)
+        )
     more = len(rows) > size
     rows = rows[:size]
     cursor = cursors.encode(rows[-1].created_at, rows[-1].pk) if more else None
-    rows = prepare(wanted(rows, user), user)
-    return by_item(rows), cursor
+    return by_item(prepare(rows, user)), cursor

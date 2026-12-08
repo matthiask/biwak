@@ -83,7 +83,11 @@ verification round 2).
   out also when one was mailed already: someone may have got both mails
   while the lantern shows neither, by design (`notifications.md`).
 - **The page** `/lantern/`: the same, paginated like the feed, filters
-  "unread" and "mentions only".
+  "unread" and "mentions only". "Older" never leads to an empty page,
+  as the feed's (decided 2026-12-08 by the user, verification round
+  21): `lantern.page()` reads on past what `wanted()` leaves out until
+  it has its 50 entries and one more, or nothing is left, and links on
+  only when there is that one more.
 - **Bookmarking** (decided 2026-11-21; "Bookmark", not "Pin", which
   stays the board's): an entry's item can be bookmarked (the existing
   bookmarks, `lantern.bookmark()`, `unbookmark()`); bookmarked items with
@@ -100,9 +104,10 @@ verification round 2).
   (`notifications_for()`, `wanted()`, `mails._deliverable()`): only items
   the person sees now, for clients only events of the time clients saw
   the item (the level doesn't hide anything: subscribing is the switch,
-  `notifications.md`). Others stay in the database, unseen. Pages may
-  hold fewer entries than asked for (visibility and the net change of
-  completing and reopening are checked after loading). Reading and marking unread touch only what's
+  `notifications.md`). Others stay in the database, unseen. The API's
+  pages may hold fewer entries than asked for (visibility and the net
+  change of completing and reopening are checked after loading); the
+  page reads on (above). Reading and marking unread touch only what's
   listed.
 
 ### Reading
