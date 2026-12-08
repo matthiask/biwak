@@ -3579,10 +3579,15 @@ projects.
 - Completed to-dos: a bad cursor is a 400, `?completed=` is capped at
   the list's completed count (2).
 - Notifications: an adding with nothing left tells nobody, also after a
-  restore or a move back (3). A list merged into another before the
-  adding's mail: the notifications go out all the same, to the target
-  list's watchers and those mentioned, since to-dos were added; the
-  move itself tells nobody (4).
+  restore or a move back (3). A move by itself tells nobody new (4):
+  watchers follow the list (the old list's are told what's still in
+  it; a single to-do moved away tells the target list's watchers
+  nothing, a list merged into another before the adding's mail carries
+  the adding to the target's watchers, since to-dos were added); mentions
+  follow the to-do, as a form's to-do's do: a person mentioned in a to-do
+  added from text and moved before the mail is still told while they can
+  see it in its new place (round 20's "moved away drops its mentions"
+  changed; trashed ones still drop theirs).
 - Add from text: a heading with a file is refused (the form's error, a
   400), like the text's other refusals (5); the page's field has no
   toolbar, so such references come only typed or pasted, through the
