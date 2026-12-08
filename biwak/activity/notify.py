@@ -515,7 +515,7 @@ def told_anyway(event, user_id, since):
     return effective_level(user, item) == NotificationLevel.EVERYTHING
 
 
-def forget_mentions(item, removed, *, comment=None, events=()):
+def forget_mentions(item, removed, *, comment=None, events=(), only=None):
     """A save removed these mentions (``{person ID: when mentioned}``,
     ``mentions.update()``) from the item's texts or from ``comment``: what
     waits to tell them about it goes, nothing is mailed (decided
@@ -535,24 +535,12 @@ def forget_mentions(item, removed, *, comment=None, events=()):
     (``_tell()``), goes; the mail was about the event, not the mention
     (found 2026-12-02, verification round 12). The subscription the
     mention made stays (decided 2026-12-02: undoing it would need more
-    stored data). ``events``: this save's instances, changed in place."""
+    stored data). ``events``: this save's instances, changed in place;
+    ``only``: this event alone (``forget_after_mail()``)."""
     if not removed:
         return
     own = {event.pk: event for event in events if event is not None}
-    found = Event.objects.filter(item=item, data__has_key="mentioned")
-    if comment is not None:
-        found = found.filter(action=Action.COMMENTED, data__comment=comment.pk)
-    else:
-        found = found.exclude(action__in=[Action.COMMENTED, Action.ASSIGNED])
-        if item.parent_id is not None:
-            # A to-do added from text: its list's event told of its
-            # mentions (``event_mentions()``)
-            found = found | Event.objects.filter(
-                item=item.parent_id,
-                action=Action.ADDED_TODOS,
-                data__mentioning__contains=[item.pk],
-            )
-    for stored in found.select_related("item"):
+    for stored in _telling(item, comment, only).select_related("item"):
         event = own.get(stored.pk, stored)
         ids = set(event.data.get("mentioned", ())) & set(removed)
         if ids and event.item_id != item.pk:
@@ -620,6 +608,25 @@ def forget_mentions(item, removed, *, comment=None, events=()):
         live.lantern_changed(deleted, item=item, visible=event.is_client_visible)
 
 
+def _telling(item, comment, only):
+    """The events telling of the mentions ``forget_mentions()`` forgets"""
+    if only is not None:
+        return Event.objects.filter(pk=only.pk, data__has_key="mentioned")
+    found = Event.objects.filter(item=item, data__has_key="mentioned")
+    if comment is not None:
+        return found.filter(action=Action.COMMENTED, data__comment=comment.pk)
+    found = found.exclude(action__in=[Action.COMMENTED, Action.ASSIGNED])
+    if item.kind == Kind.TODO:
+        # A to-do added from text: the event of the list it was added to
+        # told of its mentions (``event_mentions()``), wherever it is now
+        # (found 2026-12-08, verification round 20: looked for on its list
+        # now, a to-do moved since wasn't forgotten)
+        found = found | Event.objects.filter(
+            action=Action.ADDED_TODOS, data__mentioning__contains=[item.pk]
+        )
+    return found
+
+
 def forget_after_mail(pks):
     """The notifications of a mail given up or built again (``pks``,
     ``outbox.sending._give_up()``) count as never mailed: those whose
@@ -640,10 +647,14 @@ def forget_after_mail(pks):
             if event.action == Action.COMMENTED
             else None
         )
+        # Only the notification's event: for the list's ``added_todos``
+        # the list's own events would lose a still valid mention of its
+        # description (found 2026-12-08, after verification round 20)
         forget_mentions(
             event.item,
             {notification.user_id: notification.removed_mention_at},
             comment=comment,
+            only=event,
         )
 
 
