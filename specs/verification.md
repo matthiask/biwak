@@ -3423,3 +3423,23 @@ after writes.
 10. CLI: `--attach` after an open fence: the CLI closes the fence first?
 11. Locks: the API request and the deactivation run one after the other
     (the deactivation locks the person's tokens first), or a 503?
+
+**Decided** (2026-12-08, the user, as recommended):
+
+- Feed: a page left short by completed conversations reads on until it
+  has a page of its own events (no empty "Older") (1); visibility
+  changing between pages is accepted, right again on reload (2); no cap
+  on a conversation's length (3).
+- Notifications: a to-do added from text and trashed or moved away
+  before the mail drops its mentions, as removing them does (4); the
+  "added N to-dos" mail counts what the reader sees now (5).
+- Check-ins: a summary retry dropped for a switch to "a mail each"
+  goes as the answers' own mails (6).
+- Mentions: every label new in a save has backticks and backslashes
+  stripped, through every entry point, and stored texts are cleaned in
+  a migration (7); headings with mentions give "Ask @Bob" again (8).
+- Add from text: a file reference on a to-do's first line goes into its
+  notes (9).
+- CLI: `--attach` closes an open fence before the reference (10).
+- Locks: a deactivation and a sign-in reset lock the person's API tokens
+  before anything else, so the person's own request finishes first (11).
