@@ -221,3 +221,23 @@ class CountTest(AddedTodosBase, TestCase):
             e for e in response.json()["results"] if e["action"] == "added_todos"
         ]
         self.assertEqual(event["data"]["mentioning"], [call.pk])
+
+
+@override_settings(BASE_URL="https://biwak.example.org")
+class LanternTest(AddedTodosBase, TestCase):
+    def test_the_badge_leaves_out_an_adding_with_nothing_left(self):
+        """Counted as the menu shows it (found 2026-12-08, verification
+        round 21: the badge counted it, the menu hid it)"""
+        subscribe(self.bob, self.list)
+        self.add("- One\n- Two\n")
+        with self.captureOnCommitCallbacks(execute=True):
+            ops.trash(self.todo("One"), actor=self.ada)
+            ops.trash(self.todo("Two"), actor=self.ada)
+        self.assertEqual(lantern.menu(self.bob)[1], [])
+        self.assertEqual(lantern.unread_counts(self.bob), (0, 0))
+        _token, secret = APIToken.create_for(user=self.bob, title="T", access="read")
+        data = self.client.get(
+            "/api/v1/lantern/", headers={"authorization": f"Bearer {secret}"}
+        ).json()
+        self.assertEqual((data["unread"], data["unread_items"]), (0, 0))
+        self.assertEqual(data["results"], [])

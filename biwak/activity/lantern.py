@@ -182,8 +182,11 @@ def unread_counts(user):
     batch of files is one entry). Counted in the database (consistent,
     2026-11-28): only what needs the order of events is loaded, the
     notifications of items with completing, reopening or moves among them
-    (which may cancel out, ``wanted()``) and those of batches
-    (``group_batches()``); the same numbers as the menu's."""
+    (which may cancel out, ``wanted()``), those of batches
+    (``group_batches()``) and of to-dos added from text (whose count of
+    what the person sees now may be none, ``mails.added_count()``; found
+    2026-12-08, verification round 21: the badge counted them, the menu
+    hid them); the same numbers as the menu's."""
     from biwak.activity.mails import DONE, _deliverable
 
     unread = notifications_for(user, unread=True).order_by()
@@ -195,9 +198,11 @@ def unread_counts(user):
             "event__item"
         )
     )
+    added = models.Q(event__action=Action.ADDED_TODOS)
+    loaded_ones = ordered | batched | added
     # ``wanted()`` without looking for neighbours: those of the items
     # completed or reopened are all here
-    loaded = group_batches(_deliverable(list(unread.filter(ordered | batched)), user))
+    loaded = group_batches(_deliverable(list(unread.filter(loaded_ones)), user))
     # A bookmarked item is an entry of its own, also one of a batch (found
     # 2026-11-28, verification round 2), as ``menu()`` shows it
     from biwak.bookmarks.models import Bookmark
@@ -214,7 +219,7 @@ def unread_counts(user):
         for n in loaded
     }
     items = [key for kind, key in entries if kind == "item"]
-    rest = unread.exclude(ordered | batched).aggregate(
+    rest = unread.exclude(loaded_ones).aggregate(
         count=models.Count("pk"),
         items=models.Count(
             "event__item",
