@@ -62,13 +62,43 @@ From the events (`biwak/activity/`, `notifications.md`);
   following page leaves out the comments on items which have a comment
   of the same day above its cursor, because those were shown with that
   conversation. "Above the cursor" is as of the first page: the cursor
-  carries the time of the first page's newest event
-  (`?before=<microseconds>,<id>,<microseconds>`), and comments after it
-  don't count, so a comment arriving between loading the pages doesn't
-  hide a conversation the first pages didn't show (it shows there on
-  reload). Cursors without the third part still work and count every
-  comment above them. Home, the project page's latest events and a
-  person's page merge what they fetched and don't fetch more.
+  carries the ID of the newest event recorded when the first page was
+  read (`?before=<microseconds>,<id>,<id>`), and comments recorded after
+  it don't count, so a comment arriving between loading the pages
+  doesn't hide a conversation the first pages didn't show (it shows
+  there on reload). An ID, not a time (decided 2026-12-08, verification
+  round 20): the importer records comments at Basecamp's time, which can
+  be above the cursor though recorded later; IDs grow with every event
+  recorded. The ID is read before the page, so an event recorded in
+  between at worst shows a comment twice. What remains: an event whose
+  ID was taken before the first page was read but whose transaction
+  committed after it (the operations' and the importer's transactions
+  are short) counts as shown, so its item's older comments of that day
+  can be on no page of that pass (back on reload). Cursors without the
+  third part get the ID when they are read, and pass it on; cursors from
+  before 2026-12-08 have a time there, larger than any ID, so they count
+  every comment above them, as before. Home, the project page's latest
+  events and a person's page merge what they fetched and don't fetch
+  more.
+- **Visibility changing between pages** (decided 2026-12-08 by the
+  user, verification round 20): an item restored, moved in or out, or
+  a filter's kind changing between loading two pages can leave a
+  conversation's older comments of that day on no page of that pass;
+  accepted, right again on reload.
+- **No cap on a conversation's length** (decided 2026-12-08 by the
+  user, verification round 20): a whole day's conversation comes
+  complete on its page, however long.
+- **A page has 50 events of its own** (decided 2026-12-08 by the user,
+  verification round 20: "Older" never leads to an empty page): its own
+  events are those which aren't older comments of a conversation
+  further up (on the same item, the same day), so a page with long
+  conversations reads on. `feed.page()` reads up to another page beyond
+  for where to end (as before), and again while the older comments
+  leave it fewer than 50 of its own, four reads at most (`READS`). It
+  links to an older page only when an event of its own is left below
+  its end: seen in what it read, or, past four reads of conversations,
+  with one more query asking the next page whether it has any. A page
+  whose conversations take all that's left is the last one.
 - **Filters** as query parameters: kind of item, person (a combobox),
   team (staff only, what its members did: `teams.md`, "Filtering by a
   team", decided 2026-12-02), action, visible to clients.
@@ -80,10 +110,24 @@ From the events (`biwak/activity/`, `notifications.md`);
   assigning of a to-do while it was in an internal list. Events of
   trashed items are hidden; of items deleted for good, gone.
 - **Paginated** by time with a cursor (`?before=<microseconds since the
-  epoch>,<id>` of a page's last event, then the first page's time, see
-  above; 400 if malformed), 50 events a
-  page, on the index `(-created_at, -id)` (about 1 ms per page on 240,000
+  epoch>,<id>` of a page's last event, then the newest event's ID when
+  the first page was read, see above; 400 if malformed or out of range:
+  a time closer than two days to `datetime`'s limits, an ID beyond the
+  database's, decided 2026-12-08, verification round 20), 50 events of
+  its own a page (see above), on the index `(-created_at, -id)` (about 1 ms per page on 240,000
   events, checked with `EXPLAIN` for staff, clients and per project).
+  Measured again with the conversations' exclusion (2026-12-08,
+  verification round 20; `EXPLAIN ANALYZE` on 206,000 made-up events in
+  6 projects, for a client, a team filter and staff, 100, 2,000 and
+  20,000 events deep): the next page's query runs on the index, the
+  exclusion's comments of the cursor's day on the same index (a bitmap
+  scan of that one day), the projects and items for visibility on small
+  hashed subqueries; 8 to 15 ms with `ANALYZE`'s overhead, the same at
+  every depth, the next page's `EXISTS` 1.5 to 5.5 ms. It found that the
+  cursor's `created_at < t OR (created_at = t AND id < i)` alone didn't
+  start the index scan at the cursor: the scan read every event above it
+  (20,000 deep: 85 to 210 ms); `feed._below()` adds `created_at <= t`,
+  which does.
 - **Rendering** per action in one template (`activity/_event.html`) with
   the event's `data` (title at the time, assignees, where it moved);
   later parts add their actions there.
