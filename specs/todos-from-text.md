@@ -12,7 +12,9 @@ goes into **one existing list**, and **headings become groups**.
 `items/_from_text_preview.html`), dropping `frontend/from-text.js`
 (`items/_drop_text.html`), the event `added_todos`, the API and
 `biwak lists add-from-text`. Telling the watchers and the mentioned
-once each: 2026-12-07 (branch `fix32-files`).
+once each: 2026-12-07 (branch `fix32-files`). Headings with mentions,
+files on a first line, titles cut before a mention: 2026-12-08 (branch
+`fix33-files`).
 
 ## Where
 
