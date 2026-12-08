@@ -96,6 +96,29 @@ class OperationTest(Base):
             set(PushSubscription.objects.values_list("user", flat=True)), {self.bob.pk}
         )
 
+    def test_ends_calendar_links(self):
+        """Decided 2026-12-08 by the user (verification round 21): the
+        link works without signing in, like a token; counted like the rest,
+        also alone"""
+        from biwak.accounts.models import CalendarToken
+
+        Authenticator.objects.filter(user=self.cleo).delete()
+        CalendarToken.renew(self.cleo)
+        CalendarToken.renew(self.bob)
+        self.assertEqual(
+            activation.sign_in(self.cleo),
+            activation.SignIn(app=False, passkeys=0, api_tokens=0, calendar_link=True),
+        )
+        self.client.force_login(self.ada)
+        url = f"/people/{self.cleo.pk}/reset-sign-in/"
+        self.assertContains(self.client.get(url), "Removes their calendar link")
+        with self.captureOnCommitCallbacks(execute=True):
+            self.client.post(url)
+        self.assertEqual(
+            set(CalendarToken.objects.values_list("user", flat=True)), {self.bob.pk}
+        )
+        self.assertIn("- your calendar link\n", mail.outbox[0].body)
+
     def test_push_devices_alone(self):
         """Consistent (2026-11-28): push devices count like the rest, also
         alone: offered, removed, named in the question, the message, the
@@ -359,7 +382,13 @@ class APITest(Base):
         self.assertTrue(response.json()["reset"])
         self.assertEqual(
             response.json()["removed"],
-            {"app": True, "passkeys": 0, "api_tokens": 0, "push_devices": 0},
+            {
+                "app": True,
+                "passkeys": 0,
+                "api_tokens": 0,
+                "push_devices": 0,
+                "calendar_link": False,
+            },
         )
         self.assertFalse(self.has_app(self.cleo))
         self.assertEqual(len(mail.outbox), 1)

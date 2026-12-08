@@ -120,8 +120,8 @@ def people_rename(person_id, name, short_name, as_json):
 @click.argument("person_id", type=int)
 @json_option
 def people_reset_sign_in(person_id, as_json):
-    """Remove the person's authenticator app, passkeys, API tokens and push
-    devices, sign them out everywhere and mail them what was removed; for a
+    """Remove the person's authenticator app, passkeys, API tokens, push
+    devices and calendar link, sign them out everywhere and mail them what was removed; for a
     lost device or when someone else may have had access. Staff reset
     clients and externals, admins also your own staff, not yourself (change
     your own in the settings)"""
@@ -143,6 +143,7 @@ def people_reset_sign_in(person_id, as_json):
                 if removed.get("push_devices")
                 else []
             ),
+            *(["calendar link"] if removed.get("calendar_link") else []),
         ]
         click.echo(
             f"Reset: {data['name']} ({data['id']}), removed {', '.join(what)},"
@@ -151,7 +152,7 @@ def people_reset_sign_in(person_id, as_json):
     else:
         click.echo(
             f"{data['name']} ({data['id']}) has no authenticator app, passkeys,"
-            " API tokens or push devices."
+            " API tokens, push devices or calendar link."
         )
     return None
 

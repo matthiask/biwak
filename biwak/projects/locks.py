@@ -763,8 +763,8 @@ def lock_sign_in(people):
     device subscribed by somebody else deletes its subscription and names
     the new person, a sign-in records its authenticator's use and then
     writes their row; sessions for good measure (requests end them
-    holding nothing else). Resetting doesn't delete calendar links, and
-    deactivating no authenticators: locked anyway, one rule. Taken once
+    holding nothing else). Deactivating deletes no authenticators: locked
+    anyway, one rule. Taken once
     per transaction: locked already, nothing more."""
     pks = {getattr(user, "pk", user) for user in people} - {None}
     if not pks or not connection.in_atomic_block:

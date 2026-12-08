@@ -368,6 +368,8 @@ class SignIn(NamedTuple):
     api_tokens: int
     # Devices getting push notifications (counted since 2026-11-28)
     push_devices: int = 0
+    # The calendar link (since 2026-12-08: it works without signing in)
+    calendar_link: bool = False
 
     def __bool__(self):
         return (
@@ -375,6 +377,7 @@ class SignIn(NamedTuple):
             or bool(self.passkeys)
             or bool(self.api_tokens)
             or bool(self.push_devices)
+            or self.calendar_link
         )
 
 
@@ -386,6 +389,7 @@ def sign_in(user):
         passkeys=types.count(Authenticator.Type.WEBAUTHN),
         api_tokens=APIToken.objects.filter(user=user).count(),
         push_devices=PushSubscription.objects.filter(user=user).count(),
+        calendar_link=CalendarToken.objects.filter(user=user).exists(),
     )
 
 
@@ -399,7 +403,9 @@ def can_reset_sign_in(actor, user):
 def reset_sign_in(user, *, actor):
     """One recovery and incident action (decided 2026-11-21: "lost my phone
     or laptop", "someone else may have had access"): deletes the person's
-    authenticator app, passkeys, API tokens and push devices, ends their sessions and
+    authenticator app, passkeys, API tokens, push devices and calendar link
+    (decided 2026-12-08 by the user, verification round 21), ends their
+    sessions and
     mails them what was removed and by whom (through the outbox, after the
     commit); the audit log has the deleted rows. They sign in by code or
     through their organization's identity provider then. ``PermissionError``
@@ -426,6 +432,8 @@ def reset_sign_in(user, *, actor):
     # Pushes go to devices somebody else may have (decided 2026-11-28),
     # counted like the rest
     PushSubscription.objects.filter(user=user).delete()
+    # The link works without signing in, like a token
+    CalendarToken.objects.filter(user=user).delete()
 
     def end_sessions():
         for session in UserSession.objects.filter(user=user):
@@ -477,6 +485,8 @@ def removed_list(removed, *, theirs=False):
             )
             % {"count": removed.push_devices}
         )
+    if removed.calendar_link:
+        words.append(_("their calendar link") if theirs else _("your calendar link"))
     return words
 
 
