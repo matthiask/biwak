@@ -6,8 +6,8 @@ import secrets
 from django.conf import settings
 from django.contrib.auth.models import AbstractBaseUser, BaseUserManager
 from django.contrib.postgres.fields import ArrayField
-from django.core.exceptions import NON_FIELD_ERRORS, ValidationError
-from django.db import models
+from django.core.exceptions import NON_FIELD_ERRORS, PermissionDenied, ValidationError
+from django.db import models, transaction
 from django.db.models import Q
 from django.db.models.functions import Lower
 from django.utils import timezone
@@ -643,6 +643,34 @@ def _api_token_expiry():
     return timezone.now() + API_TOKEN_LIFETIME
 
 
+def lock_active(user, *, others=()):
+    """Before making something of the person's sign-in (an API token, a
+    calendar link, a push device): their sign-in rows
+    (``locks.lock_sign_in()``, with those of ``others`` whose rows it
+    changes), then their row (``FOR NO KEY UPDATE``), and the person read
+    again under it; ``PermissionDenied`` when they're inactive. A
+    deactivation (or a move into single sign-on) either waits for it or
+    is waited for: rows made by a request that waited for it were left over
+    after its after-commit run, working again once the person came back
+    (found 2026-12-08, verification round 21; decided by the user: refused
+    under the person's row lock)."""
+    from biwak.projects import locks
+
+    locks.lock_sign_in([user, *others])
+    person = (
+        User.objects
+        .select_for_update(no_key=True, of=("self",))
+        .select_related("organization")
+        .filter(pk=user.pk, is_active=True)
+        .first()
+    )
+    if person is None:
+        raise PermissionDenied(
+            gettext("%(name)s has been deactivated.") % {"name": user}
+        )
+    return person
+
+
 def _hash_api_token(secret):
     return hashlib.sha256(secret.encode()).hexdigest()
 
@@ -718,11 +746,15 @@ class APIToken(models.Model):
         return self.title
 
     @classmethod
+    @transaction.atomic
     def create_for(cls, *, user, title, access):
         """Creates a token and returns it with its secret, which can't be
-        shown again. Expired tokens of the person are removed."""
-        cls.objects.filter(user=user, expires_at__lte=timezone.now()).delete()
+        shown again. Expired tokens of the person are removed.
+        ``PermissionDenied`` for an inactive person (``lock_active()``)."""
         from biwak.accounts import sso
+
+        user = lock_active(user)
+        cls.objects.filter(user=user, expires_at__lte=timezone.now()).delete()
 
         secret = f"biwak_{secrets.token_urlsafe(32)}"
         now = timezone.now()
@@ -767,8 +799,23 @@ class CalendarToken(models.Model):
         return f"{self.user}"
 
     @classmethod
+    @transaction.atomic
     def renew(cls, user):
-        """A new link for the person; the old one stops working"""
+        """A new link for the person; the old one stops working.
+        ``PermissionDenied`` for an inactive person (``lock_active()``) and
+        where single sign-on is required (``enforce_required()`` deletes
+        them; moved in meanwhile)."""
+        from biwak.accounts import sso
+
+        user = lock_active(user)
+        if org := sso.required_organization(user):
+            raise PermissionDenied(
+                gettext(
+                    "%(organization)s requires single sign-on: a calendar link"
+                    " would work without signing in, so there is none."
+                )
+                % {"organization": org}
+            )
         cls.objects.filter(user=user).delete()
         return cls.objects.create(user=user, token=secrets.token_urlsafe(32))
 

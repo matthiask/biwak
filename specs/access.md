@@ -542,7 +542,13 @@ on the hot path.
     joined meanwhile, or an organization that came to require it
     meanwhile, is "busy, try again" (`org_ops.check_sign_in_locked()`);
     under `CHECK_LOCK_ORDER` `enforce_required()` without their sign-in
-    locked in the operation is a `LockOrderError`. The order check makes it the first
+    locked in the operation is a `LockOrderError`. Making an API token, a
+    calendar link or a push device locks the person's sign-in rows (a
+    device's former owner's too), then their row `FOR NO KEY UPDATE`, and
+    refuses inactive people (`accounts.models.lock_active()`; decided
+    2026-12-08 by the user, verification round 21: rows made by a request
+    that waited for the deactivation were left over); a calendar link is
+    refused too where single sign-on is required by then. The order check makes it the first
     lock of the operation (`LockOrderError` after a project lock, a row
     lock or a write; taken once per transaction). The jobs
     writing in many projects work per project, each in a transaction of

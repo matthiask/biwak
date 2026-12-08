@@ -471,7 +471,14 @@ against a real account 2026-11-22) and whoever was imported from it
   else (`locks.lock_sign_in()`, decided 2026-12-08 by the user,
   verification round 20; resetting the sign-in too): a request of
   theirs with an API token finishes first, one waiting for the
-  deactivation is refused (401) (`access.md`, "People's access").
+  deactivation is refused (401) (`access.md`, "People's access"). What
+  their own requests make of their sign-in (an API token, a calendar
+  link, a push device) locks the same rows and then their row, and is
+  refused when they're inactive (`accounts.models.lock_active()`,
+  `PermissionDenied`; decided 2026-12-08 by the user, verification round
+  21: a calendar link made by a request that waited for the
+  deactivation survived its after-commit run and worked again once they
+  came back).
 - Keeps everything they did and what points at them: memberships,
   subscriptions (no mail goes to inactive people), comments and
   assignments, open to-dos' too (decided 2026-11-22, `handover.md`):
