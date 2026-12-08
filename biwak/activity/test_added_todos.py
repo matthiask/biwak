@@ -21,7 +21,7 @@ from biwak.items.models import Item
 from biwak.items.test_from_text import Fixture
 from biwak.outbox import sending as outbox
 from biwak.outbox.test_sending import failing
-from biwak.test_utils import project
+from biwak.test_utils import person, project
 
 
 class AddedTodosBase(Fixture):
@@ -362,3 +362,71 @@ class RetryTest(AddedTodosBase, TestCase):
         self.failed("- One\n- Two\n")
         body = self.retried()[self.bob.email]
         self.assertIn("Ada Example added 2 to-dos.", body)
+
+
+@override_settings(BASE_URL="https://biwak.example.org")
+class MergedTest(AddedTodosBase, TestCase):
+    """A list merged into another before the adding's mail carries the
+    adding to the target's watchers, since to-dos were added there
+    (decided 2026-12-08 by the user, verification round 21: the trashed
+    source's event told nobody)"""
+
+    def setUp(self):
+        super().setUp()
+        self.target = ops.create_list(
+            project=self.project, title="Target", creator=self.ada, visible=True
+        )
+
+    def mailed(self):
+        Notification.objects.update(created_at=timezone.now() - dt.timedelta(hours=1))
+        mail.outbox.clear()
+        with self.captureOnCommitCallbacks(execute=True):
+            call_command("send_mails", verbosity=0)
+        return {m.to[0]: m.body for m in mail.outbox}
+
+    def merge(self):
+        with self.captureOnCommitCallbacks(execute=True):
+            ops.merge_list(self.list, into=self.target, actor=self.ada)
+
+    def test_the_targets_watchers_are_told(self):
+        subscribe(self.bob, self.target)
+        event = self.add("- One\n- Two\n")
+        self.merge()
+        body = self.mailed()[self.bob.email]
+        self.assertIn("Ada Example added 2 to-dos.", body)
+        self.assertIn(f"/lists/{self.target.pk}/", body)
+        event.refresh_from_db()
+        self.assertEqual(event.item, self.target)
+
+    def test_the_sources_watchers_once(self):
+        subscribe(self.bob, self.list)
+        self.add("- One\n- Two\n")
+        self.merge()
+        self.assertIn("Ada Example added 2 to-dos.", self.mailed()[self.bob.email])
+        self.assertEqual(Notification.objects.filter(user=self.bob).count(), 1)
+
+    def test_a_mention_still_tells(self):
+        self.add(f"- Call {syntax(self.cleo)}\n")
+        self.merge()
+        self.assertIn(self.cleo.email, self.mailed())
+
+    def test_after_the_mail_nobody_new(self):
+        dan = person("Dan")
+        subscribe(dan, self.list)
+        subscribe(self.bob, self.target)
+        event = self.add("- One\n- Two\n")
+        self.assertEqual(list(self.mailed()), [dan.email])
+        self.merge()
+        self.assertEqual(self.mailed(), {})
+        event.refresh_from_db()
+        self.assertEqual(event.item, self.list)
+
+    def test_an_old_adding_nobody_was_told_of_stays(self):
+        """Its mail would have gone long ago"""
+        subscribe(self.bob, self.target)
+        event = self.add("- One\n- Two\n")
+        Event.objects.filter(pk=event.pk).update(
+            created_at=timezone.now() - dt.timedelta(days=2)
+        )
+        self.merge()
+        self.assertEqual(self.mailed(), {})

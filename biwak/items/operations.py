@@ -4047,6 +4047,7 @@ def merge_list(source, *, into, actor, key=None):
         # the user, verification round 13)
         unassign_hidden(pks, actor=actor, incidental=True)
     _merge_subscribers(source, target)
+    _carry_additions(source, target)
     names = {
         "from_list": source.title,
         "from_list_id": source.pk,
@@ -4067,6 +4068,32 @@ def merge_list(source, *, into, actor, key=None):
     trash(source, actor=actor, followers=False)
     live.changed(target, action="reordered", actor=actor)
     return target
+
+
+def _carry_additions(source, target):
+    """The source's to-dos added from text whose mail hasn't gone yet
+    (``added_todos`` events none of whose notifications was mailed, with
+    one still waiting or no older than a mail waits, ``MERGE_AFTER``) are
+    the target's adding: their event moves to the target, whose watchers
+    are told after the commit, those of the source told already once
+    (decided 2026-12-08 by the user, verification round 21: to-dos were
+    added there; the trashed source's event told nobody)"""
+    from biwak.activity.mails import MERGE_AFTER
+    from biwak.activity.models import Notification
+    from biwak.activity.notify import notify
+
+    recent = timezone.now() - MERGE_AFTER
+    for event in Event.objects.filter(item=source, action=Action.ADDED_TODOS):
+        notifications = Notification.objects.filter(event=event)
+        if notifications.filter(sent_at__isnull=False, skipped=False).exists():
+            continue
+        if (
+            event.created_at < recent
+            and not notifications.filter(sent_at=None).exists()
+        ):
+            continue
+        Event.objects.filter(pk=event.pk).update(item=target)
+        transaction.on_commit(lambda pk=event.pk: notify(pk), robust=True)
 
 
 def _merge_subscribers(source, target):

@@ -99,7 +99,9 @@ title, a description, and whether it's shown as a list or a board.
   groups and to-dos; the other way round they no longer see them and are
   unassigned. If that changes before you confirm, nothing happens and it
   says what it does now. Both lists' activity says "merged Launch tasks
-  into Launch"; nobody is notified. A list of another project isn't
+  into Launch"; nobody is notified, except of to-dos just added from
+  text whose notification hasn't gone yet: those watching the other list
+  hear of them ("Ada added 12 to-dos."). A list of another project isn't
   offered: move the list there first ("Move to…").
 
 ## Changing several at once
