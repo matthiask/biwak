@@ -137,6 +137,14 @@ class ParserTest(TestCase):
         self.assertTrue(todo.title.endswith("…"))
         self.assertEqual(todo.notes, f"{line.strip()}\n\nmore")
 
+    def test_long_titles_arent_cut_in_a_mention(self):
+        """Cut before it (verification round 20's risks: half a mention was
+        the title)"""
+        line = "x" * 490 + " [@Bob](person:12) and more"
+        todo = from_text.parse(f"- {line}\n").todos[0]
+        self.assertEqual(todo.title, "x" * 490 + "…")
+        self.assertEqual(todo.notes, line)
+
     def test_titles_are_plain_text(self):
         todo = from_text.parse("- Call [Ada](https://example.com) about `x` ~~y~~\n")
         self.assertEqual(todo.todos[0].title, "Call Ada about x y")

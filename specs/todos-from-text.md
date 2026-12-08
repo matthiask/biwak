@@ -157,7 +157,9 @@ disabled and the preview says why.
   horizontal rule is neither a to-do nor "left out". With list items,
   code blocks, quotes and tables at the top level count as "paragraphs
   left out".
-- **Titles:** a title over 500 characters is cut with "…". An item whose
+- **Titles:** a title over 500 characters is cut with "…", never
+  inside a mention: before it (found 2026-12-08, verification round
+  20's risks: the syntax counts, half a mention was the title). An item whose
   first line isn't a paragraph (`- ```…`) takes the line as written.
   The rest of the first paragraph (lines after the first) goes into the
   notes.

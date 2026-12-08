@@ -13,10 +13,10 @@ groups of a list and says what's in the way (``Plan.problem``).
 import dataclasses
 import re
 
-from django.utils.text import Truncator
 from django.utils.translation import gettext, ngettext
 from markdown_it import MarkdownIt
 
+from biwak.activity.mentions import MENTION
 from biwak.files.models import REFERENCE, markdown_name
 from biwak.organizations.names import safe_label
 from biwak.richtext import checklists
@@ -192,10 +192,16 @@ def as_checklist(notes):
 
 def _todo(title, notes, *, completed):
     """A to-do; a title too long for the field is cut, the whole line kept
-    at the top of the notes"""
+    at the top of the notes. Not inside a mention: before it
+    (verification round 20's risks: half a mention was the title)."""
     if len(title) > TITLE_LENGTH:
         notes = f"{title}\n\n{notes}" if notes else title
-        title = Truncator(title).chars(TITLE_LENGTH)
+        end = TITLE_LENGTH - len("…")
+        for match in MENTION.finditer(title):
+            if match.start() < end < match.end():
+                end = match.start()
+                break
+        title = f"{title[:end].rstrip()}…"
     return Todo(title=title, notes=notes, completed=completed)
 
 
