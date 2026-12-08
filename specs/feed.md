@@ -1,6 +1,6 @@
 # Activity feed, item history, bookmarks, links
 
-**Status:** built (2026-11-20; links on projects only since 2026-11-21; the bookmarks page with cards and Home's rows since 2026-11-30).
+**Status:** built (2026-11-20; links on projects only since 2026-11-21; the bookmarks page with cards and Home's rows since 2026-11-30; conversations of a whole day, complete across pages, since 2026-12-08).
 The project page keeps its short list of the latest 20 events
 (`activity/_events.html`) with a link to the feed.
 
@@ -23,8 +23,9 @@ From the events (`biwak/activity/`, `notifications.md`);
   an hour" means each event at most an hour after the next older one of
   the entry (chains merge), never across midnight. A page ends between
   entries (decided 2026-11-22): after 50 events or later, looking ahead up to another 50 for
-  a place where no entry, conversation or pair cancelling out is split
+  a place where no entry or pair cancelling out is split
   (`feed._edge()`); only a merge reaching further is still split.
+  Conversations don't count there: the page completes them (below).
   Biwak's jobs and the import, both without a person, are different
   "people" here and in what cancels out (`timeline.who()`, as in the
   history; decided 2026-11-29 by the user, verification: the import
@@ -38,14 +39,36 @@ From the events (`biwak/activity/`, `notifications.md`);
   action filter work on the events as before: filtered by "assigned",
   the assignment shows alone.
 - **Conversations, nothing collapses** (decided 2026-11-21): comments
-  on the same item, by anyone, each within an hour of the one before and
-  on the same day, become one entry, "Conversation on Order the tent",
+  on the same item, by anyone, on the same day (in `TIME_ZONE`; decided
+  2026-12-08 by the user, comparing with Basecamp: a comment hours before
+  the latest one belongs in that thread's context, so no more "each
+  within an hour of the one before"), become one entry, "Conversation on Order the tent",
   with each comment indented below it (who, the excerpt, the time),
   oldest first. Other events in between don't break it up: it sits at the
   place of its newest comment (`feed.conversations()`). One comment alone
   stays an ordinary event. The feed has no `<details>`. Grouping works on
-  the events the viewer may see, so a client's conversation only has the
-  comments they may see; it needs no queries of its own.
+  the events the viewer may see (filters applied), so a client's
+  conversation only has the comments they may see. Merging the same
+  person's same action keeps its one-hour chains (only conversations
+  changed, 2026-12-08). The person and team filters (decided 2026-12-08
+  by the user) show only the filtered people's events, their comments
+  grouped over the whole day the same way, without the others' comments
+  as context ("For a team, the context might be there").
+- **A conversation is complete on the page with its newest comment**
+  (decided 2026-12-08): a day's conversation can reach past a page's
+  end, so `feed.page()` fetches its older comments of that day (of the
+  same filtered, visible events) beyond the page's end, one query for
+  all conversations of the page, only when there is a next page. A
+  following page leaves out the comments on items which have a comment
+  of the same day above its cursor, because those were shown with that
+  conversation. "Above the cursor" is as of the first page: the cursor
+  carries the time of the first page's newest event
+  (`?before=<microseconds>,<id>,<microseconds>`), and comments after it
+  don't count, so a comment arriving between loading the pages doesn't
+  hide a conversation the first pages didn't show (it shows there on
+  reload). Cursors without the third part still work and count every
+  comment above them. Home, the project page's latest events and a
+  person's page merge what they fetched and don't fetch more.
 - **Filters** as query parameters: kind of item, person (a combobox),
   team (staff only, what its members did: `teams.md`, "Filtering by a
   team", decided 2026-12-02), action, visible to clients.
@@ -57,7 +80,8 @@ From the events (`biwak/activity/`, `notifications.md`);
   assigning of a to-do while it was in an internal list. Events of
   trashed items are hidden; of items deleted for good, gone.
 - **Paginated** by time with a cursor (`?before=<microseconds since the
-  epoch>,<id>` of a page's last event, 400 if malformed), 50 events a
+  epoch>,<id>` of a page's last event, then the first page's time, see
+  above; 400 if malformed), 50 events a
   page, on the index `(-created_at, -id)` (about 1 ms per page on 240,000
   events, checked with `EXPLAIN` for staff, clients and per project).
 - **Rendering** per action in one template (`activity/_event.html`) with

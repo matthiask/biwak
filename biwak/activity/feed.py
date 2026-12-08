@@ -95,28 +95,103 @@ def filter_people(user, project=None):
     return known_people(user)
 
 
-def cursor_for(event):
-    return cursors.encode(event.created_at, event.pk)
+def cursor_for(event, until=None):
+    """``<microseconds>,<id>`` of the event, followed by ``,<microseconds>``
+    of ``until`` (``page()``) if given"""
+    cursor = cursors.encode(event.created_at, event.pk)
+    if until is not None:
+        cursor += "," + cursors.encode(until, 0).split(",")[0]
+    return cursor
+
+
+def _decode(before):
+    """The time and ID of a cursor and its ``until`` (None in cursors
+    without it); ``ValueError`` if it isn't one"""
+    at, pk, *rest = before.split(",")
+    if len(rest) > 1:
+        raise ValueError(before)
+    created_at, pk = cursors.decode(f"{at},{pk}")
+    until = cursors.decode(f"{rest[0]},0")[0] if rest else None
+    return created_at, pk, until
+
+
+def _day_range(day):
+    """The start of the local day and of the next one"""
+    start = timezone.make_aware(dt.datetime.combine(day, dt.time.min))
+    end = timezone.make_aware(
+        dt.datetime.combine(day + dt.timedelta(days=1), dt.time.min)
+    )
+    return start, end
+
+
+def _below(created_at, pk):
+    return Q(created_at__lt=created_at) | Q(created_at=created_at, pk__lt=pk)
 
 
 def page(events, before=None, *, user):
     """One page of events and the cursor of the next one (or None). With
-    ``before`` only older events than the cursor's."""
+    ``before`` only older events than the cursor's.
+
+    A conversation (``conversations()``) is complete on the page with its
+    newest comment (decided 2026-12-08): the older comments of its day come
+    along even from beyond the page's end, and the following pages leave
+    them out. Those are the comments on items which have a comment of the
+    same day above the cursor, as of ``until``, the time of the first page's
+    newest event, which the cursor carries along: a comment arriving later
+    doesn't take away from the next pages a conversation the earlier ones
+    didn't show."""
+    until = None
     if before:
-        created_at, pk = cursors.decode(before)
-        events = events.filter(
-            Q(created_at__lt=created_at) | Q(created_at=created_at, pk__lt=pk)
+        created_at, pk, until = _decode(before)
+        older = events.filter(_below(created_at, pk))
+        start, end = _day_range(timezone.localtime(created_at).date())
+        shown = events.filter(
+            ~_below(created_at, pk),
+            action=Action.COMMENTED,
+            created_at__gte=start,
+            created_at__lt=end,
+        )
+        if until is not None:
+            shown = shown.filter(created_at__lte=until)
+        events = older.exclude(
+            action=Action.COMMENTED,
+            created_at__gte=start,
+            item__in=shown.values("item_id"),
         )
     # The page ends between entries (decided 2026-11-22): looking ahead
     # up to another page for where it can
     found = list(events[: 2 * PAGE_SIZE + 1])
     more = len(found) > PAGE_SIZE
+    if found and until is None:
+        until = found[0].created_at
     if more:
         edge = _edge(found[: 2 * PAGE_SIZE], PAGE_SIZE)
         more = len(found) > edge
         found = found[:edge]
+    cursor = cursor_for(found[-1], until) if more else None
+    if more:
+        found += _older_comments(events, found)
     attach(found, user)
-    return found, cursor_for(found[-1]) if more else None
+    return found, cursor
+
+
+def _older_comments(events, found):
+    """The comments of ``events`` older than ``found`` (a page) of the
+    conversations on it, those on the same items on the same days"""
+    days = {}
+    for event in found:
+        if event.action == Action.COMMENTED and event.item_id is not None:
+            days.setdefault(local_day(event), set()).add(event.item_id)
+    if not days:
+        return []
+    same = Q()
+    for day, items in days.items():
+        start, end = _day_range(day)
+        same |= Q(item__in=items, created_at__gte=start, created_at__lt=end)
+    last = found[-1]
+    return list(
+        events.filter(_below(last.created_at, last.pk), same, action=Action.COMMENTED)
+    )
 
 
 def _people_of(event):
@@ -500,24 +575,20 @@ def same_place(last, event):
 
 
 def conversations(events):
-    """Events newest first, with the comments on one item that follow each
-    other closely (each within an hour of the one before and on the same
-    day) gathered into one ``Conversation`` at the place of the newest;
-    other events in between don't break it up. Comments with no one to talk
-    to stay events. Entries and events, newest first."""
-    open_ones = {}  # item ID -> the entry of the latest comments on it
+    """Events newest first, with the comments on one item on the same day
+    (decided 2026-12-08: not only those within an hour of each other)
+    gathered into one ``Conversation`` at the place of the newest; other
+    events in between don't break it up. Comments with no one to talk to
+    stay events. Entries and events, newest first."""
+    open_ones = {}  # (item ID, day) -> the entry of the comments on it
     result = []
     for event in events:
         if event.action == Action.COMMENTED and event.item_id is not None:
-            entry = open_ones.get(event.item_id)
-            if (
-                entry is not None
-                and local_day(entry.events[-1]) == local_day(event)
-                and entry.events[-1].created_at - event.created_at <= MERGE_WINDOW
-            ):
-                entry.events.append(event)
+            key = (event.item_id, local_day(event))
+            if key in open_ones:
+                open_ones[key].events.append(event)
                 continue
-            entry = open_ones[event.item_id] = Conversation([event])
+            entry = open_ones[key] = Conversation([event])
             result.append(entry)
         else:
             result.append(event)
@@ -547,7 +618,8 @@ NET_CHANGES = {
 def _edge(events, size):
     """Where a page of ``events`` (newest first) ends: after ``size``
     events or later, where no entry of ``merge()`` and nothing cancelling
-    out would be split; ``len(events)`` if there's no such place"""
+    out would be split; ``len(events)`` if there's no such place.
+    Conversations don't count: ``page()`` completes them."""
     position = {event.pk: n for n, event in enumerate(events)}
     reach = list(range(len(events)))  # the furthest partner of each event
 
@@ -556,6 +628,8 @@ def _edge(events, size):
         reach[a] = max(reach[a], b)
 
     for entry in merge(events):
+        if entry.is_conversation:
+            continue
         for newer, older in itertools.pairwise(entry.events):
             link(newer, older)
     for assigned, created in _created_with(events).items():
