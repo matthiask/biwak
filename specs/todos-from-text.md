@@ -86,7 +86,14 @@ same for the modal, the API and the CLI:
   title is cut (found 2026-12-08, verification round 21: the operation
   did it after the cut, a title within 500 characters got longer, a 500
   on the page for a file and a 400 in the API; group titles kept the
-  address, which clients read).
+  address, which clients read). Groups 0034 renamed from such a mention
+  get the neutral name in a migration
+  (`items/0037_group_titles_neutral_labels`: the person's ID from the
+  audit log's title before 0034, only titles still as 0034 left them,
+  in the installation's language). Groups made from headings after 0034
+  kept only the label ("Ask @zed"), without the ID: they aren't guessed
+  from addresses' local parts (any word after an "@" could be one), so
+  they stay (decided 2026-12-08 while building).
 
 ## The preview
 
