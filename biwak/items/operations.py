@@ -4246,6 +4246,9 @@ def add_from_text(todolist, text, *, actor):
         project=todolist.project,
         item=todolist,
         todos=len(added),
+        # Which: the mails count those the reader sees now
+        # (``mails.add_added_counts()``, decided 2026-12-08)
+        added=[item.pk for item in added],
         **(told if mentioned else {}),
     )
     return plan

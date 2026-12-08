@@ -232,11 +232,46 @@ def describe(event, user):
         case Action.RESTORED:
             text = _("%(actor)s restored it from the trash.")
         case _:
-            return _other(event, actor)
+            return _other(event, user, actor)
     return text % {"actor": actor, "to": mentions.plain(to or "")}
 
 
-def _other(event, actor):
+def added_count(event, user):
+    """How many of the to-dos an ``added_todos`` event added the person
+    sees in the list now, not trashed nor moved away (decided 2026-12-08
+    by the user, verification round 20); the count of the adding for
+    events from before (no ``added``)"""
+    add_added_counts([event], user)
+    return event.added_counts[user.pk]
+
+
+def add_added_counts(events, user):
+    """``added_count()`` of the ``added_todos`` events for the person,
+    kept on the events (``added_counts``, by person). One query for
+    all."""
+    events = [
+        event
+        for event in events
+        if event.action == Action.ADDED_TODOS
+        and user.pk not in getattr(event, "added_counts", {})
+    ]
+    ids = {pk for event in events for pk in event.data.get("added", ())}
+    parents = dict(
+        Item.objects.visible_to(user).filter(pk__in=ids).values_list("pk", "parent")
+        if ids
+        else ()
+    )
+    for event in events:
+        if not hasattr(event, "added_counts"):
+            event.added_counts = {}
+        event.added_counts[user.pk] = (
+            sum(parents.get(pk) == event.item_id for pk in event.data["added"])
+            if "added" in event.data
+            else event.data.get("todos", 0)
+        )
+
+
+def _other(event, user, actor):
     """``describe()`` of the rest: to-dos marked obsolete
     (specs/stale-todos.md), to-dos added from text
     (specs/todos-from-text.md), else the action's name"""
@@ -245,7 +280,7 @@ def _other(event, actor):
     if event.action == Action.KEPT:
         return _("%(actor)s kept it open.") % {"actor": actor}
     if event.action == Action.ADDED_TODOS:
-        count = event.data.get("todos", 0)
+        count = added_count(event, user)
         return ngettext(
             "%(actor)s added %(count)d to-do.",
             "%(actor)s added %(count)d to-dos.",
@@ -422,12 +457,19 @@ def _deliverable(notifications, user, *, others=()):
         Item.objects.visible_to(user).filter(pk__in=items).values_list("pk", flat=True)
     )
     hidden = _cancelled(notifications, others)
+    # To-dos added from text all trashed or moved away: nothing left to
+    # tell of (decided 2026-12-08, the count of what the reader sees now)
+    add_added_counts([n.event for n in notifications], user)
     return [
         notification
         for notification in notifications
         if notification.event.item_id in visible
         and (notification.event.is_client_visible or not user.is_client)
         and not (notification.read_at is None and notification.event_id in hidden)
+        and (
+            notification.event.action != Action.ADDED_TODOS
+            or added_count(notification.event, user) > 0
+        )
     ]
 
 

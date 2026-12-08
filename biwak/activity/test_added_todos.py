@@ -10,6 +10,8 @@ from django.core.management import call_command
 from django.test import TestCase, override_settings
 from django.utils import timezone
 
+from biwak.accounts.models import APIToken
+from biwak.activity import lantern
 from biwak.activity.mails import send_mails
 from biwak.activity.mentions import syntax
 from biwak.activity.models import Action, Event, Notification
@@ -164,3 +166,58 @@ class MovedAwayTest(AddedTodosBase, TestCase):
         with self.captureOnCommitCallbacks(execute=True):
             ops.move_todos(todos, todolist=self.internal, actor=self.ada)
         self.assertEqual(self.mailed(), [])
+
+
+@override_settings(BASE_URL="https://biwak.example.org")
+class CountTest(AddedTodosBase, TestCase):
+    """ "Ada added N to-dos." counts what the reader sees now, not the
+    adding (decided 2026-12-08 by the user, verification round 20)"""
+
+    def setUp(self):
+        super().setUp()
+        subscribe(self.bob, self.list)
+
+    def mailed(self):
+        Notification.objects.update(created_at=timezone.now() - dt.timedelta(hours=1))
+        mail.outbox.clear()
+        with self.captureOnCommitCallbacks(execute=True):
+            call_command("send_mails", verbosity=0)
+        return {m.to[0]: m.body for m in mail.outbox}
+
+    def test_one_trashed_one_moved(self):
+        self.add("- One\n- Two\n- Three\n- Four\n")
+        with self.captureOnCommitCallbacks(execute=True):
+            ops.trash(self.todo("One"), actor=self.ada)
+            ops.move_todos([self.todo("Two")], todolist=self.internal, actor=self.ada)
+        body = self.mailed()[self.bob.email]
+        self.assertIn("Ada Example added 2 to-dos.", body)
+        notification = Notification.objects.get(user=self.bob)
+        self.assertEqual(
+            lantern.prepare([notification], self.bob)[0].line,
+            "Ada Example added 2 to-dos.",
+        )
+
+    def test_all_gone(self):
+        """Nothing of the adding left: nothing to tell, as for a to-do
+        trashed before its mail"""
+        self.add("- One\n- Two\n")
+        with self.captureOnCommitCallbacks(execute=True):
+            ops.trash(self.todo("One"), actor=self.ada)
+            ops.trash(self.todo("Two"), actor=self.ada)
+        self.assertEqual(self.mailed(), {})
+
+    def test_the_api_names_only_to_dos_the_reader_sees(self):
+        self.add(f"- Call {syntax(self.cleo)}\n- Ask {syntax(self.bob)}\n")
+        call = self.todo(f"Call {syntax(self.cleo)}")
+        ask = self.todo(f"Ask {syntax(self.bob)}")
+        with self.captureOnCommitCallbacks(execute=True):
+            ops.move_todos([ask], todolist=self.internal, actor=self.ada)
+        _token, secret = APIToken.create_for(user=self.cleo, title="T", access="read")
+        response = self.client.get(
+            f"/api/v1/projects/{self.project.pk}/feed/",
+            headers={"authorization": f"Bearer {secret}"},
+        )
+        (event,) = [
+            e for e in response.json()["results"] if e["action"] == "added_todos"
+        ]
+        self.assertEqual(event["data"]["mentioning"], [call.pk])

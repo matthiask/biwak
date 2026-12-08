@@ -115,7 +115,15 @@ disabled and the preview says why.
   only of to-dos they see: the event is the list's, internal for an
   internal list, and clients can't be mentioned there. The mail and the
   lantern say "Bob added 12 to-dos." about the list ("You were
-  mentioned." in the lantern and the push). Nobody is assigned, so
+  mentioned." in the lantern and the push), **counting what the reader
+  sees now** (decided 2026-12-08 by the user, verification round 20):
+  the event keeps the to-dos it added (`added`), the mails, digests,
+  lantern and pushes count those still in the list, not trashed, that
+  the reader sees (`mails.added_count()`); none left, nothing is told
+  (`mails._deliverable()`, as for a to-do trashed before its mail).
+  The feed keeps the adding's count (`todos`): it's what happened. The
+  API shows `added` and `mentioning` only with the to-dos the reader
+  sees now (a risk of verification round 20). Nobody is assigned, so
   nobody is told as an assignee. The existing batching was reused: the
   list's one event, not a batch of `created` events (the upload
   batches, `lantern.Batch`), which would have needed new wording.
