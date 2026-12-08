@@ -608,10 +608,8 @@ class FallbackTest(StaleBase):
         self.assertEqual(self.recipients(), set())
 
 
-class StoppedWatchingTest(StaleBase):
-    """A list's watcher warned as such who stops watching the list after
-    the warning isn't named in its mail, nor told when it's marked
-    obsolete (decided 2026-12-07 by the user, verification round 19)"""
+class WarnedWatcherBase(StaleBase):
+    """Bob warned as the watcher of the list"""
 
     def setUp(self):
         super().setUp()
@@ -630,6 +628,12 @@ class StoppedWatchingTest(StaleBase):
 
     def to_bob(self):
         return [m for m in mail.outbox if m.to == [self.bob.email]]
+
+
+class StoppedWatchingTest(WarnedWatcherBase):
+    """A list's watcher warned as such who stops watching the list after
+    the warning isn't named in its mail, nor told when it's marked
+    obsolete (decided 2026-12-07 by the user, verification round 19)"""
 
     def test_still_watching(self):
         self.send(NOW.replace(hour=8))
@@ -665,6 +669,50 @@ class StoppedWatchingTest(StaleBase):
             self.at(later, lambda: stale.run(later))
         event = Event.objects.get(item=self.item, action=Action.MARKED_OBSOLETE)
         self.assertFalse(Notification.objects.filter(event=event).exists())
+
+
+class MovedAfterTheWarningTest(WarnedWatcherBase):
+    """A watcher warned for the list the to-do was in when it's moved
+    afterwards (a risk of verification round 20)"""
+
+    def other_list(self):
+        with time_machine.travel(days_ago(400), tick=False):
+            return ops.create_list(
+                project=self.project, title="Other", creator=self.ada, visible=True
+            )
+
+    def test_moved(self):
+        """A move is activity: not stale any more, nobody is warned"""
+        other = self.other_list()
+        self.at(
+            NOW.replace(hour=5),
+            lambda: ops.move_todos([self.item], todolist=other, actor=self.ada),
+        )
+        self.send(NOW.replace(hour=8))
+        self.assertEqual(self.to_bob(), [])
+        self.assertIsNone(self.todo(self.item).stale_warned_at)
+
+    def test_merged_into_a_list_not_watched(self):
+        """A merge isn't activity: still warned, as the watcher of the list
+        warned for"""
+        other = self.other_list()
+        set_level_override(self.bob, NotificationLevel.CONCERNS_ME, item=other)
+        self.at(
+            NOW.replace(hour=5),
+            lambda: ops.merge_list(self.list, into=other, actor=self.ada),
+        )
+        self.item.refresh_from_db()
+        self.assertEqual(self.item.parent, other)
+        self.send(NOW.replace(hour=8))
+        self.assertEqual(len(self.to_bob()), 1)
+        # And told when it's marked obsolete
+        later = NOW + dt.timedelta(days=14)
+        with self.captureOnCommitCallbacks(execute=True):
+            self.at(later, lambda: stale.run(later))
+        event = Event.objects.get(item=self.item, action=Action.MARKED_OBSOLETE)
+        self.assertTrue(
+            Notification.objects.filter(event=event, user=self.bob).exists()
+        )
 
 
 class ToldWhenMarkedTest(StaleBase):

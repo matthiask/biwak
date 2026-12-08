@@ -184,7 +184,14 @@ obsolete:
   verification round 19): `StaleWarning.watching` records who was
   warned as a watcher, `stale.stopped_watching()` leaves them out of
   `still_warned()` and, decided by the building agent the same day, of
-  `warned()`: they aren't told when it's marked obsolete either.
+  `warned()`: they aren't told when it's marked obsolete either. **The
+  list they were warned for counts** (`StaleWarning.todolist`), not the
+  one the to-do is in by then (decided 2026-12-08 by the building agent
+  as the brief suggested, a risk of verification round 20): a move is
+  activity, which ends the warning anyway, but a list merge isn't, and
+  moved the to-do into a list the watcher may not watch, who was then
+  neither named nor told. Warnings from before have no list: the
+  to-do's list then.
 - **A mail of its own** (decided 2026-11-26, not a section of the
   digest), whatever the delivery (each change or the daily digest);
   "No mails", inactive people and bounced addresses
