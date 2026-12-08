@@ -442,6 +442,18 @@ class ConversationPagesTest(FeedBase):
         self.assertEqual(self.conversations(first), [["Early", "Late"]])
         self.assertEqual(self.conversations(second), [])
 
+    def test_a_comment_imported_between_the_pages(self):
+        self.comment(self.bob, NOW - dt.timedelta(hours=10), text="Morning")
+        self.fill(feed.PAGE_SIZE + 10, NOW - dt.timedelta(minutes=2))
+        self.client.force_login(self.ada)
+        first = self.client.get("/feed/")
+        self.assertNotContains(first, "Morning")
+        # Recorded at Basecamp's time, above the first page's cursor
+        with importing(at=NOW - dt.timedelta(minutes=2, seconds=1)):
+            ops.add_comment(self.todo, author=self.bob, content="Imported")
+        second = self.client.get(first.context["older"])
+        self.assertContains(second, "Morning")
+
     def test_a_fixed_number_of_queries(self):
         """One query for all conversations' older comments"""
 
@@ -676,11 +688,11 @@ class FeedViewsTest(FeedBase):
         self.assertEqual(
             cursors.decode(feed.cursor_for(event)), (event.created_at, event.pk)
         )
-        # With the first page's time (specs/feed.md)
-        until = NOW + dt.timedelta(minutes=5, microseconds=3)
+        # With the newest event's ID when the first page was read
+        # (specs/feed.md)
         self.assertEqual(
-            feed._decode(feed.cursor_for(event, until)),
-            (event.created_at, event.pk, until),
+            feed._decode(feed.cursor_for(event, 1234)),
+            (event.created_at, event.pk, 1234),
         )
         self.client.force_login(self.ada)
         for cursor in [
@@ -690,13 +702,15 @@ class FeedViewsTest(FeedBase):
             # Near the year 9999, beyond a local day
             "253402300799999999,1",
             "253402257600000000,1",
-            "1,2,253402300799999999",
-            "1,2,253402257600000000",
             # Beyond the database's IDs
             "1," + "9" * 20,
+            "1,2," + "9" * 20,
         ]:
             response = self.client.get("/feed/", {"before": cursor})
             self.assertEqual(response.status_code, 400)
+        # Older cursors with a time as their third part still work
+        response = self.client.get("/feed/", {"before": "1,2,1795000000000000"})
+        self.assertEqual(response.status_code, 200)
 
     def test_project_page_links_to_the_feed(self):
         self.client.force_login(self.ada)

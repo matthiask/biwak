@@ -62,13 +62,24 @@ From the events (`biwak/activity/`, `notifications.md`);
   following page leaves out the comments on items which have a comment
   of the same day above its cursor, because those were shown with that
   conversation. "Above the cursor" is as of the first page: the cursor
-  carries the time of the first page's newest event
-  (`?before=<microseconds>,<id>,<microseconds>`), and comments after it
-  don't count, so a comment arriving between loading the pages doesn't
-  hide a conversation the first pages didn't show (it shows there on
-  reload). Cursors without the third part still work and count every
-  comment above them. Home, the project page's latest events and a
-  person's page merge what they fetched and don't fetch more.
+  carries the ID of the newest event recorded when the first page was
+  read (`?before=<microseconds>,<id>,<id>`), and comments recorded after
+  it don't count, so a comment arriving between loading the pages
+  doesn't hide a conversation the first pages didn't show (it shows
+  there on reload). An ID, not a time (decided 2026-12-08, verification
+  round 20): the importer records comments at Basecamp's time, which can
+  be above the cursor though recorded later; IDs grow with every event
+  recorded. The ID is read before the page, so an event recorded in
+  between at worst shows a comment twice. What remains: an event whose
+  ID was taken before the first page was read but whose transaction
+  committed after it (the operations' and the importer's transactions
+  are short) counts as shown, so its item's older comments of that day
+  can be on no page of that pass (back on reload). Cursors without the
+  third part get the ID when they are read, and pass it on; cursors from
+  before 2026-12-08 have a time there, larger than any ID, so they count
+  every comment above them, as before. Home, the project page's latest
+  events and a person's page merge what they fetched and don't fetch
+  more.
 - **Filters** as query parameters: kind of item, person (a combobox),
   team (staff only, what its members did: `teams.md`, "Filtering by a
   team", decided 2026-12-02), action, visible to clients.
