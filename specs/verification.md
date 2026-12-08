@@ -8,7 +8,7 @@ decided 2026-11-28 by the user).
 **Status:** spec written (2026-11-28); rounds 1, 2 and 3 run on
 2026-11-28; round 2's questions were answered and built the same day,
 round 3's too; rounds 4 and 5 and a second check of the risks run,
-decided and built on 2026-11-29; round 6 run, decided and built on 2026-11-29; round 7 run, decided and built on 2026-11-29; round 8 run, decided and built on 2026-11-29; round 9 run, decided and built on 2026-11-29; round 12 run, decided and built on 2026-12-02; round 13 run, decided and built on 2026-12-02, its and round 12's risks checked, decided and built the same day; round 14 run, decided and built on 2026-12-03, its risks checked, decided and built the same day; round 15 run, decided and built on 2026-12-04; rounds 16 and 17 and their risks run, decided and built the same day; round 18 run, decided and built on 2026-12-05; round 19 run, decided and built on 2026-12-07. What's open now is under "Open now";
+decided and built on 2026-11-29; round 6 run, decided and built on 2026-11-29; round 7 run, decided and built on 2026-11-29; round 8 run, decided and built on 2026-11-29; round 9 run, decided and built on 2026-11-29; round 12 run, decided and built on 2026-12-02; round 13 run, decided and built on 2026-12-02, its and round 12's risks checked, decided and built the same day; round 14 run, decided and built on 2026-12-03, its risks checked, decided and built the same day; round 15 run, decided and built on 2026-12-04; rounds 16 and 17 and their risks run, decided and built the same day; round 18 run, decided and built on 2026-12-05; round 19 run, decided and built on 2026-12-07; round 20 run, decided and built on 2026-12-08; round 21 run on 2026-12-08. What's open now is under "Open now";
 the rounds below are the history (each open list says where it was
 settled).
 
@@ -3474,3 +3474,101 @@ a covered `lock_access(admins=True)` re-locks admins after writes
 (`locks.py:535-545`). The lantern, search, the files board and
 completed to-dos page with the feed's cursor condition now
 (`cursors.older()`, 2026-12-08).
+
+### Round 21 (2026-12-08): round 20's fixes and the time cursors
+
+Four areas, an agent each, read-only in worktrees at `43bda2d3`: the
+feed and time cursors; mentions, "Add from text" and file references;
+notifications, check-ins and stale warnings; people, locks and sign-in.
+Every bug shown with a throwaway test, run again in this session (the
+API's cursor by its query plan). Held: `cursors.older()` in the lantern,
+search, the files board and completed to-dos (no null sort keys, forged
+cursors 200, 400 or 404); visibility of "Older" and `more`; the live
+docs' serializer and the browser's labels; the CLI's `closed()` in lists
+and quotes; 0033's repeat loop; the importer's labels; pushes and a zero
+count; `StaleWarning.todolist` after a merge; `set_mail_mode()` before
+`dropped_summaries()`.
+
+**To fix**
+
+1. Feed: past a long conversation the page reads too little beyond its
+   50th own event to find its end, so a merged entry ("edited 8 to-dos")
+   or a pair that cancels out is split across pages
+   (`activity/feed.py:190-191,236`; before `d0b7d588` it read a page
+   beyond).
+2. Completed to-dos: `?completed=` with a number beyond a bigint is a
+   500 (`_shown()`, `items/views.py:285-288`, the SQL `LIMIT`).
+3. API: cursor pagination (`_after()`, `api_conventions.py:324-334`;
+   the API's feeds and lantern, `biwak feed`) doesn't start its index
+   scan at the cursor, the condition `7bd0cf8e` fixed for the pages.
+4. Lantern: the badge (and the API's counts) counts an "added N to-dos"
+   notification whose to-dos are all gone, which the menu hides
+   (`lantern.unread_counts()`, `activity/lantern.py:187-226`); for
+   people without mails for good.
+5. Outbox, a leak: a retry of an "added N to-dos" mail isn't rebuilt
+   when an added to-do moves into an internal list or is trashed:
+   `_unseen_now()` judges only the list (`outbox/sending.py:544-645`);
+   a client mentioned in it is still told, staff get the old count.
+6. Mentions: `MENTION` matches from an escaped `\[@` (or a label ending
+   in a backslash) to a later mention on the line
+   (`activity/mentions.py:45`): every save strips that text's
+   backticks (forms, API, mail replies, "Add from text"), `plain()`
+   swallows the sentence, and migration 0033 (deployed) did the same to
+   stored texts (`0033_mention_labels_cleaned.py:43`).
+7. Add from text: a title within 500 characters gets longer when
+   `safe_labels()` turns an address label into "Someone at …"
+   (`items/operations.py:4196`): a 500 on the page, a confusing 400 in
+   the API.
+8. Add from text: a heading's mention keeps an address label in the
+   group title clients read (`_plain(mentions=False)`,
+   `items/from_text.py:297`; `items/0034` too).
+9. Locks, deadlocks: single sign-on made required or a person moved
+   into such an organization (`sso.enforce_required()`,
+   `accounts/sso.py:417-452`: merge, `set_organization()` with its API
+   and the Django admin, `set_signin()`, `update_organization()` with
+   domains) while the person's own API request or sign-in writes: no
+   `lock_sign_in()` first. A 500 (round 20's open risk).
+10. People: a calendar link made by the person's own request while
+    they're deactivated survives `end_access()`'s after-commit run and
+    works again once they come back (`CalendarToken.renew()`,
+    `accounts/models.py:770`; API tokens and push devices the same
+    shape, not shown).
+
+**Risks** (not shown): check-ins: switching back to the summary after
+the answers' own mails went sends the waiting summary too; a switch
+between `summarize_due()`'s commit and its fresh send sends both; a
+token request that waited for a move into single sign-on writes 30 days
+over the 24 hours (`extend()` with the old organization), living on
+after the person moves out; the board's "Older" without `order=` after
+staff change the order; a lantern page whose rows `wanted()` filters
+out still links on; brackets pairing inside a hand-written label
+(`[@Cleo [x]](person:1)`) are a mention to the editor only, an
+unrelated edit notifies; a long title kept as the notes' first line
+unescaped can open a fence; `@` names inside a span like 6 aren't
+resolved; the channel layer's retry resends a timed-out command (a
+duplicate live message); admins re-locked after writes, no cycle
+found; the feed's cursor carries the newest event ID across all
+projects.
+
+**Questions**
+
+1. Lantern: "Older" never leads to an empty page, as the feed?
+2. Completed to-dos: a bad cursor a 400 like the other pages (now 404),
+   and `?completed=` capped at the list's completed count?
+3. Notifications: an adding with nothing left, then a to-do restored or
+   moved back: the watchers' notification comes back (as a form's
+   to-do's does), or accepted?
+4. Notifications: a list merged into another before the adding's mail:
+   covered by "moved away drops its mentions", or carried to the target?
+5. Add from text: a file in a heading (`## Plan ![sketch](…)`) is lost:
+   into the notes of the group's first to-do, or the preview says it's
+   left out?
+6. Mentions: texts 0033 stripped in production (6): restore them from
+   the audit log's old values?
+7. Single sign-on made required: lock the people's sign-in rows first,
+   as deactivating does (for `set_signin()` and `update_organization()`
+   all the organization's people, before its row)?
+8. Rows made while access ends (calendar links, API tokens, push
+   devices): refused under the person's row lock when inactive, or
+   cleared on reactivation?
+9. A sign-in reset keeps calendar links: end them too?
