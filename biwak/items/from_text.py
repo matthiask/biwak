@@ -17,6 +17,7 @@ from django.utils.text import Truncator
 from django.utils.translation import gettext, ngettext
 from markdown_it import MarkdownIt
 
+from biwak.organizations.names import safe_label
 from biwak.richtext import checklists
 from biwak.richtext.text import line_breaks
 
@@ -87,10 +88,14 @@ class Parsed:
         return sum(len(section.todos) for section in self.sections)
 
 
-def _plain(children, *, first_line=True):
+def _plain(children, *, first_line=True, mentions=True):
     """The text of inline tokens without Markdown: the first line only, or
     every line joined. Mentions stay (``[@Ada](person:12)``): a to-do's
-    title may have them, and they tell (decided 2026-12-07 by the user)."""
+    title may have them, and they tell (decided 2026-12-07 by the user);
+    their labels without brackets, backticks and backslashes
+    (``names.safe_label()``). Without ``mentions`` (a group's title, which
+    isn't Markdown) a mention is its label ("@Ada"; decided 2026-12-08 by
+    the user, verification round 20)."""
     parts = []
     mention = None
     for token in children or ():
@@ -98,13 +103,15 @@ def _plain(children, *, first_line=True):
             if first_line:
                 break
             parts.append(" ")
-        elif token.type == "link_open" and PERSON.fullmatch(
-            token.attrGet("href") or ""
+        elif (
+            mentions
+            and token.type == "link_open"
+            and PERSON.fullmatch(token.attrGet("href") or "")
         ):
             mention = (len(parts), token.attrGet("href"))
         elif token.type == "link_close" and mention is not None:
             start, href = mention
-            label = "".join(parts[start:])
+            label = safe_label("".join(parts[start:]))
             parts[start:] = [f"[{label}]({href})"]
             mention = None
         elif token.type in {"text", "code_inline"} or token.type == "image":
@@ -243,7 +250,7 @@ def parse(text):
             index += 1
             continue
         if token.type == "heading_open":
-            title = _plain(tokens[index + 1].children, first_line=False)
+            title = _plain(tokens[index + 1].children, first_line=False, mentions=False)
             if title:
                 sections.append(Section(title[:GROUP_LENGTH].strip()))
             index += 3

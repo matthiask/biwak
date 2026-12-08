@@ -63,7 +63,12 @@ same for the modal, the API and the CLI:
   `handover.md`). Mentions in the syntax (`[@Ada](person:12)`, as the
   CLI and agents write them) are mentions, also in titles: the title
   keeps them when the rest of its Markdown goes (decided 2026-12-07,
-  with telling the mentioned below).
+  with telling the mentioned below). Not in headings: a group's title
+  isn't Markdown, a heading "Ask [@Bob](person:12)" gives the group
+  "Ask @Bob" and matches an existing "Ask @Bob" (decided 2026-12-08 by
+  the user, verification round 20: since 2026-12-07 groups were titled
+  with the syntax, shown to clients with the person's ID; those groups
+  were renamed in a migration, `items/0034_group_titles_without_mentions`).
 
 ## The preview
 

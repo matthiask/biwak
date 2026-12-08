@@ -22,7 +22,8 @@ title, a description, and whether it's shown as a list or a board.
   list (Everything in its "Notifications...") and the people mentioned
   in the to-dos (the syntax `[@Ada](person:12)`; a plain "@Ada" stays
   text) get one notification for all of them ("Ada added 12 to-dos."),
-  not one per to-do. Clients only hear about to-dos they can see.
+  not one per to-do. Clients only hear about to-dos they can see. A
+  mention in a heading isn't one: the group is called "Ask @Ada".
 - **Groups** are cards inside a list, each with its name as the heading
   ("New group"); the to-dos outside groups come first, in a card of
   their own. The "…" next to a group's name edits it (its name and a

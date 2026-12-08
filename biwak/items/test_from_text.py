@@ -444,6 +444,27 @@ class TellingTest(Fixture, TestCase):
         self.assertContains(response, "Call @Bob")
         self.assertNotContains(response, "person:")
 
+    def test_a_heading_with_a_mention(self):
+        """Groups are titled "Ask @Bob", their titles aren't Markdown
+        (decided 2026-12-08 by the user, verification round 20: the syntax
+        with the person's ID was the group's title, shown to clients)"""
+        text = f"## Ask {syntax(self.bob)}\n\n- Call\n"
+        self.assertEqual(from_text.parse(text).sections[1].title, "Ask @Bob")
+        self.client.force_login(self.ada)
+        response = self.client.post(
+            reverse("list_from_text_preview", args=[self.list.pk]),
+            {"todolist": self.list.pk, "text": text},
+        )
+        self.assertContains(response, "Ask @Bob")
+        self.assertNotContains(response, "person:")
+        ops.add_from_text(self.list, text, actor=self.ada)
+        call = Item.objects.get(parent=self.list, title="Call")
+        self.assertEqual(call.todo.group.title, "Ask @Bob")
+        # And again into the same group
+        ops.add_from_text(self.list, text.replace("Call", "Mail"), actor=self.ada)
+        mail = Item.objects.get(parent=self.list, title="Mail")
+        self.assertEqual(mail.todo.group, call.todo.group)
+
     def test_through_the_api(self):
         _token, secret = APIToken.create_for(user=self.ada, title="T", access="write")
         with self.captureOnCommitCallbacks(execute=True):
@@ -661,3 +682,22 @@ class APITest(Fixture, TestCase):
         self.assertEqual(response.status_code, 400)
         self.assertIn("creator", json.dumps(response.json()))
         self.assertEqual(self.post(self.cleo, "- x\n").status_code, 201)
+
+
+class GroupTitlesMigrationTest(Fixture, TestCase):
+    def test_titles_with_the_syntax(self):
+        from importlib import import_module
+
+        from django.apps import apps
+
+        from biwak.items.models import Group
+
+        migration = import_module(
+            "biwak.items.migrations.0034_group_titles_without_mentions"
+        )
+        group = ops.create_group(
+            todolist=self.list.todolist, title=f"Ask {syntax(self.bob)}"
+        )
+        migration.plain_titles(apps, None)
+        self.assertEqual(Group.objects.get(pk=group.pk).title, "Ask @Bob")
+        self.assertEqual(Group.objects.get(pk=self.design.pk).title, "Design")
