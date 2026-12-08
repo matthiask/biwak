@@ -3596,3 +3596,14 @@ projects.
   as deactivating does (7); rows made while access ends are refused
   under the person's row lock when inactive (8); a sign-in reset ends
   calendar links too (9).
+- API tokens (the locking question, 2026-12-08): a request writes its
+  token at most once a day, so most requests never lock its row:
+  `last_used_at` becomes `last_used_on` and `expires_at` becomes
+  `expires_on` (dates, in the installation's time zone; a token works
+  until the end of that day), `expires_on` is `last_used_on` plus 30
+  days; tokens of people whose organization requires single sign-on
+  last three days after the day they were made (was 24 hours), sessions
+  keep their 24 hours (`SSO_MAX_AGE`; they don't lock that way); the
+  API's token list renamed alike. A request that doesn't write its
+  token no longer waits for a deactivation: check that operations judge
+  the actor again under their locks.
