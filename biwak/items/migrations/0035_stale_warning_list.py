@@ -6,7 +6,7 @@ from django.db import migrations, models
 
 class Migration(migrations.Migration):
     dependencies = [
-        ("items", "0032_stale_warning_watching"),
+        ("items", "0034_group_titles_without_mentions"),
     ]
 
     operations = [
