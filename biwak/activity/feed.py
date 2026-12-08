@@ -147,6 +147,11 @@ def _below(created_at, pk):
     return Q(created_at__lt=created_at) | Q(created_at=created_at, pk__lt=pk)
 
 
+# Reads of a page at most while conversations' older comments take the
+# place of its own events
+READS = 4
+
+
 def page(events, before=None, *, user):
     """One page of events and the cursor of the next one (or None). With
     ``before`` only older events than the cursor's.
@@ -158,7 +163,13 @@ def page(events, before=None, *, user):
     same day above the cursor, as of ``until``, the newest event's ID when
     the first page was read, which the cursor carries along: a comment
     recorded later, at any time, doesn't take away from the next pages a
-    conversation the earlier ones didn't show."""
+    conversation the earlier ones didn't show.
+
+    A page has ``PAGE_SIZE`` events of its own, those which aren't older
+    comments of a conversation further up, and reads on for them; a cursor
+    only when a next page has events (decided 2026-12-08, verification
+    round 20)."""
+    base = events
     until = None
     if before:
         created_at, pk, until = _decode(before)
@@ -167,34 +178,77 @@ def page(events, before=None, *, user):
         # not shown, which at worst shows a comment twice
         until = newest_id()
     if before:
-        older = events.filter(_below(created_at, pk))
-        start, end = _day_range(timezone.localtime(created_at).date())
-        shown = events.filter(
-            ~_below(created_at, pk),
-            action=Action.COMMENTED,
-            created_at__gte=start,
-            created_at__lt=end,
-        )
-        if until is not None:
-            shown = shown.filter(pk__lte=until)
-        events = older.exclude(
-            action=Action.COMMENTED,
-            created_at__gte=start,
-            item__in=shown.values("item_id"),
-        )
-    # The page ends between entries (decided 2026-11-22): looking ahead
-    # up to another page for where it can
-    found = list(events[: 2 * PAGE_SIZE + 1])
-    more = len(found) > PAGE_SIZE
-    if more:
-        edge = _edge(found[: 2 * PAGE_SIZE], PAGE_SIZE)
-        more = len(found) > edge
-        found = found[:edge]
+        events = _following(base, created_at, pk, until)
+    found, complete = _read(events)
+    own = list(itertools.accumulate(_own(found)))
+    if complete and (not own or own[-1] <= PAGE_SIZE):
+        # Everything left, with the conversations' older comments
+        attach(found, user)
+        return found, None
+    # The page ends between entries (decided 2026-11-22), after its own
+    # events, looking ahead for where it can
+    size = own.index(PAGE_SIZE) + 1 if own[-1] >= PAGE_SIZE else len(found)
+    edge = _edge(found if complete else found[:-1], size)
+    more = own[-1] > own[edge - 1]
+    if not more and not complete:
+        last = found[edge - 1]
+        more = _following(base, last.created_at, last.pk, until).exists()
+    found = found[:edge]
     cursor = cursor_for(found[-1], until) if more else None
-    if more:
-        found += _older_comments(events, found)
+    found += _older_comments(events, found)
     attach(found, user)
     return found, cursor
+
+
+def _following(events, created_at, pk, until):
+    """The events of the page after the cursor ``created_at``, ``pk``,
+    ``until``: older ones, without the comments of conversations shown
+    above it"""
+    start, end = _day_range(timezone.localtime(created_at).date())
+    shown = events.filter(
+        ~_below(created_at, pk),
+        action=Action.COMMENTED,
+        created_at__gte=start,
+        created_at__lt=end,
+    )
+    if until is not None:
+        shown = shown.filter(pk__lte=until)
+    return events.filter(_below(created_at, pk)).exclude(
+        action=Action.COMMENTED,
+        created_at__gte=start,
+        item__in=shown.values("item_id"),
+    )
+
+
+def _read(events):
+    """The events for a page and the look ahead (up to another page of
+    them), newest first, and whether that's all of them: reading on (up to
+    ``READS`` times) while the conversations' older comments leave the page
+    fewer than ``PAGE_SIZE`` of its own"""
+    found = []
+    for _n in range(READS):
+        if found:
+            events = events.filter(_below(found[-1].created_at, found[-1].pk))
+        batch = list(events[: 2 * PAGE_SIZE + 1])
+        found += batch
+        if len(batch) <= 2 * PAGE_SIZE:
+            return found, True
+        if sum(_own(found)) > PAGE_SIZE:
+            break
+    return found, False
+
+
+def _own(events):
+    """Per event (newest first): whether it's its own, not an older comment
+    of a conversation further up (on the same item, the same day)"""
+    talks = set()
+    for event in events:
+        if event.action == Action.COMMENTED and event.item_id is not None:
+            talk = (event.item_id, local_day(event))
+            yield talk not in talks
+            talks.add(talk)
+        else:
+            yield True
 
 
 def _older_comments(events, found):

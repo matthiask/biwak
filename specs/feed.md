@@ -80,6 +80,17 @@ From the events (`biwak/activity/`, `notifications.md`);
   every comment above them, as before. Home, the project page's latest
   events and a person's page merge what they fetched and don't fetch
   more.
+- **A page has 50 events of its own** (decided 2026-12-08 by the user,
+  verification round 20: "Older" never leads to an empty page): its own
+  events are those which aren't older comments of a conversation
+  further up (on the same item, the same day), so a page with long
+  conversations reads on. `feed.page()` reads up to another page beyond
+  for where to end (as before), and again while the older comments
+  leave it fewer than 50 of its own, four reads at most (`READS`). It
+  links to an older page only when an event of its own is left below
+  its end: seen in what it read, or, past four reads of conversations,
+  with one more query asking the next page whether it has any. A page
+  whose conversations take all that's left is the last one.
 - **Filters** as query parameters: kind of item, person (a combobox),
   team (staff only, what its members did: `teams.md`, "Filtering by a
   team", decided 2026-12-02), action, visible to clients.
@@ -91,11 +102,11 @@ From the events (`biwak/activity/`, `notifications.md`);
   assigning of a to-do while it was in an internal list. Events of
   trashed items are hidden; of items deleted for good, gone.
 - **Paginated** by time with a cursor (`?before=<microseconds since the
-  epoch>,<id>` of a page's last event, then the first page's time, see
-  above; 400 if malformed or out of range: times within two days of
-  `datetime`'s limits, IDs beyond the database's, decided 2026-12-08,
-  verification round 20), 50 events a
-  page, on the index `(-created_at, -id)` (about 1 ms per page on 240,000
+  epoch>,<id>` of a page's last event, then the newest event's ID when
+  the first page was read, see above; 400 if malformed or out of range:
+  a time closer than two days to `datetime`'s limits, an ID beyond the
+  database's, decided 2026-12-08, verification round 20), 50 events of
+  its own a page (see above), on the index `(-created_at, -id)` (about 1 ms per page on 240,000
   events, checked with `EXPLAIN` for staff, clients and per project).
 - **Rendering** per action in one template (`activity/_event.html`) with
   the event's `data` (title at the time, assignees, where it moved);

@@ -1,5 +1,6 @@
 import datetime as dt
 import re
+from unittest import mock
 from zoneinfo import ZoneInfo
 
 import time_machine
@@ -441,6 +442,42 @@ class ConversationPagesTest(FeedBase):
         first, second = self.pages(self.ada, f"/feed/?person={self.ada.pk}")
         self.assertEqual(self.conversations(first), [["Early", "Late"]])
         self.assertEqual(self.conversations(second), [])
+
+    def test_no_empty_older_page_after_a_conversation(self):
+        for minutes in range(10):
+            self.comment(self.bob, NOW - dt.timedelta(hours=1, minutes=minutes))
+        self.fill(feed.PAGE_SIZE - 1, NOW - dt.timedelta(minutes=2))
+        self.comment(self.ada, NOW - dt.timedelta(minutes=1))
+        pages = self.pages(self.ada)
+        self.assertNotIn([], pages)
+        self.assertEqual(sum(e.count for p in pages for e in p), feed.PAGE_SIZE + 10)
+
+    def long_conversation(self):
+        """A conversation of 13 comments above 7 events"""
+        self.comment(self.ada, NOW - dt.timedelta(minutes=1), text="Last")
+        for minutes in range(12):
+            self.comment(self.bob, NOW - dt.timedelta(hours=1, minutes=minutes))
+        self.fill(7, NOW - dt.timedelta(hours=3))
+
+    @mock.patch.object(feed, "PAGE_SIZE", 5)
+    def test_reads_on_past_a_long_conversation(self):
+        self.long_conversation()
+        first, second = self.pages(self.ada)
+        # The conversation and four more, a page of its own events
+        self.assertEqual([e.count for e in first], [13, 1, 1, 1, 1])
+        self.assertEqual([e.count for e in second], [1, 1, 1])
+
+    @mock.patch.object(feed, "PAGE_SIZE", 5)
+    @mock.patch.object(feed, "READS", 1)
+    def test_a_conversation_longer_than_the_reads(self):
+        self.long_conversation()
+        pages = self.pages(self.ada)
+        self.assertEqual(pages[0][0].count, 13)
+        self.assertNotIn([], pages)
+        self.assertEqual(sum(e.count for p in pages for e in p), 20)
+        # Without the events below, no next page
+        Event.objects.exclude(action=Action.COMMENTED).delete()
+        self.assertEqual([[e.count for e in p] for p in self.pages(self.ada)], [[13]])
 
     def test_a_comment_imported_between_the_pages(self):
         self.comment(self.bob, NOW - dt.timedelta(hours=10), text="Morning")
