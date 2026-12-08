@@ -270,7 +270,9 @@ def _completed_page(todos, *, size, before=None):
         try:
             at, pk = cursors.decode(before)
         except ValueError as error:
-            raise Http404("Bad cursor") from error
+            # A 400 like the other pages' (decided 2026-12-08, verification
+            # round 21)
+            raise BadRequest("Invalid cursor.") from error
         todos = todos.filter(cursors.older("todo__completed_at", at, pk))
     rows = list(todos.order_by("-todo__completed_at", "-pk")[: size + 1])
     more = len(rows) > size
@@ -426,8 +428,13 @@ def todolist(request, pk):
                 content_type="text/plain; charset=utf-8",
             )
     view = request.GET.get("view") or todolist.view
+    # At most all of them (decided 2026-12-08, verification round 21: a
+    # number beyond a bigint was a 500)
     completed, completed_cursor = _completed_page(
-        todos, size=_shown(request.GET.get("completed"), COMPLETED_FIRST)
+        todos,
+        size=min(
+            _shown(request.GET.get("completed"), COMPLETED_FIRST), completed_count
+        ),
     )
     return render(
         request,

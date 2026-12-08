@@ -164,10 +164,13 @@ groupings and "assigned by" 2026-11-21; filters on a list 2026-11-24).
   (`COMPLETED_FIRST` and `COMPLETED_MORE` in `biwak/items/views.py`,
   5 and 25, confirmed by the user 2026-11-23) until none
   are left. "Show more" is a link to the list's page showing that many
-  (`?completed=30`, the view kept; nonsense or fewer is the default),
-  the way without JavaScript; htmx loads only the next ones
+  (`?completed=30`, the view kept; nonsense or fewer is the default,
+  more than the list's completed count is all of them, decided
+  2026-12-08, verification round 21), the way without JavaScript; htmx
+  loads only the next ones
   (`/lists/<pk>/completed/?before=<completed_at ISO>,<pk>&shown=N`, an
-  HTML fragment; a malformed cursor is a 404) and puts the page's
+  HTML fragment; a malformed cursor is a 400 like the other pages',
+  decided 2026-12-08, was a 404) and puts the page's
   address in the bar (`hx-replace-url`), so reloading and live updates
   (which fetch the page's address) keep what was loaded. The API
   (`lists/{id}/todos/completed/`) has its cursor.
