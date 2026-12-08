@@ -178,8 +178,18 @@ class CompletedTest(TestCase):
     def test_bad_cursor(self):
         self.client.force_login(self.ada)
         url = reverse("list_completed", args=[self.list.pk])
+        # A 400 like the other pages' (decided 2026-12-08, verification
+        # round 21)
         for bad in ["x", "1,x", "2026-01-01T00:00:00,3", "9" * 30 + ",1"]:
-            self.assertEqual(self.client.get(url, {"before": bad}).status_code, 404)
+            self.assertEqual(self.client.get(url, {"before": bad}).status_code, 400)
+
+    def test_shown_capped_at_the_count(self):
+        """``?completed=`` beyond a bigint shows them all, not a 500
+        (decided 2026-12-08, verification round 21)"""
+        self.complete(7)
+        response = self.page(self.ada, completed="9" * 30)
+        self.assertEqual(len(self.titles(response)), 7)
+        self.assertNotContains(response, "Show more")
 
     def test_trashed_not_counted(self):
         self.complete(3)

@@ -116,7 +116,11 @@ API first: everything the web interface does is possible through the API
   `next`, `previous` and `results`; cursors from before are refused
   with 400 ("Invalid cursor."), the next run starts again. Reordering
   (positions renumbered) can still repeat or skip the rows it moves.
-  The ordering's fields are never null (coalesced annotations).
+  The ordering's fields are never null (coalesced annotations). The
+  condition bounds the first field by the cursor's value too, where an
+  index scan starts, as `cursors.older()` does for the pages (decided
+  2026-12-08, verification round 21: the API's feeds and lantern read
+  every row above the cursor).
 - Events without an actor (`"actor": null`: Biwak itself, marking a
   stale to-do obsolete, the importer) are named "Biwak" in the CLI, as
   on the pages; the skills say so (fixed 2026-11-28, CLI 0.76.0; older

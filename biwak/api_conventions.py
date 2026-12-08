@@ -322,7 +322,10 @@ def _position(obj, ordering):
 
 
 def _after(ordering, position, *, inclusive):
-    """Rows after ``position`` in ``ordering``"""
+    """Rows after ``position`` in ``ordering``. The first field bounded by
+    its value only repeats what the rest says, but it's where an index scan
+    starts (``cursors.older()``; verification round 21: without it the
+    database read every row above the cursor)"""
     condition = Q(pk__in=[])
     equal = Q()
     for field, value in zip(ordering, position, strict=True):
@@ -330,7 +333,13 @@ def _after(ordering, position, *, inclusive):
         lookup = "lt" if field.startswith("-") else "gt"
         condition |= equal & Q(**{f"{name}__{lookup}": value})
         equal &= Q(**{name: value})
-    return condition | equal if inclusive else condition
+    first = ordering[0]
+    bound = Q(**{
+        f"{first.removeprefix('-')}__{'lte' if first.startswith('-') else 'gte'}": (
+            position[0]
+        )
+    })
+    return bound & (condition | equal if inclusive else condition)
 
 
 def _encode_cursor(value):

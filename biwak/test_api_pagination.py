@@ -4,9 +4,12 @@ leaving or joining earlier pages neither skip nor repeat others"""
 
 import datetime as dt
 
+from django.db import connection, transaction
 from django.test import TestCase
 
 from biwak.accounts.models import APIToken
+from biwak.activity.models import Event
+from biwak.api_conventions import _after
 from biwak.files import operations as files_ops
 from biwak.items import operations as ops
 from biwak.test_utils import person, project
@@ -121,6 +124,25 @@ class PaginationTest(TestCase):
         self.assertEqual(back["results"], first["results"])
         self.assertIsNone(back["previous"])
         self.assertEqual(self.get(back["next"])["results"], second["results"])
+
+    def test_the_index_scan_starts_at_the_cursor(self):
+        """The first sort key bounded by the cursor (``cursors.older()``'s
+        condition, verification round 21): the database starts reading the
+        index there instead of reading every row above it"""
+        at = dt.datetime(2026, 1, 1, tzinfo=dt.UTC)
+        ordering = ("-created_at", "-pk")
+        for inclusive in [False, True]:
+            with self.subTest(inclusive=inclusive), transaction.atomic():
+                events = Event.objects.order_by(*ordering).filter(
+                    _after(ordering, [at.isoformat(), 5], inclusive=inclusive)
+                )[:51]
+                with connection.cursor() as cursor:
+                    # A test's few rows would be read without the index
+                    cursor.execute("SET LOCAL enable_seqscan = off")
+                    cursor.execute("SET LOCAL enable_bitmapscan = off")
+                plan = events.explain()
+                self.assertIn("event_created_idx", plan)
+                self.assertRegex(plan, r"Index Cond: \(created_at <= ")
 
     def test_invalid_cursor(self):
         for cursor in ["nonsense", "cD0yMDI2LTExLTI4", "W10="]:

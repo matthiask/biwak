@@ -1164,12 +1164,30 @@ class BackAndForthTest(LanternTestCase):
         self.comment(self.secret)
         groups, cursor = lantern.page(self.bob, size=2)
         self.assertEqual([item.title for item, _e in groups], ["Budget"])
-        groups, cursor = lantern.page(self.bob, size=2, before=cursor)
-        self.assertEqual(groups, [])
+        # No "Older" to an empty page (decided 2026-12-08, verification
+        # round 21)
+        self.assertIsNone(cursor)
         # And the menu's limit
         with mock.patch.object(lantern, "MENU_UNREAD", 1):
             unread = lantern.menu(self.bob)[1]
         self.assertEqual([item.title for item, _e in unread], ["Budget"])
+
+    def test_a_page_reads_on_past_them(self):
+        """A page has as many entries as asked for where there are, those
+        cancelling out don't take their places"""
+        self.comment(self.secret, "Before")
+        self.act(lambda: ops.complete(self.todo, actor=self.ada))
+        self.act(lambda: ops.reopen(self.todo, actor=self.ada))
+        self.comment(self.secret, "After")
+        groups, cursor = lantern.page(self.bob, size=2)
+        self.assertEqual([len(e) for _i, e in groups], [2])
+        self.assertIsNone(cursor)
+        self.comment(self.secret, "Latest")
+        groups, cursor = lantern.page(self.bob, size=2)
+        self.assertEqual([len(e) for _i, e in groups], [2])
+        groups, cursor = lantern.page(self.bob, size=2, before=cursor)
+        self.assertEqual([len(e) for _i, e in groups], [1])
+        self.assertIsNone(cursor)
 
     def test_a_read_completion_stays_and_the_reopening_shows(self):
         self.act(lambda: ops.complete(self.todo, actor=self.ada))
