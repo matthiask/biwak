@@ -94,7 +94,11 @@ From the events (`biwak/activity/`, `notifications.md`);
   further up (on the same item, the same day), so a page with long
   conversations reads on. `feed.page()` reads up to another page beyond
   for where to end (as before), and again while the older comments
-  leave it fewer than 50 of its own, four reads at most (`READS`). It
+  leave it fewer than 50 of its own, four reads at most (`READS`).
+  The look ahead is another page beyond its 50th own event, read once
+  more where it falls short (decided 2026-12-08, verification round 21:
+  past a long conversation an "edited 8 to-dos" was split across
+  pages). It
   links to an older page only when an event of its own is left below
   its end: seen in what it read, or, past four reads of conversations,
   with one more query asking the next page whether it has any. A page

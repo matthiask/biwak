@@ -468,6 +468,29 @@ class ConversationPagesTest(FeedBase):
         self.assertEqual([e.count for e in second], [1, 1, 1])
 
     @mock.patch.object(feed, "PAGE_SIZE", 5)
+    def test_reads_a_page_beyond_its_own_events_for_where_to_end(self):
+        """Past a long conversation the page still looks a page beyond its
+        own events for where it can end, without splitting a merged entry
+        (verification round 21)"""
+        todos = self.todos(self.shared, 8)
+        self.comment(self.ada, NOW - dt.timedelta(minutes=1))
+        for minutes in range(5):
+            self.comment(self.bob, NOW - dt.timedelta(hours=1, minutes=minutes))
+        for n, todo in enumerate(todos):
+            event_at(
+                self.ada,
+                Action.EDITED,
+                todo,
+                NOW - dt.timedelta(hours=3, minutes=n),
+            )
+        self.fill(3, NOW - dt.timedelta(hours=6))
+        edited = [
+            [e.count for e in entries if e.latest.action == Action.EDITED]
+            for entries in self.pages(self.ada)
+        ]
+        self.assertIn([8], edited)
+
+    @mock.patch.object(feed, "PAGE_SIZE", 5)
     @mock.patch.object(feed, "READS", 1)
     def test_a_conversation_longer_than_the_reads(self):
         self.long_conversation()
