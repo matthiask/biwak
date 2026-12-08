@@ -28,8 +28,15 @@ def channel_layer(url):
     the next message (``brpop_timeout``, 5 seconds): redis-py 8 times reads
     out after 5 seconds by default, which killed every websocket that heard
     nothing for 5 seconds (decided 2026-11-21: the pages reconnected every
-    6 seconds in production)."""
+    6 seconds in production).
+
+    A command on a dead connection is tried again on a new one: after Redis
+    restarted, each pooled connection failed once, for minutes, because
+    redis-py doesn't retry by default (issue #14). Connections idle for
+    half a minute are checked before they're used, like the caches'."""
     from channels_redis.core import RedisChannelLayer
+    from redis.asyncio.retry import Retry
+    from redis.backoff import ExponentialBackoff
 
     return {
         "BACKEND": "channels_redis.core.RedisChannelLayer",
@@ -38,6 +45,8 @@ def channel_layer(url):
                 {
                     "address": url,
                     "socket_timeout": RedisChannelLayer.brpop_timeout + 5,
+                    "retry": Retry(ExponentialBackoff(cap=2), 3),
+                    "health_check_interval": 30,
                 }
             ],
             "prefix": "biwak",

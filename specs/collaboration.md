@@ -264,7 +264,12 @@ for or removes somebody else.
   is required outside development and tests (an in-memory layer would
   keep editors on different workers apart), also for the cron jobs. The
   layer's Redis reads time out after 10 seconds, above the 5 it blocks
-  waiting (redis-py's default of 5 closed every quiet websocket).
+  waiting (redis-py's default of 5 closed every quiet websocket). A
+  command on a dead connection is tried again on a new one (three times,
+  backing off up to 2 seconds), and connections idle for 30 seconds are
+  checked before they're used (decided 2026-12-08, issue #14: after a
+  Redis restart each pooled connection failed a websocket once, for
+  minutes, since redis-py doesn't retry by default).
   `asgi.py` checks the `Origin` against `ALLOWED_HOSTS`. The ingress
   passes websockets on; stopping a pod makes editors reconnect and
   resync.
