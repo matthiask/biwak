@@ -16,7 +16,21 @@ API first: everything the web interface does is possible through the API
 - Authentication: personal API tokens (created and revoked by the
   person, read-only or read-write; `biwak/accounts/models.py`, page at
   `/accounts/api-tokens/`), and a browser-based login for the CLI that
-  creates one (`/accounts/cli-login/`). An expired token is renewed
+  creates one (`/accounts/cli-login/`). Tokens count in days, in the
+  installation's time zone (decided 2026-12-08 by the user, verification
+  round 21): `last_used_on` and `expires_on` (they were `last_used_at`
+  and `expires_at`, times; `accounts/0036` kept the data as their days),
+  a token works until the end of its `expires_on`, and the day's first
+  request writes `last_used_on` and `expires_on` (`last_used_on` plus 30
+  days; `APIToken.objects.extend()`), the day's others write nothing,
+  so most requests never lock the token's row. Tokens of people whose
+  organization requires single sign-on work until the end of the third
+  day after the day they were made (`sso.md`). The API's token list
+  (`GET tokens/`) and the tokens page show both as days. A request that
+  doesn't write its token doesn't wait for a deactivation there: it's
+  judged again at its first project lock (`locks.check_actor()`: the
+  person inactive or the token gone, a 401; a page 403), as the
+  operations judge their actor before the locks (`access.md`). An expired token is renewed
   through the browser with the same access, in a terminal, and the
   request sent again; also the look before a change (`core.peek()`,
   found 2026-11-29, verification round 9: `biwak todos obsolete` read

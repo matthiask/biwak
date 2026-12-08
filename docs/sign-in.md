@@ -79,7 +79,8 @@ organization's page, "Sign-in…"):
   and authenticator apps aren't offered (switching to "required" removes
   them), and you sign in
   again through the provider every 24 hours, usually one click. API tokens
-  expire 24 hours after you create them, and there are no calendar links.
+  expire three days after the day you create them, and there are no
+  calendar links.
 
 A Google sign-in counts only for an account managed by the organization's
 Google Workspace (its email domains), with your address in Biwak. A

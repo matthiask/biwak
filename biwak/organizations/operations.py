@@ -863,9 +863,9 @@ def merge_warning(source, target):
         return _(
             "The people of %(source)s will sign in only with %(provider)s, as"
             " %(target)s requires: their passkeys are removed, sign-in codes"
-            " are refused, their API tokens are cut to 24 hours after their"
-            " creation, their sessions not signed in through %(provider)s end"
-            " and their calendar links are deleted."
+            " are refused, their API tokens are cut to three days after the"
+            " day they were created, their sessions not signed in through"
+            " %(provider)s end and their calendar links are deleted."
         ) % {"source": source, "target": target, "provider": target.idp_name}
     return _(
         "The people of %(source)s will sign in as %(target)s allows: by code,"

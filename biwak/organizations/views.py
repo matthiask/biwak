@@ -621,8 +621,8 @@ def organization_signin(request, pk):
         title=_("Sign-in of %(organization)s") % {"organization": org},
         intro=_(
             "Single sign-on required: its people sign in only through the"
-            " identity provider, their passkeys are removed, sessions and API"
-            " tokens last 24 hours."
+            " identity provider, their passkeys are removed, sessions last 24"
+            " hours and API tokens three days after the day they were created."
         ),
         help_page="sign-in",
         cancel_url=org.get_absolute_url(),

@@ -10,8 +10,8 @@ Every rule is decided here, the places checking them call these functions:
   signs somebody in, after the method has been recorded);
 - ``session_counts()``: sessions of those people end 24 hours after the
   last sign-in through their identity provider (``session_middleware``);
-- ``token_counts()``: their API tokens expire 24 hours after creation
-  (``APIToken.objects.for_secret``);
+- ``token_counts()``: their API tokens work until the end of the third
+  day after the day they were made (``APIToken.objects.for_secret``);
 - ``enforce_required()``: switching to "required" or moving into such an
   organization removes passkeys, cuts API tokens, ends sessions and
   calendar links.
@@ -31,6 +31,10 @@ from django.utils.translation import gettext as _
 # Sessions and API tokens of people whose organization requires single
 # sign-on (decided 2026-11-21): the identity provider is asked again daily
 SSO_MAX_AGE = dt.timedelta(hours=24)
+# API tokens of these people work until the end of the third day after the
+# day they were made (decided 2026-12-08 by the user, verification round
+# 21: by days, written at most once a day; it was ``SSO_MAX_AGE``)
+SSO_TOKEN_LIFETIME = dt.timedelta(days=3)
 
 # Google owns these mailboxes: a Google sign-in proves them like a code would
 GOOGLE_MAIL_DOMAINS = frozenset({"gmail.com", "googlemail.com"})
@@ -352,17 +356,28 @@ def signed_in_with_idp(request, user, org):
 
 
 def token_counts(token):
-    """API tokens of people whose organization requires single sign-on expire
-    24 hours after creation, whatever ``expires_at`` says"""
-    if not requires_sso(token.user):
-        return True
-    return token.created_at > timezone.now() - SSO_MAX_AGE
+    """API tokens of people whose organization requires single sign-on
+    work until the end of the third day after the day they were made,
+    whatever ``expires_on`` says"""
+    from biwak.accounts.models import today
+
+    limit = token_expiry(token.user, created_at=token.created_at)
+    return limit is None or today() <= limit
+
+
+def _token_limit(created_at):
+    """The last day a token made at ``created_at`` works where single
+    sign-on is required"""
+    return (
+        timezone.localdate(created_at, timezone=timezone.get_default_timezone())
+        + SSO_TOKEN_LIFETIME
+    )
 
 
 def token_expiry(user, *, created_at):
-    """When a token of the person made at ``created_at`` expires at the
-    latest, or None without a limit"""
-    return created_at + SSO_MAX_AGE if requires_sso(user) else None
+    """The last day a token of the person made at ``created_at`` works,
+    or None without a limit"""
+    return _token_limit(created_at) if requires_sso(user) else None
 
 
 def _load_session(session_key):
@@ -418,14 +433,13 @@ def enforce_required(users):
     """For people whose organization requires single sign-on (after
     switching to it or moving into it, decided 2026-11-21): their passkeys
     (and other authenticators) are removed, not only blocked, so switching
-    back can't revive them; API tokens are cut to 24 hours after their
-    creation; calendar links end; sessions that didn't sign in through the
+    back can't revive them; API tokens are cut to three days after the day
+    they were made; calendar links end; sessions that didn't sign in through the
     provider in the last 24 hours end (the current request's on the next
     one, ``session_middleware``)"""
     from allauth.core import context
     from allauth.mfa.models import Authenticator
     from allauth.usersessions.models import UserSession
-    from django.db.models import F
 
     from biwak.accounts.models import APIToken, CalendarToken
     from biwak.projects import locks
@@ -442,9 +456,9 @@ def enforce_required(users):
     )
     for user, org in required:
         Authenticator.objects.filter(user=user).delete()
-        APIToken.objects.filter(
-            user=user, expires_at__gt=F("created_at") + SSO_MAX_AGE
-        ).update(expires_at=F("created_at") + SSO_MAX_AGE)
+        for token in APIToken.objects.filter(user=user):
+            if token.expires_on > (limit := _token_limit(token.created_at)):
+                APIToken.objects.filter(pk=token.pk).update(expires_on=limit)
         CalendarToken.objects.filter(user=user).delete()
         for session in UserSession.objects.filter(user=user):
             if session.session_key == current_key:

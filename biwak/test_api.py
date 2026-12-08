@@ -74,14 +74,24 @@ class APITest(TestCase):
 
     def test_tokens_expire_and_extend(self):
         token, secret = APIToken.create_for(user=self.ada, title="T", access="read")
+        today = timezone.localdate()
+        self.assertEqual(token.expires_on, today + dt.timedelta(days=30))
         APIToken.objects.filter(pk=token.pk).update(
-            expires_at=timezone.now() + dt.timedelta(days=1)
+            expires_on=today + dt.timedelta(days=1)
         )
         headers = {"authorization": f"Bearer {secret}"}
         self.assertEqual(self.get("me/", headers).status_code, 200)
         token.refresh_from_db()
-        self.assertGreater(token.expires_at, timezone.now() + dt.timedelta(days=29))
-        APIToken.objects.filter(pk=token.pk).update(expires_at=timezone.now())
+        self.assertEqual(token.last_used_on, today)
+        self.assertEqual(token.expires_on, today + dt.timedelta(days=30))
+        # It works until the end of the day it expires on
+        APIToken.objects.filter(pk=token.pk).update(
+            expires_on=today, last_used_on=today - dt.timedelta(days=30)
+        )
+        self.assertEqual(self.get("me/", headers).status_code, 200)
+        APIToken.objects.filter(pk=token.pk).update(
+            expires_on=today - dt.timedelta(days=1)
+        )
         self.assertEqual(self.get("me/", headers).status_code, 401)
         # Inactive people's tokens don't work
         _token, secret = APIToken.create_for(user=self.ada, title="T", access="read")
@@ -90,6 +100,54 @@ class APITest(TestCase):
         self.assertEqual(
             self.get("me/", {"authorization": f"Bearer {secret}"}).status_code, 401
         )
+
+    def test_tokens_written_once_a_day(self):
+        """Decided 2026-12-08 by the user (verification round 21): the
+        day's first use writes the token, the others don't lock its row"""
+        token, secret = APIToken.create_for(user=self.ada, title="T", access="read")
+        headers = {"authorization": f"Bearer {secret}"}
+        self.get("me/", headers)
+        tomorrow = timezone.localdate() + dt.timedelta(days=1)
+        APIToken.objects.filter(pk=token.pk).update(expires_on=tomorrow)
+        with CaptureQueriesContext(connection) as queries:
+            self.assertEqual(self.get("me/", headers).status_code, 200)
+        self.assertFalse([
+            q for q in queries if q["sql"].startswith('UPDATE "accounts_apitoken"')
+        ])
+        token.refresh_from_db()
+        self.assertEqual(token.expires_on, tomorrow)
+
+    def test_expired_tokens_pruned_after_another_lifetime(self):
+        from biwak.accounts.models import prune_api_tokens
+
+        today = timezone.localdate()
+        tokens = {
+            days: APIToken.create_for(user=self.ada, title=str(days), access="read")[0]
+            for days in [30, 31]
+        }
+        for days, token in tokens.items():
+            APIToken.objects.filter(pk=token.pk).update(
+                expires_on=today - dt.timedelta(days=days)
+            )
+        prune_api_tokens()
+        self.assertEqual(
+            list(
+                APIToken.objects.filter(user=self.ada).values_list("title", flat=True)
+            ),
+            ["30"],
+        )
+
+    def test_token_days_not_in_the_audit_log(self):
+        # They change with use (accounts/0036 kept them out under their
+        # new names)
+        from biwak.audit.models import LoggedAction
+
+        token, secret = APIToken.create_for(user=self.ada, title="T", access="read")
+        LoggedAction.objects.all().delete()
+        self.get("me/", {"authorization": f"Bearer {secret}"})
+        token.refresh_from_db()
+        self.assertIsNotNone(token.last_used_on)
+        self.assertFalse(LoggedAction.objects.filter(table_name="accounts_apitoken"))
 
     def test_read_only(self):
         headers = self.api(self.ada, "read")
@@ -241,6 +299,8 @@ class APITest(TestCase):
     def test_todo_overview_queries(self):
         """A query per to-do for its group, who completed it and reactions"""
         headers = self.api(self.ada)
+        # The day's first use writes the token, the others don't
+        self.get("me/", headers)
         group = ops.create_group(todolist=self.shared.todolist, title="G")
 
         def queries(**params):

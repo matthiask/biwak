@@ -93,9 +93,11 @@ one), so codes and passkeys keep working for staff.
     wouldn't end a session otherwise. Sessions without such a sign-in
     end on the next request after switching (also the admin's own, who
     had to sign in through it first);
-  - API tokens are allowed but expire 24 hours after creation, not 30
-    days after their last use; tokens made before the switch are cut to
-    that too;
+  - API tokens are allowed but work until the end of the third day
+    after the day they were made, not 30 days after their last use
+    (decided 2026-12-08 by the user, verification round 21: tokens count
+    in days, `api-cli.md`; it was 24 hours after their creation, which
+    sessions keep); tokens made before the switch are cut to that too;
   - calendar links (the iCal feed, `todos.md`) work without signing in
     and would outlast leaving the company: none for these people
     (deleted on switching, the feed answers 404, the page says why);
@@ -167,8 +169,8 @@ one), so codes and passkeys keep working for staff.
   organization (`User.save()` on a changed organization, so the pages,
   the API, the Django admin and the importer) or merging into one
   (`merge()`, which moves people with an update) runs
-  `sso.enforce_required()`: authenticators deleted, API tokens cut to 24
-  hours after their creation, calendar links deleted, sessions that
+  `sso.enforce_required()`: authenticators deleted, API tokens cut to
+  three days after the day they were made, calendar links deleted, sessions that
   didn't sign in through the provider in the last 24 hours ended, except
   the current request's, which the middleware ends on the next one; open
   websockets check theirs again. It runs again after the commit
@@ -198,10 +200,11 @@ one), so codes and passkeys keep working for staff.
 - **Reauthenticating** (allauth's pages confirming who somebody is, by
   code or passkey) sends these people through their provider instead
   (`signin.reauthenticate()`).
-- **API tokens:** created with `expires_at` 24 hours after `created_at`;
+- **API tokens:** created with `expires_on` three days after the day of
+  `created_at` (`SSO_TOKEN_LIFETIME`, in the installation's time zone);
   using them doesn't extend that (`APIToken.objects.extend()`), and
-  `for_secret()` refuses them 24 hours after their creation whatever
-  `expires_at` says, so it doesn't depend on `fairy_tasks`. The API
+  `for_secret()` refuses them after the end of that day whatever
+  `expires_on` says, so it doesn't depend on `fairy_tasks`. The API
   tokens and CLI login pages say so.
 - **Connected accounts** (the settings' sign-in section): the connected
   Google and Microsoft accounts with their address and "Disconnect", our
@@ -265,8 +268,9 @@ Tests: `biwak/accounts/test_sso_social.py`, `test_sso_required.py`,
   passkeys, before the switch, `force_login`) end; the session's own
   expiry is the same date, for websockets; on switching, stored sessions
   that don't count end at once.
-- **API tokens outliving it:** checked when authenticating (24 hours
-  after creation, whatever `expires_at` says or `fairy_tasks` did), not
+- **API tokens outliving it:** checked when authenticating (three days
+  after the day they were made, whatever `expires_on` says or
+  `fairy_tasks` did), not
   extended by use, existing ones cut on switching.
 - **Calendar links outliving it:** none for these people.
 - **A password around the provider** (set with `changepassword` or

@@ -635,12 +635,26 @@ class User(AbstractBaseUser):
 
 # Created on the API tokens page or by `biwak login` (/cli-login/), which
 # asks for a new one through the browser when the old one expired. Each use
-# extends it: a token in use stays valid, one nobody uses expires.
+# extends it: a token in use stays valid, one nobody uses expires. By days:
+# a token works until the end of its ``expires_on``, and a request writes
+# its token at most once a day, so most requests never lock its row
+# (decided 2026-12-08 by the user, verification round 21).
 API_TOKEN_LIFETIME = dt.timedelta(days=30)
 
 
+def today():
+    """The day in the installation's time zone, which API tokens count in
+    (whatever time zone the person's request activated)"""
+    return timezone.localdate(timezone=timezone.get_default_timezone())
+
+
 def _api_token_expiry():
+    # The default of migration 0002's ``expires_at``
     return timezone.now() + API_TOKEN_LIFETIME
+
+
+def _api_token_expires_on():
+    return today() + API_TOKEN_LIFETIME
 
 
 def lock_active(user, *, others=()):
@@ -678,16 +692,16 @@ def _hash_api_token(secret):
 class APITokenQuerySet(models.QuerySet):
     def for_secret(self, secret):
         """The valid token of an active person, or None. Tokens of people
-        whose organization requires single sign-on are valid for 24 hours
-        after their creation, checked here whatever ``expires_at`` says
-        (specs/sso.md)"""
+        whose organization requires single sign-on are valid for three days
+        after the day they were made, checked here whatever ``expires_on``
+        says (specs/sso.md)"""
         from biwak.accounts import sso
 
         token = (
             self
             .filter(
                 key_hash=_hash_api_token(secret),
-                expires_at__gt=timezone.now(),
+                expires_on__gte=today(),
                 user__is_active=True,
             )
             .select_related("user", "user__organization")
@@ -696,19 +710,37 @@ class APITokenQuerySet(models.QuerySet):
         return token if token is not None and sso.token_counts(token) else None
 
     def extend(self, token):
-        """Each use extends the token, but never past 24 hours after its
-        creation for people whose organization requires single sign-on;
-        returns whether it's still there (deleted by a deactivation or a
-        sign-in reset this request waited for: refused)"""
+        """The first use of a day extends the token, but never past three
+        days after the day it was made for people whose organization
+        requires single sign-on; returns whether it's still there (deleted
+        by a deactivation or a sign-in reset this request waited for:
+        refused). The day's other uses write nothing: they don't lock its
+        row (decided 2026-12-08 by the user, verification round 21; a
+        request is judged again at its first project lock,
+        ``locks.check_actor()``)."""
         from biwak.accounts import sso
 
-        now = timezone.now()
-        expires_at = now + API_TOKEN_LIFETIME
+        day = today()
+        if token.last_used_on == day:
+            return True
+        expires_on = day + API_TOKEN_LIFETIME
         if limit := sso.token_expiry(token.user, created_at=token.created_at):
-            expires_at = min(expires_at, limit)
-        return bool(
-            self.filter(pk=token.pk).update(last_used_at=now, expires_at=expires_at)
-        )
+            expires_on = min(expires_on, limit)
+        token.last_used_on, token.expires_on = day, expires_on
+        if not self.filter(pk=token.pk).update(last_used_on=day, expires_on=expires_on):
+            return False
+        if limit is None:
+            # Moved into an organization requiring single sign-on while
+            # this waited for the token's row, which the move cut first
+            # (``sso.enforce_required()``): cut again, it would live on
+            # after they moved out (found 2026-12-08, the risks of
+            # verification round 21)
+            user = User.objects.select_related("organization").get(pk=token.user_id)
+            limit = sso.token_expiry(user, created_at=token.created_at)
+            if limit is not None and limit < expires_on:
+                token.expires_on = limit
+                self.filter(pk=token.pk).update(expires_on=limit)
+        return True
 
 
 class APIToken(models.Model):
@@ -732,8 +764,10 @@ class APIToken(models.Model):
         _("key hash"), max_length=64, unique=True, editable=False
     )
     created_at = models.DateTimeField(_("created at"), default=timezone.now)
-    last_used_at = models.DateTimeField(_("last used at"), blank=True, null=True)
-    expires_at = models.DateTimeField(_("expires at"), default=_api_token_expiry)
+    # Days in the installation's time zone (``today()``): it works until
+    # the end of ``expires_on``
+    last_used_on = models.DateField(_("last used on"), blank=True, null=True)
+    expires_on = models.DateField(_("expires on"), default=_api_token_expires_on)
 
     objects = APITokenQuerySet.as_manager()
 
@@ -754,7 +788,7 @@ class APIToken(models.Model):
         from biwak.accounts import sso
 
         user = lock_active(user)
-        cls.objects.filter(user=user, expires_at__lte=timezone.now()).delete()
+        cls.objects.filter(user=user, expires_on__lt=today()).delete()
 
         secret = f"biwak_{secrets.token_urlsafe(32)}"
         now = timezone.now()
@@ -764,17 +798,15 @@ class APIToken(models.Model):
             access=cls.Access(access),
             key_hash=_hash_api_token(secret),
             created_at=now,
-            expires_at=sso.token_expiry(user, created_at=now)
-            or now + API_TOKEN_LIFETIME,
+            expires_on=sso.token_expiry(user, created_at=now)
+            or today() + API_TOKEN_LIFETIME,
         )
         return token, secret
 
 
 def prune_api_tokens():
     """Expired tokens go after another lifetime (fairy_tasks)"""
-    return APIToken.objects.filter(
-        expires_at__lte=timezone.now() - API_TOKEN_LIFETIME
-    ).delete()
+    return APIToken.objects.filter(expires_on__lt=today() - API_TOKEN_LIFETIME).delete()
 
 
 class CalendarToken(models.Model):

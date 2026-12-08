@@ -67,7 +67,7 @@ forever.
   links signed for one person in mails ("Keep open", unsubscribing),
   whoever is signed in in that browser (decided 2026-11-28).
 - **Left out on purpose:** timestamps that change all the time
-  (`last_login`, `last_used_at`, …), secrets (people's `password`,
+  (`last_login`, API tokens' `last_used_on` and `expires_on`, …), secrets (people's `password`,
   never checked but set by `changepassword`: decided 2026-11-29 by the
   user, verification round 6, the rows before scrubbed by
   `audit/0004_passwords_left_out`; a migration redoing
@@ -134,7 +134,7 @@ source of the feed, the timelines, the lantern and mails. Kept forever.
 allauth's user sessions: each session with IP, browser and last
 activity, listed in the person's settings. Security changes (sign-in
 methods, the address) mail the person, so they're in the outbox. API
-tokens record `last_used_at`. Failed sign-ins are rate-limited by
+tokens record the day they were last used (`last_used_on`). Failed sign-ins are rate-limited by
 allauth but not recorded; single requests only in the server's access
 log.
 

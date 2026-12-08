@@ -11,7 +11,13 @@ from django.test import Client, TestCase, TransactionTestCase
 from django.utils import timezone
 
 from biwak.accounts import operations as account_ops
-from biwak.accounts.models import APIToken, CalendarToken, PushSubscription, User
+from biwak.accounts.models import (
+    APIToken,
+    CalendarToken,
+    PushSubscription,
+    User,
+    today,
+)
 from biwak.items import operations as ops
 from biwak.items.models import Todo
 from biwak.items.test_lock_order import Race
@@ -140,6 +146,66 @@ class ApiRequestWhileEndingAccessTest(TransactionTestCase):
         self.assertEqual(race.errors, {})
         self.assertEqual(responses[0].status_code, 401)
         self.assertFalse(Project.objects.filter(name="Camp").exists())
+
+
+class RequestWritingNothingTest(TransactionTestCase):
+    """A token used today already isn't written (decided 2026-12-08 by the
+    user, verification round 21), so its request doesn't wait for a
+    deactivation at the token's row: it's refused once it gets the
+    project lock the deactivation held (``locks.check_actor()``)"""
+
+    def setUp(self):
+        self.bea = person("Bea", is_admin=True)
+        self.pia = person("Pia")
+        self.website = project("Website", members=[self.bea, self.pia])
+        todos = ops.create_list(
+            project=self.website, title="Chores", creator=self.bea, visible=True
+        )
+        self.todo = ops.create_todo(todolist=todos, title="Water", creator=self.bea)
+        self.path = f"/api/v1/todos/{self.todo.pk}/"
+
+    def race(self, client, second, **kwargs):
+        responses = []
+
+        def request():
+            responses.append(
+                client.patch(
+                    self.path,
+                    {"notes": "Feed them"},
+                    content_type="application/json",
+                    **kwargs,
+                )
+            )
+
+        race = Race(
+            lambda: second(fresh(self.pia), actor=fresh(self.bea)),
+            request,
+        )
+        self.assertEqual(race.errors, {})
+        self.assertEqual(Todo.objects.get(pk=self.todo.pk).notes, "")
+        return responses[0]
+
+    def token(self):
+        _token, secret = APIToken.create_for(user=self.pia, title="CLI", access="write")
+        APIToken.objects.filter(user=self.pia).update(last_used_on=today())
+        return {"headers": {"authorization": f"Bearer {secret}"}}
+
+    def test_deactivated(self):
+        response = self.race(
+            Client(),
+            lambda user, actor: activation.deactivate([user], actor=actor),
+            **self.token(),
+        )
+        self.assertEqual(response.status_code, 401)
+
+    def test_a_session(self):
+        client = Client()
+        client.force_login(self.pia)
+        response = self.race(
+            client,
+            lambda user, actor: activation.deactivate([user], actor=actor),
+        )
+        self.assertEqual(response.status_code, 401)
 
 
 class SignInRowsWhileEndingAccessTest(TransactionTestCase):

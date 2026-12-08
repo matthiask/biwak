@@ -548,7 +548,18 @@ on the hot path.
     refuses inactive people (`accounts.models.lock_active()`; decided
     2026-12-08 by the user, verification round 21: rows made by a request
     that waited for the deactivation were left over); a calendar link is
-    refused too where single sign-on is required by then. The order check makes it the first
+    refused too where single sign-on is required by then. Since a request
+    writes its API token at most once a day (decided 2026-12-08 by the
+    user, verification round 21, `api-cli.md`), most requests don't wait
+    for a deactivation at the token's row; the operations judge their
+    actor before the locks, so a web request is judged again at its
+    operation's first project lock (`locks.check_actor()`, one query):
+    the person inactive by then, or its API token gone (a deactivation, a
+    sign-in reset), it's refused, nothing written (`locks.SignedOut`:
+    the API's 401, a page's 403). Creating a project takes no lock a
+    deactivation holds: such a request waits only for the person's row
+    (its membership's key) and finishes after it, a new project with its
+    creator inactive, as a session's request always could. The order check makes it the first
     lock of the operation (`LockOrderError` after a project lock, a row
     lock or a write; taken once per transaction). The jobs
     writing in many projects work per project, each in a transaction of
@@ -698,7 +709,8 @@ on the hot path.
     where the row lock was; so a new operation can't bring deadlocks
     back. A lock taken without waiting is free of the id order (it can't
     close a cycle). Outside projects, before
-    anything else: an API token's `last_used_at`, the rows ending a
+    anything else: an API token's day of use (`last_used_on`, written
+    once a day), the rows ending a
     person's access deletes (`lock_sign_in()`), a mail received and
     its reply token's row (locked alone), an organization created for
     invitations or a move.

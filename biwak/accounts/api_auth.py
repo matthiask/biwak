@@ -33,10 +33,12 @@ class UserToken(HttpBearer):
             and request.method not in SAFE_METHODS
         ):
             raise HttpError(403, _("This API token only allows reading, not changes."))
-        # Only allowed uses extend the token. Its row is locked until the
-        # request ends; deleted by the deactivation or sign-in reset it
-        # waited for, it's refused (decided 2026-12-08 by the user,
-        # verification round 20)
+        # Only allowed uses extend the token, the day's first one (decided
+        # 2026-12-08 by the user, verification round 21). Its row is locked
+        # until the request ends then; deleted by the deactivation or
+        # sign-in reset it waited for, it's refused (decided 2026-12-08 by
+        # the user, verification round 20). The day's other requests are
+        # judged again at their first project lock (``locks.check_actor()``)
         if not APIToken.objects.extend(token):
             return None
         return user

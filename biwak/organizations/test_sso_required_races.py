@@ -75,7 +75,8 @@ class ApiRequestWhileSsoRequiredTest(TransactionTestCase):
         self.assertEqual(self.responses[0].status_code, 200, self.responses[0].content)
         self.assertEqual(Todo.objects.get(pk=self.todo.pk).notes, "Feed")
         for token in APIToken.objects.filter(user=self.cleo):
-            self.assertLessEqual(token.expires_at, token.created_at + sso.SSO_MAX_AGE)
+            limit = sso.token_expiry(fresh(self.cleo), created_at=token.created_at)
+            self.assertLessEqual(token.expires_on, limit)
 
     def test_merged_into_one(self):
         race = Race(
@@ -125,6 +126,18 @@ class ApiRequestWhileSsoRequiredTest(TransactionTestCase):
                 actor=fresh(self.root),
             ),
             pause="biwak.projects.locks._take",
+        )
+        self.assertFinishedFirst(race)
+
+    def test_a_token_written_after_the_move(self):
+        # It waited for the token's row the move cut: cut again, not 30
+        # days from the organization it read (the risks of verification
+        # round 21)
+        race = Race(
+            lambda: org_ops.set_organization(
+                fresh(self.cleo), self.group, actor=fresh(self.root)
+            ),
+            self.request,
         )
         self.assertFinishedFirst(race)
 

@@ -12,8 +12,9 @@ API-Tokens gibst du ihm einen Titel und wählst „nur lesen“ oder „lesen
 und schreiben“. Das Secret wird einmal gezeigt; kopiere es dann. Ein
 Token sieht genau, was du siehst (das Token von Kund:innen nur, was
 Kund:innen sehen), schreibt unter deinem Namen und läuft 30 Tage nach
-seiner letzten Verwendung ab, oder 24 Stunden nach dem Erstellen, wo
-deine Organisation Single Sign-on verlangt ([Anmelden](sign-in.de.md)).
+dem Tag seiner letzten Verwendung ab, oder drei Tage nach dem Tag, an
+dem du es erstellt hast, wo deine Organisation Single Sign-on verlangt
+([Anmelden](sign-in.de.md)); es funktioniert bis zum Ende dieses Tages.
 „Widerrufen“ beendet es jederzeit.
 
 ## Die CLI installieren

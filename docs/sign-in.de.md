@@ -89,8 +89,8 @@ Jede Organisation entscheidet, wie sich ihre Personen anmelden (Admins
   werden abgelehnt, Passkeys und Authenticator-Apps werden nicht
   angeboten (der Wechsel zu „verlangt“ entfernt sie), und du meldest
   dich alle 24 Stunden wieder über den Provider an, meist mit einem
-  Klick. API-Tokens laufen 24 Stunden nach dem Erstellen ab, und es gibt
-  keine Kalenderlinks.
+  Klick. API-Tokens laufen drei Tage nach dem Tag ab, an dem du sie
+  erstellst, und es gibt keine Kalenderlinks.
 
 Eine Anmeldung mit Google zählt nur für ein Konto, das das Google
 Workspace der Organisation verwaltet (ihre Mail-Domains), mit deiner
