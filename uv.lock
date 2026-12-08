@@ -251,10 +251,11 @@ dev = [
 
 [[package]]
 name = "biwak-cli"
-version = "0.101.1"
+version = "0.101.2"
 source = { editable = "cli" }
 dependencies = [
     { name = "click" },
+    { name = "markdown-it-py" },
     { name = "requests" },
     { name = "rich" },
     { name = "tomli-w" },
@@ -263,6 +264,7 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "click" },
+    { name = "markdown-it-py" },
     { name = "requests" },
     { name = "rich" },
     { name = "tomli-w" },

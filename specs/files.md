@@ -770,7 +770,11 @@ the user, verification round 2: the API stored them); the pages'
 attachment upload too (`frontend/attachments.js` shows the message;
 found 2026-11-28, verification round 3: it stored them).
 
-CLI: `--attach FILE` on commands writing texts (appended at the end),
+CLI: `--attach FILE` on commands writing texts (appended at the end,
+after closing a code fence the text leaves open, as below a mail's text:
+`core.closed()`, the server's `references.closed()`; decided 2026-12-08 by
+the user, verification round 20: the reference was code, the file
+deleted the next day),
 `biwak messages --project ID [--order latest|newest]`, `biwak messages show|create`,
 `biwak files --project ID [--folder FOLDER]` (with "Order:"), `biwak folders
 create|update|move|order`, `biwak files upload|replace|download`, `biwak docs
