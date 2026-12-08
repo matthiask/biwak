@@ -380,6 +380,15 @@ class ConversationPagesTest(FeedBase):
             if entry.is_conversation
         ]
 
+    def test_plain_events_beyond_two_pages(self):
+        """More than a read of events of their own: the page stops reading
+        once it has a page beyond its own for where to end, and the pages
+        show each event once"""
+        with mock.patch.object(feed, "PAGE_SIZE", 2):
+            self.fill(11, NOW - dt.timedelta(hours=2))
+            pages = self.pages(self.ada)
+        self.assertEqual([sum(e.count for e in p) for p in pages], [2, 2, 2, 2, 2, 1])
+
     def test_complete_on_the_page_of_its_newest_comment(self):
         self.comment(self.ada, NOW - dt.timedelta(hours=10), text="Early")
         self.fill(feed.PAGE_SIZE + 10, NOW - dt.timedelta(minutes=2))

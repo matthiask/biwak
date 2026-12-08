@@ -85,6 +85,46 @@ class ForgettingTest(AddedTodosBase, TestCase):
         edit.refresh_from_db()
         self.assertEqual(edit.data["mentioned"], [self.bob.pk])
 
+    def test_the_retry_given_up_keeps_a_mention_made_again(self):
+        """The mentions removed from the to-dos while the mail waited, then
+        one mentioning them again, the mail given up: still mentioned, so
+        it's kept and told again (``forget_after_mail()``)"""
+        event = self.add(f"- Call {syntax(self.bob)}\n- Ask {syntax(self.bob)}\n")
+        later = timezone.now() + dt.timedelta(minutes=11)
+        with (
+            failing(),
+            self.assertLogs("biwak.outbox.sending", "WARNING"),
+            self.captureOnCommitCallbacks(execute=True),
+        ):
+            send_mails(now=later)
+        mail.outbox.clear()
+        call = self.todo(f"Call {syntax(self.bob)}")
+        ask = self.todo(f"Ask {syntax(self.bob)}")
+        with (
+            time_machine.travel(later + dt.timedelta(minutes=1), tick=False),
+            self.captureOnCommitCallbacks(execute=True),
+        ):
+            ops.update_todo(call, actor=self.ada, title="Call nobody")
+            ops.update_todo(ask, actor=self.ada, title="Ask nobody")
+        self.assertIsNotNone(
+            Notification.objects.get(event=event, user=self.bob).removed_mention_at
+        )
+        call.refresh_from_db()
+        with (
+            time_machine.travel(later + dt.timedelta(minutes=2), tick=False),
+            self.captureOnCommitCallbacks(execute=True),
+        ):
+            ops.update_todo(call, actor=self.ada, title=f"Call {syntax(self.bob)}")
+        with (
+            self.assertLogs("biwak.outbox.sending", "ERROR"),
+            self.captureOnCommitCallbacks(execute=True),
+        ):
+            outbox.retry(now=later + dt.timedelta(hours=25))
+        notification = Notification.objects.get(event=event, user=self.bob)
+        self.assertIsNone(notification.removed_mention_at)
+        event.refresh_from_db()
+        self.assertIn(self.bob.pk, event.data["mentioned"])
+
 
 @override_settings(BASE_URL="https://biwak.example.org")
 class MovedAwayTest(AddedTodosBase, TestCase):

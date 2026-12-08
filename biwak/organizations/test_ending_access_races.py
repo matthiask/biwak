@@ -19,7 +19,8 @@ from biwak.accounts.models import (
     today,
 )
 from biwak.items import operations as ops
-from biwak.items.models import Todo
+from biwak.items.models import Comment, Todo
+from biwak.items.test_checked_under_locks import meanwhile
 from biwak.items.test_lock_order import Race
 from biwak.organizations import activation
 from biwak.projects import locks
@@ -206,6 +207,33 @@ class RequestWritingNothingTest(TransactionTestCase):
             lambda user, actor: activation.deactivate([user], actor=actor),
         )
         self.assertEqual(response.status_code, 401)
+
+
+class SignedOutPageTest(TestCase):
+    def test_deactivated_before_the_first_lock(self):
+        """Deactivated after the request signed in, before its first
+        project lock: refused there, a 403 naming them on a page (the API's
+        is a 401, ``RequestWritingNothingTest``; verification round 21)"""
+        bea = person("Bea", is_admin=True)
+        pia = person("Pia")
+        website = project("Website", members=[bea, pia])
+        todos = ops.create_list(
+            project=website, title="Chores", creator=bea, visible=True
+        )
+        todo = ops.create_todo(todolist=todos, title="Water", creator=bea)
+        self.client.force_login(pia)
+        with meanwhile(
+            ops,
+            "add_comment",
+            lambda: User.objects.filter(pk=pia.pk).update(is_active=False),
+        ):
+            response = self.client.post(
+                todo.get_absolute_url(), {"form": "comment", "content": "Done"}
+            )
+        self.assertContains(
+            response, "Pia Example has been deactivated.", status_code=403
+        )
+        self.assertFalse(Comment.objects.exists())
 
 
 class SignInRowsWhileEndingAccessTest(TransactionTestCase):
