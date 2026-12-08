@@ -262,20 +262,18 @@ class ConversationTest(FeedBase):
         self.assertEqual(entries[1].count, 2)
         self.assertEqual(entries[2].latest.action, Action.COMPLETED)
 
-    def test_not_across_items_hours_or_midnight(self):
+    def test_the_whole_day_not_across_items_or_midnight(self):
         other = ops.create_todo(todolist=self.shared, title="Other", creator=self.ada)
         Event.objects.all().delete()
         self.comment(self.ada, 5, text="One")
         self.comment(self.bob, 6, other, text="Two")
-        # A chain of comments within an hour of each other
         self.comment(self.bob, 60, text="Three")
-        self.comment(self.bob, 119, text="Four")
-        self.comment(self.bob, 181, text="Five")
+        # Hours before the one after it, the same day (decided 2026-12-08)
+        self.comment(self.bob, 300, text="Four")
+        self.comment(self.ada, 700, text="Five")
         counts = [(e.is_conversation, e.count) for e in self.entries()]
-        # "One" and "Two" are on different items but the same list and merge
-        # as before; "Three" and "Four" are within an hour of the one before
-        # (and of One), "Five" isn't
-        self.assertEqual(counts, [(True, 3), (False, 1), (False, 1)])
+        # "Two" is on another item
+        self.assertEqual(counts, [(True, 4), (False, 1)])
         Event.objects.all().delete()
         zurich = ZoneInfo("Europe/Zurich")
         midnight = dt.datetime(2026, 11, 21, 0, 0, tzinfo=zurich)
@@ -340,6 +338,128 @@ class ConversationTest(FeedBase):
         other = ops.create_todo(todolist=self.shared, title="Other", creator=self.ada)
         for n in range(4):
             self.comment(self.ada, 20 - n, other, text=f"Elsewhere {n}")
+        self.assertEqual(queries(), few)
+
+
+class ConversationPagesTest(FeedBase):
+    """A conversation is complete on the page with its newest comment, the
+    next page leaves its comments out (decided 2026-12-08)"""
+
+    def setUp(self):
+        self.one, self.two = self.todos(self.shared, 2)
+
+    def comment(self, author, when, item=None, text="Hm"):
+        comment = ops.add_comment(item or self.todo, author=author, content=text)
+        Event.objects.filter(data__comment=comment.pk).update(created_at=when)
+        return comment
+
+    def fill(self, count, start):
+        """``count`` events by Ada which don't merge, a few seconds apart"""
+        for n in range(count):
+            action, todo = (
+                (Action.EDITED, self.one) if n % 2 else (Action.PINNED, self.two)
+            )
+            event_at(self.ada, action, todo, start - dt.timedelta(seconds=5 * n))
+
+    def pages(self, user, url="/feed/"):
+        """The entries of every page"""
+        self.client.force_login(user)
+        pages = []
+        while url:
+            response = self.client.get(url)
+            self.assertEqual(response.status_code, 200)
+            pages.append([e for _d, _l, es in response.context["days"] for e in es])
+            url = response.context["older"]
+        return pages
+
+    def conversations(self, entries):
+        return [
+            [e.excerpt for e in entry.comments]
+            for entry in entries
+            if entry.is_conversation
+        ]
+
+    def test_complete_on_the_page_of_its_newest_comment(self):
+        self.comment(self.ada, NOW - dt.timedelta(hours=10), text="Early")
+        self.fill(feed.PAGE_SIZE + 10, NOW - dt.timedelta(minutes=2))
+        self.comment(self.bob, NOW - dt.timedelta(minutes=1), text="Late")
+        first, second = self.pages(self.ada)
+        self.assertEqual(self.conversations(first), [["Early", "Late"]])
+        self.assertEqual(sum(e.count for e in first), feed.PAGE_SIZE + 1)
+        # The next page doesn't repeat it
+        self.assertEqual(self.conversations(second), [])
+        self.assertEqual(sum(e.count for e in second), 11)
+        self.assertNotIn("Early", [e.latest.excerpt for e in second])
+
+    def test_a_conversation_below_the_edge_and_a_comment_arriving_later(self):
+        self.fill(feed.PAGE_SIZE + 10, NOW - dt.timedelta(minutes=2))
+        self.comment(self.ada, NOW - dt.timedelta(hours=9), text="Below")
+        self.comment(self.bob, NOW - dt.timedelta(hours=10), text="Further below")
+        self.client.force_login(self.ada)
+        first = self.client.get("/feed/")
+        self.assertNotContains(first, "Below")
+        # A comment on the same item after the first page was shown: the next
+        # page still has the conversation it didn't show
+        self.comment(self.cleo, NOW + dt.timedelta(minutes=1), text="Later")
+        second = self.client.get(first.context["older"])
+        entries = [e for _d, _l, es in second.context["days"] for e in es]
+        self.assertEqual(self.conversations(entries), [["Further below", "Below"]])
+        # Loaded again, the first page has all three, the next one none
+        first, second = self.pages(self.ada)
+        self.assertEqual(
+            self.conversations(first), [["Further below", "Below", "Later"]]
+        )
+        self.assertEqual(self.conversations(second), [])
+
+    def test_across_midnight_the_older_day_stays_on_its_page(self):
+        midnight = dt.datetime(2026, 11, 20, 0, 0, tzinfo=ZoneInfo("Europe/Zurich"))
+        self.comment(self.ada, midnight - dt.timedelta(hours=2), text="Yesterday")
+        self.fill(feed.PAGE_SIZE + 10, midnight + dt.timedelta(minutes=30))
+        self.comment(self.bob, midnight + dt.timedelta(hours=1), text="Today")
+        first, second = self.pages(self.ada)
+        self.assertNotIn("Yesterday", [getattr(e.latest, "excerpt", "") for e in first])
+        self.assertIn("Yesterday", [e.latest.excerpt for e in second])
+
+    def test_clients_get_the_comments_they_may_see(self):
+        self.comment(self.ada, NOW - dt.timedelta(hours=11), self.secret, "Hidden")
+        ops.set_visibility(self.internal, visible=True, actor=self.ada)
+        Event.objects.exclude(action=Action.COMMENTED).delete()
+        self.comment(self.ada, NOW - dt.timedelta(hours=10), self.secret, "Early")
+        self.fill(feed.PAGE_SIZE + 10, NOW - dt.timedelta(minutes=2))
+        self.comment(self.cleo, NOW - dt.timedelta(minutes=1), self.secret, "Late")
+        first, second = self.pages(self.cleo)
+        self.assertEqual(self.conversations(first), [["Early", "Late"]])
+        self.assertEqual(self.conversations(second), [])
+        first, second = self.pages(self.ada)
+        self.assertEqual(self.conversations(first), [["Hidden", "Early", "Late"]])
+
+    def test_filtered_by_a_person(self):
+        self.comment(self.ada, NOW - dt.timedelta(hours=10), text="Early")
+        self.comment(self.bob, NOW - dt.timedelta(hours=5), text="Bob's")
+        self.fill(feed.PAGE_SIZE + 10, NOW - dt.timedelta(minutes=2))
+        self.comment(self.ada, NOW - dt.timedelta(minutes=1), text="Late")
+        first, second = self.pages(self.ada, f"/feed/?person={self.ada.pk}")
+        self.assertEqual(self.conversations(first), [["Early", "Late"]])
+        self.assertEqual(self.conversations(second), [])
+
+    def test_a_fixed_number_of_queries(self):
+        """One query for all conversations' older comments"""
+
+        def queries():
+            self.client.force_login(self.ada)
+            with CaptureQueriesContext(connection) as captured:
+                self.client.get("/feed/")
+            return len(captured)
+
+        self.fill(feed.PAGE_SIZE + 10, NOW - dt.timedelta(minutes=2))
+        self.comment(self.ada, NOW - dt.timedelta(hours=8))
+        self.comment(self.bob, NOW - dt.timedelta(minutes=1))
+        few = queries()
+        other = ops.create_todo(todolist=self.shared, title="Other", creator=self.ada)
+        for hours in [8, 9, 10]:
+            self.comment(self.ada, NOW - dt.timedelta(hours=hours), other)
+        self.comment(self.bob, NOW - dt.timedelta(seconds=30), other)
+        self.comment(self.bob, NOW - dt.timedelta(seconds=20), self.one)
         self.assertEqual(queries(), few)
 
 
@@ -556,6 +676,16 @@ class FeedViewsTest(FeedBase):
         self.assertEqual(
             cursors.decode(feed.cursor_for(event)), (event.created_at, event.pk)
         )
+        # With the first page's time (specs/feed.md)
+        until = NOW + dt.timedelta(minutes=5, microseconds=3)
+        self.assertEqual(
+            feed._decode(feed.cursor_for(event, until)),
+            (event.created_at, event.pk, until),
+        )
+        self.client.force_login(self.ada)
+        for cursor in ["1,2,x", "1,2,3,4", "1,2," + "9" * 30]:
+            response = self.client.get("/feed/", {"before": cursor})
+            self.assertEqual(response.status_code, 400)
 
     def test_project_page_links_to_the_feed(self):
         self.client.force_login(self.ada)

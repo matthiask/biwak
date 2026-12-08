@@ -171,8 +171,9 @@ gruppiert, über alle deine Projekte. Jedes Projekt hat eine eigene, und
 „Meine Aktivität“ in deinem Menü zeigt, was du getan hast (die
 Aktivität nach dir gefiltert). Filter grenzen sie auf eine Art von
 Eintrag, eine Person, ein Team (Mitarbeitende: was seine Mitglieder
-getan haben) oder eine Aktion ein (auf dem Handy hinter „Filter“). Kommentare zum selben Eintrag kurz nacheinander werden als
-ein Gespräch gezeigt.
+getan haben) oder eine Aktion ein (auf dem Handy hinter „Filter“). Alle Kommentare zum selben Eintrag am selben Tag werden als
+ein Gespräch gezeigt, an der Stelle des neusten, vollständig, auch wenn
+es weiter unten angefangen hat.
 
 ## Die Laterne
 

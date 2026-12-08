@@ -150,8 +150,9 @@ Every project and every list has its to-dos too. See [To-dos](todos.md).
 all your projects. Each project has its own, and "My activity" in your
 menu shows what you did (the activity filtered by you). Filters narrow it to a kind of item, a person,
 a team (staff: what its members did) or an action (on a phone, behind
-"Filters"). Comments on the same item close together are shown as one
-conversation.
+"Filters"). All comments on the same item on the same day are shown as
+one conversation, at the place of the newest one, complete even when it
+started further down.
 
 ## The lantern
 
