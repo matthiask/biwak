@@ -26,8 +26,10 @@ title, a description, and whether it's shown as a list or a board.
   not one per to-do. Clients only hear about to-dos they can see. A
   mention in a heading isn't one: the group is called "Ask @Ada". A
   heading can't have files: move them under a list item. The
-  notification counts the to-dos still in the list; one moved to another
-  list or into the trash before the mail no longer mentions anybody.
+  notification counts the to-dos still in the list. One moved into the
+  trash before the mail no longer mentions anybody; one moved to another
+  list still tells the people it mentions who can see it there, and
+  counts for them.
 - **Groups** are cards inside a list, each with its name as the heading
   ("New group"); the to-dos outside groups come first, in a card of
   their own. The "…" next to a group's name edits it (its name and a
@@ -98,7 +100,9 @@ title, a description, and whether it's shown as a list or a board.
   groups and to-dos; the other way round they no longer see them and are
   unassigned. If that changes before you confirm, nothing happens and it
   says what it does now. Both lists' activity says "merged Launch tasks
-  into Launch"; nobody is notified. A list of another project isn't
+  into Launch"; nobody is notified, except of to-dos just added from
+  text whose notification hasn't gone yet: those watching the other list
+  hear of them ("Ada added 12 to-dos."). A list of another project isn't
   offered: move the list there first ("Move to…").
 
 ## Changing several at once

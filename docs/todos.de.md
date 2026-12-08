@@ -31,9 +31,11 @@ oder als Board erscheint.
   hinzugefügt.“), nicht eine pro To-do. Kund:innen hören nur von To-dos,
   die sie sehen. Eine Erwähnung in einer Überschrift ist keine: Die
   Gruppe heisst „Frag @Ada“. Eine Überschrift kann keine Dateien
-  haben: Verschiebe sie unter einen Listenpunkt. Die Benachrichtigung zählt die To-dos, die noch in der
-  Liste sind; eines, das vor der Mail in eine andere Liste oder in den
-  Papierkorb verschoben wird, erwähnt niemanden mehr.
+  haben: Verschiebe sie unter einen Listenpunkt. Die Benachrichtigung
+  zählt die To-dos, die noch in der Liste sind. Eines, das vor der Mail
+  in den Papierkorb kommt, erwähnt niemanden mehr; eines, das in eine
+  andere Liste verschoben wird, erreicht die darin Erwähnten weiterhin,
+  wenn sie es dort sehen, und zählt für sie.
 - **Gruppen** sind Karten in einer Liste, jede mit ihrem Namen als
   Überschrift („Neue Gruppe“); die To-dos ausserhalb von Gruppen kommen
   zuerst, in einer eigenen Karte. Das „…“ neben dem Namen einer Gruppe
@@ -120,7 +122,10 @@ oder als Board erscheint.
   Gruppen und To-dos; umgekehrt sehen sie sie nicht mehr und ihre Zuweisungen werden
   entfernt. Ändert sich das, bevor du bestätigst, passiert nichts und er
   sagt, was er jetzt tut. Die Aktivität beider Listen sagt „hat Launch
-  tasks mit Launch zusammengeführt“; niemand wird benachrichtigt. Eine
+  tasks mit Launch zusammengeführt“; niemand wird benachrichtigt, ausser
+  bei To-dos, die gerade aus einem Text hinzugefügt wurden und deren
+  Benachrichtigung noch nicht ging: Wer die andere Liste beobachtet,
+  hört davon („Ada hat 12 To-dos hinzugefügt.“). Eine
   Liste eines anderen Projekts wird nicht angeboten: Verschiebe die
   Liste zuerst dorthin („Verschieben nach…“).
 

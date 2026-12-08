@@ -402,9 +402,18 @@ subscribed to a list with "everything" as their level for it
   2026-11-28, like new to-dos one by one: the list's subscribers on
   "only what concerns me" aren't told; the mentioned since 2026-12-07,
   decided by the user: no longer silent; the text assigns nobody). A
-  to-do of the adding trashed or moved away before the mail drops its
-  mentions as removing them does (decided 2026-12-08 by the user,
-  verification round 20, `notify.forget_left()`).
+  to-do of the adding trashed before the mail drops its mentions as
+  removing them does (decided 2026-12-08 by the user, verification round
+  20, `notify.forget_left()`). A move by itself tells nobody new
+  (decided 2026-12-08 by the user, verification round 21): watchers
+  follow the list (the old list's are told what's still in it, the
+  target list's nothing of the adding; a list merged into another
+  before the adding's mail carries the adding to the target's watchers,
+  `merging-lists.md`), mentions follow the to-do, as a
+  form's to-do's do: moved away, it still tells those it mentions who
+  see it in its new place, counted for them; those who don't are
+  forgotten as if the mention had been removed (replacing round 20's
+  "moved away drops its mentions").
 - **To-dos moved in tell them** (decided 2026-11-28 with the user):
   the to-dos' `moved` events into the list (`notify.moved_in()`, from
   another list or project) tell the list's watchers who see them, unless

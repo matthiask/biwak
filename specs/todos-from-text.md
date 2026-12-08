@@ -144,16 +144,23 @@ disabled and the preview says why.
   again forgets only its own event's mention
   (`notify.forget_after_mail()`, found 2026-12-08: for the list's
   event it also dropped a still valid mention of the list's
-  description). **A to-do trashed or moved away** (to another list or
-  project) before the mail drops its mentions as if they had been
-  removed (decided 2026-12-08 by the user, verification round 20: a
-  client mentioned was still told, mail, lantern and push, after the
-  to-do moved into an internal list): `notify.forget_left()`, called by
-  `trash()` and `move_todos()` (`move_todos_to()` too), and
-  `event_mentions()` counts only the adding's to-dos still in the list
-  and not trashed. Staff too; a watcher of the list is still told of
-  the adding, not as mentioned. Restored or moved back, nobody is told
-  again. Clients hear
+  description). **A to-do trashed** before the mail drops its mentions
+  as if they had been removed (decided 2026-12-08 by the user,
+  verification round 20: a client mentioned was still told, mail,
+  lantern and push, after the to-do moved into an internal list):
+  `notify.forget_left()`, called by `trash()`, and `event_mentions()`
+  counts only the adding's to-dos not trashed. Staff too; a watcher of
+  the list is still told of the adding, not as mentioned. **A to-do
+  moved away** (to another list or project) keeps its mentions, as a
+  form's to-do does (decided 2026-12-08 by the user, verification round
+  21, replacing round 20's "moved away drops its mentions"): those it
+  mentions who see it in its new place are still told, and it counts
+  for them ("Ada added 1 to-do." for the only one, moved;
+  `mails.added_count()`); those who don't see it there are forgotten
+  (`forget_left(moved=True)`, called by `move_todos()`, `move_todos_to()`
+  too), unless another to-do of the adding they see mentions them
+  (`notify.still_mentioned()`, which a mail given up or built again
+  asks too). Restored or moved back, nobody is told again. Clients hear
   only of to-dos they see: the event is the list's, internal for an
   internal list, and clients can't be mentioned there. The mail and the
   lantern say "Bob added 12 to-dos." about the list ("You were
@@ -161,8 +168,12 @@ disabled and the preview says why.
   sees now** (decided 2026-12-08 by the user, verification round 20):
   the event keeps the to-dos it added (`added`), the mails, digests,
   lantern and pushes count those still in the list, not trashed, that
-  the reader sees (`mails.added_count()`); none left, nothing is told
-  (`mails._deliverable()`, as for a to-do trashed before its mail).
+  the reader sees, and those mentioning the reader they see wherever
+  they are (`mails.added_count()`); none left, nothing is told
+  (`mails._deliverable()`, as for a to-do trashed before its mail; the
+  lantern's badge leaves it out too, found 2026-12-08, verification
+  round 21), also after a restore or a move back (decided 2026-12-08 by
+  the user, verification round 21).
   The feed keeps the adding's count (`todos`): it's what happened. The
   API shows `added` and `mentioning` only with the to-dos the reader
   sees now (a risk of verification round 20). Nobody is assigned, so

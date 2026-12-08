@@ -58,7 +58,10 @@ verification round 2).
   tooltip and screen-reader text and `/lantern/count/`
   (`unread_count()`; `unread_counts()` gives both, counted in the
   database since 2026-11-28: only what needs the order of events, the
-  items with completing, reopening or moves and batches, is loaded). The API answers
+  items with completing, reopening or moves and batches, is loaded; also
+  the to-dos added from text, whose "added N to-dos" with nothing left
+  the menu hides: found 2026-12-08, verification round 21, the badge
+  counted it). The API answers
   `unread` (notifications) and `unread_items` next to `results`;
   `biwak lantern` prints one row per item ("(+N)" for more), `--json`
   the entries. Digests are unaffected.

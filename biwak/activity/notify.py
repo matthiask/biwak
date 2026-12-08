@@ -394,17 +394,36 @@ def notify(event_pk, *, only=None, even_trashed=False):
 def event_mentions(event):
     """The mentions an event tells of: its comment's for ``commented``
     (``data["comment"]``, its ID), those of the to-dos added from text
-    for ``added_todos`` (``data["mentioning"]``) still in the list and
-    not trashed (``forget_left()``), the item's own texts' for the
-    others"""
+    for ``added_todos`` (``data["mentioning"]``) not trashed, wherever
+    they are now (``forget_left()``; who sees them there,
+    ``still_mentioned()``), the item's own texts' for the others"""
     if event.action == Action.ADDED_TODOS:
         return Mention.objects.filter(
-            item__in=event.data.get("mentioning", ()),
-            item__parent=event.item_id,
-            comment=None,
+            item__in=event.data.get("mentioning", ()), comment=None
         ).exclude(item__status=Status.TRASHED)
     comment = event.data.get("comment") if event.action == Action.COMMENTED else None
     return Mention.objects.filter(item=event.item_id, comment=comment)
+
+
+def still_mentioned(event, users, *, besides=None):
+    """The IDs of ``users`` the event's mentions (``event_mentions()``)
+    still tell of, but those of ``besides`` (an item): for ``added_todos``
+    only by a to-do of the adding the person sees now, wherever it is
+    (mentions follow the to-do, decided 2026-12-08 by the user,
+    verification round 21)"""
+    found = event_mentions(event).filter(user__in=users)
+    if besides is not None:
+        found = found.exclude(item=besides)
+    if event.action != Action.ADDED_TODOS:
+        return set(found.values_list("user", flat=True))
+    items = {}
+    for user_id, item_id in found.values_list("user", "item"):
+        items.setdefault(user_id, set()).add(item_id)
+    return {
+        user.pk
+        for user in User.objects.filter(pk__in=items)
+        if Item.objects.visible_to(user).filter(pk__in=items[user.pk]).exists()
+    }
 
 
 def answers_not_wanted(user, notifications):
@@ -521,18 +540,33 @@ def told_anyway(event, user_id, since):
     return effective_level(user, item) == NotificationLevel.EVERYTHING
 
 
-def forget_left(todos):
-    """To-dos added from text left their list, moved away or trashed,
-    before the mail: the list's ``added_todos`` event drops their mentions
-    as if they had been removed (``forget_mentions()``), unless another
-    to-do of the adding still in the list mentions the person (decided
-    2026-12-08 by the user, verification round 20: a client mentioned was
+def forget_left(todos, *, moved=False):
+    """To-dos added from text trashed before the mail: the list's
+    ``added_todos`` event drops their mentions as if they had been removed
+    (``forget_mentions()``), unless another to-do of the adding the person
+    sees still mentions them (decided 2026-12-08 by the user, verification
+    round 20). ``moved``: moved to another list or project, mentions follow
+    the to-do, as a form's to-do's do: dropped only for those who can't see
+    it there (decided 2026-12-08 by the user, verification round 21,
+    replacing round 20's "moved away drops its mentions"; a client was
     still told after the to-do moved into an internal list)"""
     removed = {}
     for item_id, user_id, at in Mention.objects.filter(
         item__in=[todo.pk for todo in todos], comment=None
     ).values_list("item", "user", "created_at"):
         removed.setdefault(item_id, {})[user_id] = at
+    if moved:
+        for todo in Item.objects.filter(pk__in=removed):
+            seeing = set(
+                who_can_see(todo)
+                .filter(pk__in=removed[todo.pk])
+                .values_list("pk", flat=True)
+            )
+            removed[todo.pk] = {
+                user_id: at
+                for user_id, at in removed[todo.pk].items()
+                if user_id not in seeing
+            }
     for todo in todos:
         if mentioned := removed.get(todo.pk):
             forget_mentions(
@@ -574,13 +608,9 @@ def forget_mentions(item, removed, *, comment=None, events=(), only=None):
         event = own.get(stored.pk, stored)
         ids = set(event.data.get("mentioned", ())) & set(removed)
         if ids and event.item_id != item.pk:
-            # Still mentioned by another to-do of the adding: still told
-            ids -= set(
-                event_mentions(event)
-                .exclude(item=item)
-                .filter(user__in=ids)
-                .values_list("user", flat=True)
-            )
+            # Still mentioned by another to-do of the adding they see:
+            # still told
+            ids -= still_mentioned(event, ids, besides=item)
         if not ids:
             continue
         notifications = Notification.objects.filter(event=event, user__in=ids)
@@ -670,7 +700,7 @@ def forget_after_mail(pks):
     for notification in found:
         event = notification.event
         Notification.objects.filter(pk=notification.pk).update(removed_mention_at=None)
-        if event_mentions(event).filter(user=notification.user_id).exists():
+        if still_mentioned(event, [notification.user_id]):
             continue
         comment = (
             Comment(pk=event.data.get("comment"))

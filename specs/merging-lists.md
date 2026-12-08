@@ -100,9 +100,20 @@ source, the event in its history says where it went.
   where they have none for the target. Watchers of the target are
   subscribed to the to-dos coming in, as for to-dos moved in
   (`subscribe_watchers()`), without being told.
+- **To-dos added from text before the mail** (decided 2026-12-08 by
+  the user, verification round 21: the trashed source's `added_todos`
+  event told nobody): the adding is carried to the target, since to-dos
+  were added there: its event moves to the target and tells its
+  watchers (and still those the to-dos mention), once each, the
+  source's watchers told already once (`ops._carry_additions()`).
+  "Before the mail" (decided on the way): none of the event's
+  notifications was mailed, and one still waits or the event is no
+  older than a mail waits (`MERGE_AFTER`, 10 minutes); an older adding
+  nobody waits for stays with the source.
 - **What stays with the source** (consistency: what's on a merged
   project rather than in it stays with it): its title, description,
-  view, bookmarks of it, its subscriptions and events. Lists have no
+  view, bookmarks of it, its subscriptions and events (but the adding
+  above). Lists have no
   comments and no public links.
 - **The source goes to the trash** (the user), through `ops.trash()`,
   restorable like any trashed list: restored, it comes back empty (and
