@@ -18,7 +18,8 @@ oder als Board erscheint.
   Überschriften werden zu Gruppen (eine Überschrift mit dem Namen einer
   bestehenden Gruppe fügt dort hinzu), Listenpunkte zu To-dos (`- [x]`
   als erledigte), und was unter einem Punkt eingerückt ist, zu seinen
-  Notizen, verschachtelte Punkte als Checkliste. Ein Text ohne
+  Notizen, verschachtelte Punkte als Checkliste; Dateien auf der ersten
+  Zeile eines Punkts kommen auch in seine Notizen. Ein Text ohne
   Listenpunkte gibt ein To-do pro Zeile. Die Vorschau zeigt, was
   hinzukommt, bevor du „12 To-dos hinzufügen“ drückst; dort kannst du
   auch eine andere Liste wählen. Bis zu 500 To-dos und 200 KB auf

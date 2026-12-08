@@ -47,7 +47,14 @@ same for the modal, the API and the CLI:
   **to-dos**, appended at the end of their group in the text's order.
   The first line is the title, as plain text (inline Markdown removed;
   the title of a to-do isn't Markdown); a title over 500 characters is
-  cut and the whole line kept in the notes.
+  cut and the whole line kept in the notes. Files referenced on the
+  first line (`![sketch.png](attachment:…)`, also as links) go into the
+  notes, at the top, each a paragraph; the title keeps their names where
+  they stood ("sketch.png" alone, "See sketch.png now"). The same for a
+  line of a text without list items (decided 2026-12-08 by the user,
+  verification round 20: the reference was lost, the file never linked
+  and deleted the next day; the title by the agent: the name, as the
+  title had it).
 - **Ticked items** (`[x]`) are added as completed (decided 2026-11-22:
   a list moved over from elsewhere keeps its state).
 - **What's indented under an item** becomes its notes: nested items as

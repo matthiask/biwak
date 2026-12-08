@@ -17,6 +17,7 @@ from django.utils.text import Truncator
 from django.utils.translation import gettext, ngettext
 from markdown_it import MarkdownIt
 
+from biwak.files.models import REFERENCE, markdown_name
 from biwak.organizations.names import safe_label
 from biwak.richtext import checklists
 from biwak.richtext.text import line_breaks
@@ -119,6 +120,40 @@ def _plain(children, *, first_line=True, mentions=True):
     return " ".join("".join(parts).split())
 
 
+def _files(children, *, first_line=True):
+    """The references to files (``attachment:KEY``) among inline tokens,
+    as Markdown: a title has only their names (``_plain()``), so they go
+    into the notes (decided 2026-12-08 by the user, verification round 20:
+    they were lost, the files deleted the next day)"""
+    found = []
+    link = None
+    for token in children or ():
+        if token.type in {"softbreak", "hardbreak"}:
+            if first_line:
+                break
+        elif token.type == "image" and _is_file(token.attrGet("src")):
+            name = "".join(child.content for child in token.children or ())
+            found.append(f"![{markdown_name(name)}]({token.attrGet('src')})")
+        elif token.type == "link_open" and _is_file(token.attrGet("href")):
+            link = (token.attrGet("href"), [])
+        elif token.type == "link_close" and link is not None:
+            href, name = link
+            found.append(f"[{markdown_name(''.join(name))}]({href})")
+            link = None
+        elif link is not None and token.type in {"text", "code_inline"}:
+            link[1].append(token.content)
+    return found
+
+
+def _is_file(url):
+    return bool(url) and REFERENCE.fullmatch(url) is not None
+
+
+def _with_files(notes, files):
+    """``notes`` below the references to ``files``"""
+    return "\n\n".join([*files, notes] if notes else files)
+
+
 def _dedent(lines, width):
     """The lines without up to ``width`` leading spaces (tabs count four)"""
     result = []
@@ -196,6 +231,7 @@ def _items(tokens, start, lines):
                 first.content = first.content[box.end() :]
                 children[0] = first
         title = _plain(children)
+        files = _files(children)
         if inline is None:
             # Nothing, or code or a quote right after the marker: the line
             # as written
@@ -203,9 +239,8 @@ def _items(tokens, start, lines):
             completed = bool(match and (match[3] or "").lower() == "x")
         rest = _trim(_dedent(lines[begin + 1 : end], width))
         if title:
-            todos.append(
-                _todo(title, as_checklist("\n".join(rest)), completed=completed)
-            )
+            notes = _with_files(as_checklist("\n".join(rest)), files)
+            todos.append(_todo(title, notes, completed=completed))
         # On to the next item of this list
         level = token.level
         index += 1
@@ -221,16 +256,19 @@ def _line_todos(token, lines):
     """Every non-empty line of a block as a to-do (a text without list
     items)"""
     if token.type in {"fence", "code_block"}:
-        texts = token.content.split("\n")
+        texts = [(text, []) for text in token.content.split("\n")]
     else:
         begin, end = token.map
         texts = [
-            _plain(child.children, first_line=False)
+            (
+                _plain(child.children, first_line=False),
+                _files(child.children, first_line=False),
+            )
             for child in (_parser.parseInline(line)[0] for line in lines[begin:end])
         ]
     return [
-        _todo(" ".join(text.split()), "", completed=False)
-        for text in texts
+        _todo(" ".join(text.split()), _with_files("", files), completed=False)
+        for text, files in texts
         if text.strip()
     ]
 

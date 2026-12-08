@@ -15,7 +15,8 @@ title, a description, and whether it's shown as a list or a board.
   file. Headings become groups (a heading with the name of an existing
   group adds to it), list items become to-dos (`- [x]` ones completed),
   and what's indented under an item becomes its notes, nested items as
-  a checklist. A text without list items gives a to-do per line. The
+  a checklist; files on an item's first line go into its notes too. A
+  text without list items gives a to-do per line. The
   preview shows what will be added before you press "Add 12 to-dos";
   you can pick another list there. Up to 500 to-dos and 200 KB at once.
   Clients add new groups only in lists they created. Those watching the

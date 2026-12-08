@@ -310,6 +310,30 @@ class AttachmentsTest(Fixture, TestCase):
         self.assertEqual(Attachment.objects.get(pk=file.pk).item_id, todo.pk)
         self.assertEqual(todo.todo.notes, file.markdown)
 
+    def test_a_file_on_the_first_line(self):
+        """Goes into the notes, the title keeps its name (decided
+        2026-12-08 by the user, verification round 20: the reference was
+        lost, the file deleted the next day)"""
+        file, other = upload(self.project, self.ada), upload(self.project, self.ada)
+        ops.add_from_text(
+            self.list,
+            f"- {file.markdown}\n- See {other.markdown} now\n  more\n",
+            actor=self.ada,
+        )
+        alone = Item.objects.get(parent=self.list, title=file.name)
+        self.assertEqual(alone.todo.notes, file.markdown)
+        self.assertEqual(Attachment.objects.get(pk=file.pk).item_id, alone.pk)
+        see = Item.objects.get(parent=self.list, title=f"See {other.name} now")
+        self.assertEqual(see.todo.notes, f"{other.markdown}\n\nmore")
+        self.assertEqual(Attachment.objects.get(pk=other.pk).item_id, see.pk)
+
+    def test_a_file_on_a_line_of_plain_text(self):
+        file = upload(self.project, self.ada)
+        ops.add_from_text(self.list, f"Look at {file.markdown}\n", actor=self.ada)
+        todo = Item.objects.get(parent=self.list, title=f"Look at {file.name}")
+        self.assertEqual(todo.todo.notes, file.markdown)
+        self.assertEqual(Attachment.objects.get(pk=file.pk).item_id, todo.pk)
+
     def test_not_what_the_adder_cant_see(self):
         """A client's reference to an internal file isn't shared"""
         secret = ops.create_todo(
