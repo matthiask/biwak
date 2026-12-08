@@ -126,7 +126,8 @@ coming in are `notifications.md`.
   person isn't staff ("Not sent: the recipient isn't staff any more.";
   decided 2026-12-04 by the user, verification round 17: they went after
   unsubscribing, choosing no mails or being made a client;
-  `_not_theirs()`). Mails not about one item (digests, batches, stale to-dos,
+  `_not_theirs()`; dropped for a switch to "a mail each", its answers go
+  as their own mails, decided 2026-12-08, `checkins.md`). Mails not about one item (digests, batches, stale to-dos,
   the mail after quiet hours of several items) aren't given up that way:
   they're built again without what the person can't see (below).
   A notification mail's or digest's retry (decided 2026-11-29 by the

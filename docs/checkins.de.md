@@ -107,7 +107,9 @@ Antworten hören („Mails zu Antworten“):
   oder in deinen Ruhezeiten, wartet sie, und was gewartet hat, kommt als
   eine Mail pro Frage; sie kommt nicht, wenn du inzwischen etwas anderes
   gewählt oder nicht mehr abonniert hast; wählst du eine Mail pro
-  Antwort, kommen die Antworten, die sie gehabt hätte, als ihre Mails);
+  Antwort, kommen die Antworten, die sie gehabt hätte, als ihre Mails,
+  auch die einer Zusammenfassung, die noch nicht verschickt werden
+  konnte);
 - **eine Mail pro Antwort** (eine noch nicht verschickte kommt nicht,
   wenn du inzwischen etwas anderes gewählt hast, ausser sie erwähnt
   dich oder die Antwort kam nach der Zusammenfassung der Runde);

@@ -346,7 +346,7 @@ def candidates(event):
     return User.objects.active().filter(pk__in=ids)
 
 
-def notify(event_pk, *, only=None):
+def notify(event_pk, *, only=None, even_trashed=False):
     """Writes the notifications of an event; returns the people told.
     Never the actor, inactive people, people who can't see the item now or
     clients when the event is internal.
@@ -354,8 +354,11 @@ def notify(event_pk, *, only=None):
     forward (also those marked sent without a mail), mailed ones only get a
     new one for people mentioned since. ``only``: these people (IDs) and
     nobody else, those an edited comment newly mentions
-    (``items.operations.edit_comment()``, decided 2026-12-02). The
-    same number of queries for any number of people."""
+    (``items.operations.edit_comment()``, decided 2026-12-02).
+    ``even_trashed``: also about an item in the trash, to those who would
+    see it restored (``who_can_see()``; the mail waits or is skipped as
+    for one trashed after its notification). The same number of queries
+    for any number of people."""
     event = Event.objects.select_related("item", "project").filter(pk=event_pk).first()
     if event is None or event.item is None:
         return []
@@ -374,7 +377,7 @@ def notify(event_pk, *, only=None):
         Notification.objects.filter(
             Q(sent_at=None) | Q(skipped=True), event=event
         ).exclude(user__in=candidates(event)).delete()
-    seeing = who_can_see(event.item)
+    seeing = who_can_see(event.item, even_trashed=even_trashed)
     if not event.is_client_visible:
         # The event happened while the item was internal: clients never
         # hear of it, whatever the item's visibility is now (specs/access.md)
