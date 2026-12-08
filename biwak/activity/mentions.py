@@ -360,6 +360,14 @@ def clean_label(label):
     return re.sub(r"\\([\[\]])|[`\\]", lambda m: m[0] if m[1] else "", label)
 
 
+def written_label(user, label):
+    """``label`` (without "@") as a mention of ``user`` stores it: the
+    neutral name instead of an address (``mention_label()``), without
+    brackets, backticks and backslashes"""
+    safe = mention_label(user, label)
+    return safe_label(safe) if safe != label else label
+
+
 def safe_labels(text, previous=""):
     """The syntax's labels safe for every reader (``mention_label()``): an
     address or its local part written as the label is the neutral name
@@ -378,9 +386,7 @@ def safe_labels(text, previous=""):
             return match[0]
         clean = clean_label(match[1])
         if user := written.get(int(match[2])):
-            safe = mention_label(user, clean)
-            if safe != clean:
-                clean = safe_label(safe)
+            clean = written_label(user, clean)
         if clean == match[1]:
             return match[0]
         return f"[@{clean}](person:{match[2]})"

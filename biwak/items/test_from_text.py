@@ -11,7 +11,7 @@ from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
 
-from biwak.accounts.models import APIToken
+from biwak.accounts.models import APIToken, User
 from biwak.activity import mails
 from biwak.activity.mentions import syntax
 from biwak.activity.models import Action, Event, Mention, Notification, Subscription
@@ -26,6 +26,7 @@ from biwak.test_utils import (
     assert_modal,
     assert_modal_redirect,
     assert_page,
+    organization,
     person,
     project,
 )
@@ -510,6 +511,67 @@ class TellingTest(Fixture, TestCase):
         self.assertEqual(
             list(Notification.objects.values_list("user", flat=True)), [self.bob.pk]
         )
+
+
+class AddressLabelsTest(Fixture, TestCase):
+    """An address written as a mention's label becomes the neutral name
+    ("Someone at …", ``names.mention_label()``) before titles are cut and
+    in group titles (found 2026-12-08, verification round 21)"""
+
+    def setUp(self):
+        super().setUp()
+        own = organization("O" * 60, is_own=True)
+        self.zed = User.objects.create_user(
+            "zed@example.org", full_name="", organization=own
+        )
+        self.project.memberships.create(user=self.zed)
+        self.someone = f"Someone at {'O' * 60}"
+        self.line = f"{'x' * 470} [@zed](person:{self.zed.pk})"
+
+    def test_parsed(self):
+        todo = from_text.parse(f"- {self.line}\n").todos[0]
+        self.assertLessEqual(len(todo.title), 500)
+        self.assertEqual(todo.title, "x" * 470 + "…")
+        self.assertEqual(
+            todo.notes, f"{'x' * 470} [@{self.someone}](person:{self.zed.pk})"
+        )
+
+    def test_a_file_through_the_page(self):
+        # A file's text isn't the form's field, whose labels the form makes
+        # safe before the text is read (``biwak.forms``)
+        self.client.force_login(self.ada)
+        upload = SimpleUploadedFile(
+            "plan.md", f"- {self.line}\n".encode(), content_type="text/markdown"
+        )
+        response = self.client.post(
+            reverse("list_from_text", args=[self.list.pk]),
+            {"todolist": self.list.pk, "text": "", "file": upload},
+        )
+        self.assertEqual(response.status_code, 302)
+        todo = Item.objects.get(parent=self.list, title__startswith="xxx")
+        self.assertEqual(todo.title, "x" * 470 + "…")
+
+    def test_through_the_api(self):
+        _token, secret = APIToken.create_for(user=self.ada, title="T", access="write")
+        response = self.client.post(
+            f"/api/v1/lists/{self.list.pk}/todos/from-text/",
+            {"text": f"- {self.line}\n"},
+            content_type="application/json",
+            headers={"authorization": f"Bearer {secret}"},
+        )
+        self.assertEqual(response.status_code, 201, response.content)
+
+    def test_a_short_title(self):
+        todo = from_text.parse(f"- Ask [@zed](person:{self.zed.pk})\n").todos[0]
+        self.assertEqual(todo.title, f"Ask [@{self.someone}](person:{self.zed.pk})")
+
+    def test_a_heading(self):
+        for label in ["zed", "zed@example.org"]:
+            with self.subTest(label):
+                text = f"## Ask [@{label}](person:{self.zed.pk})\n\n- Call\n"
+                self.assertEqual(
+                    from_text.parse(text).sections[1].title, f"Ask @{self.someone}"
+                )
 
 
 class ViewTest(Fixture, TestCase):

@@ -78,6 +78,15 @@ same for the modal, the API and the CLI:
   the user, verification round 20: since 2026-12-07 groups were titled
   with the syntax, shown to clients with the person's ID; those groups
   were renamed in a migration, `items/0034_group_titles_without_mentions`).
+  An address (or the local part of a person without a name) written as
+  a mention's label is the neutral name ("Someone at Example Ltd",
+  `names.mention_label()`), as saving makes it, in titles and in group
+  titles alike ("Ask @Someone at Example Ltd"): the parser does it
+  (`from_text._plain()`, `mentions.written_label()`) before a long
+  title is cut (found 2026-12-08, verification round 21: the operation
+  did it after the cut, a title within 500 characters got longer, a 500
+  on the page for a file and a 400 in the API; group titles kept the
+  address, which clients read).
 
 ## The preview
 
@@ -185,7 +194,8 @@ disabled and the preview says why.
   left out".
 - **Titles:** a title over 500 characters is cut with "…", never
   inside a mention: before it (found 2026-12-08, verification round
-  20's risks: the syntax counts, half a mention was the title). An item whose
+  20's risks: the syntax counts, half a mention was the title), and
+  counted with the labels as they're stored (round 21). An item whose
   first line isn't a paragraph (`- ```…`) takes the line as written.
   The rest of the first paragraph (lines after the first) goes into the
   notes.

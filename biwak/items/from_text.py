@@ -16,7 +16,7 @@ import re
 from django.utils.translation import gettext, ngettext
 from markdown_it import MarkdownIt
 
-from biwak.activity.mentions import MENTION
+from biwak.activity.mentions import MENTION, mentioned_ids, unknown, written_label
 from biwak.files.models import REFERENCE, markdown_name
 from biwak.organizations.names import safe_label
 from biwak.richtext import checklists
@@ -38,7 +38,7 @@ _parser.enable("strikethrough")
 _ITEM = re.compile(r"^(\s*)([-*+]|\d{1,9}[.)])(?:[ \t]+|$)(?:\[([ xX])\](?:[ \t]+|$))?")
 _BOX = re.compile(r"^\[([ xX])\](?:[ \t]+|$)")
 # A mention's link (``mentions.MENTION``)
-PERSON = re.compile(r"person:\d+")
+PERSON = re.compile(r"person:(\d+)")
 # What isn't an item or a heading and isn't left out either
 _IGNORED = {"hr"}
 
@@ -89,14 +89,18 @@ class Parsed:
         return sum(len(section.todos) for section in self.sections)
 
 
-def _plain(children, *, first_line=True, mentions=True):
+def _plain(children, *, first_line=True, mentions=True, people=None):
     """The text of inline tokens without Markdown: the first line only, or
     every line joined. Mentions stay (``[@Ada](person:12)``): a to-do's
     title may have them, and they tell (decided 2026-12-07 by the user);
     their labels without brackets, backticks and backslashes
     (``names.safe_label()``). Without ``mentions`` (a group's title, which
     isn't Markdown) a mention is its label ("@Ada"; decided 2026-12-08 by
-    the user, verification round 20)."""
+    the user, verification round 20). An address (or its local part)
+    written as the label of one of ``people`` (``{ID: person}``) is the
+    neutral name, as saving makes it (``mentions.written_label()``), in
+    titles and group titles alike: before a long title is cut, which it
+    makes longer (found 2026-12-08, verification round 21)."""
     parts = []
     mention = None
     for token in children or ():
@@ -104,16 +108,16 @@ def _plain(children, *, first_line=True, mentions=True):
             if first_line:
                 break
             parts.append(" ")
-        elif (
-            mentions
-            and token.type == "link_open"
-            and PERSON.fullmatch(token.attrGet("href") or "")
+        elif token.type == "link_open" and (
+            person := PERSON.fullmatch(token.attrGet("href") or "")
         ):
-            mention = (len(parts), token.attrGet("href"))
+            mention = (len(parts), token.attrGet("href"), int(person[1]))
         elif token.type == "link_close" and mention is not None:
-            start, href = mention
+            start, href, pk = mention
             label = safe_label("".join(parts[start:]))
-            parts[start:] = [f"[{label}]({href})"]
+            if label.startswith("@") and (user := (people or {}).get(pk)):
+                label = "@" + written_label(user, label[1:])
+            parts[start:] = [f"[{label}]({href})" if mentions else label]
             mention = None
         elif token.type in {"text", "code_inline"} or token.type == "image":
             parts.append(token.content)
@@ -205,7 +209,7 @@ def _todo(title, notes, *, completed):
     return Todo(title=title, notes=notes, completed=completed)
 
 
-def _items(tokens, start, lines):
+def _items(tokens, start, lines, people):
     """The to-dos of the top-level list opening at ``tokens[start]``, and
     the index after it"""
     todos = []
@@ -236,7 +240,7 @@ def _items(tokens, start, lines):
                 first = children[0].copy()
                 first.content = first.content[box.end() :]
                 children[0] = first
-        title = _plain(children)
+        title = _plain(children, people=people)
         files = _files(children)
         if inline is None:
             # Nothing, or code or a quote right after the marker: the line
@@ -258,7 +262,7 @@ def _items(tokens, start, lines):
     return todos, index + 1
 
 
-def _line_todos(token, lines):
+def _line_todos(token, lines, people):
     """Every non-empty line of a block as a to-do (a text without list
     items)"""
     if token.type in {"fence", "code_block"}:
@@ -267,7 +271,7 @@ def _line_todos(token, lines):
         begin, end = token.map
         texts = [
             (
-                _plain(child.children, first_line=False),
+                _plain(child.children, first_line=False, people=people),
                 _files(child.children, first_line=False),
             )
             for child in (_parser.parseInline(line)[0] for line in lines[begin:end])
@@ -284,6 +288,8 @@ def parse(text):
     text = line_breaks(text or "")
     lines = text.split("\n")
     tokens = _parser.parse(text)
+    # Those mentioned, for their labels (``_plain()``)
+    people = unknown(mentioned_ids(text), {})
     with_items = any(token.type == "list_item_open" for token in tokens)
     sections = [Section(None)]
     left_out = 0
@@ -294,12 +300,17 @@ def parse(text):
             index += 1
             continue
         if token.type == "heading_open":
-            title = _plain(tokens[index + 1].children, first_line=False, mentions=False)
+            title = _plain(
+                tokens[index + 1].children,
+                first_line=False,
+                mentions=False,
+                people=people,
+            )
             if title:
                 sections.append(Section(title[:GROUP_LENGTH].strip()))
             index += 3
         elif token.type in {"bullet_list_open", "ordered_list_open"}:
-            todos, index = _items(tokens, index, lines)
+            todos, index = _items(tokens, index, lines, people)
             sections[-1].todos.extend(todos)
         elif token.type in _IGNORED or token.map is None:
             index += 1
@@ -307,7 +318,7 @@ def parse(text):
             if with_items:
                 left_out += 1
             else:
-                sections[-1].todos.extend(_line_todos(token, lines))
+                sections[-1].todos.extend(_line_todos(token, lines, people))
             # Past the block's closing token
             level_close = token.type.removesuffix("_open") + "_close"
             if token.nesting == 1:
