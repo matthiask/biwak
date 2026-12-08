@@ -1089,17 +1089,26 @@ def _tell_unsummarized(question, user):
     the occurrences not summarized yet or whose summary waits for the
     person (``HeldSummary``), go as their mails (decided 2026-12-07 by the
     user, verification round 19: the summary at 07:00 left them out, they
-    weren't summary people any more): their ``created`` events notify the
-    person again, after the commit, as ``notify()`` decides (seeing them,
-    not their own)"""
+    weren't summary people any more), and so do those of a failed summary
+    waiting for its retry, which the switch drops
+    (``outbox.sending.dropped_summaries()``, decided 2026-12-08 by the
+    user, verification round 20: lost): their ``created`` events notify
+    the person again, after the commit, as ``notify()`` decides (seeing
+    them, not their own). Answers in the trash too (``even_trashed``), as
+    the held summary would have waited for them: restored, they reach the
+    person as an answer trashed after its notification does (a risk of
+    verification round 20, fixed 2026-12-08: they reached nobody)."""
     from biwak.activity.models import Event
     from biwak.activity.notify import notify
+    from biwak.outbox.sending import dropped_summaries
 
     held = HeldSummary.objects.filter(user=user, occurrence__question=question)
     occurrences = Occurrence.objects.filter(question=question).filter(
-        Q(summarized_at__isnull=True) | Q(pk__in=held.values("occurrence"))
+        Q(summarized_at__isnull=True)
+        | Q(pk__in=held.values("occurrence"))
+        | Q(pk__in=dropped_summaries(user))
     )
-    answers = Answer.objects.filter(occurrence__in=occurrences).not_trashed()
+    answers = Answer.objects.filter(occurrence__in=occurrences)
     events = list(
         Event.objects
         .filter(item__in=answers.values("item"), action=Action.CREATED)
@@ -1108,7 +1117,9 @@ def _tell_unsummarized(question, user):
     )
     held.delete()
     for pk in events:
-        transaction.on_commit(lambda pk=pk: notify(pk, only=[user.pk]), robust=True)
+        transaction.on_commit(
+            lambda pk=pk: notify(pk, only=[user.pk], even_trashed=True), robust=True
+        )
 
 
 def due(user, *, project=None):

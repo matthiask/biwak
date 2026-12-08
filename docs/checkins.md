@@ -93,7 +93,7 @@ answers ("Mails about answers"):
   hours it waits, and what waited comes as one mail per question; it
   doesn't come if you chose another way or unsubscribed meanwhile;
   choosing a mail for each answer, the answers it would have had come
-  as their mails);
+  as their mails, also those of a summary that couldn't be sent yet);
 - **a mail for each answer** (one not sent yet doesn't come if you chose
   another way meanwhile, unless it mentions you or the answer came after
   the round's summary);

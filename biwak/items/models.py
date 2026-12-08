@@ -511,6 +511,17 @@ class StaleWarning(models.Model):
     # Warned as a watcher of the to-do's list (``stale.recipients()``'
     # fallback): not named once they stop watching it
     watching = models.BooleanField(_("watching the list"), default=False)
+    # The list they were warned as watchers of: what counts, wherever the
+    # to-do is now (a risk of verification round 20, decided 2026-12-08);
+    # empty for warnings from before, the to-do's list then
+    todolist = models.ForeignKey(
+        Item,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="+",
+        verbose_name=_("list"),
+    )
 
     class Meta:
         indexes = [

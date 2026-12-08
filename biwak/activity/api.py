@@ -25,7 +25,7 @@ from biwak.api_conventions import (
     person_out,
 )
 from biwak.items.api import item_for
-from biwak.items.models import Kind
+from biwak.items.models import Item, Kind
 from biwak.projects.api import project_for
 from biwak.projects.models import known_ids_for
 from biwak.teams.filtering import find_team
@@ -97,6 +97,23 @@ def _private_data(event, user, data):
         data.pop("warned", None)
 
 
+def _todo_data(user, data):
+    """The to-dos added from text (``added``) and those mentioning people
+    (``mentioning``) by ID: only those the reader sees now (a risk of
+    verification round 20, decided 2026-12-08)"""
+    keys = [key for key in ("added", "mentioning") if key in data]
+    if not keys:
+        return
+    seen = set(
+        Item.objects
+        .visible_to(user)
+        .filter(pk__in={pk for key in keys for pk in data[key]})
+        .values_list("pk", flat=True)
+    )
+    for key in keys:
+        data[key] = [pk for pk in data[key] if pk in seen]
+
+
 def event_out(event, user):
     item = event.item
     if not hasattr(event, "excerpt"):
@@ -119,6 +136,7 @@ def event_out(event, user):
     # Whom a removed mention no longer tells: ``notify()``'s bookkeeping,
     # for nobody (found 2026-12-02, verification round 13)
     data.pop("unmentioned", None)
+    _todo_data(user, data)
     # A column's group and list: only if the viewer may see the list now
     # (feed.add_target_groups()); else the group is null
     if "group" in data and not event.group_list_seen:

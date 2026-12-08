@@ -353,7 +353,11 @@ def warn(now):
                 people, watching = _recipients(item)
                 StaleWarning.objects.bulk_create(
                     StaleWarning(
-                        user=user, item=item, created_at=now, watching=watching
+                        user=user,
+                        item=item,
+                        created_at=now,
+                        watching=watching,
+                        todolist_id=item.parent_id if watching else None,
                     )
                     for user in people
                 )
@@ -417,22 +421,33 @@ def stopped_watching(user, items, *, warned_at=None):
     ``StaleWarning.watching``) who doesn't watch it any more nor is
     subscribed to the to-do: not
     named in the mail, not told when it's marked obsolete (decided
-    2026-12-07 by the user, verification round 19)"""
+    2026-12-07 by the user, verification round 19). The list they were
+    warned for counts (``StaleWarning.todolist``), not the one the to-do
+    is in now: a merge moves it without being activity (a risk of
+    verification round 20, decided 2026-12-08)."""
     from biwak.activity.models import Subscription
     from biwak.activity.notify import watchers
 
-    as_watcher = [
-        item
-        for item in items
-        if StaleWarning.objects.filter(
-            user=user,
-            item=item,
-            created_at=warned_at or item.todo.stale_warned_at,
-            watching=True,
-        ).exists()
-        and not Subscription.objects.filter(user=user, item=item).exists()
-    ]
-    return {item.pk for item in as_watcher if user not in watchers(item.parent)}
+    stopped = set()
+    for item in items:
+        warning = (
+            StaleWarning.objects
+            .filter(
+                user=user,
+                item=item,
+                created_at=warned_at or item.todo.stale_warned_at,
+                watching=True,
+            )
+            .select_related("todolist")
+            .first()
+        )
+        if (
+            warning is not None
+            and not Subscription.objects.filter(user=user, item=item).exists()
+            and user not in watchers(warning.todolist or item.parent)
+        ):
+            stopped.add(item.pk)
+    return stopped
 
 
 def report(now=None, *, project=None):

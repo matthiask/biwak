@@ -381,7 +381,15 @@ Traps the tests cover (`schedule.py`):
   waits for them (their `HeldSummary` rows deleted); only who got the
   summaries before (`summary_recipients()`: subscribed, seeing it), not
   from "none"; not their own answers, mentions told already aren't told
-  twice (`_tell()`).
+  twice (`_tell()`). Also those of a failed summary waiting for its
+  retry, which the switch drops (`outbox.sending.dropped_summaries()`,
+  decided 2026-12-08 by the user, verification round 20: they were
+  lost), and answers in the trash (`notify(even_trashed=True)`, a risk
+  of verification round 20, fixed 2026-12-08: the `HeldSummary` that
+  waited for them was deleted, restored they reached nobody): their
+  notification waits as one about an answer trashed after it was
+  written, mailed if restored before its mail, else unread in the
+  lantern after the restoring (`mails._prepare()`, decided 2026-11-28).
 - **"Unsubscribe from this"** in the question mail (and the summary)
   unsubscribes from the question: the summaries stop, as before. The
   page says so honestly (decided 2026-11-28 by the user, verification

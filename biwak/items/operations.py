@@ -28,7 +28,7 @@ from biwak import schedules
 from biwak.accounts.models import Color, User, own_staff
 from biwak.activity import mentions
 from biwak.activity.models import Action, Event, LevelOverride, Subscription
-from biwak.activity.notify import notify_people, watchers, who_can_see
+from biwak.activity.notify import forget_left, notify_people, watchers, who_can_see
 from biwak.activity.operations import (
     bring_back,
     is_importing,
@@ -2437,6 +2437,10 @@ def move_todos(
     # Moved in from another list (or project): the list's watchers follow
     # them like new to-dos (decided 2026-11-28)
     subscribe_watchers(todolist, [i for i in items if i.pk in moved_in])
+    # Added from text and moved away before the mail: the adding no longer
+    # tells of their mentions (decided 2026-12-08 by the user,
+    # verification round 20)
+    forget_left([i for i in items if i.pk in moved_in])
     # Into an internal list: who can't open them any more is unassigned
     # (decided 2026-11-29 by the user, verification round 5)
     unassign_hidden(list(moved_in), actor=actor)
@@ -2696,6 +2700,11 @@ def trash(item, *, actor, followers=True):
     if item.status == Status.TRASHED:
         return
     _trash(item, actor=actor, at=timezone.now())
+    if item.kind == Kind.TODO:
+        # Added from text and trashed before the mail: the adding no
+        # longer tells of its mentions (decided 2026-12-08 by the user,
+        # verification round 20)
+        forget_left([item])
     for follower in _followers(item) if followers else ():
         if follower.status != Status.TRASHED:
             _trash(follower, actor=actor, at=item.trashed_at)
@@ -4237,6 +4246,9 @@ def add_from_text(todolist, text, *, actor):
         project=todolist.project,
         item=todolist,
         todos=len(added),
+        # Which: the mails count those the reader sees now
+        # (``mails.add_added_counts()``, decided 2026-12-08)
+        added=[item.pk for item in added],
         **(told if mentioned else {}),
     )
     return plan

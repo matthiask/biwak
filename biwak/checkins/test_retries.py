@@ -196,6 +196,36 @@ class SummaryNotWantedTest(RetryBase):
         self.assert_dropped()
 
 
+class SwitchedWhileRetriedTest(RetryBase):
+    """Switched to a mail each while the summary waits for its retry: the
+    retry is dropped, its answers go as their own mails (decided
+    2026-12-08 by the user, verification round 20: lost)"""
+
+    def switch(self):
+        with (
+            time_machine.travel(at("2027-03-23 07:05"), tick=False),
+            self.captureOnCommitCallbacks(execute=True),
+        ):
+            ops.set_mail_mode(self.item, user=self.bob, mode=Mode.EACH)
+
+    def send(self, text):
+        with (
+            time_machine.travel(at(text), tick=False),
+            self.captureOnCommitCallbacks(execute=True),
+        ):
+            send_mails(now=at(text))
+
+    def test_the_answers_go_as_their_mails(self):
+        self.summary_failing()
+        self.switch()
+        self.retry("2027-03-23 07:10")
+        self.assertEqual(self.sent(self.bob), [])
+        self.send("2027-03-23 07:30")
+        self.send("2027-03-23 08:00")
+        (message,) = self.sent(self.bob)
+        self.assertIn("Fine", message.body)
+
+
 class FollowingTheReleaseTest(RetryBase):
     """A held question's retry follows "I'm back" and changed working
     times, like notifications (found 2026-12-04, verification round 17:
@@ -449,6 +479,24 @@ class SwitchingModesTest(CheckinTestCase):
         self.run_at("2027-03-23 07:00")
         self.assertTrue(HeldSummary.objects.filter(user=self.bob).exists())
         self.switch("2027-03-23 08:00", Mode.EACH)
+        self.run_at("2027-03-24 07:00")
+        self.send("2027-03-24 07:11")
+        (message,) = self.sent(self.bob)
+        self.assertIn("Fine", message.body)
+
+    def test_to_each_with_the_answer_in_the_trash(self):
+        """The held summary's answer in the trash at the switch: restored
+        later, it goes as its mail (a risk of verification round 20)"""
+        from biwak.items import operations as items_ops
+
+        self.answer("2027-03-22 10:00")
+        self.bob.away_until = dt.date(2027, 3, 23)
+        self.bob.save()
+        self.run_at("2027-03-23 07:00")
+        answer = Answer.objects.get().item
+        self.at("2027-03-23 07:30", lambda: items_ops.trash(answer, actor=self.ada))
+        self.switch("2027-03-23 08:00", Mode.EACH)
+        self.at("2027-03-23 08:30", lambda: items_ops.restore(answer, actor=self.ada))
         self.run_at("2027-03-24 07:00")
         self.send("2027-03-24 07:11")
         (message,) = self.sent(self.bob)

@@ -388,6 +388,22 @@ def _not_theirs(row):
     return "Not sent: the recipient doesn't get the question's summaries any more."
 
 
+def dropped_summaries(person):
+    """The occurrences of the person's check-in summaries waiting for a
+    retry which ``_not_theirs()`` drops now: switched to a mail each,
+    their answers go as their own mails
+    (``checkins.operations._tell_unsummarized()``, decided 2026-12-08 by
+    the user, verification round 20: lost)"""
+    rows = OutgoingMail.objects.filter(
+        kind=Kind.CHECKIN,
+        person=person,
+        sent_at=None,
+        given_up_at=None,
+        source__has_key="occurrences",
+    )
+    return {pk for row in rows if _not_theirs(row) for pk in row.source["occurrences"]}
+
+
 def _changed_comments(notifications, built_at):
     """``(changed, deleted)``: whether a notification tells of a comment
     (``commented``) deleted, or edited after ``built_at`` (``updated_at``:

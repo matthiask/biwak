@@ -389,7 +389,10 @@ subscribed to a list with "everything" as their level for it
   only they and the people the to-dos mention, once each (decided
   2026-11-28, like new to-dos one by one: the list's subscribers on
   "only what concerns me" aren't told; the mentioned since 2026-12-07,
-  decided by the user: no longer silent; the text assigns nobody).
+  decided by the user: no longer silent; the text assigns nobody). A
+  to-do of the adding trashed or moved away before the mail drops its
+  mentions as removing them does (decided 2026-12-08 by the user,
+  verification round 20, `notify.forget_left()`).
 - **To-dos moved in tell them** (decided 2026-11-28 with the user):
   the to-dos' `moved` events into the list (`notify.moved_in()`, from
   another list or project) tell the list's watchers who see them, unless
