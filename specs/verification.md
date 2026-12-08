@@ -3572,3 +3572,27 @@ projects.
    devices): refused under the person's row lock when inactive, or
    cleared on reactivation?
 9. A sign-in reset keeps calendar links: end them too?
+
+**Decided** (2026-12-08, the user):
+
+- Lantern: "Older" never leads to an empty page, as the feed (1).
+- Completed to-dos: a bad cursor is a 400, `?completed=` is capped at
+  the list's completed count (2).
+- Notifications: an adding with nothing left tells nobody, also after a
+  restore or a move back (3). A list merged into another before the
+  adding's mail: the notifications go out all the same, to the target
+  list's watchers and those mentioned, since to-dos were added; the
+  move itself tells nobody (4).
+- Add from text: a heading with a file is refused (the form's error, a
+  400), like the text's other refusals (5); the page's field has no
+  toolbar, so such references come only typed or pasted, through the
+  API or the CLI.
+- Mentions: the texts 0033 stripped by mistake are restored from the
+  audit log's old values (its rows by "manage.py migrate"), in a
+  migration: a text still as 0033 left it gets the old value cleaned
+  the right way (6). The local copy is empty, so it isn't counted
+  first.
+- Single sign-on made required locks the people's sign-in rows first,
+  as deactivating does (7); rows made while access ends are refused
+  under the person's row lock when inactive (8); a sign-in reset ends
+  calendar links too (9).
