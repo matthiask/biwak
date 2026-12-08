@@ -41,8 +41,17 @@ from biwak.projects.models import knows_everybody, knows_people_of
 # A backslash escapes what follows it in the label, as the pages' parser
 # reads it: "[@Bob\](person:1)" is text, not a mention (verification
 # round 20's risks), "[@Cleo \[x\]](person:1)" (the editor's escaped
-# brackets) a mention; as ``frontend/editor/plugins.js``
-MENTION = re.compile(r"\[@((?:[^\]\n\\]|\\.)*)\]\(person:(\d+)\)")
+# brackets) a mention. As the pages' parser, an escaped "\[" doesn't start
+# one (an escaped backslash before it doesn't escape it), and an unescaped
+# "[" in the label ends the match there: "\[@all\] … [@Bob](person:1)"
+# and "[@Bob\](person:1) … [@Ann](person:2)" mention only Bob and Ann
+# (verification round 21: the match ran from the first to the last, the
+# backticks between stripped in every save).
+_UNESCAPED = ""
+for _depth in range(4):
+    # Not preceded by a backslash which isn't escaped itself; four deep
+    _UNESCAPED = rf"(?<!{_UNESCAPED}\\)"
+MENTION = re.compile(_UNESCAPED + r"\[@((?:[^\[\]\n\\]|\\.)*)\]\(person:(\d+)\)")
 # What the API (and later mail replies) may write instead of the syntax:
 # ``@ada@example.org``, or ``@Ada`` when exactly one person matches
 MENTION_EMAIL = re.compile(r"(?<![\w@\[])@([\w.+-]+@[\w-]+(?:\.[\w-]+)+)")
