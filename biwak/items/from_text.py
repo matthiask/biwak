@@ -79,6 +79,9 @@ class Parsed:
     # Top-level paragraphs (and code, quotes, tables) of a text with list
     # items: not to-dos
     left_out: int = 0
+    # Headings with files, which a group's title can't keep: refused
+    # (``plan()``)
+    file_headings: list = dataclasses.field(default_factory=list)
 
     @property
     def todos(self):
@@ -293,6 +296,7 @@ def parse(text):
     with_items = any(token.type == "list_item_open" for token in tokens)
     sections = [Section(None)]
     left_out = 0
+    file_headings = []
     index = 0
     while index < len(tokens):
         token = tokens[index]
@@ -306,6 +310,10 @@ def parse(text):
                 mentions=False,
                 people=people,
             )
+            if _files(tokens[index + 1].children, first_line=False):
+                file_headings.append(
+                    title or lines[token.map[0]].strip().lstrip("#").strip()
+                )
             if title:
                 sections.append(Section(title[:GROUP_LENGTH].strip()))
             index += 3
@@ -325,7 +333,9 @@ def parse(text):
                 while tokens[index].type != level_close or tokens[index].level != 0:
                     index += 1
             index += 1
-    return Parsed(sections=_merged(sections), left_out=left_out)
+    return Parsed(
+        sections=_merged(sections), left_out=left_out, file_headings=file_headings
+    )
 
 
 def _key(title):
@@ -398,7 +408,11 @@ def plan(todolist, text, *, may_add_groups=True):
     for section in parsed.sections:
         if section.title is not None:
             section.group = groups.get(_key(section.title))
-    result = Plan(sections=parsed.sections, left_out=parsed.left_out)
+    result = Plan(
+        sections=parsed.sections,
+        left_out=parsed.left_out,
+        file_headings=parsed.file_headings,
+    )
     if not may_add_groups:
         result.refused = [section.title for section in result.new_groups]
     if not text.strip():
@@ -409,6 +423,16 @@ def plan(todolist, text, *, may_add_groups=True):
         result.problem = gettext(
             "This text has %(count)d to-dos; up to %(max)d can be added at once."
         ) % {"count": result.count, "max": MAX_TODOS}
+    elif result.file_headings:
+        # Decided 2026-12-08 by the user, verification round 21: the file
+        # was lost
+        result.problem = ngettext(
+            "A heading can’t have files: a group’s title can’t keep them. "
+            "Move the files under a list item: %(headings)s",
+            "Headings can’t have files: a group’s title can’t keep them. "
+            "Move the files under a list item: %(headings)s",
+            len(result.file_headings),
+        ) % {"headings": ", ".join(result.file_headings)}
     elif result.refused:
         result.problem = ngettext(
             "Only the list’s creator can add groups. Remove this heading or "

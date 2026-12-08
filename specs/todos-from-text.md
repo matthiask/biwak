@@ -14,7 +14,9 @@ goes into **one existing list**, and **headings become groups**.
 `biwak lists add-from-text`. Telling the watchers and the mentioned
 once each: 2026-12-07 (branch `fix32-files`). Headings with mentions,
 files on a first line, titles cut before a mention: 2026-12-08 (branch
-`fix33-files`).
+`fix33-files`). Address labels made neutral before titles are cut and
+in group titles, headings with files refused: 2026-12-08 (branch
+`fix34-files`).
 
 ## Where
 
@@ -94,6 +96,16 @@ same for the modal, the API and the CLI:
   kept only the label ("Ask @zed"), without the ID: they aren't guessed
   from addresses' local parts (any word after an "@" could be one), so
   they stay (decided 2026-12-08 while building).
+- **A heading with a file** (`## Plan ![sketch](attachment:…)`, also as
+  a link) is refused like the text's other problems, naming the
+  headings: "A heading can’t have files: a group’s title can’t keep
+  them. Move the files under a list item: Plan sketch" (the form's
+  error, a 400 in the API, the CLI shows it; decided 2026-12-08 by the
+  user, verification round 21: the reference was lost, the file never
+  linked and deleted the next day; the wording by the agent). The
+  page's field has no toolbar, so such references come only typed or
+  pasted, through the API or the CLI. A heading named by its title, or
+  its line when it has none.
 
 ## The preview
 

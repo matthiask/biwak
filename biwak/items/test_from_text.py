@@ -574,6 +574,62 @@ class AddressLabelsTest(Fixture, TestCase):
                 )
 
 
+class FileHeadingsTest(Fixture, TestCase):
+    """A heading with a file is refused, naming the heading: a group's
+    title can't keep it (decided 2026-12-08 by the user, verification
+    round 21: the file was lost)"""
+
+    def text(self):
+        return (
+            "## Plan ![sketch](attachment:abcdefgh12345678)\n- Draw\n"
+            "## [Brief](attachment:ijklmnop12345678)\n- Read\n"
+            "## Later\n- Ship\n"
+        )
+
+    def test_the_plan(self):
+        plan = from_text.plan(self.list.todolist, self.text())
+        self.assertEqual(
+            plan.problem,
+            "Headings can’t have files: a group’s title can’t keep them. Move "
+            "the files under a list item: Plan sketch, Brief",
+        )
+        plan = from_text.plan(self.list.todolist, self.text().split("## [")[0])
+        self.assertEqual(
+            plan.problem,
+            "A heading can’t have files: a group’s title can’t keep them. Move "
+            "the files under a list item: Plan sketch",
+        )
+
+    def test_refused(self):
+        with self.assertRaises(ops.FromTextRefused):
+            ops.add_from_text(self.list, self.text(), actor=self.ada)
+        self.assertEqual(Item.objects.filter(parent=self.list).count(), 1)
+
+    def test_the_form(self):
+        self.client.force_login(self.ada)
+        response = self.client.post(
+            reverse("list_from_text", args=[self.list.pk]),
+            {"todolist": self.list.pk, "text": self.text()},
+        )
+        self.assertContains(response, "Plan sketch, Brief")
+        self.assertEqual(Item.objects.filter(parent=self.list).count(), 1)
+
+    def test_the_api(self):
+        _token, secret = APIToken.create_for(user=self.ada, title="T", access="write")
+        response = self.client.post(
+            f"/api/v1/lists/{self.list.pk}/todos/from-text/",
+            {"text": self.text()},
+            content_type="application/json",
+            headers={"authorization": f"Bearer {secret}"},
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("Plan sketch, Brief", response.json()["detail"])
+
+    def test_other_links_and_images(self):
+        text = "## Plan ![logo](https://example.com/logo.png) [site](https://example.com)\n- Draw\n"
+        self.assertEqual(from_text.plan(self.list.todolist, text).problem, "")
+
+
 class ViewTest(Fixture, TestCase):
     def url(self, item=None):
         return reverse("list_from_text", args=[(item or self.list).pk])
