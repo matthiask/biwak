@@ -28,12 +28,16 @@ TEXTS = [
 ]
 
 
-def cleaned(text):
-    """``text`` with its labels' backticks and backslashes left out; a
+def cleaned(text, pattern=None):
+    r"""``text`` with its labels' backticks and backslashes left out; a
     mention starting in code isn't one. Again until nothing changes: a
-    label's backtick can make code of the next mention."""
+    label's backtick can make code of the next mention. ``pattern``:
+    the mentions' (``mentions.MENTION`` by default; 0036 passes the one
+    this ran with, which matched from an escaped "\\[@")."""
     from biwak.activity.mentions import MENTION, clean_label
     from biwak.files.references import _code, _in
+
+    pattern = pattern or MENTION
 
     for _round in range(20):
         ranges = _code(text)
@@ -44,7 +48,7 @@ def cleaned(text):
                 return match[0]
             return f"[@{clean}](person:{match[2]})"
 
-        changed = MENTION.sub(label, text)
+        changed = pattern.sub(label, text)
         if changed == text:
             return text
         text = changed

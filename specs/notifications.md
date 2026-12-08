@@ -197,8 +197,20 @@ outside changed nothing but fields the batch changed (decided
   hand-typed labels were stored as written). A backslash in the syntax
   escapes what follows it, as the pages read it: `[@Bob\](person:12)`
   is text everywhere, not a mention to the server and text to the pages
-  (`mentions.MENTION`, as `frontend/editor/plugins.js`; found
-  2026-12-08, verification round 20's risks). **Stored neutral
+  (`mentions.MENTION`; found 2026-12-08, verification round 20's
+  risks). As the pages read it too, an escaped `\[` starts no mention
+  (`\\[` does) and an unescaped `[` in a label ends it, so
+  ``\[@all\] run `make`, then ask [@Bob](person:12)`` and
+  `[@Bob\](person:12) … [@Ann](person:13)` mention only the last one
+  (found 2026-12-08, verification round 21: the match ran from the first
+  `[@` to the last mention on the line, every save stripped the
+  backticks between, `plain()` swallowed the sentence, and 0033 did the
+  same to stored texts: a text still as 0033 left it gets its value
+  from before, from the audit log, cleaned the right way,
+  `items/migrations/0036_mention_labels_restored.py`; decided
+  2026-12-08 by the user; doc versions aren't in the audit log and stay).
+  `frontend/editor/plugins.js` reads only the
+  syntax the `@` list gives. **Stored neutral
   labels** ("Someone at Old Ltd", "Jemand von …", in the typist's
   language, stale after renames and moves) are shown as the reader's
   current name for the person, in the reader's language (decided

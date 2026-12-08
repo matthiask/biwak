@@ -14,7 +14,9 @@ goes into **one existing list**, and **headings become groups**.
 `biwak lists add-from-text`. Telling the watchers and the mentioned
 once each: 2026-12-07 (branch `fix32-files`). Headings with mentions,
 files on a first line, titles cut before a mention: 2026-12-08 (branch
-`fix33-files`).
+`fix33-files`). Address labels made neutral before titles are cut and
+in group titles, headings with files refused: 2026-12-08 (branch
+`fix34-files`).
 
 ## Where
 
@@ -78,6 +80,32 @@ same for the modal, the API and the CLI:
   the user, verification round 20: since 2026-12-07 groups were titled
   with the syntax, shown to clients with the person's ID; those groups
   were renamed in a migration, `items/0034_group_titles_without_mentions`).
+  An address (or the local part of a person without a name) written as
+  a mention's label is the neutral name ("Someone at Example Ltd",
+  `names.mention_label()`), as saving makes it, in titles and in group
+  titles alike ("Ask @Someone at Example Ltd"): the parser does it
+  (`from_text._plain()`, `mentions.written_label()`) before a long
+  title is cut (found 2026-12-08, verification round 21: the operation
+  did it after the cut, a title within 500 characters got longer, a 500
+  on the page for a file and a 400 in the API; group titles kept the
+  address, which clients read). Groups 0034 renamed from such a mention
+  get the neutral name in a migration
+  (`items/0037_group_titles_neutral_labels`: the person's ID from the
+  audit log's title before 0034, only titles still as 0034 left them,
+  in the installation's language). Groups made from headings after 0034
+  kept only the label ("Ask @zed"), without the ID: they aren't guessed
+  from addresses' local parts (any word after an "@" could be one), so
+  they stay (decided 2026-12-08 while building).
+- **A heading with a file** (`## Plan ![sketch](attachment:…)`, also as
+  a link) is refused like the text's other problems, naming the
+  headings: "A heading can’t have files: a group’s title can’t keep
+  them. Move the files under a list item: Plan sketch" (the form's
+  error, a 400 in the API, the CLI shows it; decided 2026-12-08 by the
+  user, verification round 21: the reference was lost, the file never
+  linked and deleted the next day; the wording by the agent). The
+  page's field has no toolbar, so such references come only typed or
+  pasted, through the API or the CLI. A heading named by its title, or
+  its line when it has none.
 
 ## The preview
 
@@ -185,7 +213,8 @@ disabled and the preview says why.
   left out".
 - **Titles:** a title over 500 characters is cut with "…", never
   inside a mention: before it (found 2026-12-08, verification round
-  20's risks: the syntax counts, half a mention was the title). An item whose
+  20's risks: the syntax counts, half a mention was the title), and
+  counted with the labels as they're stored (round 21). An item whose
   first line isn't a paragraph (`- ```…`) takes the line as written.
   The rest of the first paragraph (lines after the first) goes into the
   notes.

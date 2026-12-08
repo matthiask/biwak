@@ -24,7 +24,8 @@ title, a description, and whether it's shown as a list or a board.
   in the to-dos (the syntax `[@Ada](person:12)`; a plain "@Ada" stays
   text) get one notification for all of them ("Ada added 12 to-dos."),
   not one per to-do. Clients only hear about to-dos they can see. A
-  mention in a heading isn't one: the group is called "Ask @Ada". The
+  mention in a heading isn't one: the group is called "Ask @Ada". A
+  heading can't have files: move them under a list item. The
   notification counts the to-dos still in the list; one moved to another
   list or into the trash before the mail no longer mentions anybody.
 - **Groups** are cards inside a list, each with its name as the heading

@@ -4192,8 +4192,8 @@ def add_from_text(todolist, text, *, actor):
             section.created = True
         position = _next_position(_todos_in(todolist, group))
         for todo in section.todos:
-            # Labels safe for every reader, as the forms' (``safe_labels()``)
-            todo.title = mentions.safe_labels(todo.title)
+            # The title's labels were made safe for every reader by the
+            # parser, before a long title was cut (``from_text._plain()``)
             item = Item(
                 project=todolist.project,
                 parent=todolist,

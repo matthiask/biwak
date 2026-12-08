@@ -43,6 +43,38 @@ class SafeLabelsTest(TestCase):
         self.assertEqual(mentions.safe_labels(text), text)
         self.assertNotIn("href", str(render_markdown(text)))
 
+    def test_an_escaped_start_is_text(self):
+        # Verification round 21: the match ran from "\\[@" (or a label
+        # ending in a backslash) to the next mention on the line, its
+        # backticks stripped
+        pk = self.bob.pk
+        for text in [
+            f"\\[@all\\] run `make test`, then ask [@Bob](person:{pk})",
+            f"[@Bob\\](person:{pk}) run `make` and [@Bob](person:{pk})",
+        ]:
+            with self.subTest(text):
+                self.assertEqual(mentions.safe_labels(text), text)
+                self.assertEqual(
+                    [m[0] for m in mentions.MENTION.finditer(text)],
+                    [f"[@Bob](person:{pk})"],
+                )
+        # An escaped backslash before it doesn't escape the bracket
+        text = f"\\\\[@Bo`b](person:{pk})"
+        self.assertEqual(mentions.safe_labels(text), f"\\\\[@Bob](person:{pk})")
+
+    def test_plain_keeps_the_sentence(self):
+        ada = person("Ada")
+        site = project(members=[ada, self.bob])
+        todolist = ops.create_list(project=site, title="Launch", creator=ada)
+        pk = self.bob.pk
+        self.assertEqual(
+            mentions.plain(
+                f"\\[@here\\] run the tests, then ask [@Bob](person:{pk})",
+                todolist,
+            ),
+            "\\[@here\\] run the tests, then ask @Bob",
+        )
+
 
 class EntryPointsTest(TestCase):
     def setUp(self):
@@ -118,6 +150,14 @@ class StoredLabelsTest(TestCase):
             ("[@A`a](person:1) [@B`b](person:2)", "[@Aa](person:1) [@Bb](person:2)"),
             ("[@Cleo \\[x\\]](person:1)", "[@Cleo \\[x\\]](person:1)"),
             ("[@Bob\\](person:1)", "[@Bob\\](person:1)"),
+            (
+                "[@Bob\\](person:1) run `make` and [@Ann](person:2)",
+                "[@Bob\\](person:1) run `make` and [@Ann](person:2)",
+            ),
+            (
+                "\\[@all\\] run `make`, then [@Ann](person:2)",
+                "\\[@all\\] run `make`, then [@Ann](person:2)",
+            ),
             ("```\n[@Bo`b](person:1)\n```", "```\n[@Bo`b](person:1)\n```"),
             ("`[@Bo\\`b](person:1)", "`[@Bo\\`b](person:1)"),
         ]:

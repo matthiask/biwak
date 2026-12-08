@@ -53,6 +53,17 @@ class FromTextCLITest(CLITest):
         self.assertNotEqual(result.exit_code, 0)
         self.assertIn("This text has no to-dos.", result.output)
 
+    def test_a_heading_with_a_file(self):
+        result = self.biwak(
+            "lists",
+            "add-from-text",
+            self.list.pk,
+            input="## Plan ![sketch](attachment:abcdefgh12345678)\n- Draw\n",
+        )
+        self.assertNotEqual(result.exit_code, 0)
+        self.assertIn("Move the files under a list item: Plan sketch", result.output)
+        self.assertEqual(self.titles(), [])
+
     def test_tells_the_mentioned(self):
         """Once, by the list's event (decided 2026-12-07 by the user)"""
         bob = person("Bob")

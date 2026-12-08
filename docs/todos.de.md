@@ -30,7 +30,8 @@ oder als Board erscheint.
   bekommt eine Benachrichtigung für alle („Ada hat 12 To-dos
   hinzugefügt.“), nicht eine pro To-do. Kund:innen hören nur von To-dos,
   die sie sehen. Eine Erwähnung in einer Überschrift ist keine: Die
-  Gruppe heisst „Frag @Ada“. Die Benachrichtigung zählt die To-dos, die noch in der
+  Gruppe heisst „Frag @Ada“. Eine Überschrift kann keine Dateien
+  haben: Verschiebe sie unter einen Listenpunkt. Die Benachrichtigung zählt die To-dos, die noch in der
   Liste sind; eines, das vor der Mail in eine andere Liste oder in den
   Papierkorb verschoben wird, erwähnt niemanden mehr.
 - **Gruppen** sind Karten in einer Liste, jede mit ihrem Namen als
