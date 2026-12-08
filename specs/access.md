@@ -515,7 +515,24 @@ on the hot path.
     membership and the event, `FOR KEY SHARE` on its row at the commit; a
     deactivation of that person by another admin held the admins' rows
     `FOR UPDATE` and waited for the person's, a deadlock with "New
-    project", the invite page and invitations). The jobs
+    project", the invite page and invitations). Ending somebody's access
+    (deactivating them, also through the Django admin's save or a
+    withdrawn invitation, and resetting their sign-in) locks the rows it
+    deletes before anything else, after the values' locks only
+    (`locks.lock_sign_in()`, `FOR UPDATE` per table in id order): their
+    API tokens (decided 2026-12-08 by the user, verification round 20:
+    every request of a token updates its row first and then waits for
+    project locks and rows, the person's own too; deleting the tokens
+    after the deactivation's locks was a deadlock, a 500), and the rest
+    of their sign-in: authenticators, calendar links, push devices and
+    sessions (found 2026-12-08, the risks of verification round 20: a
+    new calendar link, a device changing hands and a sign-in recording
+    its authenticator's use each held a row it deleted and then waited
+    for the person's). Their own
+    request finishes first; one waiting for the deactivation finds its
+    token gone and is refused (401). The order check makes it the first
+    lock of the operation (`LockOrderError` after a project lock, a row
+    lock or a write; taken once per transaction). The jobs
     writing in many projects work per project, each in a transaction of
     its own: the stale to-dos' warnings (chosen under the lock),
     clearing them, the projects' activity times (`recompute_activity()`,
@@ -663,7 +680,8 @@ on the hot path.
     where the row lock was; so a new operation can't bring deadlocks
     back. A lock taken without waiting is free of the id order (it can't
     close a cycle). Outside projects, before
-    anything else: an API token's `last_used_at`, a mail received and
+    anything else: an API token's `last_used_at`, the rows ending a
+    person's access deletes (`lock_sign_in()`), a mail received and
     its reply token's row (locked alone), an organization created for
     invitations or a move.
 - Comments, files attached to texts and events follow their item.
