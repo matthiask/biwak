@@ -500,6 +500,30 @@ class ConversationPagesTest(FeedBase):
         self.assertIn([8], edited)
 
     @mock.patch.object(feed, "PAGE_SIZE", 5)
+    def test_the_look_ahead_counts_its_own_events(self):
+        """Older comments of a conversation further up don't fill the look
+        ahead: it's another page of the page's own events (decided
+        2026-12-09, verification round 22)"""
+        todos = self.todos(self.shared, 6)
+        self.comment(self.ada, NOW - dt.timedelta(minutes=1))
+        self.fill(3, NOW - dt.timedelta(minutes=2))
+        event_at(self.bob, Action.EDITED, todos[0], NOW - dt.timedelta(minutes=30))
+        for minutes in range(31, 38):
+            self.comment(self.cleo, NOW - dt.timedelta(minutes=minutes))
+        for n, todo in enumerate(todos[1:]):
+            event_at(self.bob, Action.EDITED, todo, NOW - dt.timedelta(minutes=40 + n))
+        self.fill(3, NOW - dt.timedelta(hours=3))
+        edited = [
+            [
+                e.count
+                for e in entries
+                if e.latest.action == Action.EDITED and e.latest.actor == self.bob
+            ]
+            for entries in self.pages(self.ada)
+        ]
+        self.assertIn([6], edited)
+
+    @mock.patch.object(feed, "PAGE_SIZE", 5)
     @mock.patch.object(feed, "READS", 1)
     def test_a_conversation_longer_than_the_reads(self):
         self.long_conversation()
