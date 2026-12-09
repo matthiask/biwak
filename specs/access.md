@@ -548,14 +548,20 @@ on the hot path.
     refuses inactive people (`accounts.models.lock_active()`; decided
     2026-12-08 by the user, verification round 21: rows made by a request
     that waited for the deactivation were left over); a calendar link is
-    refused too where single sign-on is required by then. Since a request
+    refused too where single sign-on is required by then. A web request
+    whose session or API token a sign-in reset ended is refused there
+    too, once it has the person's lock (`locks.check_actor()` in
+    `lock_active()`, `SignedOut`; decided 2026-12-09 by the user,
+    verification round 22: what the person's own request made while
+    waiting for the reset survived it). Since a request
     writes its API token at most once a day (decided 2026-12-08 by the
     user, verification round 21, `api-cli.md`), most requests don't wait
     for a deactivation at the token's row; the operations judge their
     actor before the locks, so a web request is judged again at its
     operation's first project lock (`locks.check_actor()`, one query):
-    the person inactive by then, or its API token gone (a deactivation, a
-    sign-in reset), it's refused, nothing written (`locks.SignedOut`:
+    the person inactive by then, its API token gone (a deactivation, a
+    sign-in reset) or its session ended (a sign-in reset; decided
+    2026-12-09 by the user, verification round 22), it's refused, nothing written (`locks.SignedOut`:
     the API's 401, a page's 403). Creating a project takes no lock a
     deactivation holds: such a request waits only for the person's row
     (its membership's key) and finishes after it, a new project with its

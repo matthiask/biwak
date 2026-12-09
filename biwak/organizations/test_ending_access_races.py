@@ -4,10 +4,14 @@ calendar links, push devices, sessions) is locked before anything else,
 so their own request finishes first (decided 2026-12-08 by the user,
 verification round 20, specs/access.md)"""
 
+import json
+
 from allauth.mfa.models import Authenticator
+from allauth.usersessions.models import UserSession
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
-from django.test import Client, TestCase, TransactionTestCase
+from django.test import Client, TestCase, TransactionTestCase, override_settings
+from django.urls import reverse
 from django.utils import timezone
 
 from biwak.accounts import operations as account_ops
@@ -18,6 +22,7 @@ from biwak.accounts.models import (
     User,
     today,
 )
+from biwak.activity.test_push import KEYS
 from biwak.items import operations as ops
 from biwak.items.models import Comment, Todo
 from biwak.items.test_checked_under_locks import meanwhile
@@ -345,6 +350,63 @@ class MadeWhileEndingAccessTest(TransactionTestCase):
             self.deactivate, lambda: account_ops.add_device(fresh(self.pia), data)
         )
         self.assertRefused(race)
+        self.assertFalse(PushSubscription.objects.exists())
+
+
+@override_settings(**KEYS)
+class MadeWhileResettingTest(TransactionTestCase):
+    """Found 2026-12-09, verification round 22: an API token, calendar
+    link or push device made by the person's own request that waited for
+    a reset of their sign-in survived it (the person stays active, the
+    after-commit run ends sessions only). Decided by the user: a request
+    whose session or token the reset ended is refused once it has the
+    person's lock."""
+
+    def setUp(self):
+        self.bea = person("Bea", is_admin=True)
+        self.pia = person("Pia")
+        project("Website", members=[self.bea, self.pia])
+        Authenticator.objects.create(
+            user=self.pia, type=Authenticator.Type.TOTP, data={"secret": "x"}
+        )
+
+    def race(self, path, data, **kwargs):
+        client, responses = Client(), []
+        client.force_login(self.pia)
+        # As allauth records it
+        UserSession.objects.create(
+            user=self.pia,
+            session_key=client.session.session_key,
+            ip="127.0.0.1",
+            user_agent="Firefox",
+        )
+        race = Race(
+            lambda: activation.reset_sign_in(fresh(self.pia), actor=fresh(self.bea)),
+            lambda: responses.append(client.post(path, data, **kwargs)),
+        )
+        self.assertEqual(race.errors, {})
+        # Refused (``SignedOut``), then Django's answer to a session
+        # ended meanwhile (``SessionInterrupted``)
+        self.assertEqual(responses[0].status_code, 400)
+        self.assertFalse(Authenticator.objects.exists())
+
+    def test_an_api_token(self):
+        self.race(reverse("api_tokens"), {"title": "Other", "access": "write"})
+        self.assertFalse(APIToken.objects.exists())
+
+    def test_a_calendar_link(self):
+        self.race(reverse("calendar_link"), {})
+        self.assertFalse(CalendarToken.objects.exists())
+
+    def test_a_push_device(self):
+        self.race(
+            reverse("push_subscription"),
+            json.dumps({
+                "endpoint": "https://push.example.org/1",
+                "keys": {"p256dh": "k", "auth": "a"},
+            }),
+            content_type="application/json",
+        )
         self.assertFalse(PushSubscription.objects.exists())
 
 

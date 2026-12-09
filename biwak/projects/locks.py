@@ -85,6 +85,7 @@ from contextlib import contextmanager
 from django.conf import settings
 from django.db import OperationalError, connection, connections, transaction
 from django.db.backends.signals import connection_created
+from django.db.models import Exists
 from django.utils.translation import gettext
 
 
@@ -307,15 +308,19 @@ def _take(pks, *, wait=True, ordered=True):
 
 def check_actor():
     """``SignedOut`` when the person the web request acts for is inactive
-    now, or the API token it came with gone: after the operation's first
-    project lock, so a deactivation or a sign-in reset that held it
-    meanwhile is seen (one query). Requests write their API token at most
-    once a day (``APIToken.objects.extend()``), so most don't wait for a
-    deactivation at the token's row anymore, and the operations judge
-    their actor before the locks (decided 2026-12-08 by the user,
-    verification round 21: refused once they get their first project
-    lock; round 20: their own request finishes first, one whose token is
-    gone is a 401)."""
+    now, the API token it came with gone, or its session ended (a sign-in
+    reset): after the operation's first project lock, so a deactivation or
+    a sign-in reset that held it meanwhile is seen (one query). Requests
+    write their API token at most once a day
+    (``APIToken.objects.extend()``), so most don't wait for a deactivation
+    at the token's row anymore, and the operations judge their actor
+    before the locks (decided 2026-12-08 by the user, verification round
+    21: refused once they get their first project lock; round 20: their
+    own request finishes first, one whose token is gone is a 401). Also
+    once they have the person's lock (``accounts.models.lock_active()``):
+    what a request of theirs makes while waiting for a sign-in reset
+    would survive it (decided 2026-12-09 by the user, verification round
+    22)."""
     from biwak.accounts.models import User
 
     request = _request.get()
@@ -323,12 +328,25 @@ def check_actor():
     if user is None or not user.is_authenticated:
         return
     token = getattr(request, "api_token", None)
-    if not User.objects.filter(
+    found = User.objects.filter(
         pk=user.pk,
         is_active=True,
         **({"api_tokens": token.pk} if token is not None else {}),
-    ).exists():
+    )
+    if token is None and (session := _stored_session(request)) is not None:
+        found = found.filter(Exists(session))
+    if not found.exists():
         raise SignedOut(user)
+
+
+def _stored_session(request):
+    """The request's stored session (a queryset), for sessions stored in
+    the database (``check_actor()``); None for none"""
+    session = getattr(request, "session", None)
+    key = getattr(session, "session_key", None)
+    if key is None or not hasattr(session, "get_model_class"):
+        return None
+    return session.get_model_class().objects.filter(session_key=key)
 
 
 def _wait_for(missing):
