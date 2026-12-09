@@ -355,13 +355,17 @@ class LanternTest(AddedTodosBase, TestCase):
 @override_settings(BASE_URL="https://biwak.example.org")
 class RetryTest(AddedTodosBase, TestCase):
     """A retry of an "added N to-dos" mail says what its reader sees now:
-    built again when an added to-do was trashed, moved or restored since
+    built again when an added to-do was trashed, moved, restored or had a
+    mention edited out since
     (found 2026-12-08, verification round 21: a client mentioned in a
     to-do moved into an internal list was still told, staff got the old
     count)"""
 
-    def failed(self, text):
+    def failed(self, text, *, before=None):
         self.add(text)
+        if before is not None:
+            with self.captureOnCommitCallbacks(execute=True):
+                before()
         self.later = timezone.now() + dt.timedelta(minutes=11)
         with (
             failing(),
@@ -397,6 +401,25 @@ class RetryTest(AddedTodosBase, TestCase):
             ops.trash(self.todo("One"), actor=self.ada)
         body = self.retried()[self.bob.email]
         self.assertIn("Ada Example added 1 to-do.", body)
+
+    def test_a_mention_edited_out_of_a_to_do_moved_away(self):
+        """Counted where it was moved while it mentioned them; the mention
+        edited out since, it isn't (found 2026-12-09, verification round
+        23: the retry kept the old count)"""
+        subscribe(self.bob, self.list)
+        title = f"Call {syntax(self.bob)}"
+        self.failed(
+            f"- {title}\n- Other\n",
+            before=lambda: ops.move_todos(
+                [self.todo(title)], todolist=self.internal, actor=self.ada
+            ),
+        )
+        with self.meanwhile(), self.captureOnCommitCallbacks(execute=True):
+            ops.update_todo(self.todo(title), actor=self.ada, title="Call nobody")
+        self.retried()
+        (body,) = [m.body for m in mail.outbox if "added" in m.body]
+        self.assertIn("Ada Example added 1 to-do.", body)
+        self.assertNotIn("You were mentioned", body)
 
     def test_unchanged_goes_as_it_is(self):
         subscribe(self.bob, self.list)
