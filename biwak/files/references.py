@@ -12,7 +12,11 @@ import bisect
 import functools
 import re
 
+from markdown_it.rules_inline.autolink import autolink
 from markdown_it.rules_inline.backticks import backtick
+from markdown_it.rules_inline.image import image
+from markdown_it.rules_inline.link import link
+from markdown_it.rules_inline.linkify import SCHEME_RE, linkify
 
 from biwak.files.models import KEY_CHARS, KEY_LENGTH, REFERENCE
 
@@ -20,26 +24,56 @@ from biwak.files.models import KEY_CHARS, KEY_LENGTH, REFERENCE
 # Where markdown-it starts a new line (its ``normalize`` rule)
 _NEWLINE = re.compile(r"\r\n?|\n")
 _MARKER = "attachment:"
-# Where ``_recording()`` puts the code spans it finds, per list of tokens,
-# and ``_inline()`` per inline token
+# Where ``_recording()`` puts the code spans (and links, images) it finds,
+# per list of tokens, and ``_inline()`` per inline token
 _SPANS = "biwak_code_spans"
+_PERSON = re.compile(r"person:\d+")
+_RULES = {
+    "backticks": backtick,
+    "link": link,
+    "image": image,
+    "autolink": autolink,
+    "linkify": linkify,
+}
 
 
-def _recording(state, silent):
-    """markdown-it's ``backticks`` rule, noting where the code spans it
-    makes are in the inline text (``state.src``): inline tokens carry no
-    positions"""
-    start = state.pos
-    count = len(state.tokens)
-    found = backtick(state, silent)
-    if (
-        found
-        and not silent
-        and len(state.tokens) > count
-        and state.tokens[-1].type == "code_inline"
-    ):
-        state.env[_SPANS].setdefault(id(state.tokens), []).append((start, state.pos))
-    return found
+def _recording(name, rule):
+    """markdown-it's inline rule ``rule`` (``name``), noting where the code
+    spans (and links, images) it makes are in the inline text
+    (``state.src``): inline tokens carry no positions"""
+
+    def record(state, silent):
+        start = state.pos
+        if name == "linkify" and (scheme := SCHEME_RE.search(state.pending)):
+            # The scheme was text before the rule took it
+            start -= len(scheme[1])
+        count = len(state.tokens)
+        found = rule(state, silent)
+        kind = found and not silent and _kind(name, state.tokens[count:])
+        if kind:
+            spans = state.env[_SPANS].setdefault(id(state.tokens), [])
+            spans.append((start, state.pos, kind))
+        return found
+
+    return record
+
+
+def _kind(name, tokens):
+    """What the tokens an inline rule made are: ``code``, ``link`` (also an
+    autolink or a linkified URL), ``person`` (a link to ``person:``, a
+    mention), ``image``, or ``None``"""
+    if not tokens:
+        return None
+    if name == "backticks":
+        return "code" if tokens[-1].type == "code_inline" else None
+    if name == "image":
+        return "image" if any(t.type == "image" for t in tokens) else None
+    link = next((t for t in tokens if t.type == "link_open"), None)
+    if link is None:
+        return None
+    if name == "link" and _PERSON.fullmatch(link.attrGet("href") or ""):
+        return "person"
+    return "link"
 
 
 def _inline(state):
@@ -60,11 +94,12 @@ def _inline(state):
 @functools.cache
 def _parser():
     """The pages' parser (``templatetags.biwak.markdown_parser()``, linkify
-    included), noting where code spans are"""
+    included), noting where code spans, links and images are"""
     from biwak.templatetags.biwak import markdown_parser
 
     parser = markdown_parser()
-    parser.inline.ruler.at("backticks", _recording)
+    for name, rule in _RULES.items():
+        parser.inline.ruler.at(name, _recording(name, rule))
     parser.core.ruler.at("inline", _inline)
     return parser
 
@@ -134,34 +169,47 @@ def _inline_code(text, starts, first, content, spans, *, cell, cursors):
         return None, None
 
     ranges = []
-    for start, end in spans:
+    for start, end, *kind in spans:
         line, column = where(start)
         last, last_column = where(end - 1)
         if line is None or last is None or not aligned[line] or not aligned[last]:
             # Not found where markdown-it read it: counts (keeps files)
             continue
-        ranges.append((aligned[line][column], aligned[last][last_column] + 1))
+        ranges.append((
+            aligned[line][column],
+            aligned[last][last_column] + 1,
+            *kind,
+        ))
     return ranges
 
 
-@functools.lru_cache(maxsize=64)
 def _code(text):
     """The sorted ``(start, end)`` character ranges of code in ``text``, as
     the pages find it: one parse with their parser (found 2026-12-04,
     verification round 17: a scanner of its own read backticks in a
     link's title or a linkified URL as code, a file shown was deleted)"""
+    return spans(text)["code"]
+
+
+@functools.lru_cache(maxsize=64)
+def spans(text):
+    """``{kind: sorted (start, end) character ranges}`` in ``text`` as the
+    pages' parser reads it: ``code`` (spans and blocks), ``link`` (links
+    with their text, autolinks and linkified URLs), ``person`` (mentions'
+    links), ``image`` (with its description). Where a span can't be placed
+    in the text it's left out."""
     starts = _line_starts(text)
 
     def offset(line):
         return starts[line] if line < len(starts) else len(text)
 
     tokens = _parser().parse(text)
-    ranges = []
+    found = {"code": [], "link": [], "person": [], "image": []}
     cell = False
     cursors = {}
     for token in tokens:
         if token.type in {"fence", "code_block"} and token.map is not None:
-            ranges.append((offset(token.map[0]), offset(token.map[1])))
+            found["code"].append((offset(token.map[0]), offset(token.map[1])))
         elif token.type in {"table_open", "table_close"}:
             cursors = {}
         elif token.type in {"td_open", "th_open"}:
@@ -169,24 +217,30 @@ def _code(text):
         elif token.type in {"td_close", "th_close"}:
             cell = False
         elif token.type == "inline" and token.map is not None:
-            content, found = token.meta[_SPANS]
+            content, recorded = token.meta[_SPANS]
             # A table's cells are found one after the other
-            if found or cell:
-                ranges += _inline_code(
+            if recorded or cell:
+                for start, end, kind in _inline_code(
                     text,
                     starts,
                     token.map[0],
                     content,
-                    found,
+                    recorded,
                     cell=cell,
                     cursors=cursors,
-                )
-    return sorted(ranges)
+                ):
+                    found[kind].append((start, end))
+    return {kind: sorted(ranges) for kind, ranges in found.items()}
 
 
-def _in(ranges, position):
+def inside(ranges, position):
+    """Whether ``position`` is in one of the sorted ``ranges``"""
     index = bisect.bisect_right(ranges, (position, float("inf"))) - 1
     return index >= 0 and ranges[index][0] <= position < ranges[index][1]
+
+
+# Migration 0033's name for it
+_in = inside
 
 
 def matches(text, pattern=REFERENCE):
@@ -198,7 +252,7 @@ def matches(text, pattern=REFERENCE):
     if not found:
         return []
     ranges = _code(text)
-    return [m for m in found if not _in(ranges, m.start())]
+    return [m for m in found if not inside(ranges, m.start())]
 
 
 def keys(text):
@@ -225,7 +279,7 @@ def sub(pattern, function, text):
     ranges = _code(text)
 
     def outside(m):
-        if _in(ranges, m.start()) or _in(ranges, m.end() - 1):
+        if inside(ranges, m.start()) or inside(ranges, m.end() - 1):
             return m[0]
         return function(m)
 

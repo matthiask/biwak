@@ -91,6 +91,65 @@ class SafeLabelsTest(TestCase):
         )
 
 
+class NotInCodeTest(TestCase):
+    """Mentions in code spans and blocks, URLs and an image's description
+    aren't mentions, as the pages and the editors read them: not counted,
+    told, rewritten or resolved (decided 2026-12-09 by the user,
+    verification round 22), as references to files in code"""
+
+    def setUp(self):
+        self.ada = person("Ada")
+        self.bob = person("Bob")
+        self.project = project(members=[self.ada, self.bob])
+        self.list = ops.create_list(
+            project=self.project, title="Launch", creator=self.ada
+        )
+        self.todo = ops.create_todo(
+            todolist=self.list, title="Order the tent", creator=self.ada
+        )
+
+    def texts(self):
+        mention = f"[@Bo`b](person:{self.bob.pk})"
+        return [
+            f"Run `{mention}`",
+            f"```\n{mention}\n```",
+            f"Code:\n\n    {mention}",
+            f"See https://example.org/{mention}",
+            f"![photo of {mention}](https://example.org/a.png)",
+        ]
+
+    def test_not_mentions(self):
+        for text in self.texts():
+            with self.subTest(text):
+                self.assertEqual(mentions.mentioned_ids(text), set())
+                self.assertEqual(mentions.safe_labels(text), text)
+                self.assertEqual(mentions.plain(text, self.todo), text)
+
+    def test_not_told(self):
+        _token, secret = APIToken.create_for(user=self.ada, title="T", access="write")
+        for text in self.texts():
+            with self.subTest(text):
+                response = self.client.post(
+                    f"/api/v1/items/{self.todo.pk}/comments/",
+                    {"content": text},
+                    content_type="application/json",
+                    headers={"authorization": f"Bearer {secret}"},
+                )
+                self.assertEqual(response.status_code, 201, response.content)
+                self.assertEqual(Comment.objects.latest("pk").content, text)
+        self.assertFalse(Mention.objects.filter(user=self.bob).exists())
+
+    def test_code_made_by_a_label_counts_not(self):
+        # A label's backticks are left out when it's saved: the code they
+        # made doesn't count
+        text = f"[@A`a](person:{self.ada.pk}) [@B`b](person:{self.bob.pk})"
+        self.assertEqual(mentions.mentioned_ids(text), {self.ada.pk, self.bob.pk})
+        self.assertEqual(
+            mentions.safe_labels(text),
+            f"[@Aa](person:{self.ada.pk}) [@Bb](person:{self.bob.pk})",
+        )
+
+
 class EntryPointsTest(TestCase):
     def setUp(self):
         self.ada = person("Ada")

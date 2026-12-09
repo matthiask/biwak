@@ -26,6 +26,7 @@ from biwak.accounts.readers import reader, reading_as  # noqa: F401
 from biwak.activity.models import Mention, Notification
 from biwak.activity.notify import forget_mentions, people_who_see
 from biwak.activity.operations import is_importing, subscribe
+from biwak.files import references
 from biwak.organizations.names import (
     display_name,
     display_names,
@@ -132,11 +133,39 @@ def _escaped(text, position):
 
 def matches(text):
     """The matches of ``MENTION`` in ``text`` which are mentions, as the
-    pages and the editors read them"""
+    pages and the editors read them: not escaped, not in code spans and
+    blocks, URLs, links' texts and images' descriptions (decided
+    2026-12-09 by the user, verification round 22: they were counted,
+    told and rewritten while the pages showed them as written), as
+    references to files in code (``files.references``). The code their
+    labels' backticks make doesn't count: saving leaves them out
+    (``safe_labels()``)."""
     text = str(text or "")
     if "](person:" not in text:
         return []
-    return [m for m in MENTION.finditer(text) if not _escaped(text, m.start())]
+    found = [m for m in MENTION.finditer(text) if not _escaped(text, m.start())]
+    if not found:
+        return []
+    return [m for m in found if not _in_markup(_unticked(text, found), m.start())]
+
+
+def _unticked(text, found):
+    """``text`` with the backticks of the labels of the mentions ``found``
+    replaced, positions kept"""
+    parts, end = [], 0
+    for match in found:
+        parts += [text[end : match.start(1)], match[1].replace("`", "x")]
+        end = match.end(1)
+    return "".join([*parts, text[end:]])
+
+
+def _in_markup(text, position):
+    """Whether ``position`` is in code, a link (its text, an autolink, a
+    linkified URL) or an image, as the pages' parser reads ``text``"""
+    spans = references.spans(text)
+    return any(
+        references.inside(spans[kind], position) for kind in ("code", "link", "image")
+    )
 
 
 def sub(function, text):

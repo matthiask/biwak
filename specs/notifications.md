@@ -212,7 +212,18 @@ outside changed nothing but fields the batch changed (decided
   from before, from the audit log, cleaned the right way,
   `items/migrations/0036_mention_labels_restored.py`; decided
   2026-12-08 by the user; doc versions aren't in the audit log and stay).
-  `frontend/editor/plugins.js` reads only the
+  **Not in code, URLs and links' texts** (decided 2026-12-09 by the
+  user, verification round 22: one in a code span was counted, told and
+  rewritten while the page showed it as code): the syntax in code spans
+  and code blocks, in a URL (linkified or an autolink), in a link's text
+  or an image's description isn't a mention, neither counted, told,
+  shown with the current name in plain text, nor rewritten
+  (`safe_labels()`), as references to files in code (`files.md`).
+  `mentions.matches()` reads the text with the pages' parser
+  (`files.references.spans()`), as the pages and the editors do; the
+  code a label's own backticks make doesn't count, as saving leaves them
+  out. Nothing stored changes: such syntax was shown as written, and
+  rewritten labels stay. `frontend/editor/plugins.js` reads only the
   syntax the `@` list gives. **Stored neutral
   labels** ("Someone at Old Ltd", "Jemand von …", in the typist's
   language, stale after renames and moves) are shown as the reader's
