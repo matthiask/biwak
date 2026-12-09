@@ -993,7 +993,7 @@ _ROW_LOCK = re.compile(
 # request of an API token writing it (``last_used_on``, the day's first),
 # a person's API tokens and the
 # rest of their sign-in ending their access deletes (``lock_sign_in()``,
-# of the table alone), every mail received (its
+# of the table alone, ``NOWAIT`` when holding some already), every mail received (its
 # record, and the reply token's row, locked alone, ``of`` itself: two
 # deliveries of one reply wait for each other before its attachments are
 # stored, outside the project's lock; biwak/inbound/receive.py), an
@@ -1007,7 +1007,7 @@ OUTSIDE_PROJECTS = re.compile(
     r'FOR UPDATE OF "inbound_replytoken"\s*$'
     r'|^\s*SELECT .* FROM "(?P<sign_in>accounts_apitoken|accounts_calendartoken'
     r'|accounts_pushsubscription|mfa_authenticator|usersessions_usersession)" .*'
-    r'FOR UPDATE OF "(?P=sign_in)"\s*$',
+    r'FOR UPDATE OF "(?P=sign_in)"(\s+NOWAIT)?\s*$',
     re.DOTALL,
 )
 
