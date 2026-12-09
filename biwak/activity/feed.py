@@ -641,7 +641,11 @@ def container(event):
     the project; as (kind, id, name)"""
     item = event.item
     if item is not None and item.parent_id is not None:
-        return ("item", item.parent_id, mentions.plain(item.parent.title, item.parent))
+        return (
+            "item",
+            item.parent_id,
+            mentions.plain(item.parent.title, item.parent, markdown=False),
+        )
     return ("project", event.project_id, event.project.name)
 
 

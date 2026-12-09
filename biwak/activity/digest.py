@@ -37,7 +37,7 @@ def todo_row(item, user, today, *, others=False):
         "title": mentions.title(item.title, item),
         "url": absolute(item.get_absolute_url()),
         "project": item.project,
-        "list": mentions.plain(item.parent.title, item.parent),
+        "list": mentions.plain(item.parent.title, item.parent, markdown=False),
         "label": label,
         "overdue": state == due.OVERDUE,
         # "Today" alone on the due date, as on the rows (specs/start-dates.md)

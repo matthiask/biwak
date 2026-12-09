@@ -279,7 +279,9 @@ def create_list(
     TodoList.objects.create(item=item, description=description, view=view)
     event = created(item, creator)
     # Like every other text (decided 2026-12-02, verification round 12)
-    mentions.update(item, f"{title}\n\n{description}", actor=creator, event=event)
+    mentions.update(
+        item, mentions.titled(title, description), actor=creator, event=event
+    )
     return item
 
 
@@ -596,7 +598,9 @@ def create_todo(
     )
     event = created(item, creator)
     subscribe_watchers(todolist, [item])
-    mentioned = mentions.update(item, f"{title}\n\n{notes}", actor=creator, event=event)
+    mentioned = mentions.update(
+        item, mentions.titled(title, notes), actor=creator, event=event
+    )
     if assignees:
         assign(item, assignees, actor=creator, mentioned=(event, mentioned))
     return item
@@ -658,7 +662,7 @@ def create_message(
     # Those told anyway subscribed before the mentions: a mention removed
     # before the mail keeps their notification (``notify.told_anyway()``)
     notify_people(item, actor=creator, also=also)
-    mentions.update(item, f"{title}\n\n{content}", actor=creator, event=event)
+    mentions.update(item, mentions.titled(title, content), actor=creator, event=event)
     return item
 
 
@@ -720,7 +724,7 @@ def create_doc(
     # Those told anyway subscribed before the mentions: a mention removed
     # before the mail keeps their notification (``notify.told_anyway()``)
     notify_people(item, actor=creator, also=also)
-    mentions.update(item, f"{title}\n\n{content}", actor=creator, event=event)
+    mentions.update(item, mentions.titled(title, content), actor=creator, event=event)
     return item
 
 
@@ -849,7 +853,9 @@ def _create_upload(
     # Those told anyway subscribed before the mentions: a mention removed
     # before the mail keeps their notification (``notify.told_anyway()``)
     notify_people(item, actor=creator, also=also)
-    mentions.update(item, f"{item.title}\n\n{description}", actor=creator, event=event)
+    mentions.update(
+        item, mentions.titled(item.title, description), actor=creator, event=event
+    )
     return item
 
 
@@ -1726,7 +1732,7 @@ def update_todo(
     editing.stop(item, actor)
     todo = Todo.objects.get(item=item)
     item.todo = todo
-    previous = f"{item.title}\n\n{todo.notes}"
+    previous = mentions.titled(item.title, todo.notes)
     title_was, due_was, starts_was = item.title, todo.due_on, todo.starts_on
     edited = False
     if title is not _UNCHANGED and title != item.title:
@@ -1794,7 +1800,7 @@ def update_todo(
         )
         mentioned = mentions.update(
             item,
-            f"{item.title}\n\n{todo.notes}",
+            mentions.titled(item.title, todo.notes),
             actor=actor,
             event=event,
             previous=previous,
@@ -2926,7 +2932,7 @@ def update_list(
     item.title = todolist.item.title
     item.todolist = todolist
     editing.check_base(item, base, actor=actor)
-    previous = f"{item.title}\n\n{todolist.description}"
+    previous = mentions.titled(item.title, todolist.description)
     edited = False
     if title is not _UNCHANGED and title != item.title:
         item.title = title
@@ -2955,7 +2961,7 @@ def update_list(
         )
         mentions.update(
             item,
-            f"{item.title}\n\n{todolist.description}",
+            mentions.titled(item.title, todolist.description),
             actor=actor,
             event=event,
             previous=previous,
@@ -4291,7 +4297,7 @@ def add_from_text(todolist, text, *, actor):
                 completed_by=actor if todo.completed else None,
             )
             added.append(item)
-            text = f"{item.title}\n\n{notes}"
+            text = mentions.titled(item.title, notes)
             # Stored like ``create_todo()``'s, so a later edit doesn't tell
             # them again; the newly mentioned subscribed
             if mentions.mentioned_ids(text) and (

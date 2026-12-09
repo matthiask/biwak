@@ -752,7 +752,9 @@ def todo_create(request, list_id: int, data: TodoIn):
     with invalid_dates(), refused():
         todo = ops.create_todo(
             todolist=item,
-            title=resolve_mentions(item, data.title, author=request.user),
+            title=resolve_mentions(
+                item, data.title, author=request.user, markdown=False
+            ),
             creator=request.user,
             group=group,
             notes=resolve_mentions(item, data.notes, author=request.user),
@@ -1262,6 +1264,7 @@ def todo_update(request, todo_id: int, data: TodoPatch):
             changes[field],
             author=request.user,
             previous=item.title if field == "title" else item.todo.notes,
+            markdown=field != "title",
         )
     if "assignees" in given:
         changes["assignees"] = _assignees(

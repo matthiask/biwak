@@ -115,7 +115,11 @@ same for the modal, the API and the CLI:
   dropped, so it became a mention and told). Only the syntax gets a
   backslash (`from_text._literal()`); other escapes go as before (a
   title isn't Markdown), and a mention after a backslash gets another
-  one, so it stays a mention (decided 2026-12-09 while building).
+  one, so it stays a mention (decided 2026-12-09 while building). The
+  title is read as plain text (`notifications.md`, "Titles are plain
+  text"): escaped backticks around a mention (`` \`x [@Bob](person:12)
+  y\` ``) or a URL right before it don't make it code or a link there
+  (found 2026-12-09, verification round 23: shown raw, nobody told).
 - **A heading with a file** (`## Plan ![sketch](attachment:…)`, also as
   a link) is refused like the text's other problems, naming the
   headings: "A heading can’t have files: a group’s title can’t keep

@@ -245,7 +245,10 @@ def _updates(row, who, show, fields, text):
             change.old, change.new = old or None, new or None
             change.diff = diff_lines(old, new)
         elif column == "title":
-            change.old, change.new = text(old) or None, text(new) or None
+            change.old, change.new = (
+                text(old, markdown=False) or None,
+                text(new, markdown=False) or None,
+            )
         else:
             change.old, change.new = show(kind, old), show(kind, new)
         yield change
@@ -326,14 +329,15 @@ def history(item, viewer):
     published, left_out = _published(rows)
     show = _show(rows, viewer, item)
 
-    def text(raw):
+    def text(raw, *, markdown=True):
         """Mentions as the pages show them to the viewer: ``@`` and the
         current name of who they may know (decided 2026-11-29 by the user,
-        verification round 4: the stored syntax was shown)"""
+        verification round 4: the stored syntax was shown); titles as
+        plain text (``markdown=False``)"""
         if not raw:
             return raw
         with mentions.reading_as(viewer):
-            return mentions.plain(raw, item)
+            return mentions.plain(raw, item, markdown=markdown)
 
     fields = _fields(item)
     people = {
@@ -375,7 +379,7 @@ def history(item, viewer):
                     field="created",
                     label=gettext("Created"),
                     kind="created",
-                    new=text(title),
+                    new=text(title, markdown=False),
                 )
             )
         elif row.action == "U":

@@ -111,7 +111,7 @@ def update_message(
     message = Message.objects.select_for_update().get(item=item)
     editing.check_base(item, base, actor=actor)
     editing.stop(item, actor)
-    previous = f"{item.title}\n\n{message.content}"
+    previous = mentions.titled(item.title, message.content)
     edited = []
     if title is not _UNCHANGED and title != item.title:
         item.title = title
@@ -143,7 +143,7 @@ def update_message(
         )
         mentions.update(
             item,
-            f"{item.title}\n\n{message.content}",
+            mentions.titled(item.title, message.content),
             actor=actor,
             event=event,
             previous=previous,
@@ -432,7 +432,7 @@ def _store(item, doc, merged, *, actor, new_version):
         return False
     changed = renamed or content != doc.content
     # The text before: mentions in it were looked at when they were written
-    previous = f"{item.title}\n\n{doc.content}"
+    previous = mentions.titled(item.title, doc.content)
     if renamed:
         item.title = title
     # A new text is a change of the doc too ("latest docs and files" on the
@@ -489,7 +489,7 @@ def _store(item, doc, merged, *, actor, new_version):
         by_author = dict(zip(editors, events, strict=True))
         mentions.update(
             item,
-            f"{item.title}\n\n{content}",
+            mentions.titled(item.title, content),
             actor=editors[0],
             event=events[0],
             previous=previous,
@@ -1021,7 +1021,7 @@ def update_upload(item, *, actor, title=_UNCHANGED, description=_UNCHANGED, base
     upload = Upload.objects.select_for_update().get(item=item)
     editing.check_base(item, base, actor=actor)
     editing.stop(item, actor)
-    previous = f"{item.title}\n\n{upload.description}"
+    previous = mentions.titled(item.title, upload.description)
     edited = []
     if title is not _UNCHANGED and title != item.title:
         item.title = title
@@ -1047,7 +1047,7 @@ def update_upload(item, *, actor, title=_UNCHANGED, description=_UNCHANGED, base
         )
         mentions.update(
             item,
-            f"{item.title}\n\n{upload.description}",
+            mentions.titled(item.title, upload.description),
             actor=actor,
             event=event,
             previous=previous,

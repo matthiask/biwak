@@ -122,7 +122,12 @@ class BootstrapMixin:
                 # (verification round 8), in titles too (round 22: stored
                 # as typed); the mentions the text had stay as they were
                 # (verification round 9)
-                value = safe_labels(value, initial)
+                # A title (one line) as plain text (verification round 23)
+                value = safe_labels(
+                    value,
+                    initial,
+                    markdown=isinstance(field.widget, forms.Textarea),
+                )
             self.cleaned_data[name] = value
 
 

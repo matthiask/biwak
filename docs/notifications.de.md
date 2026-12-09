@@ -22,7 +22,8 @@ Du abonnierst einen Eintrag, wenn du:
   ausser du hast sie schon gelesen oder als Push-Benachrichtigung
   bekommen; das Abonnement bleibt. Als Code geschrieben (zwischen
   Backticks oder in einem Codeblock) oder in einer Webadresse ist eine
-  Erwähnung Text und benachrichtigt niemanden;
+  Erwähnung Text und benachrichtigt niemanden; ein Titel ist einfacher
+  Text, dort spielen Backticks und Webadressen keine Rolle;
 - im Projekt bist, wenn jemand eine Mitteilung, ein Dokument oder eine
   Datei veröffentlicht, falls deine Stufe „Alles“ ist oder du ihren
   Ordner abonniert hast, oder wenn sie dich mit Namen hinzufügen
