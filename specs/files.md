@@ -311,7 +311,12 @@ with an "All messages" link (`queries.front_messages()`).
   changing the order records no event and notifies nobody (like the
   files' order); the API's board is `GET`/`PATCH
   projects/{id}/message-board/` with `{"order"}`, messages carry
-  `last_activity_at` (confirmed 2026-11-22).
+  `last_activity_at` (confirmed 2026-11-22). The board's "Older
+  messages" link and the API list's `next` and `previous` always carry
+  the order the page was read in (`?order=`, `paginated(params=)`), so
+  staff changing the order between two pages repeats or skips nothing
+  (decided 2026-12-09 by the user, verification round 22); the CLI
+  follows `next` with all its parameters (CLI 0.101.4).
 - **Who commented last** (decided 2026-11-22): in "Latest update" order
   a row (board and project page) whose latest comment is newer than its
   posting adds "Last comment 2 hours ago · Bob" (the `ago` filter's one

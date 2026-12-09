@@ -98,7 +98,11 @@ From the events (`biwak/activity/`, `notifications.md`);
   The look ahead is another page beyond its 50th own event, read once
   more where it falls short (decided 2026-12-08, verification round 21:
   past a long conversation an "edited 8 to-dos" was split across
-  pages). It
+  pages), counted in own events too: older comments of a conversation
+  further up don't fill it, they're read past, without the four reads'
+  cap (decided 2026-12-09 by the user, verification round 22: an
+  "edited 6 to-dos" around a conversation's older comments was split;
+  conversations come whole on their pages anyway). It
   links to an older page only when an event of its own is left below
   its end: seen in what it read, or, past four reads of conversations,
   with one more query asking the next page whether it has any. A page

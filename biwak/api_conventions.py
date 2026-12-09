@@ -244,7 +244,15 @@ MAX_PAGE_SIZE = 200
 
 
 def paginated(
-    request, queryset, out, *, ordering, cursor=None, page_size=None, prepare=None
+    request,
+    queryset,
+    out,
+    *,
+    ordering,
+    cursor=None,
+    page_size=None,
+    prepare=None,
+    params=None,
 ):
     """Cursor pagination, the results mapped through ``out``. The cursor is
     the position of a row in the whole ``ordering`` (fields, annotations or
@@ -254,7 +262,8 @@ def paginated(
     others (fixed 2026-11-28; ninja's ``CursorPagination`` positions by the
     first field and an offset). ``prepare(objects)`` sees the page's
     objects before they are mapped, to load what they need with one
-    query."""
+    query. ``params`` go into the links besides the request's (what the
+    page was read with when it wasn't asked for, e.g. the board's order)."""
     size = PAGE_SIZE if page_size is None else min(MAX_PAGE_SIZE, max(1, page_size))
     position, reverse, inclusive = _decode_cursor(cursor, len(ordering))
     order = _reversed(ordering) if reverse else ordering
@@ -275,7 +284,7 @@ def paginated(
 
     def link(position, *, reverse, inclusive=False):
         value = {"p": position, "r": reverse} | ({"i": True} if inclusive else {})
-        return _with_cursor(request, _encode_cursor(value))
+        return _with_cursor(request, _encode_cursor(value), params)
 
     if objects:
         first, last = _position(objects[0], ordering), _position(objects[-1], ordering)
@@ -371,10 +380,15 @@ def _decode_cursor(cursor, length):
     return position, reverse, inclusive
 
 
-def _with_cursor(request, cursor):
-    """The request's URL with ``cursor``, its other parameters kept"""
+def _with_cursor(request, cursor, extra=None):
+    """The request's URL with ``cursor`` and ``extra``, its other parameters
+    kept"""
     scheme, netloc, path, query, fragment = urlsplit(request.build_absolute_uri())
-    params = parse_qs(query, keep_blank_values=True) | {"cursor": [cursor]}
+    params = (
+        parse_qs(query, keep_blank_values=True)
+        | {key: [value] for key, value in (extra or {}).items()}
+        | {"cursor": [cursor]}
+    )
     return urlunsplit((
         scheme,
         netloc,

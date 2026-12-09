@@ -221,8 +221,8 @@ def _following(events, created_at, pk, until):
 
 
 def _read(events):
-    """The events for a page and the look ahead (another page of them
-    beyond its ``PAGE_SIZE``-th own event), newest first, and whether
+    """The events for a page and the look ahead (another page of its own
+    events beyond its ``PAGE_SIZE``-th), newest first, and whether
     that's all of them: reading on (up to ``READS`` times) while the
     conversations' older comments leave the page fewer than ``PAGE_SIZE``
     of its own, and once more where the look ahead falls short
@@ -235,11 +235,14 @@ def _read(events):
         found += batch
         if len(batch) <= 2 * PAGE_SIZE:
             return found, True
-        own = list(itertools.accumulate(_own(found)))
-        if own[-1] >= PAGE_SIZE:
-            # Beyond the page's own events another page, and one more to
-            # tell whether anything is left
-            if len(found) > own.index(PAGE_SIZE) + 1 + PAGE_SIZE:
+        own = sum(_own(found))
+        if own >= PAGE_SIZE:
+            # Beyond the page's own events another page of its own, and one
+            # more to tell whether anything is left: older comments of the
+            # conversations further up don't count (decided 2026-12-09,
+            # verification round 22); reading them is bounded by the
+            # conversations, which their pages load whole anyway
+            if own > 2 * PAGE_SIZE:
                 break
         elif n >= READS:
             break

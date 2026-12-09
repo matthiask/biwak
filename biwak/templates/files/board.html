@@ -22,9 +22,10 @@
     {% endif %}
   </div>
   {% if cursor %}
+    {# In the order it was read in, whatever staff set meanwhile (decided 2026-12-09) #}
     <a
       class="btn btn-sm btn-quiet"
-      href="?{% if order_given %}order={{ order }}&amp;{% endif %}before={{ cursor|urlencode }}"
+      href="?order={{ order }}&amp;before={{ cursor|urlencode }}"
     >{% translate "Older messages" %}</a>
   {% endif %}
 {% endblock content %}

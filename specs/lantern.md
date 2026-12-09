@@ -35,7 +35,10 @@ verification round 2).
 - **The menu** (`base.html`, fetched from `/lantern/menu/` when opened;
   `frontend/lantern.js` fetches the count on every page and when told):
   bookmarked items first, then the unread entries (at most 100, the page
-  has all), then the latest 30 read ones, newest first, grouped by item
+  has all; read on past what `wanted()` leaves out until there are 100,
+  as the page, so a cancelled pair or an emptied adding at the top
+  doesn't empty the unread part or drop "More unread", decided
+  2026-12-09 by the user, verification round 22), then the latest 30 read ones, newest first, grouped by item
   ("Mark all as read", a link to the page). **One entry per item**
   (decided 2026-11-23: an item read once and told about again showed
   twice): an item with unread notifications has its read ones among
@@ -88,7 +91,7 @@ verification round 2).
 - **The page** `/lantern/`: the same, paginated like the feed, filters
   "unread" and "mentions only". "Older" never leads to an empty page,
   as the feed's (decided 2026-12-08 by the user, verification round
-  21): `lantern.page()` reads on past what `wanted()` leaves out until
+  21): `lantern.page()` reads on (`read_on()`, the menu's too) past what `wanted()` leaves out until
   it has its 50 entries and one more, or nothing is left, and links on
   only when there is that one more.
 - **Bookmarking** (decided 2026-11-21; "Bookmark", not "Pin", which

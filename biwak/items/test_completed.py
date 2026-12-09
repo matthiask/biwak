@@ -191,6 +191,13 @@ class CompletedTest(TestCase):
         self.assertEqual(len(self.titles(response)), 7)
         self.assertNotContains(response, "Show more")
 
+    def test_none_asked_for(self):
+        """A count read as 0 and a to-do completed before the page reads
+        them: none shown, not a 500 (verification round 22)"""
+        self.complete(1)
+        todos = Item.objects.filter(parent=self.list)
+        self.assertEqual(views._completed_page(todos, size=0), ([], None))
+
     def test_trashed_not_counted(self):
         self.complete(3)
         Item.objects.filter(parent=self.list, title="Done 000").update(
