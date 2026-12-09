@@ -206,6 +206,22 @@ def mentioned_ids(text, *, markdown=True):
     return {int(match[2]) for match in matches(text, markdown=markdown)}
 
 
+# The syntax's end, wherever it is (``all_ids()``)
+_ANYWHERE = re.compile(r"\]\(person:(\d+)\)")
+
+
+def all_ids(text):
+    """The IDs of the people ``text`` (or a ``Titled``) has the syntax of,
+    mentions or not (in code, escaped): what was in a text before a save,
+    so a mention leaving code by an edit that doesn't type it (a backtick
+    or backslash deleted, a fence closed) isn't new in it, as references
+    to files (``references.all_keys()``; decided 2026-12-09 by the user,
+    verification round 23: told, credited to the editor)"""
+    if isinstance(text, Titled):
+        return all_ids(text.title) | all_ids(text.text)
+    return {int(pk) for pk in _ANYWHERE.findall(str(text or ""))}
+
+
 def mentionable_people(item):
     """Active people who can see the item (``notify.people_who_see()``):
     members of the project, all staff in all-access projects, clients only
@@ -505,7 +521,8 @@ def update(item, text, *, comment=None, actor, event=None, previous="", credit=N
     whom the one who typed the mention may know count (clients: the
     members), and only those this save adds: mentions already in
     ``previous`` (the text before) were looked at when they were written,
-    also the rejected ones; those newly mentioned are subscribed (even
+    also the rejected ones, and so were those in code there
+    (``all_ids()``); those newly mentioned are subscribed (even
     after unsubscribing) and added to ``event.data["mentioned"]``, so
     ``notify()`` tells them. People no longer mentioned are forgotten:
     mentioning them again counts as new, and what waits to tell them of the
@@ -527,7 +544,8 @@ def update(item, text, *, comment=None, actor, event=None, previous="", credit=N
     if removed:
         forget_mentions(item, removed, comment=comment, events=events)
         mentions.filter(user__in=removed).delete()
-    known = (set(stored) - set(removed)) | mentioned_ids(previous)
+    # In code too: one leaving it without being typed isn't new
+    known = (set(stored) - set(removed)) | all_ids(previous)
     known_ids = {}
 
     def known_by(by, user):

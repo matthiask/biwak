@@ -254,6 +254,22 @@ class LiveTest(TestCase):
         }
         self.assertEqual(mentioned, {self.ada: None, self.bob: [dora.pk]})
 
+    def test_a_mention_leaving_code_is_credited_to_who_typed_it(self):
+        """Ada types it in code, Bob deletes the backticks, all in one save:
+        Ada's mention, as files (decided 2026-12-09 by the user,
+        verification round 23)"""
+        dora = person("Dora")
+        mention = f"[@Dora](person:{dora.pk})"
+        self.type(self.ada, f"Agenda `{mention}`")
+        self.type(self.bob, f"Agenda {mention}")
+        with self.captureOnCommitCallbacks(execute=True):
+            operations.save_live(self.doc.pk)
+        mentioned = {
+            event.actor: event.data.get("mentioned")
+            for event in Event.objects.filter(item=self.item, action="edited")
+        }
+        self.assertEqual(mentioned, {self.ada: [dora.pk], self.bob: None})
+
     def test_clients_mention_members_only_also_when_typing_with_others(self):
         """Bob is staff and sees the doc, but isn't a member: Cleo's mention
         of him doesn't count, Ada's does; saved again with Ada as the first
