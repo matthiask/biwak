@@ -8,7 +8,7 @@ decided 2026-11-28 by the user).
 **Status:** spec written (2026-11-28); rounds 1, 2 and 3 run on
 2026-11-28; round 2's questions were answered and built the same day,
 round 3's too; rounds 4 and 5 and a second check of the risks run,
-decided and built on 2026-11-29; round 6 run, decided and built on 2026-11-29; round 7 run, decided and built on 2026-11-29; round 8 run, decided and built on 2026-11-29; round 9 run, decided and built on 2026-11-29; round 12 run, decided and built on 2026-12-02; round 13 run, decided and built on 2026-12-02, its and round 12's risks checked, decided and built the same day; round 14 run, decided and built on 2026-12-03, its risks checked, decided and built the same day; round 15 run, decided and built on 2026-12-04; rounds 16 and 17 and their risks run, decided and built the same day; round 18 run, decided and built on 2026-12-05; round 19 run, decided and built on 2026-12-07; round 20 run, decided and built on 2026-12-08; round 21 run, decided and built on 2026-12-08; round 22 run, decided and built on 2026-12-09; round 23 run on 2026-12-09. What's open now is under "Open now";
+decided and built on 2026-11-29; round 6 run, decided and built on 2026-11-29; round 7 run, decided and built on 2026-11-29; round 8 run, decided and built on 2026-11-29; round 9 run, decided and built on 2026-11-29; round 12 run, decided and built on 2026-12-02; round 13 run, decided and built on 2026-12-02, its and round 12's risks checked, decided and built the same day; round 14 run, decided and built on 2026-12-03, its risks checked, decided and built the same day; round 15 run, decided and built on 2026-12-04; rounds 16 and 17 and their risks run, decided and built the same day; round 18 run, decided and built on 2026-12-05; round 19 run, decided and built on 2026-12-07; round 20 run, decided and built on 2026-12-08; round 21 run, decided and built on 2026-12-08; round 22 run, decided and built on 2026-12-09; round 23 run, decided and built on 2026-12-09. What's open now is under "Open now";
 the rounds below are the history (each open list says where it was
 settled).
 
@@ -3973,3 +3973,31 @@ single sign-on passing `check_actor()`.
   own request meanwhile are refused too (9); an ended session isn't
   saved again (the response stands), and a refused page request gets the
   403 page (10).
+
+Built (2026-12-09, `fix36-mails`, `fix36-mentions`, `fix36-people`):
+round 23's nine findings and its decisions, each in its part's spec.
+Also decided while building: a carried adding records its source list
+(`carried_from`), whose watchers before it count for `told_anyway()`;
+a retry of an adding is built again after any edit of a mentioning
+to-do's title or notes; trashing or moving a to-do away deletes the
+adding's notifications of people left with nothing to see unless they
+told them already (mailed, pushed, read or marked unread); a carry
+after some were mailed is a carry like any other; titles keep the
+backslash's escaping, and `resolve()` makes `@Name` in something
+URL-like in a title a mention; any `](person:N)` in the text before
+counts as not new; a quote's first line is read inline only in list
+items; a field made too long by mentions is the form's error or a 400,
+"Too long: at most N characters, mentions counted as written out.";
+authenticator apps and passkeys are added under `lock_active()`
+(`signin.lock_own_sign_in()`); the session engine
+(`biwak.accounts.sessions`) doesn't save a session deleted meanwhile; a
+refused page request whose person is still active says "You have been
+signed out meanwhile."
+
+**Open** (risks, not shown): an adding emptied by its list leaving
+someone's sight (made internal, trashed, removed from the project)
+still comes back after a restore; a person's syntax already in code
+keeps a later real mention of them from being new; connected Google or
+Microsoft accounts survive a sign-in reset (a question for the user); a
+sign-in finishing while a reset runs keeps its new session;
+`ResettingEachOtherTest`'s pause can be too short under load.
