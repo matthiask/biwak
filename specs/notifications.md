@@ -305,13 +305,14 @@ outside changed nothing but fields the batch changed (decided
   client's rejected mention of staff doesn't notify them when staff save
   later); people removed from a text are forgotten, so mentioning them
   again is new. The syntax in code (or escaped) before counts too
-  (`mentions.all_ids()`, as references to files, `files.md`,
+  (`mentions.all_counts()`, as references to files, `files.md`,
   `references.all_keys()`; decided 2026-12-09 by the user, verification
   round 23): a mention leaving code by an edit that doesn't type it (a
   backtick or backslash deleted, a fence closed) isn't new and tells
   nobody; in a live doc it's credited to whoever typed it
-  (`live.merge()`). So also a mention typed outside code of somebody the
-  text had in code already.
+  (`live.merge()`). A mention typed next to a copy in code is new: the
+  syntax is there more often than before (decided 2026-12-09 by the
+  user: the copy in code kept it from telling).
 - **A new mention** notifies and subscribes the person (`explicit=True`)
   on every level (decided 2026-11-22: a mention is someone deliberately
   asking for you). A mention doesn't come back after

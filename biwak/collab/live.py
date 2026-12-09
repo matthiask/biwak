@@ -17,7 +17,7 @@ from channels.layers import get_channel_layer
 from django.db import transaction
 from django.utils import timezone
 
-from biwak.activity.mentions import all_ids
+from biwak.activity.mentions import all_counts
 from biwak.activity.operations import is_importing
 from biwak.collab import ytext
 from biwak.collab.models import LiveState, LiveUpdate
@@ -262,7 +262,7 @@ def merge(doc):
     # In code too, as references: a mention leaving code by an edit that
     # doesn't type it is credited to whoever typed it (decided 2026-12-09
     # by the user, verification round 23)
-    known = all_ids(ytext.text(y))
+    known = all_counts(ytext.text(y))
     # In code too: a reference leaving code isn't new (decided 2026-12-04
     # by the user, verification round 17), ``share_seen()`` shares only
     # those outside it
@@ -276,14 +276,16 @@ def merge(doc):
         text = ytext.text(y)
         # Not an author: what they typed is nobody's
         author = authors[user_id] if any(u in authored for u in run) else None
-        now = all_ids(text)
+        now = all_counts(text)
         now_counts = Counter(references.all_keys(text))
         # Whoever typed it last, after it was gone (found 2026-12-04,
         # verification round 16: the first to type it was credited, also
         # when somebody else typed the one that stays)
-        for pk in now - known:
-            typed[pk] = author
-        for pk in known - now:
+        # (also a copy typed next to one in code: more than before)
+        for pk, count in now.items():
+            if count > known[pk]:
+                typed[pk] = author
+        for pk in set(known) - set(now):
             typed.pop(pk, None)
         # A key new in the save: everybody who typed a copy of it since it
         # was last gone, which copy stays isn't known

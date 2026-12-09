@@ -3997,7 +3997,8 @@ signed out meanwhile."
 **Open** (risks, not shown): an adding emptied by its list leaving
 someone's sight (made internal, trashed, removed from the project)
 still comes back after a restore; a person's syntax already in code
-keeps a later real mention of them from being new; connected Google or
+kept a later real mention of them from being new (fixed the same day:
+the syntax counted, `all_counts()`); connected Google or
 Microsoft accounts survive a sign-in reset (decided 2026-12-09 by the
 user: they stay, `two-factor.md`); a
 sign-in finishing while a reset runs keeps its new session;
