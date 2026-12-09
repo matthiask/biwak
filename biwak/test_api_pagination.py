@@ -137,9 +137,12 @@ class PaginationTest(TestCase):
                     _after(ordering, [at.isoformat(), 5], inclusive=inclusive)
                 )[:51]
                 with connection.cursor() as cursor:
-                    # A test's few rows would be read without the index
+                    # A test's few rows would be read without the index, or
+                    # through another index and sorted (by the table's
+                    # statistics, which differ between CI's shards)
                     cursor.execute("SET LOCAL enable_seqscan = off")
                     cursor.execute("SET LOCAL enable_bitmapscan = off")
+                    cursor.execute("SET LOCAL enable_sort = off")
                 plan = events.explain()
                 self.assertIn("event_created_idx", plan)
                 self.assertRegex(plan, r"Index Cond: \(created_at <= ")
