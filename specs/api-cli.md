@@ -134,7 +134,9 @@ API first: everything the web interface does is possible through the API
   condition bounds the first field by the cursor's value too, where an
   index scan starts, as `cursors.older()` does for the pages (decided
   2026-12-08, verification round 21: the API's feeds and lantern read
-  every row above the cursor).
+  every row above the cursor). What a list was read with besides the
+  request's parameters goes into its links (`paginated(params=)`: the
+  message board's order, decided 2026-12-09, verification round 22).
 - Events without an actor (`"actor": null`: Biwak itself, marking a
   stale to-do obsolete, the importer) are named "Biwak" in the CLI, as
   on the pages; the skills say so (fixed 2026-11-28, CLI 0.76.0; older
@@ -159,6 +161,9 @@ A Python package in `cli/` (`biwak_cli`), the command is `biwak`:
   has one; `--json` prints the list. `biwak messages --project` too
   (decided 2026-11-28 by the user, verification round 2: it read one
   page and printed the page object; the from-mail skill reads it so).
+  It follows `next` with all its parameters, not only the cursor
+  (decided 2026-12-09, verification round 22, CLI 0.101.4: the board's
+  order changed between pages repeated messages).
 - The server checks the CLI's version (`biwak/cli_version.py`, header
   `X-Biwak-CLI`) and refuses CLIs older than `MINIMUM`, except
   revoking the current token (`DELETE tokens/current/`, `biwak logout`;

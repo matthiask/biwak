@@ -796,6 +796,28 @@ class OrderTest(Fixture, TestCase):
                     self.assertEqual(seen[3], f"Message {board.PAGE_SIZE + 2}")
                     self.assertEqual(seen[-1], "Message 0")
 
+    def test_older_keeps_the_order_it_was_read_in(self):
+        """Staff changing the board's order between two pages repeats or
+        skips nothing: "Older" carries the order (decided 2026-12-09,
+        verification round 22)"""
+        start = timezone.now() - dt.timedelta(days=30)
+        for number in range(board.PAGE_SIZE + 3):
+            item = self.post(f"Message {number}", visible=True)
+            Item.objects.filter(pk=item.pk).update(
+                created_at=start + dt.timedelta(hours=number)
+            )
+            ops.refresh_message_activity(item)
+        self.client.force_login(self.cleo)
+        response = self.client.get(self.url())
+        self.assertContains(response, "?order=latest&amp;before=")
+        operations.set_messages_order(self.project, "newest", actor=self.ada)
+        rest = self.client.get(
+            self.url(), {"order": "latest", "before": response.context["cursor"]}
+        )
+        seen = self.titles(response) + self.titles(rest)
+        self.assertEqual(len(seen), len(set(seen)))
+        self.assertEqual(len(seen), board.PAGE_SIZE + 6)
+
     def test_the_project_page_follows_the_board(self):
         url = self.project.get_absolute_url()
         for user in [self.ada, self.cleo]:

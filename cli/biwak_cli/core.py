@@ -356,8 +356,9 @@ def paginate(path, params=None, *, limit=None):
         results += data["results"]
         if not data["next"]:
             break
-        # "next" is the URL of the next page
-        params["cursor"] = parse_qs(urlsplit(data["next"]).query)["cursor"][0]
+        # "next" is the URL of the next page, with all it was read with
+        # (the board's order, decided 2026-12-09)
+        params = parse_qs(urlsplit(data["next"]).query, keep_blank_values=True)
     return results[:limit]
 
 

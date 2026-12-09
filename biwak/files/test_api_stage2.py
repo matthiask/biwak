@@ -135,6 +135,33 @@ class MessageAPITest(APIFixture, TestCase):
         self.assertEqual(len(seen), 7)
         self.assertEqual(len(set(seen)), 7)
 
+    def test_next_keeps_the_order_it_was_read_in(self):
+        """``next`` carries the order of its page: staff changing the
+        board's order meanwhile repeats or skips nothing (decided
+        2026-12-09, verification round 22)"""
+        old = ops.create_message(project=self.project, title="Old", creator=self.ada)
+        Item.objects.filter(pk=old.pk).update(
+            created_at=timezone.now() - dt.timedelta(days=1)
+        )
+        ops.refresh_message_activity(old)
+        for number in range(4):
+            ops.create_message(
+                project=self.project, title=f"M{number}", creator=self.ada
+            )
+        # First by latest update, last by posting
+        ops.add_comment(old, author=self.ada, content="Still on?")
+        page = self.messages(self.ada, page_size=2)
+        self.assertEqual([m["title"] for m in page["results"]], ["Old", "M3"])
+        self.assertIn("order=latest", page["next"])
+        operations.set_messages_order(self.project, "newest", actor=self.ada)
+        seen = [m["title"] for m in page["results"]]
+        while page["next"]:
+            response = self.client.get(page["next"], headers=self.headers(self.ada))
+            page = response.json()
+            seen += [m["title"] for m in page["results"]]
+        self.assertEqual(len(seen), len(set(seen)))
+        self.assertEqual(len(seen), 7)
+
     def test_the_order(self):
         """Latest update by default, newest posts as the board's setting or
         a parameter, pinned first either way (specs/files.md, "The message

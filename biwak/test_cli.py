@@ -469,6 +469,38 @@ class CLICommandsTest(CLITest):
             ops.reopen(todo, actor=self.ada)
         self.assertEqual(count("todos"), 10)
 
+    @patch.object(biwak_cli.core, "MAX_PAGE_SIZE", 2)
+    def test_pages_follow_next_with_its_order(self):
+        """The board's order changed between two pages: the next one is
+        read in the first's (decided 2026-12-09, verification round 22)"""
+        from biwak.files.operations import set_messages_order
+
+        old = ops.create_message(project=self.project, title="Old", creator=self.ada)
+        Item.objects.filter(pk=old.pk).update(
+            created_at=timezone.now() - dt.timedelta(days=1)
+        )
+        ops.refresh_message_activity(old)
+        for n in range(3):
+            ops.create_message(project=self.project, title=f"M{n}", creator=self.ada)
+        ops.add_comment(old, author=self.ada, content="Still on?")
+        request = biwak_cli.core.request
+        calls = []
+
+        def changing(*args, **kwargs):
+            calls.append(args)
+            if len(calls) == 2:
+                set_messages_order(self.project, "newest", actor=self.ada)
+            return request(*args, **kwargs)
+
+        self.biwak("me")  # logs in
+        with patch.object(biwak_cli.core, "request", changing):
+            data = json.loads(
+                self.biwak("messages", "--project", self.project.pk, "--json").stdout
+            )
+        titles = [m["title"] for m in data]
+        self.assertEqual(titles[:2], ["Old", "M2"])
+        self.assertEqual(len(titles), len(set(titles)))
+
     def test_no_content(self):
         """request() decoded every answer as JSON: a 204 crashed"""
         group = ops.create_group(todolist=self.list.todolist, title="Later")

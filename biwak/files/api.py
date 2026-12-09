@@ -322,14 +322,13 @@ def message_list(
 ):
     """The message board: the latest pinned first, then the rest in the
     board's order or ``order`` (``latest``: by the later of posting and the
-    latest comment; ``newest``: by posting)"""
+    latest comment; ``newest``: by posting); ``next`` and ``previous``
+    carry the order"""
     project = project_for(request, project_id)
+    order = queries.messages_order(project, order)
     messages = (
         queries
-        .in_order(
-            queries.board(project, request.user),
-            queries.messages_order(project, order),
-        )
+        .in_order(queries.board(project, request.user), order)
         .annotate(
             pin_key=Coalesce(
                 "message__pinned_at", Value(dt.datetime(1970, 1, 1, tzinfo=dt.UTC))
@@ -344,6 +343,9 @@ def message_list(
         ordering=("-pin_key", "-sort_at", "-pk"),
         cursor=cursor,
         page_size=page_size,
+        # The next page in this one's order, whatever staff set meanwhile
+        # (decided 2026-12-09, verification round 22)
+        params={"order": order.value},
     )
 
 
