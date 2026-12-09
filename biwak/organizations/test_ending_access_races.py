@@ -5,6 +5,8 @@ so their own request finishes first (decided 2026-12-08 by the user,
 verification round 20, specs/access.md)"""
 
 import json
+from types import SimpleNamespace
+from unittest.mock import patch
 
 from allauth.mfa.models import Authenticator
 from allauth.usersessions.models import UserSession
@@ -22,6 +24,7 @@ from biwak.accounts.models import (
     User,
     today,
 )
+from biwak.accounts.test_two_factor import RECENTLY, code_for
 from biwak.activity.test_push import KEYS
 from biwak.items import operations as ops
 from biwak.items.models import Comment, Todo
@@ -32,6 +35,10 @@ from biwak.projects import locks
 from biwak.projects.locks import LockOrderError
 from biwak.projects.models import Project
 from biwak.test_utils import person, project
+
+
+ACTIVATE_APP = "/accounts/2fa/totp/activate/"
+SIGNED_OUT = "You have been signed out meanwhile. Please sign in again."
 
 
 def fresh(user):
@@ -350,6 +357,35 @@ class SignedOutPageTest(TestCase):
         self.assertTrue(Authenticator.objects.filter(user=pia).exists())
         self.assertTrue(fresh(bea).is_active)
 
+    def test_signed_out_after_the_change(self):
+        """A request not refused keeps its answer when its session ends
+        before the response: the ended session isn't saved again (decided
+        2026-12-09 by the user, verification round 23: it was a 400 with
+        the change kept)"""
+        bea = person("Bea", is_admin=True)
+        pia = person("Pia")
+        website = project("Website", members=[bea, pia])
+        todos = ops.create_list(
+            project=website, title="Chores", creator=bea, visible=True
+        )
+        todo = ops.create_todo(todolist=todos, title="Water", creator=bea)
+        self.client.force_login(pia)
+        real = ops.add_comment
+
+        def add_comment(*args, **kwargs):
+            comment = real(*args, **kwargs)
+            # Logged out elsewhere, as a reset or a deactivation ends it
+            with locks.meanwhile():
+                self.client.session.delete()
+            return comment
+
+        with patch.object(ops, "add_comment", add_comment):
+            response = self.client.post(
+                todo.get_absolute_url(), {"form": "comment", "content": "Done"}
+            )
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(Comment.objects.exists())
+
 
 class SignInRowsWhileEndingAccessTest(TransactionTestCase):
     """Found 2026-12-08, the risks of verification round 20: the other
@@ -462,6 +498,29 @@ class MadeWhileEndingAccessTest(TransactionTestCase):
         self.assertRefused(race)
         self.assertFalse(PushSubscription.objects.exists())
 
+    def test_a_page_request(self):
+        """The 403 page, not Django's 400 for saving the session the
+        deactivation ended (found 2026-12-09, verification round 23)"""
+        client, responses = Client(), []
+        client.force_login(self.pia)
+        UserSession.objects.create(
+            user=self.pia,
+            session_key=client.session.session_key,
+            ip="127.0.0.1",
+            user_agent="Firefox",
+        )
+        race = Race(
+            self.deactivate,
+            lambda: responses.append(
+                client.post(reverse("api_tokens"), {"title": "CLI", "access": "write"})
+            ),
+        )
+        self.assertEqual(race.errors, {})
+        self.assertContains(
+            responses[0], "Pia Example has been deactivated.", status_code=403
+        )
+        self.assertFalse(APIToken.objects.exists())
+
 
 @override_settings(**KEYS)
 class MadeWhileResettingTest(TransactionTestCase):
@@ -480,8 +539,8 @@ class MadeWhileResettingTest(TransactionTestCase):
             user=self.pia, type=Authenticator.Type.TOTP, data={"secret": "x"}
         )
 
-    def race(self, path, data, **kwargs):
-        client, responses = Client(), []
+    def signed_in(self):
+        client = Client()
         client.force_login(self.pia)
         # As allauth records it
         UserSession.objects.create(
@@ -490,18 +549,35 @@ class MadeWhileResettingTest(TransactionTestCase):
             ip="127.0.0.1",
             user_agent="Firefox",
         )
+        return client
+
+    def race(self, path, data, *, client=None, **kwargs):
+        client, responses = client or self.signed_in(), []
         race = Race(
             lambda: activation.reset_sign_in(fresh(self.pia), actor=fresh(self.bea)),
             lambda: responses.append(client.post(path, data, **kwargs)),
         )
         self.assertEqual(race.errors, {})
-        # Refused (``SignedOut``), then Django's answer to a session
-        # ended meanwhile (``SessionInterrupted``)
-        self.assertEqual(responses[0].status_code, 400)
+        # Refused (``SignedOut``): the page saying so, not Django's 400 for
+        # saving the ended session (``SessionInterrupted``; found
+        # 2026-12-09, verification round 23, decided by the user)
+        self.assertContains(responses[0], SIGNED_OUT, status_code=403)
+        self.assertContains(responses[0], "data-refusal", status_code=403)
         self.assertFalse(Authenticator.objects.exists())
+        # Signed out: the next request signs in again
+        self.assertEqual(client.get(reverse("settings")).status_code, 302)
 
     def test_an_api_token(self):
         self.race(reverse("api_tokens"), {"title": "Other", "access": "write"})
+        self.assertFalse(APIToken.objects.exists())
+
+    def test_in_a_modal(self):
+        """htmx shows the page's message, as for the other refusals"""
+        self.race(
+            reverse("api_tokens"),
+            {"title": "Other", "access": "write"},
+            headers={"HX-Request": "true", "HX-Modal": "true"},
+        )
         self.assertFalse(APIToken.objects.exists())
 
     def test_a_calendar_link(self):
@@ -518,6 +594,37 @@ class MadeWhileResettingTest(TransactionTestCase):
             content_type="application/json",
         )
         self.assertFalse(PushSubscription.objects.exists())
+
+    def test_an_authenticator_app(self):
+        """Found 2026-12-09, verification round 23: allauth inserts it
+        without locking anything, its key waits for the reset only at the
+        commit. Decided by the user: refused too."""
+        Authenticator.objects.filter(user=self.pia).delete()
+        Authenticator.objects.create(
+            user=self.pia, type=Authenticator.Type.WEBAUTHN, data={"name": "Old"}
+        )
+        client = self.signed_in()
+        with patch(RECENTLY, return_value=True):
+            secret = client.get(ACTIVATE_APP).context["secret"]
+            self.race(ACTIVATE_APP, {"code": code_for(secret)}, client=client)
+
+    def test_a_passkey(self):
+        """The same, once the passkey offer is done (adding the first one
+        writes their row, where they're judged)"""
+        User.objects.filter(pk=self.pia.pk).update(passkey_offer_done=True)
+        binding = SimpleNamespace(is_user_verified=lambda: True)
+        with (
+            patch(RECENTLY, return_value=True),
+            patch("allauth.mfa.webauthn.internal.auth.parse_registration_response"),
+            patch(
+                "allauth.mfa.webauthn.internal.auth.complete_registration",
+                return_value=binding,
+            ),
+        ):
+            self.race(
+                "/accounts/2fa/webauthn/add/",
+                {"name": "Key", "credential": '{"id": "x"}'},
+            )
 
 
 class SignInLockOrderTest(TestCase):

@@ -659,7 +659,8 @@ def _api_token_expires_on():
 
 def lock_active(user, *, others=()):
     """Before making something of the person's sign-in (an API token, a
-    calendar link, a push device): their sign-in rows
+    calendar link, a push device, an authenticator app or a passkey,
+    ``signin.lock_own_sign_in()``): their sign-in rows
     (``locks.lock_sign_in()``, with those of ``others`` whose rows it
     changes), then their row (``FOR NO KEY UPDATE``), and the person read
     again under it; ``PermissionDenied`` when they're inactive. A

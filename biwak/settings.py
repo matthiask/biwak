@@ -308,6 +308,9 @@ SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 SESSION_COOKIE_HTTPONLY = True
 SESSION_COOKIE_AGE = 30 * 86400
 SESSION_SAVE_EVERY_REQUEST = True
+# Django's database sessions, not saved again once ended while the request
+# ran (biwak/accounts/sessions.py)
+SESSION_ENGINE = "biwak.accounts.sessions"
 MESSAGE_STORAGE = "django.contrib.messages.storage.cookie.CookieStorage"
 
 if LIVE:  # pragma: no cover

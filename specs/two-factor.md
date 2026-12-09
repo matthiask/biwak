@@ -136,10 +136,14 @@ below is what prevents that.
   deactivating's `end_access_now_and_after_commit()` (decided 2026-11-28
   by the user, verification round 3); what the person's own request
   makes of their sign-in while waiting for the reset (an API token, a
-  calendar link, a push device) is refused once it has their lock, its
-  session or token ended (`locks.check_actor()` in
+  calendar link, a push device; an authenticator app or a passkey,
+  `signin.lock_own_sign_in()` before allauth adds it) is refused once it
+  has their lock, its session or token ended (`locks.check_actor()` in
   `accounts.models.lock_active()`; decided 2026-12-09 by the user,
-  verification round 22: it survived the reset), mails through the outbox
+  verification round 22: it survived the reset; the app and passkeys
+  decided 2026-12-09 by the user, verification round 23: allauth inserts
+  them locking nothing, their key waited for the reset only at the
+  commit), mails through the outbox
   (`accounts/sign_in_reset.txt`, `Kind.ACCOUNT`, from the actor, not
   to inactive people or bounced addresses). The page
   `/people/<id>/reset-sign-in/` (offered on the person's page and in the

@@ -3829,7 +3829,8 @@ lock or write of a person's or organization's row by a query hook on
 every connection (`locks._judge_at_peoples_rows()`, web requests only,
 one query), like the lock order check; a session request refused after
 a reset ends with Django's 400 (`SessionInterrupted`), nothing
-written; a day's first token write marks the request
+written (changed 2026-12-09, round 23: the 403 page, an ended session
+isn't saved again); a day's first token write marks the request
 (`locks.token_written()`), and a later `lock_sign_in()` in a
 transaction holding sign-in rows locks with `NOWAIT` (busy instead of a
 deadlock); the admin locks sign-in first when the form or the stored

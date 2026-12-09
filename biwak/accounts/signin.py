@@ -210,6 +210,20 @@ class TwoFactorView(AuthenticateView):
 two_factor = TwoFactorView.as_view()
 
 
+def lock_own_sign_in(user):
+    """Before allauth adds a passkey or the authenticator app: the person's
+    sign-in rows and row locked, as making an API token does
+    (``accounts.models.lock_active()``). allauth inserts it locking
+    nothing, its key waiting for a sign-in reset only at the commit: one
+    added by the person's own request while the reset ran survived it
+    (found 2026-12-09, verification round 23). Decided by the user: refused
+    too, the request judged at their row (``locks.check_actor()``,
+    ``SignedOut``), or ``PermissionDenied`` when they're inactive."""
+    from biwak.accounts.models import lock_active
+
+    lock_active(user)
+
+
 class AddPasskeyForm(AddWebAuthnForm):
     """allauth's form without "Passwordless": every key added is a passkey
     (decided 2026-11-21 after a review), so ``clean()`` refuses a key that
@@ -240,6 +254,10 @@ class AddPasskeyView(AddWebAuthnView):
             )
         }
         return ret
+
+    def form_valid(self, form):
+        lock_own_sign_in(self.request.user)
+        return super().form_valid(form)
 
 
 add_webauthn = AddPasskeyView.as_view()
@@ -369,6 +387,7 @@ def _activate_app(request):
         user=request.user, data=request.POST if request.method == "POST" else None
     )
     if form.is_valid():
+        lock_own_sign_in(request.user)
         totp_flows.activate_totp(request, form)
         return back_to_the_section()
     adapter = get_mfa_adapter()

@@ -555,7 +555,11 @@ on the hot path.
     meanwhile, is "busy, try again" (`org_ops.check_sign_in_locked()`);
     under `CHECK_LOCK_ORDER` `enforce_required()` without their sign-in
     locked in the operation is a `LockOrderError`. Making an API token, a
-    calendar link or a push device locks the person's sign-in rows (a
+    calendar link, a push device, an authenticator app or a passkey
+    (`signin.lock_own_sign_in()` before allauth adds them; decided
+    2026-12-09 by the user, verification round 23: allauth inserts them
+    locking nothing, their key waited for a sign-in reset only at the
+    commit, and they survived it) locks the person's sign-in rows (a
     device's former owner's too), then their row `FOR NO KEY UPDATE`, and
     refuses inactive people (`accounts.models.lock_active()`; decided
     2026-12-08 by the user, verification round 21: rows made by a request
@@ -580,7 +584,16 @@ on the hot path.
     gone): the person inactive by then, its API token gone (a
     deactivation, a sign-in reset) or its session ended (a sign-in reset;
     decided 2026-12-09 by the user, verification round 22), it's refused,
-    nothing written (`locks.SignedOut`: the API's 401, a page's 403). Creating a project takes no lock a
+    nothing written (`locks.SignedOut`: the API's 401, a page's 403, also
+    in htmx and modal requests: "Pia has been deactivated.", or "You have
+    been signed out meanwhile. Please sign in again." when a sign-in reset
+    ended the session). A session ended while its request ran (a
+    deactivation, a sign-in reset, signing out elsewhere) isn't saved again
+    (`accounts.sessions.SessionStore`): the request's answer stands, the
+    next one is signed out (decided 2026-12-09 by the user, verification
+    round 23: `SESSION_SAVE_EVERY_REQUEST` failed to save it, Django's 400
+    `SessionInterrupted`, for refused requests instead of the 403 page and
+    for committed ones with their change kept). Creating a project takes no lock a
     deactivation holds: such a request waits only for the person's row
     (its membership's key) and finishes after it, a new project with its
     creator inactive, as a session's request always could. The order check makes it the first
