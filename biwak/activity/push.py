@@ -59,6 +59,10 @@ def wanted(notification):
         return False
     if event.action == Action.ASSIGNED and user_id in event.data.get("assignees", ()):
         return True
+    if event.action == Action.ADDED_TODOS:
+        # By a to-do of the adding they see now (found 2026-12-09,
+        # verification round 22)
+        return mails.adding_mentions(event, notification.user)
     return user_id in event.data.get("mentioned", ())
 
 
@@ -175,7 +179,9 @@ def _push(user, pks, kind, now, key):
         # Failing for 12 hours: stale, the push service would drop it
         # too; stays marked pushed
         return 0
-    deliverable = mails._deliverable(claimed, user)
+    # Still for them in particular: a mention of to-dos added from text
+    # judged now (``wanted()``)
+    deliverable = [n for n in mails._deliverable(claimed, user) if wanted(n)]
     if undelivered := {n.pk for n in claimed} - {n.pk for n in deliverable}:
         # Not pushed, so it doesn't count as pushed (``notify._seen_pushes()``)
         Notification.objects.filter(pk__in=undelivered, pushed_at=now).update(

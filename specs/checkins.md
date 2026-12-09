@@ -382,9 +382,13 @@ Traps the tests cover (`schedule.py`):
   summaries before (`summary_recipients()`: subscribed, seeing it), not
   from "none"; not their own answers, mentions told already aren't told
   twice (`_tell()`). Also those of a failed summary waiting for its
-  retry, which the switch drops (`outbox.sending.dropped_summaries()`,
+  retry, which the switch gives up (`outbox.sending.dropped_summaries()`,
   decided 2026-12-08 by the user, verification round 20: they were
-  lost), and answers in the trash (`notify(even_trashed=True)`, a risk
+  lost; given up at the switch, under the row's lock, found 2026-12-09,
+  verification round 22: left for the retry to drop, switching back to
+  the summary after the answers' mails went sent the summary too, and
+  a switch between the summary's commit and its first attempt, which
+  doesn't ask again, sent both), and answers in the trash (`notify(even_trashed=True)`, a risk
   of verification round 20, fixed 2026-12-08: the `HeldSummary` that
   waited for them was deleted, restored they reached nobody): their
   notification waits as one about an answer trashed after it was

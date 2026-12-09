@@ -611,7 +611,7 @@ def lantern_list(
     bookmarked = lantern.bookmarked_items(user)
 
     def prepare(notifications):
-        notifications[:] = lantern.wanted(notifications, user)
+        notifications[:] = lantern.wanted(notifications, user, mentions=mentions)
         lantern.prepare(notifications, user)
 
     unread_notifications, unread_items = lantern.unread_counts(user)

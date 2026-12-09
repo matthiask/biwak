@@ -165,9 +165,10 @@ class SummaryNotWantedTest(RetryBase):
     (found 2026-12-04, verification round 17: it went after unsubscribing
     or choosing no mails)"""
 
-    def assert_dropped(self):
+    def assert_dropped(self, dropped=1):
         self.assertEqual(
-            self.retry("2027-03-23 07:02"), {outbox.DROPPED: 1, outbox.SENT: 1}
+            self.retry("2027-03-23 07:02"),
+            {outbox.DROPPED: dropped, outbox.SENT: 1} if dropped else {outbox.SENT: 1},
         )
         self.assertEqual(self.sent(self.bob), [])
         self.assertTrue(
@@ -191,9 +192,11 @@ class SummaryNotWantedTest(RetryBase):
         self.assert_dropped()
 
     def test_a_mail_per_answer(self):
+        """Given up at the switch already (found 2026-12-09, verification
+        round 22)"""
         self.summary_failing()
         ops.set_mail_mode(self.item, user=self.bob, mode=Mode.EACH)
-        self.assert_dropped()
+        self.assert_dropped(dropped=0)
 
 
 class SwitchedWhileRetriedTest(RetryBase):
@@ -222,6 +225,46 @@ class SwitchedWhileRetriedTest(RetryBase):
         self.assertEqual(self.sent(self.bob), [])
         self.send("2027-03-23 07:30")
         self.send("2027-03-23 08:00")
+        (message,) = self.sent(self.bob)
+        self.assertIn("Fine", message.body)
+
+    def test_switched_back_after_the_answers_mails_went(self):
+        """The retry was given up at the switch: not sent after switching
+        back (found 2026-12-09, verification round 22: the switch only read
+        it, back on the summary it went too)"""
+        self.summary_failing()
+        self.switch()
+        self.send("2027-03-23 07:30")
+        (message,) = self.sent(self.bob)
+        self.assertIn("Fine", message.body)
+        with (
+            time_machine.travel(at("2027-03-23 07:35"), tick=False),
+            self.captureOnCommitCallbacks(execute=True),
+        ):
+            ops.set_mail_mode(self.item, user=self.bob, mode=Mode.SUMMARY)
+        self.retry("2027-03-23 08:00")
+        self.assertEqual(self.sent(self.bob), [])
+
+    def test_switched_between_the_summarys_commit_and_its_send(self):
+        """Once (found 2026-12-09, verification round 22: the fresh
+        attempt doesn't ask ``_not_theirs()``, both went)"""
+        self.run_at("2027-03-22 09:00")
+        self.sent()
+        ops.answer(self.item, user=self.ada, content="Fine")
+        with (
+            time_machine.travel(at("2027-03-23 07:00"), tick=False),
+            self.captureOnCommitCallbacks(execute=False) as callbacks,
+        ):
+            ops.run(now=at("2027-03-23 07:00"))
+        with (
+            time_machine.travel(at("2027-03-23 07:00"), tick=False),
+            self.captureOnCommitCallbacks(execute=True),
+        ):
+            ops.set_mail_mode(self.item, user=self.bob, mode=Mode.EACH)
+        with time_machine.travel(at("2027-03-23 07:00"), tick=False):
+            for callback in callbacks:
+                callback()
+        self.send("2027-03-23 07:30")
         (message,) = self.sent(self.bob)
         self.assertIn("Fine", message.body)
 

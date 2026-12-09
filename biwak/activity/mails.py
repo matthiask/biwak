@@ -241,23 +241,44 @@ def added_count(event, user):
     sees in the list now, not trashed nor moved away (decided 2026-12-08
     by the user, verification round 20), and those mentioning them they
     see where they were moved (mentions follow the to-do, decided
-    2026-12-08 by the user, verification round 21); the count of the
-    adding for events from before (no ``added``)"""
+    2026-12-08 by the user, verification round 21): the adding's own
+    mentions only, of those it told (``data["mentioned"]``), not a later
+    edit's (decided 2026-12-09 by the user, verification round 22); the
+    count of the adding for events from before (no ``added``)"""
     add_added_counts([event], user)
     return event.added_counts[user.pk]
 
 
+def adding_mentions(event, user):
+    """Whether the ``added_todos`` event mentions the person now: it told
+    them as mentioned (``data["mentioned"]``) and a to-do of the adding
+    mentioning them is one they see now, wherever it is (judged when
+    delivered, found 2026-12-09, verification round 22: the to-do's list
+    made internal, trashed, merged or moved away, or the person removed
+    from its project, still told a client "You were mentioned"). False for
+    other events."""
+    if event.action != Action.ADDED_TODOS:
+        return False
+    add_added_counts([event], user)
+    return event.added_mentions[user.pk]
+
+
 def add_added_counts(events, user):
-    """``added_count()`` of the ``added_todos`` events for the person,
-    kept on the events (``added_counts``, by person). One query for
-    all."""
+    """``added_count()`` and ``adding_mentions()`` of the ``added_todos``
+    events for the person, kept on the events (``added_counts``,
+    ``added_mentions``, by person). One query for all."""
     events = [
         event
         for event in events
         if event.action == Action.ADDED_TODOS
         and user.pk not in getattr(event, "added_counts", {})
     ]
-    ids = {pk for event in events for pk in event.data.get("added", ())}
+    ids = {
+        pk
+        for event in events
+        for key in ("added", "mentioning")
+        for pk in event.data.get(key, ())
+    }
     parents = dict(
         Item.objects.visible_to(user).filter(pk__in=ids).values_list("pk", "parent")
         if ids
@@ -273,9 +294,16 @@ def add_added_counts(events, user):
     for event in events:
         if not hasattr(event, "added_counts"):
             event.added_counts = {}
+            event.added_mentions = {}
+        own = (
+            {pk for pk in event.data.get("mentioning", ()) if pk in mentioning}
+            if user.pk in event.data.get("mentioned", ())
+            else set()
+        )
+        event.added_mentions[user.pk] = bool(own)
         event.added_counts[user.pk] = (
             sum(
-                pk in parents and (parents[pk] == event.item_id or pk in mentioning)
+                pk in parents and (parents[pk] == event.item_id or pk in own)
                 for pk in event.data["added"]
             )
             if "added" in event.data
@@ -478,11 +506,27 @@ def _deliverable(notifications, user, *, others=()):
         if notification.event.item_id in visible
         and (notification.event.is_client_visible or not user.is_client)
         and not (notification.read_at is None and notification.event_id in hidden)
-        and (
-            notification.event.action != Action.ADDED_TODOS
-            or added_count(notification.event, user) > 0
-        )
+        and _adding_wanted(notification.event, user)
     ]
+
+
+def _adding_wanted(event, user):
+    """For an ``added_todos`` event: something of it left to tell the
+    person (``added_count()``), and, told as mentioned, mentioned still
+    (``adding_mentions()``) or told anyway, watching the list (found
+    2026-12-09, verification round 22: a client mentioned in a to-do whose
+    list left their sight was still told). True for other events."""
+    from biwak.activity.notify import told_anyway
+
+    if event.action != Action.ADDED_TODOS:
+        return True
+    if added_count(event, user) == 0:
+        return False
+    return (
+        user.pk not in event.data.get("mentioned", ())
+        or adding_mentions(event, user)
+        or told_anyway(event, user.pk, event.created_at)
+    )
 
 
 def _unseen(notifications, user):

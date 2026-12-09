@@ -1090,9 +1090,10 @@ def _tell_unsummarized(question, user):
     person (``HeldSummary``), go as their mails (decided 2026-12-07 by the
     user, verification round 19: the summary at 07:00 left them out, they
     weren't summary people any more), and so do those of a failed summary
-    waiting for its retry, which the switch drops
+    waiting for its retry, which the switch gives up
     (``outbox.sending.dropped_summaries()``, decided 2026-12-08 by the
-    user, verification round 20: lost): their ``created`` events notify
+    user, verification round 20: lost; given up, found 2026-12-09,
+    verification round 22: switching back sent it too): their ``created`` events notify
     the person again, after the commit, as ``notify()`` decides (seeing
     them, not their own). Answers in the trash too (``even_trashed``), as
     the held summary would have waited for them: restored, they reach the

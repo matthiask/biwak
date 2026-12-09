@@ -109,7 +109,17 @@ source, the event in its history says where it went.
   "Before the mail" (decided on the way): none of the event's
   notifications was mailed, and one still waits or the event is no
   older than a mail waits (`MERGE_AFTER`, 10 minutes); an older adding
-  nobody waits for stays with the source.
+  nobody waits for stays with the source. Waiting is unsent, unread
+  in the lantern, not marked unread, of a person who gets mails
+  (found 2026-12-09, verification round 22: one read in the lantern,
+  or of a person without mails, was carried days later). A mail that
+  failed and waits for its retry counts as unmailed and waiting
+  (decided 2026-12-09 by the user, verification round 22: the retry
+  was dropped with the trashed source, nobody was told): the adding is
+  carried and the mail built again, for the target
+  (`outbox.sending.build_again()`). Carried, the event tells only those
+  it hasn't told yet: a reader made a watcher of the target by the
+  merge doesn't get it unread and mailed again.
 - **What stays with the source** (consistency: what's on a merged
   project rather than in it stays with it): its title, description,
   view, bookmarks of it, its subscriptions and events (but the adding

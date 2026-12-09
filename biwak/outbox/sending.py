@@ -388,12 +388,18 @@ def _not_theirs(row):
     return "Not sent: the recipient doesn't get the question's summaries any more."
 
 
-def dropped_summaries(person):
-    """The occurrences of the person's check-in summaries waiting for a
-    retry which ``_not_theirs()`` drops now: switched to a mail each,
-    their answers go as their own mails
+def dropped_summaries(person, *, now=None):
+    """Gives up the person's check-in summaries waiting for a retry which
+    ``_not_theirs()`` drops now (switched to a mail each), quietly; returns
+    their occurrences, whose answers go as their own mails
     (``checkins.operations._tell_unsummarized()``, decided 2026-12-08 by
-    the user, verification round 20: lost)"""
+    the user, verification round 20: lost). Given up at the switch, not
+    left for the retry to drop (found 2026-12-09, verification round 22:
+    switched back to the summary after the answers' mails went, the retry
+    went too; and the summary's first attempt right after its commit,
+    which doesn't ask ``_not_theirs()``, went besides the answers' mails).
+    Waits for a row being sent: sent, its answers were in it."""
+    now = now or timezone.now()
     rows = OutgoingMail.objects.filter(
         kind=Kind.CHECKIN,
         person=person,
@@ -401,7 +407,15 @@ def dropped_summaries(person):
         given_up_at=None,
         source__has_key="occurrences",
     )
-    return {pk for row in rows if _not_theirs(row) for pk in row.source["occurrences"]}
+    found = set()
+    for pk in rows.order_by("pk").values_list("pk", flat=True):
+        row = OutgoingMail.objects.pending().select_for_update().filter(pk=pk).first()
+        if row is None or row.sent_at is not None:
+            continue
+        if reason := _not_theirs(row):
+            _give_up(row, now, " ".join(p for p in [reason, row.last_error] if p))
+            found.update(row.source["occurrences"])
+    return found
 
 
 def _changed_comments(notifications, built_at):
@@ -544,7 +558,12 @@ def _edited_texts(notifications, built_at):
 def _unseen_now(person, notifications):
     """Whether the person can't see what a notification is about any more:
     its item (trashed, hidden from clients, moved into an internal list,
-    not a member), or for clients an event internal when it happened"""
+    not a member), or for clients an event internal when it happened; or
+    to-dos added from text tell them nothing any more, or as mentioned only
+    by a to-do they don't see now (``activity.mails._adding_wanted()``,
+    found 2026-12-09, verification round 22: the to-do's list left a
+    client's sight, the retry still told them)"""
+    from biwak.activity.mails import _adding_wanted
     from biwak.items.models import Item
 
     items = {n.event.item_id for n in notifications}
@@ -557,6 +576,7 @@ def _unseen_now(person, notifications):
     return any(
         n.event.item_id not in visible
         or (person.is_client and not n.event.is_client_visible)
+        or not _adding_wanted(n.event, person)
         for n in notifications
     )
 
@@ -567,23 +587,37 @@ def _changed_additions(notifications, built_at):
     restored after ``built_at``: the count, and who is mentioned, may
     differ now (found 2026-12-08, verification round 21: a client
     mentioned in a to-do moved into an internal list was still told,
-    staff got the old count)"""
+    staff got the old count). Likewise the list a to-do of it is in now
+    trashed, restored, moved, merged or switched, or somebody leaving its
+    project (found
+    2026-12-09, verification round 22: a to-do counted where it was
+    moved, its list trashed since, was still counted)."""
     from biwak.activity.models import Action, Event
+    from biwak.items.models import Item
 
     added = {
         pk
         for n in notifications
         if n.event.action == Action.ADDED_TODOS
-        for pk in n.event.data.get("added", ())
+        for key in ("added", "mentioning")
+        for pk in n.event.data.get(key, ())
     }
-    return (
-        bool(added)
-        and Event.objects.filter(
-            item__in=added,
-            action__in=[Action.TRASHED, Action.MOVED, Action.RESTORED],
-            created_at__gt=built_at,
-        ).exists()
-    )
+    if not added:
+        return False
+    found = Item.objects.filter(pk__in=added).values_list("parent", "project")
+    lists = {parent for parent, _project in found} - {None}
+    projects = {project for _parent, project in found}
+    moved = [Action.TRASHED, Action.MOVED, Action.RESTORED]
+    return Event.objects.filter(
+        Q(item__in=added, action__in=moved)
+        | Q(
+            item__in=lists,
+            action__in=[*moved, Action.VISIBILITY_CHANGED, Action.MERGED],
+        )
+        # People leaving its project
+        | Q(project__in=projects, item=None, action__in=[Action.REMOVED, Action.LEFT]),
+        created_at__gt=built_at,
+    ).exists()
 
 
 def _rebuild(row, now):
@@ -609,7 +643,6 @@ def _rebuild(row, now):
     from text of which one was trashed, moved or restored since
     (``_changed_additions()``, found 2026-12-08, verification round 21). The row is given up quietly,
     saying so. Returns whether it rebuilt."""
-    from biwak.accounts.quiet import mails_held
     from biwak.activity.models import Notification
     from biwak.activity.notify import answers_not_wanted
     from biwak.activity.operations import unsubscribed_since
@@ -649,6 +682,16 @@ def _rebuild(row, now):
     else:
         return False
     Notification.objects.filter(pk__in=deleted).delete()
+    _build_again(row, person, notifications, now, reason, deleted=deleted)
+    return True
+
+
+def _build_again(row, person, notifications, now, reason, *, deleted=()):
+    """``_rebuild()``'s end: the notifications (but ``deleted``) wait again
+    for the next ``send_mails``, the row is given up quietly, saying
+    ``reason``"""
+    from biwak.accounts.quiet import mails_held
+
     held_at = None
     if mails_held(person, now):
         held_at = now
@@ -673,7 +716,37 @@ def _rebuild(row, now):
         " ".join(part for part in [reason, row.last_error] if part),
         notifications=[n.pk for n in notifications],
     )
-    return True
+
+
+def build_again(notifications, reason, *, now=None):
+    """The mails waiting for a retry which tell about these notifications
+    (their IDs) aren't sent but built again, as ``_rebuild()`` does: all
+    their notifications wait again, as never mailed, for the next
+    ``send_mails``. A list merged into another carries an adding whose
+    mail waits for its retry this way (``items.operations._carry_additions()``,
+    decided 2026-12-09 by the user, verification round 22: the retry was
+    dropped with the trashed source, nobody was told). Waits for a row
+    being sent (its second step): sent, it's left alone. Returns the IDs
+    of the notifications put back."""
+    now = now or timezone.now()
+    rows = (
+        OutgoingMail.objects
+        .pending()
+        .filter(sent_at=None, notifications__in=notifications)
+        .distinct()
+        .order_by("pk")
+    )
+    put_back = []
+    for pk in rows.values_list("pk", flat=True):
+        row = OutgoingMail.objects.pending().select_for_update().filter(pk=pk).first()
+        if row is None:
+            continue
+        person, mailed = _mailed(row)
+        if person is None:
+            continue
+        _build_again(row, person, mailed, now, reason)
+        put_back += [n.pk for n in mailed]
+    return put_back
 
 
 def _narrow(row, now):
