@@ -8,7 +8,7 @@ decided 2026-11-28 by the user).
 **Status:** spec written (2026-11-28); rounds 1, 2 and 3 run on
 2026-11-28; round 2's questions were answered and built the same day,
 round 3's too; rounds 4 and 5 and a second check of the risks run,
-decided and built on 2026-11-29; round 6 run, decided and built on 2026-11-29; round 7 run, decided and built on 2026-11-29; round 8 run, decided and built on 2026-11-29; round 9 run, decided and built on 2026-11-29; round 12 run, decided and built on 2026-12-02; round 13 run, decided and built on 2026-12-02, its and round 12's risks checked, decided and built the same day; round 14 run, decided and built on 2026-12-03, its risks checked, decided and built the same day; round 15 run, decided and built on 2026-12-04; rounds 16 and 17 and their risks run, decided and built the same day; round 18 run, decided and built on 2026-12-05; round 19 run, decided and built on 2026-12-07; round 20 run, decided and built on 2026-12-08; round 21 run, decided and built on 2026-12-08; round 22 run on 2026-12-09, its questions open. What's open now is under "Open now";
+decided and built on 2026-11-29; round 6 run, decided and built on 2026-11-29; round 7 run, decided and built on 2026-11-29; round 8 run, decided and built on 2026-11-29; round 9 run, decided and built on 2026-11-29; round 12 run, decided and built on 2026-12-02; round 13 run, decided and built on 2026-12-02, its and round 12's risks checked, decided and built the same day; round 14 run, decided and built on 2026-12-03, its risks checked, decided and built the same day; round 15 run, decided and built on 2026-12-04; rounds 16 and 17 and their risks run, decided and built the same day; round 18 run, decided and built on 2026-12-05; round 19 run, decided and built on 2026-12-07; round 20 run, decided and built on 2026-12-08; round 21 run, decided and built on 2026-12-08; round 22 run and decided on 2026-12-09. What's open now is under "Open now";
 the rounds below are the history (each open list says where it was
 settled).
 
@@ -3779,3 +3779,24 @@ before its first project lock (`ATOMIC_REQUESTS`).
    commit, as deactivating does?
 9. Judging the actor (15): again at an operation's first row lock of a
    person or organization too, or narrow the rule in `access.md`?
+
+**Decided** (2026-12-09, the user, as recommended):
+
+- Lantern: the menu reads on until it fills its 100, as the page (1).
+- Feed: the cursor's event ID stays the installation's newest
+  (accepted: the gaps between visible IDs show as much) (2).
+- Files: the board's "Older" and the files API's `next` always carry
+  the order they were read in (3).
+- Notifications: a merge carries an adding whose only mail failed and
+  waits for its retry, as unmailed (4); "added N to-dos" counts a
+  to-do moved away only for the adding's own mentions (5).
+- Mentions: in code spans and blocks, URLs and link text they aren't
+  counted, notified, rewritten or resolved, as file references in
+  code (6).
+- Add from text: a title keeps the text's escapes (syntax from code
+  spans escaped), and a long title's notes start with the source
+  line (7).
+- Sign-in reset: a request whose session or token the reset ended is
+  refused once it has the person's lock (8); the actor is judged again
+  at an operation's first lock of a person's or organization's row
+  too, as at the first project lock (9).
