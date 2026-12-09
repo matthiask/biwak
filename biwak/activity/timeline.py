@@ -283,7 +283,7 @@ def _move(event, it):
         if data["folder_id"] is None:
             return _("moved %(it)s out of its folder") % {"it": it}
         # The folder's name only if the viewer may see it
-        to = mentions.plain(event.target_folder) or _("another folder")
+        to = mentions.plain(event.target_folder, markdown=False) or _("another folder")
         return _("moved %(it)s to %(to)s") % {"it": it, "to": to}
     if "to_project" in data and "to" not in data:
         # From another project (specs/lists-across-projects.md), named only
@@ -301,11 +301,13 @@ def _move(event, it):
         if data["group"]:
             # Its title only if the viewer sees its list now
             # (feed.add_target_groups())
-            to = mentions.plain(event.target_group or "") or _("another group")
+            to = mentions.plain(event.target_group or "", markdown=False) or _(
+                "another group"
+            )
             return _("moved %(it)s to %(to)s") % {"it": it, "to": to}
         return _("moved %(it)s out of its group") % {"it": it}
     # Another list's name only if the viewer may see it
-    to = mentions.plain(event.target_list) or _("another list")
+    to = mentions.plain(event.target_list, markdown=False) or _("another list")
     return _("moved %(it)s to %(to)s") % {"it": it, "to": to}
 
 
@@ -391,7 +393,7 @@ def effects(event):
                 text = _("changed the title to “%(title)s”") % {"title": title}
                 was = data.get("title_was", UNKNOWN)
                 if was is not UNKNOWN:
-                    was = mentions.plain(was)
+                    was = mentions.plain(was, markdown=False)
                 if was != title:
                     result.append(Effect("title", "title", title, lambda it: text, was))
             if DATE_FIELDS & set(fields):

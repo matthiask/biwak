@@ -21,7 +21,9 @@ You are subscribed to an item when you:
   mail and leaves the lantern, unless you had read it or got it as a
   push notification already; you stay subscribed. Written as code
   (between backticks or in a code block) or in a web address, a mention
-  is text and tells nobody;
+  is text and tells nobody, also when the backticks are deleted later;
+  a title is plain text, so there backticks and web addresses don't
+  matter;
 - are in the project when somebody posts a message, doc or file, if
   your level is "Everything" or you're subscribed to its folder, or
   when they add you by name ("Subscribers");

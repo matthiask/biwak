@@ -194,7 +194,10 @@ outside changed nothing but fields the batch changed (decided
   them; the pages' forms in titles too, one line fields as well as
   texts, `BootstrapMixin._clean_fields()`: found 2026-12-09,
   verification round 22, a title's label was stored as typed, backticks
-  and addresses), and labels stored before lost them in a migration
+  and addresses; a field the neutral name makes longer than its
+  `max_length` is the form's error, "Too long: at most 500 characters,
+  mentions counted as written out.", decided 2026-12-09 by the user,
+  verification round 23: a 500), and labels stored before lost them in a migration
   (`items/migrations/0033_mention_labels_cleaned.py`: labels only, not
   in code; decided 2026-12-08 by the user, verification round 20:
   hand-typed labels were stored as written). A backslash in the syntax
@@ -226,7 +229,17 @@ outside changed nothing but fields the batch changed (decided
   (`files.references.spans()`), as the pages and the editors do; the
   code a label's own backticks make doesn't count, as saving leaves them
   out. Nothing stored changes: such syntax was shown as written, and
-  rewritten labels stay. `frontend/editor/plugins.js` reads only the
+  rewritten labels stay. **Titles are plain text** (decided 2026-12-09
+  by the user, verification round 23): `matches()`, `plain()`
+  (`title()`, `|item_title`, the lists' names in mails, the feed, the
+  timeline, the history), `safe_labels()` (the pages' one line fields)
+  and `resolve()` (the API's titles) read them with `markdown=False`,
+  where only escaping counts (`\[@Bob](person:12)` stays text), no code,
+  links or URLs; and separately from the text, `mentions.titled(title,
+  text)` for `update()`: `f"{title}\n\n{notes}"` read a title starting
+  with a fence (```` ``` ````, `~~~`) as code to the end, so the notes'
+  mentions were shown and told nobody, and renaming the title later
+  told them, credited to the renamer. `frontend/editor/plugins.js` reads only the
   syntax the `@` list gives. **Stored neutral
   labels** ("Someone at Old Ltd", "Jemand von …", in the typist's
   language, stale after renames and moves) are shown as the reader's
@@ -254,8 +267,8 @@ outside changed nothing but fields the batch changed (decided
 - **Mails and plain text** (excerpts) render mentions the same way,
   through `reader()`, so a mail uses its recipient's view; in mails and
   the API's `*_html` mentions aren't links.
-- **Where:** every Markdown text of an item (a to-do's title and notes
-  are one text), and comments.
+- **Where:** every Markdown text of an item and its title (read as
+  plain text, apart from the text: above), and comments.
 - **Typing `@`** in a field with `data-mentions="URL"`
   (`frontend/mentions.js`): a list of people filtered by first, last and
   short name and email; Up/Down, Enter or a click, Escape. Endpoints:
@@ -291,7 +304,14 @@ outside changed nothing but fields the batch changed (decided
   Only mentions a save adds count (`previous`, decided 2026-11-21: a
   client's rejected mention of staff doesn't notify them when staff save
   later); people removed from a text are forgotten, so mentioning them
-  again is new.
+  again is new. The syntax in code (or escaped) before counts too
+  (`mentions.all_ids()`, as references to files, `files.md`,
+  `references.all_keys()`; decided 2026-12-09 by the user, verification
+  round 23): a mention leaving code by an edit that doesn't type it (a
+  backtick or backslash deleted, a fence closed) isn't new and tells
+  nobody; in a live doc it's credited to whoever typed it
+  (`live.merge()`). So also a mention typed outside code of somebody the
+  text had in code already.
 - **A new mention** notifies and subscribes the person (`explicit=True`)
   on every level (decided 2026-11-22: a mention is someone deliberately
   asking for you). A mention doesn't come back after
@@ -375,7 +395,13 @@ outside changed nothing but fields the batch changed (decided
   images' descriptions: they stay as written (`mentions.resolve()`;
   decided 2026-12-09 by the user, verification round 22:
   `https://medium.com/@bob/post` became a mention, the URL broken and
-  Bob told, and one in a link's text nested a link in it).
+  Bob told, and one in a link's text nested a link in it). Nor after a
+  backslash (`Thanks \@Bob`, an odd number of them) or a `!`
+  (`Done!@Bob`): as written (found 2026-12-09, verification round 23:
+  the syntax after a backslash is text, shown raw, after `!` an image).
+  Titles are plain text there: no code, links or URLs, and `!` doesn't
+  matter (an image needs Markdown); a backslash does, as it escapes the
+  syntax in titles too.
 
 ## Levels
 

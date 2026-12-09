@@ -262,7 +262,7 @@ def calendar_for(user):
             event.add("dtstamp", item.changed_at)
             event.add("transp", "TRANSPARENT")
             event.add("url", absolute(item.get_absolute_url()))
-            todolist = mentions.plain(item.parent.title, item.parent)
+            todolist = mentions.plain(item.parent.title, item.parent, markdown=False)
             event.add("description", f"{item.project} / {todolist}")
             calendar.add_component(event)
     return calendar

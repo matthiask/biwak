@@ -162,11 +162,27 @@ class ParserTest(TestCase):
             with self.subTest(text):
                 todo = from_text.parse(text).todos[0]
                 self.assertEqual(todo.title, title)
-                self.assertEqual(mentions.mentioned_ids(todo.title), ids)
+                self.assertEqual(
+                    mentions.mentioned_ids(todo.title, markdown=False), ids
+                )
         text = "## Ask `[@Bob](person:12)`\n\n- Call\n"
         group = from_text.parse(text).sections[1].title
         self.assertEqual(group, "Ask \\[@Bob](person:12)")
         self.assertEqual(mentions.plain(group), group)
+
+    def test_a_quote_is_read_like_the_other_lines(self):
+        """Its mention counts in the title (decided 2026-12-09 by the user,
+        verification round 23: the line as written, escaped)"""
+        for text, title, notes in [
+            ("- > Ask [@Bob](person:12)\n", "Ask [@Bob](person:12)", ""),
+            ("- > > Ask **now**\n", "Ask now", ""),
+            ("- > Ask\n  > more\n", "Ask", "> more"),
+        ]:
+            with self.subTest(text):
+                todo = from_text.parse(text).todos[0]
+                self.assertEqual((todo.title, todo.notes), (title, notes))
+        todo = from_text.parse("- > Ask [@Bob](person:12)\n").todos[0]
+        self.assertEqual(mentions.mentioned_ids(todo.title, markdown=False), {12})
 
     def test_titles_are_plain_text(self):
         todo = from_text.parse("- Call [Ada](https://example.com) about `x` ~~y~~\n")

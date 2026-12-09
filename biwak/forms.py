@@ -3,7 +3,7 @@ import json
 from django import forms
 from django.forms.renderers import TemplatesSetting
 from django.utils.http import url_has_allowed_host_and_scheme
-from django.utils.translation import gettext_lazy as _
+from django.utils.translation import gettext, gettext_lazy as _
 
 from biwak.richtext.preserve import keep_source
 from biwak.richtext.text import line_breaks
@@ -122,8 +122,28 @@ class BootstrapMixin:
                 # (verification round 8), in titles too (round 22: stored
                 # as typed); the mentions the text had stay as they were
                 # (verification round 9)
-                value = safe_labels(value, initial)
+                # A title (one line) as plain text (verification round 23)
+                value = safe_labels(
+                    value,
+                    initial,
+                    markdown=isinstance(field.widget, forms.Textarea),
+                )
+                # Longer now (an address label is the neutral name): the
+                # form's error, not a 500 (verification round 23)
+                limit = getattr(field, "max_length", None)
+                if limit is not None and len(value) > limit:
+                    self.add_error(name, too_long(limit))
+                    continue
             self.cleaned_data[name] = value
+
+
+def too_long(limit):
+    """A text longer than ``limit`` with its mentions as stored (the pages'
+    forms, the API; decided 2026-12-09 by the user, verification round
+    23: the length named was the stored one, not what was typed)"""
+    return gettext(
+        "Too long: at most %(limit)d characters, mentions counted as written out."
+    ) % {"limit": limit}
 
 
 class ColorSwatches(forms.RadioSelect):

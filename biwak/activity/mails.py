@@ -233,7 +233,7 @@ def describe(event, user):
             text = _("%(actor)s restored it from the trash.")
         case _:
             return _other(event, user, actor)
-    return text % {"actor": actor, "to": mentions.plain(to or "")}
+    return text % {"actor": actor, "to": mentions.plain(to or "", markdown=False)}
 
 
 def added_count(event, user):
@@ -390,7 +390,7 @@ def _item(item, user):
             "assignees": ", ".join(
                 str(a) for a in item.project.people_known_to(user, todo.assignees.all())
             ),
-            "list": mentions.plain(item.parent.title, item.parent),
+            "list": mentions.plain(item.parent.title, item.parent, markdown=False),
         }
     elif item.kind == Kind.LIST:
         context["text"] = item.todolist.description

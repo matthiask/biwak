@@ -16,6 +16,7 @@ tokens) or of the mail (``reading_as()``); nobody set reads like a client.
 
 import re
 from types import SimpleNamespace
+from typing import NamedTuple
 
 from django.db import models
 from django.utils.translation import gettext as _
@@ -133,7 +134,22 @@ def _escaped(text, position):
     return (position - start) % 2 == 1
 
 
-def matches(text):
+class Titled(NamedTuple):
+    """An item's title and its Markdown text, read separately: the title
+    as plain text (``markdown=False``), so it can't make the text code
+    (decided 2026-12-09 by the user, verification round 23: a title
+    starting with a fence made the notes code, nobody was told).
+    ``update()`` and ``mentioned_ids()`` take it where they take a text."""
+
+    title: str
+    text: str
+
+
+def titled(title, text):
+    return Titled(str(title or ""), str(text or ""))
+
+
+def matches(text, *, markdown=True):
     """The matches of ``MENTION`` in ``text`` which are mentions, as the
     pages and the editors read them: not escaped, not in code spans and
     blocks, URLs, links' texts and images' descriptions (decided
@@ -141,13 +157,15 @@ def matches(text):
     told and rewritten while the pages showed them as written), as
     references to files in code (``files.references``). The code their
     labels' backticks make doesn't count: saving leaves them out
-    (``safe_labels()``)."""
+    (``safe_labels()``). Without ``markdown`` (a title, which isn't
+    Markdown, decided 2026-12-09 by the user, verification round 23)
+    only escaping counts: no code, links or URLs."""
     text = str(text or "")
     if "](person:" not in text:
         return []
     found = [m for m in MENTION.finditer(text) if not _escaped(text, m.start())]
-    if not found:
-        return []
+    if not found or not markdown:
+        return found
     return [m for m in found if not _in_markup(_unticked(text, found), m.start())]
 
 
@@ -170,18 +188,38 @@ def _in_markup(text, position):
     )
 
 
-def sub(function, text):
+def sub(function, text, *, markdown=True):
     """``MENTION.sub(function, text)`` for the mentions (``matches()``),
     everything else as written"""
     text = str(text or "")
-    starts = {m.start() for m in matches(text)}
+    starts = {m.start() for m in matches(text, markdown=markdown)}
     if not starts:
         return text
     return MENTION.sub(lambda m: function(m) if m.start() in starts else m[0], text)
 
 
-def mentioned_ids(text):
-    return {int(match[2]) for match in matches(text)}
+def mentioned_ids(text, *, markdown=True):
+    """The IDs of the people ``text`` mentions; of a ``Titled`` its
+    title's (plain text) and its text's"""
+    if isinstance(text, Titled):
+        return mentioned_ids(text.title, markdown=False) | mentioned_ids(text.text)
+    return {int(match[2]) for match in matches(text, markdown=markdown)}
+
+
+# The syntax's end, wherever it is (``all_ids()``)
+_ANYWHERE = re.compile(r"\]\(person:(\d+)\)")
+
+
+def all_ids(text):
+    """The IDs of the people ``text`` (or a ``Titled``) has the syntax of,
+    mentions or not (in code, escaped): what was in a text before a save,
+    so a mention leaving code by an edit that doesn't type it (a backtick
+    or backslash deleted, a fence closed) isn't new in it, as references
+    to files (``references.all_keys()``; decided 2026-12-09 by the user,
+    verification round 23: told, credited to the editor)"""
+    if isinstance(text, Titled):
+        return all_ids(text.title) | all_ids(text.text)
+    return {int(pk) for pk in _ANYWHERE.findall(str(text or ""))}
 
 
 def mentionable_people(item):
@@ -207,12 +245,13 @@ def visible_people(item, ids):
     return {user.pk: user for user in people}
 
 
-def plain(text, item=None):
+def plain(text, item=None, *, markdown=True):
     """The mentions as ``@`` and the current short name ("@Ada"), for
     mails, titles and plain text; without an item (or for people who can't
-    see it) the label"""
+    see it) the label. Titles without ``markdown`` (``title()``): they
+    aren't Markdown."""
     text = str(text or "")
-    ids = mentioned_ids(text)
+    ids = mentioned_ids(text, markdown=markdown)
     people = visible_people(item, ids) if item is not None else {}
     labels = others(ids, people, item)
 
@@ -223,7 +262,7 @@ def plain(text, item=None):
             return f"@{label(match[1])}"
         return f"@{match[1]}"
 
-    return sub(show, text)
+    return sub(show, text, markdown=markdown)
 
 
 def editor_names(text, item=None, *, project=None):
@@ -262,7 +301,7 @@ def editor_names(text, item=None, *, project=None):
 def title(text, item=None):
     """A title as ``plain()`` shows it; "Untitled" for a doc without one
     (stored empty, specs/files.md)"""
-    return plain(text, item) or _("Untitled")
+    return plain(text, item, markdown=False) or _("Untitled")
 
 
 def candidates(item, query, *, for_user):
@@ -367,12 +406,13 @@ def resolve_for_new(project, visible, text, *, author):
     return resolve(stand_in, text, author=author)
 
 
-def resolve(item, text, *, author, previous=""):
+def resolve(item, text, *, author, previous="", markdown=True):
     """Turns ``@ada@example.org`` (an address the author sees) and an
     unambiguous ``@Ada`` into the syntax, for people who can see the item
     and whom the author may know;
     anything else stays as it is (the API, mail replies). ``previous``:
-    the text before, whose mentions stay (``safe_labels()``)."""
+    the text before, whose mentions stay (``safe_labels()``). A title
+    without ``markdown``: plain text, no code, links or URLs to skip."""
     if "@" not in (text or ""):
         return text
     people = list(known_to(mentionable_people(item), item.project, author))
@@ -402,21 +442,29 @@ def resolve(item, text, *, author, previous=""):
 
     # The syntax's labels made safe for every reader (``safe_labels()``),
     # e.g. the API's ``short_name``
-    text = safe_labels(text, previous)
+    text = safe_labels(text, previous, markdown=markdown)
     # Not inside the syntax, nor in code, URLs and links' texts (decided
     # 2026-12-09 by the user, verification round 22: a URL was broken, a
     # mention nested in a link's text), as the pages read the text
     skip = [(m.start(), m.end()) for m in MENTION.finditer(text)]
-    spans = references.spans(text)
-    skip += spans["code"] + spans["link"] + spans["person"] + spans["image"]
-    skip += [
-        (link.index, link.last_index)
-        for link in references.urls(text)
-        if link.schema != "mailto:"
-    ]
+    if markdown:
+        spans = references.spans(text)
+        skip += spans["code"] + spans["link"] + spans["person"] + spans["image"]
+        skip += [
+            (link.index, link.last_index)
+            for link in references.urls(text)
+            if link.schema != "mailto:"
+        ]
 
     def replace(match):
         if any(start <= match.start() < end for start, end in skip):
+            return match[0]
+        # After a backslash the syntax would be text, shown raw, after "!"
+        # an image (verification round 23): as written; in a title only
+        # the backslash, which escapes there too (``matches()``)
+        if _escaped(text, match.start()) or (
+            markdown and text[match.start() - 1 : match.start()] == "!"
+        ):
             return match[0]
         return email(match) if match[1] else name(match)
 
@@ -439,18 +487,19 @@ def written_label(user, label):
     return safe_label(safe) if safe != label else label
 
 
-def safe_labels(text, previous=""):
+def safe_labels(text, previous="", *, markdown=True):
     """The syntax's labels safe for every reader (``mention_label()``): an
     address or its local part written as the label is the neutral name
     (the API, mail replies, and forms of pages, where it's typed by hand:
     verification round 8), without backticks and backslashes
     (``clean_label()``, verification round 20). Mentions already in
     ``previous`` (the text before) stay as they are: saving a text
-    unchanged changes nothing (found 2026-11-29, verification round 9)."""
+    unchanged changes nothing (found 2026-11-29, verification round 9).
+    A title without ``markdown`` (``matches()``)."""
     if "](person:" not in (text or ""):
         return text
-    kept = {match[0] for match in matches(previous)}
-    written = unknown(mentioned_ids(text), {})
+    kept = {match[0] for match in matches(previous, markdown=markdown)}
+    written = unknown(mentioned_ids(text, markdown=markdown), {})
 
     def label(match):
         if match[0] in kept:
@@ -462,16 +511,18 @@ def safe_labels(text, previous=""):
             return match[0]
         return f"[@{clean}](person:{match[2]})"
 
-    return sub(label, text)
+    return sub(label, text, markdown=markdown)
 
 
 def update(item, text, *, comment=None, actor, event=None, previous="", credit=None):
-    """Stores who ``text`` (an item's texts, or ``comment``) mentions, from
+    """Stores who ``text`` (an item's title and text, ``titled()``, or
+    ``comment``'s) mentions, from
     the operations saving texts. Only people who can see the item and
     whom the one who typed the mention may know count (clients: the
     members), and only those this save adds: mentions already in
     ``previous`` (the text before) were looked at when they were written,
-    also the rejected ones; those newly mentioned are subscribed (even
+    also the rejected ones, and so were those in code there
+    (``all_ids()``); those newly mentioned are subscribed (even
     after unsubscribing) and added to ``event.data["mentioned"]``, so
     ``notify()`` tells them. People no longer mentioned are forgotten:
     mentioning them again counts as new, and what waits to tell them of the
@@ -493,7 +544,8 @@ def update(item, text, *, comment=None, actor, event=None, previous="", credit=N
     if removed:
         forget_mentions(item, removed, comment=comment, events=events)
         mentions.filter(user__in=removed).delete()
-    known = (set(stored) - set(removed)) | mentioned_ids(previous)
+    # In code too: one leaving it without being typed isn't new
+    known = (set(stored) - set(removed)) | all_ids(previous)
     known_ids = {}
 
     def known_by(by, user):
