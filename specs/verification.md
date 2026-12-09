@@ -4002,4 +4002,19 @@ the syntax counted, `all_counts()`); connected Google or
 Microsoft accounts survive a sign-in reset (decided 2026-12-09 by the
 user: they stay, `two-factor.md`); a
 sign-in finishing while a reset runs keeps its new session;
-`ResettingEachOtherTest`'s pause can be too short under load.
+`ResettingEachOtherTest`'s pause can be too short under load (all
+checked in "The risks checked (2026-12-09, round 23)").
+
+### The risks checked (2026-12-09, round 23)
+
+Round 23's three open risks, one agent, in `fix38-risks`.
+
+- **The `Race` helper's pause** (`biwak/items/test_lock_order.py`): the
+  first transaction went on after a fixed 0.3 s, so under load the
+  second sometimes started only after the first had committed
+  (`ResettingEachOtherTest` gave `[200, 401]` once: the reset done,
+  the other admin's token gone). Every test using `Race` had that
+  weakness. Built: the first goes on once the second's connection waits
+  for a lock (`pg_blocking_pids()`) or the second has finished (a
+  `NOWAIT` refusal), at most 10 s; `RaceTest` shows it with a second
+  slower to start than the old pause.

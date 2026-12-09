@@ -21,15 +21,21 @@ class Race:
     """``first()`` runs in a transaction up to where it's paused (the end,
     or the first call of ``pause``, a dotted name patched), then
     ``second()`` starts in another one and gets blocked, then the first
-    goes on (with ``then()``); the exceptions in ``errors``"""
+    goes on (with ``then()``); the exceptions in ``errors``.
+
+    The first goes on once the second's connection waits for a lock
+    (``pg_blocking_pids()``) or the second has finished, not after a fixed
+    pause: under load the second sometimes started only after the first
+    had committed (the risks of verification round 23)."""
 
     def __init__(self, first, second, *, then=None, pause=None):
         self.errors = {}
         locked, go = threading.Event(), threading.Event()
+        pids = []
 
         def wait():
             locked.set()
-            go.wait(10)
+            go.wait(30)
 
         def one():
             try:
@@ -49,6 +55,7 @@ class Race:
             try:
                 locked.wait(10)
                 with transaction.atomic():
+                    pids.append(_backend_pid())
                     second()
             except Exception as exc:  # noqa: BLE001
                 self.errors["second"] = exc
@@ -70,10 +77,29 @@ class Race:
             a.start()
             b.start()
             locked.wait(10)
-            time.sleep(0.3)  # the second one blocked
+            _blocked_or_done(b, pids)
             go.set()
             a.join(20)
             b.join(20)
+
+
+def _backend_pid():
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT pg_backend_pid()")
+        return cursor.fetchone()[0]
+
+
+def _blocked_or_done(thread, pids, timeout=10):
+    """Until ``thread`` has finished or its connection (its pid in
+    ``pids`` once connected) waits for a lock"""
+    deadline = time.monotonic() + timeout
+    while thread.is_alive() and time.monotonic() < deadline:
+        if pids:
+            with connection.cursor() as cursor:
+                cursor.execute("SELECT cardinality(pg_blocking_pids(%s)) > 0", pids)
+                if cursor.fetchone()[0]:
+                    return
+        time.sleep(0.01)
 
 
 # Completing pauses after its locks, recording the event
@@ -274,3 +300,51 @@ class DocLockOrderTest(TransactionTestCase):
         self.assertNoErrors(race)
         # Published by the save, it stays
         self.assertTrue(Item.objects.filter(pk=draft.pk, is_draft=False).exists())
+
+
+class RaceTest(TransactionTestCase):
+    """The helper waits until the second transaction really waits for a
+    lock (or has finished), not a fixed time: slow to start under load,
+    the second one came after the first had committed
+    (``ResettingEachOtherTest`` gave ``[200, 401]`` once, the risks of
+    verification round 23)"""
+
+    def setUp(self):
+        self.ada = person("Ada")
+
+    def slow_second(self, take):
+        def second():
+            time.sleep(0.5)  # a machine under load
+            self.order.append("asking")
+            take()
+
+        return second
+
+    def test_waits_for_the_second_to_block(self):
+        self.order = []
+        race = Race(
+            lambda: type(self.ada).objects.select_for_update().get(pk=self.ada.pk),
+            self.slow_second(
+                lambda: type(self.ada).objects.select_for_update().get(pk=self.ada.pk)
+            ),
+            then=lambda: self.order.append("going on"),
+        )
+        self.assertEqual(race.errors, {})
+        self.assertEqual(self.order, ["asking", "going on"])
+
+    def test_waits_for_the_second_not_waiting(self):
+        """``NOWAIT`` (busy): finished, the first goes on"""
+        self.order = []
+        race = Race(
+            lambda: type(self.ada).objects.select_for_update().get(pk=self.ada.pk),
+            self.slow_second(
+                lambda: (
+                    type(self.ada)
+                    .objects.select_for_update(nowait=True)
+                    .get(pk=self.ada.pk)
+                )
+            ),
+            then=lambda: self.order.append("going on"),
+        )
+        self.assertIn("could not obtain lock", str(race.errors["second"]))
+        self.assertEqual(self.order, ["asking", "going on"])
