@@ -8,7 +8,7 @@ decided 2026-11-28 by the user).
 **Status:** spec written (2026-11-28); rounds 1, 2 and 3 run on
 2026-11-28; round 2's questions were answered and built the same day,
 round 3's too; rounds 4 and 5 and a second check of the risks run,
-decided and built on 2026-11-29; round 6 run, decided and built on 2026-11-29; round 7 run, decided and built on 2026-11-29; round 8 run, decided and built on 2026-11-29; round 9 run, decided and built on 2026-11-29; round 12 run, decided and built on 2026-12-02; round 13 run, decided and built on 2026-12-02, its and round 12's risks checked, decided and built the same day; round 14 run, decided and built on 2026-12-03, its risks checked, decided and built the same day; round 15 run, decided and built on 2026-12-04; rounds 16 and 17 and their risks run, decided and built the same day; round 18 run, decided and built on 2026-12-05; round 19 run, decided and built on 2026-12-07; round 20 run, decided and built on 2026-12-08; round 21 run, decided and built on 2026-12-08; round 22 run, decided and built on 2026-12-09. What's open now is under "Open now";
+decided and built on 2026-11-29; round 6 run, decided and built on 2026-11-29; round 7 run, decided and built on 2026-11-29; round 8 run, decided and built on 2026-11-29; round 9 run, decided and built on 2026-11-29; round 12 run, decided and built on 2026-12-02; round 13 run, decided and built on 2026-12-02, its and round 12's risks checked, decided and built the same day; round 14 run, decided and built on 2026-12-03, its risks checked, decided and built the same day; round 15 run, decided and built on 2026-12-04; rounds 16 and 17 and their risks run, decided and built the same day; round 18 run, decided and built on 2026-12-05; round 19 run, decided and built on 2026-12-07; round 20 run, decided and built on 2026-12-08; round 21 run, decided and built on 2026-12-08; round 22 run, decided and built on 2026-12-09; round 23 run on 2026-12-09. What's open now is under "Open now";
 the rounds below are the history (each open list says where it was
 settled).
 
@@ -3843,3 +3843,112 @@ rebuilds waiting "added N to-dos" retries of the project; `NOWAIT` can
 answer busy where no deadlock would have come; the admin reads the
 stored "required" before its locks; a to-do completed between the
 completed count and the page's read stays hidden until a reload.
+
+### Round 23 (2026-12-09): round 22's fixes
+
+Four areas, an agent each, read-only in the `biwak-verify-*` worktrees
+at `1d88d3d7` (round 22's fixes not deployed yet, `d2ceecca`): the feed,
+the lantern and paging; mentions, "Add from text" and form cleaning;
+notifications about added to-dos, merges and check-ins; people, locks,
+sign-in and API tokens. Every bug shown with a throwaway test; the
+fence, `resolve()` and the lantern's restore run again in this session,
+the rest read against the lines. Held: `read_on()` in the menu and the
+page (no row repeated or skipped, cancelled pairs across batches); the
+feed's look ahead against the next page's `_following()`; `size=0` and
+forged `?completed=`, `?shown=` and cursors on every page and API list
+(200 or 400, no 500); the board's and the API's `order`, the CLI's
+`paginate()`; `matches()` against markdown-it on about 75 cases and the
+editor's markdown-it on 29; `safe_labels()` idempotent; a merge not
+telling readers again; a carried failed retry built for the target;
+check-ins' summary switch in both orders; the actor's query hook
+(rollback on refusal in pages, admin and API; no false positives in
+sign-in, allauth, the admin, logout, websockets, commands); the token's
+day write outside the projects with and without `NOWAIT`; no deadlock
+cycle with a first token write, deactivation, reset or a move into
+single sign-on; the admin's sign-in lock order.
+
+**To fix**
+
+1. Notifications: a merge carries an adding to the target, then a
+   to-do mentioning a watcher of the source moves out of their sight:
+   they're told nothing, `told_anyway()` asks for a subscription to the
+   target older than the event, which `_merge_subscribers()` makes at
+   the merge (`activity/notify.py:502-509`, `items/operations.py:4144`);
+   `forget_mentions()` asks it too.
+2. Notifications: a retry of "added N to-dos" keeps its old count after
+   a mention is edited out of a to-do moved away: `_changed_additions()`
+   looks for trash, move and restore only (`outbox/sending.py:584-620`).
+3. Lantern: an adding emptied by trashing comes back unread after a
+   restore for people without mails (and digest people until their
+   digest): only claimed notifications are deleted
+   (`activity/mails.py:857-859,978`; `todos-from-text.md` says nothing
+   is told, also after a restore).
+4. Mentions: a title starting with a fence (```` ``` ````, `~~~`) makes
+   the notes code for `mentions.update()`, which reads
+   `f"{title}\n\n{notes}"` (`items/operations.py:599` and seven more):
+   the page shows the mention, nobody is told; renaming the title later
+   tells them, credited to the renamer.
+5. Forms: `safe_labels()` runs after `max_length`
+   (`biwak/forms.py:102-126`): a title near 500 characters with an
+   address label grows past it, a 500 (round 21's 7 in the page forms);
+   the API's 400 names the resolved length.
+6. Mentions: `resolve()` (API, mail replies) writes the syntax after a
+   backslash or `!`: `Thanks \@Bob` shows the raw syntax, `Done!@Bob` an
+   image (`activity/mentions.py:61,415-423`).
+7. Add from text: a mention between escaped backticks
+   (`` \`x [@Bob](person:N) y\` ``) is code in the title, shown raw and
+   not told (`items/from_text.py:132,159`); a URL right before a mention
+   is linkified with it.
+8. Sign-in reset: an authenticator app (and a passkey, once
+   `passkey_offer_done`) turned on by the person's own session while
+   the reset runs survives it: the insert waits only at commit, unseen
+   by the query hooks (`accounts/signin.py:349-372`,
+   `organizations/activation.py:430-448`).
+9. Pages: a session request refused during a real deactivation is
+   Django's 400, never the 403 page: the deactivation ended the session,
+   `SESSION_SAVE_EVERY_REQUEST` fails to save it (`access.md`: a page's
+   403).
+
+**Risks** (not shown): the feed's look ahead costs a query per 101
+older comments of a conversation (accepted as bounded); the lantern
+menu reading on without a cap, opened far more often than the page;
+the editor serializing a link over a mention chip, or `!` before a chip,
+into syntax that breaks; `@Bob` in a reference definition's title
+counted, never shown; a carry decided on a first attempt being sent at
+that moment; a client's undeliverable waiting notification carrying an
+old adding to the target's staff; a source watcher unsubscribed from the
+target still told the carried adding; two admins truly at once both
+busy (503); a person's own first token request of the day busy behind
+a reset holding their lower token; requests waiting only at commit (a
+foreign key to the actor) not judged; the hook judging early on a
+`FOR UPDATE` with a subquery on people; a token cut by a move into
+single sign-on passing `check_actor()`.
+
+**Questions**
+
+1. Notifications: once anyone was mailed about an adding, others whose
+   notification still waits (digest, quiet hours, a failing retry) are
+   never told after a merge (theirs points at the trashed source): carry
+   it for them?
+2. Notifications: an internal list merged into a visible one carries an
+   internal event, so the target's client watchers are never told:
+   accept ("internal when it happened")?
+3. Board and messages API: a pin, unpin or new comment (latest order)
+   between two pages skips or repeats a message: accept, as search?
+4. Lantern menu: only bookmarked items unread, the badge counts, the
+   menu has no "Mark all as read": offer it whenever the badge counts?
+5. Titles: read as plain text by `matches()`, `plain()` and `resolve()`
+   (a title isn't Markdown, `todos-from-text.md`), separately from the
+   notes (fixes 4 and 7)?
+6. Add from text: a first line that's a quote keeps its mention escaped
+   in the title (the line as written): take `_plain()` for quotes?
+7. Mentions: one leaving code by an edit that doesn't type it: new and
+   told (now), or not new, as file references (`files.md`)?
+8. API: a title `resolve()` makes longer than 500: refused with a
+   message saying mentions count as written out?
+9. Sign-in reset: authenticator apps and passkeys made by the person's
+   own request during it refused too (8)?
+10. A session request not refused that commits while its person is
+    reset or deactivated answers 400 with its change kept: don't save an
+    ended session (the response stands), and refused ones get the 403
+    page (9)?
