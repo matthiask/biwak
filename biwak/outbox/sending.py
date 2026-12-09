@@ -388,12 +388,18 @@ def _not_theirs(row):
     return "Not sent: the recipient doesn't get the question's summaries any more."
 
 
-def dropped_summaries(person):
-    """The occurrences of the person's check-in summaries waiting for a
-    retry which ``_not_theirs()`` drops now: switched to a mail each,
-    their answers go as their own mails
+def dropped_summaries(person, *, now=None):
+    """Gives up the person's check-in summaries waiting for a retry which
+    ``_not_theirs()`` drops now (switched to a mail each), quietly; returns
+    their occurrences, whose answers go as their own mails
     (``checkins.operations._tell_unsummarized()``, decided 2026-12-08 by
-    the user, verification round 20: lost)"""
+    the user, verification round 20: lost). Given up at the switch, not
+    left for the retry to drop (found 2026-12-09, verification round 22:
+    switched back to the summary after the answers' mails went, the retry
+    went too; and the summary's first attempt right after its commit,
+    which doesn't ask ``_not_theirs()``, went besides the answers' mails).
+    Waits for a row being sent: sent, its answers were in it."""
+    now = now or timezone.now()
     rows = OutgoingMail.objects.filter(
         kind=Kind.CHECKIN,
         person=person,
@@ -401,7 +407,15 @@ def dropped_summaries(person):
         given_up_at=None,
         source__has_key="occurrences",
     )
-    return {pk for row in rows if _not_theirs(row) for pk in row.source["occurrences"]}
+    found = set()
+    for pk in rows.order_by("pk").values_list("pk", flat=True):
+        row = OutgoingMail.objects.pending().select_for_update().filter(pk=pk).first()
+        if row is None or row.sent_at is not None:
+            continue
+        if reason := _not_theirs(row):
+            _give_up(row, now, " ".join(p for p in [reason, row.last_error] if p))
+            found.update(row.source["occurrences"])
+    return found
 
 
 def _changed_comments(notifications, built_at):
