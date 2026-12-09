@@ -10,7 +10,7 @@ from django.core.management import call_command
 from django.test import TestCase, override_settings
 from django.utils import timezone
 
-from biwak.accounts.models import APIToken
+from biwak.accounts.models import APIToken, MailDelivery
 from biwak.activity import lantern
 from biwak.activity.mails import send_mails
 from biwak.activity.mentions import syntax
@@ -470,3 +470,74 @@ class MergedTest(AddedTodosBase, TestCase):
         )
         self.merge()
         self.assertEqual(self.mailed(), {})
+
+    def test_read_in_the_lantern_then_merged_days_later(self):
+        """Read, nothing of it waits: not carried (found 2026-12-09,
+        verification round 22: taken for a notification still waiting)"""
+        dan = person("Dan")
+        self.project.memberships.create(user=dan)
+        subscribe(dan, self.list)
+        subscribe(self.bob, self.target)
+        event = self.add("- One\n- Two\n")
+        lantern.read(dan, item=self.list)
+        Event.objects.filter(pk=event.pk).update(
+            created_at=timezone.now() - dt.timedelta(days=2)
+        )
+        self.merge()
+        self.assertEqual(list(self.mailed()), [])
+
+    def test_without_mails_then_merged_days_later(self):
+        dan = person("Dan")
+        dan.mail_delivery = MailDelivery.NONE
+        dan.save()
+        self.project.memberships.create(user=dan)
+        subscribe(dan, self.list)
+        subscribe(self.bob, self.target)
+        event = self.add("- One\n- Two\n")
+        Event.objects.filter(pk=event.pk).update(
+            created_at=timezone.now() - dt.timedelta(days=2)
+        )
+        self.merge()
+        self.assertEqual(list(self.mailed()), [])
+
+    def test_read_in_the_lantern_then_merged_isnt_told_again(self):
+        """Carried, the reader isn't told again, also when the merge
+        subscribes them to the target"""
+        dan = person("Dan")
+        self.project.memberships.create(user=dan)
+        subscribe(dan, self.list)
+        subscribe(self.bob, self.target)
+        self.add("- One\n- Two\n")
+        lantern.read(dan, item=self.list)
+        self.merge()
+        self.assertEqual(list(self.mailed()), [self.bob.email])
+        self.assertIsNotNone(Notification.objects.get(user=dan).read_at)
+
+    def test_a_failed_mail_waiting_for_its_retry_is_carried(self):
+        """As unmailed (decided 2026-12-09 by the user, verification round
+        22: the retry was dropped with the trashed source, nobody told)"""
+        dan = person("Dan")
+        self.project.memberships.create(user=dan)
+        subscribe(dan, self.list)
+        subscribe(self.bob, self.target)
+        self.add("- One\n- Two\n")
+        later = timezone.now() + dt.timedelta(minutes=11)
+        with (
+            failing(),
+            self.assertLogs("biwak.outbox.sending", "WARNING"),
+            self.captureOnCommitCallbacks(execute=True),
+        ):
+            send_mails(now=later)
+        mail.outbox.clear()
+        with time_machine.travel(later + dt.timedelta(minutes=1), tick=False):
+            self.merge()
+        at = later + dt.timedelta(hours=1)
+        with self.captureOnCommitCallbacks(execute=True):
+            outbox.retry(now=at)
+            send_mails(now=at + dt.timedelta(minutes=11))
+            outbox.retry(now=at + dt.timedelta(minutes=11))
+        mailed = sorted(m.to[0] for m in mail.outbox)
+        self.assertEqual(mailed, sorted([dan.email, self.bob.email]))
+        for m in mail.outbox:
+            self.assertIn("Ada Example added 2 to-dos.", m.body)
+            self.assertIn(f"/lists/{self.target.pk}/", m.body)

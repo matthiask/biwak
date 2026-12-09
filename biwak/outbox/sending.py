@@ -609,7 +609,6 @@ def _rebuild(row, now):
     from text of which one was trashed, moved or restored since
     (``_changed_additions()``, found 2026-12-08, verification round 21). The row is given up quietly,
     saying so. Returns whether it rebuilt."""
-    from biwak.accounts.quiet import mails_held
     from biwak.activity.models import Notification
     from biwak.activity.notify import answers_not_wanted
     from biwak.activity.operations import unsubscribed_since
@@ -649,6 +648,16 @@ def _rebuild(row, now):
     else:
         return False
     Notification.objects.filter(pk__in=deleted).delete()
+    _build_again(row, person, notifications, now, reason, deleted=deleted)
+    return True
+
+
+def _build_again(row, person, notifications, now, reason, *, deleted=()):
+    """``_rebuild()``'s end: the notifications (but ``deleted``) wait again
+    for the next ``send_mails``, the row is given up quietly, saying
+    ``reason``"""
+    from biwak.accounts.quiet import mails_held
+
     held_at = None
     if mails_held(person, now):
         held_at = now
@@ -673,7 +682,37 @@ def _rebuild(row, now):
         " ".join(part for part in [reason, row.last_error] if part),
         notifications=[n.pk for n in notifications],
     )
-    return True
+
+
+def build_again(notifications, reason, *, now=None):
+    """The mails waiting for a retry which tell about these notifications
+    (their IDs) aren't sent but built again, as ``_rebuild()`` does: all
+    their notifications wait again, as never mailed, for the next
+    ``send_mails``. A list merged into another carries an adding whose
+    mail waits for its retry this way (``items.operations._carry_additions()``,
+    decided 2026-12-09 by the user, verification round 22: the retry was
+    dropped with the trashed source, nobody was told). Waits for a row
+    being sent (its second step): sent, it's left alone. Returns the IDs
+    of the notifications put back."""
+    now = now or timezone.now()
+    rows = (
+        OutgoingMail.objects
+        .pending()
+        .filter(sent_at=None, notifications__in=notifications)
+        .distinct()
+        .order_by("pk")
+    )
+    put_back = []
+    for pk in rows.values_list("pk", flat=True):
+        row = OutgoingMail.objects.pending().select_for_update().filter(pk=pk).first()
+        if row is None:
+            continue
+        person, mailed = _mailed(row)
+        if person is None:
+            continue
+        _build_again(row, person, mailed, now, reason)
+        put_back += [n.pk for n in mailed]
+    return put_back
 
 
 def _narrow(row, now):

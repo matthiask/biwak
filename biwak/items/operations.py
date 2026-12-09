@@ -4077,23 +4077,68 @@ def _carry_additions(source, target):
     the target's adding: their event moves to the target, whose watchers
     are told after the commit, those of the source told already once
     (decided 2026-12-08 by the user, verification round 21: to-dos were
-    added there; the trashed source's event told nobody)"""
-    from biwak.activity.mails import MERGE_AFTER
+    added there; the trashed source's event told nobody).
+    Waiting: unsent, unread, not marked unread, of a person who gets mails
+    (found 2026-12-09, verification round 22: one read in the lantern, or
+    of a person without mails, was taken for waiting days later). A mail
+    failed and waiting for its retry isn't mailed: the adding is carried,
+    the mail built again for the target (``outbox.sending.build_again()``;
+    decided 2026-12-09 by the user, verification round 22: the retry was
+    dropped with the trashed source, nobody was told)."""
+    from biwak.accounts.models import MailDelivery
+    from biwak.activity.mails import MAILABLE, MERGE_AFTER
     from biwak.activity.models import Notification
-    from biwak.activity.notify import notify
+    from biwak.outbox.sending import build_again
 
     recent = timezone.now() - MERGE_AFTER
     for event in Event.objects.filter(item=source, action=Action.ADDED_TODOS):
         notifications = Notification.objects.filter(event=event)
-        if notifications.filter(sent_at__isnull=False, skipped=False).exists():
-            continue
+        retrying = notifications.filter(
+            sent_at__isnull=False,
+            skipped=False,
+            mail__isnull=False,
+            mail__sent_at=None,
+            mail__next_attempt_at__isnull=False,
+        )
         if (
-            event.created_at < recent
-            and not notifications.filter(sent_at=None).exists()
+            notifications
+            .filter(sent_at__isnull=False, skipped=False)
+            .exclude(pk__in=retrying.values("pk"))
+            .exists()
         ):
             continue
+        waiting = notifications.filter(
+            **MAILABLE,
+            user__is_active=True,
+            user__mail_undeliverable_at=None,
+        ).exclude(user__mail_delivery=MailDelivery.NONE)
+        if event.created_at < recent and not waiting.exists() and not retrying.exists():
+            continue
+        build_again(
+            list(retrying.values_list("pk", flat=True)),
+            "Not sent: its list was merged into another, the mail is built again.",
+        )
         Event.objects.filter(pk=event.pk).update(item=target)
-        transaction.on_commit(lambda pk=event.pk: notify(pk), robust=True)
+        transaction.on_commit(lambda pk=event.pk: _tell_carried(pk), robust=True)
+
+
+def _tell_carried(event_pk):
+    """The carried adding's event tells those it didn't tell yet: the
+    target's watchers, not again who has its notification (read in the
+    lantern, or waiting: found 2026-12-09, verification round 22, a
+    reader the merge made a watcher of the target got it unread and
+    mailed again)"""
+    from biwak.activity.models import Notification
+    from biwak.activity.notify import candidates, notify
+
+    event = Event.objects.select_related("item").filter(pk=event_pk).first()
+    if event is None or event.item is None:
+        return
+    told = set(Notification.objects.filter(event=event).values_list("user", flat=True))
+    notify(
+        event_pk,
+        only=set(candidates(event).values_list("pk", flat=True)) - told,
+    )
 
 
 def _merge_subscribers(source, target):
