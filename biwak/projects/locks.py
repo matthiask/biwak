@@ -119,11 +119,12 @@ class SignedOut(Exception):
     came with deleted or its session ended (a deactivation, a sign-in
     reset), before it got its first project lock or its first lock of a
     person's or an organization's row (``check_actor()``): refused,
-    nothing written"""
+    nothing written. ``deactivated`` tells the two apart for the page."""
 
-    def __init__(self, user):
+    def __init__(self, user, *, deactivated=True):
         super().__init__(f"{user} was deactivated or their token deleted meanwhile")
         self.user = user
+        self.deactivated = deactivated
 
 
 def is_busy(exc):
@@ -353,7 +354,10 @@ def check_actor():
     if token is None and (session := _stored_session(request)) is not None:
         found = found.filter(Exists(session))
     if not found.exists():
-        raise SignedOut(user)
+        raise SignedOut(
+            user,
+            deactivated=not User.objects.filter(pk=user.pk, is_active=True).exists(),
+        )
 
 
 # A row of a person or an organization locked or written: what a
@@ -1091,10 +1095,18 @@ class RefusedMiddleware:
         elif isinstance(exception, Gone):
             status, message = 410, str(exception)
         elif isinstance(exception, SignedOut):
+            # The page, not Django's 400 for saving the ended session
+            # (``accounts.sessions``, verification round 23)
             status = 403
-            message = gettext("%(name)s has been deactivated.") % {
-                "name": exception.user
-            }
+            if exception.deactivated:
+                message = gettext("%(name)s has been deactivated.") % {
+                    "name": exception.user
+                }
+            else:
+                # Their session ended by a sign-in reset
+                message = gettext(
+                    "You have been signed out meanwhile. Please sign in again."
+                )
         else:
             return None
         return render(request, "refused.html", {"message": message}, status=status)
