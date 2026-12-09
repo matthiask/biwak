@@ -278,7 +278,9 @@ def _completed_page(todos, *, size, before=None):
     more = len(rows) > size
     rows = rows[:size]
     cursor = None
-    if more:
+    # None asked for (the count read as 0, one completed since): none
+    # shown, no cursor (verification round 22)
+    if more and rows:
         last = rows[-1]
         cursor = cursors.encode(last.todo.completed_at, last.pk)
     return rows, cursor
