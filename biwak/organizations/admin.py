@@ -147,9 +147,17 @@ class OrganizationAdmin(admin.ReadWriteModelAdmin):
             # (merged meanwhile, found 2026-12-04, the risks of verification
             # round 15: the form's new name); the operations read it again
             setattr(obj, name, value)
-        if values["signin"] == SignIn.SSO_REQUIRED:
+        if (
+            values["signin"] == SignIn.SSO_REQUIRED
+            or Organization.objects.filter(
+                pk=obj.pk, signin=SignIn.SSO_REQUIRED
+            ).exists()
+        ):
             # Then the sign-in of its people, who may have to use single
-            # sign-on now (``org_ops.lock_sign_in_of()``)
+            # sign-on now (``org_ops.lock_sign_in_of()``); also when it
+            # requires it as stored, which ``update_organization()`` reads
+            # (found 2026-12-09, verification round 22: allowing it while
+            # marking it the own one locked them after the rows)
             org_ops.lock_sign_in_of(org=obj)
         marking = values["kind"] == Kind.OWN and unchanged["kind"] != Kind.OWN
         if marking:

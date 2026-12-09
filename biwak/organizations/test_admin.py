@@ -8,7 +8,7 @@ from biwak.organizations import operations as org_ops
 from biwak.organizations.admin import OrganizationAdmin
 from biwak.organizations.models import Kind, Organization
 from biwak.projects import locks
-from biwak.test_utils import SSO_PROVIDERS, organization, person
+from biwak.test_utils import SSO_PROVIDERS, organization, person, project
 
 
 class AdminTest(TestCase):
@@ -231,3 +231,38 @@ class ChangedMeanwhileTest(TestCase):
             "Example Agency was merged into another one or deleted meanwhile.",
         )
         self.assertNotContains(response, "Example Agency Renamed")
+
+
+@override_settings(SOCIALACCOUNT_PROVIDERS=SSO_PROVIDERS)
+class MarkingOwnWhileAllowingSingleSignOnTest(TestCase):
+    def test_saved(self):
+        """Marking an organization requiring single sign-on as the own one
+        while allowing it in the same save: the sign-in of its people is
+        locked first, as the operation reads "required" from the database
+        (found 2026-12-09, verification round 22: the form's new value
+        skipped it, a ``LockOrderError`` in tests)"""
+        root = person("Root", is_admin=True, organization=None)
+        crew = organization(
+            "Partner Crew",
+            kind=Kind.EXTERNAL,
+            domains=["partner.example"],
+            signin="sso_required",
+            idp="google",
+        )
+        ed = person("Ed", organization=crew)
+        project("Website", members=[root, ed])
+        self.client.force_login(root)
+        response = self.client.post(
+            f"/admin/organizations/organization/{crew.pk}/change/",
+            {
+                "name": "Partner Crew",
+                "domains": "partner.example",
+                "kind": "own",
+                "signin": "sso_allowed",
+                "idp": "google",
+                "tenant_id": "",
+            },
+        )
+        self.assertEqual(response.status_code, 302)
+        crew.refresh_from_db()
+        self.assertEqual((crew.kind, crew.signin), (Kind.OWN, "sso_allowed"))

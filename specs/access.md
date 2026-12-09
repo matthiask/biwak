@@ -547,7 +547,10 @@ on the hot path.
     verification round 21: their own request, or a sign-in recording its
     authenticator's use, deadlocked with it): the people moving in, or
     all the organization's people before its row
-    (`org_ops.lock_sign_in_of()`). Read before the locks, somebody who
+    (`org_ops.lock_sign_in_of()`; the Django admin's save when the form
+    requires it or the organization does as stored, which the operations
+    read: found 2026-12-09, verification round 22, allowing it while
+    marking the organization the own one locked them after the rows). Read before the locks, somebody who
     joined meanwhile, or an organization that came to require it
     meanwhile, is "busy, try again" (`org_ops.check_sign_in_locked()`);
     under `CHECK_LOCK_ORDER` `enforce_required()` without their sign-in
