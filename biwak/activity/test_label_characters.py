@@ -62,6 +62,21 @@ class SafeLabelsTest(TestCase):
         text = f"\\\\[@Bo`b](person:{pk})"
         self.assertEqual(mentions.safe_labels(text), f"\\\\[@Bob](person:{pk})")
 
+    def test_any_number_of_backslashes(self):
+        # Verification round 22: the check was four deep, 5, 7, 9 and 11
+        # backslashes still started a mention; an odd count escapes the
+        # bracket, as the pages read it
+        pk = self.bob.pk
+        for count in range(13):
+            text = "\\" * count + f"[@Bob](person:{pk})"
+            with self.subTest(count):
+                expected = set() if count % 2 else {pk}
+                self.assertEqual(mentions.mentioned_ids(text), expected)
+                # Text on the page, not a mention
+                self.assertEqual(
+                    "[@Bob]" in str(render_markdown(text)), bool(count % 2)
+                )
+
     def test_plain_keeps_the_sentence(self):
         ada = person("Ada")
         site = project(members=[ada, self.bob])

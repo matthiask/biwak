@@ -42,11 +42,13 @@ from biwak.projects.models import knows_everybody, knows_people_of
 # reads it: "[@Bob\](person:1)" is text, not a mention (verification
 # round 20's risks), "[@Cleo \[x\]](person:1)" (the editor's escaped
 # brackets) a mention. As the pages' parser, an escaped "\[" doesn't start
-# one (an escaped backslash before it doesn't escape it), and an unescaped
-# "[" in the label ends the match there: "\[@all\] … [@Bob](person:1)"
-# and "[@Bob\](person:1) … [@Ann](person:2)" mention only Bob and Ann
-# (verification round 21: the match ran from the first to the last, the
-# backticks between stripped in every save).
+# one, and an unescaped "[" in the label ends the match there: "\[@all\] …
+# [@Bob](person:1)" and "[@Bob\](person:1) … [@Ann](person:2)" mention
+# only Bob and Ann (verification round 21: the match ran from the first to
+# the last, the backticks between stripped in every save). The syntax
+# only: which matches are mentions says ``matches()`` (an odd number of
+# backslashes before it, any number, escapes the bracket; verification
+# round 22: the lookbehind below, four deep, took 5, 7, 9 for mentions).
 _UNESCAPED = ""
 for _depth in range(4):
     # Not preceded by a backslash which isn't escaped itself; four deep
@@ -120,8 +122,35 @@ def others(ids, people, item=None, *, public=False, project=None):
     return {pk: label(user) for pk, user in users.items()}
 
 
+def _escaped(text, position):
+    """Whether an odd number of backslashes is before ``position``"""
+    start = position
+    while start and text[start - 1] == "\\":
+        start -= 1
+    return (position - start) % 2 == 1
+
+
+def matches(text):
+    """The matches of ``MENTION`` in ``text`` which are mentions, as the
+    pages and the editors read them"""
+    text = str(text or "")
+    if "](person:" not in text:
+        return []
+    return [m for m in MENTION.finditer(text) if not _escaped(text, m.start())]
+
+
+def sub(function, text):
+    """``MENTION.sub(function, text)`` for the mentions (``matches()``),
+    everything else as written"""
+    text = str(text or "")
+    starts = {m.start() for m in matches(text)}
+    if not starts:
+        return text
+    return MENTION.sub(lambda m: function(m) if m.start() in starts else m[0], text)
+
+
 def mentioned_ids(text):
-    return {int(match[2]) for match in MENTION.finditer(text or "")}
+    return {int(match[2]) for match in matches(text)}
 
 
 def mentionable_people(item):
@@ -163,7 +192,7 @@ def plain(text, item=None):
             return f"@{label(match[1])}"
         return f"@{match[1]}"
 
-    return MENTION.sub(show, text)
+    return sub(show, text)
 
 
 def editor_names(text, item=None, *, project=None):
@@ -178,7 +207,7 @@ def editor_names(text, item=None, *, project=None):
     if "](person:" not in text:
         return {}
     labels = {}
-    for match in MENTION.finditer(text):
+    for match in matches(text):
         labels.setdefault(int(match[2]), match[1])
     stale_ids = {
         pk
@@ -378,7 +407,7 @@ def safe_labels(text, previous=""):
     unchanged changes nothing (found 2026-11-29, verification round 9)."""
     if "](person:" not in (text or ""):
         return text
-    kept = {match[0] for match in MENTION.finditer(previous or "")}
+    kept = {match[0] for match in matches(previous)}
     written = unknown(mentioned_ids(text), {})
 
     def label(match):
@@ -391,7 +420,7 @@ def safe_labels(text, previous=""):
             return match[0]
         return f"[@{clean}](person:{match[2]})"
 
-    return MENTION.sub(label, text)
+    return sub(label, text)
 
 
 def update(item, text, *, comment=None, actor, event=None, previous="", credit=None):

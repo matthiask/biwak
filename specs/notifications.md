@@ -199,7 +199,10 @@ outside changed nothing but fields the batch changed (decided
   is text everywhere, not a mention to the server and text to the pages
   (`mentions.MENTION`; found 2026-12-08, verification round 20's
   risks). As the pages read it too, an escaped `\[` starts no mention
-  (`\\[` does) and an unescaped `[` in a label ends it, so
+  (`\\[` does; any odd number of backslashes escapes it, any even
+  number doesn't: `mentions.matches()`, decided 2026-12-09, verification
+  round 22: four deep, 5, 7, 9 and 11 still started a mention) and an
+  unescaped `[` in a label ends it, so
   ``\[@all\] run `make`, then ask [@Bob](person:12)`` and
   `[@Bob\](person:12) … [@Ann](person:13)` mention only the last one
   (found 2026-12-08, verification round 21: the match ran from the first
