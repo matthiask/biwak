@@ -191,7 +191,10 @@ outside changed nothing but fields the batch changed (decided
   them, through every entry point: the API, the CLI, mail replies, the
   pages' forms, adding from text (`mentions.safe_labels()`,
   `clean_label()`; escaped brackets stay escaped, as the editors write
-  them), and labels stored before lost them in a migration
+  them; the pages' forms in titles too, one line fields as well as
+  texts, `BootstrapMixin._clean_fields()`: found 2026-12-09,
+  verification round 22, a title's label was stored as typed, backticks
+  and addresses), and labels stored before lost them in a migration
   (`items/migrations/0033_mention_labels_cleaned.py`: labels only, not
   in code; decided 2026-12-08 by the user, verification round 20:
   hand-typed labels were stored as written). A backslash in the syntax

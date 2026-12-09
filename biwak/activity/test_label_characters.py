@@ -5,6 +5,7 @@ the rest of the paragraph); a label ending in a backslash is text, as the
 pages render it"""
 
 from django.test import TestCase
+from django.urls import reverse
 
 from biwak.accounts.models import APIToken
 from biwak.activity import mentions
@@ -182,6 +183,32 @@ class EntryPointsTest(TestCase):
             f"/todos/{self.todo.pk}/", {"form": "comment", "content": self.typed}
         )
         self.assertEqual(Comment.objects.get().content, self.stored)
+
+    def test_a_page_forms_title(self):
+        # Verification round 22: titles (one line, not a textarea) were
+        # stored as typed
+        from biwak.organizations.names import mention_label
+
+        zed = person("Zed")
+        zed.full_name = ""
+        zed.save()
+        self.project.memberships.create(user=zed)
+        neutral = mention_label(zed, "zed@example.org")
+        self.client.force_login(self.ada)
+        for typed, stored in [
+            (self.typed, self.stored),
+            (
+                f"Ask [@zed@example.org](person:{zed.pk})",
+                f"Ask [@{neutral}](person:{zed.pk})",
+            ),
+        ]:
+            with self.subTest(typed):
+                self.client.post(
+                    reverse("todo_edit", args=[self.todo.pk]),
+                    {"form": "todo", "title": typed, "notes": ""},
+                )
+                self.todo.refresh_from_db()
+                self.assertEqual(self.todo.title, stored)
 
     def test_added_from_text(self):
         ops.add_from_text(
