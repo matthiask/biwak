@@ -351,6 +351,32 @@ class LanternTest(AddedTodosBase, TestCase):
         self.assertEqual((data["unread"], data["unread_items"]), (0, 0))
         self.assertEqual(data["results"], [])
 
+    def test_emptied_then_restored_stays_untold(self):
+        """Without mails, or getting a digest, too: nothing left, nothing
+        is told, also after a restore (found 2026-12-09, verification round
+        23: only claimed notifications were deleted, the adding came back
+        unread in the lantern)"""
+        dan = person("Dan")
+        self.project.memberships.create(user=dan)
+        self.bob.mail_delivery = MailDelivery.NONE
+        self.bob.save()
+        dan.mail_delivery = MailDelivery.DIGEST
+        dan.save()
+        for user in [self.bob, dan]:
+            subscribe(user, self.list)
+        self.add("- One\n- Two\n")
+        one, two = self.todo("One"), self.todo("Two")
+        with self.captureOnCommitCallbacks(execute=True):
+            ops.trash(one, actor=self.ada)
+            ops.trash(two, actor=self.ada)
+        one.refresh_from_db()
+        with self.captureOnCommitCallbacks(execute=True):
+            ops.restore(one, actor=self.ada)
+        # The lantern, its counts, the API and pushes read these
+        self.assertFalse(
+            Notification.objects.filter(event__action=Action.ADDED_TODOS).exists()
+        )
+
 
 @override_settings(BASE_URL="https://biwak.example.org")
 class RetryTest(AddedTodosBase, TestCase):

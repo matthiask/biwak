@@ -64,7 +64,9 @@ verification round 2).
   items with completing, reopening or moves and batches, is loaded; also
   the to-dos added from text, whose "added N to-dos" with nothing left
   the menu hides: found 2026-12-08, verification round 21, the badge
-  counted it). The API answers
+  counted it; emptied by trashing or moving its to-dos away, the
+  notification goes unless it told already, so a restore doesn't bring
+  it back unread: `todos-from-text.md`). The API answers
   `unread` (notifications) and `unread_items` next to `results`;
   `biwak lantern` prints one row per item ("(+N)" for more), `--json`
   the entries. Digests are unaffected.
