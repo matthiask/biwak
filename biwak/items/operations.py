@@ -4118,7 +4118,10 @@ def _carry_additions(source, target):
             list(retrying.values_list("pk", flat=True)),
             "Not sent: its list was merged into another, the mail is built again.",
         )
-        Event.objects.filter(pk=event.pk).update(item=target)
+        # The lists it was carried from: their watchers before the adding
+        # are told anyway (``notify.told_anyway()``)
+        event.data["carried_from"] = [*event.data.get("carried_from", ()), source.pk]
+        Event.objects.filter(pk=event.pk).update(item=target, data=event.data)
         transaction.on_commit(lambda pk=event.pk: _tell_carried(pk), robust=True)
 
 

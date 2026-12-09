@@ -136,6 +136,8 @@ def event_out(event, user):
     # Whom a removed mention no longer tells: ``notify()``'s bookkeeping,
     # for nobody (found 2026-12-02, verification round 13)
     data.pop("unmentioned", None)
+    # The lists a merge carried an adding from: ``told_anyway()``'s
+    data.pop("carried_from", None)
     _todo_data(user, data)
     # A column's group and list: only if the viewer may see the list now
     # (feed.add_target_groups()); else the group is null

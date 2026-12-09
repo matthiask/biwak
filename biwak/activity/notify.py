@@ -500,12 +500,18 @@ def told_anyway(event, user_id, since):
     before the mentions: the mention's time."""
     item = event.item
     if event.action == Action.ADDED_TODOS:
-        # The list's watchers (``wanting()``), watching before the mention
-        return Subscription.objects.filter(
-            item=item, user=user_id, created_at__lte=since
-        ).exists() and (
-            effective_level(User.objects.get(pk=user_id), item)
-            == NotificationLevel.EVERYTHING
+        # The list's watchers (``wanting()``), watching before the mention;
+        # carried by a merge, those of the lists it was carried from (the
+        # merge subscribed them to the target later: found 2026-12-09,
+        # verification round 23)
+        user = User.objects.get(pk=user_id)
+        return any(
+            effective_level(user, watched) == NotificationLevel.EVERYTHING
+            for watched in Item.objects.filter(
+                pk__in=[item.pk, *event.data.get("carried_from", ())],
+                subscriptions__user=user_id,
+                subscriptions__created_at__lte=since,
+            )
         )
     if event.action == Action.COMMENTED:
         since = min(since, event.created_at)

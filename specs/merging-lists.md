@@ -119,7 +119,13 @@ source, the event in its history says where it went.
   carried and the mail built again, for the target
   (`outbox.sending.build_again()`). Carried, the event tells only those
   it hasn't told yet: a reader made a watcher of the target by the
-  merge doesn't get it unread and mailed again.
+  merge doesn't get it unread and mailed again. Who watched the source
+  before the adding still counts as watching it (decided 2026-12-09,
+  verification round 23: a to-do mentioning them moved out of their
+  sight after the merge told them nothing, the merge's subscription to
+  the target being later than the mention): the event keeps the lists
+  it was carried from (`carried_from`, not in the API), which
+  `notify.told_anyway()` asks too.
 - **What stays with the source** (consistency: what's on a merged
   project rather than in it stays with it): its title, description,
   view, bookmarks of it, its subscriptions and events (but the adding

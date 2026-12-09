@@ -451,6 +451,21 @@ class MergedTest(AddedTodosBase, TestCase):
         self.merge()
         self.assertIn(self.cleo.email, self.mailed())
 
+    def test_a_watcher_of_the_source_mentioned_in_a_to_do_moved_away(self):
+        """Watching the source before the adding still tells them, the
+        to-do mentioning them moved out of their sight after the merge
+        (found 2026-12-09, verification round 23: the merge's subscription
+        to the target was later than the mention, nobody was told)"""
+        subscribe(self.cleo, self.list)
+        self.add(f"- Call {syntax(self.cleo)}\n- Other\n")
+        self.merge()
+        call = self.todo(f"Call {syntax(self.cleo)}")
+        with self.captureOnCommitCallbacks(execute=True):
+            ops.move_todos([call], todolist=self.internal, actor=self.ada)
+        body = self.mailed()[self.cleo.email]
+        self.assertIn("Ada Example added 1 to-do.", body)
+        self.assertNotIn("You were mentioned", body)
+
     def test_after_the_mail_nobody_new(self):
         dan = person("Dan")
         subscribe(dan, self.list)
