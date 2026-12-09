@@ -1189,6 +1189,25 @@ class BackAndForthTest(LanternTestCase):
         self.assertEqual([len(e) for _i, e in groups], [1])
         self.assertIsNone(cursor)
 
+    def test_menu_with_a_cancelled_pair_at_the_top(self):
+        """The menu reads on past those cancelling out until it fills its
+        limit, as a page (decided 2026-12-09, verification round 22)"""
+        self.comment(self.secret, "Older")
+        self.act(lambda: ops.complete(self.todo, actor=self.ada))
+        self.act(lambda: ops.reopen(self.todo, actor=self.ada))
+        self.assertEqual(lantern.unread_count(self.bob), 1)
+        with mock.patch.object(lantern, "MENU_UNREAD", 1):
+            _marks, unread, _read, more = lantern.menu(self.bob)
+        self.assertEqual([item.title for item, _e in unread], ["Budget"])
+        self.assertFalse(more)
+        self.comment(self.secret, "Newer")
+        self.act(lambda: ops.complete(self.todo, actor=self.ada))
+        self.act(lambda: ops.reopen(self.todo, actor=self.ada))
+        with mock.patch.object(lantern, "MENU_UNREAD", 1):
+            _marks, unread, _read, more = lantern.menu(self.bob)
+        self.assertEqual([len(e) for _i, e in unread], [1])
+        self.assertTrue(more)
+
     def test_a_read_completion_stays_and_the_reopening_shows(self):
         self.act(lambda: ops.complete(self.todo, actor=self.ada))
         lantern.read(self.bob)

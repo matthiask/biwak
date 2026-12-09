@@ -487,13 +487,12 @@ def menu(user):
     the menu; the bookmarked items aren't in the others"""
     items = bookmarked_items(user)
     marks = bookmarked(user, items)
-    unread = wanted(
-        list(
-            notifications_for(user, unread=True).exclude(event__item__in=items)[
-                : MENU_UNREAD + 1
-            ]
-        ),
+    # Reading on past those wanted() leaves out until it has its limit, as
+    # a page (decided 2026-12-09, verification round 22)
+    unread, more = read_on(
+        notifications_for(user, unread=True).exclude(event__item__in=items),
         user,
+        MENU_UNREAD,
     )
     read = wanted(
         list(
@@ -503,8 +502,6 @@ def menu(user):
         ),
         user,
     )
-    more = len(unread) > MENU_UNREAD
-    unread = unread[:MENU_UNREAD]
     prepare(unread + read, user)
     # One entry per item (decided 2026-11-23): an item with unread
     # notifications shows its read ones in its entry among the unread,
@@ -600,19 +597,10 @@ def unread(user, *, item):
     return True
 
 
-def page(user, *, unread=None, mentions=False, before=None, size=50):
-    """A page of the lantern page: ``(groups, cursor of the next page)``;
-    ``before`` the cursor of this page. The bookmarked items aren't in
-    it (``bookmarked()``)."""
-    notifications = notifications_for(user, unread=unread, mentions=mentions).exclude(
-        event__item__in=bookmarked_items(user)
-    )
-    if before:
-        at, pk = cursors.decode(before)
-        notifications = notifications.filter(cursors.older("created_at", at, pk))
-    # ``size`` of those ``wanted()`` keeps, reading on past the others, and
-    # a cursor only when one is left below them: "Older" never leads to an
-    # empty page (decided 2026-12-08, verification round 21)
+def read_on(notifications, user, size):
+    """``(rows, more)``: ``size`` of the ``notifications`` (newest first)
+    ``wanted()`` keeps, reading on past the others, and whether one is left
+    below them (the page's "Older", the menu's "More unread")"""
     rows = []
     while True:
         batch = list(notifications[: size + 1])
@@ -623,7 +611,21 @@ def page(user, *, unread=None, mentions=False, before=None, size=50):
         notifications = notifications.filter(
             cursors.older("created_at", last.created_at, last.pk)
         )
-    more = len(rows) > size
-    rows = rows[:size]
+    return rows[:size], len(rows) > size
+
+
+def page(user, *, unread=None, mentions=False, before=None, size=50):
+    """A page of the lantern page: ``(groups, cursor of the next page)``;
+    ``before`` the cursor of this page. The bookmarked items aren't in
+    it (``bookmarked()``)."""
+    notifications = notifications_for(user, unread=unread, mentions=mentions).exclude(
+        event__item__in=bookmarked_items(user)
+    )
+    if before:
+        at, pk = cursors.decode(before)
+        notifications = notifications.filter(cursors.older("created_at", at, pk))
+    # A cursor only when one is left below them: "Older" never leads to an
+    # empty page (decided 2026-12-08, verification round 21)
+    rows, more = read_on(notifications, user, size)
     cursor = cursors.encode(rows[-1].created_at, rows[-1].pk) if more else None
     return by_item(prepare(rows, user)), cursor
