@@ -4031,6 +4031,17 @@ Round 23's three open risks, one agent, in `fix38-risks`.
   the rule for items hidden for now disagree here, a question (below).
   `ListHiddenForNowTest` (`biwak/activity/test_added_todos.py`) shows
   what happens now.
+- **A sign-in finishing while a reset runs**
+  (`biwak/organizations/test_signing_in_during_reset.py`): it waits for
+  the reset at the person's row (`last_login`) or at its authenticator's
+  (recording its use), so it commits after the reset's after-commit run
+  ended the sessions. By code (also a code asked for before the reset:
+  codes last 10 minutes, `ACCOUNT_LOGIN_BY_CODE_TIMEOUT`) and by Google
+  or Microsoft (connected accounts stay, decided 2026-12-09), the new
+  session stays, as it would signing in the same way right after the
+  reset. By a passkey or an authenticator app the reset removes:
+  recording its use updates no row, Django's `DatabaseError`, a 500;
+  nobody is signed in. Not changed: a question (below).
 
 **Questions**
 
@@ -4041,3 +4052,13 @@ Round 23's three open risks, one agent, in `fix38-risks`.
    as now. It's the list that's hidden, not the adding that's emptied;
    the list's comments and edits and its to-dos' own notifications come
    back with it, and only the adding missing would look like a gap.
+2. A sign-in finishing while a reset of the person's sign-in runs keeps
+   its session (by code, Google or Microsoft); by a passkey or an app
+   the reset removes it's a 500, nobody signed in. End sessions made
+   during a reset too? Recommended: no, keep them. Such a session is the
+   one the same code or account would give a moment later, the intended
+   way back; ending it protects nothing while a code asked for before the
+   reset still works for 10 minutes after it (ending those codes would
+   be the change that protects, a question of its own). The passkey's
+   and the app's 500 should become the usual refusal ("try again"),
+   since the outcome, not signed in, is right.

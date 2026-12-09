@@ -147,7 +147,12 @@ below is what prevents that.
   verification round 22: it survived the reset; the app and passkeys
   decided 2026-12-09 by the user, verification round 23: allauth inserts
   them locking nothing, their key waited for the reset only at the
-  commit), mails through the outbox
+  commit); a sign-in finishing while the reset runs waits for it at
+  the person's row and keeps its session (by code, also one asked for
+  before the reset, and by Google or Microsoft, whose accounts stay),
+  one by a passkey or an app the reset removes fails (a 500, nobody
+  signed in; whether sessions made meanwhile should end is a question,
+  the risks of verification round 23), mails through the outbox
   (`accounts/sign_in_reset.txt`, `Kind.ACCOUNT`, from the actor, not
   to inactive people or bounced addresses). The page
   `/people/<id>/reset-sign-in/` (offered on the person's page and in the
