@@ -51,7 +51,13 @@ same for the modal, the API and the CLI:
   **to-dos**, appended at the end of their group in the text's order.
   The first line is the title, as plain text (inline Markdown removed;
   the title of a to-do isn't Markdown); a title over 500 characters is
-  cut and the whole line kept in the notes. Files referenced on the
+  cut and the whole line kept at the top of the notes, as written in
+  the text (with its Markdown, files and mentions; decided 2026-12-09 by
+  the user, verification round 22: the title was kept there, and a code
+  span of backticks at its start, without its own backticks, opened a
+  fence, so the reference to a file below was code and the file deleted
+  the next day; a line of a code block in a text without list items is
+  kept as code, indented). Files referenced on the
   first line (`![sketch.png](attachment:…)`, also as links) go into the
   notes, at the top, each a paragraph; the title keeps their names where
   they stood ("sketch.png" alone, "See sketch.png now"). The same for a

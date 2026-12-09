@@ -239,18 +239,23 @@ def as_checklist(notes):
     return "\n".join(lines)
 
 
-def _todo(title, notes, *, completed):
-    """A to-do; a title too long for the field is cut, the whole line kept
-    at the top of the notes. Not inside a mention: before it
+def _todo(title, notes, *, completed, source, files=()):
+    """A to-do, the references to ``files`` above its notes; a title too
+    long for the field is cut, the line as written (``source``) kept at
+    the top of the notes instead, with its files (decided 2026-12-09 by
+    the user, verification round 22: the title, a code span's backticks
+    without it, opened a fence there, the reference below was code and
+    the file deleted the next day). Not inside a mention: before it
     (verification round 20's risks: half a mention was the title)."""
-    if len(title) > TITLE_LENGTH:
-        notes = f"{title}\n\n{notes}" if notes else title
-        end = TITLE_LENGTH - len("…")
-        for match in MENTION.finditer(title):
-            if match.start() < end < match.end():
-                end = match.start()
-                break
-        title = f"{title[:end].rstrip()}…"
+    if len(title) <= TITLE_LENGTH:
+        return Todo(title=title, notes=_with_files(notes, files), completed=completed)
+    notes = f"{source}\n\n{notes}" if notes else source
+    end = TITLE_LENGTH - len("…")
+    for match in MENTION.finditer(title):
+        if match.start() < end < match.end():
+            end = match.start()
+            break
+    title = f"{title[:end].rstrip()}…"
     return Todo(title=title, notes=notes, completed=completed)
 
 
@@ -296,8 +301,15 @@ def _items(tokens, start, lines, people):
             completed = bool(match and (match[3] or "").lower() == "x")
         rest = _trim(_dedent(lines[begin + 1 : end], width))
         if title:
-            notes = _with_files(as_checklist("\n".join(rest)), files)
-            todos.append(_todo(title, notes, completed=completed))
+            todos.append(
+                _todo(
+                    title,
+                    as_checklist("\n".join(rest)),
+                    completed=completed,
+                    source=lines[begin][len(match[0]) if match else 0 :].strip(),
+                    files=files,
+                )
+            )
         # On to the next item of this list
         level = token.level
         index += 1
@@ -313,19 +325,25 @@ def _line_todos(token, lines, people):
     """Every non-empty line of a block as a to-do (a text without list
     items)"""
     if token.type in {"fence", "code_block"}:
-        texts = [(_literal(text), []) for text in token.content.split("\n")]
+        # The line as written, as code
+        texts = [
+            (_literal(text), [], f"    {text}") for text in token.content.split("\n")
+        ]
     else:
         begin, end = token.map
         texts = [
             (
                 _plain(child.children, first_line=False, people=people),
                 _files(child.children, first_line=False),
+                line.strip(),
             )
-            for child in (_parser.parseInline(line)[0] for line in lines[begin:end])
+            for line, child in (
+                (line, _parser.parseInline(line)[0]) for line in lines[begin:end]
+            )
         ]
     return [
-        _todo(" ".join(text.split()), _with_files("", files), completed=False)
-        for text, files in texts
+        _todo(" ".join(text.split()), "", completed=False, source=source, files=files)
+        for text, files, source in texts
         if text.strip()
     ]
 

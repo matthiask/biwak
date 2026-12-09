@@ -358,6 +358,20 @@ class AttachmentsTest(Fixture, TestCase):
         self.assertEqual(see.todo.notes, f"{other.markdown}\n\nmore")
         self.assertEqual(Attachment.objects.get(pk=other.pk).item_id, see.pk)
 
+    def test_a_file_on_a_long_line(self):
+        """The notes start with the line as written (decided 2026-12-09 by
+        the user, verification round 22: the title, a code span's
+        backticks without it, opened a fence there, the file's reference
+        was code and the file deleted the next day)"""
+        for start in ["plain", "`` ``` ``"]:
+            with self.subTest(start):
+                file = upload(self.project, self.ada)
+                line = f"{start} {'x' * 500} {file.markdown}"
+                ops.add_from_text(self.list, f"- {line}\n  more\n", actor=self.ada)
+                todo = Item.objects.filter(parent=self.list).latest("pk")
+                self.assertEqual(todo.todo.notes, f"{line}\n\nmore")
+                self.assertEqual(Attachment.objects.get(pk=file.pk).item_id, todo.pk)
+
     def test_a_file_on_a_line_of_plain_text(self):
         file = upload(self.project, self.ada)
         ops.add_from_text(self.list, f"Look at {file.markdown}\n", actor=self.ada)
@@ -575,8 +589,12 @@ class AddressLabelsTest(Fixture, TestCase):
         todo = from_text.parse(f"- {self.line}\n").todos[0]
         self.assertLessEqual(len(todo.title), 500)
         self.assertEqual(todo.title, "x" * 470 + "…")
+        # The line as written; saving makes the label neutral
+        self.assertEqual(todo.notes, self.line)
+        ops.add_from_text(self.list, f"- {self.line}\n", actor=self.ada)
+        todo = Item.objects.get(parent=self.list, title__startswith="xxx")
         self.assertEqual(
-            todo.notes, f"{'x' * 470} [@{self.someone}](person:{self.zed.pk})"
+            todo.todo.notes, f"{'x' * 470} [@{self.someone}](person:{self.zed.pk})"
         )
 
     def test_a_file_through_the_page(self):
