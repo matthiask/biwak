@@ -129,9 +129,9 @@ building; everything older is settled (see the rounds):
 - The import's first run is near its query budget (`QueriesTest`).
 - `TilesTest.test_the_trash_for_the_selection` failed once under heavy
   load: ignored unless it fails again (the user).
-- After the next deploy, `check_visibility` lists items in another
-  project than their parent (what round 6's first bug may have left in
-  production's data).
+
+`check_visibility` in production found no differences (2026-12-09, the
+user): round 6's first bug left nothing behind.
 
 Found while building round 6 and fixed on 2026-11-29 (each in its
 part's spec): answering a question trashed meanwhile is refused under
