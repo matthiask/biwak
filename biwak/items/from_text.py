@@ -272,13 +272,19 @@ def _items(tokens, start, lines, people):
         begin, end = token.map
         match = _ITEM.match(lines[begin])
         width = len(match[0].expandtabs(4)) if match else 2
-        # The first line: the inline tokens of its paragraph (or heading)
-        inline = tokens[index + 2] if index + 2 < len(tokens) else None
+        # The first line: the inline tokens of its paragraph (or heading),
+        # also in a quote, read like the others (decided 2026-12-09 by the
+        # user, verification round 23: the line as written kept its
+        # mention escaped)
+        block = index + 1
+        while tokens[block].type == "blockquote_open" and tokens[block].map[0] == begin:
+            block += 1
+        inline = tokens[block + 1] if block + 1 < len(tokens) else None
         if not (
             inline is not None
             and inline.type == "inline"
-            and tokens[index + 1].type in {"paragraph_open", "heading_open"}
-            and tokens[index + 1].map[0] == begin
+            and tokens[block].type in {"paragraph_open", "heading_open"}
+            and tokens[block].map[0] == begin
         ):
             inline = None
         children = list(inline.children) if inline is not None else []
@@ -293,8 +299,7 @@ def _items(tokens, start, lines, people):
         title = _plain(children, people=people)
         files = _files(children)
         if inline is None:
-            # Nothing, or code or a quote right after the marker: the line
-            # as written
+            # Nothing, or code right after the marker: the line as written
             title = _literal(
                 " ".join(lines[begin][len(match[0]) if match else 0 :].split())
             )

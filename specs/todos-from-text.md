@@ -57,7 +57,12 @@ same for the modal, the API and the CLI:
   span of backticks at its start, without its own backticks, opened a
   fence, so the reference to a file below was code and the file deleted
   the next day; a line of a code block in a text without list items is
-  kept as code, indented). Files referenced on the
+  kept as code, indented). A first line that's a quote
+  (`- > Ask [@Bob](person:12)`, also nested) is read like the others:
+  "Ask [@Bob](person:12)", its mention a mention (decided 2026-12-09 by
+  the user, verification round 23: the line as written kept it escaped,
+  "> Ask \[@Bob](person:12)"); code right after the marker stays the
+  line as written. Files referenced on the
   first line (`![sketch.png](attachment:…)`, also as links) go into the
   notes, at the top, each a paragraph; the title keeps their names where
   they stood ("sketch.png" alone, "See sketch.png now"). The same for a
