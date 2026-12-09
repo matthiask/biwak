@@ -4018,3 +4018,26 @@ Round 23's three open risks, one agent, in `fix38-risks`.
   for a lock (`pg_blocking_pids()`) or the second has finished (a
   `NOWAIT` refusal), at most 10 s; `RaceTest` shows it with a second
   slower to start than the old pause.
+- **An adding emptied by its list leaving someone's sight** (trashed,
+  made internal, the client removed from the project), then shown
+  again: it comes back unread (lantern, its counts, the API, pushes),
+  and the mail due while hidden was marked sent without a mail, so
+  nothing is mailed late: the rule for items hidden for now
+  (`notifications.md`, `mails._unseen()`), which every other
+  notification of the list and of its to-dos follows too.
+  `forget_emptied()` runs only when to-dos are trashed or moved away one
+  by one. Not changed: the decided rule for addings ("nothing left,
+  nothing is told, also after a restore", `todos-from-text.md`) and
+  the rule for items hidden for now disagree here, a question (below).
+  `ListHiddenForNowTest` (`biwak/activity/test_added_todos.py`) shows
+  what happens now.
+
+**Questions**
+
+1. An "added N to-dos" whose whole list left the reader's sight (list
+   trashed or made internal, the reader removed from the project), then
+   shown again: back unread, as every notification of an item hidden for
+   now (now), or deleted as when its to-dos leave one by one? Recommended:
+   as now. It's the list that's hidden, not the adding that's emptied;
+   the list's comments and edits and its to-dos' own notifications come
+   back with it, and only the adding missing would look like a gap.
