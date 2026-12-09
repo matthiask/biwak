@@ -270,6 +270,20 @@ class LiveTest(TestCase):
         }
         self.assertEqual(mentioned, {self.ada: [dora.pk], self.bob: None})
 
+    def test_a_mention_typed_next_to_one_in_code(self):
+        """Saved with the syntax in code, Bob types a mention next to it:
+        his, and told (decided 2026-12-09 by the user, verification round
+        23)"""
+        dora = person("Dora")
+        mention = f"[@Dora](person:{dora.pk})"
+        self.type(self.ada, f"Agenda\n\nAsk `{mention}`")
+        operations.save_live(self.doc.pk)
+        self.type(self.bob, f"Agenda\n\nAsk `{mention}` or {mention}")
+        with self.captureOnCommitCallbacks(execute=True):
+            operations.save_live(self.doc.pk)
+        event = Event.objects.get(data__has_key="mentioned")
+        self.assertEqual((event.actor, event.data["mentioned"]), (self.bob, [dora.pk]))
+
     def test_clients_mention_members_only_also_when_typing_with_others(self):
         """Bob is staff and sees the doc, but isn't a member: Cleo's mention
         of him doesn't count, Ada's does; saved again with Ada as the first

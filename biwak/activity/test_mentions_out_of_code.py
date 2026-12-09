@@ -59,3 +59,24 @@ class OutOfCodeTest(TestCase):
         ops.update_todo(todo, actor=self.cleo, notes="Ask")
         ops.update_todo(todo, actor=self.cleo, notes=f"Ask {self.bob_syntax}")
         self.assertTrue(Mention.objects.filter(item=todo, user=self.bob).exists())
+
+    def test_typed_next_to_one_in_code_is_new(self):
+        # The syntax in code already, a mention typed outside it: told
+        # (decided 2026-12-09 by the user, verification round 23)
+        for before, after in [
+            (
+                f"Ask `{self.bob_syntax}`",
+                f"Ask `{self.bob_syntax}` or {self.bob_syntax}",
+            ),
+            (f"Ask \\{self.bob_syntax}", f"Ask \\{self.bob_syntax} {self.bob_syntax}"),
+        ]:
+            with self.subTest(before):
+                todo = ops.create_todo(
+                    todolist=self.list, title="Tent", notes=before, creator=self.ada
+                )
+                ops.update_todo(todo, actor=self.cleo, notes=after)
+                self.assertTrue(
+                    Mention.objects.filter(item=todo, user=self.bob).exists()
+                )
+                edited = Event.objects.filter(item=todo).latest("pk")
+                self.assertEqual(edited.data.get("mentioned"), [self.bob.pk])
