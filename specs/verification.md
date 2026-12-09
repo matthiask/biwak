@@ -8,7 +8,7 @@ decided 2026-11-28 by the user).
 **Status:** spec written (2026-11-28); rounds 1, 2 and 3 run on
 2026-11-28; round 2's questions were answered and built the same day,
 round 3's too; rounds 4 and 5 and a second check of the risks run,
-decided and built on 2026-11-29; round 6 run, decided and built on 2026-11-29; round 7 run, decided and built on 2026-11-29; round 8 run, decided and built on 2026-11-29; round 9 run, decided and built on 2026-11-29; round 12 run, decided and built on 2026-12-02; round 13 run, decided and built on 2026-12-02, its and round 12's risks checked, decided and built the same day; round 14 run, decided and built on 2026-12-03, its risks checked, decided and built the same day; round 15 run, decided and built on 2026-12-04; rounds 16 and 17 and their risks run, decided and built the same day; round 18 run, decided and built on 2026-12-05; round 19 run, decided and built on 2026-12-07; round 20 run, decided and built on 2026-12-08; round 21 run, decided and built on 2026-12-08; round 22 run and decided on 2026-12-09. What's open now is under "Open now";
+decided and built on 2026-11-29; round 6 run, decided and built on 2026-11-29; round 7 run, decided and built on 2026-11-29; round 8 run, decided and built on 2026-11-29; round 9 run, decided and built on 2026-11-29; round 12 run, decided and built on 2026-12-02; round 13 run, decided and built on 2026-12-02, its and round 12's risks checked, decided and built the same day; round 14 run, decided and built on 2026-12-03, its risks checked, decided and built the same day; round 15 run, decided and built on 2026-12-04; rounds 16 and 17 and their risks run, decided and built the same day; round 18 run, decided and built on 2026-12-05; round 19 run, decided and built on 2026-12-07; round 20 run, decided and built on 2026-12-08; round 21 run, decided and built on 2026-12-08; round 22 run, decided and built on 2026-12-09. What's open now is under "Open now";
 the rounds below are the history (each open list says where it was
 settled).
 
@@ -3800,3 +3800,46 @@ before its first project lock (`ATOMIC_REQUESTS`).
   refused once it has the person's lock (8); the actor is judged again
   at an operation's first lock of a person's or organization's row
   too, as at the first project lock (9).
+
+Built (2026-12-09, `fix35-feed`, `fix35-mails`, `fix35-files`,
+`fix35-people`): round 22's seventeen findings and its decisions, each
+in its part's spec. Also decided while building: the feed's look ahead
+past the 50th own event counts own events and isn't capped by the
+reads (bounded by the conversations, loaded whole anyway); the
+lantern's page and menu share `read_on()`; the CLI follows the whole
+`next` URL (0.101.4; older CLIs not refused); a merge tells only people
+with no notification of the adding yet, a mail given up counts as not
+mailed but not as waiting (carried within `MERGE_AFTER` only), a
+carried failed retry is built again whole; a person told as mentioned
+whose mention left their sight still gets the adding when they watched
+the list before (`told_anyway()`), not marked "mentioned" and left out
+of "Mentions only"; the count checks the adding's own mentioning to-dos
+with a mention of them now, not the mentions' dates; switching to "a
+mail each" gives the waiting summary retry up at once, under the row's
+lock (both findings 6 and 7); `MENTION` stays for the migrations, the
+new `mentions.matches()` and `sub()` take any odd number of
+backslashes; file references' `spans()` also record links, mention
+links and images; a title keeps only the mention syntax's escapes
+(`\[@Bob](person:12)`), other escapes dropped as before; backticks
+inside a mention's label hide nothing (saving strips them); where code
+or a link can't be placed the mention counts, as file references; a
+long line from a code block goes into the notes indented; every string
+field of a form gets `safe_labels()`; the actor is judged at the first
+lock or write of a person's or organization's row by a query hook on
+every connection (`locks._judge_at_peoples_rows()`, web requests only,
+one query), like the lock order check; a session request refused after
+a reset ends with Django's 400 (`SessionInterrupted`), nothing
+written; a day's first token write marks the request
+(`locks.token_written()`), and a later `lock_sign_in()` in a
+transaction holding sign-in rows locks with `NOWAIT` (busy instead of a
+deadlock); the admin locks sign-in first when the form or the stored
+value requires single sign-on.
+
+**Open** (risks, not shown): existing `Mention` rows for mentions in
+code stay until the text is saved again; hand-written `(<person:N>)`
+and titled mention links in notes and texts are mentions to the pages
+and the editor, not to the server; removing someone from a project
+rebuilds waiting "added N to-dos" retries of the project; `NOWAIT` can
+answer busy where no deadlock would have come; the admin reads the
+stored "required" before its locks; a to-do completed between the
+completed count and the page's read stays hidden until a reload.
