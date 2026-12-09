@@ -367,7 +367,12 @@ outside changed nothing but fields the batch changed (decided
   `@address` only to people whose address they may see
   (`shows_email()`), otherwise it stays text (decided 2026-11-29 by the
   user, verification round 7: any member's address resolved, which let
-  clients test addresses).
+  clients test addresses). Not in code spans and blocks, URLs (also
+  those the pages link, `www.…`), links' texts and destinations and
+  images' descriptions: they stay as written (`mentions.resolve()`;
+  decided 2026-12-09 by the user, verification round 22:
+  `https://medium.com/@bob/post` became a mention, the URL broken and
+  Bob told, and one in a link's text nested a link in it).
 
 ## Levels
 

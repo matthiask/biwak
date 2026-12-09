@@ -239,6 +239,13 @@ def inside(ranges, position):
     return index >= 0 and ranges[index][0] <= position < ranges[index][1]
 
 
+def urls(text):
+    """linkify-it's matches in ``text``: the URLs (and addresses) the pages'
+    parser links outside code and links, with ``index``, ``last_index``
+    and ``schema``"""
+    return _parser().linkify.match(text or "") or []
+
+
 # Migration 0033's name for it
 _in = inside
 

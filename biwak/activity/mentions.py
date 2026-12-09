@@ -59,6 +59,8 @@ MENTION = re.compile(_UNESCAPED + r"\[@((?:[^\[\]\n\\]|\\.)*)\]\(person:(\d+)\)"
 # ``@ada@example.org``, or ``@Ada`` when exactly one person matches
 MENTION_EMAIL = re.compile(r"(?<![\w@\[])@([\w.+-]+@[\w-]+(?:\.[\w-]+)+)")
 MENTION_NAME = re.compile(r"(?<![\w@\[])@([^\W\d_][\w-]*)(?![\w@-])")
+# Either, in one pass (``resolve()``)
+_WRITTEN = re.compile(f"{MENTION_EMAIL.pattern}|{MENTION_NAME.pattern}")
 
 # How many people the list offers at most
 LIMIT = 10
@@ -386,7 +388,7 @@ def resolve(item, text, *, author, previous=""):
         return syntax(user, author) if user else match[0]
 
     def name(match):
-        word = match[1].lower()
+        word = match[2].lower()
         found = [
             user
             for user in people
@@ -398,16 +400,27 @@ def resolve(item, text, *, author, previous=""):
         ]
         return syntax(found[0], author) if len(found) == 1 else match[0]
 
-    # Not inside the syntax: split it out first; its labels made safe for
-    # every reader (``safe_labels()``), e.g. the API's ``short_name``
-    parts = MENTION.split(safe_labels(text, previous))
-    result = []
-    for index in range(0, len(parts), 3):
-        chunk = MENTION_EMAIL.sub(email, parts[index])
-        result.append(MENTION_NAME.sub(name, chunk))
-        if index + 2 < len(parts):
-            result.append(f"[@{parts[index + 1]}](person:{parts[index + 2]})")
-    return "".join(result)
+    # The syntax's labels made safe for every reader (``safe_labels()``),
+    # e.g. the API's ``short_name``
+    text = safe_labels(text, previous)
+    # Not inside the syntax, nor in code, URLs and links' texts (decided
+    # 2026-12-09 by the user, verification round 22: a URL was broken, a
+    # mention nested in a link's text), as the pages read the text
+    skip = [(m.start(), m.end()) for m in MENTION.finditer(text)]
+    spans = references.spans(text)
+    skip += spans["code"] + spans["link"] + spans["person"] + spans["image"]
+    skip += [
+        (link.index, link.last_index)
+        for link in references.urls(text)
+        if link.schema != "mailto:"
+    ]
+
+    def replace(match):
+        if any(start <= match.start() < end for start, end in skip):
+            return match[0]
+        return email(match) if match[1] else name(match)
+
+    return _WRITTEN.sub(replace, text)
 
 
 def clean_label(label):
