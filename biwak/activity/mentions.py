@@ -443,6 +443,13 @@ def resolve(item, text, *, author, previous="", markdown=True):
     def replace(match):
         if any(start <= match.start() < end for start, end in skip):
             return match[0]
+        # After a backslash the syntax would be text, shown raw, after "!"
+        # an image (verification round 23): as written; in a title only
+        # the backslash, which escapes there too (``matches()``)
+        if _escaped(text, match.start()) or (
+            markdown and text[match.start() - 1 : match.start()] == "!"
+        ):
+            return match[0]
         return email(match) if match[1] else name(match)
 
     return _WRITTEN.sub(replace, text)

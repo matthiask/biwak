@@ -388,7 +388,13 @@ outside changed nothing but fields the batch changed (decided
   images' descriptions: they stay as written (`mentions.resolve()`;
   decided 2026-12-09 by the user, verification round 22:
   `https://medium.com/@bob/post` became a mention, the URL broken and
-  Bob told, and one in a link's text nested a link in it).
+  Bob told, and one in a link's text nested a link in it). Nor after a
+  backslash (`Thanks \@Bob`, an odd number of them) or a `!`
+  (`Done!@Bob`): as written (found 2026-12-09, verification round 23:
+  the syntax after a backslash is text, shown raw, after `!` an image).
+  Titles are plain text there: no code, links or URLs, and `!` doesn't
+  matter (an image needs Markdown); a backslash does, as it escapes the
+  syntax in titles too.
 
 ## Levels
 

@@ -262,6 +262,25 @@ class MentionsTest(TestCase):
             f"Ask {mentions.syntax(self.bob)} about `@Bob` and https://x.org/@Bob",
         )
 
+    def test_resolve_not_after_a_backslash_or_an_exclamation_mark(self):
+        # Verification round 23: "\\[@Bob](…)" is text on the page, the
+        # syntax shown raw, "![@Bob](…)" an image
+        for text in [
+            "Thanks \\@Bob",
+            "Thanks \\@cleo@example.org",
+            "Done!@Bob",
+            "Done!@cleo@example.org",
+        ]:
+            with self.subTest(text):
+                self.assertEqual(
+                    mentions.resolve(self.todo, text, author=self.ada), text
+                )
+        # An escaped backslash escapes nothing after it
+        self.assertEqual(
+            mentions.resolve(self.todo, "Thanks \\\\@Bob", author=self.ada),
+            f"Thanks \\\\{mentions.syntax(self.bob)}",
+        )
+
     def test_resolve_a_clients_address(self):
         # Only addresses the client may see (``shows_email()``), else text
         # (decided 2026-11-29 by the user, verification round 7)
