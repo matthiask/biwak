@@ -264,6 +264,44 @@ class JudgedAtPeoplesRowsTest(TransactionTestCase):
         self.assertNotEqual(fresh(self.quinn).theme, "light")
 
 
+class ResettingEachOtherTest(TransactionTestCase):
+    """Found 2026-12-09, verification round 22: two admins' first requests
+    of the day resetting each other's sign-in. Each request's token row
+    is written (``APIToken.objects.extend()``) before the reset locks the
+    other's sign-in: a deadlock, a 500."""
+
+    def test_no_deadlock(self):
+        bea = person("Bea", is_admin=True)
+        quinn = person("Quinn", is_admin=True)
+        responses = {}
+
+        def request(actor, other):
+            _token, secret = APIToken.create_for(
+                user=actor, title="CLI", access="write"
+            )
+
+            def send():
+                responses[actor.pk] = Client().post(
+                    f"/api/v1/people/{other.pk}/reset-sign-in/",
+                    headers={"authorization": f"Bearer {secret}"},
+                )
+
+            return send
+
+        race = Race(
+            request(bea, quinn),
+            request(quinn, bea),
+            pause="biwak.projects.locks.lock_sign_in",
+        )
+        self.assertEqual(race.errors, {})
+        # One reset, the other busy (try again): never both
+        self.assertEqual(
+            sorted(response.status_code for response in responses.values()),
+            [200, 503],
+        )
+        self.assertEqual(APIToken.objects.count(), 1)
+
+
 class SignedOutPageTest(TestCase):
     def test_deactivated_before_the_first_lock(self):
         """Deactivated after the request signed in, before its first

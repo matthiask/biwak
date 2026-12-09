@@ -722,6 +722,7 @@ class APITokenQuerySet(models.QuerySet):
         request is judged again at its first project lock,
         ``locks.check_actor()``)."""
         from biwak.accounts import sso
+        from biwak.projects import locks
 
         day = today()
         if token.last_used_on == day:
@@ -732,6 +733,10 @@ class APITokenQuerySet(models.QuerySet):
         token.last_used_on, token.expires_on = day, expires_on
         if not self.filter(pk=token.pk).update(last_used_on=day, expires_on=expires_on):
             return False
+        # Its row held: the request locks nobody's sign-in waiting
+        # (``locks.lock_sign_in()``, found 2026-12-09, verification round
+        # 22: two admins resetting each other, a deadlock)
+        locks.token_written(token.user_id)
         if limit is None:
             # Moved into an organization requiring single sign-on while
             # this waited for the token's row, which the move cut first

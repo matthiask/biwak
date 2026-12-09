@@ -191,8 +191,10 @@ class _Mark:
     (``sql``, for the order check), or the people whose access
     ``lock_access()`` locked (``people``, with every all-access project
     when ``everywhere``), or the people whose sign-in ``lock_sign_in()``
-    locked (``sign_in``), or that the actor was judged again at the first
-    lock of a person's or an organization's row (``judged``)."""
+    locked (``sign_in``), or whose API token's row the request wrote
+    (``token_of``, ``token_written()``), or that the actor was judged
+    again at the first lock of a person's or an organization's row
+    (``judged``)."""
 
     def __init__(
         self,
@@ -203,6 +205,7 @@ class _Mark:
         people=(),
         everywhere=False,
         sign_in=(),
+        token_of=(),
         judged=False,
     ):
         self.pks = frozenset(pks)
@@ -211,6 +214,7 @@ class _Mark:
         self.people = frozenset(people)
         self.everywhere = everywhere
         self.sign_in = frozenset(sign_in)
+        self.token_of = frozenset(token_of)
         self.judged = judged
 
     def __call__(self):
@@ -884,22 +888,54 @@ def lock_sign_in(people):
     writes their row; sessions for good measure (requests end them
     holding nothing else). Deactivating deletes no authenticators: locked
     anyway, one rule. Taken once
-    per transaction: locked already, nothing more."""
+    per transaction: locked already, nothing more.
+
+    Holding sign-in rows already (a request's API token written, the
+    day's first use, ``token_written()``; or another person's locked
+    before), it doesn't wait: ``Busy`` when somebody else holds one. Two
+    admins' first requests of the day resetting each other held their own
+    token's row and waited for the other's, a deadlock (found 2026-12-09,
+    verification round 22). Their order can't be kept: the token is
+    written before the request knows what it changes, and locking all of
+    the person's sign-in there instead would make every day's first
+    request lock five tables and still hold the person's rows before the
+    other's."""
     pks = {getattr(user, "pk", user) for user in people} - {None}
     if not pks or not connection.in_atomic_block:
         return
     if pks <= sign_in_locked():
         return
     _check_sign_in(pks)
+    holding = any(mark.sign_in or mark.token_of for mark in _marks(WHOLE))
+    token = _quiet.set(holding)
+    try:
+        _lock_sign_in_rows(pks, nowait=holding)
+    except OperationalError as exc:
+        if holding and getattr(exc.__cause__, "sqlstate", None) == LOCK_NOT_AVAILABLE:
+            raise Busy from exc
+        raise
+    finally:
+        _quiet.reset(token)
+    connection.on_commit(_Mark(sign_in=pks))
+
+
+def _lock_sign_in_rows(pks, *, nowait):
     for model in _sign_in_models():
         list(
             model.objects
-            .select_for_update(of=("self",))
+            .select_for_update(of=("self",), nowait=nowait)
             .filter(user__in=pks)
             .order_by("pk")
             .values_list("pk", flat=True)
         )
-    connection.on_commit(_Mark(sign_in=pks))
+
+
+def token_written(user):
+    """The request wrote the API token of ``user`` (a user or an id;
+    ``APIToken.objects.extend()``): its row is held until the transaction
+    ends, so ``lock_sign_in()`` doesn't wait for anybody's sign-in then"""
+    if connection.in_atomic_block:
+        connection.on_commit(_Mark(token_of=[getattr(user, "pk", user)]))
 
 
 def sign_in_locked():

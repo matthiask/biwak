@@ -530,7 +530,16 @@ on the hot path.
     its authenticator's use each held a row it deleted and then waited
     for the person's). Their own
     request finishes first; one waiting for the deactivation finds its
-    token gone and is refused (401). Requiring single sign-on of people
+    token gone and is refused (401). A transaction holding sign-in rows
+    already (its request's API token written, the day's first use,
+    `locks.token_written()`; or another person's locked before) locks
+    more of them without waiting (`NOWAIT`): somebody holding one, it's
+    "busy, try again" (found 2026-12-09, verification round 22: two
+    admins' first requests of the day resetting each other each held
+    their own token's row and waited for the other's, a deadlock; the
+    token is written before the request knows what it changes, so no
+    order can include it, and locking all of the person's sign-in there
+    would lock five tables on every day's first request). Requiring single sign-on of people
     (`sso.enforce_required()`: switching an organization to it, changing
     its domains, moving somebody into it on the pages, the API or the
     Django admin, merging into it) deletes and cuts the same rows, so it
