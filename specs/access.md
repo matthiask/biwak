@@ -530,7 +530,16 @@ on the hot path.
     its authenticator's use each held a row it deleted and then waited
     for the person's). Their own
     request finishes first; one waiting for the deactivation finds its
-    token gone and is refused (401). Requiring single sign-on of people
+    token gone and is refused (401). A transaction holding sign-in rows
+    already (its request's API token written, the day's first use,
+    `locks.token_written()`; or another person's locked before) locks
+    more of them without waiting (`NOWAIT`): somebody holding one, it's
+    "busy, try again" (found 2026-12-09, verification round 22: two
+    admins' first requests of the day resetting each other each held
+    their own token's row and waited for the other's, a deadlock; the
+    token is written before the request knows what it changes, so no
+    order can include it, and locking all of the person's sign-in there
+    would lock five tables on every day's first request). Requiring single sign-on of people
     (`sso.enforce_required()`: switching an organization to it, changing
     its domains, moving somebody into it on the pages, the API or the
     Django admin, merging into it) deletes and cuts the same rows, so it
@@ -538,7 +547,10 @@ on the hot path.
     verification round 21: their own request, or a sign-in recording its
     authenticator's use, deadlocked with it): the people moving in, or
     all the organization's people before its row
-    (`org_ops.lock_sign_in_of()`). Read before the locks, somebody who
+    (`org_ops.lock_sign_in_of()`; the Django admin's save when the form
+    requires it or the organization does as stored, which the operations
+    read: found 2026-12-09, verification round 22, allowing it while
+    marking the organization the own one locked them after the rows). Read before the locks, somebody who
     joined meanwhile, or an organization that came to require it
     meanwhile, is "busy, try again" (`org_ops.check_sign_in_locked()`);
     under `CHECK_LOCK_ORDER` `enforce_required()` without their sign-in
@@ -548,15 +560,27 @@ on the hot path.
     refuses inactive people (`accounts.models.lock_active()`; decided
     2026-12-08 by the user, verification round 21: rows made by a request
     that waited for the deactivation were left over); a calendar link is
-    refused too where single sign-on is required by then. Since a request
+    refused too where single sign-on is required by then. A web request
+    whose session or API token a sign-in reset ended is refused there
+    too, once it has the person's lock (`locks.check_actor()` at the
+    person's row, below, `SignedOut`; decided 2026-12-09 by the user,
+    verification round 22: what the person's own request made while
+    waiting for the reset survived it). Since a request
     writes its API token at most once a day (decided 2026-12-08 by the
     user, verification round 21, `api-cli.md`), most requests don't wait
     for a deactivation at the token's row; the operations judge their
     actor before the locks, so a web request is judged again at its
-    operation's first project lock (`locks.check_actor()`, one query):
-    the person inactive by then, or its API token gone (a deactivation, a
-    sign-in reset), it's refused, nothing written (`locks.SignedOut`:
-    the API's 401, a page's 403). Creating a project takes no lock a
+    operation's first project lock (`locks.check_actor()`, one query),
+    and again at its first lock of a person's or an organization's row
+    (`FOR UPDATE`, `FOR SHARE` or an `UPDATE`; resetting, deactivating or
+    moving somebody, the sign-in setting and the person's own settings
+    take no project lock; `locks._judge_at_peoples_rows()`, an execute
+    wrapper on every connection; decided 2026-12-09 by the user,
+    verification round 22: such a request answered 200 with its token
+    gone): the person inactive by then, its API token gone (a
+    deactivation, a sign-in reset) or its session ended (a sign-in reset;
+    decided 2026-12-09 by the user, verification round 22), it's refused,
+    nothing written (`locks.SignedOut`: the API's 401, a page's 403). Creating a project takes no lock a
     deactivation holds: such a request waits only for the person's row
     (its membership's key) and finishes after it, a new project with its
     creator inactive, as a session's request always could. The order check makes it the first

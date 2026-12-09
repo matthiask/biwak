@@ -28,7 +28,8 @@ API first: everything the web interface does is possible through the API
   day after the day they were made (`sso.md`). The API's token list
   (`GET tokens/`) and the tokens page show both as days. A request that
   doesn't write its token doesn't wait for a deactivation there: it's
-  judged again at its first project lock (`locks.check_actor()`: the
+  judged again at its first project lock and its first lock of a
+  person's or an organization's row (`locks.check_actor()`: the
   person inactive or the token gone, a 401; a page 403), as the
   operations judge their actor before the locks (`access.md`). An expired token is renewed
   through the browser with the same access, in a terminal, and the

@@ -4,10 +4,14 @@ calendar links, push devices, sessions) is locked before anything else,
 so their own request finishes first (decided 2026-12-08 by the user,
 verification round 20, specs/access.md)"""
 
+import json
+
 from allauth.mfa.models import Authenticator
+from allauth.usersessions.models import UserSession
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
-from django.test import Client, TestCase, TransactionTestCase
+from django.test import Client, TestCase, TransactionTestCase, override_settings
+from django.urls import reverse
 from django.utils import timezone
 
 from biwak.accounts import operations as account_ops
@@ -18,6 +22,7 @@ from biwak.accounts.models import (
     User,
     today,
 )
+from biwak.activity.test_push import KEYS
 from biwak.items import operations as ops
 from biwak.items.models import Comment, Todo
 from biwak.items.test_checked_under_locks import meanwhile
@@ -209,6 +214,94 @@ class RequestWritingNothingTest(TransactionTestCase):
         self.assertEqual(response.status_code, 401)
 
 
+class JudgedAtPeoplesRowsTest(TransactionTestCase):
+    """Found 2026-12-09, verification round 22: a request that waited for
+    a deactivation at a person's row and takes no project lock wasn't
+    judged again, it answered 200 with its token gone. Decided by the
+    user: judged again at the operation's first lock of a person's or an
+    organization's row too, as at the first project lock."""
+
+    def setUp(self):
+        self.bea = person("Bea", is_admin=True)
+        self.quinn = person("Quinn", is_admin=True)
+        self.pia = person("Pia", is_admin=True)
+        Authenticator.objects.create(
+            user=self.pia, type=Authenticator.Type.TOTP, data={"secret": "x"}
+        )
+        _token, secret = APIToken.create_for(
+            user=self.quinn, title="CLI", access="write"
+        )
+        APIToken.objects.filter(user=self.quinn).update(last_used_on=today())
+        self.headers = {"authorization": f"Bearer {secret}"}
+
+    def race(self, method, path, data=None):
+        responses = []
+        race = Race(
+            lambda: activation.deactivate([fresh(self.quinn)], actor=fresh(self.bea)),
+            lambda: responses.append(
+                getattr(Client(), method)(
+                    path, data, content_type="application/json", headers=self.headers
+                )
+            ),
+        )
+        self.assertEqual(race.errors, {})
+        return responses[0]
+
+    def test_resetting_somebody(self):
+        response = self.race("post", f"/api/v1/people/{self.pia.pk}/reset-sign-in/")
+        self.assertEqual(response.status_code, 401)
+        self.assertTrue(Authenticator.objects.filter(user=self.pia).exists())
+
+    def test_deactivating_somebody(self):
+        response = self.race("post", f"/api/v1/people/{self.pia.pk}/deactivate/")
+        self.assertEqual(response.status_code, 401)
+        self.assertTrue(fresh(self.pia).is_active)
+
+    def test_their_own_settings(self):
+        # Their own row, written
+        response = self.race("put", "/api/v1/me/", {"theme": "light"})
+        self.assertEqual(response.status_code, 401)
+        self.assertNotEqual(fresh(self.quinn).theme, "light")
+
+
+class ResettingEachOtherTest(TransactionTestCase):
+    """Found 2026-12-09, verification round 22: two admins' first requests
+    of the day resetting each other's sign-in. Each request's token row
+    is written (``APIToken.objects.extend()``) before the reset locks the
+    other's sign-in: a deadlock, a 500."""
+
+    def test_no_deadlock(self):
+        bea = person("Bea", is_admin=True)
+        quinn = person("Quinn", is_admin=True)
+        responses = {}
+
+        def request(actor, other):
+            _token, secret = APIToken.create_for(
+                user=actor, title="CLI", access="write"
+            )
+
+            def send():
+                responses[actor.pk] = Client().post(
+                    f"/api/v1/people/{other.pk}/reset-sign-in/",
+                    headers={"authorization": f"Bearer {secret}"},
+                )
+
+            return send
+
+        race = Race(
+            request(bea, quinn),
+            request(quinn, bea),
+            pause="biwak.projects.locks.lock_sign_in",
+        )
+        self.assertEqual(race.errors, {})
+        # One reset, the other busy (try again): never both
+        self.assertEqual(
+            sorted(response.status_code for response in responses.values()),
+            [200, 503],
+        )
+        self.assertEqual(APIToken.objects.count(), 1)
+
+
 class SignedOutPageTest(TestCase):
     def test_deactivated_before_the_first_lock(self):
         """Deactivated after the request signed in, before its first
@@ -234,6 +327,28 @@ class SignedOutPageTest(TestCase):
             response, "Pia Example has been deactivated.", status_code=403
         )
         self.assertFalse(Comment.objects.exists())
+
+    def test_deactivated_before_a_persons_row(self):
+        """Resetting somebody takes no project lock: refused at the first
+        lock of a person's row (verification round 22)"""
+        bea = person("Bea", is_admin=True)
+        quinn = person("Quinn", is_admin=True)
+        pia = person("Pia")
+        Authenticator.objects.create(
+            user=pia, type=Authenticator.Type.TOTP, data={"secret": "x"}
+        )
+        self.client.force_login(quinn)
+        with meanwhile(
+            locks,
+            "lock_sign_in",
+            lambda: User.objects.filter(pk=quinn.pk).update(is_active=False),
+        ):
+            response = self.client.post(reverse("person_reset_sign_in", args=[pia.pk]))
+        self.assertContains(
+            response, "Quinn Example has been deactivated.", status_code=403
+        )
+        self.assertTrue(Authenticator.objects.filter(user=pia).exists())
+        self.assertTrue(fresh(bea).is_active)
 
 
 class SignInRowsWhileEndingAccessTest(TransactionTestCase):
@@ -345,6 +460,63 @@ class MadeWhileEndingAccessTest(TransactionTestCase):
             self.deactivate, lambda: account_ops.add_device(fresh(self.pia), data)
         )
         self.assertRefused(race)
+        self.assertFalse(PushSubscription.objects.exists())
+
+
+@override_settings(**KEYS)
+class MadeWhileResettingTest(TransactionTestCase):
+    """Found 2026-12-09, verification round 22: an API token, calendar
+    link or push device made by the person's own request that waited for
+    a reset of their sign-in survived it (the person stays active, the
+    after-commit run ends sessions only). Decided by the user: a request
+    whose session or token the reset ended is refused once it has the
+    person's lock."""
+
+    def setUp(self):
+        self.bea = person("Bea", is_admin=True)
+        self.pia = person("Pia")
+        project("Website", members=[self.bea, self.pia])
+        Authenticator.objects.create(
+            user=self.pia, type=Authenticator.Type.TOTP, data={"secret": "x"}
+        )
+
+    def race(self, path, data, **kwargs):
+        client, responses = Client(), []
+        client.force_login(self.pia)
+        # As allauth records it
+        UserSession.objects.create(
+            user=self.pia,
+            session_key=client.session.session_key,
+            ip="127.0.0.1",
+            user_agent="Firefox",
+        )
+        race = Race(
+            lambda: activation.reset_sign_in(fresh(self.pia), actor=fresh(self.bea)),
+            lambda: responses.append(client.post(path, data, **kwargs)),
+        )
+        self.assertEqual(race.errors, {})
+        # Refused (``SignedOut``), then Django's answer to a session
+        # ended meanwhile (``SessionInterrupted``)
+        self.assertEqual(responses[0].status_code, 400)
+        self.assertFalse(Authenticator.objects.exists())
+
+    def test_an_api_token(self):
+        self.race(reverse("api_tokens"), {"title": "Other", "access": "write"})
+        self.assertFalse(APIToken.objects.exists())
+
+    def test_a_calendar_link(self):
+        self.race(reverse("calendar_link"), {})
+        self.assertFalse(CalendarToken.objects.exists())
+
+    def test_a_push_device(self):
+        self.race(
+            reverse("push_subscription"),
+            json.dumps({
+                "endpoint": "https://push.example.org/1",
+                "keys": {"p256dh": "k", "auth": "a"},
+            }),
+            content_type="application/json",
+        )
         self.assertFalse(PushSubscription.objects.exists())
 
 

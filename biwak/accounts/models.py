@@ -667,7 +667,10 @@ def lock_active(user, *, others=()):
     is waited for: rows made by a request that waited for it were left over
     after its after-commit run, working again once the person came back
     (found 2026-12-08, verification round 21; decided by the user: refused
-    under the person's row lock)."""
+    under the person's row lock). A web request whose session or API
+    token is gone (a sign-in reset it waited for) is refused there
+    (``locks.check_actor()`` at the first lock of a person's row, decided
+    2026-12-09 by the user, verification round 22)."""
     from biwak.projects import locks
 
     locks.lock_sign_in([user, *others])
@@ -719,6 +722,7 @@ class APITokenQuerySet(models.QuerySet):
         request is judged again at its first project lock,
         ``locks.check_actor()``)."""
         from biwak.accounts import sso
+        from biwak.projects import locks
 
         day = today()
         if token.last_used_on == day:
@@ -729,6 +733,10 @@ class APITokenQuerySet(models.QuerySet):
         token.last_used_on, token.expires_on = day, expires_on
         if not self.filter(pk=token.pk).update(last_used_on=day, expires_on=expires_on):
             return False
+        # Its row held: the request locks nobody's sign-in waiting
+        # (``locks.lock_sign_in()``, found 2026-12-09, verification round
+        # 22: two admins resetting each other, a deadlock)
+        locks.token_written(token.user_id)
         if limit is None:
             # Moved into an organization requiring single sign-on while
             # this waited for the token's row, which the move cut first

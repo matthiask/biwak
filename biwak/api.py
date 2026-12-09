@@ -109,8 +109,10 @@ api.add_exception_handler(OperationalError, busy)
 @api.exception_handler(SignedOut)
 def signed_out(request, exc):
     """Deactivated, or the token deleted, while the request waited for its
-    first project lock (``locks.check_actor()``): 401 like a token that's
-    gone (decided 2026-12-08 by the user, verification rounds 20 and 21)"""
+    first project lock or its first lock of a person's or an
+    organization's row (``locks.check_actor()``): 401 like a token that's
+    gone (decided 2026-12-08 by the user, verification rounds 20 and 21;
+    the rows 2026-12-09, round 22)"""
     return api.create_response(request, {"detail": "Unauthorized"}, status=401)
 
 

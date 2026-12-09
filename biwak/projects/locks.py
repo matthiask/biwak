@@ -85,6 +85,7 @@ from contextlib import contextmanager
 from django.conf import settings
 from django.db import OperationalError, connection, connections, transaction
 from django.db.backends.signals import connection_created
+from django.db.models import Exists
 from django.utils.translation import gettext
 
 
@@ -115,8 +116,10 @@ class Busy(Exception):
 
 class SignedOut(Exception):
     """The person a request acts for was deactivated, or the API token it
-    came with deleted (a deactivation, a sign-in reset), before it got its
-    first project lock (``check_actor()``): refused, nothing written"""
+    came with deleted or its session ended (a deactivation, a sign-in
+    reset), before it got its first project lock or its first lock of a
+    person's or an organization's row (``check_actor()``): refused,
+    nothing written"""
 
     def __init__(self, user):
         super().__init__(f"{user} was deactivated or their token deleted meanwhile")
@@ -188,10 +191,22 @@ class _Mark:
     (``sql``, for the order check), or the people whose access
     ``lock_access()`` locked (``people``, with every all-access project
     when ``everywhere``), or the people whose sign-in ``lock_sign_in()``
-    locked (``sign_in``)."""
+    locked (``sign_in``), or whose API token's row the request wrote
+    (``token_of``, ``token_written()``), or that the actor was judged
+    again at the first lock of a person's or an organization's row
+    (``judged``)."""
 
     def __init__(
-        self, pks=(), *, sql=None, values=(), people=(), everywhere=False, sign_in=()
+        self,
+        pks=(),
+        *,
+        sql=None,
+        values=(),
+        people=(),
+        everywhere=False,
+        sign_in=(),
+        token_of=(),
+        judged=False,
     ):
         self.pks = frozenset(pks)
         self.sql = sql
@@ -199,6 +214,8 @@ class _Mark:
         self.people = frozenset(people)
         self.everywhere = everywhere
         self.sign_in = frozenset(sign_in)
+        self.token_of = frozenset(token_of)
+        self.judged = judged
 
     def __call__(self):
         pass
@@ -307,15 +324,20 @@ def _take(pks, *, wait=True, ordered=True):
 
 def check_actor():
     """``SignedOut`` when the person the web request acts for is inactive
-    now, or the API token it came with gone: after the operation's first
-    project lock, so a deactivation or a sign-in reset that held it
-    meanwhile is seen (one query). Requests write their API token at most
-    once a day (``APIToken.objects.extend()``), so most don't wait for a
-    deactivation at the token's row anymore, and the operations judge
-    their actor before the locks (decided 2026-12-08 by the user,
-    verification round 21: refused once they get their first project
-    lock; round 20: their own request finishes first, one whose token is
-    gone is a 401)."""
+    now, the API token it came with gone, or its session ended (a sign-in
+    reset): after the operation's first project lock, so a deactivation or
+    a sign-in reset that held it meanwhile is seen (one query). Requests
+    write their API token at most once a day
+    (``APIToken.objects.extend()``), so most don't wait for a deactivation
+    at the token's row anymore, and the operations judge their actor
+    before the locks (decided 2026-12-08 by the user, verification round
+    21: refused once they get their first project lock; round 20: their
+    own request finishes first, one whose token is gone is a 401). Also
+    at the operation's first lock of a person's or an organization's row
+    (``_judge_at_peoples_rows()``; decided 2026-12-09 by the user,
+    verification round 22): what a request of theirs makes while waiting
+    for a sign-in reset would survive it (``accounts.models.lock_active()``),
+    and resetting or deactivating somebody takes no project lock."""
     from biwak.accounts.models import User
 
     request = _request.get()
@@ -323,12 +345,71 @@ def check_actor():
     if user is None or not user.is_authenticated:
         return
     token = getattr(request, "api_token", None)
-    if not User.objects.filter(
+    found = User.objects.filter(
         pk=user.pk,
         is_active=True,
         **({"api_tokens": token.pk} if token is not None else {}),
-    ).exists():
+    )
+    if token is None and (session := _stored_session(request)) is not None:
+        found = found.filter(Exists(session))
+    if not found.exists():
         raise SignedOut(user)
+
+
+# A row of a person or an organization locked or written: what a
+# deactivation or a sign-in reset holds besides the project locks
+_PEOPLES_ROWS = re.compile(
+    r'^\s*(UPDATE|DELETE FROM) "(accounts_user|organizations_organization)"'
+    r'|^\s*SELECT .* FROM "(?P<table>accounts_user|organizations_organization)" .*'
+    r'\bFOR\s+(NO\s+KEY\s+UPDATE|UPDATE|SHARE)(\s+OF\s+.*"(?P=table)".*)?\s*$',
+    re.DOTALL,
+)
+
+
+def _judge_at_peoples_rows(execute, sql, params, many, context):
+    """``check_actor()`` after the operation's first lock of a person's or
+    an organization's row (``FOR UPDATE``, ``FOR SHARE``, an ``UPDATE``):
+    resetting, deactivating or moving somebody, the sign-in setting, the
+    person's own settings take no project lock, so a deactivation of the
+    actor (or a reset of their sign-in) they waited for there wasn't seen;
+    their token was gone and they answered 200 (decided 2026-12-09 by the
+    user, verification round 22). Once per operation, in web requests
+    only (``RefusedMiddleware``)."""
+    result = execute(sql, params, many, context)
+    if (
+        _request.get() is not None
+        and connection.in_atomic_block
+        and ('"accounts_user"' in sql or '"organizations_organization"' in sql)
+        and _PEOPLES_ROWS.search(sql)
+        and not any(mark.judged for mark in _marks(_scope() or WHOLE))
+    ):
+        connection.on_commit(_Mark(judged=True))
+        check_actor()
+    return result
+
+
+def _install_judging(sender, connection, **kwargs):
+    if _judge_at_peoples_rows not in connection.execute_wrappers:
+        connection.execute_wrappers.append(_judge_at_peoples_rows)
+
+
+def install_judging():
+    """Judges the actor again at the first lock of a person's or an
+    organization's row (``_judge_at_peoples_rows()``), on every
+    connection"""
+    connection_created.connect(_install_judging, dispatch_uid="biwak-lock-judging")
+    for each in connections.all(initialized_only=True):
+        _install_judging(None, each)
+
+
+def _stored_session(request):
+    """The request's stored session (a queryset), for sessions stored in
+    the database (``check_actor()``); None for none"""
+    session = getattr(request, "session", None)
+    key = getattr(session, "session_key", None)
+    if key is None or not hasattr(session, "get_model_class"):
+        return None
+    return session.get_model_class().objects.filter(session_key=key)
 
 
 def _wait_for(missing):
@@ -807,22 +888,54 @@ def lock_sign_in(people):
     writes their row; sessions for good measure (requests end them
     holding nothing else). Deactivating deletes no authenticators: locked
     anyway, one rule. Taken once
-    per transaction: locked already, nothing more."""
+    per transaction: locked already, nothing more.
+
+    Holding sign-in rows already (a request's API token written, the
+    day's first use, ``token_written()``; or another person's locked
+    before), it doesn't wait: ``Busy`` when somebody else holds one. Two
+    admins' first requests of the day resetting each other held their own
+    token's row and waited for the other's, a deadlock (found 2026-12-09,
+    verification round 22). Their order can't be kept: the token is
+    written before the request knows what it changes, and locking all of
+    the person's sign-in there instead would make every day's first
+    request lock five tables and still hold the person's rows before the
+    other's."""
     pks = {getattr(user, "pk", user) for user in people} - {None}
     if not pks or not connection.in_atomic_block:
         return
     if pks <= sign_in_locked():
         return
     _check_sign_in(pks)
+    holding = any(mark.sign_in or mark.token_of for mark in _marks(WHOLE))
+    token = _quiet.set(holding)
+    try:
+        _lock_sign_in_rows(pks, nowait=holding)
+    except OperationalError as exc:
+        if holding and getattr(exc.__cause__, "sqlstate", None) == LOCK_NOT_AVAILABLE:
+            raise Busy from exc
+        raise
+    finally:
+        _quiet.reset(token)
+    connection.on_commit(_Mark(sign_in=pks))
+
+
+def _lock_sign_in_rows(pks, *, nowait):
     for model in _sign_in_models():
         list(
             model.objects
-            .select_for_update(of=("self",))
+            .select_for_update(of=("self",), nowait=nowait)
             .filter(user__in=pks)
             .order_by("pk")
             .values_list("pk", flat=True)
         )
-    connection.on_commit(_Mark(sign_in=pks))
+
+
+def token_written(user):
+    """The request wrote the API token of ``user`` (a user or an id;
+    ``APIToken.objects.extend()``): its row is held until the transaction
+    ends, so ``lock_sign_in()`` doesn't wait for anybody's sign-in then"""
+    if connection.in_atomic_block:
+        connection.on_commit(_Mark(token_of=[getattr(user, "pk", user)]))
 
 
 def sign_in_locked():

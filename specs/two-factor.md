@@ -134,7 +134,12 @@ below is what prevents that.
   (`UserSession.end()`, `live.check_access()`), now and again after the
   commit, so a session another request made meanwhile goes too, like
   deactivating's `end_access_now_and_after_commit()` (decided 2026-11-28
-  by the user, verification round 3), mails through the outbox
+  by the user, verification round 3); what the person's own request
+  makes of their sign-in while waiting for the reset (an API token, a
+  calendar link, a push device) is refused once it has their lock, its
+  session or token ended (`locks.check_actor()` in
+  `accounts.models.lock_active()`; decided 2026-12-09 by the user,
+  verification round 22: it survived the reset), mails through the outbox
   (`accounts/sign_in_reset.txt`, `Kind.ACCOUNT`, from the actor, not
   to inactive people or bounced addresses). The page
   `/people/<id>/reset-sign-in/` (offered on the person's page and in the
