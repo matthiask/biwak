@@ -210,7 +210,13 @@ disabled and the preview says why.
   unread; `notify.forget_emptied()`), for everyone, not only when a mail
   claims them (found 2026-12-09, verification round 23: people without
   mails, and digest people before their digest, got it back unread in
-  the lantern after a restore). Whether the adding mentions the
+  the lantern after a restore). The whole list leaving the reader's
+  sight (trashed, made internal, the reader removed from the project)
+  is an item hidden for now instead: its adding is kept (marked sent
+  without a mail once due) and comes back unread with the list, as the
+  list's other notifications and its to-dos' (`notifications.md`;
+  whether it should go as when its to-dos leave one by one is a
+  question, the risks of verification round 23). Whether the adding mentions the
   reader is judged when it's delivered too (mail, digest, lantern,
   push, a mail's retry: `mails.adding_mentions()`): by a to-do of the
   adding they see now. A to-do moved to another list which then leaves

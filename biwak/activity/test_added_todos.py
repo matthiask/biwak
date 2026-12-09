@@ -379,6 +379,69 @@ class LanternTest(AddedTodosBase, TestCase):
 
 
 @override_settings(BASE_URL="https://biwak.example.org")
+class ListHiddenForNowTest(AddedTodosBase, TestCase):
+    """The adding emptied because its whole list leaves the reader's
+    sight (trashed, made internal, the client removed from the project):
+    kept as every notification of an item hidden for now (marked sent
+    without a mail when its mail was due), so showing the list again brings it
+    back unread, as the list's other notifications and those of its
+    to-dos. An open question (the risks of verification round 23,
+    ``todos-from-text.md``): its to-dos trashed one by one, it's deleted."""
+
+    def setUp(self):
+        super().setUp()
+        subscribe(self.cleo, self.list)
+        self.add("- One\n- Two\n")
+        self.todolist = Item.objects.get(pk=self.list.pk)
+
+    def assertBackUnread(self, hide, show):
+        with self.captureOnCommitCallbacks(execute=True):
+            hide()
+        self.assertEqual(lantern.unread_counts(self.cleo), (0, 0))
+        Notification.objects.update(created_at=timezone.now() - dt.timedelta(hours=1))
+        with self.captureOnCommitCallbacks(execute=True):
+            call_command("send_mails", verbosity=0)
+        self.assertEqual(mail.outbox, [])
+        notification = Notification.objects.get(
+            user=self.cleo, event__action=Action.ADDED_TODOS
+        )
+        self.assertTrue(notification.skipped)
+        self.todolist.refresh_from_db()
+        with self.captureOnCommitCallbacks(execute=True):
+            show()
+        self.assertEqual(
+            lantern.prepare([notification], self.cleo)[0].line,
+            "Ada Example added 2 to-dos.",
+        )
+        self.assertIn(
+            notification.pk,
+            [n.pk for n in lantern.notifications_for(self.cleo, unread=True)],
+        )
+        mail.outbox.clear()
+        with self.captureOnCommitCallbacks(execute=True):
+            call_command("send_mails", verbosity=0)
+        self.assertNotIn("added 2 to-dos", "".join(m.body for m in mail.outbox))
+
+    def test_the_list_trashed_and_restored(self):
+        self.assertBackUnread(
+            lambda: ops.trash(self.todolist, actor=self.ada),
+            lambda: ops.restore(self.todolist, actor=self.ada),
+        )
+
+    def test_the_list_made_internal_and_visible_again(self):
+        self.assertBackUnread(
+            lambda: ops.set_visibility(self.todolist, visible=False, actor=self.ada),
+            lambda: ops.set_visibility(self.todolist, visible=True, actor=self.ada),
+        )
+
+    def test_the_client_removed_and_added_again(self):
+        self.assertBackUnread(
+            lambda: project_ops.remove_member(self.project, self.cleo, actor=self.ada),
+            lambda: project_ops.add_member(self.project, self.cleo, actor=self.ada),
+        )
+
+
+@override_settings(BASE_URL="https://biwak.example.org")
 class RetryTest(AddedTodosBase, TestCase):
     """A retry of an "added N to-dos" mail says what its reader sees now:
     built again when an added to-do was trashed, moved, restored or had a

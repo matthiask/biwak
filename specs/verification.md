@@ -8,7 +8,7 @@ decided 2026-11-28 by the user).
 **Status:** spec written (2026-11-28); rounds 1, 2 and 3 run on
 2026-11-28; round 2's questions were answered and built the same day,
 round 3's too; rounds 4 and 5 and a second check of the risks run,
-decided and built on 2026-11-29; round 6 run, decided and built on 2026-11-29; round 7 run, decided and built on 2026-11-29; round 8 run, decided and built on 2026-11-29; round 9 run, decided and built on 2026-11-29; round 12 run, decided and built on 2026-12-02; round 13 run, decided and built on 2026-12-02, its and round 12's risks checked, decided and built the same day; round 14 run, decided and built on 2026-12-03, its risks checked, decided and built the same day; round 15 run, decided and built on 2026-12-04; rounds 16 and 17 and their risks run, decided and built the same day; round 18 run, decided and built on 2026-12-05; round 19 run, decided and built on 2026-12-07; round 20 run, decided and built on 2026-12-08; round 21 run, decided and built on 2026-12-08; round 22 run, decided and built on 2026-12-09; round 23 run, decided and built on 2026-12-09. What's open now is under "Open now";
+decided and built on 2026-11-29; round 6 run, decided and built on 2026-11-29; round 7 run, decided and built on 2026-11-29; round 8 run, decided and built on 2026-11-29; round 9 run, decided and built on 2026-11-29; round 12 run, decided and built on 2026-12-02; round 13 run, decided and built on 2026-12-02, its and round 12's risks checked, decided and built the same day; round 14 run, decided and built on 2026-12-03, its risks checked, decided and built the same day; round 15 run, decided and built on 2026-12-04; rounds 16 and 17 and their risks run, decided and built the same day; round 18 run, decided and built on 2026-12-05; round 19 run, decided and built on 2026-12-07; round 20 run, decided and built on 2026-12-08; round 21 run, decided and built on 2026-12-08; round 22 run, decided and built on 2026-12-09; round 23 run, decided and built on 2026-12-09, its risks checked the same day (two questions open). What's open now is under "Open now";
 the rounds below are the history (each open list says where it was
 settled).
 
@@ -4002,4 +4002,63 @@ the syntax counted, `all_counts()`); connected Google or
 Microsoft accounts survive a sign-in reset (decided 2026-12-09 by the
 user: they stay, `two-factor.md`); a
 sign-in finishing while a reset runs keeps its new session;
-`ResettingEachOtherTest`'s pause can be too short under load.
+`ResettingEachOtherTest`'s pause can be too short under load (all
+checked in "The risks checked (2026-12-09, round 23)").
+
+### The risks checked (2026-12-09, round 23)
+
+Round 23's three open risks, one agent, in `fix38-risks`.
+
+- **The `Race` helper's pause** (`biwak/items/test_lock_order.py`): the
+  first transaction went on after a fixed 0.3 s, so under load the
+  second sometimes started only after the first had committed
+  (`ResettingEachOtherTest` gave `[200, 401]` once: the reset done,
+  the other admin's token gone). Every test using `Race` had that
+  weakness. Built: the first goes on once the second's connection waits
+  for a lock (`pg_blocking_pids()`) or the second has finished (a
+  `NOWAIT` refusal), at most 10 s; `RaceTest` shows it with a second
+  slower to start than the old pause.
+- **An adding emptied by its list leaving someone's sight** (trashed,
+  made internal, the client removed from the project), then shown
+  again: it comes back unread (lantern, its counts, the API, pushes),
+  and the mail due while hidden was marked sent without a mail, so
+  nothing is mailed late: the rule for items hidden for now
+  (`notifications.md`, `mails._unseen()`), which every other
+  notification of the list and of its to-dos follows too.
+  `forget_emptied()` runs only when to-dos are trashed or moved away one
+  by one. Not changed: the decided rule for addings ("nothing left,
+  nothing is told, also after a restore", `todos-from-text.md`) and
+  the rule for items hidden for now disagree here, a question (below).
+  `ListHiddenForNowTest` (`biwak/activity/test_added_todos.py`) shows
+  what happens now.
+- **A sign-in finishing while a reset runs**
+  (`biwak/organizations/test_signing_in_during_reset.py`): it waits for
+  the reset at the person's row (`last_login`) or at its authenticator's
+  (recording its use), so it commits after the reset's after-commit run
+  ended the sessions. By code (also a code asked for before the reset:
+  codes last 10 minutes, `ACCOUNT_LOGIN_BY_CODE_TIMEOUT`) and by Google
+  or Microsoft (connected accounts stay, decided 2026-12-09), the new
+  session stays, as it would signing in the same way right after the
+  reset. By a passkey or an authenticator app the reset removes:
+  recording its use updates no row, Django's `DatabaseError`, a 500;
+  nobody is signed in. Not changed: a question (below).
+
+**Questions**
+
+1. An "added N to-dos" whose whole list left the reader's sight (list
+   trashed or made internal, the reader removed from the project), then
+   shown again: back unread, as every notification of an item hidden for
+   now (now), or deleted as when its to-dos leave one by one? Recommended:
+   as now. It's the list that's hidden, not the adding that's emptied;
+   the list's comments and edits and its to-dos' own notifications come
+   back with it, and only the adding missing would look like a gap.
+2. A sign-in finishing while a reset of the person's sign-in runs keeps
+   its session (by code, Google or Microsoft); by a passkey or an app
+   the reset removes it's a 500, nobody signed in. End sessions made
+   during a reset too? Recommended: no, keep them. Such a session is the
+   one the same code or account would give a moment later, the intended
+   way back; ending it protects nothing while a code asked for before the
+   reset still works for 10 minutes after it (ending those codes would
+   be the change that protects, a question of its own). The passkey's
+   and the app's 500 should become the usual refusal ("try again"),
+   since the outcome, not signed in, is right.
