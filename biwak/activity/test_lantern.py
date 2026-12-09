@@ -1045,6 +1045,21 @@ class CountByItemsTest(LanternTestCase):
         self.assertEqual((len(marks), len(unread)), (1, 1))
         self.assertEqual(lantern.unread_counts(self.bob), (2, 2))
 
+    def test_only_bookmarked_items_unread_the_menu_marks_all_read(self):
+        """Whenever the badge counts something (decided 2026-12-09 by the
+        user, verification round 23: only bookmarked items unread, the
+        menu had no "Mark all as read")"""
+        from biwak.bookmarks.operations import add_bookmark
+
+        self.comment(self.todo, "One")
+        add_bookmark(self.bob, item=self.todo)
+        self.client.force_login(self.bob)
+        menu = self.client.get(reverse("lantern_menu")).content.decode()
+        self.assertIn("Mark all as read", menu)
+        lantern.read(self.bob)
+        menu = self.client.get(reverse("lantern_menu")).content.decode()
+        self.assertNotIn("Mark all as read", menu)
+
     def test_the_api_has_both_numbers(self):
         for text in ["One", "Two"]:
             self.comment(self.todo, text)

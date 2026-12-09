@@ -638,13 +638,18 @@ def lantern(request):
 
 @never_cache
 def lantern_menu(request):
-    """The menu's content (frontend/lantern.js fetches it when opened)"""
+    """The menu's content (frontend/lantern.js fetches it when opened).
+    "Mark all as read" whenever the badge counts something, bookmarked
+    items too (decided 2026-12-09 by the user, verification round 23)"""
     bookmarked, unread, read, more = lantern_module.menu(request.user)
     return render(
         request,
         "activity/_lantern_menu.html",
         {
             "bookmarked_groups": bookmarked,
+            "any_unread": bool(unread)
+            or more
+            or lantern_module.unread_count(request.user) > 0,
             "unread_groups": unread,
             "read_groups": read,
             "more_unread": more,

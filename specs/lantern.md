@@ -39,7 +39,9 @@ verification round 2).
   as the page, so a cancelled pair or an emptied adding at the top
   doesn't empty the unread part or drop "More unread", decided
   2026-12-09 by the user, verification round 22), then the latest 30 read ones, newest first, grouped by item
-  ("Mark all as read", a link to the page). **One entry per item**
+  ("Mark all as read" whenever the badge counts something, also only
+  bookmarked items unread: decided 2026-12-09 by the user, verification
+  round 23; a link to the page). **One entry per item**
   (decided 2026-11-23: an item read once and told about again showed
   twice): an item with unread notifications has its read ones among
   those 30 in its entry among the unread, quiet, not a second entry
