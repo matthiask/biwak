@@ -413,7 +413,10 @@ subscribed to a list with "everything" as their level for it
   form's to-do's do: moved away, it still tells those it mentions who
   see it in its new place, counted for them; those who don't are
   forgotten as if the mention had been removed (replacing round 20's
-  "moved away drops its mentions").
+  "moved away drops its mentions"). Its list leaving their sight
+  later is judged when delivered: no longer mentioned, not told
+  unless watching (found 2026-12-09, verification round 22,
+  `todos-from-text.md`).
 - **To-dos moved in tell them** (decided 2026-11-28 with the user):
   the to-dos' `moved` events into the list (`notify.moved_in()`, from
   another list or project) tell the list's watchers who see them, unless

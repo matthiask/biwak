@@ -28,8 +28,8 @@ title, a description, and whether it's shown as a list or a board.
   heading can't have files: move them under a list item. The
   notification counts the to-dos still in the list. One moved into the
   trash before the mail no longer mentions anybody; one moved to another
-  list still tells the people it mentions who can see it there, and
-  counts for them.
+  list still tells the people it mentions while they can see it there,
+  and counts for them.
 - **Groups** are cards inside a list, each with its name as the heading
   ("New group"); the to-dos outside groups come first, in a card of
   their own. The "…" next to a group's name edits it (its name and a

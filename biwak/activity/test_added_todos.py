@@ -11,16 +11,17 @@ from django.test import TestCase, override_settings
 from django.utils import timezone
 
 from biwak.accounts.models import APIToken, MailDelivery
-from biwak.activity import lantern
-from biwak.activity.mails import send_mails
+from biwak.activity import lantern, push
+from biwak.activity.mails import added_count, send_mails
 from biwak.activity.mentions import syntax
-from biwak.activity.models import Action, Event, Notification
+from biwak.activity.models import Action, Event, Notification, Subscription
 from biwak.activity.operations import subscribe
 from biwak.items import operations as ops
 from biwak.items.models import Item
 from biwak.items.test_from_text import Fixture
 from biwak.outbox import sending as outbox
 from biwak.outbox.test_sending import failing
+from biwak.projects import operations as project_ops
 from biwak.test_utils import person, project
 
 
@@ -541,3 +542,180 @@ class MergedTest(AddedTodosBase, TestCase):
         for m in mail.outbox:
             self.assertIn("Ada Example added 2 to-dos.", m.body)
             self.assertIn(f"/lists/{self.target.pk}/", m.body)
+
+
+@override_settings(BASE_URL="https://biwak.example.org")
+class LeftWithItsListTest(AddedTodosBase, TestCase):
+    """A to-do added from text mentioning a client, moved to another list
+    they see, which then leaves their sight (made internal, trashed,
+    merged into an internal list, moved to another project, the client
+    removed from its project): no longer "mentioned", not told (found
+    2026-12-09, verification round 22: ``forget_left()`` ran only on the
+    to-do's own move or trash, the client was mailed, shown "You were
+    mentioned" and pushed). Judged when delivered."""
+
+    def setUp(self):
+        super().setUp()
+        self.other = ops.create_list(
+            project=self.project, title="Other", creator=self.ada, visible=True
+        )
+        self.add(f"- Call {syntax(self.cleo)}\n- Plain\n")
+        with self.captureOnCommitCallbacks(execute=True):
+            ops.move_todos(
+                [self.todo(f"Call {syntax(self.cleo)}")],
+                todolist=self.other,
+                actor=self.ada,
+            )
+        self.other.refresh_from_db()
+
+    def mailed(self):
+        Notification.objects.update(created_at=timezone.now() - dt.timedelta(hours=1))
+        mail.outbox.clear()
+        with self.captureOnCommitCallbacks(execute=True):
+            call_command("send_mails", verbosity=0)
+        return sorted(m.to[0] for m in mail.outbox)
+
+    def assert_not_told(self):
+        notification = Notification.objects.get(
+            user=self.cleo, event__action=Action.ADDED_TODOS
+        )
+        prepared = lantern.prepare([notification], self.cleo)
+        self.assertFalse(prepared[0].mentioned)
+        self.assertEqual(lantern.wanted([notification], self.cleo), [])
+        self.assertFalse(push.wanted(notification))
+        self.assertEqual(lantern.unread_counts(self.cleo), (0, 0))
+        self.assertEqual(self.mailed(), [])
+
+    def test_still_told_while_they_see_it(self):
+        """The control"""
+        notification = Notification.objects.get(user=self.cleo)
+        self.assertTrue(lantern.prepare([notification], self.cleo)[0].mentioned)
+        self.assertTrue(push.wanted(notification))
+        self.assertEqual(self.mailed(), [self.cleo.email])
+
+    def test_made_internal(self):
+        with self.captureOnCommitCallbacks(execute=True):
+            ops.set_visibility(self.other, visible=False, actor=self.ada)
+        self.assert_not_told()
+
+    def test_trashed(self):
+        with self.captureOnCommitCallbacks(execute=True):
+            ops.trash(self.other, actor=self.ada)
+        self.assert_not_told()
+
+    def test_merged_into_an_internal_list(self):
+        with self.captureOnCommitCallbacks(execute=True):
+            ops.merge_list(self.other, into=self.internal, actor=self.ada)
+        self.assert_not_told()
+
+    def test_moved_to_another_project(self):
+        elsewhere = project("Elsewhere", members=[self.ada])
+        with self.captureOnCommitCallbacks(execute=True):
+            ops.move_to_project(self.other, project=elsewhere, actor=self.ada)
+        self.assert_not_told()
+
+    def test_removed_from_its_project(self):
+        elsewhere = project("Elsewhere", members=[self.ada, self.cleo])
+        target = ops.create_list(
+            project=elsewhere, title="There", creator=self.ada, visible=True
+        )
+        with self.captureOnCommitCallbacks(execute=True):
+            ops.move_todos_to(
+                [self.todo(f"Call {syntax(self.cleo)}")],
+                todolist=target,
+                actor=self.ada,
+            )
+        self.assertEqual(
+            lantern.prepare([Notification.objects.get(user=self.cleo)], self.cleo)[
+                0
+            ].mentioned,
+            True,
+        )
+        with self.captureOnCommitCallbacks(execute=True):
+            project_ops.remove_member(elsewhere, self.cleo, actor=self.ada)
+        self.assert_not_told()
+
+    def test_a_watcher_is_still_told_not_as_mentioned(self):
+        subscribe(self.cleo, self.list)
+        Notification.objects.filter(user=self.cleo).update(created_at=timezone.now())
+        Subscription.objects.filter(user=self.cleo, item=self.list).update(
+            created_at=timezone.now() - dt.timedelta(days=1)
+        )
+        with self.captureOnCommitCallbacks(execute=True):
+            ops.set_visibility(self.other, visible=False, actor=self.ada)
+        notification = Notification.objects.get(user=self.cleo)
+        self.assertFalse(lantern.prepare([notification], self.cleo)[0].mentioned)
+        self.assertFalse(push.wanted(notification))
+        self.assertEqual(self.mailed(), [self.cleo.email])
+        self.assertIn("Ada Example added 1 to-do.", mail.outbox[0].body)
+
+    def test_a_retry_isnt_sent(self):
+        later = timezone.now() + dt.timedelta(minutes=11)
+        with (
+            failing(),
+            self.assertLogs("biwak.outbox.sending", "WARNING"),
+            self.captureOnCommitCallbacks(execute=True),
+        ):
+            send_mails(now=later)
+        mail.outbox.clear()
+        with (
+            time_machine.travel(later + dt.timedelta(minutes=1), tick=False),
+            self.captureOnCommitCallbacks(execute=True),
+        ):
+            ops.set_visibility(self.other, visible=False, actor=self.ada)
+        at = later + dt.timedelta(hours=1)
+        with self.captureOnCommitCallbacks(execute=True):
+            outbox.retry(now=at)
+            send_mails(now=at + dt.timedelta(minutes=11))
+            outbox.retry(now=at + dt.timedelta(minutes=11))
+        self.assertEqual(mail.outbox, [])
+
+    def test_a_retry_counts_what_a_watcher_sees_now(self):
+        """Their list trashed since the mail was built: built again"""
+        subscribe(self.bob, self.list)
+        Event.objects.all().delete()
+        Notification.objects.all().delete()
+        self.add(f"- Ask {syntax(self.bob)}\n- More\n")
+        ask = self.todo(f"Ask {syntax(self.bob)}")
+        with self.captureOnCommitCallbacks(execute=True):
+            ops.move_todos([ask], todolist=self.other, actor=self.ada)
+        later = timezone.now() + dt.timedelta(minutes=11)
+        with (
+            failing(),
+            self.assertLogs("biwak.outbox.sending", "WARNING"),
+            self.captureOnCommitCallbacks(execute=True),
+        ):
+            send_mails(now=later)
+        mail.outbox.clear()
+        self.other.refresh_from_db()
+        with (
+            time_machine.travel(later + dt.timedelta(minutes=1), tick=False),
+            self.captureOnCommitCallbacks(execute=True),
+        ):
+            ops.trash(self.other, actor=self.ada)
+        at = later + dt.timedelta(hours=1)
+        with self.captureOnCommitCallbacks(execute=True):
+            outbox.retry(now=at)
+            send_mails(now=at + dt.timedelta(minutes=11))
+            outbox.retry(now=at + dt.timedelta(minutes=11))
+        bodies = {m.to[0]: m.body for m in mail.outbox}
+        self.assertIn("Ada Example added 1 to-do.", bodies[self.bob.email])
+
+
+@override_settings(BASE_URL="https://biwak.example.org")
+class OwnMentionsCountTest(AddedTodosBase, TestCase):
+    """A to-do moved away counts only for those the adding itself
+    mentioned (``data["mentioned"]``), not for a later edit's mention
+    (decided 2026-12-09 by the user, verification round 22)"""
+
+    def test_a_later_edits_mention(self):
+        subscribe(self.bob, self.list)
+        self.add("- One\n- Two\n")
+        two = self.todo("Two")
+        with self.captureOnCommitCallbacks(execute=True):
+            ops.move_todos([two], todolist=self.internal, actor=self.ada)
+        two.refresh_from_db()
+        with self.captureOnCommitCallbacks(execute=True):
+            ops.update_todo(two, actor=self.ada, title=f"Two {syntax(self.bob)}")
+        event = Event.objects.get(action=Action.ADDED_TODOS)
+        self.assertEqual(added_count(event, self.bob), 1)

@@ -544,7 +544,12 @@ def _edited_texts(notifications, built_at):
 def _unseen_now(person, notifications):
     """Whether the person can't see what a notification is about any more:
     its item (trashed, hidden from clients, moved into an internal list,
-    not a member), or for clients an event internal when it happened"""
+    not a member), or for clients an event internal when it happened; or
+    to-dos added from text tell them nothing any more, or as mentioned only
+    by a to-do they don't see now (``activity.mails._adding_wanted()``,
+    found 2026-12-09, verification round 22: the to-do's list left a
+    client's sight, the retry still told them)"""
+    from biwak.activity.mails import _adding_wanted
     from biwak.items.models import Item
 
     items = {n.event.item_id for n in notifications}
@@ -557,6 +562,7 @@ def _unseen_now(person, notifications):
     return any(
         n.event.item_id not in visible
         or (person.is_client and not n.event.is_client_visible)
+        or not _adding_wanted(n.event, person)
         for n in notifications
     )
 
@@ -567,23 +573,37 @@ def _changed_additions(notifications, built_at):
     restored after ``built_at``: the count, and who is mentioned, may
     differ now (found 2026-12-08, verification round 21: a client
     mentioned in a to-do moved into an internal list was still told,
-    staff got the old count)"""
+    staff got the old count). Likewise the list a to-do of it is in now
+    trashed, restored, moved, merged or switched, or somebody leaving its
+    project (found
+    2026-12-09, verification round 22: a to-do counted where it was
+    moved, its list trashed since, was still counted)."""
     from biwak.activity.models import Action, Event
+    from biwak.items.models import Item
 
     added = {
         pk
         for n in notifications
         if n.event.action == Action.ADDED_TODOS
-        for pk in n.event.data.get("added", ())
+        for key in ("added", "mentioning")
+        for pk in n.event.data.get(key, ())
     }
-    return (
-        bool(added)
-        and Event.objects.filter(
-            item__in=added,
-            action__in=[Action.TRASHED, Action.MOVED, Action.RESTORED],
-            created_at__gt=built_at,
-        ).exists()
-    )
+    if not added:
+        return False
+    found = Item.objects.filter(pk__in=added).values_list("parent", "project")
+    lists = {parent for parent, _project in found} - {None}
+    projects = {project for _parent, project in found}
+    moved = [Action.TRASHED, Action.MOVED, Action.RESTORED]
+    return Event.objects.filter(
+        Q(item__in=added, action__in=moved)
+        | Q(
+            item__in=lists,
+            action__in=[*moved, Action.VISIBILITY_CHANGED, Action.MERGED],
+        )
+        # People leaving its project
+        | Q(project__in=projects, item=None, action__in=[Action.REMOVED, Action.LEFT]),
+        created_at__gt=built_at,
+    ).exists()
 
 
 def _rebuild(row, now):

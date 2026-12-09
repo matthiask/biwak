@@ -51,16 +51,25 @@ def notifications_for(user, *, unread=None, mentions=False):
     ).order_by("-created_at", "-pk")
 
 
-def wanted(notifications, user):
+def wanted(notifications, user, *, mentions=False):
     """Those the person may still get (``mails._deliverable()``: the item
     visible to them now, of the unread ones only the net change of
     completing and reopening, counting those outside ``notifications``;
-    the rest is in ``notifications_for()``)"""
-    from biwak.activity.mails import _deliverable, done_neighbours
+    the rest is in ``notifications_for()``). ``mentions``: of to-dos added
+    from text only those mentioning them now (``mails.adding_mentions()``;
+    ``notifications_for(mentions=True)`` goes by the event's data)"""
+    from biwak.activity.mails import _deliverable, adding_mentions, done_neighbours
 
     # The neighbours beyond a page's edge or the menu's limit count too
     others = done_neighbours(notifications_for(user, unread=True), notifications)
-    return _deliverable(notifications, user, others=others)
+    found = _deliverable(notifications, user, others=others)
+    if mentions:
+        found = [
+            n
+            for n in found
+            if n.event.action != Action.ADDED_TODOS or adding_mentions(n.event, user)
+        ]
+    return found
 
 
 # The keys of to-dos assigned by one "Assign…", dated by one "Due date…"
@@ -240,16 +249,20 @@ def unread_count(user):
 def prepare(notifications, user):
     """What the entries show: the excerpts, the list a to-do moved to,
     whether the person was mentioned"""
-    from biwak.activity.mails import describe
+    from biwak.activity.mails import adding_mentions, describe
 
     events = [n.event for n in notifications]
     feed.add_excerpts(events)
     feed.add_target_lists(events, user)
     for notification in notifications:
         event = notification.event
-        # An assignment's line says it itself ("and mentioned you")
+        # An assignment's line says it itself ("and mentioned you"); to-dos
+        # added from text by a to-do of theirs the person sees now
+        # (``mails.adding_mentions()``)
         notification.mentioned = (
-            user.pk in event.data.get("mentioned", ())
+            adding_mentions(event, user)
+            if event.action == Action.ADDED_TODOS
+            else user.pk in event.data.get("mentioned", ())
             and event.action != Action.ASSIGNED
         )
         # The mails' wording; a reaction (never mailed) with what it says
@@ -616,7 +629,7 @@ def page(user, *, unread=None, mentions=False, before=None, size=50):
     rows = []
     while True:
         batch = list(notifications[: size + 1])
-        rows += wanted(batch, user)
+        rows += wanted(batch, user, mentions=mentions)
         if len(rows) > size or len(batch) <= size:
             break
         last = batch[-1]
