@@ -1047,9 +1047,9 @@ class DjangoAdminTest(TestCase):
         return patch.object(locks, "lock_access", lock_access)
 
     def test_changed_meanwhile(self):
-        """A person deleted meanwhile, and the last active admin being
-        another one meanwhile, are a message, not a 500 (found 2026-12-03,
-        the risks of verification round 14)"""
+        """A person deleted meanwhile, and the actor deactivated meanwhile,
+        are a message, not a 500 (found 2026-12-03, the risks of
+        verification round 14)"""
         with self.meanwhile(lambda: User.objects.filter(pk=self.cleo.pk).delete()):
             response = self.post(self.cleo, full_name="Cleo Renamed", follow=True)
         self.cleo.full_name = "Cleo Renamed"
@@ -1059,7 +1059,12 @@ class DjangoAdminTest(TestCase):
             lambda: User.objects.filter(pk=self.root.pk).update(is_active=False)
         ):
             response = self.post(otto, is_admin="", follow=True)
-        self.assertContains(response, "The last active admin can")
+        # Otto would be the last active admin, but the actor deactivated
+        # meanwhile is refused first, at the first lock of a person's row
+        # (decided 2026-12-09 by the user, verification round 22)
+        self.assertContains(
+            response, "Root Example has been deactivated.", status_code=403
+        )
         otto.refresh_from_db()
         self.assertTrue(otto.is_admin)
 

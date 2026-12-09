@@ -214,6 +214,56 @@ class RequestWritingNothingTest(TransactionTestCase):
         self.assertEqual(response.status_code, 401)
 
 
+class JudgedAtPeoplesRowsTest(TransactionTestCase):
+    """Found 2026-12-09, verification round 22: a request that waited for
+    a deactivation at a person's row and takes no project lock wasn't
+    judged again, it answered 200 with its token gone. Decided by the
+    user: judged again at the operation's first lock of a person's or an
+    organization's row too, as at the first project lock."""
+
+    def setUp(self):
+        self.bea = person("Bea", is_admin=True)
+        self.quinn = person("Quinn", is_admin=True)
+        self.pia = person("Pia", is_admin=True)
+        Authenticator.objects.create(
+            user=self.pia, type=Authenticator.Type.TOTP, data={"secret": "x"}
+        )
+        _token, secret = APIToken.create_for(
+            user=self.quinn, title="CLI", access="write"
+        )
+        APIToken.objects.filter(user=self.quinn).update(last_used_on=today())
+        self.headers = {"authorization": f"Bearer {secret}"}
+
+    def race(self, method, path, data=None):
+        responses = []
+        race = Race(
+            lambda: activation.deactivate([fresh(self.quinn)], actor=fresh(self.bea)),
+            lambda: responses.append(
+                getattr(Client(), method)(
+                    path, data, content_type="application/json", headers=self.headers
+                )
+            ),
+        )
+        self.assertEqual(race.errors, {})
+        return responses[0]
+
+    def test_resetting_somebody(self):
+        response = self.race("post", f"/api/v1/people/{self.pia.pk}/reset-sign-in/")
+        self.assertEqual(response.status_code, 401)
+        self.assertTrue(Authenticator.objects.filter(user=self.pia).exists())
+
+    def test_deactivating_somebody(self):
+        response = self.race("post", f"/api/v1/people/{self.pia.pk}/deactivate/")
+        self.assertEqual(response.status_code, 401)
+        self.assertTrue(fresh(self.pia).is_active)
+
+    def test_their_own_settings(self):
+        # Their own row, written
+        response = self.race("put", "/api/v1/me/", {"theme": "light"})
+        self.assertEqual(response.status_code, 401)
+        self.assertNotEqual(fresh(self.quinn).theme, "light")
+
+
 class SignedOutPageTest(TestCase):
     def test_deactivated_before_the_first_lock(self):
         """Deactivated after the request signed in, before its first
@@ -239,6 +289,28 @@ class SignedOutPageTest(TestCase):
             response, "Pia Example has been deactivated.", status_code=403
         )
         self.assertFalse(Comment.objects.exists())
+
+    def test_deactivated_before_a_persons_row(self):
+        """Resetting somebody takes no project lock: refused at the first
+        lock of a person's row (verification round 22)"""
+        bea = person("Bea", is_admin=True)
+        quinn = person("Quinn", is_admin=True)
+        pia = person("Pia")
+        Authenticator.objects.create(
+            user=pia, type=Authenticator.Type.TOTP, data={"secret": "x"}
+        )
+        self.client.force_login(quinn)
+        with meanwhile(
+            locks,
+            "lock_sign_in",
+            lambda: User.objects.filter(pk=quinn.pk).update(is_active=False),
+        ):
+            response = self.client.post(reverse("person_reset_sign_in", args=[pia.pk]))
+        self.assertContains(
+            response, "Quinn Example has been deactivated.", status_code=403
+        )
+        self.assertTrue(Authenticator.objects.filter(user=pia).exists())
+        self.assertTrue(fresh(bea).is_active)
 
 
 class SignInRowsWhileEndingAccessTest(TransactionTestCase):

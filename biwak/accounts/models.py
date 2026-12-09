@@ -668,9 +668,9 @@ def lock_active(user, *, others=()):
     after its after-commit run, working again once the person came back
     (found 2026-12-08, verification round 21; decided by the user: refused
     under the person's row lock). A web request whose session or API
-    token is gone (a sign-in reset it waited for) is refused
-    (``locks.check_actor()``, decided 2026-12-09 by the user, verification
-    round 22)."""
+    token is gone (a sign-in reset it waited for) is refused there
+    (``locks.check_actor()`` at the first lock of a person's row, decided
+    2026-12-09 by the user, verification round 22)."""
     from biwak.projects import locks
 
     locks.lock_sign_in([user, *others])
@@ -685,10 +685,6 @@ def lock_active(user, *, others=()):
         raise PermissionDenied(
             gettext("%(name)s has been deactivated.") % {"name": user}
         )
-    # Their request's session or API token ended by a sign-in reset it
-    # waited for: refused (``SignedOut``), what it made would survive the
-    # reset (decided 2026-12-09 by the user, verification round 22)
-    locks.check_actor()
     return person
 
 
