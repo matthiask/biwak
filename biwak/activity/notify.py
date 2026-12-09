@@ -500,12 +500,18 @@ def told_anyway(event, user_id, since):
     before the mentions: the mention's time."""
     item = event.item
     if event.action == Action.ADDED_TODOS:
-        # The list's watchers (``wanting()``), watching before the mention
-        return Subscription.objects.filter(
-            item=item, user=user_id, created_at__lte=since
-        ).exists() and (
-            effective_level(User.objects.get(pk=user_id), item)
-            == NotificationLevel.EVERYTHING
+        # The list's watchers (``wanting()``), watching before the mention;
+        # carried by a merge, those of the lists it was carried from (the
+        # merge subscribed them to the target later: found 2026-12-09,
+        # verification round 23)
+        user = User.objects.get(pk=user_id)
+        return any(
+            effective_level(user, watched) == NotificationLevel.EVERYTHING
+            for watched in Item.objects.filter(
+                pk__in=[item.pk, *event.data.get("carried_from", ())],
+                subscriptions__user=user_id,
+                subscriptions__created_at__lte=since,
+            )
         )
     if event.action == Action.COMMENTED:
         since = min(since, event.created_at)
@@ -575,6 +581,48 @@ def forget_left(todos, *, moved=False):
                 only=Event.objects.filter(
                     action=Action.ADDED_TODOS, data__mentioning__contains=[todo.pk]
                 ),
+            )
+    forget_emptied(todos)
+
+
+def forget_emptied(todos):
+    """The ``added_todos`` events of these to-dos (trashed or moved away):
+    their notifications that haven't told yet (not mailed, pushed, read
+    nor marked unread) go for those with nothing of the adding left
+    (``mails.added_count()``): nothing is told, also after a restore or a
+    move back (decided 2026-12-08 by the user, verification round 21;
+    found 2026-12-09, verification round 23: only the notifications a mail
+    claimed were deleted, so for people without mails, or waiting for
+    their digest, the adding came back unread in the lantern)"""
+    from biwak.activity.mails import added_count
+
+    if not todos:
+        return
+    added = Q()
+    for todo in todos:
+        added |= Q(data__added__contains=[todo.pk])
+    events = Event.objects.filter(added, action=Action.ADDED_TODOS).select_related(
+        "item"
+    )
+    for event in events:
+        untold = (
+            Notification.objects
+            .filter(
+                Q(sent_at=None) | Q(skipped=True) | Q(mail__given_up_at__isnull=False),
+                event=event,
+                read_at=None,
+                marked_unread_at=None,
+            )
+            .exclude(pushed_at__isnull=False, push_skipped=False)
+            .select_related("user")
+        )
+        gone = [n for n in untold if added_count(event, n.user) == 0]
+        if gone:
+            Notification.objects.filter(pk__in=[n.pk for n in gone]).delete()
+            live.lantern_changed(
+                {n.user_id for n in gone},
+                item=event.item,
+                visible=event.is_client_visible,
             )
 
 

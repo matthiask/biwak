@@ -195,7 +195,13 @@ disabled and the preview says why.
   (`mails._deliverable()`, as for a to-do trashed before its mail; the
   lantern's badge leaves it out too, found 2026-12-08, verification
   round 21), also after a restore or a move back (decided 2026-12-08 by
-  the user, verification round 21). Whether the adding mentions the
+  the user, verification round 21): a to-do of the adding trashed or
+  moved away deletes the adding's notifications of those it leaves with
+  nothing, unless they told already (mailed, pushed, read or marked
+  unread; `notify.forget_emptied()`), for everyone, not only when a mail
+  claims them (found 2026-12-09, verification round 23: people without
+  mails, and digest people before their digest, got it back unread in
+  the lantern after a restore). Whether the adding mentions the
   reader is judged when it's delivered too (mail, digest, lantern,
   push, a mail's retry: `mails.adding_mentions()`): by a to-do of the
   adding they see now. A to-do moved to another list which then leaves

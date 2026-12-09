@@ -591,17 +591,21 @@ def _changed_additions(notifications, built_at):
     trashed, restored, moved, merged or switched, or somebody leaving its
     project (found
     2026-12-09, verification round 22: a to-do counted where it was
-    moved, its list trashed since, was still counted)."""
+    moved, its list trashed since, was still counted). And a to-do of it
+    mentioning people whose title or notes were edited since: a mention
+    edited out of one moved away no longer counts it (found 2026-12-09,
+    verification round 23: the retry kept the old count)."""
     from biwak.activity.models import Action, Event
     from biwak.items.models import Item
 
+    additions = [n.event for n in notifications if n.event.action == Action.ADDED_TODOS]
     added = {
         pk
-        for n in notifications
-        if n.event.action == Action.ADDED_TODOS
+        for event in additions
         for key in ("added", "mentioning")
-        for pk in n.event.data.get(key, ())
+        for pk in event.data.get(key, ())
     }
+    mentioning = {pk for event in additions for pk in event.data.get("mentioning", ())}
     if not added:
         return False
     found = Item.objects.filter(pk__in=added).values_list("parent", "project")
@@ -615,7 +619,13 @@ def _changed_additions(notifications, built_at):
             action__in=[*moved, Action.VISIBILITY_CHANGED, Action.MERGED],
         )
         # People leaving its project
-        | Q(project__in=projects, item=None, action__in=[Action.REMOVED, Action.LEFT]),
+        | Q(project__in=projects, item=None, action__in=[Action.REMOVED, Action.LEFT])
+        # Mentions edited out
+        | Q(
+            Q(data__fields__contains=["title"]) | Q(data__fields__contains=["notes"]),
+            item__in=mentioning,
+            action=Action.EDITED,
+        ),
         created_at__gt=built_at,
     ).exists()
 
@@ -640,7 +650,7 @@ def _rebuild(row, now):
     about several items (files uploaded together) naming one its person
     unsubscribed from since, which the next mail leaves out (found
     2026-12-05, verification round 18), and one counting to-dos added
-    from text of which one was trashed, moved or restored since
+    from text of which one was trashed, moved, restored or edited since
     (``_changed_additions()``, found 2026-12-08, verification round 21). The row is given up quietly,
     saying so. Returns whether it rebuilt."""
     from biwak.activity.models import Notification
@@ -669,8 +679,8 @@ def _rebuild(row, now):
         )
     elif _changed_additions(notifications, row.created_at):
         reason = (
-            "Not sent: to-dos it counts were trashed, moved or restored since,"
-            " the mail is built again."
+            "Not sent: to-dos it counts were trashed, moved, restored or edited"
+            " since, the mail is built again."
         )
     elif unsubscribed_since(person, notifications):
         reason = (

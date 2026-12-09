@@ -210,12 +210,15 @@ coming in are `notifications.md`.
   again, a held mail or a batch's retry still named them). A retry
   telling of to-dos added from text ("Ada added 2 to-dos.") is built
   again when one of them was trashed, moved or restored after it was
-  built ("Not sent: to-dos it counts were trashed, moved or restored
+  built, or one mentioning people had its title or notes edited ("Not
+  sent: to-dos it counts were trashed, moved, restored or edited
   since, the mail is built again.", `_changed_additions()`), so it
   counts what its reader sees then and tells nobody of a mention the
   change dropped (found 2026-12-08, verification round 21: a client
   mentioned in a to-do moved into an internal list was still told,
-  staff got the old count). One read
+  staff got the old count; the edits decided 2026-12-09, verification
+  round 23: a mention edited out of a to-do moved away kept the old
+  count). One read
   meanwhile is put back unsent and read, as one read before it was
   mailed (the mail never went): not in the mail built again, and to
   merging and removed mentions what it is, read and never mailed

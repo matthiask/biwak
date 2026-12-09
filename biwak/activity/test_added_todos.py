@@ -351,17 +351,47 @@ class LanternTest(AddedTodosBase, TestCase):
         self.assertEqual((data["unread"], data["unread_items"]), (0, 0))
         self.assertEqual(data["results"], [])
 
+    def test_emptied_then_restored_stays_untold(self):
+        """Without mails, or getting a digest, too: nothing left, nothing
+        is told, also after a restore (found 2026-12-09, verification round
+        23: only claimed notifications were deleted, the adding came back
+        unread in the lantern)"""
+        dan = person("Dan")
+        self.project.memberships.create(user=dan)
+        self.bob.mail_delivery = MailDelivery.NONE
+        self.bob.save()
+        dan.mail_delivery = MailDelivery.DIGEST
+        dan.save()
+        for user in [self.bob, dan]:
+            subscribe(user, self.list)
+        self.add("- One\n- Two\n")
+        one, two = self.todo("One"), self.todo("Two")
+        with self.captureOnCommitCallbacks(execute=True):
+            ops.trash(one, actor=self.ada)
+            ops.trash(two, actor=self.ada)
+        one.refresh_from_db()
+        with self.captureOnCommitCallbacks(execute=True):
+            ops.restore(one, actor=self.ada)
+        # The lantern, its counts, the API and pushes read these
+        self.assertFalse(
+            Notification.objects.filter(event__action=Action.ADDED_TODOS).exists()
+        )
+
 
 @override_settings(BASE_URL="https://biwak.example.org")
 class RetryTest(AddedTodosBase, TestCase):
     """A retry of an "added N to-dos" mail says what its reader sees now:
-    built again when an added to-do was trashed, moved or restored since
+    built again when an added to-do was trashed, moved, restored or had a
+    mention edited out since
     (found 2026-12-08, verification round 21: a client mentioned in a
     to-do moved into an internal list was still told, staff got the old
     count)"""
 
-    def failed(self, text):
+    def failed(self, text, *, before=None):
         self.add(text)
+        if before is not None:
+            with self.captureOnCommitCallbacks(execute=True):
+                before()
         self.later = timezone.now() + dt.timedelta(minutes=11)
         with (
             failing(),
@@ -397,6 +427,25 @@ class RetryTest(AddedTodosBase, TestCase):
             ops.trash(self.todo("One"), actor=self.ada)
         body = self.retried()[self.bob.email]
         self.assertIn("Ada Example added 1 to-do.", body)
+
+    def test_a_mention_edited_out_of_a_to_do_moved_away(self):
+        """Counted where it was moved while it mentioned them; the mention
+        edited out since, it isn't (found 2026-12-09, verification round
+        23: the retry kept the old count)"""
+        subscribe(self.bob, self.list)
+        title = f"Call {syntax(self.bob)}"
+        self.failed(
+            f"- {title}\n- Other\n",
+            before=lambda: ops.move_todos(
+                [self.todo(title)], todolist=self.internal, actor=self.ada
+            ),
+        )
+        with self.meanwhile(), self.captureOnCommitCallbacks(execute=True):
+            ops.update_todo(self.todo(title), actor=self.ada, title="Call nobody")
+        self.retried()
+        (body,) = [m.body for m in mail.outbox if "added" in m.body]
+        self.assertIn("Ada Example added 1 to-do.", body)
+        self.assertNotIn("You were mentioned", body)
 
     def test_unchanged_goes_as_it_is(self):
         subscribe(self.bob, self.list)
@@ -450,6 +499,44 @@ class MergedTest(AddedTodosBase, TestCase):
         self.add(f"- Call {syntax(self.cleo)}\n")
         self.merge()
         self.assertIn(self.cleo.email, self.mailed())
+
+    def test_a_watcher_of_the_source_mentioned_in_a_to_do_moved_away(self):
+        """Watching the source before the adding still tells them, the
+        to-do mentioning them moved out of their sight after the merge
+        (found 2026-12-09, verification round 23: the merge's subscription
+        to the target was later than the mention, nobody was told)"""
+        subscribe(self.cleo, self.list)
+        self.add(f"- Call {syntax(self.cleo)}\n- Other\n")
+        self.merge()
+        call = self.todo(f"Call {syntax(self.cleo)}")
+        with self.captureOnCommitCallbacks(execute=True):
+            ops.move_todos([call], todolist=self.internal, actor=self.ada)
+        body = self.mailed()[self.cleo.email]
+        self.assertIn("Ada Example added 1 to-do.", body)
+        self.assertNotIn("You were mentioned", body)
+
+    @time_machine.travel(dt.datetime(2026, 11, 24, 13, tzinfo=dt.UTC), tick=False)
+    def test_still_waiting_for_some_after_the_mail_of_others(self):
+        """Carried for those whose notification still waits (a digest
+        here), the target's watchers told; those mailed not again (decided
+        2026-12-09 by the user, verification round 23: once anyone was
+        mailed, the rest were never told)"""
+        dan, erin = person("Dan"), person("Erin")
+        erin.mail_delivery = MailDelivery.DIGEST
+        erin.save()
+        for user in [dan, erin]:
+            self.project.memberships.create(user=user)
+            subscribe(user, self.list)
+        subscribe(self.bob, self.target)
+        event = self.add("- One\n- Two\n")
+        self.assertEqual(list(self.mailed()), [dan.email])
+        self.merge()
+        event.refresh_from_db()
+        self.assertEqual(event.item, self.target)
+        self.assertEqual(list(self.mailed()), [self.bob.email])
+        waiting = Notification.objects.get(event=event, user=erin)
+        self.assertIsNone(waiting.sent_at)
+        self.assertEqual(Notification.objects.filter(user=dan).count(), 1)
 
     def test_after_the_mail_nobody_new(self):
         dan = person("Dan")
