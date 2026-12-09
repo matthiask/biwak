@@ -191,7 +191,10 @@ outside changed nothing but fields the batch changed (decided
   them, through every entry point: the API, the CLI, mail replies, the
   pages' forms, adding from text (`mentions.safe_labels()`,
   `clean_label()`; escaped brackets stay escaped, as the editors write
-  them), and labels stored before lost them in a migration
+  them; the pages' forms in titles too, one line fields as well as
+  texts, `BootstrapMixin._clean_fields()`: found 2026-12-09,
+  verification round 22, a title's label was stored as typed, backticks
+  and addresses), and labels stored before lost them in a migration
   (`items/migrations/0033_mention_labels_cleaned.py`: labels only, not
   in code; decided 2026-12-08 by the user, verification round 20:
   hand-typed labels were stored as written). A backslash in the syntax
@@ -199,7 +202,10 @@ outside changed nothing but fields the batch changed (decided
   is text everywhere, not a mention to the server and text to the pages
   (`mentions.MENTION`; found 2026-12-08, verification round 20's
   risks). As the pages read it too, an escaped `\[` starts no mention
-  (`\\[` does) and an unescaped `[` in a label ends it, so
+  (`\\[` does; any odd number of backslashes escapes it, any even
+  number doesn't: `mentions.matches()`, decided 2026-12-09, verification
+  round 22: four deep, 5, 7, 9 and 11 still started a mention) and an
+  unescaped `[` in a label ends it, so
   ``\[@all\] run `make`, then ask [@Bob](person:12)`` and
   `[@Bob\](person:12) … [@Ann](person:13)` mention only the last one
   (found 2026-12-08, verification round 21: the match ran from the first
@@ -209,7 +215,18 @@ outside changed nothing but fields the batch changed (decided
   from before, from the audit log, cleaned the right way,
   `items/migrations/0036_mention_labels_restored.py`; decided
   2026-12-08 by the user; doc versions aren't in the audit log and stay).
-  `frontend/editor/plugins.js` reads only the
+  **Not in code, URLs and links' texts** (decided 2026-12-09 by the
+  user, verification round 22: one in a code span was counted, told and
+  rewritten while the page showed it as code): the syntax in code spans
+  and code blocks, in a URL (linkified or an autolink), in a link's text
+  or an image's description isn't a mention, neither counted, told,
+  shown with the current name in plain text, nor rewritten
+  (`safe_labels()`), as references to files in code (`files.md`).
+  `mentions.matches()` reads the text with the pages' parser
+  (`files.references.spans()`), as the pages and the editors do; the
+  code a label's own backticks make doesn't count, as saving leaves them
+  out. Nothing stored changes: such syntax was shown as written, and
+  rewritten labels stay. `frontend/editor/plugins.js` reads only the
   syntax the `@` list gives. **Stored neutral
   labels** ("Someone at Old Ltd", "Jemand von …", in the typist's
   language, stale after renames and moves) are shown as the reader's
@@ -353,7 +370,12 @@ outside changed nothing but fields the batch changed (decided
   `@address` only to people whose address they may see
   (`shows_email()`), otherwise it stays text (decided 2026-11-29 by the
   user, verification round 7: any member's address resolved, which let
-  clients test addresses).
+  clients test addresses). Not in code spans and blocks, URLs (also
+  those the pages link, `www.…`), links' texts and destinations and
+  images' descriptions: they stay as written (`mentions.resolve()`;
+  decided 2026-12-09 by the user, verification round 22:
+  `https://medium.com/@bob/post` became a mention, the URL broken and
+  Bob told, and one in a link's text nested a link in it).
 
 ## Levels
 

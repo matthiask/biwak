@@ -12,7 +12,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from biwak.accounts.models import APIToken, User
-from biwak.activity import mails
+from biwak.activity import mails, mentions
 from biwak.activity.mentions import syntax
 from biwak.activity.models import Action, Event, Mention, Notification, Subscription
 from biwak.activity.operations import subscribe
@@ -145,6 +145,28 @@ class ParserTest(TestCase):
         todo = from_text.parse(f"- {line}\n").todos[0]
         self.assertEqual(todo.title, "x" * 490 + "…")
         self.assertEqual(todo.notes, line)
+
+    def test_titles_keep_what_isnt_a_mention_text(self):
+        """Escaped, or in code, the syntax stays text in the title, escaped
+        (decided 2026-12-09 by the user, verification round 22: it became a
+        mention and told)"""
+        for text, title, ids in [
+            ("- Call \\[@Bob\\](person:12)\n", "Call \\[@Bob](person:12)", set()),
+            ("- Call `[@Bob](person:12)`\n", "Call \\[@Bob](person:12)", set()),
+            ("- Call `\\[@Bob](person:12)`\n", "Call \\[@Bob](person:12)", set()),
+            ("- Call `\\\\[@Bob](person:12)`\n", "Call \\\\\\[@Bob](person:12)", set()),
+            # A mention after an escaped backslash stays one
+            ("- Call \\\\[@Bob](person:12)\n", "Call \\\\[@Bob](person:12)", {12}),
+            ("```\n[@Bob](person:12)\n```\n", "\\[@Bob](person:12)", set()),
+        ]:
+            with self.subTest(text):
+                todo = from_text.parse(text).todos[0]
+                self.assertEqual(todo.title, title)
+                self.assertEqual(mentions.mentioned_ids(todo.title), ids)
+        text = "## Ask `[@Bob](person:12)`\n\n- Call\n"
+        group = from_text.parse(text).sections[1].title
+        self.assertEqual(group, "Ask \\[@Bob](person:12)")
+        self.assertEqual(mentions.plain(group), group)
 
     def test_titles_are_plain_text(self):
         todo = from_text.parse("- Call [Ada](https://example.com) about `x` ~~y~~\n")
@@ -336,6 +358,20 @@ class AttachmentsTest(Fixture, TestCase):
         self.assertEqual(see.todo.notes, f"{other.markdown}\n\nmore")
         self.assertEqual(Attachment.objects.get(pk=other.pk).item_id, see.pk)
 
+    def test_a_file_on_a_long_line(self):
+        """The notes start with the line as written (decided 2026-12-09 by
+        the user, verification round 22: the title, a code span's
+        backticks without it, opened a fence there, the file's reference
+        was code and the file deleted the next day)"""
+        for start in ["plain", "`` ``` ``"]:
+            with self.subTest(start):
+                file = upload(self.project, self.ada)
+                line = f"{start} {'x' * 500} {file.markdown}"
+                ops.add_from_text(self.list, f"- {line}\n  more\n", actor=self.ada)
+                todo = Item.objects.filter(parent=self.list).latest("pk")
+                self.assertEqual(todo.todo.notes, f"{line}\n\nmore")
+                self.assertEqual(Attachment.objects.get(pk=file.pk).item_id, todo.pk)
+
     def test_a_file_on_a_line_of_plain_text(self):
         file = upload(self.project, self.ada)
         ops.add_from_text(self.list, f"Look at {file.markdown}\n", actor=self.ada)
@@ -409,6 +445,27 @@ class TellingTest(Fixture, TestCase):
             sorted(m.to[0] for m in mail.outbox), [self.bob.email, self.cleo.email]
         )
         self.assertIn("Ada Example added 3 to-dos.", mail.outbox[0].body)
+
+    def test_escaped_or_in_code_tells_nobody(self):
+        # Verification round 22: the title made a mention of it
+        pk = self.bob.pk
+        ops.add_from_text(
+            self.list,
+            f"- Call \\[@Bob\\](person:{pk})\n- Run `[@Bob](person:{pk})`\n",
+            actor=self.ada,
+        )
+        self.assertEqual(
+            sorted(
+                Item.objects.filter(parent=self.list).values_list("title", flat=True)
+            ),
+            sorted([
+                "Old to-do",
+                f"Call \\[@Bob](person:{pk})",
+                f"Run \\[@Bob](person:{pk})",
+            ]),
+        )
+        self.assertFalse(Mention.objects.exists())
+        self.assertFalse(Notification.objects.exists())
 
     def test_watchers_and_the_mentioned_once(self):
         subscribe(self.bob, self.list)
@@ -532,8 +589,12 @@ class AddressLabelsTest(Fixture, TestCase):
         todo = from_text.parse(f"- {self.line}\n").todos[0]
         self.assertLessEqual(len(todo.title), 500)
         self.assertEqual(todo.title, "x" * 470 + "…")
+        # The line as written; saving makes the label neutral
+        self.assertEqual(todo.notes, self.line)
+        ops.add_from_text(self.list, f"- {self.line}\n", actor=self.ada)
+        todo = Item.objects.get(parent=self.list, title__startswith="xxx")
         self.assertEqual(
-            todo.notes, f"{'x' * 470} [@{self.someone}](person:{self.zed.pk})"
+            todo.todo.notes, f"{'x' * 470} [@{self.someone}](person:{self.zed.pk})"
         )
 
     def test_a_file_through_the_page(self):
@@ -564,6 +625,18 @@ class AddressLabelsTest(Fixture, TestCase):
     def test_a_short_title(self):
         todo = from_text.parse(f"- Ask [@zed](person:{self.zed.pk})\n").todos[0]
         self.assertEqual(todo.title, f"Ask [@{self.someone}](person:{self.zed.pk})")
+
+    def test_other_ways_to_write_the_link(self):
+        # Verification round 22: the people were looked up by the syntax
+        # alone, the address stayed in the title
+        pk = self.zed.pk
+        for text in [
+            f"- Ask [@zed@example.org](<person:{pk}>)\n",
+            f'- Ask [@zed@example.org](person:{pk} "x")\n',
+        ]:
+            with self.subTest(text):
+                todo = from_text.parse(text).todos[0]
+                self.assertEqual(todo.title, f"Ask [@{self.someone}](person:{pk})")
 
     def test_a_heading(self):
         for label in ["zed", "zed@example.org"]:

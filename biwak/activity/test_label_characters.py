@@ -5,6 +5,7 @@ the rest of the paragraph); a label ending in a backslash is text, as the
 pages render it"""
 
 from django.test import TestCase
+from django.urls import reverse
 
 from biwak.accounts.models import APIToken
 from biwak.activity import mentions
@@ -62,6 +63,21 @@ class SafeLabelsTest(TestCase):
         text = f"\\\\[@Bo`b](person:{pk})"
         self.assertEqual(mentions.safe_labels(text), f"\\\\[@Bob](person:{pk})")
 
+    def test_any_number_of_backslashes(self):
+        # Verification round 22: the check was four deep, 5, 7, 9 and 11
+        # backslashes still started a mention; an odd count escapes the
+        # bracket, as the pages read it
+        pk = self.bob.pk
+        for count in range(13):
+            text = "\\" * count + f"[@Bob](person:{pk})"
+            with self.subTest(count):
+                expected = set() if count % 2 else {pk}
+                self.assertEqual(mentions.mentioned_ids(text), expected)
+                # Text on the page, not a mention
+                self.assertEqual(
+                    "[@Bob]" in str(render_markdown(text)), bool(count % 2)
+                )
+
     def test_plain_keeps_the_sentence(self):
         ada = person("Ada")
         site = project(members=[ada, self.bob])
@@ -73,6 +89,65 @@ class SafeLabelsTest(TestCase):
                 todolist,
             ),
             "\\[@here\\] run the tests, then ask @Bob",
+        )
+
+
+class NotInCodeTest(TestCase):
+    """Mentions in code spans and blocks, URLs and an image's description
+    aren't mentions, as the pages and the editors read them: not counted,
+    told, rewritten or resolved (decided 2026-12-09 by the user,
+    verification round 22), as references to files in code"""
+
+    def setUp(self):
+        self.ada = person("Ada")
+        self.bob = person("Bob")
+        self.project = project(members=[self.ada, self.bob])
+        self.list = ops.create_list(
+            project=self.project, title="Launch", creator=self.ada
+        )
+        self.todo = ops.create_todo(
+            todolist=self.list, title="Order the tent", creator=self.ada
+        )
+
+    def texts(self):
+        mention = f"[@Bo`b](person:{self.bob.pk})"
+        return [
+            f"Run `{mention}`",
+            f"```\n{mention}\n```",
+            f"Code:\n\n    {mention}",
+            f"See https://example.org/{mention}",
+            f"![photo of {mention}](https://example.org/a.png)",
+        ]
+
+    def test_not_mentions(self):
+        for text in self.texts():
+            with self.subTest(text):
+                self.assertEqual(mentions.mentioned_ids(text), set())
+                self.assertEqual(mentions.safe_labels(text), text)
+                self.assertEqual(mentions.plain(text, self.todo), text)
+
+    def test_not_told(self):
+        _token, secret = APIToken.create_for(user=self.ada, title="T", access="write")
+        for text in self.texts():
+            with self.subTest(text):
+                response = self.client.post(
+                    f"/api/v1/items/{self.todo.pk}/comments/",
+                    {"content": text},
+                    content_type="application/json",
+                    headers={"authorization": f"Bearer {secret}"},
+                )
+                self.assertEqual(response.status_code, 201, response.content)
+                self.assertEqual(Comment.objects.latest("pk").content, text)
+        self.assertFalse(Mention.objects.filter(user=self.bob).exists())
+
+    def test_code_made_by_a_label_counts_not(self):
+        # A label's backticks are left out when it's saved: the code they
+        # made doesn't count
+        text = f"[@A`a](person:{self.ada.pk}) [@B`b](person:{self.bob.pk})"
+        self.assertEqual(mentions.mentioned_ids(text), {self.ada.pk, self.bob.pk})
+        self.assertEqual(
+            mentions.safe_labels(text),
+            f"[@Aa](person:{self.ada.pk}) [@Bb](person:{self.bob.pk})",
         )
 
 
@@ -108,6 +183,32 @@ class EntryPointsTest(TestCase):
             f"/todos/{self.todo.pk}/", {"form": "comment", "content": self.typed}
         )
         self.assertEqual(Comment.objects.get().content, self.stored)
+
+    def test_a_page_forms_title(self):
+        # Verification round 22: titles (one line, not a textarea) were
+        # stored as typed
+        from biwak.organizations.names import mention_label
+
+        zed = person("Zed")
+        zed.full_name = ""
+        zed.save()
+        self.project.memberships.create(user=zed)
+        neutral = mention_label(zed, "zed@example.org")
+        self.client.force_login(self.ada)
+        for typed, stored in [
+            (self.typed, self.stored),
+            (
+                f"Ask [@zed@example.org](person:{zed.pk})",
+                f"Ask [@{neutral}](person:{zed.pk})",
+            ),
+        ]:
+            with self.subTest(typed):
+                self.client.post(
+                    reverse("todo_edit", args=[self.todo.pk]),
+                    {"form": "todo", "title": typed, "notes": ""},
+                )
+                self.todo.refresh_from_db()
+                self.assertEqual(self.todo.title, stored)
 
     def test_added_from_text(self):
         ops.add_from_text(

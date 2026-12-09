@@ -26,7 +26,8 @@ oder als Board erscheint.
   einmal. Kund:innen fügen neue Gruppen nur in Listen hinzu, die sie
   erstellt haben. Wer die Liste beobachtet („Alles“ unter ihren
   „Benachrichtigungen…“) und wer in den To-dos erwähnt wird (die
-  Schreibweise `[@Ada](person:12)`; ein einfaches „@Ada“ bleibt Text),
+  Schreibweise `[@Ada](person:12)`; ein einfaches „@Ada“ bleibt Text,
+  ebenso die Schreibweise mit Backslash oder als Code, auch im Titel),
   bekommt eine Benachrichtigung für alle („Ada hat 12 To-dos
   hinzugefügt.“), nicht eine pro To-do. Kund:innen hören nur von To-dos,
   die sie sehen. Eine Erwähnung in einer Überschrift ist keine: Die

@@ -16,7 +16,7 @@ import re
 from django.utils.translation import gettext, ngettext
 from markdown_it import MarkdownIt
 
-from biwak.activity.mentions import MENTION, mentioned_ids, unknown, written_label
+from biwak.activity.mentions import MENTION, unknown, written_label
 from biwak.files.models import REFERENCE, markdown_name
 from biwak.organizations.names import safe_label
 from biwak.richtext import checklists
@@ -103,28 +103,70 @@ def _plain(children, *, first_line=True, mentions=True, people=None):
     written as the label of one of ``people`` (``{ID: person}``) is the
     neutral name, as saving makes it (``mentions.written_label()``), in
     titles and group titles alike: before a long title is cut, which it
-    makes longer (found 2026-12-08, verification round 21)."""
-    parts = []
+    makes longer (found 2026-12-08, verification round 21). What wasn't a
+    mention (escaped, in code) stays text, escaped (``_literal()``)."""
+    # Runs of text, and mentions between them
+    runs = [[]]
     mention = None
     for token in children or ():
         if token.type in {"softbreak", "hardbreak"}:
             if first_line:
                 break
-            parts.append(" ")
+            runs[-1].append(" ")
         elif token.type == "link_open" and (
             person := PERSON.fullmatch(token.attrGet("href") or "")
         ):
-            mention = (len(parts), token.attrGet("href"), int(person[1]))
+            mention = (len(runs[-1]), token.attrGet("href"), int(person[1]))
         elif token.type == "link_close" and mention is not None:
             start, href, pk = mention
-            label = safe_label("".join(parts[start:]))
+            label = safe_label("".join(runs[-1][start:]))
+            del runs[-1][start:]
             if label.startswith("@") and (user := (people or {}).get(pk)):
                 label = "@" + written_label(user, label[1:])
-            parts[start:] = [f"[{label}]({href})" if mentions else label]
+            if mentions:
+                runs += [f"[{label}]({href})", []]
+            else:
+                runs[-1].append(label)
             mention = None
         elif token.type in {"text", "code_inline"} or token.type == "image":
-            parts.append(token.content)
+            runs[-1].append(token.content)
+    parts = []
+    for index, run in enumerate(runs):
+        if isinstance(run, str):
+            parts.append(run)
+            continue
+        text = _literal("".join(run))
+        if index + 1 < len(runs) and _odd_backslashes(text):
+            # Not escaping the mention after it
+            text += "\\"
+        parts.append(text)
     return " ".join("".join(parts).split())
+
+
+# The syntax, wherever it starts (``mentions.MENTION`` without its check)
+_SYNTAX = re.compile(r"\[@(?:[^\[\]\n\\]|\\.)*\]\(person:\d+\)")
+
+
+def _odd_backslashes(text, end=None):
+    """Whether an odd number of backslashes ends ``text[:end]``"""
+    end = len(text) if end is None else end
+    start = end
+    while start and text[start - 1] == "\\":
+        start -= 1
+    return (end - start) % 2 == 1
+
+
+def _literal(text):
+    """``text`` (what the Markdown showed as text: titles aren't Markdown)
+    with the mention syntax in it escaped, so it stays text in the title as
+    it was in the text (decided 2026-12-09 by the user, verification round
+    22: an escaped mention or one in code became a mention and told)"""
+    parts, end = [], 0
+    for match in _SYNTAX.finditer(text):
+        if not _odd_backslashes(text, match.start()):
+            parts += [text[end : match.start()], "\\"]
+            end = match.start()
+    return "".join([*parts, text[end:]])
 
 
 def _files(children, *, first_line=True):
@@ -197,18 +239,23 @@ def as_checklist(notes):
     return "\n".join(lines)
 
 
-def _todo(title, notes, *, completed):
-    """A to-do; a title too long for the field is cut, the whole line kept
-    at the top of the notes. Not inside a mention: before it
+def _todo(title, notes, *, completed, source, files=()):
+    """A to-do, the references to ``files`` above its notes; a title too
+    long for the field is cut, the line as written (``source``) kept at
+    the top of the notes instead, with its files (decided 2026-12-09 by
+    the user, verification round 22: the title, a code span's backticks
+    without it, opened a fence there, the reference below was code and
+    the file deleted the next day). Not inside a mention: before it
     (verification round 20's risks: half a mention was the title)."""
-    if len(title) > TITLE_LENGTH:
-        notes = f"{title}\n\n{notes}" if notes else title
-        end = TITLE_LENGTH - len("…")
-        for match in MENTION.finditer(title):
-            if match.start() < end < match.end():
-                end = match.start()
-                break
-        title = f"{title[:end].rstrip()}…"
+    if len(title) <= TITLE_LENGTH:
+        return Todo(title=title, notes=_with_files(notes, files), completed=completed)
+    notes = f"{source}\n\n{notes}" if notes else source
+    end = TITLE_LENGTH - len("…")
+    for match in MENTION.finditer(title):
+        if match.start() < end < match.end():
+            end = match.start()
+            break
+    title = f"{title[:end].rstrip()}…"
     return Todo(title=title, notes=notes, completed=completed)
 
 
@@ -248,12 +295,21 @@ def _items(tokens, start, lines, people):
         if inline is None:
             # Nothing, or code or a quote right after the marker: the line
             # as written
-            title = " ".join(lines[begin][len(match[0]) if match else 0 :].split())
+            title = _literal(
+                " ".join(lines[begin][len(match[0]) if match else 0 :].split())
+            )
             completed = bool(match and (match[3] or "").lower() == "x")
         rest = _trim(_dedent(lines[begin + 1 : end], width))
         if title:
-            notes = _with_files(as_checklist("\n".join(rest)), files)
-            todos.append(_todo(title, notes, completed=completed))
+            todos.append(
+                _todo(
+                    title,
+                    as_checklist("\n".join(rest)),
+                    completed=completed,
+                    source=lines[begin][len(match[0]) if match else 0 :].strip(),
+                    files=files,
+                )
+            )
         # On to the next item of this list
         level = token.level
         index += 1
@@ -269,21 +325,39 @@ def _line_todos(token, lines, people):
     """Every non-empty line of a block as a to-do (a text without list
     items)"""
     if token.type in {"fence", "code_block"}:
-        texts = [(text, []) for text in token.content.split("\n")]
+        # The line as written, as code
+        texts = [
+            (_literal(text), [], f"    {text}") for text in token.content.split("\n")
+        ]
     else:
         begin, end = token.map
         texts = [
             (
                 _plain(child.children, first_line=False, people=people),
                 _files(child.children, first_line=False),
+                line.strip(),
             )
-            for child in (_parser.parseInline(line)[0] for line in lines[begin:end])
+            for line, child in (
+                (line, _parser.parseInline(line)[0]) for line in lines[begin:end]
+            )
         ]
     return [
-        _todo(" ".join(text.split()), _with_files("", files), completed=False)
-        for text, files in texts
+        _todo(" ".join(text.split()), "", completed=False, source=source, files=files)
+        for text, files, source in texts
         if text.strip()
     ]
+
+
+def _person_ids(tokens):
+    """The IDs of the people the inline tokens' links point to"""
+    return {
+        int(person[1])
+        for token in tokens
+        if token.type == "inline"
+        for child in token.children or ()
+        if child.type == "link_open"
+        and (person := PERSON.fullmatch(child.attrGet("href") or ""))
+    }
 
 
 def parse(text):
@@ -291,8 +365,11 @@ def parse(text):
     text = line_breaks(text or "")
     lines = text.split("\n")
     tokens = _parser.parse(text)
-    # Those mentioned, for their labels (``_plain()``)
-    people = unknown(mentioned_ids(text), {})
+    # Those mentioned, for their labels (``_plain()``): the links to
+    # people as the parser reads them, also written ``(<person:12>)`` or
+    # with a title (verification round 22: the syntax alone missed them,
+    # the address stayed in the title)
+    people = unknown(_person_ids(tokens), {})
     with_items = any(token.type == "list_item_open" for token in tokens)
     sections = [Section(None)]
     left_out = 0

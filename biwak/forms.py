@@ -103,23 +103,27 @@ class BootstrapMixin:
         super()._clean_fields()
         # Texts with \n line breaks only, as the live editor counts them;
         # what the rich editor didn't change keeps its source
-        # (specs/rich-editor.md)
+        # (specs/rich-editor.md). Titles (one line) as typed.
         for name, field in self.fields.items():
             value = self.cleaned_data.get(name)
-            if isinstance(field.widget, forms.Textarea) and isinstance(value, str):
-                initial = self.get_initial_for_field(field, name)
-                initial = line_breaks(initial) if isinstance(initial, str) else ""
+            if not isinstance(value, str):
+                continue
+            initial = self.get_initial_for_field(field, name)
+            initial = initial if isinstance(initial, str) else ""
+            if isinstance(field.widget, forms.Textarea):
+                initial = line_breaks(initial)
                 value = line_breaks(value)
                 if initial:
                     value = keep_source(value, initial)
-                if "](person:" in value:
-                    from biwak.activity.mentions import safe_labels
+            if "](person:" in value:
+                from biwak.activity.mentions import safe_labels
 
-                    # Never an address as a label, also typed by hand
-                    # (verification round 8); the mentions the text had
-                    # stay as they were (verification round 9)
-                    value = safe_labels(value, initial)
-                self.cleaned_data[name] = value
+                # Never an address as a label, also typed by hand
+                # (verification round 8), in titles too (round 22: stored
+                # as typed); the mentions the text had stay as they were
+                # (verification round 9)
+                value = safe_labels(value, initial)
+            self.cleaned_data[name] = value
 
 
 class ColorSwatches(forms.RadioSelect):

@@ -51,7 +51,13 @@ same for the modal, the API and the CLI:
   **to-dos**, appended at the end of their group in the text's order.
   The first line is the title, as plain text (inline Markdown removed;
   the title of a to-do isn't Markdown); a title over 500 characters is
-  cut and the whole line kept in the notes. Files referenced on the
+  cut and the whole line kept at the top of the notes, as written in
+  the text (with its Markdown, files and mentions; decided 2026-12-09 by
+  the user, verification round 22: the title was kept there, and a code
+  span of backticks at its start, without its own backticks, opened a
+  fence, so the reference to a file below was code and the file deleted
+  the next day; a line of a code block in a text without list items is
+  kept as code, indented). Files referenced on the
   first line (`![sketch.png](attachment:…)`, also as links) go into the
   notes, at the top, each a paragraph; the title keeps their names where
   they stood ("sketch.png" alone, "See sketch.png now"). The same for a
@@ -88,14 +94,28 @@ same for the modal, the API and the CLI:
   title is cut (found 2026-12-08, verification round 21: the operation
   did it after the cut, a title within 500 characters got longer, a 500
   on the page for a file and a 400 in the API; group titles kept the
-  address, which clients read). Groups 0034 renamed from such a mention
+  address, which clients read). The people are those the parser reads
+  links to, also written `(<person:12>)` or with a link title, which the
+  title turns into the syntax (found 2026-12-09, verification round 22:
+  looked up by the syntax alone, the address stayed in the title).
+  Groups 0034 renamed from such a mention
   get the neutral name in a migration
   (`items/0037_group_titles_neutral_labels`: the person's ID from the
   audit log's title before 0034, only titles still as 0034 left them,
   in the installation's language). Groups made from headings after 0034
   kept only the label ("Ask @zed"), without the ID: they aren't guessed
   from addresses' local parts (any word after an "@" could be one), so
-  they stay (decided 2026-12-08 while building).
+  they stay (decided 2026-12-08 while building). **The syntax that
+  isn't a mention** in the text (escaped, `\[@Bob\](person:12)`, or in
+  code, `` `[@Bob](person:12)` ``, also a line of a code block in a text
+  without list items, or an item's line taken as written) stays text in
+  the title: escaped there (`\[@Bob](person:12)`), so it neither counts
+  nor tells (decided 2026-12-09 by the user, verification round 22:
+  markdown-it's text has its escapes undone and code its backticks
+  dropped, so it became a mention and told). Only the syntax gets a
+  backslash (`from_text._literal()`); other escapes go as before (a
+  title isn't Markdown), and a mention after a backslash gets another
+  one, so it stays a mention (decided 2026-12-09 while building).
 - **A heading with a file** (`## Plan ![sketch](attachment:…)`, also as
   a link) is refused like the text's other problems, naming the
   headings: "A heading can’t have files: a group’s title can’t keep

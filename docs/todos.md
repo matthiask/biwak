@@ -22,7 +22,8 @@ title, a description, and whether it's shown as a list or a board.
   Clients add new groups only in lists they created. Those watching the
   list (Everything in its "Notifications...") and the people mentioned
   in the to-dos (the syntax `[@Ada](person:12)`; a plain "@Ada" stays
-  text) get one notification for all of them ("Ada added 12 to-dos."),
+  text, and so does the syntax escaped or written as code, also in the
+  title) get one notification for all of them ("Ada added 12 to-dos."),
   not one per to-do. Clients only hear about to-dos they can see. A
   mention in a heading isn't one: the group is called "Ask @Ada". A
   heading can't have files: move them under a list item. The

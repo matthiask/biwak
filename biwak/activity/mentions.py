@@ -26,6 +26,7 @@ from biwak.accounts.readers import reader, reading_as  # noqa: F401
 from biwak.activity.models import Mention, Notification
 from biwak.activity.notify import forget_mentions, people_who_see
 from biwak.activity.operations import is_importing, subscribe
+from biwak.files import references
 from biwak.organizations.names import (
     display_name,
     display_names,
@@ -42,11 +43,13 @@ from biwak.projects.models import knows_everybody, knows_people_of
 # reads it: "[@Bob\](person:1)" is text, not a mention (verification
 # round 20's risks), "[@Cleo \[x\]](person:1)" (the editor's escaped
 # brackets) a mention. As the pages' parser, an escaped "\[" doesn't start
-# one (an escaped backslash before it doesn't escape it), and an unescaped
-# "[" in the label ends the match there: "\[@all\] … [@Bob](person:1)"
-# and "[@Bob\](person:1) … [@Ann](person:2)" mention only Bob and Ann
-# (verification round 21: the match ran from the first to the last, the
-# backticks between stripped in every save).
+# one, and an unescaped "[" in the label ends the match there: "\[@all\] …
+# [@Bob](person:1)" and "[@Bob\](person:1) … [@Ann](person:2)" mention
+# only Bob and Ann (verification round 21: the match ran from the first to
+# the last, the backticks between stripped in every save). The syntax
+# only: which matches are mentions says ``matches()`` (an odd number of
+# backslashes before it, any number, escapes the bracket; verification
+# round 22: the lookbehind below, four deep, took 5, 7, 9 for mentions).
 _UNESCAPED = ""
 for _depth in range(4):
     # Not preceded by a backslash which isn't escaped itself; four deep
@@ -56,6 +59,8 @@ MENTION = re.compile(_UNESCAPED + r"\[@((?:[^\[\]\n\\]|\\.)*)\]\(person:(\d+)\)"
 # ``@ada@example.org``, or ``@Ada`` when exactly one person matches
 MENTION_EMAIL = re.compile(r"(?<![\w@\[])@([\w.+-]+@[\w-]+(?:\.[\w-]+)+)")
 MENTION_NAME = re.compile(r"(?<![\w@\[])@([^\W\d_][\w-]*)(?![\w@-])")
+# Either, in one pass (``resolve()``)
+_WRITTEN = re.compile(f"{MENTION_EMAIL.pattern}|{MENTION_NAME.pattern}")
 
 # How many people the list offers at most
 LIMIT = 10
@@ -120,8 +125,63 @@ def others(ids, people, item=None, *, public=False, project=None):
     return {pk: label(user) for pk, user in users.items()}
 
 
+def _escaped(text, position):
+    """Whether an odd number of backslashes is before ``position``"""
+    start = position
+    while start and text[start - 1] == "\\":
+        start -= 1
+    return (position - start) % 2 == 1
+
+
+def matches(text):
+    """The matches of ``MENTION`` in ``text`` which are mentions, as the
+    pages and the editors read them: not escaped, not in code spans and
+    blocks, URLs, links' texts and images' descriptions (decided
+    2026-12-09 by the user, verification round 22: they were counted,
+    told and rewritten while the pages showed them as written), as
+    references to files in code (``files.references``). The code their
+    labels' backticks make doesn't count: saving leaves them out
+    (``safe_labels()``)."""
+    text = str(text or "")
+    if "](person:" not in text:
+        return []
+    found = [m for m in MENTION.finditer(text) if not _escaped(text, m.start())]
+    if not found:
+        return []
+    return [m for m in found if not _in_markup(_unticked(text, found), m.start())]
+
+
+def _unticked(text, found):
+    """``text`` with the backticks of the labels of the mentions ``found``
+    replaced, positions kept"""
+    parts, end = [], 0
+    for match in found:
+        parts += [text[end : match.start(1)], match[1].replace("`", "x")]
+        end = match.end(1)
+    return "".join([*parts, text[end:]])
+
+
+def _in_markup(text, position):
+    """Whether ``position`` is in code, a link (its text, an autolink, a
+    linkified URL) or an image, as the pages' parser reads ``text``"""
+    spans = references.spans(text)
+    return any(
+        references.inside(spans[kind], position) for kind in ("code", "link", "image")
+    )
+
+
+def sub(function, text):
+    """``MENTION.sub(function, text)`` for the mentions (``matches()``),
+    everything else as written"""
+    text = str(text or "")
+    starts = {m.start() for m in matches(text)}
+    if not starts:
+        return text
+    return MENTION.sub(lambda m: function(m) if m.start() in starts else m[0], text)
+
+
 def mentioned_ids(text):
-    return {int(match[2]) for match in MENTION.finditer(text or "")}
+    return {int(match[2]) for match in matches(text)}
 
 
 def mentionable_people(item):
@@ -163,7 +223,7 @@ def plain(text, item=None):
             return f"@{label(match[1])}"
         return f"@{match[1]}"
 
-    return MENTION.sub(show, text)
+    return sub(show, text)
 
 
 def editor_names(text, item=None, *, project=None):
@@ -178,7 +238,7 @@ def editor_names(text, item=None, *, project=None):
     if "](person:" not in text:
         return {}
     labels = {}
-    for match in MENTION.finditer(text):
+    for match in matches(text):
         labels.setdefault(int(match[2]), match[1])
     stale_ids = {
         pk
@@ -328,7 +388,7 @@ def resolve(item, text, *, author, previous=""):
         return syntax(user, author) if user else match[0]
 
     def name(match):
-        word = match[1].lower()
+        word = match[2].lower()
         found = [
             user
             for user in people
@@ -340,16 +400,27 @@ def resolve(item, text, *, author, previous=""):
         ]
         return syntax(found[0], author) if len(found) == 1 else match[0]
 
-    # Not inside the syntax: split it out first; its labels made safe for
-    # every reader (``safe_labels()``), e.g. the API's ``short_name``
-    parts = MENTION.split(safe_labels(text, previous))
-    result = []
-    for index in range(0, len(parts), 3):
-        chunk = MENTION_EMAIL.sub(email, parts[index])
-        result.append(MENTION_NAME.sub(name, chunk))
-        if index + 2 < len(parts):
-            result.append(f"[@{parts[index + 1]}](person:{parts[index + 2]})")
-    return "".join(result)
+    # The syntax's labels made safe for every reader (``safe_labels()``),
+    # e.g. the API's ``short_name``
+    text = safe_labels(text, previous)
+    # Not inside the syntax, nor in code, URLs and links' texts (decided
+    # 2026-12-09 by the user, verification round 22: a URL was broken, a
+    # mention nested in a link's text), as the pages read the text
+    skip = [(m.start(), m.end()) for m in MENTION.finditer(text)]
+    spans = references.spans(text)
+    skip += spans["code"] + spans["link"] + spans["person"] + spans["image"]
+    skip += [
+        (link.index, link.last_index)
+        for link in references.urls(text)
+        if link.schema != "mailto:"
+    ]
+
+    def replace(match):
+        if any(start <= match.start() < end for start, end in skip):
+            return match[0]
+        return email(match) if match[1] else name(match)
+
+    return _WRITTEN.sub(replace, text)
 
 
 def clean_label(label):
@@ -378,7 +449,7 @@ def safe_labels(text, previous=""):
     unchanged changes nothing (found 2026-11-29, verification round 9)."""
     if "](person:" not in (text or ""):
         return text
-    kept = {match[0] for match in MENTION.finditer(previous or "")}
+    kept = {match[0] for match in matches(previous)}
     written = unknown(mentioned_ids(text), {})
 
     def label(match):
@@ -391,7 +462,7 @@ def safe_labels(text, previous=""):
             return match[0]
         return f"[@{clean}](person:{match[2]})"
 
-    return MENTION.sub(label, text)
+    return sub(label, text)
 
 
 def update(item, text, *, comment=None, actor, event=None, previous="", credit=None):
