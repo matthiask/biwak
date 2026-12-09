@@ -430,7 +430,8 @@ subscribed to a list with "everything" as their level for it
   (decided 2026-12-08 by the user, verification round 21): watchers
   follow the list (the old list's are told what's still in it, the
   target list's nothing of the adding; a list merged into another
-  before the adding's mail carries the adding to the target's watchers,
+  while the adding's mail still waits (for anyone) carries the adding
+  to the target's watchers,
   `merging-lists.md`), mentions follow the to-do, as a
   form's to-do's do: moved away, it still tells those it mentions who
   see it in its new place, counted for them; those who don't are

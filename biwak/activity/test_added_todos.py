@@ -515,6 +515,29 @@ class MergedTest(AddedTodosBase, TestCase):
         self.assertIn("Ada Example added 1 to-do.", body)
         self.assertNotIn("You were mentioned", body)
 
+    @time_machine.travel(dt.datetime(2026, 11, 24, 13, tzinfo=dt.UTC), tick=False)
+    def test_still_waiting_for_some_after_the_mail_of_others(self):
+        """Carried for those whose notification still waits (a digest
+        here), the target's watchers told; those mailed not again (decided
+        2026-12-09 by the user, verification round 23: once anyone was
+        mailed, the rest were never told)"""
+        dan, erin = person("Dan"), person("Erin")
+        erin.mail_delivery = MailDelivery.DIGEST
+        erin.save()
+        for user in [dan, erin]:
+            self.project.memberships.create(user=user)
+            subscribe(user, self.list)
+        subscribe(self.bob, self.target)
+        event = self.add("- One\n- Two\n")
+        self.assertEqual(list(self.mailed()), [dan.email])
+        self.merge()
+        event.refresh_from_db()
+        self.assertEqual(event.item, self.target)
+        self.assertEqual(list(self.mailed()), [self.bob.email])
+        waiting = Notification.objects.get(event=event, user=erin)
+        self.assertIsNone(waiting.sent_at)
+        self.assertEqual(Notification.objects.filter(user=dan).count(), 1)
+
     def test_after_the_mail_nobody_new(self):
         dan = person("Dan")
         subscribe(dan, self.list)

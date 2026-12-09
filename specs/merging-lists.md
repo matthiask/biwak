@@ -106,10 +106,15 @@ source, the event in its history says where it went.
   were added there: its event moves to the target and tells its
   watchers (and still those the to-dos mention), once each, the
   source's watchers told already once (`ops._carry_additions()`).
-  "Before the mail" (decided on the way): none of the event's
-  notifications was mailed, and one still waits or the event is no
+  "Before the mail" (decided on the way): one of the event's
+  notifications still waits, or none was mailed and the event is no
   older than a mail waits (`MERGE_AFTER`, 10 minutes); an older adding
-  nobody waits for stays with the source. Waiting is unsent, unread
+  nobody waits for stays with the source, and so does one mailed to
+  everybody. Carried also when others were mailed already (digest,
+  quiet hours or a failing retry for some; decided 2026-12-09 by the
+  user, verification round 23: once anyone was mailed, the rest were
+  never told, theirs pointing at the trashed source); those mailed
+  aren't told again. Waiting is unsent, unread
   in the lantern, not marked unread, of a person who gets mails
   (found 2026-12-09, verification round 22: one read in the lantern,
   or of a person without mails, was carried days later). A mail that
@@ -119,7 +124,10 @@ source, the event in its history says where it went.
   carried and the mail built again, for the target
   (`outbox.sending.build_again()`). Carried, the event tells only those
   it hasn't told yet: a reader made a watcher of the target by the
-  merge doesn't get it unread and mailed again. Who watched the source
+  merge doesn't get it unread and mailed again. An internal list merged
+  into one clients see carries an internal event: it was internal when
+  it happened, the target's clients aren't told (decided 2026-12-09 by
+  the user, verification round 23). Who watched the source
   before the adding still counts as watching it (decided 2026-12-09,
   verification round 23: a to-do mentioning them moved out of their
   sight after the merge told them nothing, the merge's subscription to

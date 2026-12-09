@@ -4072,12 +4072,15 @@ def merge_list(source, *, into, actor, key=None):
 
 def _carry_additions(source, target):
     """The source's to-dos added from text whose mail hasn't gone yet
-    (``added_todos`` events none of whose notifications was mailed, with
-    one still waiting or no older than a mail waits, ``MERGE_AFTER``) are
-    the target's adding: their event moves to the target, whose watchers
-    are told after the commit, those of the source told already once
-    (decided 2026-12-08 by the user, verification round 21: to-dos were
-    added there; the trashed source's event told nobody).
+    (``added_todos`` events with a notification still waiting, or none
+    mailed and no older than a mail waits, ``MERGE_AFTER``) are the
+    target's adding: their event moves to the target, whose watchers are
+    told after the commit, those of the source told already once (decided
+    2026-12-08 by the user, verification round 21: to-dos were added
+    there; the trashed source's event told nobody). Also when others were
+    mailed already, who aren't told again (decided 2026-12-09 by the
+    user, verification round 23: those waiting for their digest, quiet
+    hours or a retry were never told).
     Waiting: unsent, unread, not marked unread, of a person who gets mails
     (found 2026-12-09, verification round 22: one read in the lantern, or
     of a person without mails, was taken for waiting days later). A mail
@@ -4100,19 +4103,22 @@ def _carry_additions(source, target):
             mail__sent_at=None,
             mail__next_attempt_at__isnull=False,
         )
-        if (
+        mailed = (
             notifications
             .filter(sent_at__isnull=False, skipped=False)
             .exclude(pk__in=retrying.values("pk"))
             .exists()
-        ):
-            continue
+        )
         waiting = notifications.filter(
             **MAILABLE,
             user__is_active=True,
             user__mail_undeliverable_at=None,
         ).exclude(user__mail_delivery=MailDelivery.NONE)
-        if event.created_at < recent and not waiting.exists() and not retrying.exists():
+        if (
+            (mailed or event.created_at < recent)
+            and not waiting.exists()
+            and not retrying.exists()
+        ):
             continue
         build_again(
             list(retrying.values_list("pk", flat=True)),
