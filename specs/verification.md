@@ -3952,3 +3952,23 @@ single sign-on passing `check_actor()`.
     reset or deactivated answers 400 with its change kept: don't save an
     ended session (the response stands), and refused ones get the 403
     page (9)?
+
+**Decided** (2026-12-09, the user, as recommended):
+
+- Notifications: after a merge, people whose notification of an adding
+  still waits get it carried to the target also when someone else was
+  mailed already (1); an internal list merged into a visible one
+  carries an internal event, its clients aren't told (accepted, 2).
+- Board and messages API: a pin, unpin or new comment between two pages
+  may skip or repeat a message (accepted, as search, 3).
+- Lantern menu: "Mark all as read" whenever the badge counts something
+  (4).
+- Titles are read as plain text by `matches()`, `plain()` and
+  `resolve()`, separately from the notes (5); "Add from text" reads a
+  quote's line like the others (6); a mention leaving code without being
+  typed isn't new, as file references (7); the API refuses a title made
+  longer than 500 by resolving, saying mentions count as written out (8).
+- Sign-in reset: authenticator apps and passkeys made by the person's
+  own request meanwhile are refused too (9); an ended session isn't
+  saved again (the response stands), and a refused page request gets the
+  403 page (10).
