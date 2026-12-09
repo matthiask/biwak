@@ -95,7 +95,17 @@ same for the modal, the API and the CLI:
   in the installation's language). Groups made from headings after 0034
   kept only the label ("Ask @zed"), without the ID: they aren't guessed
   from addresses' local parts (any word after an "@" could be one), so
-  they stay (decided 2026-12-08 while building).
+  they stay (decided 2026-12-08 while building). **The syntax that
+  isn't a mention** in the text (escaped, `\[@Bob\](person:12)`, or in
+  code, `` `[@Bob](person:12)` ``, also a line of a code block in a text
+  without list items, or an item's line taken as written) stays text in
+  the title: escaped there (`\[@Bob](person:12)`), so it neither counts
+  nor tells (decided 2026-12-09 by the user, verification round 22:
+  markdown-it's text has its escapes undone and code its backticks
+  dropped, so it became a mention and told). Only the syntax gets a
+  backslash (`from_text._literal()`); other escapes go as before (a
+  title isn't Markdown), and a mention after a backslash gets another
+  one, so it stays a mention (decided 2026-12-09 while building).
 - **A heading with a file** (`## Plan ![sketch](attachment:…)`, also as
   a link) is refused like the text's other problems, naming the
   headings: "A heading can’t have files: a group’s title can’t keep

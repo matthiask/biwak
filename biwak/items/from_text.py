@@ -103,28 +103,70 @@ def _plain(children, *, first_line=True, mentions=True, people=None):
     written as the label of one of ``people`` (``{ID: person}``) is the
     neutral name, as saving makes it (``mentions.written_label()``), in
     titles and group titles alike: before a long title is cut, which it
-    makes longer (found 2026-12-08, verification round 21)."""
-    parts = []
+    makes longer (found 2026-12-08, verification round 21). What wasn't a
+    mention (escaped, in code) stays text, escaped (``_literal()``)."""
+    # Runs of text, and mentions between them
+    runs = [[]]
     mention = None
     for token in children or ():
         if token.type in {"softbreak", "hardbreak"}:
             if first_line:
                 break
-            parts.append(" ")
+            runs[-1].append(" ")
         elif token.type == "link_open" and (
             person := PERSON.fullmatch(token.attrGet("href") or "")
         ):
-            mention = (len(parts), token.attrGet("href"), int(person[1]))
+            mention = (len(runs[-1]), token.attrGet("href"), int(person[1]))
         elif token.type == "link_close" and mention is not None:
             start, href, pk = mention
-            label = safe_label("".join(parts[start:]))
+            label = safe_label("".join(runs[-1][start:]))
+            del runs[-1][start:]
             if label.startswith("@") and (user := (people or {}).get(pk)):
                 label = "@" + written_label(user, label[1:])
-            parts[start:] = [f"[{label}]({href})" if mentions else label]
+            if mentions:
+                runs += [f"[{label}]({href})", []]
+            else:
+                runs[-1].append(label)
             mention = None
         elif token.type in {"text", "code_inline"} or token.type == "image":
-            parts.append(token.content)
+            runs[-1].append(token.content)
+    parts = []
+    for index, run in enumerate(runs):
+        if isinstance(run, str):
+            parts.append(run)
+            continue
+        text = _literal("".join(run))
+        if index + 1 < len(runs) and _odd_backslashes(text):
+            # Not escaping the mention after it
+            text += "\\"
+        parts.append(text)
     return " ".join("".join(parts).split())
+
+
+# The syntax, wherever it starts (``mentions.MENTION`` without its check)
+_SYNTAX = re.compile(r"\[@(?:[^\[\]\n\\]|\\.)*\]\(person:\d+\)")
+
+
+def _odd_backslashes(text, end=None):
+    """Whether an odd number of backslashes ends ``text[:end]``"""
+    end = len(text) if end is None else end
+    start = end
+    while start and text[start - 1] == "\\":
+        start -= 1
+    return (end - start) % 2 == 1
+
+
+def _literal(text):
+    """``text`` (what the Markdown showed as text: titles aren't Markdown)
+    with the mention syntax in it escaped, so it stays text in the title as
+    it was in the text (decided 2026-12-09 by the user, verification round
+    22: an escaped mention or one in code became a mention and told)"""
+    parts, end = [], 0
+    for match in _SYNTAX.finditer(text):
+        if not _odd_backslashes(text, match.start()):
+            parts += [text[end : match.start()], "\\"]
+            end = match.start()
+    return "".join([*parts, text[end:]])
 
 
 def _files(children, *, first_line=True):
@@ -248,7 +290,9 @@ def _items(tokens, start, lines, people):
         if inline is None:
             # Nothing, or code or a quote right after the marker: the line
             # as written
-            title = " ".join(lines[begin][len(match[0]) if match else 0 :].split())
+            title = _literal(
+                " ".join(lines[begin][len(match[0]) if match else 0 :].split())
+            )
             completed = bool(match and (match[3] or "").lower() == "x")
         rest = _trim(_dedent(lines[begin + 1 : end], width))
         if title:
@@ -269,7 +313,7 @@ def _line_todos(token, lines, people):
     """Every non-empty line of a block as a to-do (a text without list
     items)"""
     if token.type in {"fence", "code_block"}:
-        texts = [(text, []) for text in token.content.split("\n")]
+        texts = [(_literal(text), []) for text in token.content.split("\n")]
     else:
         begin, end = token.map
         texts = [
