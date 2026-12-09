@@ -8,7 +8,7 @@ decided 2026-11-28 by the user).
 **Status:** spec written (2026-11-28); rounds 1, 2 and 3 run on
 2026-11-28; round 2's questions were answered and built the same day,
 round 3's too; rounds 4 and 5 and a second check of the risks run,
-decided and built on 2026-11-29; round 6 run, decided and built on 2026-11-29; round 7 run, decided and built on 2026-11-29; round 8 run, decided and built on 2026-11-29; round 9 run, decided and built on 2026-11-29; round 12 run, decided and built on 2026-12-02; round 13 run, decided and built on 2026-12-02, its and round 12's risks checked, decided and built the same day; round 14 run, decided and built on 2026-12-03, its risks checked, decided and built the same day; round 15 run, decided and built on 2026-12-04; rounds 16 and 17 and their risks run, decided and built the same day; round 18 run, decided and built on 2026-12-05; round 19 run, decided and built on 2026-12-07; round 20 run, decided and built on 2026-12-08; round 21 run, decided and built on 2026-12-08. What's open now is under "Open now";
+decided and built on 2026-11-29; round 6 run, decided and built on 2026-11-29; round 7 run, decided and built on 2026-11-29; round 8 run, decided and built on 2026-11-29; round 9 run, decided and built on 2026-11-29; round 12 run, decided and built on 2026-12-02; round 13 run, decided and built on 2026-12-02, its and round 12's risks checked, decided and built the same day; round 14 run, decided and built on 2026-12-03, its risks checked, decided and built the same day; round 15 run, decided and built on 2026-12-04; rounds 16 and 17 and their risks run, decided and built the same day; round 18 run, decided and built on 2026-12-05; round 19 run, decided and built on 2026-12-07; round 20 run, decided and built on 2026-12-08; round 21 run, decided and built on 2026-12-08; round 22 run on 2026-12-09, its questions open. What's open now is under "Open now";
 the rounds below are the history (each open list says where it was
 settled).
 
@@ -3648,3 +3648,134 @@ as before); creating a project takes no lock a deactivation holds and
 can finish with an inactive creator (`access.md`); a session request
 that waited for a sign-in reset isn't refused (only "active" is checked
 for sessions); round 21's risks above.
+
+### Round 22 (2026-12-09): round 21's fixes
+
+Four areas, an agent each, read-only in worktrees at `becfb381` (all of
+it deployed, `d2ceecca`): the feed, the lantern and time cursors;
+mentions, "Add from text" and the data migrations; notifications about
+added to-dos, merges and check-ins; people, locks, sign-in and API
+tokens. Every bug shown with a throwaway test, run again in this
+session. Held: the API cursor's first-key bound in both directions,
+with ties and every ordering; the lantern page's reading on (no row
+repeated or skipped) and the badge, the API and the menu agreeing on
+empty addings; `?completed=` and `shown=` capped; `MENTION` against
+markdown-it on about 40 edge cases; 0036 restoring only texts still as
+0033 left them, the same people mentioned; 0037 only titles still as
+0034 left them; a chained merge carrying an adding once; the 30-day
+purge; held digests forgetting on a move; token days in the
+installation's time zone, on DST days and across midnight; single
+sign-on's tokens cut again after a move out and back in; 0036's
+conversion and its reverse; no old token field names left.
+
+**To fix**
+
+1. Lantern: the menu decides "more" after `wanted()` drops rows, so a
+   cancelled pair or an empty adding at the top leaves the unread part
+   empty, without "More unread" and "Mark all as read", while the badge
+   counts (`activity/lantern.py:487-506`; the shape `44884038` fixed
+   for the page).
+2. Feed: older comments of a conversation further up fill the look
+   ahead, so an edit chain around them is still split
+   (`activity/feed.py:230-253`; `feed.md` says only a merge reaching
+   beyond another 50 own events is split).
+3. Completed to-dos: a list's completed count read as 0 and a to-do
+   completed before the page's read: `_completed_page(size=0)` is an
+   `IndexError`, a 500 (`items/views.py:280-283,433-437`; shown on the
+   function, not the race).
+4. Notifications: a merge carries an adding read in the lantern, or of
+   a watcher without mails, days later: `_carry_additions()` takes
+   `sent_at=None` for "still waits" (`items/operations.py:4088-4092`);
+   the target's watchers are mailed, and a reader made a watcher of the
+   target gets it unread and mailed again (`notify._tell()`,
+   `notify.py:785`).
+5. Notifications, a leak: a client mentioned in a to-do added from text,
+   moved to another visible list which is then made internal, trashed or
+   merged into an internal list, is still mailed, shown "You were
+   mentioned" and pushed: `forget_left()` runs only on the to-do's own
+   move or trash (`items/operations.py:2443,2707`); the outbox's
+   rebuild misses it too (no event on the to-do,
+   `outbox/sending.py:564`). Moving the list to another project or
+   removing the client from it: the same shape, not shown.
+6. Check-ins: switching to "a mail each" and back to the summary after
+   the answers' own mails went sends the waiting summary too (the
+   switch only reads the retry, `checkins/operations.py:1109`).
+7. Check-ins: a switch between `summarize_due()`'s commit and its first
+   send sends both: the fresh attempt skips `_not_theirs()`
+   (`outbox/sending.py:1090`).
+8. Add from text: a long title starting with a code span of backticks
+   opens a fence as the notes' first line; the file reference below is
+   code, the file deleted the next day (`items/from_text.py:200-205`).
+9. Add from text: an escaped mention (`\[@Bob\](person:N)`) or one in
+   a code span becomes a real mention in the title and notifies
+   (`_plain()` takes markdown-it's unescaped content, `from_text.py:125`).
+10. Add from text: an address label in a mention written
+    `(<person:N>)` or with a link title stays in the title (the people
+    are looked up with the regex, `from_text.py:295`; `fe197b9b` dropped
+    the `safe_labels()` after it, `items/operations.py:4222`).
+11. Forms: titles skip `safe_labels()` (`biwak/forms.py:101-121` cleans
+    textareas only): backticks and addresses typed into a title's label
+    are stored as written (the spec: every entry point).
+12. Mentions: `resolve()` (API, mail replies) turns `@name` in a URL
+    into a mention (`https://…/@bob/post`, the URL broken, Bob told),
+    and nests one in a link's text (`activity/mentions.py:345-350`).
+13. Mentions: 5, 7, 9 or 11 backslashes before `[@` still start a
+    mention (the lookbehind is four deep, `mentions.py:50-54`).
+14. Sign-in reset: an API token, calendar link or push device made by
+    the person's own session request that waited for the reset
+    survives it (`lock_active()` refuses only inactive people,
+    `accounts/models.py:673-680`; the after-commit run ends sessions
+    only, `organizations/activation.py:437-447`).
+15. Locks: a request that waited for a deactivation at a person's row
+    and takes no project lock (resetting or deactivating somebody,
+    `set_signin()`, `set_organization()`, `PUT me/`) isn't judged
+    again: its token is gone, it answers 200 (`check_actor()` only in
+    `_take()` and `lock_created()`, `projects/locks.py:303-331`).
+16. Locks, a deadlock: two admins' first requests of the day resetting
+    each other: `extend()` updates its own token row outside
+    `lock_sign_in()`'s order (`accounts/models.py:730`), each then
+    wants the other's. A 500 (40P01; `busy()` handles 55P03 only).
+17. Django admin: marking an organization requiring single sign-on as
+    the own one while allowing single sign-on in the same save locks
+    sign-in after the project and row locks (`organizations/admin.py:150-158`,
+    `operations.py:724-731,763`): a `LockOrderError` in tests.
+
+**Risks** (not shown): the lantern page reading on without a cap
+(about six queries per 51 skipped rows; few in practice); the board's
+"Older" and the files API's `next` without `order=` after staff change
+the order; `_carry_additions()` moving the source watchers' unsent
+notifications forward 10 minutes; `_changed_additions()` rebuilding
+after a move within the list; hand-written labels with brackets, `<…>`
+or a title are mentions to the editor and markdown-it, not to
+`MENTION` (an edit nearby notifies); live docs with unsaved typing
+between 0033's and 0036's deploys writing 0033's text back; `extend()`
+capping a token by the person as read before a move out of single
+sign-on; `reset_sign_in()` locking the person `FOR UPDATE` (no cycle
+found); the API's `SignedOut` (a 401) committing what the request wrote
+before its first project lock (`ATOMIC_REQUESTS`).
+
+**Questions**
+
+1. Lantern menu: read on until it fills its 100, as the page (or only
+   fix the "More unread" note)?
+2. Feed: the cursor's event ID is the installation's newest (polling it
+   shows how busy other clients' projects are): accept, or the newest
+   the viewer sees?
+3. The board's "Older" and the files API's `next`: always carry the
+   order they were read in?
+4. Notifications: an adding whose only mail failed and waits for its
+   retry, then its list merged: nobody is ever told. Carry it to the
+   target as unmailed?
+5. Notifications: "added N to-dos" counts a to-do moved away for anyone
+   with any mention on it now (a later edit's too, `mails.py:266-280`):
+   count only the adding's own mentions?
+6. Mentions in code spans and blocks, URLs and link text: not counted,
+   not notified, not rewritten or resolved (as file references in code,
+   decided 2026-12-04)?
+7. Add from text: a title keeps the text's escapes (syntax from code
+   spans escaped), and a long title's notes start with the source line?
+8. Sign-in reset (14): refuse a request whose session or token the reset
+   ended once it has the person's lock, or delete again after the
+   commit, as deactivating does?
+9. Judging the actor (15): again at an operation's first row lock of a
+   person or organization too, or narrow the rule in `access.md`?
