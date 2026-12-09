@@ -5,6 +5,8 @@ so their own request finishes first (decided 2026-12-08 by the user,
 verification round 20, specs/access.md)"""
 
 import json
+from types import SimpleNamespace
+from unittest.mock import patch
 
 from allauth.mfa.models import Authenticator
 from allauth.usersessions.models import UserSession
@@ -22,6 +24,7 @@ from biwak.accounts.models import (
     User,
     today,
 )
+from biwak.accounts.test_two_factor import RECENTLY, code_for
 from biwak.activity.test_push import KEYS
 from biwak.items import operations as ops
 from biwak.items.models import Comment, Todo
@@ -32,6 +35,9 @@ from biwak.projects import locks
 from biwak.projects.locks import LockOrderError
 from biwak.projects.models import Project
 from biwak.test_utils import person, project
+
+
+ACTIVATE_APP = "/accounts/2fa/totp/activate/"
 
 
 def fresh(user):
@@ -480,8 +486,8 @@ class MadeWhileResettingTest(TransactionTestCase):
             user=self.pia, type=Authenticator.Type.TOTP, data={"secret": "x"}
         )
 
-    def race(self, path, data, **kwargs):
-        client, responses = Client(), []
+    def signed_in(self):
+        client = Client()
         client.force_login(self.pia)
         # As allauth records it
         UserSession.objects.create(
@@ -490,6 +496,10 @@ class MadeWhileResettingTest(TransactionTestCase):
             ip="127.0.0.1",
             user_agent="Firefox",
         )
+        return client
+
+    def race(self, path, data, *, client=None, **kwargs):
+        client, responses = client or self.signed_in(), []
         race = Race(
             lambda: activation.reset_sign_in(fresh(self.pia), actor=fresh(self.bea)),
             lambda: responses.append(client.post(path, data, **kwargs)),
@@ -518,6 +528,37 @@ class MadeWhileResettingTest(TransactionTestCase):
             content_type="application/json",
         )
         self.assertFalse(PushSubscription.objects.exists())
+
+    def test_an_authenticator_app(self):
+        """Found 2026-12-09, verification round 23: allauth inserts it
+        without locking anything, its key waits for the reset only at the
+        commit. Decided by the user: refused too."""
+        Authenticator.objects.filter(user=self.pia).delete()
+        Authenticator.objects.create(
+            user=self.pia, type=Authenticator.Type.WEBAUTHN, data={"name": "Old"}
+        )
+        client = self.signed_in()
+        with patch(RECENTLY, return_value=True):
+            secret = client.get(ACTIVATE_APP).context["secret"]
+            self.race(ACTIVATE_APP, {"code": code_for(secret)}, client=client)
+
+    def test_a_passkey(self):
+        """The same, once the passkey offer is done (adding the first one
+        writes their row, where they're judged)"""
+        User.objects.filter(pk=self.pia.pk).update(passkey_offer_done=True)
+        binding = SimpleNamespace(is_user_verified=lambda: True)
+        with (
+            patch(RECENTLY, return_value=True),
+            patch("allauth.mfa.webauthn.internal.auth.parse_registration_response"),
+            patch(
+                "allauth.mfa.webauthn.internal.auth.complete_registration",
+                return_value=binding,
+            ),
+        ):
+            self.race(
+                "/accounts/2fa/webauthn/add/",
+                {"name": "Key", "credential": '{"id": "x"}'},
+            )
 
 
 class SignInLockOrderTest(TestCase):

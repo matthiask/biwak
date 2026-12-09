@@ -555,7 +555,11 @@ on the hot path.
     meanwhile, is "busy, try again" (`org_ops.check_sign_in_locked()`);
     under `CHECK_LOCK_ORDER` `enforce_required()` without their sign-in
     locked in the operation is a `LockOrderError`. Making an API token, a
-    calendar link or a push device locks the person's sign-in rows (a
+    calendar link, a push device, an authenticator app or a passkey
+    (`signin.lock_own_sign_in()` before allauth adds them; decided
+    2026-12-09 by the user, verification round 23: allauth inserts them
+    locking nothing, their key waited for a sign-in reset only at the
+    commit, and they survived it) locks the person's sign-in rows (a
     device's former owner's too), then their row `FOR NO KEY UPDATE`, and
     refuses inactive people (`accounts.models.lock_active()`; decided
     2026-12-08 by the user, verification round 21: rows made by a request
