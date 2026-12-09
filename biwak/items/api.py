@@ -45,6 +45,7 @@ from biwak.api_conventions import (
     refuse_client_switch,
     someone_out,
 )
+from biwak.forms import too_long
 from biwak.items import due, operations as ops, stale
 from biwak.items.filters import NO_GROUP, in_group
 from biwak.items.models import (
@@ -741,6 +742,20 @@ def _count(value, *, todo=None):
     return value
 
 
+def _title(item, title, *, author, previous=""):
+    """A to-do's title with its mentions resolved, as plain text; a 400 when
+    that makes it longer than the field: mentions count as written out
+    (decided 2026-12-09 by the user, verification round 23: the model's
+    message named the resolved length)"""
+    title = resolve_mentions(
+        item, title, author=author, previous=previous, markdown=False
+    )
+    limit = Item._meta.get_field("title").max_length
+    if len(title) > limit:
+        bad_request(too_long(limit))
+    return title
+
+
 @router.post("lists/{list_id}/todos/", response={201: TodoOut})
 def todo_create(request, list_id: int, data: TodoIn):
     item = item_for(request, list_id, Kind.LIST)
@@ -752,9 +767,7 @@ def todo_create(request, list_id: int, data: TodoIn):
     with invalid_dates(), refused():
         todo = ops.create_todo(
             todolist=item,
-            title=resolve_mentions(
-                item, data.title, author=request.user, markdown=False
-            ),
+            title=_title(item, data.title, author=request.user),
             creator=request.user,
             group=group,
             notes=resolve_mentions(item, data.notes, author=request.user),
@@ -1258,13 +1271,13 @@ def todo_update(request, todo_id: int, data: TodoPatch):
         bad_request(_("The title can't be empty."))
     if "notes" in changes and changes["notes"] is None:
         changes["notes"] = ""
-    for field in {"title", "notes"} & changes.keys():
-        changes[field] = resolve_mentions(
-            item,
-            changes[field],
-            author=request.user,
-            previous=item.title if field == "title" else item.todo.notes,
-            markdown=field != "title",
+    if "title" in changes:
+        changes["title"] = _title(
+            item, changes["title"], author=request.user, previous=item.title
+        )
+    if "notes" in changes:
+        changes["notes"] = resolve_mentions(
+            item, changes["notes"], author=request.user, previous=item.todo.notes
         )
     if "assignees" in given:
         changes["assignees"] = _assignees(

@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Biwak\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-08 22:06+0100\n"
+"POT-Creation-Date: 2026-12-09 13:43+0100\n"
 "PO-Revision-Date: 2026-11-22 14:00+0100\n"
 "Last-Translator: Biwak\n"
 "Language-Team: German\n"
@@ -3013,6 +3013,11 @@ msgstr "Keine Datei."
 #: biwak/forms.py
 msgid "- Select an option -"
 msgstr "- Bitte wählen -"
+
+#: biwak/forms.py
+#, python-format
+msgid "Too long: at most %(limit)d characters, mentions counted as written out."
+msgstr "Zu lang: höchstens %(limit)d Zeichen, Erwähnungen ausgeschrieben gezählt."
 
 #: biwak/forms.py biwak/items/assigning.py
 #: biwak/templates/items/_selection_bar.html

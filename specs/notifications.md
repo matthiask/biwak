@@ -194,7 +194,10 @@ outside changed nothing but fields the batch changed (decided
   them; the pages' forms in titles too, one line fields as well as
   texts, `BootstrapMixin._clean_fields()`: found 2026-12-09,
   verification round 22, a title's label was stored as typed, backticks
-  and addresses), and labels stored before lost them in a migration
+  and addresses; a field the neutral name makes longer than its
+  `max_length` is the form's error, "Too long: at most 500 characters,
+  mentions counted as written out.", decided 2026-12-09 by the user,
+  verification round 23: a 500), and labels stored before lost them in a migration
   (`items/migrations/0033_mention_labels_cleaned.py`: labels only, not
   in code; decided 2026-12-08 by the user, verification round 20:
   hand-typed labels were stored as written). A backslash in the syntax

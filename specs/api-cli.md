@@ -52,7 +52,12 @@ API first: everything the web interface does is possible through the API
   same day). "Add from text" keeps its whitespace, as its form does.
 - Errors (decided 2026-11-21): `{"detail": ...}`; what the schema
   refuses is ninja's 422 list (titles: `Title` in
-  `biwak/api_conventions.py`, stripped, 1 to 500 characters; dates:
+  `biwak/api_conventions.py`, stripped, 1 to 500 characters; a to-do's
+  title that resolving `@Ada` makes longer than 500 is a 400 saying
+  "Too long: at most 500 characters, mentions counted as written out.",
+  as the pages' forms say when making labels safe lengthens a title,
+  `forms.too_long()`; decided 2026-12-09 by the user, verification round
+  23: the model's 400 named the resolved length, the forms a 500; dates:
   `Date` there, for every date the API takes, in bodies and queries,
   only a string "2026-12-02", not a number, nor a time or an offset,
   which pydantic's lax mode took as a date, `0` as 1970-01-01, decided
