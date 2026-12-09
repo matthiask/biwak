@@ -610,9 +610,9 @@ def unread(user, *, item):
     return True
 
 
-def read_on(notifications, user, size):
+def read_on(notifications, user, size, *, mentions=False):
     """``(rows, more)``: ``size`` of the ``notifications`` (newest first)
-    ``wanted()`` keeps, reading on past the others, and whether one is left
+    ``wanted()`` keeps (``mentions`` as there), reading on past the others, and whether one is left
     below them (the page's "Older", the menu's "More unread")"""
     rows = []
     while True:
@@ -639,6 +639,6 @@ def page(user, *, unread=None, mentions=False, before=None, size=50):
         notifications = notifications.filter(cursors.older("created_at", at, pk))
     # A cursor only when one is left below them: "Older" never leads to an
     # empty page (decided 2026-12-08, verification round 21)
-    rows, more = read_on(notifications, user, size)
+    rows, more = read_on(notifications, user, size, mentions=mentions)
     cursor = cursors.encode(rows[-1].created_at, rows[-1].pk) if more else None
     return by_item(prepare(rows, user)), cursor
