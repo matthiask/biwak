@@ -626,6 +626,18 @@ class AddressLabelsTest(Fixture, TestCase):
         todo = from_text.parse(f"- Ask [@zed](person:{self.zed.pk})\n").todos[0]
         self.assertEqual(todo.title, f"Ask [@{self.someone}](person:{self.zed.pk})")
 
+    def test_other_ways_to_write_the_link(self):
+        # Verification round 22: the people were looked up by the syntax
+        # alone, the address stayed in the title
+        pk = self.zed.pk
+        for text in [
+            f"- Ask [@zed@example.org](<person:{pk}>)\n",
+            f'- Ask [@zed@example.org](person:{pk} "x")\n',
+        ]:
+            with self.subTest(text):
+                todo = from_text.parse(text).todos[0]
+                self.assertEqual(todo.title, f"Ask [@{self.someone}](person:{pk})")
+
     def test_a_heading(self):
         for label in ["zed", "zed@example.org"]:
             with self.subTest(label):

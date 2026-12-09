@@ -16,7 +16,7 @@ import re
 from django.utils.translation import gettext, ngettext
 from markdown_it import MarkdownIt
 
-from biwak.activity.mentions import MENTION, mentioned_ids, unknown, written_label
+from biwak.activity.mentions import MENTION, unknown, written_label
 from biwak.files.models import REFERENCE, markdown_name
 from biwak.organizations.names import safe_label
 from biwak.richtext import checklists
@@ -348,13 +348,28 @@ def _line_todos(token, lines, people):
     ]
 
 
+def _person_ids(tokens):
+    """The IDs of the people the inline tokens' links point to"""
+    return {
+        int(person[1])
+        for token in tokens
+        if token.type == "inline"
+        for child in token.children or ()
+        if child.type == "link_open"
+        and (person := PERSON.fullmatch(child.attrGet("href") or ""))
+    }
+
+
 def parse(text):
     """The text's sections and what's left out (``Parsed``)"""
     text = line_breaks(text or "")
     lines = text.split("\n")
     tokens = _parser.parse(text)
-    # Those mentioned, for their labels (``_plain()``)
-    people = unknown(mentioned_ids(text), {})
+    # Those mentioned, for their labels (``_plain()``): the links to
+    # people as the parser reads them, also written ``(<person:12>)`` or
+    # with a title (verification round 22: the syntax alone missed them,
+    # the address stayed in the title)
+    people = unknown(_person_ids(tokens), {})
     with_items = any(token.type == "list_item_open" for token in tokens)
     sections = [Section(None)]
     left_out = 0

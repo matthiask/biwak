@@ -94,7 +94,11 @@ same for the modal, the API and the CLI:
   title is cut (found 2026-12-08, verification round 21: the operation
   did it after the cut, a title within 500 characters got longer, a 500
   on the page for a file and a 400 in the API; group titles kept the
-  address, which clients read). Groups 0034 renamed from such a mention
+  address, which clients read). The people are those the parser reads
+  links to, also written `(<person:12>)` or with a link title, which the
+  title turns into the syntax (found 2026-12-09, verification round 22:
+  looked up by the syntax alone, the address stayed in the title).
+  Groups 0034 renamed from such a mention
   get the neutral name in a migration
   (`items/0037_group_titles_neutral_labels`: the person's ID from the
   audit log's title before 0034, only titles still as 0034 left them,
