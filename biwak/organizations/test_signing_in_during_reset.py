@@ -123,6 +123,14 @@ class SigningInDuringResetTest(SignInMixin, TransactionTestCase):
         self.assertContains(responses[0], "Incorrect code.")
         self.assertFalse(Authenticator.objects.exists())
         self.assertNotSignedIn(client)
+        # Its next request drops the pending sign-in, back to asking for a
+        # code (decided 2026-12-10 by the user, verification round 24)
+        self.assertRedirects(
+            client.get(TWO_FACTOR),
+            "/accounts/login/code/",
+            fetch_redirect_response=False,
+        )
+        self.assertEqual(client.get("/accounts/login/").status_code, 200)
 
     def test_by_a_passkey_removed(self):
         """The browser's assertion checked against the passkey before the

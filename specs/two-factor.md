@@ -99,7 +99,13 @@ below is what prevents that.
   organization requires single sign-on have no second factor there. The
   page is `signin.TwoFactorView` (`/accounts/2fa/authenticate/`,
   `mfa/authenticate.html`): the code field only; a post without a code is
-  a missing code, never a passkey.
+  a missing code, never a passkey. A sign-in waiting there when the app
+  goes away (a reset, single sign-on required, turned off in another
+  session) is dropped on its next request, back to asking for a code
+  (decided 2026-12-10 by the user, verification round 24: allauth's step
+  and the sign-in page sent to each other until its 15 minutes'
+  `LOGIN_TIMEOUT`; going on without the step would let a code asked for
+  before a reset sign in after it).
 - **The settings' card** ("Authenticator app", `accounts/settings.html`):
   `signin.activate_app` (`/accounts/2fa/totp/activate/`, a modal: QR code,
   key, the code; allauth's reauthentication first; refused where single
