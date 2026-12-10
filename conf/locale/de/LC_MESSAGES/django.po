@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Biwak\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-10 07:52+0100\n"
+"POT-Creation-Date: 2026-12-10 20:06+0100\n"
 "PO-Revision-Date: 2026-11-22 14:00+0100\n"
 "Last-Translator: Biwak\n"
 "Language-Team: German\n"
@@ -1089,6 +1089,10 @@ msgstr "Nur Listen haben eine Stufe; abonniere stattdessen oder beende das Abonn
 #: biwak/activity/api.py
 msgid "Give an item or all, not both."
 msgstr "Gib einen Eintrag oder „alle“ an, nicht beides."
+
+#: biwak/activity/api.py
+msgid "Until and mentions go with all."
+msgstr "„until“ und „mentions“ gehen nur mit „alle“."
 
 #: biwak/activity/apps.py
 msgid "activity"

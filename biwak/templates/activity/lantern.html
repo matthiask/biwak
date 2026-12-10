@@ -5,16 +5,20 @@
 {% block content %}
   <div class="wb-page-header">
     <h1 class="wb-title">{% translate "Lantern" %}</h1>
-    <div class="wb-page-actions">
-      <form method="post" action="{% url 'lantern_read' %}">
-        {% csrf_token %}
-        <input type="hidden" name="all" value="1">
-        <input type="hidden" name="next" value="{{ request.get_full_path }}">
-        <button type="submit" class="btn btn-sm btn-quiet">
-          {% icon "check2-all" %}<span>{% translate "Mark all as read" %}</span>
-        </button>
-      </form>
-    </div>
+    {% if any_unread %}
+      <div class="wb-page-actions">
+        <form method="post" action="{% url 'lantern_read' %}">
+          {% csrf_token %}
+          <input type="hidden" name="all" value="1">
+          {% if until %}<input type="hidden" name="until" value="{{ until.isoformat }}">{% endif %}
+          {% if mentions %}<input type="hidden" name="mentions" value="1">{% endif %}
+          <input type="hidden" name="next" value="{{ request.get_full_path }}">
+          <button type="submit" class="btn btn-sm btn-quiet">
+            {% icon "check2-all" %}<span>{% translate "Mark all as read" %}</span>
+          </button>
+        </form>
+      </div>
+    {% endif %}
   </div>
   <form
     method="get"

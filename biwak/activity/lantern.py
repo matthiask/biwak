@@ -572,13 +572,45 @@ def anchor(notification):
     return url
 
 
-def read(user, *, item=None, items=None):
+def newest(user, *, mentions=False):
+    """When the person's newest notification (``mentions``: mentioning
+    them) was created, or None: what "Mark all as read" reads up to, so
+    that what arrives after the menu or the page was shown stays unread
+    (decided 2026-12-10 by the user, verification round 24)"""
+    return (
+        notifications_for(user, mentions=mentions)
+        .values_list("created_at", flat=True)
+        .first()
+    )
+
+
+def any_unread(user, *, mentions=False):
+    """Whether "Mark all as read" is offered: the badge counts something
+    (``unread_count()``, bookmarked items too), or with ``mentions`` an
+    unread mention shows (decided 2026-12-10 by the user, verification
+    round 24: the page offered it with nothing unread)"""
+    if mentions:
+        rows, _more = read_on(
+            notifications_for(user, unread=True, mentions=True),
+            user,
+            1,
+            mentions=True,
+        )
+        return bool(rows)
+    return unread_count(user) > 0
+
+
+def read(user, *, item=None, items=None, until=None, mentions=False):
     """Marks the person's notifications read (no longer marked unread):
     those of the item (and its comments, which are the item's events) or
     the items, or all; returns how many. Only those the person sees (``notifications_for()``): the
-    others aren't counted, and stay unread and unseen. One query when
-    there's nothing to read."""
-    notifications = notifications_for(user, unread=True)
+    others aren't counted, and stay unread and unseen. ``until``: only
+    those created up to then (``newest()`` when the menu or the page was
+    shown); ``mentions``: only those mentioning them (the page's "Mentions
+    only"). One query when there's nothing to read."""
+    notifications = notifications_for(user, unread=True, mentions=mentions)
+    if until is not None:
+        notifications = notifications.filter(created_at__lte=until)
     if item is not None:
         items = [item]
     if items is not None:

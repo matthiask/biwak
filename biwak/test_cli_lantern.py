@@ -70,3 +70,23 @@ class LanternCLITest(test_cli.CLITest):
         self.assertIn("Nothing read to mark unread.", output)
         result = self.biwak("lantern", "--mark-unread", self.todo.pk, "--all")
         self.assertEqual(result.exit_code, 1)
+
+    def test_all_up_to_the_newest_listed(self):
+        """``--until`` the newest listed's time, ``--mentions`` only those
+        mentioning you, as the lantern's page (decided 2026-12-10 by the
+        user, verification round 24)"""
+        with self.captureOnCommitCallbacks(execute=True):
+            ops.add_comment(self.todo, author=self.bob, content="Not a mention")
+        data = json.loads(self.biwak("lantern", "--json").stdout)
+        until = data[0]["created_at"]
+        with self.captureOnCommitCallbacks(execute=True):
+            ops.add_comment(self.todo, author=self.bob, content="Arrived after")
+        output = self.biwak("lantern", "--all", "--mentions", "--until", until).output
+        self.assertIn("Marked 1 as read.", output)
+        output = self.biwak("lantern", "--all", "--until", until).output
+        self.assertIn("Marked 1 as read.", output)
+        self.assertEqual(
+            len(json.loads(self.biwak("lantern", "--unread", "--json").stdout)), 1
+        )
+        result = self.biwak("lantern", "--read", self.todo.pk, "--until", until)
+        self.assertEqual(result.exit_code, 1)

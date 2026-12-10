@@ -27,6 +27,15 @@ and pages that update while they're open.
 `biwak/activity/lantern.py`, the views in `biwak/activity/views.py`
 (`/lantern/`, `/lantern/menu/`, `/lantern/count/`), `frontend/lantern.js`,
 `GET /api/v1/lantern/`, `POST /api/v1/lantern/read/`, `biwak lantern`.
+"Mark all as read" reads up to the newest notification when the menu
+or the page was shown (`lantern.newest()`, posted as `until`), not
+what arrived since; on the page with "Mentions only" the mentions
+(`mentions`), on "Older" pages all up to then; offered on the page, as
+in the menu, only when something is unread (`lantern.any_unread()`).
+The API's `all` takes `until` (the `created_at` of the newest listed,
+to the millisecond) and `mentions`, `biwak lantern --all --until TIME
+[--mentions]` (CLI 0.102.0; decided 2026-12-10 by the user,
+verification round 24).
 `POST /api/v1/lantern/unread/` with `item_id` marks an item's entry
 unread as the menu does (`lantern.unread()`, never mailed), `biwak
 lantern --mark-unread ITEM` (decided 2026-11-28 by the user,
@@ -121,7 +130,8 @@ verification round 2).
   pages may hold fewer entries than asked for (visibility and the net
   change of completing and reopening are checked after loading); the
   page reads on (above). Reading and marking unread touch only items
-  the person sees now; of those, "Mark all as read" reads all, also
+  the person sees now; of those, "Mark all as read" reads all (up to
+  the newest when shown, above), also
   completing and reopening that cancelled out (shown as read then, as
   they were; decided 2026-12-10 by the user, verification round 24:
   all is all, not only what's listed).

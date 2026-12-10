@@ -551,6 +551,77 @@ class ReadingTest(LanternTestCase):
         self.assertEqual(response.status_code, 204)
         self.assertEqual(lantern.unread_count(self.bob), 0)
 
+    def until(self, html):
+        """The cut-off "Mark all as read" posts"""
+        import re
+
+        return re.search(r'name="until" value="([^"]+)"', html).group(1)
+
+    def test_marking_all_reads_up_to_the_newest_shown(self):
+        """Not what arrived after the menu or the page was shown (decided
+        2026-12-10 by the user, verification round 24)"""
+        self.comment(self.todo, "One")
+        self.client.force_login(self.bob)
+        for name in ["lantern_menu", "lantern"]:
+            with self.subTest(name=name):
+                html = self.client.get(reverse(name)).content.decode()
+                until = self.until(html)
+                self.comment(self.secret, "Arrived after")
+                response = self.client.post(
+                    reverse("lantern_read"), {"all": "1", "until": until}
+                )
+                self.assertEqual(response.status_code, 302)
+                self.assertEqual(self.items(self.bob, unread=True), ["Budget"])
+                lantern.read(self.bob)
+                self.comment(self.todo, "Again")
+        # Without a cut-off (an older page): all
+        self.comment(self.secret, "Two")
+        self.client.post(reverse("lantern_read"), {"all": "1"})
+        self.assertEqual(lantern.unread_count(self.bob), 0)
+        response = self.client.post(
+            reverse("lantern_read"), {"all": "1", "until": "yesterday"}
+        )
+        self.assertEqual(response.status_code, 400)
+
+    def test_marking_all_on_older_pages_reads_all(self):
+        """ "Older" pages read all, up to the newest when it was shown"""
+        self.comment(self.todo, "One")
+        self.comment(self.secret, "Two")
+        self.client.force_login(self.bob)
+        _groups, cursor = lantern.page(self.bob, size=1)
+        html = self.client.get(reverse("lantern"), {"before": cursor}).content.decode()
+        self.client.post(
+            reverse("lantern_read"), {"all": "1", "until": self.until(html)}
+        )
+        self.assertEqual(lantern.unread_count(self.bob), 0)
+
+    def test_marking_all_with_mentions_only_reads_the_mentions(self):
+        self.comment(self.todo, f"Look {mentions.syntax(self.bob)}")
+        self.comment(self.secret, "Not a mention")
+        self.client.force_login(self.bob)
+        html = self.client.get(reverse("lantern"), {"mentions": "1"}).content.decode()
+        self.assertIn('name="mentions" value="1"', html)
+        self.client.post(
+            reverse("lantern_read"),
+            {"all": "1", "mentions": "1", "until": self.until(html)},
+        )
+        self.assertEqual(self.items(self.bob, unread=True), ["Budget"])
+
+    def test_the_page_offers_marking_all_only_with_something_unread(self):
+        """As the menu (decided 2026-12-10 by the user, verification round 24)"""
+        self.client.force_login(self.bob)
+        self.assertNotContains(self.client.get(reverse("lantern")), "Mark all as read")
+        self.comment(self.secret, "Not a mention")
+        self.assertContains(self.client.get(reverse("lantern")), "Mark all as read")
+        # Mentions only: unread mentions
+        self.assertNotContains(
+            self.client.get(reverse("lantern"), {"mentions": "1"}), "Mark all as read"
+        )
+        self.comment(self.secret, f"Look {mentions.syntax(self.bob)}")
+        self.assertContains(
+            self.client.get(reverse("lantern"), {"mentions": "1"}), "Mark all as read"
+        )
+
     def test_marking_needs_to_see_the_item(self):
         self.comment(self.secret, "Two")
         self.client.force_login(self.cleo)
@@ -969,6 +1040,35 @@ class APITest(LanternTestCase):
             "post", self.cleo, "lantern/read/", {"item_id": self.secret.pk}
         )
         self.assertEqual(response.status_code, 404)
+
+    def test_read_all_up_to_the_newest_listed(self):
+        """``until`` the newest listed's ``created_at``, ``mentions`` only
+        those mentioning you (decided 2026-12-10 by the user, verification
+        round 24)"""
+        self.comment(self.todo, f"Look {mentions.syntax(self.bob)}")
+        self.comment(self.todo, "Not a mention")
+        data = self.call("get", self.bob, "lantern/").json()
+        self.comment(self.secret, f"Arrived after {mentions.syntax(self.bob)}")
+        until = data["results"][0]["created_at"]
+        response = self.call(
+            "post",
+            self.bob,
+            "lantern/read/",
+            {"all": True, "mentions": True, "until": until},
+        )
+        self.assertEqual(response.json(), {"read": 1})
+        response = self.call(
+            "post", self.bob, "lantern/read/", {"all": True, "until": until}
+        )
+        self.assertEqual(response.json(), {"read": 1})
+        self.assertEqual(self.items(self.bob, unread=True), ["Budget"])
+        # Only with all
+        for data in [
+            {"item_id": self.todo.pk, "until": until},
+            {"item_id": self.todo.pk, "mentions": True},
+        ]:
+            response = self.call("post", self.bob, "lantern/read/", data)
+            self.assertEqual(response.status_code, 400)
 
     def test_unread(self):
         """Marking an item's entry unread again, as the menu does (decided

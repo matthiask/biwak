@@ -6,6 +6,7 @@
       <form method="post" action="{% url 'lantern_read' %}">
         {% csrf_token %}
         <input type="hidden" name="all" value="1">
+        {% if until %}<input type="hidden" name="until" value="{{ until.isoformat }}">{% endif %}
         <button type="submit" class="btn btn-sm btn-quiet">{% translate "Mark all as read" %}</button>
       </form>
     {% endif %}

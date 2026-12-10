@@ -335,9 +335,17 @@ def away(until, note, back, person, as_json):
 
 @cli.command()
 @click.option("--unread", is_flag=True, help="Only those not read yet.")
-@click.option("--mentions", is_flag=True, help="Only those mentioning you.")
+@click.option(
+    "--mentions", is_flag=True, help="Only those mentioning you (also with --all)."
+)
 @click.option("--read", "read_item", type=int, metavar="ITEM", help="Mark ITEM read.")
 @click.option("--all", "read_all", is_flag=True, help="Mark everything read.")
+@click.option(
+    "--until",
+    metavar="TIME",
+    help="With --all: only those up to TIME, the created_at of the newest"
+    " you listed (what arrived since stays unread).",
+)
 @click.option(
     "--mark-unread",
     "unread_item",
@@ -347,11 +355,13 @@ def away(until, note, back, person, as_json):
 )
 @click.option("--limit", default=50, show_default=True, help="At most this many.")
 @json_option
-def lantern(unread, mentions, read_item, read_all, unread_item, limit, as_json):
+def lantern(unread, mentions, read_item, read_all, until, unread_item, limit, as_json):
     """Your notifications by item, newest first, or mark them read or
     unread"""
     if sum([read_item is not None, read_all, unread_item is not None]) > 1:
         terminate("One of --read, --all and --mark-unread.")
+    if until is not None and not read_all:
+        terminate("--until goes with --all.")
     if unread_item is not None:
         data = request("POST", "lantern/unread/", json={"item_id": unread_item})
         if as_json:
@@ -366,7 +376,9 @@ def lantern(unread, mentions, read_item, read_all, unread_item, limit, as_json):
         data = request(
             "POST",
             "lantern/read/",
-            json={"all": True} if read_all else {"item_id": read_item},
+            json={"all": True, "until": until, "mentions": mentions}
+            if read_all
+            else {"item_id": read_item},
         )
         if as_json:
             return echo_json(data)
