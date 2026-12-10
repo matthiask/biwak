@@ -33,8 +33,9 @@ is enough alone: it already needs your device and its PIN or fingerprint.
 **Lost your phone or laptop, or someone else may have had access?** Ask
 for a reset: on your page, "Reset sign-in…" removes your authenticator
 app, your passkeys, your API tokens, your devices for push
-notifications and your calendar link, signs you out everywhere and
-mails you what was removed and by whom. You sign in with a code or
+notifications and your calendar link, signs you out everywhere, ends
+the sign-in codes asked for before it and mails you what was removed
+and by whom. You sign in with a new code or
 through your organization's sign-in then and set things up again; where
 your organization requires a second factor, Biwak leads you to adding
 one first. Staff reset clients and externals, admins everybody else;

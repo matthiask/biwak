@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Biwak\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-09 13:49+0100\n"
+"POT-Creation-Date: 2026-12-10 07:52+0100\n"
 "PO-Revision-Date: 2026-11-22 14:00+0100\n"
 "Last-Translator: Biwak\n"
 "Language-Team: German\n"
@@ -582,6 +582,10 @@ msgstr "Abwesenheitsnotiz"
 #: biwak/accounts/models.py
 msgid "passkey offer done"
 msgstr "Passkey-Angebot erledigt"
+
+#: biwak/accounts/models.py
+msgid "sign-in reset at"
+msgstr "Anmeldung zurückgesetzt am"
 
 #: biwak/accounts/models.py
 msgid "mail undeliverable since"

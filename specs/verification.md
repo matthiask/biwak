@@ -8,7 +8,7 @@ decided 2026-11-28 by the user).
 **Status:** spec written (2026-11-28); rounds 1, 2 and 3 run on
 2026-11-28; round 2's questions were answered and built the same day,
 round 3's too; rounds 4 and 5 and a second check of the risks run,
-decided and built on 2026-11-29; round 6 run, decided and built on 2026-11-29; round 7 run, decided and built on 2026-11-29; round 8 run, decided and built on 2026-11-29; round 9 run, decided and built on 2026-11-29; round 12 run, decided and built on 2026-12-02; round 13 run, decided and built on 2026-12-02, its and round 12's risks checked, decided and built the same day; round 14 run, decided and built on 2026-12-03, its risks checked, decided and built the same day; round 15 run, decided and built on 2026-12-04; rounds 16 and 17 and their risks run, decided and built the same day; round 18 run, decided and built on 2026-12-05; round 19 run, decided and built on 2026-12-07; round 20 run, decided and built on 2026-12-08; round 21 run, decided and built on 2026-12-08; round 22 run, decided and built on 2026-12-09; round 23 run, decided and built on 2026-12-09, its risks checked the same day (two questions open). What's open now is under "Open now";
+decided and built on 2026-11-29; round 6 run, decided and built on 2026-11-29; round 7 run, decided and built on 2026-11-29; round 8 run, decided and built on 2026-11-29; round 9 run, decided and built on 2026-11-29; round 12 run, decided and built on 2026-12-02; round 13 run, decided and built on 2026-12-02, its and round 12's risks checked, decided and built the same day; round 14 run, decided and built on 2026-12-03, its risks checked, decided and built the same day; round 15 run, decided and built on 2026-12-04; rounds 16 and 17 and their risks run, decided and built the same day; round 18 run, decided and built on 2026-12-05; round 19 run, decided and built on 2026-12-07; round 20 run, decided and built on 2026-12-08; round 21 run, decided and built on 2026-12-08; round 22 run, decided and built on 2026-12-09; round 23 run, decided and built on 2026-12-09, its risks checked the same day, decided and built on 2026-12-10. What's open now is under "Open now";
 the rounds below are the history (each open list says where it was
 settled).
 
@@ -4072,3 +4072,17 @@ Round 23's three open risks, one agent, in `fix38-risks`.
   refusal ("try again"), not a 500.
 - A reset ends the sign-in codes asked for before it, so a code mailed
   before the reset doesn't sign in after it.
+
+Built (2026-12-10, in `fix39-reset`): the reset stamps
+`User.sign_in_reset_at`; `signin.ConfirmLoginCodeView` treats a code
+asked for before it (allauth keeps pending codes in the asking browser's
+session, out of the reset's reach) like an expired one, back to asking
+for a code, judged under the person's row so a code entered while the
+reset runs waits for it. A passkey or an authenticator app the reset
+removed while a sign-in with it finishes is refused as a wrong code
+(`accounts.forms.AuthenticateForm`, `LoginWebAuthnForm`: the
+authenticator locked before its use is recorded), nobody signed in.
+Sessions made by a sign-in finishing during a reset stay (Google,
+Microsoft, a code asked for after it). `test_signing_in_during_reset.py`
+shows all three; `specs/two-factor.md` ("Resets"), the help's
+`sign-in.md`.
