@@ -4246,3 +4246,22 @@ following.
   accounts stay (8).
 - Added to-dos: a carried adding counts only the to-dos that came with
   the merge (7).
+
+Built (2026-12-10, `fix40-people`): to fix 1 with decision 6,
+`signin.TwoFactorView` drops a pending sign-in whose app is gone (a
+reset, single sign-on required, turned off elsewhere) and sends back to
+asking for a code, no loop, the code asked for before not signing in
+after it; to fix 2, every sign-in locks the person's sign-in rows
+before their row (`locks.lock_sign_in()` when a code is entered, at the
+authenticator for the app and passkeys, in `pre_social_login` for
+Google and Microsoft, and in `pre_login`), shown for code, Google and
+passkeys against a reset and a deactivation with `Race` paused at
+`purge_and_list()`; the order check lets a Google or Microsoft
+callback's session save and connected account update come first
+(before it knows whom it signs in; left open: only somebody signing in
+again in a browser signed in as them already, while their session is
+ended, could still wait in a cycle); to fix 3, `activate_app` checks
+again under `lock_own_sign_in()` and goes back to the settings; decision
+8 in `sign-in.md`, `sign-in.de.md` and `two-factor.md`; the session
+risk shown and fixed: `accounts.sessions.SessionStore` swallows an
+`UpdateError` only when the session row is gone.
