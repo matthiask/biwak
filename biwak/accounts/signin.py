@@ -450,7 +450,10 @@ def _activate_app(request):
     )
     if form.is_valid():
         lock_own_sign_in(request.user)
-        totp_flows.activate_totp(request, form)
+        # Again under the lock: another tab may have turned one on meanwhile
+        # (found 2026-12-10, verification round 24: a 500)
+        if authenticator_app(request.user) is None:
+            totp_flows.activate_totp(request, form)
         return back_to_the_section()
     adapter = get_mfa_adapter()
     totp_url = adapter.build_totp_url(request.user, form.secret)

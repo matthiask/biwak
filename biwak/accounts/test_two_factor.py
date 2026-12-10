@@ -25,6 +25,7 @@ from django.core import mail
 from django.core.cache import cache
 from django.test import RequestFactory, TestCase
 
+from biwak.accounts import signin
 from biwak.accounts.test_sso_social import SocialTestCase, google_claims
 from biwak.organizations import activation
 from biwak.test_utils import person
@@ -311,6 +312,28 @@ class SettingsTest(SignInMixin, TestCase):
         response = self.client.post("/accounts/2fa/totp/activate/", {"code": "1"})
         self.assertEqual(response.status_code, 302)
         self.assertFalse(Authenticator.objects.filter(user=self.ada).exists())
+
+    def test_two_tabs_at_once(self):
+        """Both pages checked before either turned it on; the second waited
+        at ``lock_own_sign_in()`` for the first: answered as one already
+        turned on, not a 500 (found 2026-12-10, verification round 24)"""
+        self.client.force_login(self.ada)
+        with patch(RECENTLY, return_value=True):
+            secret = self.client.get("/accounts/2fa/totp/activate/").context["secret"]
+            lock = signin.lock_own_sign_in
+
+            def other_tab_first(user):
+                lock(user)
+                app(user)  # committed while this one waited
+
+            with patch.object(signin, "lock_own_sign_in", other_tab_first):
+                response = self.client.post(
+                    "/accounts/2fa/totp/activate/", {"code": code_for(secret)}
+                )
+        self.assertRedirects(
+            response, "/accounts/settings/#sign-in", fetch_redirect_response=False
+        )
+        self.assertEqual(Authenticator.objects.filter(user=self.ada).count(), 1)
 
     def test_turning_it_off_needs_its_code(self):
         secret = app(self.ada)

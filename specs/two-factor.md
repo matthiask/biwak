@@ -109,7 +109,9 @@ below is what prevents that.
 - **The settings' card** ("Authenticator app", `accounts/settings.html`):
   `signin.activate_app` (`/accounts/2fa/totp/activate/`, a modal: QR code,
   key, the code; allauth's reauthentication first; refused where single
-  sign-on is required) and `signin.deactivate_app` (`…/deactivate/`: the
+  sign-on is required; with an app already on, back to the settings, also
+  when another tab turned one on while this one waited at
+  `lock_own_sign_in()`, found 2026-12-10, verification round 24: a 500) and `signin.deactivate_app` (`…/deactivate/`: the
   app's code through allauth's `ReauthenticateForm`, then its
   `deactivate_totp` flow). `MFA_SUPPORTED_TYPES = ["webauthn", "totp"]`,
   no recovery codes, `MFA_TOTP_ISSUER = "Biwak"`.
