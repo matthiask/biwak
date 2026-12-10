@@ -551,6 +551,77 @@ class ReadingTest(LanternTestCase):
         self.assertEqual(response.status_code, 204)
         self.assertEqual(lantern.unread_count(self.bob), 0)
 
+    def until(self, html):
+        """The cut-off "Mark all as read" posts"""
+        import re
+
+        return re.search(r'name="until" value="([^"]+)"', html).group(1)
+
+    def test_marking_all_reads_up_to_the_newest_shown(self):
+        """Not what arrived after the menu or the page was shown (decided
+        2026-12-10 by the user, verification round 24)"""
+        self.comment(self.todo, "One")
+        self.client.force_login(self.bob)
+        for name in ["lantern_menu", "lantern"]:
+            with self.subTest(name=name):
+                html = self.client.get(reverse(name)).content.decode()
+                until = self.until(html)
+                self.comment(self.secret, "Arrived after")
+                response = self.client.post(
+                    reverse("lantern_read"), {"all": "1", "until": until}
+                )
+                self.assertEqual(response.status_code, 302)
+                self.assertEqual(self.items(self.bob, unread=True), ["Budget"])
+                lantern.read(self.bob)
+                self.comment(self.todo, "Again")
+        # Without a cut-off (an older page): all
+        self.comment(self.secret, "Two")
+        self.client.post(reverse("lantern_read"), {"all": "1"})
+        self.assertEqual(lantern.unread_count(self.bob), 0)
+        response = self.client.post(
+            reverse("lantern_read"), {"all": "1", "until": "yesterday"}
+        )
+        self.assertEqual(response.status_code, 400)
+
+    def test_marking_all_on_older_pages_reads_all(self):
+        """ "Older" pages read all, up to the newest when it was shown"""
+        self.comment(self.todo, "One")
+        self.comment(self.secret, "Two")
+        self.client.force_login(self.bob)
+        _groups, cursor = lantern.page(self.bob, size=1)
+        html = self.client.get(reverse("lantern"), {"before": cursor}).content.decode()
+        self.client.post(
+            reverse("lantern_read"), {"all": "1", "until": self.until(html)}
+        )
+        self.assertEqual(lantern.unread_count(self.bob), 0)
+
+    def test_marking_all_with_mentions_only_reads_the_mentions(self):
+        self.comment(self.todo, f"Look {mentions.syntax(self.bob)}")
+        self.comment(self.secret, "Not a mention")
+        self.client.force_login(self.bob)
+        html = self.client.get(reverse("lantern"), {"mentions": "1"}).content.decode()
+        self.assertIn('name="mentions" value="1"', html)
+        self.client.post(
+            reverse("lantern_read"),
+            {"all": "1", "mentions": "1", "until": self.until(html)},
+        )
+        self.assertEqual(self.items(self.bob, unread=True), ["Budget"])
+
+    def test_the_page_offers_marking_all_only_with_something_unread(self):
+        """As the menu (decided 2026-12-10 by the user, verification round 24)"""
+        self.client.force_login(self.bob)
+        self.assertNotContains(self.client.get(reverse("lantern")), "Mark all as read")
+        self.comment(self.secret, "Not a mention")
+        self.assertContains(self.client.get(reverse("lantern")), "Mark all as read")
+        # Mentions only: unread mentions
+        self.assertNotContains(
+            self.client.get(reverse("lantern"), {"mentions": "1"}), "Mark all as read"
+        )
+        self.comment(self.secret, f"Look {mentions.syntax(self.bob)}")
+        self.assertContains(
+            self.client.get(reverse("lantern"), {"mentions": "1"}), "Mark all as read"
+        )
+
     def test_marking_needs_to_see_the_item(self):
         self.comment(self.secret, "Two")
         self.client.force_login(self.cleo)
@@ -783,6 +854,90 @@ class PingTest(LanternTestCase):
             {self.ada.pk},
         )
 
+    def test_trashing_an_unread_item_pings_who_had_it_unread(self):
+        """An unread item trashed or hidden from someone drops their count:
+        their tabs are pinged too, without the item (decided 2026-12-10 by
+        the user, verification round 24)"""
+        self.comment(self.todo, "Hi")
+        lantern.read(self.bob)
+        # Cleo has it unread, Bob read it
+        self.assertEqual(
+            self.pinged(lambda: ops.trash(self.todo, actor=self.ada)), {self.cleo.pk}
+        )
+
+    def test_trashing_a_list_pings_who_had_its_todos_unread(self):
+        self.comment(self.todo, "Hi")
+        self.assertEqual(
+            self.pinged(lambda: ops.trash(self.shared, actor=self.ada)),
+            {self.bob.pk, self.cleo.pk},
+        )
+
+    def test_hiding_an_unread_item_from_a_client_pings_the_client(self):
+        self.comment(self.todo, "Hi")
+        lantern.read(self.bob)
+        self.assertEqual(
+            self.pinged(
+                lambda: ops.set_visibility(self.shared, visible=False, actor=self.ada)
+            ),
+            {self.cleo.pk},
+        )
+        # Nothing unread: not the client
+        self.act(lambda: ops.set_visibility(self.shared, visible=True, actor=self.ada))
+        lantern.read(self.cleo)
+        self.assertNotIn(
+            self.cleo.pk,
+            self.pinged(
+                lambda: ops.set_visibility(self.shared, visible=False, actor=self.ada)
+            ),
+        )
+
+    def test_removing_someone_from_the_project_pings_them(self):
+        from biwak.projects.operations import remove_member
+
+        self.comment(self.todo, "Hi")
+        self.assertIn(
+            self.cleo.pk,
+            self.pinged(lambda: remove_member(self.project, self.cleo, actor=self.ada)),
+        )
+
+    def test_a_role_changed_pings_the_person(self):
+        from biwak.organizations.operations import access_changed, sight
+
+        self.comment(self.secret, "Hi")
+        seen = sight([self.bob.pk])
+        self.bob.is_client = True
+        self.bob.save(update_fields=["is_client"])
+        self.assertIn(
+            self.bob.pk,
+            self.pinged(lambda: access_changed([self.bob.pk], seen=seen, actor=None)),
+        )
+
+    def test_limiting_the_project_pings_staff_losing_it(self):
+        from biwak.projects.operations import update_project
+
+        Membership.objects.filter(project=self.project, user=self.bob).delete()
+        self.comment(self.todo, "Hi")
+        self.assertIn(
+            self.bob.pk,
+            self.pinged(
+                lambda: update_project(
+                    self.project, actor=self.ada, is_all_access=False
+                )
+            ),
+        )
+
+    def test_moving_to_another_project_pings_who_loses_it(self):
+        from biwak.test_utils import project as make_project
+
+        other = make_project("Other", members=[self.ada], all_access=False)
+        self.comment(self.todo, "Hi")
+        self.assertEqual(
+            self.pinged(
+                lambda: ops.move_to_project(self.shared, project=other, actor=self.ada)
+            ),
+            {self.bob.pk, self.cleo.pk},
+        )
+
 
 class FaviconTest(LanternTestCase):
     def test_the_setting(self):
@@ -885,6 +1040,35 @@ class APITest(LanternTestCase):
             "post", self.cleo, "lantern/read/", {"item_id": self.secret.pk}
         )
         self.assertEqual(response.status_code, 404)
+
+    def test_read_all_up_to_the_newest_listed(self):
+        """``until`` the newest listed's ``created_at``, ``mentions`` only
+        those mentioning you (decided 2026-12-10 by the user, verification
+        round 24)"""
+        self.comment(self.todo, f"Look {mentions.syntax(self.bob)}")
+        self.comment(self.todo, "Not a mention")
+        data = self.call("get", self.bob, "lantern/").json()
+        self.comment(self.secret, f"Arrived after {mentions.syntax(self.bob)}")
+        until = data["results"][0]["created_at"]
+        response = self.call(
+            "post",
+            self.bob,
+            "lantern/read/",
+            {"all": True, "mentions": True, "until": until},
+        )
+        self.assertEqual(response.json(), {"read": 1})
+        response = self.call(
+            "post", self.bob, "lantern/read/", {"all": True, "until": until}
+        )
+        self.assertEqual(response.json(), {"read": 1})
+        self.assertEqual(self.items(self.bob, unread=True), ["Budget"])
+        # Only with all
+        for data in [
+            {"item_id": self.todo.pk, "until": until},
+            {"item_id": self.todo.pk, "mentions": True},
+        ]:
+            response = self.call("post", self.bob, "lantern/read/", data)
+            self.assertEqual(response.status_code, 400)
 
     def test_unread(self):
         """Marking an item's entry unread again, as the menu does (decided
@@ -1044,6 +1228,42 @@ class CountByItemsTest(LanternTestCase):
         marks, unread, _read, _more = lantern.menu(self.bob)
         self.assertEqual((len(marks), len(unread)), (1, 1))
         self.assertEqual(lantern.unread_counts(self.bob), (2, 2))
+
+    def test_following_a_bookmarked_item_of_a_batch_reads_only_its_entry(self):
+        """The bookmarked item is an entry of its own: following it leaves
+        the rest of the batch unread, following the batch leaves it (found
+        2026-12-10, verification round 24)"""
+        from biwak.bookmarks.operations import add_bookmark
+
+        launch = ops.create_list(project=self.project, title="Launch", creator=self.ada)
+        set_level_override(self.bob, NotificationLevel.EVERYTHING, item=launch)
+        cook = ops.create_todo(todolist=self.internal, title="Cook", creator=self.ada)
+        Notification.objects.all().delete()
+        self.act(
+            lambda: ops.move_todos([self.secret, cook], todolist=launch, actor=self.ada)
+        )
+        add_bookmark(self.bob, item=cook)
+        self.client.force_login(self.bob)
+        for followed, left in [(cook, self.secret), (self.secret, cook)]:
+            with self.subTest(followed=followed.title):
+                Notification.objects.update(read_at=None)
+                notification = Notification.objects.get(
+                    user=self.bob, event__item=followed
+                )
+                response = self.client.post(
+                    reverse("lantern_open", args=[notification.pk]),
+                    headers={"HX-Request": "true"},
+                )
+                self.assertEqual(response.status_code, 204)
+                self.assertEqual(
+                    list(
+                        Notification.objects.filter(
+                            user=self.bob, read_at__isnull=True
+                        ).values_list("event__item", flat=True)
+                    ),
+                    [left.pk],
+                )
+                self.assertEqual(lantern.unread_count(self.bob), 1)
 
     def test_only_bookmarked_items_unread_the_menu_marks_all_read(self):
         """Whenever the badge counts something (decided 2026-12-09 by the
@@ -1251,3 +1471,34 @@ class BackAndForthTest(LanternTestCase):
         self.assertEqual(lantern.unread_count(self.bob), 0)
         [(_item, [notification])] = lantern.menu(self.bob)[0]
         self.assertEqual(notification.event.action, "commented")
+
+    def test_marking_unread_skips_a_pair_cancelling_out(self):
+        """ "Mark as unread" takes the newest read notification the lantern
+        shows, not a pair cancelling out once unread (decided 2026-12-10 by
+        the user, verification round 24: it changed nothing, the API said
+        ``unread: true``)"""
+        self.comment(self.todo, "Which tent?")
+        lantern.read(self.bob)
+        self.act(lambda: ops.complete(self.todo, actor=self.ada))
+        self.act(lambda: ops.reopen(self.todo, actor=self.ada))
+        # "Mark all as read" reads the pair too (decided the same day)
+        lantern.read(self.bob)
+        self.assertTrue(lantern.unread(self.bob, item=self.todo))
+        self.assertEqual(lantern.unread_count(self.bob), 1)
+        # The pair stays read, in the entry
+        [(_item, entries)] = lantern.menu(self.bob)[1]
+        self.assertEqual(
+            [(n.event.action, n.read_at is None) for n in entries],
+            [("reopened", False), ("completed", False), ("commented", True)],
+        )
+        self.assertEqual(
+            Notification.objects.filter(user=self.bob, read_at__isnull=True).count(),
+            1,
+        )
+
+    def test_marking_unread_with_only_a_pair_cancelling_out(self):
+        self.act(lambda: ops.complete(self.todo, actor=self.ada))
+        self.act(lambda: ops.reopen(self.todo, actor=self.ada))
+        lantern.read(self.bob)
+        self.assertFalse(lantern.unread(self.bob, item=self.todo))
+        self.assertEqual(lantern.unread_count(self.bob), 0)

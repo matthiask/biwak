@@ -62,6 +62,7 @@ def access_changed(people, *, seen, actor):
     from biwak.checkins.operations import subscribe_asked
     from biwak.collab import live
     from biwak.items.operations import unassign_unseen
+    from biwak.live import announce
     from biwak.projects.operations import forget_lost_access
 
     for user in User.objects.filter(pk__in=set(people) - {None}):
@@ -69,6 +70,9 @@ def access_changed(people, *, seen, actor):
         unassign_unseen(user, actor=actor)
         subscribe_asked(user, seen=seen)
         live.check_access(user=user.pk)
+        # Their lantern may have lost unread items: their own tabs fetch
+        # the count (decided 2026-12-10 by the user, verification round 24)
+        announce.lantern_changed([user.pk])
 
 
 def made_client(user, *, actor):

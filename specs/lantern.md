@@ -27,6 +27,15 @@ and pages that update while they're open.
 `biwak/activity/lantern.py`, the views in `biwak/activity/views.py`
 (`/lantern/`, `/lantern/menu/`, `/lantern/count/`), `frontend/lantern.js`,
 `GET /api/v1/lantern/`, `POST /api/v1/lantern/read/`, `biwak lantern`.
+"Mark all as read" reads up to the newest notification when the menu
+or the page was shown (`lantern.newest()`, posted as `until`), not
+what arrived since; on the page with "Mentions only" the mentions
+(`mentions`), on "Older" pages all up to then; offered on the page, as
+in the menu, only when something is unread (`lantern.any_unread()`).
+The API's `all` takes `until` (the `created_at` of the newest listed,
+to the millisecond) and `mentions`, `biwak lantern --all --until TIME
+[--mentions]` (CLI 0.102.0; decided 2026-12-10 by the user,
+verification round 24).
 `POST /api/v1/lantern/unread/` with `item_id` marks an item's entry
 unread as the menu does (`lantern.unread()`, never mailed), `biwak
 lantern --mark-unread ITEM` (decided 2026-11-28 by the user,
@@ -82,7 +91,10 @@ verification round 2).
   read" and "Mark as unread" act on all its files. No bookmark button:
   bookmarks are per item. The to-dos of one "Assign…", "Due date…" or
   "Move…" into a list are one entry the same way (`handover.md`,
-  `notifications.md`).
+  `notifications.md`). A bookmarked file (or to-do) of a batch is an
+  entry of its own under "Bookmarked": following either reads only its
+  own (`entry_items()`; found 2026-12-10, verification round 24:
+  following one read the other).
 - **Completing and reopening back and forth** (decided 2026-11-21): of
   the unread notifications, those of a person's consecutive completing
   and reopening of an item don't show when they cancel out; otherwise
@@ -118,7 +130,8 @@ verification round 2).
   pages may hold fewer entries than asked for (visibility and the net
   change of completing and reopening are checked after loading); the
   page reads on (above). Reading and marking unread touch only items
-  the person sees now; of those, "Mark all as read" reads all, also
+  the person sees now; of those, "Mark all as read" reads all (up to
+  the newest when shown, above), also
   completing and reopening that cancelled out (shown as read then, as
   they were; decided 2026-12-10 by the user, verification round 24:
   all is all, not only what's listed).
@@ -139,7 +152,12 @@ verification round 2).
 - **Home's rows** with unread notifications (`dashboard.md`) are the
   lantern's entries on another page and read the same way.
 - **Mark as unread** per item brings back the notifications read
-  together with its latest one, so the entry is unread as a whole.
+  together with its latest one, so the entry is unread as a whole. The
+  latest the lantern shows unread then: not a completing and reopening
+  (or a move and back) read together that would cancel out once unread,
+  an older one instead, or nothing to mark unread (decided 2026-12-10
+  by the user, verification round 24: it changed nothing visible while
+  the API said `unread: true`).
   **Marked unread means no mail** (decided 2026-11-21): such a
   notification is never mailed afterwards
   (`Notification.marked_unread_at`); an edit merged into it stays
@@ -248,7 +266,15 @@ socket per tab: the editor's); its lantern count is fetched on load.
   the other) and loses the row (fixed 2026-11-28, verification round 1). The person's own group gets
   lantern pings (`lantern_changed()`), only for events about items they
   see then, for clients only of the time clients saw the item (the same
-  filter as `notify()`'s). The actor's own pages aren't told.
+  filter as `notify()`'s). An item with unread notifications trashed or
+  taken from someone's sight (made internal for a client, moved to
+  another project, the person removed from the project or it limited)
+  pings the tabs of those who had it unread in their lantern, without
+  the item (`announce.lantern_lost()`, before the change, compared after
+  the commit), and a person whose organization or role changed gets a
+  ping too (`access_changed()`): the badge and the favicon update live
+  (decided 2026-12-10 by the user, verification round 24: they kept the
+  dot until the next page). The actor's own pages aren't told.
 - **What changes:** on item pages comments, reactions, completing and
   reopening, the title and text (when not editing them oneself),
   assignees, the due date, trashing ("This isn’t here anymore: it was

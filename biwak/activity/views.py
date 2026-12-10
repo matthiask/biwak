@@ -1,6 +1,8 @@
 """The activity feed, item history, notification settings, the @ list and
 unsubscribing from mails (specs/feed.md, specs/notifications.md)"""
 
+import datetime as dt
+
 from django import forms
 from django.contrib import messages
 from django.contrib.auth.decorators import login_not_required
@@ -632,6 +634,12 @@ def lantern(request):
             "unread": unread,
             "mentions": mentioned,
             "filtered": unread or mentioned,
+            # "Mark all as read" with something unread, up to the newest
+            # now, with "Mentions only" the mentions ("Older" pages too:
+            # all is all; decided 2026-12-10 by the user, verification
+            # round 24)
+            "any_unread": lantern_module.any_unread(request.user, mentions=mentioned),
+            "until": lantern_module.newest(request.user, mentions=mentioned),
         },
     )
 
@@ -650,6 +658,9 @@ def lantern_menu(request):
             "any_unread": bool(unread)
             or more
             or lantern_module.unread_count(request.user) > 0,
+            # Up to the newest now (decided 2026-12-10 by the user,
+            # verification round 24)
+            "until": lantern_module.newest(request.user),
             "unread_groups": unread,
             "read_groups": read,
             "more_unread": more,
@@ -685,9 +696,21 @@ def lantern_open(request, pk):
 
 @require_POST
 def lantern_read(request):
-    """Marks the notifications of an item (``item``) or all as read"""
+    """Marks the notifications of an item (``item``) or all as read: all up
+    to ``until`` (when the menu or the page was shown), with ``mentions``
+    those mentioning the person"""
     if request.POST.get("all"):
-        lantern_module.read(request.user)
+        until = None
+        if value := request.POST.get("until"):
+            try:
+                until = dt.datetime.fromisoformat(value)
+            except ValueError:
+                return HttpResponseBadRequest("Invalid time.")
+            if timezone.is_naive(until):
+                return HttpResponseBadRequest("Invalid time.")
+        lantern_module.read(
+            request.user, until=until, mentions=bool(request.POST.get("mentions"))
+        )
     else:
         lantern_module.read(request.user, items=_lantern_items(request))
     if request.headers.get("HX-Request"):

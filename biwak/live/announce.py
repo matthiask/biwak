@@ -101,3 +101,49 @@ def lantern_changed(people, *, item=None, visible=True):
         _send([person_group(pk) for pk in told], {"type": "lantern.changed"})
 
     transaction.on_commit(send, robust=True)
+
+
+def lantern_lost(items, *, people=None):
+    """Before a change which may take these items (IDs, or a queryset) from
+    people's sight (trashed, made internal, moved to another project, the
+    person removed from the project or it limited): after the commit, the
+    tabs of those whose lantern lists unread notifications about them now
+    and not all of them then are pinged, without the item, so the badge and
+    the favicon update (decided 2026-12-10 by the user, verification round
+    24: they kept the dot until the next page). ``people``: only these
+    (IDs). Two queries per person with unread notifications about them, one
+    without any."""
+    from biwak.accounts.models import User
+    from biwak.activity.lantern import notifications_for
+    from biwak.activity.models import Notification
+
+    if isinstance(items, (list, set, tuple)) and not items:
+        return
+    unread = Notification.objects.filter(event__item__in=items, read_at=None)
+    if people is not None:
+        unread = unread.filter(user__in=people)
+
+    def listed(user):
+        return set(
+            notifications_for(user, unread=True)
+            .filter(event__item__in=items)
+            .values_list("pk", flat=True)
+        )
+
+    before = {
+        user.pk: shown
+        for user in User.objects.filter(pk__in=unread.values("user"))
+        if (shown := listed(user))
+    }
+    if not before:
+        return
+
+    def send():
+        told = [
+            user.pk
+            for user in User.objects.filter(pk__in=before)
+            if before[user.pk] - listed(user)
+        ]
+        _send([person_group(pk) for pk in told], {"type": "lantern.changed"})
+
+    transaction.on_commit(send, robust=True)

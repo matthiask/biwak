@@ -11,6 +11,8 @@ or marking them read, not opening the item some other way; read before
 its mail goes, a notification isn't mailed (``mails.send_mails()``).
 """
 
+import copy
+
 from django.db import models, transaction
 from django.urls import reverse
 from django.utils import timezone
@@ -163,9 +165,15 @@ def entry_key(notification):
 def entry_items(user, notification):
     """The items of the notification's entry: its item, or the files
     uploaded together (``group_batches()`` among the person's
-    notifications of that person's uploads there)"""
+    notifications of that person's uploads there). A bookmarked item is an
+    entry of its own, as the menu shows it, also one of a batch, and not in
+    the batch's (found 2026-12-10, verification round 24: following one
+    read the other)."""
     key = batch_key(notification)
     if key is None:
+        return [notification.event.item]
+    marked = bookmarked_items(user)
+    if notification.event.item_id in marked:
         return [notification.event.item]
     if key[0] in TODO_BATCHES.values():
         action = next(a for a, kind in TODO_BATCHES.items() if kind == key[0])
@@ -180,7 +188,9 @@ def entry_items(user, notification):
             event__item__parent=parent,
             event__action=Action.CREATED,
         )
-    same = group_batches(list(same.filter(event__data__has_key="batch")))
+    same = group_batches(
+        list(same.filter(event__data__has_key="batch").exclude(event__item__in=marked))
+    )
     entry = next(n.batch_entry for n in same if n.pk == notification.pk)
     return [n.event.item for n in same if n.batch_entry == entry]
 
@@ -562,13 +572,45 @@ def anchor(notification):
     return url
 
 
-def read(user, *, item=None, items=None):
+def newest(user, *, mentions=False):
+    """When the person's newest notification (``mentions``: mentioning
+    them) was created, or None: what "Mark all as read" reads up to, so
+    that what arrives after the menu or the page was shown stays unread
+    (decided 2026-12-10 by the user, verification round 24)"""
+    return (
+        notifications_for(user, mentions=mentions)
+        .values_list("created_at", flat=True)
+        .first()
+    )
+
+
+def any_unread(user, *, mentions=False):
+    """Whether "Mark all as read" is offered: the badge counts something
+    (``unread_count()``, bookmarked items too), or with ``mentions`` an
+    unread mention shows (decided 2026-12-10 by the user, verification
+    round 24: the page offered it with nothing unread)"""
+    if mentions:
+        rows, _more = read_on(
+            notifications_for(user, unread=True, mentions=True),
+            user,
+            1,
+            mentions=True,
+        )
+        return bool(rows)
+    return unread_count(user) > 0
+
+
+def read(user, *, item=None, items=None, until=None, mentions=False):
     """Marks the person's notifications read (no longer marked unread):
     those of the item (and its comments, which are the item's events) or
     the items, or all; returns how many. Only those the person sees (``notifications_for()``): the
-    others aren't counted, and stay unread and unseen. One query when
-    there's nothing to read."""
-    notifications = notifications_for(user, unread=True)
+    others aren't counted, and stay unread and unseen. ``until``: only
+    those created up to then (``newest()`` when the menu or the page was
+    shown); ``mentions``: only those mentioning them (the page's "Mentions
+    only"). One query when there's nothing to read."""
+    notifications = notifications_for(user, unread=True, mentions=mentions)
+    if until is not None:
+        notifications = notifications.filter(created_at__lte=until)
     if item is not None:
         items = [item]
     if items is not None:
@@ -588,17 +630,43 @@ def read(user, *, item=None, items=None):
     return count
 
 
+def _to_mark_unread(user, item):
+    """The newest read notification of the item the lantern would show
+    unread, or None: of those it shows (``wanted()``), the newest not
+    cancelling out once unread with those read together with it and the
+    unread ones (decided 2026-12-10 by the user, verification round 24: a
+    completing and reopening read together changed nothing visible)"""
+    read = wanted(
+        list(notifications_for(user, unread=False).filter(event__item=item)), user
+    )
+    if not read:
+        return None
+    unread = list(notifications_for(user, unread=True).filter(event__item=item))
+    tried = set()
+    for newest in read:
+        if newest.read_at in tried:
+            continue
+        tried.add(newest.read_at)
+        together = [copy.copy(n) for n in read if n.read_at == newest.read_at]
+        for notification in together:
+            notification.read_at = None
+        shown = {n.pk for n in wanted([*unread, *together], user)}
+        if any(n.pk in shown for n in together):
+            return newest
+    return None
+
+
 @transaction.atomic
 def unread(user, *, item):
     """Marks the item's notifications the person sees
     (``notifications_for()``) unread again, those read together with the
-    newest one (``read()`` reads an item's at once, so the entry comes
-    back as it was, decided 2026-11-21), and never to be mailed; returns
-    whether there was one"""
-    read = notifications_for(user, unread=False).filter(event__item=item)
-    newest = read.first()
+    newest one the lantern shows (``_to_mark_unread()``; ``read()`` reads
+    an item's at once, so the entry comes back as it was, decided
+    2026-11-21), and never to be mailed; returns whether there was one"""
+    newest = _to_mark_unread(user, item)
     if newest is None:
         return False
+    read = notifications_for(user, unread=False).filter(event__item=item)
     Notification.objects.filter(
         pk__in=read.filter(read_at=newest.read_at).order_by().values("pk")
     ).update(

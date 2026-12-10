@@ -11,6 +11,7 @@ from django.utils import timezone
 from django.utils.translation import gettext as _
 from ninja import Field, Router, Schema
 from ninja.errors import HttpError
+from pydantic import AwareDatetime
 
 from biwak.accounts.models import MailDelivery, NotificationLevel
 from biwak.activity import feed, history, lantern, mentions
@@ -592,6 +593,15 @@ class LanternPageOut(Schema):
 class LanternReadIn(Schema):
     item_id: int | None = None
     all: bool = False
+    until: AwareDatetime | None = Field(
+        None,
+        description="With ``all``: only those created up to then, the"
+        " ``created_at`` of the newest you listed (what arrived since stays"
+        " unread)",
+    )
+    mentions: bool = Field(
+        default=False, description="With ``all``: only those mentioning you"
+    )
 
 
 class LanternReadOut(Schema):
@@ -651,8 +661,9 @@ class LanternUnreadOut(Schema):
 @notifications_router.post("lantern/unread/", response=LanternUnreadOut)
 def lantern_unread(request, data: LanternUnreadIn):
     """Marks the item's entry unread again, as the menu's "Mark unread"
-    does: its newest notification and those read with it, never mailed
-    (decided 2026-11-28 by the user, verification round 2)"""
+    does: its newest notification the lantern shows unread then (not a
+    pair cancelling out) and those read with it, never mailed (decided
+    2026-11-28 by the user, verification round 2; 2026-12-10, round 24)"""
     item = item_for(request, data.item_id)
     return {"unread": lantern.unread(request.user, item=item)}
 
@@ -660,10 +671,17 @@ def lantern_unread(request, data: LanternUnreadIn):
 @notifications_router.post("lantern/read/", response=LanternReadOut)
 def lantern_read(request, data: LanternReadIn):
     """Marks the notifications of an item (``item_id``: its own and its
-    comments') or ``all`` as read; returns how many"""
+    comments') or ``all`` as read, up to ``until`` (the newest listed) and
+    with ``mentions`` only those mentioning you, as the lantern's page
+    (decided 2026-12-10 by the user, verification round 24); returns how
+    many"""
     if data.all == (data.item_id is not None):
         raise HttpError(400, _("Give an item or all, not both."))
+    if not data.all and (data.until is not None or data.mentions):
+        raise HttpError(400, _("Until and mentions go with all."))
     if data.all:
-        return {"read": lantern.read(request.user)}
+        # The API's times are to the millisecond: the whole millisecond
+        until = data.until and data.until + dt.timedelta(microseconds=999)
+        return {"read": lantern.read(request.user, until=until, mentions=data.mentions)}
     item = item_for(request, data.item_id)
     return {"read": lantern.read(request.user, item=item)}

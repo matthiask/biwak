@@ -125,7 +125,10 @@ Seite „Alle Benachrichtigungen“ hat die ganze Liste mit „Ungelesen“ und
 - **Einen Eintrag öffnen liest ihn** (mit den Kommentaren des Eintrags)
   und bringt dich zum Eintrag, zum Kommentar, um den es geht.
 - **Alle als gelesen markieren**, oder markiere einen Eintrag als
-  gelesen oder ungelesen. Was du als ungelesen markierst, bleibt in der
+  gelesen oder ungelesen. „Alle als gelesen markieren“ liest, was da
+  war, als du die Laterne oder ihre Seite geöffnet hast, nicht was
+  seither dazukam; mit „Nur Erwähnungen“ liest es deine Erwähnungen.
+  Was du als ungelesen markierst, bleibt in der
   Laterne und wird nicht mehr gemailt, ausser eine Änderung daran
   erwähnt dich zum ersten Mal. Liest du ihn wieder, werden Änderungen
   wie gewohnt gemailt.

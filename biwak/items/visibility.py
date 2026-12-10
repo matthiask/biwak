@@ -60,11 +60,21 @@ def lock_roots(*items):
 
 def recompute(item):
     """Stores the effective visibility of the item and its descendants"""
+    from biwak.live import announce
+
     value = expected(item)
     pks = Item.objects.descendants(item, include_self=True).values_list("pk", flat=True)
-    Item.objects.filter(pk__in=list(pks)).exclude(is_client_visible=value).update(
-        is_client_visible=value
+    changing = list(
+        Item.objects
+        .filter(pk__in=list(pks))
+        .exclude(is_client_visible=value)
+        .values_list("pk", flat=True)
     )
+    if changing:
+        if not value:
+            # Hidden from clients: their lantern loses it, pinged
+            announce.lantern_lost(changing)
+        Item.objects.filter(pk__in=changing).update(is_client_visible=value)
     item.is_client_visible = value
 
 

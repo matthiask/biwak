@@ -82,9 +82,11 @@ let the user confirm before writing there).
 Only when the user asks, for the items they name, or all:
 
     biwak lantern --read <item>
-    biwak lantern --all
+    biwak lantern --all --until <created_at>
 
 `--read` marks an item's notifications read, its comments' too.
+`--all` marks everything read; `--until` with the `created_at` of the
+newest entry you listed leaves what arrived since unread.
 Marking read changes something, so it needs a write token: with one
 logged in with `--read`, Biwak refuses it, and the user runs
 `biwak login URL --write` first.

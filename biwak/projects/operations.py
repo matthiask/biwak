@@ -230,6 +230,11 @@ def remove_member(project, user, *, actor):
 
     # What they typed while they could (specs/collaboration.md)
     save_typing(project=project, user=user)
+    # What they lose of the project leaves their lantern: pinged
+    from biwak.items.models import Item
+    from biwak.live import announce
+
+    announce.lantern_lost(Item.objects.filter(project=project), people=[user.pk])
     deleted, _rows = Membership.objects.filter(project=project, user=user).delete()
     if not deleted:
         return False
@@ -1122,6 +1127,11 @@ def update_project(
         # What staff who aren't members typed while they could
         # (specs/collaboration.md)
         save_typing(project=project)
+        # What they lose leaves their lantern: pinged
+        from biwak.items.models import Item
+        from biwak.live import announce
+
+        announce.lantern_lost(Item.objects.filter(project=project))
     for field in fields:
         setattr(project, field, given[field])
     project.full_clean()

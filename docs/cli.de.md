@@ -85,6 +85,7 @@ biwak files trash 33 34 --project PROJECT
 biwak search Zelt
 biwak lantern --unread
 biwak lantern --mark-unread ITEM
+biwak lantern --all --until 2026-12-10T09:30:00.123Z
 biwak forwarded file 21 --todo LIST
 biwak invitations create dora@example.net eve@example.net --name "Dora Example" --name "Eve Example" --project 4 --project 7 --message "Wir führen unsere To-dos jetzt hier."
 biwak invitations
