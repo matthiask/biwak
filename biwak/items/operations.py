@@ -4053,7 +4053,7 @@ def merge_list(source, *, into, actor, key=None):
         # the user, verification round 13)
         unassign_hidden(pks, actor=actor, incidental=True)
     _merge_subscribers(source, target)
-    _carry_additions(source, target)
+    _carry_additions(source, target, pks)
     names = {
         "from_list": source.title,
         "from_list_id": source.pk,
@@ -4076,7 +4076,7 @@ def merge_list(source, *, into, actor, key=None):
     return target
 
 
-def _carry_additions(source, target):
+def _carry_additions(source, target, merged):
     """The source's to-dos added from text whose mail hasn't gone yet
     (``added_todos`` events with a notification still waiting, or none
     mailed and no older than a mail waits, ``MERGE_AFTER``) are the
@@ -4093,14 +4093,27 @@ def _carry_additions(source, target):
     failed and waiting for its retry isn't mailed: the adding is carried,
     the mail built again for the target (``outbox.sending.build_again()``;
     decided 2026-12-09 by the user, verification round 22: the retry was
-    dropped with the trashed source, nobody was told)."""
+    dropped with the trashed source, nobody was told).
+    It counts only the to-dos that came with the merge (``merged``, IDs):
+    those of the adding elsewhere then (``not_carried``) count only where
+    they mention the reader (``mails.added_count()``), one moved into the
+    target before told its watchers "moved in" already (decided 2026-12-10
+    by the user, verification round 24)."""
     from biwak.accounts.models import MailDelivery
     from biwak.activity.mails import MAILABLE, MERGE_AFTER
     from biwak.activity.models import Notification
     from biwak.outbox.sending import build_again
 
     recent = timezone.now() - MERGE_AFTER
-    for event in Event.objects.filter(item=source, action=Action.ADDED_TODOS):
+    # Locked: ``notify.forget_mentions()`` of a to-do of it in another
+    # project (whose lock this doesn't hold) changes its ``data`` too (the
+    # risks of verification round 24: written back as read before)
+    for event in (
+        Event.objects
+        .select_for_update(of=("self",))
+        .filter(item=source, action=Action.ADDED_TODOS)
+        .order_by("pk")
+    ):
         notifications = Notification.objects.filter(event=event)
         retrying = notifications.filter(
             sent_at__isnull=False,
@@ -4133,6 +4146,8 @@ def _carry_additions(source, target):
         # The lists it was carried from: their watchers before the adding
         # are told anyway (``notify.told_anyway()``)
         event.data["carried_from"] = [*event.data.get("carried_from", ()), source.pk]
+        if "added" in event.data:
+            event.data["not_carried"] = sorted(set(event.data["added"]) - set(merged))
         Event.objects.filter(pk=event.pk).update(item=target, data=event.data)
         transaction.on_commit(lambda pk=event.pk: _tell_carried(pk), robust=True)
 
@@ -4142,7 +4157,12 @@ def _tell_carried(event_pk):
     target's watchers, not again who has its notification (read in the
     lantern, or waiting: found 2026-12-09, verification round 22, a
     reader the merge made a watcher of the target got it unread and
-    mailed again)"""
+    mailed again). Nor those with nothing of it left (``mails.added_count()``,
+    as ``notify.forget_emptied()``): nothing left, nothing is told, also
+    after a restore (found 2026-12-10, verification round 24: an adding
+    emptied by trashing, then merged, told the target's watchers after a
+    restore)."""
+    from biwak.activity.mails import added_count
     from biwak.activity.models import Notification
     from biwak.activity.notify import candidates, notify
 
@@ -4152,7 +4172,11 @@ def _tell_carried(event_pk):
     told = set(Notification.objects.filter(event=event).values_list("user", flat=True))
     notify(
         event_pk,
-        only=set(candidates(event).values_list("pk", flat=True)) - told,
+        only={
+            user.pk
+            for user in candidates(event).exclude(pk__in=told)
+            if added_count(event, user)
+        },
     )
 
 

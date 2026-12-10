@@ -4265,3 +4265,16 @@ again under `lock_own_sign_in()` and goes back to the settings; decision
 8 in `sign-in.md`, `sign-in.de.md` and `two-factor.md`; the session
 risk shown and fixed: `accounts.sessions.SessionStore` swallows an
 `UpdateError` only when the session row is gone.
+
+Built (2026-12-10, `fix40-mails`): to fix 5, 6, 7, decision 7 and the
+risk of `_carry_additions()` writing back stale `data` (shown, then
+closed), each in its part's spec. Decided while building: a carried
+adding tells nobody with nothing of it left (`_tell_carried()` asks
+`added_count()`; the event still moves to the target); an adding whose
+list is hidden for now is judged by its to-dos still in the list
+(`mails.adding_left()`); an unmentioned watcher of the list the adding
+is on now stays a candidate (only a carry asks again); the to-dos that
+came with a merge are taken at each carry (`not_carried`, the rest of
+the adding, replaced by a later merge); `forget_mentions()` and
+`_carry_additions()` lock the events' rows (locked first, then read with
+the item joined).

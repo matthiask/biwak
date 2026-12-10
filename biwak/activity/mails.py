@@ -30,7 +30,7 @@ from biwak.files import references
 from biwak.files.models import REFERENCE, Attachment
 from biwak.inbound.tokens import reply_to
 from biwak.items import stale
-from biwak.items.models import Comment, Item, Kind
+from biwak.items.models import Comment, Item, Kind, Status
 from biwak.outbox import sending as outbox
 from biwak.outbox.models import Kind as MailKind
 
@@ -244,9 +244,40 @@ def added_count(event, user):
     2026-12-08 by the user, verification round 21): the adding's own
     mentions only, of those it told (``data["mentioned"]``), not a later
     edit's (decided 2026-12-09 by the user, verification round 22); the
-    count of the adding for events from before (no ``added``)"""
+    count of the adding for events from before (no ``added``). Carried by
+    a merge, only those that came with it count in the list
+    (``not_carried``: decided 2026-12-10 by the user, verification round
+    24)"""
     add_added_counts([event], user)
     return event.added_counts[user.pk]
+
+
+def adding_left(event, user):
+    """Whether anything of the ``added_todos`` event is left for the
+    person (``notify.forget_emptied()``): what they see of it now
+    (``added_count()``), or, while its list is hidden from them for now
+    (trashed, made internal, they removed from its project), its to-dos
+    still in the list, which come back with it (decided 2026-12-10 by the
+    user, verification round 24: a to-do trashed or moved away meanwhile
+    deleted the adding for good, nothing being seen now). A to-do
+    mentioning them moved out of their sight counts as gone
+    (``forget_left()``)."""
+    if added_count(event, user):
+        return True
+    if (
+        "added" not in event.data
+        or Item.objects.visible_to(user).filter(pk=event.item_id).exists()
+    ):
+        return False
+    return (
+        Item.objects
+        .filter(
+            pk__in=set(event.data["added"]) - set(event.data.get("not_carried", ())),
+            parent=event.item_id,
+        )
+        .exclude(status=Status.TRASHED)
+        .exists()
+    )
 
 
 def adding_mentions(event, user):
@@ -301,9 +332,13 @@ def add_added_counts(events, user):
             else set()
         )
         event.added_mentions[user.pk] = bool(own)
+        elsewhere = set(event.data.get("not_carried", ()))
         event.added_counts[user.pk] = (
             sum(
-                pk in parents and (parents[pk] == event.item_id or pk in own)
+                pk in parents
+                and (
+                    (parents[pk] == event.item_id and pk not in elsewhere) or pk in own
+                )
                 for pk in event.data["added"]
             )
             if "added" in event.data

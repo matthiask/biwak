@@ -124,7 +124,15 @@ source, the event in its history says where it went.
   carried and the mail built again, for the target
   (`outbox.sending.build_again()`). Carried, the event tells only those
   it hasn't told yet: a reader made a watcher of the target by the
-  merge doesn't get it unread and mailed again. An internal list merged
+  merge doesn't get it unread and mailed again; nor those with nothing
+  of it left (`mails.added_count()`, as `notify.forget_emptied()`): an
+  adding emptied by trashing, then merged, tells nobody, also after a
+  restore (found 2026-12-10, verification round 24: the target's
+  watchers and those forgotten were told after the restore). A watcher
+  of the target whose mention was edited out of an added to-do before
+  the merge is told as a watcher, not as mentioned (found 2026-12-10,
+  verification round 24: `notify.candidates()` left them out as
+  `unmentioned`). An internal list merged
   into one clients see carries an internal event: it was internal when
   it happened, the target's clients aren't told (decided 2026-12-09 by
   the user, verification round 23). Who watched the source
@@ -133,7 +141,12 @@ source, the event in its history says where it went.
   sight after the merge told them nothing, the merge's subscription to
   the target being later than the mention): the event keeps the lists
   it was carried from (`carried_from`, not in the API), which
-  `notify.told_anyway()` asks too.
+  `notify.told_anyway()` asks too. A carried adding counts only the
+  to-dos that came with the merge (decided 2026-12-10 by the user,
+  verification round 24: one moved into the target before, whose
+  watchers were told "moved in", was counted again): those of the
+  adding elsewhere then (`not_carried`, not in the API) count only
+  where they mention the reader (`mails.added_count()`).
 - **What stays with the source** (consistency: what's on a merged
   project rather than in it stays with it): its title, description,
   view, bookmarks of it, its subscriptions and events (but the adding

@@ -19,6 +19,7 @@ from biwak.activity.mails import send_mails
 from biwak.activity.models import Action, Event
 from biwak.activity.operations import subscribe
 from biwak.items import operations as ops
+from biwak.items.models import Item
 from biwak.items.test_lock_order import Race
 from biwak.outbox import sending as outbox
 from biwak.outbox.models import OutgoingMail
@@ -173,3 +174,45 @@ class SendingOutsideTheLocksTest(TransactionTestCase):
         self.assertEqual(others, [outbox.FAILED])
         row.refresh_from_db()
         self.assertEqual(row.attempts, 2)
+
+
+class CarryingRaceTest(TransactionTestCase):
+    """A merge carrying an adding and a mention edited out of one of its
+    to-dos in another project at the same moment don't lose each other's
+    change of the event's ``data`` (the risks of verification round 24:
+    ``_carry_additions()`` wrote back what it had read before; the projects'
+    locks don't meet)"""
+
+    def setUp(self):
+        self.ada = person("Ada")
+        self.bob = person("Bob")
+        pitch = project("Pitch", members=[self.ada, self.bob])
+        fair = project("Fair", members=[self.ada, self.bob])
+        self.launch = ops.create_list(
+            project=pitch, title="Launch", creator=self.ada, visible=True
+        )
+        self.target = ops.create_list(
+            project=pitch, title="Target", creator=self.ada, visible=True
+        )
+        booth = ops.create_list(project=fair, title="Booth", creator=self.ada)
+        self.title = f"Call {mentions.syntax(self.bob)}"
+        ops.add_from_text(self.launch, f"- {self.title}\n- Other\n", actor=self.ada)
+        self.call = Item.objects.get(title=self.title)
+        ops.move_todos_to([self.call], todolist=booth, actor=self.ada)
+
+    def test_a_mention_edited_out_meanwhile(self):
+        def edit():
+            call = Item.objects.get(pk=self.call.pk)
+            ops.update_todo(call, actor=self.ada, title="Call nobody")
+
+        race = Race(
+            lambda: ops.merge_list(self.launch, into=self.target, actor=self.ada),
+            edit,
+            pause="biwak.outbox.sending.build_again",
+        )
+        self.assertEqual(race.errors, {})
+        event = Event.objects.get(action=Action.ADDED_TODOS)
+        self.assertEqual(event.item_id, self.target.pk)
+        self.assertEqual(event.data["carried_from"], [self.launch.pk])
+        self.assertNotIn(self.bob.pk, event.data.get("mentioned", ()))
+        self.assertEqual(event.data["unmentioned"], [self.bob.pk])
