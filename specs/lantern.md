@@ -82,7 +82,10 @@ verification round 2).
   read" and "Mark as unread" act on all its files. No bookmark button:
   bookmarks are per item. The to-dos of one "Assign…", "Due date…" or
   "Move…" into a list are one entry the same way (`handover.md`,
-  `notifications.md`).
+  `notifications.md`). A bookmarked file (or to-do) of a batch is an
+  entry of its own under "Bookmarked": following either reads only its
+  own (`entry_items()`; found 2026-12-10, verification round 24:
+  following one read the other).
 - **Completing and reopening back and forth** (decided 2026-11-21): of
   the unread notifications, those of a person's consecutive completing
   and reopening of an item don't show when they cancel out; otherwise

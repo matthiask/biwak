@@ -163,9 +163,15 @@ def entry_key(notification):
 def entry_items(user, notification):
     """The items of the notification's entry: its item, or the files
     uploaded together (``group_batches()`` among the person's
-    notifications of that person's uploads there)"""
+    notifications of that person's uploads there). A bookmarked item is an
+    entry of its own, as the menu shows it, also one of a batch, and not in
+    the batch's (found 2026-12-10, verification round 24: following one
+    read the other)."""
     key = batch_key(notification)
     if key is None:
+        return [notification.event.item]
+    marked = bookmarked_items(user)
+    if notification.event.item_id in marked:
         return [notification.event.item]
     if key[0] in TODO_BATCHES.values():
         action = next(a for a, kind in TODO_BATCHES.items() if kind == key[0])
@@ -180,7 +186,9 @@ def entry_items(user, notification):
             event__item__parent=parent,
             event__action=Action.CREATED,
         )
-    same = group_batches(list(same.filter(event__data__has_key="batch")))
+    same = group_batches(
+        list(same.filter(event__data__has_key="batch").exclude(event__item__in=marked))
+    )
     entry = next(n.batch_entry for n in same if n.pk == notification.pk)
     return [n.event.item for n in same if n.batch_entry == entry]
 

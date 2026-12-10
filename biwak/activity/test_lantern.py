@@ -1045,6 +1045,42 @@ class CountByItemsTest(LanternTestCase):
         self.assertEqual((len(marks), len(unread)), (1, 1))
         self.assertEqual(lantern.unread_counts(self.bob), (2, 2))
 
+    def test_following_a_bookmarked_item_of_a_batch_reads_only_its_entry(self):
+        """The bookmarked item is an entry of its own: following it leaves
+        the rest of the batch unread, following the batch leaves it (found
+        2026-12-10, verification round 24)"""
+        from biwak.bookmarks.operations import add_bookmark
+
+        launch = ops.create_list(project=self.project, title="Launch", creator=self.ada)
+        set_level_override(self.bob, NotificationLevel.EVERYTHING, item=launch)
+        cook = ops.create_todo(todolist=self.internal, title="Cook", creator=self.ada)
+        Notification.objects.all().delete()
+        self.act(
+            lambda: ops.move_todos([self.secret, cook], todolist=launch, actor=self.ada)
+        )
+        add_bookmark(self.bob, item=cook)
+        self.client.force_login(self.bob)
+        for followed, left in [(cook, self.secret), (self.secret, cook)]:
+            with self.subTest(followed=followed.title):
+                Notification.objects.update(read_at=None)
+                notification = Notification.objects.get(
+                    user=self.bob, event__item=followed
+                )
+                response = self.client.post(
+                    reverse("lantern_open", args=[notification.pk]),
+                    headers={"HX-Request": "true"},
+                )
+                self.assertEqual(response.status_code, 204)
+                self.assertEqual(
+                    list(
+                        Notification.objects.filter(
+                            user=self.bob, read_at__isnull=True
+                        ).values_list("event__item", flat=True)
+                    ),
+                    [left.pk],
+                )
+                self.assertEqual(lantern.unread_count(self.bob), 1)
+
     def test_only_bookmarked_items_unread_the_menu_marks_all_read(self):
         """Whenever the badge counts something (decided 2026-12-09 by the
         user, verification round 23: only bookmarked items unread, the
