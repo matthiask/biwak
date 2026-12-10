@@ -128,7 +128,11 @@ source, the event in its history says where it went.
   of it left (`mails.added_count()`, as `notify.forget_emptied()`): an
   adding emptied by trashing, then merged, tells nobody, also after a
   restore (found 2026-12-10, verification round 24: the target's
-  watchers and those forgotten were told after the restore). An internal list merged
+  watchers and those forgotten were told after the restore). A watcher
+  of the target whose mention was edited out of an added to-do before
+  the merge is told as a watcher, not as mentioned (found 2026-12-10,
+  verification round 24: `notify.candidates()` left them out as
+  `unmentioned`). An internal list merged
   into one clients see carries an internal event: it was internal when
   it happened, the target's clients aren't told (decided 2026-12-09 by
   the user, verification round 23). Who watched the source

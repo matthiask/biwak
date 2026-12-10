@@ -600,6 +600,28 @@ class MergedTest(AddedTodosBase, TestCase):
         )
         self.assertNotIn("added", "".join(self.mailed().values()))
 
+    def test_a_watcher_of_the_target_whose_mention_was_edited_out(self):
+        """Told as a watcher of the target, not as mentioned (found
+        2026-12-10, verification round 24: left out as ``unmentioned``)"""
+        erin = person("Erin")
+        self.project.memberships.create(user=erin)
+        subscribe(erin, self.target)
+        title = f"Call {syntax(erin)}"
+        self.add(f"- {title}\n- Other\n")
+        with self.captureOnCommitCallbacks(execute=True):
+            ops.update_todo(self.todo(title), actor=self.ada, title="Call nobody")
+        self.assertFalse(
+            Notification.objects.filter(
+                user=erin, event__action=Action.ADDED_TODOS
+            ).exists()
+        )
+        self.merge()
+        self.mailed()
+        (added,) = [m for m in mail.outbox if "added" in m.body]
+        self.assertEqual(added.to, [erin.email])
+        self.assertIn("Ada Example added 2 to-dos.", added.body)
+        self.assertNotIn("You were mentioned", added.body)
+
     def test_counts_only_the_to_dos_that_came_with_the_merge(self):
         """One moved into the target before told its watchers "moved in"
         already: not counted again (decided 2026-12-10 by the user,

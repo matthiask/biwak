@@ -331,8 +331,16 @@ def candidates(event):
     ids |= set(event.data.get("mentioned", ()))
     ids |= set(event.data.get("warned", ()))
     # Mentioned and removed again before the mail: not told by this event
-    # (``forget_mentions()``), unless mentioned again since
-    ids -= set(event.data.get("unmentioned", ())) - set(event.data.get("mentioned", ()))
+    # (``forget_mentions()``), unless mentioned again since. To-dos added
+    # from text: still told as watchers of the list it's on now, carried
+    # by a merge to one they watch (found 2026-12-10, verification round
+    # 24: a watcher of the target was never told)
+    unmentioned = set(event.data.get("unmentioned", ())) - set(
+        event.data.get("mentioned", ())
+    )
+    if event.action == Action.ADDED_TODOS:
+        unmentioned -= {user.pk for user in watchers(item)}
+    ids -= unmentioned
     if event.action == Action.ASSIGNED:
         ids |= set(event.data.get("assignees", ()))
     else:
