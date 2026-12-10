@@ -602,7 +602,10 @@ on the hot path.
     next one is signed out (decided 2026-12-09 by the user, verification
     round 23: `SESSION_SAVE_EVERY_REQUEST` failed to save it, Django's 400
     `SessionInterrupted`, for refused requests instead of the 403 page and
-    for committed ones with their change kept). Creating a project takes no lock a
+    for committed ones with their change kept); only then: a session still
+    there failing to save (a lock timeout, a lost connection) raises as in
+    Django (found 2026-12-10, the risks of verification round 24: every
+    failure was swallowed). Creating a project takes no lock a
     deactivation holds: such a request waits only for the person's row
     (its membership's key) and finishes after it, a new project with its
     creator inactive, as a session's request always could. The order check makes it the first
