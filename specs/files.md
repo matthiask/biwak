@@ -529,6 +529,20 @@ the content in a card (`card`, `card-body`, like the to-do's page, its
   heading, phones a title; left out when rendering,
   `checklist_markdown … without_title=True`, not hidden with CSS, which
   missed texts whose task list can be ticked).
+  **Mentions in the title:** a real mention keeps its syntax in the
+  stored title, so each reader sees their own label, as in other
+  titles (read with `markdown=False`, `notifications.md`); the syntax
+  that isn't a mention (escaped, also the editor's `\[@Bob\](person:12)`
+  for typed syntax, or in code) is escaped there (`\[@Bob](person:12)`),
+  as "Add from text" does (`from_text._plain()`, `_literal()`); images
+  are left out, links are their text, a long title is cut before a
+  mention (decided 2026-12-10 by the user, verification round 24:
+  `doc_title()` rendered the line with the saver's names and stripped
+  the tags, so an escaped mention or one in code became a mention and
+  told, and a real one was stored as the saver read the name, "@quin"
+  for clients, a renamed person's old name). Titles stored before were
+  made again in a migration (`items/0038_doc_titles_with_mentions`:
+  docs with the syntax in their text, the newest version with them).
   A first line that isn't a heading still shows below the title. The
   live editor's heading is there for screen readers only (the editor shows the first line, which changes as
   people type). Messages keep their subject field. `create_doc()` (the API,

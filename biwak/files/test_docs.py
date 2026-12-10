@@ -974,6 +974,32 @@ class EditTest(Fixture, TestCase):
             {n.user for n in event.notifications.all()}, {self.bob, self.cleo}
         )
 
+    def test_the_titles_mentions(self):
+        """The title keeps a mention's syntax and escapes what isn't one
+        (decided 2026-12-10 by the user, verification round 24: an escaped
+        mention became one in the title and told, a real one was stored as
+        the one saving read the name)"""
+        syntax = f"[@Bob](person:{self.bob.pk})"
+        operations.update_doc(
+            self.nested,
+            actor=self.ada,
+            content=f"# Ask \\[@Bob\\](person:{self.bob.pk})\n\nText",
+        )
+        self.nested.refresh_from_db()
+        self.assertEqual(self.nested.title, f"Ask \\{syntax}")
+        self.assertFalse(self.nested.mentions.exists())
+        operations.update_doc(self.shared, actor=self.ada, content=f"# Ask {syntax}")
+        self.shared.refresh_from_db()
+        self.assertEqual(self.shared.title, f"Ask {syntax}")
+        self.assertEqual({m.user for m in self.shared.mentions.all()}, {self.bob})
+        # Each reader sees the current name
+        self.bob.full_name = "Robert Example"
+        self.bob.short_name = "Rob"
+        self.bob.save()
+        self.client.force_login(self.cleo)
+        response = self.client.get(self.shared.get_absolute_url())
+        self.assertContains(response, "Ask @Rob")
+
     def test_internal_docs_cannot_be_saved_by_clients(self):
         self.client.force_login(self.cleo)
         response = self.client.post(self.url("doc_edit", self.secret), {"title": "x"})
