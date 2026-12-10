@@ -103,7 +103,7 @@ title, a description, and whether it's shown as a list or a board.
   says what it does now. Both lists' activity says "merged Launch tasks
   into Launch"; nobody is notified, except of to-dos just added from
   text whose notification hasn't gone yet: those watching the other list
-  hear of them ("Ada added 12 to-dos."). A list of another project isn't
+  hear of those that came with the merge ("Ada added 12 to-dos."). A list of another project isn't
   offered: move the list there first ("Move to…").
 
 ## Changing several at once

@@ -126,7 +126,8 @@ oder als Board erscheint.
   tasks mit Launch zusammengeführt“; niemand wird benachrichtigt, ausser
   bei To-dos, die gerade aus einem Text hinzugefügt wurden und deren
   Benachrichtigung noch nicht ging: Wer die andere Liste beobachtet,
-  hört davon („Ada hat 12 To-dos hinzugefügt.“). Eine
+  hört von denen, die mit dem Zusammenführen kamen („Ada hat 12 To-dos
+  hinzugefügt.“). Eine
   Liste eines anderen Projekts wird nicht angeboten: Verschiebe die
   Liste zuerst dorthin („Verschieben nach…“).
 
