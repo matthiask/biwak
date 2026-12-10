@@ -11,6 +11,8 @@ or marking them read, not opening the item some other way; read before
 its mail goes, a notification isn't mailed (``mails.send_mails()``).
 """
 
+import copy
+
 from django.db import models, transaction
 from django.urls import reverse
 from django.utils import timezone
@@ -596,17 +598,43 @@ def read(user, *, item=None, items=None):
     return count
 
 
+def _to_mark_unread(user, item):
+    """The newest read notification of the item the lantern would show
+    unread, or None: of those it shows (``wanted()``), the newest not
+    cancelling out once unread with those read together with it and the
+    unread ones (decided 2026-12-10 by the user, verification round 24: a
+    completing and reopening read together changed nothing visible)"""
+    read = wanted(
+        list(notifications_for(user, unread=False).filter(event__item=item)), user
+    )
+    if not read:
+        return None
+    unread = list(notifications_for(user, unread=True).filter(event__item=item))
+    tried = set()
+    for newest in read:
+        if newest.read_at in tried:
+            continue
+        tried.add(newest.read_at)
+        together = [copy.copy(n) for n in read if n.read_at == newest.read_at]
+        for notification in together:
+            notification.read_at = None
+        shown = {n.pk for n in wanted([*unread, *together], user)}
+        if any(n.pk in shown for n in together):
+            return newest
+    return None
+
+
 @transaction.atomic
 def unread(user, *, item):
     """Marks the item's notifications the person sees
     (``notifications_for()``) unread again, those read together with the
-    newest one (``read()`` reads an item's at once, so the entry comes
-    back as it was, decided 2026-11-21), and never to be mailed; returns
-    whether there was one"""
-    read = notifications_for(user, unread=False).filter(event__item=item)
-    newest = read.first()
+    newest one the lantern shows (``_to_mark_unread()``; ``read()`` reads
+    an item's at once, so the entry comes back as it was, decided
+    2026-11-21), and never to be mailed; returns whether there was one"""
+    newest = _to_mark_unread(user, item)
     if newest is None:
         return False
+    read = notifications_for(user, unread=False).filter(event__item=item)
     Notification.objects.filter(
         pk__in=read.filter(read_at=newest.read_at).order_by().values("pk")
     ).update(

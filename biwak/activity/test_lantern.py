@@ -1287,3 +1287,34 @@ class BackAndForthTest(LanternTestCase):
         self.assertEqual(lantern.unread_count(self.bob), 0)
         [(_item, [notification])] = lantern.menu(self.bob)[0]
         self.assertEqual(notification.event.action, "commented")
+
+    def test_marking_unread_skips_a_pair_cancelling_out(self):
+        """ "Mark as unread" takes the newest read notification the lantern
+        shows, not a pair cancelling out once unread (decided 2026-12-10 by
+        the user, verification round 24: it changed nothing, the API said
+        ``unread: true``)"""
+        self.comment(self.todo, "Which tent?")
+        lantern.read(self.bob)
+        self.act(lambda: ops.complete(self.todo, actor=self.ada))
+        self.act(lambda: ops.reopen(self.todo, actor=self.ada))
+        # "Mark all as read" reads the pair too (decided the same day)
+        lantern.read(self.bob)
+        self.assertTrue(lantern.unread(self.bob, item=self.todo))
+        self.assertEqual(lantern.unread_count(self.bob), 1)
+        # The pair stays read, in the entry
+        [(_item, entries)] = lantern.menu(self.bob)[1]
+        self.assertEqual(
+            [(n.event.action, n.read_at is None) for n in entries],
+            [("reopened", False), ("completed", False), ("commented", True)],
+        )
+        self.assertEqual(
+            Notification.objects.filter(user=self.bob, read_at__isnull=True).count(),
+            1,
+        )
+
+    def test_marking_unread_with_only_a_pair_cancelling_out(self):
+        self.act(lambda: ops.complete(self.todo, actor=self.ada))
+        self.act(lambda: ops.reopen(self.todo, actor=self.ada))
+        lantern.read(self.bob)
+        self.assertFalse(lantern.unread(self.bob, item=self.todo))
+        self.assertEqual(lantern.unread_count(self.bob), 0)

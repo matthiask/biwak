@@ -142,7 +142,12 @@ verification round 2).
 - **Home's rows** with unread notifications (`dashboard.md`) are the
   lantern's entries on another page and read the same way.
 - **Mark as unread** per item brings back the notifications read
-  together with its latest one, so the entry is unread as a whole.
+  together with its latest one, so the entry is unread as a whole. The
+  latest the lantern shows unread then: not a completing and reopening
+  (or a move and back) read together that would cancel out once unread,
+  an older one instead, or nothing to mark unread (decided 2026-12-10
+  by the user, verification round 24: it changed nothing visible while
+  the API said `unread: true`).
   **Marked unread means no mail** (decided 2026-11-21): such a
   notification is never mailed afterwards
   (`Notification.marked_unread_at`); an edit merged into it stays
