@@ -56,11 +56,13 @@ below is what prevents that.
   "your calendar link"), so a reset they didn't ask for is
   noticed. They sign in by code or through their organization's identity
   provider then and set up again; where a second factor is required,
-  they're led to the setup page first. Single sign-on stays: the link to
-  the organization's Google or Microsoft account isn't removed (decided
+  they're led to the setup page first. Single sign-on stays: the links to
+  connected Google or Microsoft accounts aren't removed (decided
   2026-12-09 by the user, verification round 23: a compromised account
   there is the organization's larger problem, and the next sign-in would
-  link it again). With none of them nothing
+  link it again), every connected one, also a personal one where single
+  sign-on is only allowed (the help says so since 2026-12-10, decided by
+  the user, verification round 24). With none of them nothing
   happens (no mail, sessions stay). The audit log has it. The question
   and the message afterwards speak about the person ("their
   authenticator app") and mention the mail only when one goes out (not

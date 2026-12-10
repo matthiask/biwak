@@ -40,9 +40,9 @@ through your organization's sign-in then and set things up again; where
 your organization requires a second factor, Biwak leads you to adding
 one first. Staff reset clients and externals, admins everybody else;
 nobody resets themselves. The CLI: `biwak people reset-sign-in ID`.
-Signing in through your organization's Google or Microsoft account
-stays: if that account was taken over, your organization has to secure
-it there.
+Your connected Google or Microsoft accounts stay connected, also a
+personal one: if one was taken over, it has to be secured there (your
+organization's by your organization).
 
 Adding or removing a passkey and turning the app on or off sends you a
 mail saying what changed and when: if it wasn't you, tell an admin.
