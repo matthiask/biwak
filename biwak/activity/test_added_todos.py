@@ -578,6 +578,28 @@ class MergedTest(AddedTodosBase, TestCase):
         self.assertIn("Ada Example added 1 to-do.", body)
         self.assertNotIn("You were mentioned", body)
 
+    def test_emptied_then_merged_then_restored_tells_nobody(self):
+        """Nothing left, nothing is told, also after a restore (found
+        2026-12-10, verification round 24: carried anyway, the target's
+        watchers and those forgotten were told after the restore)"""
+        erin = person("Erin")
+        self.project.memberships.create(user=erin)
+        subscribe(self.bob, self.list)
+        subscribe(erin, self.target)
+        self.add("- One\n- Two\n")
+        one, two = self.todo("One"), self.todo("Two")
+        with self.captureOnCommitCallbacks(execute=True):
+            ops.trash(one, actor=self.ada)
+            ops.trash(two, actor=self.ada)
+        self.merge()
+        one.refresh_from_db()
+        with self.captureOnCommitCallbacks(execute=True):
+            ops.restore(one, actor=self.ada)
+        self.assertFalse(
+            Notification.objects.filter(event__action=Action.ADDED_TODOS).exists()
+        )
+        self.assertNotIn("added", "".join(self.mailed().values()))
+
     @time_machine.travel(dt.datetime(2026, 11, 24, 13, tzinfo=dt.UTC), tick=False)
     def test_still_waiting_for_some_after_the_mail_of_others(self):
         """Carried for those whose notification still waits (a digest

@@ -4142,7 +4142,12 @@ def _tell_carried(event_pk):
     target's watchers, not again who has its notification (read in the
     lantern, or waiting: found 2026-12-09, verification round 22, a
     reader the merge made a watcher of the target got it unread and
-    mailed again)"""
+    mailed again). Nor those with nothing of it left (``mails.added_count()``,
+    as ``notify.forget_emptied()``): nothing left, nothing is told, also
+    after a restore (found 2026-12-10, verification round 24: an adding
+    emptied by trashing, then merged, told the target's watchers after a
+    restore)."""
+    from biwak.activity.mails import added_count
     from biwak.activity.models import Notification
     from biwak.activity.notify import candidates, notify
 
@@ -4152,7 +4157,11 @@ def _tell_carried(event_pk):
     told = set(Notification.objects.filter(event=event).values_list("user", flat=True))
     notify(
         event_pk,
-        only=set(candidates(event).values_list("pk", flat=True)) - told,
+        only={
+            user.pk
+            for user in candidates(event).exclude(pk__in=told)
+            if added_count(event, user)
+        },
     )
 
 

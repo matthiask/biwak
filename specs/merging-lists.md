@@ -124,7 +124,11 @@ source, the event in its history says where it went.
   carried and the mail built again, for the target
   (`outbox.sending.build_again()`). Carried, the event tells only those
   it hasn't told yet: a reader made a watcher of the target by the
-  merge doesn't get it unread and mailed again. An internal list merged
+  merge doesn't get it unread and mailed again; nor those with nothing
+  of it left (`mails.added_count()`, as `notify.forget_emptied()`): an
+  adding emptied by trashing, then merged, tells nobody, also after a
+  restore (found 2026-12-10, verification round 24: the target's
+  watchers and those forgotten were told after the restore). An internal list merged
   into one clients see carries an internal event: it was internal when
   it happened, the target's clients aren't told (decided 2026-12-09 by
   the user, verification round 23). Who watched the source
