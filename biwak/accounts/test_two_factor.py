@@ -25,7 +25,9 @@ from django.core import mail
 from django.core.cache import cache
 from django.test import RequestFactory, TestCase
 
+from biwak.accounts import signin
 from biwak.accounts.test_sso_social import SocialTestCase, google_claims
+from biwak.organizations import activation
 from biwak.test_utils import person
 
 
@@ -156,6 +158,52 @@ class CodeAndPasskeyTest(SignInMixin, TestCase):
         self.assertEqual(self.signed_in_as(), self.ada)
 
 
+class AppGoneDuringSignInTest(SignInMixin, TestCase):
+    """A sign-in waiting at the app's step when the app goes away (a reset,
+    single sign-on required): the pending sign-in is dropped, back to
+    asking for a code (decided 2026-12-10 by the user, verification round
+    24); before, the step and the sign-in page sent to each other until
+    allauth's ``LOGIN_TIMEOUT``"""
+
+    def setUp(self):
+        cache.clear()
+        self.bea = person("Bea", is_admin=True)
+        self.ada = person("Ada")
+        self.secret = app(self.ada)
+
+    def assertDropped(self):
+        response = self.client.get(TWO_FACTOR)
+        self.assertRedirects(
+            response, "/accounts/login/code/", fetch_redirect_response=False
+        )
+        self.assertEqual(self.client.get("/accounts/login/").status_code, 200)
+        # Nothing pending anymore: the code asked for before doesn't sign in
+        self.client.post(TWO_FACTOR, {"code": code_for(self.secret)})
+        self.assertFalse(self.signed_in_as().is_authenticated)
+
+    def test_reset(self):
+        response = self.login_by_code(self.ada)
+        self.assertRedirects(response, TWO_FACTOR, fetch_redirect_response=False)
+        activation.reset_sign_in(self.ada, actor=self.bea)
+        self.assertDropped()
+
+    def test_posting_the_code(self):
+        self.login_by_code(self.ada)
+        activation.reset_sign_in(self.ada, actor=self.bea)
+        response = self.client.post(TWO_FACTOR, {"code": code_for(self.secret)})
+        self.assertRedirects(
+            response, "/accounts/login/code/", fetch_redirect_response=False
+        )
+        self.assertFalse(self.signed_in_as().is_authenticated)
+        self.assertEqual(self.client.get("/accounts/login/").status_code, 200)
+
+    def test_removed_otherwise(self):
+        """As ``sso.enforce_required()`` and turning it off elsewhere do"""
+        self.login_by_code(self.ada)
+        Authenticator.objects.filter(user=self.ada).delete()
+        self.assertDropped()
+
+
 class GoogleTest(SignInMixin, SocialTestCase):
     def setUp(self):
         super().setUp()
@@ -264,6 +312,28 @@ class SettingsTest(SignInMixin, TestCase):
         response = self.client.post("/accounts/2fa/totp/activate/", {"code": "1"})
         self.assertEqual(response.status_code, 302)
         self.assertFalse(Authenticator.objects.filter(user=self.ada).exists())
+
+    def test_two_tabs_at_once(self):
+        """Both pages checked before either turned it on; the second waited
+        at ``lock_own_sign_in()`` for the first: answered as one already
+        turned on, not a 500 (found 2026-12-10, verification round 24)"""
+        self.client.force_login(self.ada)
+        with patch(RECENTLY, return_value=True):
+            secret = self.client.get("/accounts/2fa/totp/activate/").context["secret"]
+            lock = signin.lock_own_sign_in
+
+            def other_tab_first(user):
+                lock(user)
+                app(user)  # committed while this one waited
+
+            with patch.object(signin, "lock_own_sign_in", other_tab_first):
+                response = self.client.post(
+                    "/accounts/2fa/totp/activate/", {"code": code_for(secret)}
+                )
+        self.assertRedirects(
+            response, "/accounts/settings/#sign-in", fetch_redirect_response=False
+        )
+        self.assertEqual(Authenticator.objects.filter(user=self.ada).count(), 1)
 
     def test_turning_it_off_needs_its_code(self):
         secret = app(self.ada)

@@ -564,7 +564,16 @@ on the hot path.
     refuses inactive people (`accounts.models.lock_active()`; decided
     2026-12-08 by the user, verification round 21: rows made by a request
     that waited for the deactivation were left over); a calendar link is
-    refused too where single sign-on is required by then. A web request
+    refused too where single sign-on is required by then. Signing in
+    locks the person's sign-in rows the same way before their row: by
+    code when the code is entered (`signin.ConfirmLoginCodeView`), with
+    the app or a passkey at the authenticator, through Google or
+    Microsoft once allauth knows whom (`pre_social_login`), and
+    `AccountAdapter.pre_login` for every way (found 2026-12-10,
+    verification round 24: signing in wrote `last_login` and then
+    deleted the person's expired sessions, which a reset or deactivation
+    had locked first, waiting for their row; a deadlock, the reset or
+    deactivation a 500). A web request
     whose session or API token a sign-in reset ended is refused there
     too, once it has the person's lock (`locks.check_actor()` at the
     person's row, below, `SignedOut`; decided 2026-12-09 by the user,
@@ -593,7 +602,10 @@ on the hot path.
     next one is signed out (decided 2026-12-09 by the user, verification
     round 23: `SESSION_SAVE_EVERY_REQUEST` failed to save it, Django's 400
     `SessionInterrupted`, for refused requests instead of the 403 page and
-    for committed ones with their change kept). Creating a project takes no lock a
+    for committed ones with their change kept); only then: a session still
+    there failing to save (a lock timeout, a lost connection) raises as in
+    Django (found 2026-12-10, the risks of verification round 24: every
+    failure was swallowed). Creating a project takes no lock a
     deactivation holds: such a request waits only for the person's row
     (its membership's key) and finishes after it, a new project with its
     creator inactive, as a session's request always could. The order check makes it the first
@@ -750,7 +762,9 @@ on the hot path.
     once a day), the rows ending a
     person's access deletes (`lock_sign_in()`), a mail received and
     its reply token's row (locked alone), an organization created for
-    invitations or a move.
+    invitations or a move, a Google or Microsoft sign-in's callback
+    saving the browser's session and updating the connected account
+    before it knows whom it signs in (verification round 24).
 - Comments, files attached to texts and events follow their item.
 - **Events store whether their item was visible when they happened**
   (`Event.is_client_visible`, after the visibility review): events keep

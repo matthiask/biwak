@@ -93,7 +93,16 @@ class AccountAdapter(DefaultAccountAdapter):
         social logins); deactivated people are allauth's (``super()``). The
         same for organizations requiring a second factor
         (specs/two-factor.md): a code isn't enough for people with only a
-        passkey."""
+        passkey.
+
+        First their sign-in rows, before anything writes their row
+        (``last_login``) and deletes their expired sessions, the order a
+        sign-in reset or a deactivation takes (``locks.lock_sign_in()``;
+        found 2026-12-10, verification round 24: a deadlock). Signing in
+        by code, with the app or a passkey locked them already."""
+        from biwak.projects import locks
+
+        locks.lock_sign_in([user])
         response = super().pre_login(request, user, **kwargs)
         if response is not None:
             return response
@@ -164,6 +173,15 @@ class SocialAccountAdapter(DefaultSocialAccountAdapter):
             # The request was anonymous: connecting the account on a first
             # sign-in is the person's change (found 2026-11-28, verification)
             set_user_name(person)
+        if person is not None and process != AuthProcess.CONNECT:
+            # Their sign-in rows before their row (a first sign-in by address
+            # writes it and ends their other sessions, signing in writes
+            # ``last_login`` and deletes their expired sessions), the order
+            # of a sign-in reset or a deactivation (``locks.lock_sign_in()``;
+            # found 2026-12-10, verification round 24: a deadlock)
+            from biwak.projects import locks
+
+            locks.lock_sign_in([person])
 
     def validate_disconnect(self, account, accounts):
         """Not for people whose organization requires single sign-on: it's

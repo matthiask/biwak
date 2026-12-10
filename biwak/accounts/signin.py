@@ -7,6 +7,7 @@ import base64
 import re
 
 from allauth.account.decorators import reauthentication_required
+from allauth.account.stages import LoginStageController
 from allauth.account.views import (
     ConfirmLoginCodeView as AllauthConfirmLoginCodeView,
     LoginView,
@@ -16,8 +17,10 @@ from allauth.mfa.adapter import get_adapter as get_mfa_adapter
 from allauth.mfa.base.forms import ReauthenticateForm
 from allauth.mfa.base.views import AuthenticateView
 from allauth.mfa.models import Authenticator
+from allauth.mfa.stages import AuthenticateStage
 from allauth.mfa.totp.forms import ActivateTOTPForm
 from allauth.mfa.totp.internal import flows as totp_flows
+from allauth.mfa.utils import is_mfa_enabled
 from allauth.mfa.webauthn.forms import AddWebAuthnForm
 from allauth.mfa.webauthn.internal import auth as webauthn_auth
 from allauth.mfa.webauthn.views import AddWebAuthnView
@@ -32,6 +35,7 @@ from django.core.exceptions import PermissionDenied
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils.decorators import method_decorator
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.translation import gettext as _, gettext_lazy
 from django.views.decorators.http import require_POST
@@ -40,6 +44,7 @@ from django.views.generic.edit import FormView
 from biwak.accounts import sso
 from biwak.forms import BootstrapMixin
 from biwak.modals import form_response
+from biwak.projects import locks
 
 
 BROWSERS = [
@@ -195,6 +200,11 @@ class ConfirmLoginCodeView(AllauthConfirmLoginCodeView):
 
         if (user := self._process.user) is None:
             return None  # An address without an account: allauth's
+        # Their sign-in rows before their row, as a reset or deactivation
+        # locks them (``locks.lock_sign_in()``): signing in deletes their
+        # expired sessions after writing their row (found 2026-12-10,
+        # verification round 24: a deadlock)
+        locks.lock_sign_in([user])
         reset_at = (
             User.objects
             .select_for_update(no_key=True)
@@ -236,6 +246,23 @@ class TwoFactorView(AuthenticateView):
     sign-in page. Posts without a code are a missing code, not a passkey."""
 
     template_name = "mfa/authenticate.html"
+
+    @method_decorator(login_not_required)
+    def dispatch(self, request, *args, **kwargs):
+        """The app gone while the sign-in waited here (a sign-in reset,
+        single sign-on required): the pending sign-in is dropped, back to
+        asking for a code (decided 2026-12-10 by the user, verification
+        round 24). allauth's view sent to the sign-in page, which sent back
+        here while the sign-in was pending, a loop until its
+        ``LOGIN_TIMEOUT``; going on without the step would let a code asked
+        for before the reset sign in after it."""
+        stage = LoginStageController.enter(request, AuthenticateStage.key)
+        if stage is not None and not is_mfa_enabled(
+            stage.login.user, [Authenticator.Type.TOTP, Authenticator.Type.WEBAUTHN]
+        ):
+            stage.abort()
+            return redirect("account_request_login_code")
+        return super().dispatch(request, *args, **kwargs)
 
     def _build_forms(self):
         user = self.stage.login.user
@@ -429,7 +456,10 @@ def _activate_app(request):
     )
     if form.is_valid():
         lock_own_sign_in(request.user)
-        totp_flows.activate_totp(request, form)
+        # Again under the lock: another tab may have turned one on meanwhile
+        # (found 2026-12-10, verification round 24: a 500)
+        if authenticator_app(request.user) is None:
+            totp_flows.activate_totp(request, form)
         return back_to_the_section()
     adapter = get_mfa_adapter()
     totp_url = adapter.build_totp_url(request.user, form.secret)

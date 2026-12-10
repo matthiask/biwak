@@ -12,8 +12,15 @@ class SessionStore(DatabaseStore):
         stands, the next request is signed out. Django answered such a
         request 400 (``SessionInterrupted``), also when its change was
         committed or it was refused with the 403 page (found 2026-12-09,
-        verification round 23; decided by the user)."""
+        verification round 23; decided by the user).
+
+        Only then: Django turns any database error saving it (a lock
+        timeout, a lost connection) into ``UpdateError``, which raises as
+        before while the session is still there (found 2026-12-10, the
+        risks of verification round 24: swallowed, the next request was
+        signed out silently)."""
         try:
             super().save(must_create=must_create)
         except UpdateError:
-            pass
+            if self.exists(self.session_key):
+                raise

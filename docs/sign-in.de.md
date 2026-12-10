@@ -45,9 +45,10 @@ Anmeldung deiner Organisation an und richtest alles neu ein; wo deine
 Organisation einen zweiten Faktor verlangt, führt dich Biwak zuerst
 dazu, einen hinzuzufügen. Mitarbeitende setzen Kund:innen und Externe
 zurück, Admins alle anderen; niemand setzt sich selbst zurück. Die CLI: `biwak people
-reset-sign-in ID`. Die Anmeldung über das Google- oder Microsoft-Konto
-deiner Organisation bleibt: Wurde dieses Konto übernommen, muss deine
-Organisation es dort sichern.
+reset-sign-in ID`. Deine verbundenen Google- oder
+Microsoft-Konten bleiben verbunden, auch ein persönliches: Wurde eines
+übernommen, muss es dort gesichert werden (das deiner Organisation von
+deiner Organisation).
 
 Einen Passkey hinzufügen oder entfernen und die App ein- oder
 ausschalten schickt dir eine Mail, die sagt, was sich wann geändert hat:

@@ -10,6 +10,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from allauth.mfa.models import Authenticator
+from allauth.socialaccount.models import SocialAccount
 from allauth.usersessions.models import UserSession
 from django.contrib.sessions.models import Session
 from django.core import mail
@@ -123,6 +124,14 @@ class SigningInDuringResetTest(SignInMixin, TransactionTestCase):
         self.assertContains(responses[0], "Incorrect code.")
         self.assertFalse(Authenticator.objects.exists())
         self.assertNotSignedIn(client)
+        # Its next request drops the pending sign-in, back to asking for a
+        # code (decided 2026-12-10 by the user, verification round 24)
+        self.assertRedirects(
+            client.get(TWO_FACTOR),
+            "/accounts/login/code/",
+            fetch_redirect_response=False,
+        )
+        self.assertEqual(client.get("/accounts/login/").status_code, 200)
 
     def test_by_a_passkey_removed(self):
         """The browser's assertion checked against the passkey before the
@@ -175,3 +184,104 @@ class SigningInDuringResetTest(SignInMixin, TransactionTestCase):
         )
         self.assertEqual(race.errors, {})
         self.assertKeptSession()
+
+
+# A sign-in deletes the person's stale ``UserSession`` rows after writing
+# their row (``last_login``)
+PURGE = "allauth.usersessions.models.UserSessionManager.purge_and_list"
+
+
+@override_settings(SOCIALACCOUNT_PROVIDERS=SSO_PROVIDERS)
+class SignInLockOrderTest(SignInMixin, TransactionTestCase):
+    """A sign-in against a reset or a deactivation of the same person with
+    an expired session: the sign-in wrote their row, then deleted the
+    stale session the other had locked first, waiting for their row; a
+    deadlock, the reset or deactivation a 500 (found 2026-12-10,
+    verification round 24). The sign-in locks the person's sign-in first,
+    as they do (``locks.lock_sign_in()``)."""
+
+    def setUp(self):
+        cache.clear()
+        self.bea = person("Bea", is_admin=True)
+        self.ada = person("Ada")
+        APIToken.create_for(user=self.ada, title="CLI", access="write")
+        # Expired: its session is gone
+        UserSession.objects.create(
+            user=self.ada, session_key="x" * 32, ip="127.0.0.1", user_agent=""
+        )
+
+    def reset(self):
+        activation.reset_sign_in(fresh(self.ada), actor=fresh(self.bea))
+
+    def deactivate(self):
+        activation.deactivate([fresh(self.ada)], actor=fresh(self.bea))
+
+    def by_code(self):
+        client, code = SigningInDuringResetTest.asked_for_code(self)
+        return lambda: client.post("/accounts/login/code/confirm/", {"code": code})
+
+    def by_google(self):
+        own = Organization.objects.own()
+        own.domains = ["example.org"]
+        own.save()
+        return lambda: SocialTestCase.sign_in(
+            self, "google", google_claims(self.ada.email, hd="example.org")
+        )
+
+    def assertNoErrors(self, race):
+        self.assertEqual({k: repr(v) for k, v in race.errors.items()}, {})
+
+    def test_by_code_and_a_reset(self):
+        race = Race(self.by_code(), self.reset, pause=PURGE)
+        self.assertNoErrors(race)
+        self.assertFalse(APIToken.objects.filter(user=self.ada).exists())
+
+    def test_by_code_and_deactivating(self):
+        race = Race(self.by_code(), self.deactivate, pause=PURGE)
+        self.assertNoErrors(race)
+        self.assertFalse(fresh(self.ada).is_active)
+
+    def test_by_google_and_a_reset(self):
+        race = Race(self.by_google(), self.reset, pause=PURGE)
+        self.assertNoErrors(race)
+        self.assertFalse(APIToken.objects.filter(user=self.ada).exists())
+
+    def test_by_google_and_deactivating(self):
+        race = Race(self.by_google(), self.deactivate, pause=PURGE)
+        self.assertNoErrors(race)
+        self.assertFalse(fresh(self.ada).is_active)
+
+    def test_by_google_again_and_a_reset(self):
+        """Connected already: allauth updates the connected account first"""
+        google = self.by_google()
+        google()
+        self.assertTrue(SocialAccount.objects.filter(user=self.ada).exists())
+        race = Race(google, self.reset, pause=PURGE)
+        self.assertNoErrors(race)
+        self.assertFalse(APIToken.objects.filter(user=self.ada).exists())
+
+    def test_by_a_passkey_and_a_reset(self):
+        """Its use recorded, the person's sign-in rows locked already: the
+        reset waits for it, no deadlock"""
+        key = Authenticator.objects.create(
+            user=self.ada, type=Authenticator.Type.WEBAUTHN, data={"name": "Laptop"}
+        )
+        client = Client()
+        verified = SimpleNamespace(
+            response=SimpleNamespace(
+                authenticator_data=SimpleNamespace(is_user_verified=lambda: True)
+            )
+        )
+        auth = "allauth.mfa.webauthn.forms.auth"
+        with (
+            patch(f"{auth}.parse_authentication_response", return_value=verified),
+            patch(f"{auth}.extract_user_from_response", return_value=fresh(self.ada)),
+            patch(f"{auth}.complete_authentication", return_value=key),
+        ):
+            race = Race(
+                lambda: client.post(PASSKEY_LOGIN, {"credential": '{"id": "laptop"}'}),
+                self.reset,
+                pause=PURGE,
+            )
+        self.assertNoErrors(race)
+        self.assertFalse(Authenticator.objects.exists())

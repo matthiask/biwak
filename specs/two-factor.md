@@ -56,11 +56,13 @@ below is what prevents that.
   "your calendar link"), so a reset they didn't ask for is
   noticed. They sign in by code or through their organization's identity
   provider then and set up again; where a second factor is required,
-  they're led to the setup page first. Single sign-on stays: the link to
-  the organization's Google or Microsoft account isn't removed (decided
+  they're led to the setup page first. Single sign-on stays: the links to
+  connected Google or Microsoft accounts aren't removed (decided
   2026-12-09 by the user, verification round 23: a compromised account
   there is the organization's larger problem, and the next sign-in would
-  link it again). With none of them nothing
+  link it again), every connected one, also a personal one where single
+  sign-on is only allowed (the help says so since 2026-12-10, decided by
+  the user, verification round 24). With none of them nothing
   happens (no mail, sessions stay). The audit log has it. The question
   and the message afterwards speak about the person ("their
   authenticator app") and mention the mail only when one goes out (not
@@ -99,11 +101,19 @@ below is what prevents that.
   organization requires single sign-on have no second factor there. The
   page is `signin.TwoFactorView` (`/accounts/2fa/authenticate/`,
   `mfa/authenticate.html`): the code field only; a post without a code is
-  a missing code, never a passkey.
+  a missing code, never a passkey. A sign-in waiting there when the app
+  goes away (a reset, single sign-on required, turned off in another
+  session) is dropped on its next request, back to asking for a code
+  (decided 2026-12-10 by the user, verification round 24: allauth's step
+  and the sign-in page sent to each other until its 15 minutes'
+  `LOGIN_TIMEOUT`; going on without the step would let a code asked for
+  before a reset sign in after it).
 - **The settings' card** ("Authenticator app", `accounts/settings.html`):
   `signin.activate_app` (`/accounts/2fa/totp/activate/`, a modal: QR code,
   key, the code; allauth's reauthentication first; refused where single
-  sign-on is required) and `signin.deactivate_app` (`…/deactivate/`: the
+  sign-on is required; with an app already on, back to the settings, also
+  when another tab turned one on while this one waited at
+  `lock_own_sign_in()`, found 2026-12-10, verification round 24: a 500) and `signin.deactivate_app` (`…/deactivate/`: the
   app's code through allauth's `ReauthenticateForm`, then its
   `deactivate_totp` flow). `MFA_SUPPORTED_TYPES = ["webauthn", "totp"]`,
   no recovery codes, `MFA_TOTP_ISSUER = "Biwak"`.
@@ -167,7 +177,14 @@ below is what prevents that.
   the user, the risks of verification round 23: recording its use
   updated no row, a 500): `accounts.forms.AuthenticateForm` and
   `LoginWebAuthnForm` (`MFA_FORMS`) lock the authenticator checked
-  before its use is recorded, waiting for the reset. Confirming who you
+  before its use is recorded, waiting for the reset. Every sign-in locks
+  the person's sign-in rows before their row, the reset's order (found
+  2026-12-10, verification round 24: signing in wrote `last_login`, then
+  deleted their expired sessions the reset had locked first; a
+  deadlock, the reset or a deactivation a 500): `locks.lock_sign_in()`
+  when a code is entered, at the authenticator for the app and passkeys,
+  in `pre_social_login` for Google and Microsoft, and
+  `AccountAdapter.pre_login`. Confirming who you
   are with an app or a passkey the reset removes meanwhile stays a 500
   (allauth's forms; the reset signs the person out anyway; decided
   2026-12-10 by the user: fixed when it happens). The reset mails
