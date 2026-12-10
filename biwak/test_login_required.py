@@ -40,6 +40,9 @@ PUBLIC = {
     # requiring single sign-on to their provider (specs/sso.md)
     "accounts/login/",
     "accounts/login/code/",
+    # Entering the code, allauth's wrapped: a code asked for before a reset
+    # of the person's sign-in doesn't sign in (specs/two-factor.md)
+    "accounts/login/code/confirm/",
     # The two-factor step during a sign-in (allauth's, specs/two-factor.md)
     "accounts/2fa/authenticate/",
 }
