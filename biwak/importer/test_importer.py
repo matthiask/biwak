@@ -652,8 +652,10 @@ class QueriesTest(ImportCase):
         # the list's mappings again under the lock, merged meanwhile,
         # verification round 14; 1,679 after new people join their
         # organization as invited ones do, ``lock_joined()`` in a savepoint,
-        # verification round 14)
-        self.assertLessEqual(len(queries.captured_queries), 1679)
+        # verification round 14; 1,693 after trashing, moving and making
+        # internal note who had the items unread, to ping their tabs,
+        # ``announce.lantern_lost()``, verification round 24)
+        self.assertLessEqual(len(queries.captured_queries), 1693)
 
     def test_an_interrupted_run_leaves_the_activity_as_far_as_it_got(self):
         def fail(path):
