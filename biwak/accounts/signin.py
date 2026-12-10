@@ -44,6 +44,7 @@ from django.views.generic.edit import FormView
 from biwak.accounts import sso
 from biwak.forms import BootstrapMixin
 from biwak.modals import form_response
+from biwak.projects import locks
 
 
 BROWSERS = [
@@ -199,6 +200,11 @@ class ConfirmLoginCodeView(AllauthConfirmLoginCodeView):
 
         if (user := self._process.user) is None:
             return None  # An address without an account: allauth's
+        # Their sign-in rows before their row, as a reset or deactivation
+        # locks them (``locks.lock_sign_in()``): signing in deletes their
+        # expired sessions after writing their row (found 2026-12-10,
+        # verification round 24: a deadlock)
+        locks.lock_sign_in([user])
         reset_at = (
             User.objects
             .select_for_update(no_key=True)

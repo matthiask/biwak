@@ -64,10 +64,16 @@ def _check_still_there(authenticator):
     before its use is recorded: a sign-in reset that removed it meanwhile
     is waited for and refused as a wrong code, allauth's usual refusal
     (decided 2026-12-10 by the user, the risks of verification round 23;
-    recording the use of a removed one updated no row, a 500). The lock
-    comes before the person's row (``last_login``), the reset's order
-    (``locks.lock_sign_in()``)."""
-    if not Authenticator.objects.select_for_update().filter(pk=authenticator.pk):
+    recording the use of a removed one updated no row, a 500). With the
+    rest of the person's sign-in, before their row (``last_login``) and
+    their expired sessions, the reset's order (``locks.lock_sign_in()``;
+    the authenticator alone first, then the person's API tokens in
+    ``AccountAdapter.pre_login``, would wait for a reset waiting for it,
+    found 2026-12-10, verification round 24)."""
+    from biwak.projects import locks
+
+    locks.lock_sign_in([authenticator.user_id])
+    if not Authenticator.objects.filter(pk=authenticator.pk).exists():
         raise get_mfa_adapter().validation_error("incorrect_code")
 
 

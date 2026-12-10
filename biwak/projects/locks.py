@@ -1002,10 +1002,17 @@ _ROW_LOCK = re.compile(
 # deliveries of one reply wait for each other before its attachments are
 # stored, outside the project's lock; biwak/inbound/receive.py), an
 # organization created with the invitations or the move it's for (a new
-# row, nobody else sees it yet). Nobody waits for them holding a project
-# lock.
+# row, nobody else sees it yet), a sign-in through Google or Microsoft
+# updating the connected account (allauth's lookup, before it knows whom
+# it signs in; ``lock_sign_in()`` follows, verification round 24: resets
+# and deactivations leave connected accounts alone) and its callback
+# saving the browser's session first (allauth's state, the same; only a
+# reset or deactivation ending that very session would wait for it: the
+# person signing in again in a browser signed in as them already). Nobody waits for
+# them holding a project lock.
 OUTSIDE_PROJECTS = re.compile(
     r'^\s*(UPDATE "accounts_apitoken"|INSERT INTO "inbound_inboundmessage"'
+    r'|UPDATE "socialaccount_socialaccount"|UPDATE "django_session"'
     r'|INSERT INTO "organizations_organization")'
     r'|^\s*SELECT .* FROM "inbound_replytoken" .*'
     r'FOR UPDATE OF "inbound_replytoken"\s*$'

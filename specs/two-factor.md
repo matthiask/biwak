@@ -177,7 +177,14 @@ below is what prevents that.
   the user, the risks of verification round 23: recording its use
   updated no row, a 500): `accounts.forms.AuthenticateForm` and
   `LoginWebAuthnForm` (`MFA_FORMS`) lock the authenticator checked
-  before its use is recorded, waiting for the reset. Confirming who you
+  before its use is recorded, waiting for the reset. Every sign-in locks
+  the person's sign-in rows before their row, the reset's order (found
+  2026-12-10, verification round 24: signing in wrote `last_login`, then
+  deleted their expired sessions the reset had locked first; a
+  deadlock, the reset or a deactivation a 500): `locks.lock_sign_in()`
+  when a code is entered, at the authenticator for the app and passkeys,
+  in `pre_social_login` for Google and Microsoft, and
+  `AccountAdapter.pre_login`. Confirming who you
   are with an app or a passkey the reset removes meanwhile stays a 500
   (allauth's forms; the reset signs the person out anyway; decided
   2026-12-10 by the user: fixed when it happens). The reset mails
