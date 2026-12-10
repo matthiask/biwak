@@ -59,7 +59,9 @@ def lists(ctx, project, archived, as_json):
 @click.option("--visible", is_flag=True, help="Visible to clients.")
 @json_option
 def list_create(project, title, description, visible, as_json):
-    """Create a to-do list titled TITLE in PROJECT (staff)"""
+    """Create a to-do list titled TITLE in PROJECT (staff)
+
+    @Ada or @ada@example.org in TITLE mentions them, as in the text."""
     data = request(
         "POST",
         f"projects/{project}/lists/",
@@ -550,7 +552,9 @@ def todo_show(todo_id, comments, as_json):
 def todo_add(
     list_id, title, notes, due, starts, assign, group, attach, repeat, as_json
 ):
-    """Add a to-do titled TITLE to LIST"""
+    """Add a to-do titled TITLE to LIST
+
+    @Ada or @ada@example.org in TITLE mentions them, as in the text."""
     if attach:
         project_id = request("GET", f"lists/{list_id}/")["project_id"]
         notes = with_attachments(project_id, notes, attach)

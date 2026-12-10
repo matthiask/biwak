@@ -79,7 +79,9 @@ A doc is a page of Markdown text, such as a brief or a set of notes.
 Its title is the first line of the text: a heading such as `# Brief`, or
 else the line itself, shown as the page's heading. Change the first
 line to rename the doc; lists, search and the activity feed follow. An
-empty doc is "Untitled".
+empty doc is "Untitled". A mention in the first line stays one in the
+title, which shows everybody the name they know; one written as code
+stays text there too.
 
 **New doc** opens the editor at once, the cursor in the first line,
 which says "Title" until you type: type the title first, then the text.

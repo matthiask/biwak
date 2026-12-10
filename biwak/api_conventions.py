@@ -137,6 +137,41 @@ def refuse_client_switch(project, visible):
         )
 
 
+def mention_title(item, title, *, author, previous="", markdown=False):
+    """A title with its mentions resolved (``@Ada``, ``@ada@example.org``)
+    and its labels made safe (``mentions.resolve()``), as plain text
+    unless ``markdown`` (a doc's, its heading); a 400 when that makes it
+    longer than the field: mentions count as written out (decided
+    2026-12-09 by the user, verification round 23, for to-dos'; 2026-12-10
+    for every title that's a mention text, verification round 24). A new
+    item's ``item``: ``mentions.new_item()``."""
+    from biwak.activity.mentions import resolve
+
+    return _within_title_length(
+        resolve(item, title, author=author, previous=previous, markdown=markdown)
+    )
+
+
+def safe_title(title, *, previous=""):
+    """A title which mentions nobody (a folder's, a copy's) with its
+    mentions' labels made safe (``mentions.safe_labels()``), as the pages'
+    forms make them, and the same 400 (decided 2026-12-10 by the user,
+    verification round 24)"""
+    from biwak.activity.mentions import safe_labels
+
+    return _within_title_length(safe_labels(title, previous, markdown=False))
+
+
+def _within_title_length(title):
+    from biwak.forms import too_long
+    from biwak.items.models import Item
+
+    limit = Item._meta.get_field("title").max_length
+    if len(title) > limit:
+        raise HttpError(400, too_long(limit))
+    return title
+
+
 def absolute(url):
     return settings.BASE_URL + url
 

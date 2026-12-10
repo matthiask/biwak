@@ -93,6 +93,9 @@ Notizen. Sein Titel ist die erste Zeile des Texts: eine Überschrift wie
 `# Briefing` oder sonst die Zeile selbst, gezeigt als Überschrift der
 Seite. Ändere die erste Zeile, um das Dokument umzubenennen; Listen,
 Suche und Aktivität folgen. Ein leeres Dokument heisst „Unbenannt“.
+Eine Erwähnung in der ersten Zeile bleibt eine im Titel, der allen den
+Namen zeigt, den sie kennen; eine als Code geschriebene bleibt auch
+dort Text.
 
 **Neues Dokument** öffnet sofort den Editor, der Cursor steht in der
 ersten Zeile, die „Titel“ zeigt, bis du tippst: Tippe zuerst den Titel,

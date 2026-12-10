@@ -131,7 +131,9 @@ def message_show(message_id, comments, as_json):
 @attach_option
 @json_option
 def message_post(project, title, text, category, also, visible, attach, as_json):
-    """Post a message titled TITLE to PROJECT; TEXT (Markdown) or standard input"""
+    """Post a message titled TITLE to PROJECT; TEXT (Markdown) or standard input
+
+    @Ada or @ada@example.org in TITLE mentions them, as in the text."""
     if text is None:
         text = click.get_text_stream("stdin").read()
     if visible:

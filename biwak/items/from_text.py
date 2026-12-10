@@ -92,7 +92,7 @@ class Parsed:
         return sum(len(section.todos) for section in self.sections)
 
 
-def _plain(children, *, first_line=True, mentions=True, people=None):
+def _plain(children, *, first_line=True, mentions=True, people=None, images=True):
     """The text of inline tokens without Markdown: the first line only, or
     every line joined. Mentions stay (``[@Ada](person:12)``): a to-do's
     title may have them, and they tell (decided 2026-12-07 by the user);
@@ -104,7 +104,9 @@ def _plain(children, *, first_line=True, mentions=True, people=None):
     neutral name, as saving makes it (``mentions.written_label()``), in
     titles and group titles alike: before a long title is cut, which it
     makes longer (found 2026-12-08, verification round 21). What wasn't a
-    mention (escaped, in code) stays text, escaped (``_literal()``)."""
+    mention (escaped, in code) stays text, escaped (``_literal()``).
+    Without ``images`` their descriptions are left out (a doc's title,
+    ``files.titles.doc_title()``)."""
     # Runs of text, and mentions between them
     runs = [[]]
     mention = None
@@ -128,7 +130,9 @@ def _plain(children, *, first_line=True, mentions=True, people=None):
             else:
                 runs[-1].append(label)
             mention = None
-        elif token.type in {"text", "code_inline"} or token.type == "image":
+        elif token.type in {"text", "code_inline"} or (
+            token.type == "image" and images
+        ):
             runs[-1].append(token.content)
     parts = []
     for index, run in enumerate(runs):

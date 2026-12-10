@@ -57,7 +57,17 @@ API first: everything the web interface does is possible through the API
   "Too long: at most 500 characters, mentions counted as written out.",
   as the pages' forms say when making labels safe lengthens a title,
   `forms.too_long()`; decided 2026-12-09 by the user, verification round
-  23: the model's 400 named the resolved length, the forms a 500; dates:
+  23: the model's 400 named the resolved length, the forms a 500. The
+  same for every title that's a mention text, creating and changing:
+  lists, messages and files resolve `@Ada` in their titles, labels made
+  safe, with the same 400 (`api_conventions.mention_title()`); a doc's
+  title, the heading of its text, as Markdown, cut to the field's length
+  as before; folders' and copied lists' titles, which mention nobody,
+  get their labels made safe (`safe_title()`), the same 400; decided
+  2026-12-10 by the user, verification round 24: only to-dos' titles
+  went through `resolve()`, the others kept backticks and addresses in
+  labels as typed, clients read an address in a visible message's
+  title; dates:
   `Date` there, for every date the API takes, in bodies and queries,
   only a string "2026-12-02", not a number, nor a time or an offset,
   which pydantic's lax mode took as a date, `0` as 1970-01-01, decided

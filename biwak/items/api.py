@@ -16,7 +16,11 @@ from pydantic import StringConstraints
 
 from biwak import schedules
 from biwak.accounts.models import Color
-from biwak.activity.mentions import resolve as resolve_mentions, resolve_for_new
+from biwak.activity.mentions import (
+    new_item,
+    resolve as resolve_mentions,
+    resolve_for_new,
+)
 from biwak.activity.models import Action, Event
 from biwak.activity.operations import (
     NOTE_LENGTH,
@@ -38,14 +42,15 @@ from biwak.api_conventions import (
     ask,
     html,
     item_out,
+    mention_title,
     page_of,
     paginated,
     person_out,
     refusal,
     refuse_client_switch,
+    safe_title,
     someone_out,
 )
-from biwak.forms import too_long
 from biwak.items import due, operations as ops, stale
 from biwak.items.filters import NO_GROUP, in_group
 from biwak.items.models import (
@@ -176,7 +181,11 @@ def list_create(request, project_id: int, data: ListIn):
     try:
         item = ops.create_list(
             project=project,
-            title=data.title,
+            title=mention_title(
+                new_item(project, data.visible_to_clients),
+                data.title,
+                author=request.user,
+            ),
             description=resolve_for_new(
                 project,
                 data.visible_to_clients,
@@ -216,6 +225,10 @@ def list_update(request, list_id: int, data: ListPatch):
         "archived" in given and data.archived is None
     ):
         bad_request(_("Leave out what doesn't change instead of sending null."))
+    if "title" in changes:
+        changes["title"] = mention_title(
+            item, changes["title"], author=request.user, previous=item.title
+        )
     if "description" in changes:
         changes["description"] = resolve_mentions(
             item,
@@ -280,7 +293,8 @@ def list_copy(request, list_id: int, data: ListCopyIn):
         copy = ops.copy_list(
             item,
             project=project,
-            title=data.title or item.title,
+            # Mentions nobody: their labels safe (verification round 24)
+            title=safe_title(data.title) if data.title else item.title,
             actor=request.user,
             dates=data.dates,
             days=data.days,
@@ -742,20 +756,6 @@ def _count(value, *, todo=None):
     return value
 
 
-def _title(item, title, *, author, previous=""):
-    """A to-do's title with its mentions resolved, as plain text; a 400 when
-    that makes it longer than the field: mentions count as written out
-    (decided 2026-12-09 by the user, verification round 23: the model's
-    message named the resolved length)"""
-    title = resolve_mentions(
-        item, title, author=author, previous=previous, markdown=False
-    )
-    limit = Item._meta.get_field("title").max_length
-    if len(title) > limit:
-        bad_request(too_long(limit))
-    return title
-
-
 @router.post("lists/{list_id}/todos/", response={201: TodoOut})
 def todo_create(request, list_id: int, data: TodoIn):
     item = item_for(request, list_id, Kind.LIST)
@@ -767,7 +767,7 @@ def todo_create(request, list_id: int, data: TodoIn):
     with invalid_dates(), refused():
         todo = ops.create_todo(
             todolist=item,
-            title=_title(item, data.title, author=request.user),
+            title=mention_title(item, data.title, author=request.user),
             creator=request.user,
             group=group,
             notes=resolve_mentions(item, data.notes, author=request.user),
@@ -1272,7 +1272,7 @@ def todo_update(request, todo_id: int, data: TodoPatch):
     if "notes" in changes and changes["notes"] is None:
         changes["notes"] = ""
     if "title" in changes:
-        changes["title"] = _title(
+        changes["title"] = mention_title(
             item, changes["title"], author=request.user, previous=item.title
         )
     if "notes" in changes:
