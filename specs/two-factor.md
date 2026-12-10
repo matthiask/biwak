@@ -167,7 +167,10 @@ below is what prevents that.
   the user, the risks of verification round 23: recording its use
   updated no row, a 500): `accounts.forms.AuthenticateForm` and
   `LoginWebAuthnForm` (`MFA_FORMS`) lock the authenticator checked
-  before its use is recorded, waiting for the reset. The reset mails
+  before its use is recorded, waiting for the reset. Confirming who you
+  are with an app or a passkey the reset removes meanwhile stays a 500
+  (allauth's forms; the reset signs the person out anyway; decided
+  2026-12-10 by the user: fixed when it happens). The reset mails
   through the outbox (`accounts/sign_in_reset.txt`, `Kind.ACCOUNT`, from the actor, not
   to inactive people or bounced addresses). The page
   `/people/<id>/reset-sign-in/` (offered on the person's page and in the

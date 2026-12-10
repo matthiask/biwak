@@ -154,7 +154,11 @@ Basecamp's schedule back; an event's title can be one request old; the
 calendar's `DTSTAMP` counts internal events; a reply by mail racing a
 trashing gives one logged error; a repeat moved to the next to-do
 follows only what the editor sees; an old audit row of one person whose
-short name has ", " shows as text.
+short name has ", " shows as text; confirming who you are with an
+authenticator app or a passkey that a sign-in reset deletes at that
+moment is a 500 (allauth's `record_usage()` saving a deleted row; the
+person is signed out by the reset anyway; decided 2026-12-10 by the
+user: fixed when it happens).
 
 ## Rounds
 
