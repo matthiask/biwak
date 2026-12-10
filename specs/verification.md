@@ -4062,3 +4062,13 @@ Round 23's three open risks, one agent, in `fix38-risks`.
    be the change that protects, a question of its own). The passkey's
    and the app's 500 should become the usual refusal ("try again"),
    since the outcome, not signed in, is right.
+
+**Decided** (2026-12-10, the user, as recommended):
+
+- An "added N to-dos" whose whole list was hidden for now comes back
+  unread with it, as every notification of an item hidden for now (1).
+- A sign-in finishing while a reset runs keeps its session (2); a
+  passkey or authenticator app the reset removed meanwhile is the usual
+  refusal ("try again"), not a 500.
+- A reset ends the sign-in codes asked for before it, so a code mailed
+  before the reset doesn't sign in after it.
