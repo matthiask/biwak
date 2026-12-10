@@ -256,7 +256,15 @@ socket per tab: the editor's); its lantern count is fetched on load.
   the other) and loses the row (fixed 2026-11-28, verification round 1). The person's own group gets
   lantern pings (`lantern_changed()`), only for events about items they
   see then, for clients only of the time clients saw the item (the same
-  filter as `notify()`'s). The actor's own pages aren't told.
+  filter as `notify()`'s). An item with unread notifications trashed or
+  taken from someone's sight (made internal for a client, moved to
+  another project, the person removed from the project or it limited)
+  pings the tabs of those who had it unread in their lantern, without
+  the item (`announce.lantern_lost()`, before the change, compared after
+  the commit), and a person whose organization or role changed gets a
+  ping too (`access_changed()`): the badge and the favicon update live
+  (decided 2026-12-10 by the user, verification round 24: they kept the
+  dot until the next page). The actor's own pages aren't told.
 - **What changes:** on item pages comments, reactions, completing and
   reopening, the title and text (when not editing them oneself),
   assignees, the due date, trashing ("This isn’t here anymore: it was

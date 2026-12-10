@@ -2717,14 +2717,16 @@ def trash(item, *, actor, followers=True):
 
 
 def _trash(item, *, actor, at):
+    descendants = list(Item.objects.descendants(item).values_list("pk", flat=True))
+    # Their unread notifications leave the lantern: the tabs are pinged
+    live.lantern_lost([item.pk, *descendants])
     item.archived_when_trashed = item.status == Status.ARCHIVED
     item.status = Status.TRASHED
     item.trashed_at = at
     item.save(update_fields=["status", "trashed_at", "archived_when_trashed"])
-    Item.objects.filter(
-        pk__in=list(Item.objects.descendants(item).values_list("pk", flat=True)),
-        status=Status.ACTIVE,
-    ).update(status=Status.TRASHED, trashed_at=item.trashed_at)
+    Item.objects.filter(pk__in=descendants, status=Status.ACTIVE).update(
+        status=Status.TRASHED, trashed_at=item.trashed_at
+    )
     # Its public links (and those of what's in it) end for good
     # (specs/public-links.md), after the rows are locked by the updates: a
     # link being made at the same moment is waited for and ended, or sees
@@ -3632,6 +3634,8 @@ def move_to_project(item, *, project, actor, trace=True, trashed=False, key=None
             # (decided 2026-12-03 by the user, verification round 14)
             unassign(todo, dropped, actor=actor, incidental=True)
         Subscription.objects.filter(item__in=pks, user__in=dropped).delete()
+    # Those who don't see it there: their lantern loses it, pinged
+    live.lantern_lost(pks)
     Item.objects.filter(pk__in=pks).update(project=project)
     Event.objects.filter(item__in=pks).update(project=project)
     Attachment.objects.filter(item__in=pks).update(project=project)
@@ -3778,6 +3782,8 @@ def move_todos_to(items, *, todolist, group=None, index=None, actor, key=None):
         for todo in todos.select_related("todo", "project"):
             unassign(todo, dropped, actor=actor)
         Subscription.objects.filter(item__in=pks, user__in=dropped).delete()
+    # Those who don't see it there: their lantern loses it, pinged
+    live.lantern_lost(pks)
     Item.objects.filter(pk__in=pks).update(project=project)
     Event.objects.filter(item__in=pks).update(project=project)
     Attachment.objects.filter(item__in=pks).update(project=project)

@@ -783,6 +783,90 @@ class PingTest(LanternTestCase):
             {self.ada.pk},
         )
 
+    def test_trashing_an_unread_item_pings_who_had_it_unread(self):
+        """An unread item trashed or hidden from someone drops their count:
+        their tabs are pinged too, without the item (decided 2026-12-10 by
+        the user, verification round 24)"""
+        self.comment(self.todo, "Hi")
+        lantern.read(self.bob)
+        # Cleo has it unread, Bob read it
+        self.assertEqual(
+            self.pinged(lambda: ops.trash(self.todo, actor=self.ada)), {self.cleo.pk}
+        )
+
+    def test_trashing_a_list_pings_who_had_its_todos_unread(self):
+        self.comment(self.todo, "Hi")
+        self.assertEqual(
+            self.pinged(lambda: ops.trash(self.shared, actor=self.ada)),
+            {self.bob.pk, self.cleo.pk},
+        )
+
+    def test_hiding_an_unread_item_from_a_client_pings_the_client(self):
+        self.comment(self.todo, "Hi")
+        lantern.read(self.bob)
+        self.assertEqual(
+            self.pinged(
+                lambda: ops.set_visibility(self.shared, visible=False, actor=self.ada)
+            ),
+            {self.cleo.pk},
+        )
+        # Nothing unread: not the client
+        self.act(lambda: ops.set_visibility(self.shared, visible=True, actor=self.ada))
+        lantern.read(self.cleo)
+        self.assertNotIn(
+            self.cleo.pk,
+            self.pinged(
+                lambda: ops.set_visibility(self.shared, visible=False, actor=self.ada)
+            ),
+        )
+
+    def test_removing_someone_from_the_project_pings_them(self):
+        from biwak.projects.operations import remove_member
+
+        self.comment(self.todo, "Hi")
+        self.assertIn(
+            self.cleo.pk,
+            self.pinged(lambda: remove_member(self.project, self.cleo, actor=self.ada)),
+        )
+
+    def test_a_role_changed_pings_the_person(self):
+        from biwak.organizations.operations import access_changed, sight
+
+        self.comment(self.secret, "Hi")
+        seen = sight([self.bob.pk])
+        self.bob.is_client = True
+        self.bob.save(update_fields=["is_client"])
+        self.assertIn(
+            self.bob.pk,
+            self.pinged(lambda: access_changed([self.bob.pk], seen=seen, actor=None)),
+        )
+
+    def test_limiting_the_project_pings_staff_losing_it(self):
+        from biwak.projects.operations import update_project
+
+        Membership.objects.filter(project=self.project, user=self.bob).delete()
+        self.comment(self.todo, "Hi")
+        self.assertIn(
+            self.bob.pk,
+            self.pinged(
+                lambda: update_project(
+                    self.project, actor=self.ada, is_all_access=False
+                )
+            ),
+        )
+
+    def test_moving_to_another_project_pings_who_loses_it(self):
+        from biwak.test_utils import project as make_project
+
+        other = make_project("Other", members=[self.ada], all_access=False)
+        self.comment(self.todo, "Hi")
+        self.assertEqual(
+            self.pinged(
+                lambda: ops.move_to_project(self.shared, project=other, actor=self.ada)
+            ),
+            {self.bob.pk, self.cleo.pk},
+        )
+
 
 class FaviconTest(LanternTestCase):
     def test_the_setting(self):
