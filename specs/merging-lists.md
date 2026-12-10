@@ -137,7 +137,12 @@ source, the event in its history says where it went.
   sight after the merge told them nothing, the merge's subscription to
   the target being later than the mention): the event keeps the lists
   it was carried from (`carried_from`, not in the API), which
-  `notify.told_anyway()` asks too.
+  `notify.told_anyway()` asks too. A carried adding counts only the
+  to-dos that came with the merge (decided 2026-12-10 by the user,
+  verification round 24: one moved into the target before, whose
+  watchers were told "moved in", was counted again): those of the
+  adding elsewhere then (`not_carried`, not in the API) count only
+  where they mention the reader (`mails.added_count()`).
 - **What stays with the source** (consistency: what's on a merged
   project rather than in it stays with it): its title, description,
   view, bookmarks of it, its subscriptions and events (but the adding

@@ -244,7 +244,10 @@ def added_count(event, user):
     2026-12-08 by the user, verification round 21): the adding's own
     mentions only, of those it told (``data["mentioned"]``), not a later
     edit's (decided 2026-12-09 by the user, verification round 22); the
-    count of the adding for events from before (no ``added``)"""
+    count of the adding for events from before (no ``added``). Carried by
+    a merge, only those that came with it count in the list
+    (``not_carried``: decided 2026-12-10 by the user, verification round
+    24)"""
     add_added_counts([event], user)
     return event.added_counts[user.pk]
 
@@ -301,9 +304,13 @@ def add_added_counts(events, user):
             else set()
         )
         event.added_mentions[user.pk] = bool(own)
+        elsewhere = set(event.data.get("not_carried", ()))
         event.added_counts[user.pk] = (
             sum(
-                pk in parents and (parents[pk] == event.item_id or pk in own)
+                pk in parents
+                and (
+                    (parents[pk] == event.item_id and pk not in elsewhere) or pk in own
+                )
                 for pk in event.data["added"]
             )
             if "added" in event.data

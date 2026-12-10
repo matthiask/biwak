@@ -4053,7 +4053,7 @@ def merge_list(source, *, into, actor, key=None):
         # the user, verification round 13)
         unassign_hidden(pks, actor=actor, incidental=True)
     _merge_subscribers(source, target)
-    _carry_additions(source, target)
+    _carry_additions(source, target, pks)
     names = {
         "from_list": source.title,
         "from_list_id": source.pk,
@@ -4076,7 +4076,7 @@ def merge_list(source, *, into, actor, key=None):
     return target
 
 
-def _carry_additions(source, target):
+def _carry_additions(source, target, merged):
     """The source's to-dos added from text whose mail hasn't gone yet
     (``added_todos`` events with a notification still waiting, or none
     mailed and no older than a mail waits, ``MERGE_AFTER``) are the
@@ -4093,7 +4093,12 @@ def _carry_additions(source, target):
     failed and waiting for its retry isn't mailed: the adding is carried,
     the mail built again for the target (``outbox.sending.build_again()``;
     decided 2026-12-09 by the user, verification round 22: the retry was
-    dropped with the trashed source, nobody was told)."""
+    dropped with the trashed source, nobody was told).
+    It counts only the to-dos that came with the merge (``merged``, IDs):
+    those of the adding elsewhere then (``not_carried``) count only where
+    they mention the reader (``mails.added_count()``), one moved into the
+    target before told its watchers "moved in" already (decided 2026-12-10
+    by the user, verification round 24)."""
     from biwak.accounts.models import MailDelivery
     from biwak.activity.mails import MAILABLE, MERGE_AFTER
     from biwak.activity.models import Notification
@@ -4133,6 +4138,8 @@ def _carry_additions(source, target):
         # The lists it was carried from: their watchers before the adding
         # are told anyway (``notify.told_anyway()``)
         event.data["carried_from"] = [*event.data.get("carried_from", ()), source.pk]
+        if "added" in event.data:
+            event.data["not_carried"] = sorted(set(event.data["added"]) - set(merged))
         Event.objects.filter(pk=event.pk).update(item=target, data=event.data)
         transaction.on_commit(lambda pk=event.pk: _tell_carried(pk), robust=True)
 

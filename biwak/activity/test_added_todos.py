@@ -600,6 +600,32 @@ class MergedTest(AddedTodosBase, TestCase):
         )
         self.assertNotIn("added", "".join(self.mailed().values()))
 
+    def test_counts_only_the_to_dos_that_came_with_the_merge(self):
+        """One moved into the target before told its watchers "moved in"
+        already: not counted again (decided 2026-12-10 by the user,
+        verification round 24)"""
+        erin = person("Erin")
+        self.project.memberships.create(user=erin)
+        subscribe(self.bob, self.list)
+        subscribe(erin, self.target)
+        self.add("- One\n- Two\n")
+        with self.captureOnCommitCallbacks(execute=True):
+            ops.move_todos([self.todo("One")], todolist=self.target, actor=self.ada)
+        self.merge()
+        mailed = self.mailed()
+        for user in [self.bob, erin]:
+            self.assertIn("Ada Example added 1 to-do.", mailed[user.email])
+        # Bookkeeping, not in the API
+        _token, secret = APIToken.create_for(user=self.bob, title="T", access="read")
+        response = self.client.get(
+            f"/api/v1/projects/{self.project.pk}/feed/",
+            headers={"authorization": f"Bearer {secret}"},
+        )
+        (event,) = [
+            e for e in response.json()["results"] if e["action"] == "added_todos"
+        ]
+        self.assertNotIn("not_carried", event["data"])
+
     @time_machine.travel(dt.datetime(2026, 11, 24, 13, tzinfo=dt.UTC), tick=False)
     def test_still_waiting_for_some_after_the_mail_of_others(self):
         """Carried for those whose notification still waits (a digest
