@@ -161,9 +161,14 @@ below is what prevents that.
   row and keeps its session (by a code asked for after the reset's
   start, by Google or Microsoft, whose accounts stay; decided 2026-12-10
   by the user: the session the same way in would give a moment later), one
-  by a passkey or an app the reset removes fails (a 500, nobody signed
-  in; the risks of verification round 23), mails through the outbox
-  (`accounts/sign_in_reset.txt`, `Kind.ACCOUNT`, from the actor, not
+  by a passkey or an app the reset removes is refused as a wrong code,
+  allauth's usual refusal (the app's step again, the sign-in page with
+  its message for a passkey), nobody signed in (decided 2026-12-10 by
+  the user, the risks of verification round 23: recording its use
+  updated no row, a 500): `accounts.forms.AuthenticateForm` and
+  `LoginWebAuthnForm` (`MFA_FORMS`) lock the authenticator checked
+  before its use is recorded, waiting for the reset. The reset mails
+  through the outbox (`accounts/sign_in_reset.txt`, `Kind.ACCOUNT`, from the actor, not
   to inactive people or bounced addresses). The page
   `/people/<id>/reset-sign-in/` (offered on the person's page and in the
   palette only when there's something to remove), `POST

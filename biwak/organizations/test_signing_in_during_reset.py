@@ -6,13 +6,14 @@ happens per sign-in method: such a session stays (decided 2026-12-10 by
 the user), a code asked for before the reset doesn't sign in."""
 
 import re
+from types import SimpleNamespace
+from unittest.mock import patch
 
 from allauth.mfa.models import Authenticator
 from allauth.usersessions.models import UserSession
 from django.contrib.sessions.models import Session
 from django.core import mail
 from django.core.cache import cache
-from django.db import DatabaseError
 from django.test import Client, TransactionTestCase, override_settings
 from django.urls import reverse
 
@@ -23,6 +24,9 @@ from biwak.items.test_lock_order import Race
 from biwak.organizations import activation
 from biwak.organizations.models import Organization
 from biwak.test_utils import SSO_PROVIDERS, person
+
+
+PASSKEY_LOGIN = "/accounts/2fa/webauthn/login/"
 
 
 def fresh(user):
@@ -101,32 +105,59 @@ class SigningInDuringResetTest(SignInMixin, TransactionTestCase):
 
     def test_by_code_with_the_app_removed(self):
         """The code entered, the app's code waiting for the reset that
-        removes the app: recording its use updates no row, a 500
-        (Django's ``DatabaseError``), not signed in"""
+        removes the app: refused as a wrong code, the step's page again
+        (decided 2026-12-10 by the user; before, recording its use updated
+        no row, a 500), not signed in"""
         secret = app(self.ada)
         client, code = self.asked_for_code()
         client.post("/accounts/login/code/confirm/", {"code": code})
+        responses = []
         race = Race(
             self.reset,
-            lambda: client.post(TWO_FACTOR, {"code": code_for(secret)}),
+            lambda: responses.append(
+                client.post(TWO_FACTOR, {"code": code_for(secret)})
+            ),
         )
-        self.assertIsInstance(race.errors["second"], DatabaseError)
-        self.assertIn("did not affect any rows", str(race.errors["second"]))
+        self.assertEqual(race.errors, {})
+        self.assertEqual(responses[0].status_code, 200)
+        self.assertContains(responses[0], "Incorrect code.")
         self.assertFalse(Authenticator.objects.exists())
-        self.assertFalse(UserSession.objects.filter(user=self.ada).exists())
-        self.assertNotEqual(client.get(reverse("settings")).status_code, 200)
+        self.assertNotSignedIn(client)
 
     def test_by_a_passkey_removed(self):
         """The browser's assertion checked against the passkey before the
-        reset removed it: recording its use updates no row, a 500, not
+        reset removed it: refused as allauth refuses an unknown passkey,
+        back to the sign-in page with its message (decided 2026-12-10 by
+        the user; before, recording its use updated no row, a 500), not
         signed in"""
         key = Authenticator.objects.create(
             user=self.ada, type=Authenticator.Type.WEBAUTHN, data={"name": "Laptop"}
         )
-        race = Race(self.reset, lambda: self.login_by_passkey(fresh(self.ada), key))
-        self.assertIsInstance(race.errors["second"], DatabaseError)
+        client = Client()
+        responses = []
+        verified = SimpleNamespace(
+            response=SimpleNamespace(
+                authenticator_data=SimpleNamespace(is_user_verified=lambda: True)
+            )
+        )
+        auth = "allauth.mfa.webauthn.forms.auth"
+        with (
+            patch(f"{auth}.parse_authentication_response", return_value=verified),
+            patch(f"{auth}.extract_user_from_response", return_value=fresh(self.ada)),
+            patch(f"{auth}.complete_authentication", return_value=key),
+        ):
+            race = Race(
+                self.reset,
+                lambda: responses.append(
+                    client.post(PASSKEY_LOGIN, {"credential": '{"id": "laptop"}'})
+                ),
+            )
+        self.assertEqual(race.errors, {})
+        self.assertRedirects(
+            responses[0], reverse("account_login"), fetch_redirect_response=False
+        )
         self.assertFalse(Authenticator.objects.exists())
-        self.assertFalse(UserSession.objects.filter(user=self.ada).exists())
+        self.assertNotSignedIn(client)
 
     def test_by_google(self):
         """Connected accounts stay after a reset (decided 2026-12-09 by the

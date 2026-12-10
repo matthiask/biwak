@@ -116,6 +116,10 @@ ACCOUNT_PREVENT_ENUMERATION = True
 # Passkeys are a way in, authenticator apps an optional second factor, no
 # recovery codes: a reset instead (specs/two-factor.md)
 MFA_ADAPTER = "biwak.accounts.adapters.MFAAdapter"
+MFA_FORMS = {
+    "authenticate": "biwak.accounts.forms.AuthenticateForm",
+    "login_webauthn": "biwak.accounts.forms.LoginWebAuthnForm",
+}
 MFA_SUPPORTED_TYPES = ["webauthn", "totp"]
 MFA_TOTP_ISSUER = "Biwak"
 MFA_PASSKEY_LOGIN_ENABLED = True
