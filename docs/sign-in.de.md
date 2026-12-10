@@ -38,8 +38,9 @@ Fingerabdruck.
 Zugriff?** Bitte um ein Zurücksetzen: Auf deiner Seite entfernt
 „Anmeldung zurücksetzen…“ deine Authenticator-App, deine Passkeys,
 deine API-Tokens, deine Geräte für Push-Benachrichtigungen und deinen
-Kalenderlink, meldet dich überall ab und mailt dir, was entfernt
-wurde und von wem. Du meldest dich dann mit einem Code oder über die
+Kalenderlink, meldet dich überall ab, macht die vorher angeforderten
+Anmeldecodes ungültig und mailt dir, was entfernt wurde und von wem.
+Du meldest dich dann mit einem neuen Code oder über die
 Anmeldung deiner Organisation an und richtest alles neu ein; wo deine
 Organisation einen zweiten Faktor verlangt, führt dich Biwak zuerst
 dazu, einen hinzuzufügen. Mitarbeitende setzen Kund:innen und Externe

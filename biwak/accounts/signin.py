@@ -7,7 +7,11 @@ import base64
 import re
 
 from allauth.account.decorators import reauthentication_required
-from allauth.account.views import LoginView, RequestLoginCodeView
+from allauth.account.views import (
+    ConfirmLoginCodeView as AllauthConfirmLoginCodeView,
+    LoginView,
+    RequestLoginCodeView,
+)
 from allauth.mfa.adapter import get_adapter as get_mfa_adapter
 from allauth.mfa.base.forms import ReauthenticateForm
 from allauth.mfa.base.views import AuthenticateView
@@ -168,6 +172,43 @@ class SSORequestLoginCodeView(SSOViewMixin, RequestLoginCodeView):
 
 login = SSOLoginView.as_view()
 request_login_code = SSORequestLoginCodeView.as_view()
+
+
+class ConfirmLoginCodeView(AllauthConfirmLoginCodeView):
+    """allauth's page for entering the code, ending codes asked for before
+    the person's last sign-in reset like expired ones: back to asking for
+    a code (decided 2026-12-10 by the user, the risks of verification round
+    23; they worked for their 10 minutes). allauth keeps the code in the
+    asking browser's session, which the reset can't reach: it stamps
+    ``User.sign_in_reset_at`` instead, compared with when the code was asked
+    for. Judged under the person's row, so a code entered while a reset
+    runs waits for it (as signing in does at ``last_login``)."""
+
+    def get(self, request, *args, **kwargs):
+        return self.asked_before_reset() or super().get(request, *args, **kwargs)
+
+    def post(self, request, *args, **kwargs):
+        return self.asked_before_reset() or super().post(request, *args, **kwargs)
+
+    def asked_before_reset(self):
+        from biwak.accounts.models import User
+
+        if (user := self._process.user) is None:
+            return None  # An address without an account: allauth's
+        reset_at = (
+            User.objects
+            .select_for_update(no_key=True)
+            .filter(pk=user.pk)
+            .values_list("sign_in_reset_at", flat=True)
+            .first()
+        )
+        if reset_at is None or self._process.state["at"] >= reset_at.timestamp():
+            return None
+        self._process.abort()
+        return redirect("account_request_login_code")
+
+
+confirm_login_code = ConfirmLoginCodeView.as_view()
 
 
 @login_not_required

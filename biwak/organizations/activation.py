@@ -434,6 +434,11 @@ def reset_sign_in(user, *, actor):
     PushSubscription.objects.filter(user=user).delete()
     # The link works without signing in, like a token
     CalendarToken.objects.filter(user=user).delete()
+    # Codes asked for before it end with it (decided 2026-12-10 by the
+    # user): allauth keeps them in the asking browser's session, which the
+    # reset can't reach (``signin.ConfirmLoginCodeView``)
+    user.sign_in_reset_at = timezone.now()
+    User.objects.filter(pk=user.pk).update(sign_in_reset_at=user.sign_in_reset_at)
 
     def end_sessions():
         for session in UserSession.objects.filter(user=user):

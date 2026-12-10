@@ -147,12 +147,22 @@ below is what prevents that.
   verification round 22: it survived the reset; the app and passkeys
   decided 2026-12-09 by the user, verification round 23: allauth inserts
   them locking nothing, their key waited for the reset only at the
-  commit); a sign-in finishing while the reset runs waits for it at
-  the person's row and keeps its session (by code, also one asked for
-  before the reset, and by Google or Microsoft, whose accounts stay),
-  one by a passkey or an app the reset removes fails (a 500, nobody
-  signed in; whether sessions made meanwhile should end is a question,
-  the risks of verification round 23), mails through the outbox
+  commit); it ends the sign-in codes asked for before it (decided
+  2026-12-10 by the user, the risks of verification round 23: they
+  worked for their 10 minutes): allauth keeps a pending code in the
+  asking browser's session, out of the reset's reach, so the reset
+  stamps `User.sign_in_reset_at` and `signin.ConfirmLoginCodeView`
+  treats a code asked for before it (allauth's `at`, also for a code
+  resent later) like an expired one, back to asking for a code, judged
+  under the person's row so one entered while the reset runs waits for
+  it; reauthenticating by code and changing addresses need a session
+  the reset ends (Biwak has no passwords, no address changes). A
+  sign-in finishing while the reset runs waits for it at the person's
+  row and keeps its session (by a code asked for after the reset's
+  start, by Google or Microsoft, whose accounts stay; decided 2026-12-10
+  by the user: the session the same way in would give a moment later), one
+  by a passkey or an app the reset removes fails (a 500, nobody signed
+  in; the risks of verification round 23), mails through the outbox
   (`accounts/sign_in_reset.txt`, `Kind.ACCOUNT`, from the actor, not
   to inactive people or bounced addresses). The page
   `/people/<id>/reset-sign-in/` (offered on the person's page and in the

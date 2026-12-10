@@ -275,6 +275,13 @@ class User(AbstractBaseUser):
     # The offer to add a passkey after logging in by code (specs/access.md)
     # stops for good once the person dismissed it or added a passkey
     passkey_offer_done = models.BooleanField(_("passkey offer done"), default=False)
+    # The last reset of the person's sign-in (``activation.reset_sign_in()``):
+    # a code asked for before it doesn't sign in anymore
+    # (``signin.ConfirmLoginCodeView``, decided 2026-12-10 by the user,
+    # the risks of verification round 23)
+    sign_in_reset_at = models.DateTimeField(
+        _("sign-in reset at"), null=True, blank=True
+    )
 
     # Resend reported a hard bounce or a complaint for the address
     # (specs/mail-sending.md): no notification mails, digests and check-in

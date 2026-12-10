@@ -2,8 +2,8 @@
 verification round 23, specs/two-factor.md): the reset ends the sessions
 now and again after its commit, but a sign-in waiting for the reset at
 the person's row commits its session after that second run. What
-happens per sign-in method; whether such a session should end too is a
-question for the user."""
+happens per sign-in method: such a session stays (decided 2026-12-10 by
+the user), a code asked for before the reset doesn't sign in."""
 
 import re
 
@@ -56,10 +56,15 @@ class SigningInDuringResetTest(SignInMixin, TransactionTestCase):
             Session.objects.filter(session_key=user_session.session_key).exists()
         )
 
+    def assertNotSignedIn(self, client):
+        self.assertFalse(UserSession.objects.filter(user=self.ada).exists())
+        self.assertNotEqual(client.get(reverse("settings")).status_code, 200)
+
     def test_by_code(self):
-        """Waits at their row (``last_login``), signed in after the reset:
-        the session stays, as signing in by the same code right after it
-        would (a code asked for before a reset works after it)"""
+        """A code asked for before the reset, entered while it runs: waits
+        for it at their row, then refused like an expired code, back to
+        asking for one (decided 2026-12-10 by the user: a reset ends the
+        codes asked for before it)"""
         client, code = self.asked_for_code()
         responses = []
         race = Race(
@@ -69,14 +74,28 @@ class SigningInDuringResetTest(SignInMixin, TransactionTestCase):
             ),
         )
         self.assertEqual(race.errors, {})
-        self.assertEqual(responses[0].status_code, 302)
-        self.assertKeptSession()
-        self.assertEqual(client.get(reverse("settings")).status_code, 200)
+        self.assertRedirects(
+            responses[0], "/accounts/login/code/", fetch_redirect_response=False
+        )
+        self.assertFalse(APIToken.objects.filter(user=self.ada).exists())
+        self.assertNotSignedIn(client)
 
     def test_by_code_after_the_reset(self):
-        """The intended way back: a code asked for before the reset"""
+        """A code asked for before the reset doesn't sign in after it, it
+        ends with the reset (decided 2026-12-10 by the user); before, it
+        worked for its 10 minutes"""
         client, code = self.asked_for_code()
         self.reset()
+        response = client.post("/accounts/login/code/confirm/", {"code": code})
+        self.assertRedirects(
+            response, "/accounts/login/code/", fetch_redirect_response=False
+        )
+        self.assertNotSignedIn(client)
+
+    def test_by_code_asked_for_after_the_reset(self):
+        """The intended way back: a code asked for after the reset"""
+        self.reset()
+        client, code = self.asked_for_code()
         client.post("/accounts/login/code/confirm/", {"code": code})
         self.assertEqual(client.get(reverse("settings")).status_code, 200)
 
