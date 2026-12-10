@@ -8,7 +8,7 @@ decided 2026-11-28 by the user).
 **Status:** spec written (2026-11-28); rounds 1, 2 and 3 run on
 2026-11-28; round 2's questions were answered and built the same day,
 round 3's too; rounds 4 and 5 and a second check of the risks run,
-decided and built on 2026-11-29; round 6 run, decided and built on 2026-11-29; round 7 run, decided and built on 2026-11-29; round 8 run, decided and built on 2026-11-29; round 9 run, decided and built on 2026-11-29; round 12 run, decided and built on 2026-12-02; round 13 run, decided and built on 2026-12-02, its and round 12's risks checked, decided and built the same day; round 14 run, decided and built on 2026-12-03, its risks checked, decided and built the same day; round 15 run, decided and built on 2026-12-04; rounds 16 and 17 and their risks run, decided and built the same day; round 18 run, decided and built on 2026-12-05; round 19 run, decided and built on 2026-12-07; round 20 run, decided and built on 2026-12-08; round 21 run, decided and built on 2026-12-08; round 22 run, decided and built on 2026-12-09; round 23 run, decided and built on 2026-12-09, its risks checked the same day, decided and built on 2026-12-10. What's open now is under "Open now";
+decided and built on 2026-11-29; round 6 run, decided and built on 2026-11-29; round 7 run, decided and built on 2026-11-29; round 8 run, decided and built on 2026-11-29; round 9 run, decided and built on 2026-11-29; round 12 run, decided and built on 2026-12-02; round 13 run, decided and built on 2026-12-02, its and round 12's risks checked, decided and built the same day; round 14 run, decided and built on 2026-12-03, its risks checked, decided and built the same day; round 15 run, decided and built on 2026-12-04; rounds 16 and 17 and their risks run, decided and built the same day; round 18 run, decided and built on 2026-12-05; round 19 run, decided and built on 2026-12-07; round 20 run, decided and built on 2026-12-08; round 21 run, decided and built on 2026-12-08; round 22 run, decided and built on 2026-12-09; round 23 run, decided and built on 2026-12-09, its risks checked the same day, decided and built on 2026-12-10; round 24 run on 2026-12-10, its questions open. What's open now is under "Open now";
 the rounds below are the history (each open list says where it was
 settled).
 
@@ -4090,3 +4090,139 @@ Sessions made by a sign-in finishing during a reset stay (Google,
 Microsoft, a code asked for after it). `test_signing_in_during_reset.py`
 shows all three; `specs/two-factor.md` ("Resets"), the help's
 `sign-in.md`.
+
+### Round 24 (2026-12-10): round 23's fixes and risks
+
+Four areas, an agent each, read-only in the `biwak-verify-*` worktrees
+at `f5774281` (deployed): signing in, resets, sessions and tokens;
+mentions, titles as plain text and "Add from text"; notifications of
+added to-dos (merges, retries, forgetting, hidden lists); the lantern's
+reading and the `Race` helper. Every bug shown with a throwaway test; the
+loop after a reset, the adding deleted while its list was hidden and the
+bookmark read with its batch run again in this session, the rest read
+against the lines. Held: the code page reached for every code sign-in,
+login-exempt, no loop of its own; locking the authenticator before
+recording its use (passkeys keep the reset's order); `lock_own_sign_in()`
+on every way a passkey or app is added; "deactivated" against "signed
+out meanwhile"; `titled()` wherever `update()` runs, `all_counts()`
+across title and notes, the live `merge()` credit, `resolve(markdown=False)`
+and its 400, `_plain()`/`_literal()`; `told_anyway()` with `carried_from`,
+pushes and `forget_emptied()`, retries built again after an edit, carried
+digest and quiet-hours notifications, the API leaving out `carried_from`;
+"Mark all as read" leaving items hidden for now unread, the menu's
+`any_unread` against the badge, a client's reading limited to what
+clients saw.
+
+**To fix**
+
+1. Sign-in reset: a sign-in waiting at the authenticator app's step when
+   the reset removes the app loops: `/accounts/2fa/authenticate/` sends
+   to `/accounts/login/`, which sends back (allauth's
+   `AuthenticateView.dispatch` and `RedirectAuthenticatedUserMixin`
+   with the stashed login, `accounts/signin.py:192-210`), until allauth's
+   `LOGIN_TIMEOUT` (15 minutes) or cleared cookies: the "lost my phone"
+   case. The same after e86351f6's refusal "as a wrong code", likely
+   after `sso.enforce_required()` too. `two-factor.md`: they sign in by
+   code then.
+2. Locks: a sign-in (code, likely Google and Microsoft) against a reset
+   or deactivation of the same person with an expired `UserSession`
+   deadlocks: the sign-in writes the person's row (`last_login`, and
+   since bfd9050a `asked_before_reset()` locks it for the whole code
+   check), then allauth's `purge_and_list()` deletes the stale
+   `UserSession` rows; the reset locks those first, then the person
+   (`projects/locks.py:868-934`, `organizations/activation.py:420-423`,
+   `214-217`). 40P01 isn't `is_busy()`: the reset or deactivation is a
+   500, the sign-in goes through.
+3. Two tabs turning on the authenticator app at once: the second is a
+   500 (`unique_authenticator_type`): `activate_app` checks before
+   `lock_own_sign_in()` and not again after it (`signin.py:410-431`).
+4. Lantern: following a bookmarked item's entry reads the rest of its
+   batch, following the batch reads the bookmarked item:
+   `lantern_open` reads `entry_items()`, which ignores bookmarks
+   (`activity/views.py:674-680`, `activity/lantern.py:163-186`); the
+   entry's "Mark as read" reads only what it lists.
+5. Added to-dos: an adding emptied by trashing, its list merged within
+   `MERGE_AFTER`, is carried anyway (`items/operations.py:4124`: recent,
+   nothing waiting) and `_tell_carried()` tells the target's watchers and
+   those whose notification was just forgotten: after restoring a to-do
+   they're mailed "added 1 to-do" (or have it unread), against
+   `todos-from-text.md` ("nothing is told, also after a restore").
+6. Added to-dos: a to-do trashed or moved away while its list is hidden
+   for now (made internal, the client removed) deletes the client's
+   adding for good: `forget_emptied()` takes `added_count() == 0` (they
+   see nothing now) for emptied (`activity/notify.py:619`); against the
+   decision of 2026-12-10 (back unread with its list, here "added 1
+   to-do").
+7. Added to-dos: a watcher of the target whose mention was edited out
+   of an added to-do before the merge is never told of the carried
+   adding: `candidates()` takes them out as `unmentioned`
+   (`activity/notify.py:335`) although they watch the event's item now
+   (`merging-lists.md`: its watchers, once each).
+8. Doc titles: the first line's escaped mention or one in code (also the
+   editor's `\[@Bob\](person:N)` for typed syntax) becomes a real
+   mention: `doc_title()` renders the line and strips the tags
+   (`files/titles.py:27`), so the stored title holds the syntax, read as
+   a mention, told (older than round 23).
+9. Doc titles: a real mention in the first line is stored as the saver
+   sees the name (`excerpt()` renders with the request's reader): a
+   staff member without a name shows as "@quin" to clients, a renamed
+   person's old name stays.
+10. API: the titles of lists, messages, docs, files and folders skip
+    `safe_labels()` (backticks and addresses in labels kept as typed;
+    clients read an address in a visible message's title): only to-do
+    titles go through `resolve()` (`items/api.py:179`, `files/api.py:404,
+    450,615,875,1248`; round 22's fix was the forms').
+11. Tests: `Race` passes when the second never waited for a lock (it
+    finished first): tests asserting only `assertNoErrors()` don't show
+    the lock is taken (`items/test_lock_order.py:92-102`).
+
+**Risks** (not shown): the session engine swallows every `UpdateError`
+(`accounts/sessions.py`), so a failing last save after signing in (lock
+timeout, lost connection) leaves an anonymous next request silently;
+turning the app off while a reset removes it (likely the accepted 500);
+`_carry_additions()` writing back `event.data` read before a concurrent
+`forget_mentions()` on the same event; after chained merges
+`carried_from` counting the middle list's watchers as watching before
+the adding; "added N" from a file name or a Basecamp title holding the
+syntax; the lantern page's "Mark all as read" shown with nothing unread;
+the API's and CLI's reading one file of an upload batch while the menu
+reads the whole batch; a menu batch split at its 100 limit read whole by
+following.
+
+**Questions**
+
+1. Lantern: "Mark all as read" and following an entry also read
+   notifications the lantern never lists (a completed-and-reopened pair
+   cancelling out), which then show in the read part; "Mark as unread"
+   can pick such a pair and change nothing visible while the API says
+   `unread: true`. Read and mark unread only what's listed (`wanted()`)?
+   Recommended: yes, `lantern.md` already says "touch only what's
+   listed".
+2. Lantern: an unread item trashed or hidden from someone drops their
+   count, but their open tabs keep the dot and favicon until the next
+   page (`announce.lantern_changed()` pings only who sees the item
+   now). Ping those who lost it too, without the item? Recommended: yes,
+   the ping carries nothing.
+3. Lantern: "Mark all as read" reads what arrived after the menu or page
+   was shown, and on the page ignores the filters ("Mentions only",
+   "Older"). Read only up to the newest shown, and what the filter
+   shows? Recommended: yes, both.
+4. Doc titles (8, 9): keep a real mention's syntax in the stored title
+   (each reader sees their label, as other titles) and escape syntax
+   that isn't one, as "Add from text"'s `_literal()`? Recommended: yes.
+5. API (10): besides `safe_labels()`, resolve `@Name` in the titles of
+   lists, messages, docs and files as in to-dos'? `notifications.md`
+   says "`resolve()` (the API's titles)", `api-cli.md` names to-dos only.
+   Recommended: yes, every title that's a mention text.
+6. Sign-in (1): when the app goes away during a sign-in (reset, single
+   sign-on required), drop the pending sign-in, back to asking for a
+   code, or go on without the app's step? Recommended: drop it (going on
+   would let a code asked before the reset sign in after it).
+7. Added to-dos: a to-do of the adding moved into the target (its
+   watchers told "moved in"), then the source merged into it: the
+   carried adding counts that to-do again. Count only the to-dos that
+   came with the merge? Recommended: yes, once each (not shown).
+8. Help: `sign-in.md` says the organization's Google or Microsoft
+   account stays after a reset; every connected account stays, also a
+   personal one where single sign-on is only allowed. Say "connected
+   Google or Microsoft accounts"? Recommended: yes.
