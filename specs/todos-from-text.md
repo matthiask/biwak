@@ -214,9 +214,14 @@ disabled and the preview says why.
   sight (trashed, made internal, the reader removed from the project)
   is an item hidden for now instead: its adding is kept (marked sent
   without a mail once due) and comes back unread with the list, as the
-  list's other notifications and its to-dos' (`notifications.md`;
-  whether it should go as when its to-dos leave one by one is a
-  question, the risks of verification round 23). Whether the adding mentions the
+  list's other notifications and its to-dos' (`notifications.md`). A
+  to-do of it trashed or moved away while the list is hidden for now
+  leaves it with what's left, judged by the to-dos still in the list,
+  not by what the reader sees now (decided 2026-12-10 by the user,
+  verification round 24: it was deleted for good; `mails.adding_left()`):
+  back with the list, "Ada added 1 to-do."; nothing left in it, it goes.
+  A to-do mentioning them moved out of their sight still forgets it for
+  those told only as mentioned (`forget_left()`). Whether the adding mentions the
   reader is judged when it's delivered too (mail, digest, lantern,
   push, a mail's retry: `mails.adding_mentions()`): by a to-do of the
   adding they see now. A to-do moved to another list which then leaves

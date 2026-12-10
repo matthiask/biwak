@@ -597,12 +597,15 @@ def forget_emptied(todos):
     """The ``added_todos`` events of these to-dos (trashed or moved away):
     their notifications that haven't told yet (not mailed, pushed, read
     nor marked unread) go for those with nothing of the adding left
-    (``mails.added_count()``): nothing is told, also after a restore or a
+    (``mails.adding_left()``): nothing is told, also after a restore or a
     move back (decided 2026-12-08 by the user, verification round 21;
     found 2026-12-09, verification round 23: only the notifications a mail
     claimed were deleted, so for people without mails, or waiting for
-    their digest, the adding came back unread in the lantern)"""
-    from biwak.activity.mails import added_count
+    their digest, the adding came back unread in the lantern). Its list
+    hidden from them for now, what's left in it counts: it comes back
+    unread with the list (decided 2026-12-10 by the user, verification
+    round 24)."""
+    from biwak.activity.mails import adding_left
 
     if not todos:
         return
@@ -624,7 +627,7 @@ def forget_emptied(todos):
             .exclude(pushed_at__isnull=False, push_skipped=False)
             .select_related("user")
         )
-        gone = [n for n in untold if added_count(event, n.user) == 0]
+        gone = [n for n in untold if not adding_left(event, n.user)]
         if gone:
             Notification.objects.filter(pk__in=[n.pk for n in gone]).delete()
             live.lantern_changed(
