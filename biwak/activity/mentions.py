@@ -402,11 +402,15 @@ def candidates_for(project, visible, query, *, for_user):
     ]
 
 
-def resolve_for_new(project, visible, text, *, author):
+def new_item(project, visible):
+    """What ``resolve()`` reads of an item which doesn't exist yet"""
+    return SimpleNamespace(project=project, is_client_visible=bool(visible))
+
+
+def resolve_for_new(project, visible, text, *, author, markdown=True):
     """Resolves ``@ada@example.org`` and ``@Ada`` in the text of an item
     which doesn't exist yet, for those who will see it"""
-    stand_in = SimpleNamespace(project=project, is_client_visible=bool(visible))
-    return resolve(stand_in, text, author=author)
+    return resolve(new_item(project, visible), text, author=author, markdown=markdown)
 
 
 def resolve(item, text, *, author, previous="", markdown=True):

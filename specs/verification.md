@@ -4246,3 +4246,17 @@ following.
   accounts stay (8).
 - Added to-dos: a carried adding counts only the to-dos that came with
   the merge (7).
+
+Built (2026-12-10, `fix40-mentions`): 8 and 9 with 4, `doc_title()`
+reads the first line as "Add from text" does (`from_text._plain()`):
+a mention keeps its syntax, the syntax that isn't one is escaped, no
+names looked up, images left out, a long title cut before a mention;
+stored titles made again in `items/0038_doc_titles_with_mentions`
+(`files.md`). 10 with 5: `api_conventions.mention_title()` for lists',
+messages' and files' titles, creating and changing (labels safe,
+`@Ada` resolved, the 400); folders' and copied lists' titles, which
+mention nobody, only their labels made safe (`safe_title()`); a doc's
+title resolved as the Markdown heading it becomes, still cut rather
+than refused (decided while building: it was cut before, and the
+heading keeps the whole line); CLI 0.101.5 says so in the help of the
+commands taking such titles (`api-cli.md`, `notifications.md`).

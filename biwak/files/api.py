@@ -17,7 +17,11 @@ from ninja.errors import HttpError
 from pydantic import StringConstraints
 
 from biwak.accounts.models import Color, User
-from biwak.activity.mentions import resolve as resolve_mentions, resolve_for_new
+from biwak.activity.mentions import (
+    new_item,
+    resolve as resolve_mentions,
+    resolve_for_new,
+)
 from biwak.activity.operations import NOTE_LENGTH
 from biwak.api_conventions import (
     ItemOut,
@@ -29,11 +33,13 @@ from biwak.api_conventions import (
     ask,
     html,
     item_out,
+    mention_title,
     page_of,
     paginated,
     person_out,
     refusal,
     refuse_client_switch,
+    safe_title,
     someone_out,
 )
 from biwak.files import attachments, operations, queries
@@ -405,6 +411,7 @@ def message_create(request, project_id: int, data: MessageIn):
     if not request.user.is_client:
         refuse_client_switch(project, data.visible_to_clients)
     visible = ops.message_visibility(request.user, data.visible_to_clients)
+    title = mention_title(new_item(project, visible), title, author=request.user)
     if not ops.takes_messages(project):
         # Also refused by the operation, under the project's lock
         raise HttpError(400, _("No messages can be posted in an archived project."))
@@ -447,7 +454,9 @@ def message_update(request, message_id: int, data: MessagePatch):
     given = data.model_fields_set
     changes = {}
     if "title" in given:
-        changes["title"] = clean_title(data.title)
+        changes["title"] = mention_title(
+            item, clean_title(data.title), author=request.user, previous=item.title
+        )
     if "content" in given:
         changes["content"] = resolve_mentions(
             item,
@@ -588,7 +597,11 @@ def folder_update(request, folder_id: int, data: FolderPatch):
         operations.update_folder(
             item,
             actor=request.user,
-            **({"title": clean_title(data.title or "")} if "title" in given else {}),
+            **(
+                {"title": safe_title(clean_title(data.title), previous=item.title)}
+                if "title" in given
+                else {}
+            ),
             **({"color": data.color} if data.color is not None else {}),
         )
     if "ordering" in given and data.ordering is not None:
@@ -612,7 +625,8 @@ def folder_create(request, project_id: int, data: FolderIn):
     folder = parent_folder(request, project, data.parent_id)
     _staff_creates(request, Kind.FOLDER)
     refuse_client_switch(project, data.visible_to_clients)
-    title = clean_title(data.title)
+    # Mentions nobody: their labels safe (verification round 24)
+    title = safe_title(clean_title(data.title))
     try:
         item = ops.create_folder(
             project=project,
@@ -872,7 +886,14 @@ def doc_create(request, project_id: int, data: DocIn):
     folder = parent_folder(request, project, data.parent_id)
     _staff_creates(request, Kind.DOC)
     refuse_client_switch(project, data.visible_to_clients)
-    title = clean_title(data.title)
+    # The heading of its text, Markdown; cut to the field's length as it
+    # becomes the title (``doc_title()``), not refused
+    title = resolve_for_new(
+        project,
+        visible_in(folder, data.visible_to_clients),
+        clean_title(data.title),
+        author=request.user,
+    )
     try:
         item = ops.create_doc(
             project=project,
@@ -1245,7 +1266,9 @@ def file_update(request, file_id: int, data: FilePatch):
     given = data.model_fields_set
     changes = {}
     if "title" in given:
-        changes["title"] = clean_title(data.title)
+        changes["title"] = mention_title(
+            item, clean_title(data.title), author=request.user, previous=item.title
+        )
     if "description" in given:
         changes["description"] = resolve_mentions(
             item,

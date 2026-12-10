@@ -524,7 +524,8 @@ def doc_show(doc_id, comments, version, as_json):
 def doc_new(project, title, text, parent, also, visible, attach, as_json):
     """Create a doc titled TITLE in PROJECT; TEXT (Markdown) or standard input
 
-    TITLE becomes the first line of the doc, a heading before TEXT."""
+    TITLE becomes the first line of the doc, a heading before TEXT.
+    @Ada or @ada@example.org in TITLE mentions them, as in the text."""
     if text is None:
         text = click.get_text_stream("stdin").read()
     if visible:
