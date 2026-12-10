@@ -363,7 +363,12 @@ outside changed nothing but fields the batch changed (decided
   verification round 15: reading the event unlocked and writing it back
   whole, an edit at the same moment lost its change, a mention added
   say, or the outbox its forgetting; a held project: the next run,
-  `mail-sending.md`). Mailed
+  `mail-sending.md`). A to-do added from text and moved to another
+  project changes its list's `added_todos` event under that other
+  project's lock: forgetting its mentions locks the events' rows, as
+  does a merge carrying the adding (`_carry_additions()`; the risks of
+  verification round 24, shown: a mention edited out during the merge
+  came back). Mailed
   before the mention, the mail was about the event, not the mention: the
   notification waiting since, which only the mention brought, goes, and
   the event no longer "mentions" them (found 2026-12-02, verification

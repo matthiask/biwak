@@ -663,7 +663,20 @@ def forget_mentions(item, removed, *, comment=None, events=(), only=None):
     if not removed:
         return
     own = {event.pk: event for event in events if event is not None}
-    for stored in _telling(item, comment, only).select_related("item"):
+    # Locked, then read: a merge carrying an adding
+    # (``items.operations._carry_additions()``) changes its ``data`` and
+    # item too, holding another project's lock when the to-do was moved
+    # there (the risks of verification round 24); locked with the item
+    # joined, the join isn't read again (as ``items.operations.lock_lists()``)
+    locked = list(
+        _telling(item, comment, only)
+        .select_for_update()
+        .order_by("pk")
+        .values_list("pk", flat=True)
+    )
+    for stored in (
+        Event.objects.filter(pk__in=locked).select_related("item").order_by("pk")
+    ):
         event = own.get(stored.pk, stored)
         ids = set(event.data.get("mentioned", ())) & set(removed)
         if ids and event.item_id != item.pk:

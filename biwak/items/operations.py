@@ -4105,7 +4105,15 @@ def _carry_additions(source, target, merged):
     from biwak.outbox.sending import build_again
 
     recent = timezone.now() - MERGE_AFTER
-    for event in Event.objects.filter(item=source, action=Action.ADDED_TODOS):
+    # Locked: ``notify.forget_mentions()`` of a to-do of it in another
+    # project (whose lock this doesn't hold) changes its ``data`` too (the
+    # risks of verification round 24: written back as read before)
+    for event in (
+        Event.objects
+        .select_for_update(of=("self",))
+        .filter(item=source, action=Action.ADDED_TODOS)
+        .order_by("pk")
+    ):
         notifications = Notification.objects.filter(event=event)
         retrying = notifications.filter(
             sent_at__isnull=False,
