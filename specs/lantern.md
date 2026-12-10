@@ -117,8 +117,11 @@ verification round 2).
   `notifications.md`). Others stay in the database, unseen. The API's
   pages may hold fewer entries than asked for (visibility and the net
   change of completing and reopening are checked after loading); the
-  page reads on (above). Reading and marking unread touch only what's
-  listed.
+  page reads on (above). Reading and marking unread touch only items
+  the person sees now; of those, "Mark all as read" reads all, also
+  completing and reopening that cancelled out (shown as read then, as
+  they were; decided 2026-12-10 by the user, verification round 24:
+  all is all, not only what's listed).
 
 ### Reading
 

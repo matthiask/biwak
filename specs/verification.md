@@ -4226,3 +4226,9 @@ following.
    account stays after a reset; every connected account stays, also a
    personal one where single sign-on is only allowed. Say "connected
    Google or Microsoft accounts"? Recommended: yes.
+
+**Decided** (2026-12-10, the user):
+
+- Lantern: "Mark all as read" reads all notifications of items the
+  person sees now, not only what's listed: a cancelled-out pair is read
+  too and shows in the read part (1; `lantern.md`).
