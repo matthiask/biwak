@@ -4246,3 +4246,28 @@ following.
   accounts stay (8).
 - Added to-dos: a carried adding counts only the to-dos that came with
   the merge (7).
+
+Built (2026-12-10, `fix40-lantern`): To fix 4 (following a bookmarked
+item of a batch reads only its own entry, `entry_items()`), 11 (`Race`
+records `waited`, `pg_blocking_pids()`, and `refused`, a `NOWAIT` or
+`lock_timeout` error, a try-lock held or `Busy`, and fails unless the
+second did one, `waits=False` to opt out; run over every module using
+it: one pause was wrong, `test_two_moves_in_opposite_directions_one_with_typing`
+paused before its project locks, now at `_save_typing()`; four races
+are meant not to wait and say so: archiving before a move takes its
+locks, a stale move refused before its pause, a project created before
+an invitation activates, `delete_unlinked()` skipping a locked row; no
+operation turned out not to lock), and the decisions (2): "Mark as
+unread" takes the newest read notification that shows unread
+(`lantern._to_mark_unread()`), none when only a cancelling pair is
+read; an unread item trashed, made internal, moved to another project,
+its person removed or the project limited pings who had it unread
+(`announce.lantern_lost()`), a changed role or organization pings the
+person (`access_changed()`); "Mark all as read" posts `until` (the
+newest notification when shown, `lantern.newest()`) and on the page
+with "Mentions only" `mentions`, the page's button only with something
+unread; the API's `all` takes `until` (a `created_at`, to the
+millisecond as the API gives it) and `mentions`, the CLI `--all
+--until TIME [--mentions]` (0.102.0, the triage skill uses it). Decided
+on the way: "Older" pages read all up to the newest when shown (the
+cut-off is the person's newest notification, not the page's).
