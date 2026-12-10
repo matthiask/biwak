@@ -80,6 +80,9 @@ class OwnStaffWaitingTest(TransactionTestCase):
             first,
             lambda: project_ops.create_project(name="Other", actor=fresh(self.bea)),
             pause="biwak.organizations.activation.activate",
+            # The new project is meant to be there before activating: it
+            # takes nothing the invitation holds so far
+            waits=False,
         )
         self.assertEqual(race.errors, {})
         self.assertTrue(fresh(self.wim).is_active)

@@ -212,6 +212,8 @@ class MovedMeanwhileDeadlockTest(TransactionTestCase):
                 actor=ada,
             ),
             pause="biwak.items.operations.lock_lists",
+            # Refused before its pause, holding nothing: the copy goes on
+            waits=False,
         )
         self.assertEqual(set(race.errors), {"first"}, race.errors)
         self.assertIsInstance(race.errors["first"], ops.MovedAway)

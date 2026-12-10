@@ -267,7 +267,10 @@ class DocsTest(Base):
         race = Race(
             self.move(typed_doc, first),
             self.move(moved, second),
-            pause=LOCKING_PROJECTS,
+            # With both projects' locks, saving the typing: paused before
+            # taking them, the second simply went first (found 2026-12-10,
+            # verification round 24)
+            pause="biwak.items.operations._save_typing",
         )
         self.assertNoErrors(race)
         self.assertIn("and more", fresh(typed_doc).doc.content)
@@ -323,6 +326,8 @@ class ArchivingTest(Base):
             self.move(self.doc),
             self.archive(self.other),
             pause=LOCKING_PROJECTS,
+            # Paused before its locks: archiving goes first, as meant
+            waits=False,
         )
         # The move took the projects after archiving: refused, no deadlock
         self.assertEqual(list(race.errors), ["first"])

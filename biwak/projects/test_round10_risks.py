@@ -185,6 +185,9 @@ class LinkedWhileDeletedTest(TransactionTestCase):
                 Item.objects.get(pk=todo.pk), actor=ada, notes=sketch.markdown
             ),
             attachments.delete_unlinked,
+            # Skips the row being linked (``SKIP LOCKED``): no waiting, the
+            # attachment staying shows the lock
+            waits=False,
         )
         self.assertEqual(race.errors, {})
         self.assertTrue(Attachment.objects.filter(pk=sketch.pk, item=todo))
