@@ -4232,3 +4232,17 @@ following.
 - Lantern: "Mark all as read" reads all notifications of items the
   person sees now, not only what's listed: a cancelled-out pair is read
   too and shows in the read part (1; `lantern.md`).
+- Lantern: "Mark as unread" takes the newest read notification the
+  lantern shows (not a pair cancelling out); an unread item trashed or
+  hidden from someone pings their tabs too, without the item (2); "Mark
+  all as read" reads up to the newest notification shown, on the page
+  what its "mentions only" filter selects (3; "Older" pages read all,
+  all is all).
+- Doc titles keep a real mention's syntax and escape syntax that isn't
+  one, as "Add from text" (4); the API resolves `@Name` in the titles of
+  lists, messages, docs and files too, labels made safe (5).
+- Sign-in: an app gone during a sign-in drops the pending sign-in, back
+  to asking for a code (6); the help says connected Google or Microsoft
+  accounts stay (8).
+- Added to-dos: a carried adding counts only the to-dos that came with
+  the merge (7).
