@@ -645,6 +645,39 @@ class MergedTest(AddedTodosBase, TestCase):
         self.assertIn("Ada Example added 1 to-do.", body)
         self.assertNotIn("You were mentioned", body)
 
+    def test_watching_the_source_since_the_adding_isnt_told(self):
+        """A watcher the merge made of the target counts only if they
+        watched the source before the adding (decided 2026-12-11 by the
+        user, verification round 26, as ``carried_from``)"""
+        erin = person("Erin")
+        self.project.memberships.create(user=erin)
+        subscribe(self.bob, self.list)
+        self.add("- One\n- Two\n")
+        subscribe(erin, self.list)
+        self.merge()
+        self.assertTrue(Subscription.objects.filter(user=erin, item=self.target))
+        self.assertFalse(Notification.objects.filter(user=erin).exists())
+        self.assertNotIn(erin.email, self.mailed())
+
+    def test_a_mention_edited_out_after_watching_the_source_since(self):
+        """Mentioned, then watching the source after the adding: the
+        mention edited out after the merge, the adding doesn't tell them
+        as a watcher either (``notify.told_anyway()``, the same rule)"""
+        erin = person("Erin")
+        self.project.memberships.create(user=erin)
+        self.add(f"- Call {syntax(erin)}\n- Other\n")
+        subscribe(erin, self.list)
+        self.merge()
+        with self.captureOnCommitCallbacks(execute=True):
+            ops.update_todo(
+                self.todo(f"Call {syntax(erin)}"), actor=self.ada, title="Call"
+            )
+        self.assertFalse(
+            Notification.objects.filter(
+                user=erin, event__action=Action.ADDED_TODOS
+            ).exists()
+        )
+
     def test_emptied_then_merged_then_restored_tells_nobody(self):
         """Nothing left, nothing is told, also after a restore (found
         2026-12-10, verification round 24: carried anyway, the target's

@@ -258,3 +258,99 @@ class EmptyingRaceTest(TransactionTestCase):
         self.assertTrue(
             Notification.objects.filter(event=event, user=self.bob).exists()
         )
+
+
+class MovingSeveralRaceTest(TransactionTestCase):
+    """Several to-dos added from text by different addings, moved together
+    while their old list is merged: the move locks their addings' events
+    once, in ID order, as the merge does (found 2026-12-11, verification
+    round 26: locked per to-do, the second to-do's older event after the
+    first's newer one, the two deadlocked)"""
+
+    def setUp(self):
+        self.ada = person("Ada")
+        self.cleo = person("Cleo", client=True)
+        pitch = project("Pitch", members=[self.ada, self.cleo])
+        self.fair = project("Fair", members=[self.ada, self.cleo])
+        self.launch = ops.create_list(
+            project=pitch, title="Launch", creator=self.ada, visible=True
+        )
+        self.target = ops.create_list(
+            project=pitch, title="Target", creator=self.ada, visible=True
+        )
+        booth = ops.create_list(
+            project=self.fair, title="Booth", creator=self.ada, visible=True
+        )
+        self.inside = ops.create_list(
+            project=self.fair, title="Inside", creator=self.ada
+        )
+        cleo = mentions.syntax(self.cleo)
+        ops.add_from_text(self.launch, f"- Call {cleo}\n", actor=self.ada)
+        ops.add_from_text(self.launch, f"- Ask {cleo}\n", actor=self.ada)
+        self.y = Item.objects.get(title=f"Call {cleo}")
+        self.x = Item.objects.get(title=f"Ask {cleo}")
+        ops.move_todos_to([self.x, self.y], todolist=booth, actor=self.ada)
+
+    def test_moved_into_an_internal_list_while_merged(self):
+        def move():
+            ops.move_todos(
+                list(Item.objects.filter(pk=self.x.pk))
+                + list(Item.objects.filter(pk=self.y.pk)),
+                todolist=Item.objects.get(pk=self.inside.pk),
+                actor=self.ada,
+            )
+
+        race = Race(
+            move,
+            lambda: ops.merge_list(self.launch, into=self.target, actor=self.ada),
+            pause="biwak.activity.notify.still_mentioned",
+        )
+        self.assertEqual(race.errors, {})
+        # Out of Cleo's sight: neither adding tells her, nothing is carried
+        for event in Event.objects.filter(action=Action.ADDED_TODOS):
+            self.assertEqual(event.item_id, self.launch.pk)
+            self.assertNotIn(self.cleo.pk, event.data.get("mentioned", ()))
+        self.assertFalse(Notification.objects.filter(user=self.cleo).exists())
+
+
+class TellingCarriedRaceTest(TransactionTestCase):
+    """A carried adding tells the target's watchers after the merge's
+    commit, under its event's lock: a trashing emptying it meanwhile
+    either waits, deleting what was written, or comes first, and nobody
+    is told (found 2026-12-11, verification round 26: read unlocked, the
+    target's watcher got a notification for the emptied adding, mailed
+    after a restore)"""
+
+    def setUp(self):
+        self.ada = person("Ada")
+        self.bob = person("Bob")
+        self.dan = person("Dan")
+        pitch = project("Pitch", members=[self.ada, self.bob, self.dan])
+        self.launch = ops.create_list(project=pitch, title="Launch", creator=self.ada)
+        self.target = ops.create_list(project=pitch, title="Target", creator=self.ada)
+        subscribe(self.bob, self.launch)
+        subscribe(self.dan, self.target)
+        ops.add_from_text(self.launch, "- One\n", actor=self.ada)
+        self.one = Item.objects.get(title="One")
+        # The merge's own telling after its commit held back for the race
+        self.carried = []
+        with patch("biwak.items.operations._tell_carried", self.carried.append):
+            ops.merge_list(self.launch, into=self.target, actor=self.ada)
+        self.assertEqual(len(self.carried), 1)
+
+    def test_trashed_while_telling(self):
+        race = Race(
+            lambda: ops._tell_carried(self.carried[0]),
+            lambda: ops.trash(Item.objects.get(pk=self.one.pk), actor=self.ada),
+            pause="biwak.activity.notify.notify",
+            waits=False,
+        )
+        self.assertEqual(race.errors, {})
+        adding = Notification.objects.filter(
+            user=self.dan, event__action=Action.ADDED_TODOS
+        )
+        self.assertFalse(adding.exists())
+        self.assertTrue(race.waited)
+        # Restored: told of the restore (watching), not of the adding
+        ops.restore(Item.objects.get(pk=self.one.pk), actor=self.ada)
+        self.assertFalse(adding.exists())

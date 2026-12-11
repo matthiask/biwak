@@ -157,7 +157,19 @@ source, the event in its history says where it went.
   counts as watching before the mention, a mention edited out (or its
   to-do out of sight) before or after the merge tells a watcher of the
   target alike (found 2026-12-11, verification round 25: after the merge,
-  a watcher since the adding was forgotten). A carried adding counts only the
+  a watcher since the adding was forgotten). A watcher the merge made of
+  the target counts for a carried adding only if they watched the source
+  before the adding, as `carried_from` asks (decided 2026-12-11 by the
+  user, verification round 26): one subscribed to the source after the
+  adding isn't told, nor told anyway when a mention of them is edited
+  out; `carried_at` is when the merge began, before its subscriptions.
+  The carry tells after the merge's commit, under the event's row lock,
+  read then (found 2026-12-11, verification round 26: read unlocked, a
+  trashing emptying the adding meanwhile left the target's watcher a
+  notification, mailed after a restore): what changes who's told of the
+  adding (its to-dos trashed or moved, a mention edited out) locks the
+  row too, waits and forgets what was written, or came first and is
+  read. A carried adding counts only the
   to-dos that came with the merge (decided 2026-12-10 by the user,
   verification round 24: one moved into the target before, whose
   watchers were told "moved in", was counted again): those of the
