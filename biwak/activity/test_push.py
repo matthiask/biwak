@@ -183,11 +183,11 @@ class WhatPushesTest(PushBase):
         ((_endpoint, payload),) = self.pushed()
         self.assertEqual(payload["title"], "To-dos")
         self.assertEqual(payload["body"], "Ada Example assigned you 2 to-dos.\nWebsite")
-        # The newest notification's to-do is read, never the batch
+        # Reads the batch's lantern entry
         newest = Notification.objects.filter(user=self.bob).latest("created_at", "pk")
         self.assertEqual(
             payload["url"],
-            reading.read_url("https://biwak.example.org/todos/", newest),
+            reading.read_url("https://biwak.example.org/todos/", newest, entry=True),
         )
 
     def test_not_other_changes(self):

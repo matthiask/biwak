@@ -144,7 +144,9 @@ Seite „Alle Benachrichtigungen“ hat die ganze Liste, gleich gruppiert
   ihn ungelesen. Lesezeichen setzen und abonnieren zählen auch nicht.
 - **Einem Link in einer Mail oder einer Push-Benachrichtigung folgen
   liest ihn:** den Eintrag, den du öffnest (in einer täglichen
-  Zusammenfassung den, dessen Link du folgst), wenn du angemeldet bist.
+  Zusammenfassung den, dessen Link du folgst; bei mehreren Dateien oder
+  To-dos aufs Mal alle, oder nur den, dessen Link du folgst), wenn du
+  angemeldet bist.
   Abgemeldet wird er gelesen, sobald du dich angemeldet hast.
 - Einträge mit Lesezeichen und Benachrichtigungen bleiben in einem
   Abschnitt „Lesezeichen“.

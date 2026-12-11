@@ -172,8 +172,11 @@ verification round 2).
   gone or no longer visible: nothing is read, only the redirect. Each
   link carries the token of the newest notification about its item: a
   digest's items each their own; a batch's to-dos or files each their
-  own, the batch's own link (the folder, the list, the to-dos page) the
-  newest notification's, reading that one item. Settings and
+  own, reading only their item; the batch's own link (the folder, the
+  list, the to-dos page) the newest notification's with an `"entry"`
+  flag in the signed token, reading the batch's lantern entry as
+  following it there does (`entry_items()`, `lantern_open`; decided
+  2026-12-11 by the user: the batch is one lantern entry). Settings and
   unsubscribe links carry none; mail replies and the API are unchanged.
 - **Entries are links** (decided 2026-11-21: the address shows on
   hovering and opens in a new tab) to the item, at the comment where it

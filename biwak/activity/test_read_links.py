@@ -200,23 +200,41 @@ class ReadLinksTest(MailsBase):
         self.client.get(url.removeprefix("https://biwak.example.org").split("#")[0])
         self.assertEqual(self.unread(), ["Buy pegs"])
 
-    def test_a_batchs_links_read_one_item_each(self):
-        """The to-dos of one "Assign…": each linked with its own token, the
-        batch's link (the to-dos page) reads the newest one's to-do, never
-        the batch"""
+    def assign_both(self):
+        """The to-dos of one "Assign…" mailed to Bob, and a comment on a
+        third to-do; the mail's links"""
+        third = ops.create_todo(
+            todolist=self.shared, title="Rent a van", creator=self.ada
+        )
+        subscribe(self.bob, third)
+        self.comment(third)
         self.act(
             lambda: ops.assign_todos(
                 [self.todo, self.other], [self.bob], actor=self.ada
             )
         )
         self.send(timezone.now() + dt.timedelta(minutes=11))
-        links = self.mailed_links()
+        message = next(
+            m for m in mail.outbox if m.to == [self.bob.email] and "to-dos" in m.subject
+        )
+        mail.outbox.clear()
+        return LINK.findall(message.body)
+
+    def test_a_batchs_todo_link_reads_only_its_todo(self):
+        links = self.assign_both()
         (link,) = [
             found for found in links if found.startswith(f"/todos/{self.todo.pk}/")
         ]
         self.client.force_login(self.bob)
         self.client.get(link)
-        self.assertEqual(self.unread(), ["Buy pegs"])
+        self.assertEqual(self.unread(), ["Buy pegs", "Rent a van"])
+
+    def test_a_batchs_own_link_reads_its_entry(self):
+        """As following the batch's entry in the lantern (decided 2026-12-11
+        by the user): all its to-dos, nothing else"""
+        links = self.assign_both()
         (batch,) = [found for found in links if found.startswith("/todos/?")]
-        self.client.get(batch)
-        self.assertEqual(self.unread(), [])
+        self.client.force_login(self.bob)
+        response = self.client.get(batch)
+        self.assertRedirects(response, "/todos/", fetch_redirect_response=False)
+        self.assertEqual(self.unread(), ["Rent a van"])

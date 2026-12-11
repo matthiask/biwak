@@ -718,8 +718,8 @@ def _batch(notifications, user):
         "batch": batch,
         "title": batch.title,
         "subject": batch.subject,
-        # Reads one item, the newest notification's, never the batch
-        "url": read_url(absolute(batch.url), _newest(notifications)),
+        # Reads the batch's lantern entry, as following it there does
+        "url": read_url(absolute(batch.url), _newest(notifications), entry=True),
         # To-dos assigned together may be of several projects
         "project": batch.project or "Biwak",
         "line": batch.line,

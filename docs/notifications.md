@@ -121,8 +121,9 @@ the same way (newest first, unread and read entries apart), with
   feed, a list or search leaves it unread. Bookmarking and
   subscribing don't count either.
 - **Following a mail's or a push notification's link reads it:** the
-  item you open (in a daily summary the one whose link you follow),
-  when you're signed in. Signed out, it's read once you've signed in.
+  item you open (in a daily summary the one whose link you follow; for
+  several files or to-dos at once, all of them, or only the one whose
+  link you follow), when you're signed in. Signed out, it's read once you've signed in.
 - Bookmarked items with notifications stay in a "Bookmarked" section.
 - Rows on Home with unread notifications are marked and read in the
   same way.
