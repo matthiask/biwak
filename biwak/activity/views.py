@@ -675,19 +675,26 @@ def lantern_count(request):
 
 
 @require_POST
-def lantern_open(request, pk):
+def lantern_open(request, pk, *, entry=True):
     """Following an entry: reads the notifications of its item (all of
     them: the entry stands for the item). The entries are links to where
     they apply, and frontend/lantern.js posts here in the background when
     one is followed (204); a plain post redirects there. Posting only, so
     another site can't read somebody's notifications by linking here
-    (decided 2026-11-21); GET answers 405."""
+    (decided 2026-11-21); GET answers 405. Not ``entry``
+    (``lantern_open_item``): only the notification's item, for a row
+    showing an item on another page (Home, a to-do's title, a due
+    check-in, a bookmark), never the rest of its batch (decided 2026-12-11
+    by the user, verification round 25)."""
     notification = lantern_module.notifications_for(request.user).filter(pk=pk).first()
     if notification is None:
         raise Http404
     # The entry stands for its item, or the files uploaded together
     lantern_module.read(
-        request.user, items=lantern_module.entry_items(request.user, notification)
+        request.user,
+        items=lantern_module.entry_items(request.user, notification)
+        if entry
+        else [notification.event.item],
     )
     if request.headers.get("HX-Request"):
         return HttpResponse(status=204)

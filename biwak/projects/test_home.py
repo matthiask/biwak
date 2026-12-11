@@ -524,7 +524,7 @@ class UnreadTest(HomeTestCase):
         response = self.page(self.bob)
         self.assertContains(response, "wb-lantern-unread")
         self.assertContains(
-            response, f'data-lantern-read="/lantern/{self.notification.pk}/"'
+            response, f'data-lantern-read="/lantern/{self.notification.pk}/item/"'
         )
 
     def test_rows_without_are_plain(self):
@@ -547,6 +547,35 @@ class UnreadTest(HomeTestCase):
         )
         self.assertEqual(lantern.unread_count(self.bob), 0)
         self.assertNotContains(self.client.get("/"), "wb-lantern-unread")
+
+    def test_following_a_row_of_a_batch_reads_only_its_item(self):
+        """Two to-dos of one "Assign…": following one's row reads that
+        to-do, the other stays unread (decided 2026-12-11 by the user,
+        verification round 25: it read the whole batch); the lantern's
+        entry reads both"""
+        first = self.todo("Cook", days=0)
+        other = self.todo("Wash up", days=0)
+        Notification.objects.all().delete()
+        with self.captureOnCommitCallbacks(execute=True):
+            ops.assign_todos([first, other], [self.bob], actor=self.ada)
+        notification = Notification.objects.get(user=self.bob, event__item=other)
+        url = f"/lantern/{notification.pk}/item/"
+        self.assertContains(self.page(self.bob), f'data-lantern-read="{url}"')
+        self.client.force_login(self.bob)
+        response = self.client.post(url, headers={"hx-request": "true"})
+        self.assertEqual(response.status_code, 204)
+        self.assertEqual(
+            list(
+                Notification.objects.filter(user=self.bob, read_at=None).values_list(
+                    "event__item", flat=True
+                )
+            ),
+            [first.pk],
+        )
+        # The lantern's entry stands for the batch
+        Notification.objects.update(read_at=None)
+        self.client.post(f"/lantern/{notification.pk}/", headers={"hx-request": "true"})
+        self.assertFalse(Notification.objects.filter(read_at=None).exists())
 
     def test_reading_in_the_lantern_removes_the_mark_and_unread_brings_it_back(self):
         self.client.force_login(self.bob)

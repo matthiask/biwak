@@ -82,10 +82,14 @@ unread mark on rows, without a section of their own (decided
   `Bookmark`; no "seen on Home".
 - **Opening reads, as in the lantern:** a row whose item has unread
   notifications for me carries the unread mark and
-  `data-lantern-read` (`/lantern/<notification>/`, POST only), which
+  `data-lantern-read` (`/lantern/<notification>/item/`, POST only), which
   `frontend/lantern.js` posts when the link is followed
-  (`lantern.unread_by_item()`). The feed, lists and mails still read
-  nothing.
+  (`lantern.unread_by_item()`). It reads only the row's item, never the
+  rest of a batch its newest notification is in (one "Assign…" of two
+  to-dos; decided 2026-12-11 by the user, verification round 25: it read
+  the whole batch); the same for a to-do's title
+  (`items/_todo_title.html`), a due check-in (`checkins/_due.html`) and
+  a bookmark's row. The feed, lists and mails still read nothing.
 - **Acting reads, looking doesn't** ("Reading by acting", `lantern.md`):
   completing a to-do on Home reads its notifications; loading Home or
   bookmarking reads nothing.

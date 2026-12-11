@@ -156,7 +156,10 @@ verification round 2).
   somebody's notifications. Without JavaScript, or "Open in new tab"
   from the context menu, nothing is read: "Mark as read" covers that.
 - **Home's rows** with unread notifications (`dashboard.md`) are the
-  lantern's entries on another page and read the same way.
+  lantern's entries on another page and read the same way, but only
+  their own item (`/lantern/<id>/item/`, `lantern_open_item`): a row is
+  an item, never a batch (decided 2026-12-11 by the user, verification
+  round 25); the lantern's entries read their entry.
 - **Mark as unread** per item brings back the notifications read
   together with its latest one, so the entry is unread as a whole. The
   latest the lantern shows unread then: not a completing and reopening

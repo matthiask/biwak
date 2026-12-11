@@ -319,8 +319,10 @@ def prepare(notifications, user):
 def unread_by_item(user, item_ids):
     """``{item ID: newest unread notification}`` of the items among
     ``item_ids``, with ``read_url`` (following a link to the item posts
-    there, which reads its notifications); the same rules as the menu. Two
-    queries at most, for any number of items. Home marks its rows with it
+    there, which reads its notifications, only the item's: never the rest
+    of a batch the notification is in, decided 2026-12-11 by the user,
+    verification round 25); the same rules as the menu. Two queries at
+    most, for any number of items. Home marks its rows with it
     (specs/dashboard.md)."""
     if not item_ids:
         return {}
@@ -330,7 +332,7 @@ def unread_by_item(user, item_ids):
     )
     result = {}
     for notification in found:
-        notification.read_url = reverse("lantern_open", args=[notification.pk])
+        notification.read_url = reverse("lantern_open_item", args=[notification.pk])
         result.setdefault(notification.event.item_id, notification)
     return result
 
