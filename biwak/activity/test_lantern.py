@@ -1265,6 +1265,48 @@ class CountByItemsTest(LanternTestCase):
                 )
                 self.assertEqual(lantern.unread_count(self.bob), 1)
 
+    def test_following_an_entry_reads_its_chain_as_the_menu_shows_it(self):
+        """Three moves A, B, C of two to-dos each into one list, each within
+        ``MERGE_AFTER`` of the one before, B read alone: the menu shows A
+        and C apart (16 minutes), following A reads A only (found
+        2026-12-11, verification round 25: chained with the read B, it read
+        C too)"""
+        launch = ops.create_list(project=self.project, title="Launch", creator=self.ada)
+        set_level_override(self.bob, NotificationLevel.EVERYTHING, item=launch)
+        batches = [
+            [
+                ops.create_todo(
+                    todolist=self.internal, title=f"{name}{n}", creator=self.ada
+                )
+                for n in [1, 2]
+            ]
+            for name in "ABC"
+        ]
+        Notification.objects.all().delete()
+        start = timezone.now()
+        for minutes, todos in zip([0, 8, 16], batches, strict=True):
+            with time_machine.travel(start + dt.timedelta(minutes=minutes)):
+                self.act(
+                    lambda todos=todos: ops.move_todos(
+                        todos, todolist=launch, actor=self.ada
+                    )
+                )
+        lantern.read(self.bob, items=batches[1])
+        _marks, unread, _read, _more = lantern.menu(self.bob)
+        self.assertEqual(len(unread), 2)
+        a = Notification.objects.get(user=self.bob, event__item=batches[0][0])
+        self.client.force_login(self.bob)
+        self.client.post(
+            reverse("lantern_open", args=[a.pk]), headers={"HX-Request": "true"}
+        )
+        self.assertEqual(
+            {
+                n.event.item.title
+                for n in Notification.objects.filter(user=self.bob, read_at=None)
+            },
+            {"C1", "C2"},
+        )
+
     def test_only_bookmarked_items_unread_the_menu_marks_all_read(self):
         """Whenever the badge counts something (decided 2026-12-09 by the
         user, verification round 23: only bookmarked items unread, the

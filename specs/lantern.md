@@ -96,7 +96,11 @@ verification round 2).
   `notifications.md`). A bookmarked file (or to-do) of a batch is an
   entry of its own under "Bookmarked": following either reads only its
   own (`entry_items()`; found 2026-12-10, verification round 24:
-  following one read the other).
+  following one read the other). Following an entry reads the entry as
+  the menu chains it: among the unread notifications (with the read ones
+  of items still unread), not with batches read alone in between (found
+  2026-12-11, verification round 25: three batches A, B, C, B read
+  alone, following A read C too).
 - **Completing and reopening back and forth** (decided 2026-11-21): of
   the unread notifications, those of a person's consecutive completing
   and reopening of an item don't show when they cancel out; otherwise
