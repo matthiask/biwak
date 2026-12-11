@@ -616,7 +616,11 @@ on the hot path.
     for committed ones with their change kept); only then: a session still
     there failing to save (a lock timeout, a lost connection) raises as in
     Django (found 2026-12-10, the risks of verification round 24: every
-    failure was swallowed). Creating a project takes no lock a
+    failure was swallowed). Such a request is answered without setting the
+    session's cookie (`accounts.sessions.SessionMiddleware`; found
+    2026-12-11, verification round 25: Django set the ended key's cookie
+    again, over the new session a sign-in in another tab had made by
+    cycling the key, signed out right after signing in). Creating a project takes no lock a
     deactivation holds: such a request waits only for the person's row
     (its membership's key) and finishes after it, a new project with its
     creator inactive, as a session's request always could. The order check makes it the first
