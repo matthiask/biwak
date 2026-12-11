@@ -180,7 +180,12 @@ Decisions (2026-11-20 unless dated):
   they can't open, a limited one: verification round 2, 2026-11-28, the
   API named it). The source list is visible anyway,
   since the to-do is. In the API a client's `data` has `to` and `to_id`
-  only for a visible list.
+  only for a visible list. The current title is shown as the reader
+  reads it (`feed.shown_titles()`, `Item.shown_title`): its mentions with
+  the current name for those who may know the person, else the label,
+  in the feed, the timeline and mails, and so are a list merge's lists
+  (found 2026-12-11, verification round 26: the stored labels showed);
+  the API's `to`, `from_list` and `to_list` stay the stored titles.
 - **Moves between groups** (a board column) are a `moved` event with the
   group and the list ("Ada moved 'Order the tent' to Done"), for
   everybody who sees the to-do, in mails too. The same person moving the

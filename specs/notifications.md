@@ -294,8 +294,10 @@ outside changed nothing but fields the batch changed (decided
   title stored apart from its item, a doc version's, is read with the
   doc as item (`|title_for:item`, decided 2026-12-11 by the user,
   verification round 25: the versions showed the stored labels). The
-  palette's jumps and bookmarks too (found 2026-12-11, verification
-  round 26: they showed the stored labels).
+  palette's jumps and bookmarks, and the lists the feed's, the
+  timeline's and mails' moves and merges name (`feed.shown_titles()`)
+  too (found 2026-12-11, verification round 26: they showed the stored
+  labels).
 - **Typing `@`** in a field with `data-mentions="URL"`
   (`frontend/mentions.js`): a list of people filtered by first, last and
   short name and email; Up/Down, Enter or a click, Escape. Endpoints:

@@ -430,15 +430,19 @@ def add_target_lists(events, user):
     staff fall back to the title at the time for lists they can't find any
     more, externals (who may not see that project) don't. Not for a list
     in a project the viewer can't open (a limited one; found 2026-11-28,
-    verification round 2)."""
+    verification round 2). The title is the stored one (the API's);
+    ``event.target_list_shown`` as the viewer reads it (``shown_titles()``)."""
     moves = [e for e in events if e.action == Action.MOVED and e.data.get("to")]
     ids = {e.data.get("to_id") for e in moves} - {None}
-    lists = dict(
-        Item.objects
+    found = {
+        item.pk: item
+        for item in Item.objects
         .visible_to(user)
         .filter(pk__in=ids, kind=Kind.LIST)
-        .values_list("pk", "title")
-    )
+        .select_related("project")
+    }
+    lists = {pk: item.title for pk, item in found.items()}
+    shown = shown_titles(found.values(), user)
     old_titles = None  # Whether the viewer gets them, asked once if needed
     closed = None  # The lists in projects the viewer can't open, likewise
     for event in moves:
@@ -456,9 +460,13 @@ def add_target_lists(events, user):
             if old_titles and event.data.get("to_id") not in closed:
                 title = event.data["to"]
         event.target_list = title or ""
+        # The title at the time with its labels, without its list
+        event.target_list_shown = shown.get(event.data.get("to_id")) or (
+            mentions.plain(title, markdown=False) if title else ""
+        )
     for event in events:
         if not hasattr(event, "target_list"):
-            event.target_list = ""
+            event.target_list = event.target_list_shown = ""
     add_target_groups(events, user)
     add_projects(events, user)
     add_merged_lists(events, user)
@@ -468,23 +476,41 @@ def add_merged_lists(events, user):
     """``event.source_list`` and ``event.target_list_name`` of a list
     merged into another (specs/merging-lists.md): their current titles,
     each only if the viewer sees the list now (the source in the trash
-    too), else "". One query for all events."""
+    too), else "". One query for all events. The titles are the stored
+    ones (the API's); ``event.source_list_shown`` and
+    ``event.target_list_name_shown`` as the viewer reads them
+    (``shown_titles()``)."""
     merges = [e for e in events if e.action == Action.MERGED and "to_list_id" in e.data]
     ids = {e.data.get(key) for e in merges for key in ("from_list_id", "to_list_id")}
     ids -= {None}
-    titles = (
-        dict(
+    found = (
+        list(
             Item.objects
             .visible_to(user, with_trashed=True)
             .filter(pk__in=ids, kind=Kind.LIST)
-            .values_list("pk", "title")
+            .select_related("project")
         )
         if ids
-        else {}
+        else []
     )
+    titles = {item.pk: item.title for item in found}
+    shown = shown_titles(found, user)
     for event in events:
-        event.source_list = titles.get(event.data.get("from_list_id"), "")
-        event.target_list_name = titles.get(event.data.get("to_list_id"), "")
+        source, target = event.data.get("from_list_id"), event.data.get("to_list_id")
+        event.source_list = titles.get(source, "")
+        event.target_list_name = titles.get(target, "")
+        event.source_list_shown = shown.get(source, "")
+        event.target_list_name_shown = shown.get(target, "")
+
+
+def shown_titles(items, user):
+    """``{ID: title}`` of the lists as ``user`` reads them
+    (``Item.shown_title``: mentions with the current name for those who may
+    know the person, else the label; found 2026-12-11, verification round
+    26: the moves' and merges' lines showed the stored labels). A query or
+    two per title with a mention."""
+    with mentions.reading_as(user):
+        return {item.pk: item.shown_title for item in items}
 
 
 def add_target_groups(events, user):
