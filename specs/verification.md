@@ -4444,3 +4444,21 @@ mentions, no CLI commands for the other titles' PATCH.
 10. Lists' titles: their forms don't offer `@` (messages' and files' do),
     so a mention made by the API shows as syntax there. Offer it?
     Recommended: yes.
+
+**Decided** (2026-12-11, the user):
+
+- Sign-in: a pending sign-in dropped because the app went away goes back
+  to asking for a code without a word (1); a person deactivated at the
+  app's step keeps the 403 page, the pending sign-in isn't dropped (2);
+  the second tab turning the app on says "An authenticator app is on
+  already" (3).
+- Lantern: an unread item coming back into sight pings the tabs of who
+  sees it again, without the item (4); following a row on Home, a to-do's
+  title or a due check-in reads only that item (5); the triage skill
+  names the notification's top-level `created_at` for `--until` (6).
+- Added to-dos: a skipped, unread notification counts as waiting for a
+  merge's carry and comes back with the to-dos (7); an adding emptied and
+  restored before the merge tells nobody, the target's watchers included
+  (8).
+- Titles: doc versions' titles are read with the doc as item (9); lists'
+  title fields offer `@` as messages' do (10).
