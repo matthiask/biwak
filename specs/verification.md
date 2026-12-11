@@ -4483,7 +4483,6 @@ To fix 4, `accounts.sessions.SessionMiddleware` answers a request whose
 session ended meanwhile without setting its cookie (shown with another
 tab's sign-in cycling the key mid-request). Decision 3: "An authenticator
 app is on already", also when the page is opened again.
-||||||| 4c368a79
 
 Built (2026-12-11, `fix41-titles`): To fix 10 and 11 at their cause,
 `Item.shown_title` (what `{{ item }}`, `str(item)` and `|item_title`
