@@ -4568,3 +4568,16 @@ stays, so a copied mention shows as a name, not syntax; a mention picked
 in the copy form that the source's title didn't have is told as in a new
 list's title, the copied ones aren't (copying a template doesn't tell
 anybody again).
+
+Built (2026-12-11, `fix42-lantern-page`): the lantern page groups its
+entries as the menu, unread and read apart, also without "Unread" and on
+"Older" pages (shown with the A, B, C moves of `fix41-lantern`, B read
+alone: the page showed one entry of all six to-dos; now A and C unread,
+B read, and following A or C reads only it). The menu and the page share
+`lantern.entries()` (`by_item()` on each side); the page's sides come
+from `unread_items()`, the same as `entry_items()`: an item with an
+unread notification on another page has its read ones on this page on
+the unread side, so following them reads what the menu would. The API's
+listing and the CLI's `biwak lantern` list notifications flat (the CLI
+rows per item, read and unread of one item together, as the menu), left
+as they are.
