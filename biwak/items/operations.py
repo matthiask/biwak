@@ -3202,7 +3202,9 @@ def people_plan(assignees, subscribers, project, visible, *, inactive=False):
 def copy_title(title, project):
     """The list's own title, " (copy)", " (copy 2)" … only when ``project``
     has a list of that name already, ignoring case (decided 2026-11-22);
-    lists in the trash don't count"""
+    lists in the trash don't count. Cut for the suffix before a mention,
+    not inside its syntax (found 2026-12-11, verification round 25), as
+    doc titles' ``_cut()``"""
     taken = {
         t.lower()
         for t in Item.objects
@@ -3217,10 +3219,25 @@ def copy_title(title, project):
             if number == 1
             else gettext(" (copy %(number)d)") % {"number": number}
         )
-        candidate = title[: Item._meta.get_field("title").max_length - len(suffix)]
+        candidate = _cut_title(
+            title, Item._meta.get_field("title").max_length - len(suffix)
+        )
         candidate += suffix
         number += 1
     return candidate
+
+
+def _cut_title(title, chars):
+    """At most ``chars`` characters of the title, before a mention the cut
+    would fall into"""
+    if len(title) <= chars:
+        return title
+    cut = title[:chars]
+    for match in mentions.MENTION.finditer(title):
+        if match.start() < chars < match.end():
+            cut = title[: match.start()].rstrip()
+            break
+    return cut
 
 
 def open_todos(list_item):
