@@ -8,7 +8,7 @@ decided 2026-11-28 by the user).
 **Status:** spec written (2026-11-28); rounds 1, 2 and 3 run on
 2026-11-28; round 2's questions were answered and built the same day,
 round 3's too; rounds 4 and 5 and a second check of the risks run,
-decided and built on 2026-11-29; round 6 run, decided and built on 2026-11-29; round 7 run, decided and built on 2026-11-29; round 8 run, decided and built on 2026-11-29; round 9 run, decided and built on 2026-11-29; round 12 run, decided and built on 2026-12-02; round 13 run, decided and built on 2026-12-02, its and round 12's risks checked, decided and built the same day; round 14 run, decided and built on 2026-12-03, its risks checked, decided and built the same day; round 15 run, decided and built on 2026-12-04; rounds 16 and 17 and their risks run, decided and built the same day; round 18 run, decided and built on 2026-12-05; round 19 run, decided and built on 2026-12-07; round 20 run, decided and built on 2026-12-08; round 21 run, decided and built on 2026-12-08; round 22 run, decided and built on 2026-12-09; round 23 run, decided and built on 2026-12-09, its risks checked the same day, decided and built on 2026-12-10; round 24 run, decided and built on 2026-12-10; round 25 run, decided and built on 2026-12-11; round 26 run on 2026-12-11. What's open now is under "Open now";
+decided and built on 2026-11-29; round 6 run, decided and built on 2026-11-29; round 7 run, decided and built on 2026-11-29; round 8 run, decided and built on 2026-11-29; round 9 run, decided and built on 2026-11-29; round 12 run, decided and built on 2026-12-02; round 13 run, decided and built on 2026-12-02, its and round 12's risks checked, decided and built the same day; round 14 run, decided and built on 2026-12-03, its risks checked, decided and built the same day; round 15 run, decided and built on 2026-12-04; rounds 16 and 17 and their risks run, decided and built the same day; round 18 run, decided and built on 2026-12-05; round 19 run, decided and built on 2026-12-07; round 20 run, decided and built on 2026-12-08; round 21 run, decided and built on 2026-12-08; round 22 run, decided and built on 2026-12-09; round 23 run, decided and built on 2026-12-09, its risks checked the same day, decided and built on 2026-12-10; round 24 run, decided and built on 2026-12-10; round 25 run, decided and built on 2026-12-11; round 26 run, decided and built on 2026-12-11. What's open now is under "Open now";
 the rounds below are the history (each open list says where it was
 settled).
 
@@ -4700,3 +4700,37 @@ confirming is (5); a watcher made by a merge counts for a carried adding
 only if they watched the source before the adding (6); " (copy)"
 compares shown titles, mentions by person (7); search matches what the
 page shows, never the mention syntax (8).
+
+Built (2026-12-11, `fix43-people`, `fix43-lantern`, `fix43-mails`,
+`fix43-titles`): to fix 1, `reading.middleware` redirects to
+`escape_leading_slashes(escape_uri_path(request.path))`, so `//`, `///`
+and `/\` stay on the site and `%3F`/`%23` stay in the path (the risk
+shown); 2 with decisions 1–3, a batch's token signs the newest
+notification's ID with the batches' IDs and reads those batches'
+notifications up to it, still unread or not, nothing chained in since,
+no bookmarked item (an entry of its own, as in the lantern; chosen on
+the way); old batch tokens read nothing (none sent: not deployed); 3
+with decision 4, the rename page answers 404 (the other allauth pages
+through the include checked: nothing else of the kind); decision 5 in
+`two-factor.md`; 4, `forget_left()` locks all its to-dos' addings'
+events at once in ID order (`_lock_addings()`), closing round 25's two
+passes too; 5, `_tell_carried()` runs in its own transaction holding
+the event's row, reading `emptied` and who to tell under it (covers the
+mention edited out); decision 6, `carried_at` taken before the merge's
+subscriptions and `_tell_carried()` telling only the mentioned and
+`told_anyway()`'s; 6, the palette's hits and bookmarks use
+`shown_title`; 7, the feed's, the timeline's and the mails' move and
+merge lines read the lists' titles for their reader
+(`feed.shown_titles()`), the API's stay stored; decision 7,
+`copy_title()` compares by `_title_key()` (case, mentions by person);
+decision 8, the eight text indexes rebuilt with mentions reduced to
+`@Label` (`search` 0002), current names matched through `Mention` rows
+where the searcher reads them (`named()`, `mentioning()`), excerpts
+rendered with the item.
+
+**Left open after building:** a stored label still matches for a
+searcher who reads the current name (stopping it would need the label
+per mention); mentions without a `Mention` row (typed by hand, or of a
+person who couldn't see the item then) are found by their label only;
+search queries in the test database take seconds of PostgreSQL JIT
+(older than this round).
