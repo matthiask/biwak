@@ -515,7 +515,10 @@ def told_anyway(event, user_id, since):
         # (``carried_at``), whom the carry tells when their mention is gone
         # before it (found 2026-12-11, verification round 25: the to-dos
         # came into the target at the merge, a watcher since the mention
-        # was told or not depending on the order)
+        # was told or not depending on the order). ``carried_at`` is when the
+        # merge began: a watcher it made, watching the source only since
+        # the adding, doesn't count (decided 2026-12-11 by the user,
+        # verification round 26), as ``_tell_carried()`` decides
         target_since = since
         if carried_at := event.data.get("carried_at"):
             target_since = max(since, dt.datetime.fromisoformat(carried_at))

@@ -4096,8 +4096,11 @@ def merge_list(source, *, into, actor, key=None):
         # The merge's, not activity for stale to-dos (decided 2026-12-02 by
         # the user, verification round 13)
         unassign_hidden(pks, actor=actor, incidental=True)
+    # Before the merge's subscriptions: those it makes are later than the
+    # carry (``_carry_additions()``'s ``carried_at``)
+    carried_at = timezone.now()
     _merge_subscribers(source, target)
-    _carry_additions(source, target, pks)
+    _carry_additions(source, target, pks, at=carried_at)
     names = {
         "from_list": source.title,
         "from_list_id": source.pk,
@@ -4120,7 +4123,7 @@ def merge_list(source, *, into, actor, key=None):
     return target
 
 
-def _carry_additions(source, target, merged):
+def _carry_additions(source, target, merged, *, at):
     """The source's to-dos added from text whose mail hasn't gone yet
     (``added_todos`` events with a notification still waiting, or none
     mailed and no older than a mail waits, ``MERGE_AFTER``) are the
@@ -4144,7 +4147,11 @@ def _carry_additions(source, target, merged):
     those of the adding elsewhere then (``not_carried``) count only where
     they mention the reader (``mails.added_count()``), one moved into the
     target before told its watchers "moved in" already (decided 2026-12-10
-    by the user, verification round 24)."""
+    by the user, verification round 24). ``at``: when the merge began,
+    before it subscribed the source's watchers to the target
+    (``carried_at``): watching the target since doesn't count as watching
+    it before the carry (decided 2026-12-11 by the user, verification
+    round 26)."""
     from biwak.accounts.models import MailDelivery
     from biwak.activity.mails import MAILABLE, MERGE_AFTER, SKIPPED_UNREAD
     from biwak.activity.models import Notification
@@ -4205,7 +4212,7 @@ def _carry_additions(source, target, merged):
         event.data["carried_from"] = [*event.data.get("carried_from", ()), source.pk]
         # When: watching the target before counts too (found 2026-12-11,
         # verification round 25)
-        event.data["carried_at"] = timezone.now().isoformat()
+        event.data["carried_at"] = at.isoformat()
         if "added" in event.data:
             event.data["not_carried"] = sorted(set(event.data["added"]) - set(merged))
         Event.objects.filter(pk=event.pk).update(item=target, data=event.data)
@@ -4234,10 +4241,16 @@ def _tell_carried(event_pk):
     verification round 26: read unlocked, a trashing emptying it meanwhile
     left the target's watcher a notification, mailed after a restore). No
     project's lock: nothing else is locked meanwhile, as the events' rows
-    come after the projects' and items' locks (specs/notifications.md)."""
+    come after the projects' and items' locks (specs/notifications.md).
+
+    A watcher counts as ``notify.told_anyway()`` says of one watching
+    since the adding: the target's before the carry, a list it was carried
+    from before the adding; a watcher the merge made, watching the source
+    only since the adding, isn't told (decided 2026-12-11 by the user,
+    verification round 26)."""
     from biwak.activity.mails import added_count
     from biwak.activity.models import Notification
-    from biwak.activity.notify import candidates, notify
+    from biwak.activity.notify import candidates, notify, told_anyway
 
     with transaction.atomic():
         event = (
@@ -4252,12 +4265,17 @@ def _tell_carried(event_pk):
         told = set(
             Notification.objects.filter(event=event).values_list("user", flat=True)
         )
+        mentioned = set(event.data.get("mentioned", ()))
         notify(
             event_pk,
             only={
                 user.pk
                 for user in candidates(event).exclude(pk__in=told)
                 if added_count(event, user)
+                and (
+                    user.pk in mentioned
+                    or told_anyway(event, user.pk, event.created_at)
+                )
             },
         )
 

@@ -219,7 +219,9 @@ disabled and the preview says why.
   tells nobody, the target's watchers neither (decided 2026-12-11 by
   the user, verification round 25; `merging-lists.md`), also when the
   trashing comes while the merge tells (under the event's lock; found
-  2026-12-11, verification round 26). To-dos
+  2026-12-11, verification round 26). A merge's watchers of the target
+  who watched the source only since the adding aren't told of it
+  (decided 2026-12-11 by the user, verification round 26). To-dos
   trashed or moved together lock all their addings' events at once,
   in ID order (`notifications.md`). The whole list leaving the reader's
   sight (trashed, made internal, the reader removed from the project)
