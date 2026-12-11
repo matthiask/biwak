@@ -38,6 +38,12 @@ urlpatterns = [
     path("lantern/menu/", views.lantern_menu, name="lantern_menu"),
     path("lantern/count/", views.lantern_count, name="lantern_count"),
     path("lantern/<int:pk>/", views.lantern_open, name="lantern_open"),
+    path(
+        "lantern/<int:pk>/item/",
+        views.lantern_open,
+        {"entry": False},
+        name="lantern_open_item",
+    ),
     path("lantern/read/", views.lantern_read, name="lantern_read"),
     path("lantern/unread/", views.lantern_unread, name="lantern_unread"),
     path("lantern/bookmark/", views.lantern_bookmark, name="lantern_bookmark"),

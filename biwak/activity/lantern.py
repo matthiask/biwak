@@ -168,7 +168,11 @@ def entry_items(user, notification):
     notifications of that person's uploads there). A bookmarked item is an
     entry of its own, as the menu shows it, also one of a batch, and not in
     the batch's (found 2026-12-10, verification round 24: following one
-    read the other)."""
+    read the other). Chained on the notification's side of the menu, as
+    ``menu()`` does: among the unread ones with the read ones of items
+    still unread, or among the read ones of the items read (found
+    2026-12-11, verification round 25: chained with a batch read alone in
+    between, following one entry read the next one too)."""
     key = batch_key(notification)
     if key is None:
         return [notification.event.item]
@@ -188,10 +192,32 @@ def entry_items(user, notification):
             event__item__parent=parent,
             event__action=Action.CREATED,
         )
-    same = group_batches(
-        list(same.filter(event__data__has_key="batch").exclude(event__item__in=marked))
+    same = wanted(
+        list(same.filter(event__data__has_key="batch").exclude(event__item__in=marked)),
+        user,
     )
-    entry = next(n.batch_entry for n in same if n.pk == notification.pk)
+    # The items with unread notifications the lantern shows: the menu's
+    # unread entries, with their read notifications
+    unread = {
+        n.event.item_id
+        for n in wanted(
+            list(
+                notifications_for(user, unread=True).filter(
+                    event__item__in={n.event.item_id for n in same}
+                )
+            ),
+            user,
+        )
+    }
+    side = notification.event.item_id in unread
+    same = group_batches([n for n in same if (n.event.item_id in unread) == side])
+    entry = next(
+        (n.batch_entry for n in same if n.pk == notification.pk),
+        None,
+    )
+    if entry is None:
+        # Not shown (completing and reopening cancelled out): its item
+        return [notification.event.item]
     return [n.event.item for n in same if n.batch_entry == entry]
 
 
@@ -293,8 +319,10 @@ def prepare(notifications, user):
 def unread_by_item(user, item_ids):
     """``{item ID: newest unread notification}`` of the items among
     ``item_ids``, with ``read_url`` (following a link to the item posts
-    there, which reads its notifications); the same rules as the menu. Two
-    queries at most, for any number of items. Home marks its rows with it
+    there, which reads its notifications, only the item's: never the rest
+    of a batch the notification is in, decided 2026-12-11 by the user,
+    verification round 25); the same rules as the menu. Two queries at
+    most, for any number of items. Home marks its rows with it
     (specs/dashboard.md)."""
     if not item_ids:
         return {}
@@ -304,7 +332,7 @@ def unread_by_item(user, item_ids):
     )
     result = {}
     for notification in found:
-        notification.read_url = reverse("lantern_open", args=[notification.pk])
+        notification.read_url = reverse("lantern_open_item", args=[notification.pk])
         result.setdefault(notification.event.item_id, notification)
     return result
 

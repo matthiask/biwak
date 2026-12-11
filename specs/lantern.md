@@ -35,7 +35,9 @@ in the menu, only when something is unread (`lantern.any_unread()`).
 The API's `all` takes `until` (the `created_at` of the newest listed,
 to the millisecond) and `mentions`, `biwak lantern --all --until TIME
 [--mentions]` (CLI 0.102.0; decided 2026-12-10 by the user,
-verification round 24).
+verification round 24). The triage skill names the notification's
+top-level `created_at` for `--until`, not its event's (decided
+2026-12-11 by the user, verification round 25; CLI 0.102.1).
 `POST /api/v1/lantern/unread/` with `item_id` marks an item's entry
 unread as the menu does (`lantern.unread()`, never mailed), `biwak
 lantern --mark-unread ITEM` (decided 2026-11-28 by the user,
@@ -94,7 +96,11 @@ verification round 2).
   `notifications.md`). A bookmarked file (or to-do) of a batch is an
   entry of its own under "Bookmarked": following either reads only its
   own (`entry_items()`; found 2026-12-10, verification round 24:
-  following one read the other).
+  following one read the other). Following an entry reads the entry as
+  the menu chains it: among the unread notifications (with the read ones
+  of items still unread), not with batches read alone in between (found
+  2026-12-11, verification round 25: three batches A, B, C, B read
+  alone, following A read C too).
 - **Completing and reopening back and forth** (decided 2026-11-21): of
   the unread notifications, those of a person's consecutive completing
   and reopening of an item don't show when they cancel out; otherwise
@@ -150,7 +156,10 @@ verification round 2).
   somebody's notifications. Without JavaScript, or "Open in new tab"
   from the context menu, nothing is read: "Mark as read" covers that.
 - **Home's rows** with unread notifications (`dashboard.md`) are the
-  lantern's entries on another page and read the same way.
+  lantern's entries on another page and read the same way, but only
+  their own item (`/lantern/<id>/item/`, `lantern_open_item`): a row is
+  an item, never a batch (decided 2026-12-11 by the user, verification
+  round 25); the lantern's entries read their entry.
 - **Mark as unread** per item brings back the notifications read
   together with its latest one, so the entry is unread as a whole. The
   latest the lantern shows unread then: not a completing and reopening
@@ -274,7 +283,14 @@ socket per tab: the editor's); its lantern count is fetched on load.
   the commit), and a person whose organization or role changed gets a
   ping too (`access_changed()`): the badge and the favicon update live
   (decided 2026-12-10 by the user, verification round 24: they kept the
-  dot until the next page). The actor's own pages aren't told.
+  dot until the next page). The mirror: an unread item coming back into
+  sight (restored, made visible to clients again, moved back into a
+  project or into a list they see, the person added back to the project
+  or it open to all staff again) pings the tabs of those whose lantern
+  lists it again, without the item (`announce.lantern_found()`; a move
+  both ways, `lantern_moved()`; decided 2026-12-11 by the user,
+  verification round 25: it pinged nobody). The actor's own pages
+  aren't told.
 - **What changes:** on item pages comments, reactions, completing and
   reopening, the title and text (when not editing them oneself),
   assignees, the due date, trashing ("This isn’t here anymore: it was

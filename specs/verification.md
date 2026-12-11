@@ -4534,3 +4534,20 @@ items' locks, in ID order (`notifications.md`). Not closed: the risk of
 `_tell_carried()` after the commit, unlocked; `forget_mentions()` and
 `forget_emptied()` in one trashing lock their events in two passes, each
 in ID order, not one.
+
+Built (2026-12-11, `fix41-lantern`): to fix 5 (shown with the A, B, C
+moves of two to-dos each, 8 minutes apart, B read alone: following A
+read C too), `entry_items()` chains on the notification's side of the
+menu, the unread ones with the read ones of items still unread or the
+read ones of items read, after `wanted()`; and the decisions: 4,
+`announce.lantern_found()` (and `lantern_moved()` for both ways, the
+same comparison as `lantern_lost()`) on a restore, a list or item shown
+to clients again, a move to another project or list, a person added
+back to the project and a project open to all staff again (the
+importer's first run 1,708 queries); 5, rows outside the lantern
+(`unread_by_item()`: Home, to-do titles, due check-ins, bookmarks) post
+to `/lantern/<id>/item/` (`lantern_open_item`), which reads only the
+notification's item, the lantern's entries still read their entry; 6,
+the triage skill names the notification's top-level `created_at` (CLI
+0.102.1). Left as it was: merging projects moves items without a
+lantern ping either way (not checked here).

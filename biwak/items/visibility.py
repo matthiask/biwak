@@ -71,8 +71,11 @@ def recompute(item):
         .values_list("pk", flat=True)
     )
     if changing:
-        if not value:
-            # Hidden from clients: their lantern loses it, pinged
+        # Hidden from clients: their lantern loses it; shown again: it
+        # comes back; pinged
+        if value:
+            announce.lantern_found(changing)
+        else:
             announce.lantern_lost(changing)
         Item.objects.filter(pk__in=changing).update(is_client_visible=value)
     item.is_client_visible = value

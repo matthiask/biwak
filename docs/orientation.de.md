@@ -27,7 +27,9 @@ Der Name („Biwak“) links führt zum Start. Dort steht, was dich braucht:
   Kalenderlink, die Benachrichtigungseinstellungen und diese Hilfe.
 
 Ein Abschnitt ohne Inhalt fehlt. Zeilen mit ungelesenen
-Benachrichtigungen sind markiert; siehe
+Benachrichtigungen sind markiert; öffnest du eine, liest das diesen
+Eintrag, nicht die anderen, über die du zusammen mit ihm benachrichtigt
+wurdest (zum Beispiel aufs Mal zugewiesene To-dos); siehe
 [Benachrichtigungen](notifications.de.md).
 
 ## Projekte

@@ -272,7 +272,7 @@ class BookmarksPageTest(BookmarkBase):
         response = self.page(self.ada)
         self.assertContains(response, "wb-lantern-unread")
         self.assertContains(
-            response, f'data-lantern-read="/lantern/{notification.pk}/"'
+            response, f'data-lantern-read="/lantern/{notification.pk}/item/"'
         )
 
     def test_a_client_sees_cards_and_visible_items_only(self):

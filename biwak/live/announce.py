@@ -113,6 +113,32 @@ def lantern_lost(items, *, people=None):
     24: they kept the dot until the next page). ``people``: only these
     (IDs). Two queries per person with unread notifications about them, one
     without any."""
+    _lantern_sight(items, people=people, lost=True)
+
+
+def lantern_found(items, *, people=None):
+    """The mirror of ``lantern_lost()``, before a change which may bring
+    these items back into people's sight (restored, made visible to
+    clients again, moved back into a project, the person added back to
+    the project or it open to all staff again): after the commit, the tabs
+    of those whose lantern lists unread notifications about them it
+    didn't list before are pinged, without the item (decided 2026-12-11 by
+    the user, verification round 25: an unread item coming back pinged
+    nobody). Two queries per person with unread notifications about them,
+    one without any."""
+    _lantern_sight(items, people=people, found=True)
+
+
+def lantern_moved(items, *, people=None):
+    """Both, before a move which may take these items from some people's
+    sight and bring them into others' (to another project, into another
+    list)"""
+    _lantern_sight(items, people=people, lost=True, found=True)
+
+
+def _lantern_sight(items, *, people, lost=False, found=False):
+    """Pings, after the commit, the tabs of those whose lantern lost
+    (``lost``) or gained (``found``) unread notifications about ``items``"""
     from biwak.accounts.models import User
     from biwak.activity.lantern import notifications_for
     from biwak.activity.models import Notification
@@ -130,20 +156,21 @@ def lantern_lost(items, *, people=None):
             .values_list("pk", flat=True)
         )
 
+    # Those listing none can only gain
     before = {
         user.pk: shown
         for user in User.objects.filter(pk__in=unread.values("user"))
-        if (shown := listed(user))
+        if (shown := listed(user)) or found
     }
     if not before:
         return
 
     def send():
-        told = [
-            user.pk
-            for user in User.objects.filter(pk__in=before)
-            if before[user.pk] - listed(user)
-        ]
+        told = []
+        for user in User.objects.filter(pk__in=before):
+            now = listed(user)
+            if (lost and before[user.pk] - now) or (found and now - before[user.pk]):
+                told.append(user.pk)
         _send([person_group(pk) for pk in told], {"type": "lantern.changed"})
 
     transaction.on_commit(send, robust=True)

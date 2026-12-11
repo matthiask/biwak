@@ -133,6 +133,12 @@ def add_member(
     from biwak.checkins.operations import questions_seen, subscribe_asked
 
     seen = questions_seen([user], project=project)
+    # What they see of the project again comes back into their lantern:
+    # pinged (decided 2026-12-11 by the user, verification round 25)
+    from biwak.items.models import Item
+    from biwak.live import announce
+
+    announce.lantern_found(Item.objects.filter(project=project), people=[user.pk])
     _membership, created = Membership.objects.get_or_create(project=project, user=user)
     LevelOverride.objects.get_or_create(
         user=user, project=project, defaults={"level": NOTIFY_CHOICES[notify]}
@@ -1132,6 +1138,13 @@ def update_project(
         from biwak.live import announce
 
         announce.lantern_lost(Item.objects.filter(project=project))
+    if "is_all_access" in fields and is_all_access:
+        # Open to all staff again: what they see again comes back into
+        # their lantern, pinged
+        from biwak.items.models import Item
+        from biwak.live import announce
+
+        announce.lantern_found(Item.objects.filter(project=project))
     for field in fields:
         setattr(project, field, given[field])
     project.full_clean()

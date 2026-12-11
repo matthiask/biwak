@@ -26,7 +26,9 @@ The brand ("Biwak") on the left leads to Home. It shows what needs you:
   calendar link, the notification settings and this help.
 
 A section with nothing in it is left out. Rows with unread
-notifications are marked; see [Notifications](notifications.md).
+notifications are marked; opening one reads that item, not the others
+told about together with it (to-dos assigned at once, for example); see
+[Notifications](notifications.md).
 
 ## Projects
 
