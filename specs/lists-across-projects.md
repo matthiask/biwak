@@ -12,7 +12,9 @@ Templates copy lists the same way (`templates.md`).
   the target project (the combobox of projects the person can open and
   create lists in; the same project preselected), the new title and
   the dates (below). The title is the list's own; only when the target
-  project already has a list of that name (ignoring case) it gets
+  project already has a list of that name (ignoring case; mentions
+  compared by the person they name, not their label, as the titles are
+  shown: decided 2026-12-11 by the user, verification round 26) it gets
   " (copy)", then " (copy 2)" and so on (decided 2026-11-22); a title
   too long for it is cut before a mention, never inside its syntax
   (found 2026-12-11, verification round 25).

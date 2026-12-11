@@ -3204,16 +3204,17 @@ def copy_title(title, project):
     has a list of that name already, ignoring case (decided 2026-11-22);
     lists in the trash don't count. Cut for the suffix before a mention,
     not inside its syntax (found 2026-12-11, verification round 25), as
-    doc titles' ``_cut()``"""
+    doc titles' ``_cut()``. Titles are compared as shown, mentions by
+    person, not label (``_title_key()``)."""
     taken = {
-        t.lower()
+        _title_key(t)
         for t in Item.objects
         .filter(project=project, kind=Kind.LIST, parent=None)
         .exclude(status=Status.TRASHED)
         .values_list("title", flat=True)
     }
     candidate, number = title, 1
-    while candidate.lower() in taken:
+    while _title_key(candidate) in taken:
         suffix = (
             gettext(" (copy)")
             if number == 1
@@ -3225,6 +3226,14 @@ def copy_title(title, project):
         candidate += suffix
         number += 1
     return candidate
+
+
+def _title_key(title):
+    """A list's title for comparing names: ignoring case, each mention by
+    the person it names, whatever its label (decided 2026-12-11 by the
+    user, verification round 26: "Ask @Bob" written before Bob's rename
+    and "Ask @Robert" are shown alike)"""
+    return mentions.sub(lambda m: f"[@](person:{m[2]})", title, markdown=False).lower()
 
 
 def _cut_title(title, chars):
