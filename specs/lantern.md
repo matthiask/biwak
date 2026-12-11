@@ -283,7 +283,14 @@ socket per tab: the editor's); its lantern count is fetched on load.
   the commit), and a person whose organization or role changed gets a
   ping too (`access_changed()`): the badge and the favicon update live
   (decided 2026-12-10 by the user, verification round 24: they kept the
-  dot until the next page). The actor's own pages aren't told.
+  dot until the next page). The mirror: an unread item coming back into
+  sight (restored, made visible to clients again, moved back into a
+  project or into a list they see, the person added back to the project
+  or it open to all staff again) pings the tabs of those whose lantern
+  lists it again, without the item (`announce.lantern_found()`; a move
+  both ways, `lantern_moved()`; decided 2026-12-11 by the user,
+  verification round 25: it pinged nobody). The actor's own pages
+  aren't told.
 - **What changes:** on item pages comments, reactions, completing and
   reopening, the title and text (when not editing them oneself),
   assignees, the due date, trashing ("This isn’t here anymore: it was

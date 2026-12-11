@@ -2818,10 +2818,18 @@ def _restore(item, *, actor):
     # about it?" is unanswered is told an hour after this, not at once
     # (trashing isn't a way around telling)
     now = timezone.now()
-    Item.objects.filter(
-        pk__in=list(Item.objects.descendants(item).values_list("pk", flat=True)),
-        trashed_at=item.trashed_at,
-    ).update(status=Status.ACTIVE, trashed_at=None, updated_at=now)
+    descendants = list(
+        Item.objects
+        .descendants(item)
+        .filter(trashed_at=item.trashed_at)
+        .values_list("pk", flat=True)
+    )
+    # Their unread notifications come back into the lantern: the tabs are
+    # pinged
+    live.lantern_found([item.pk, *descendants])
+    Item.objects.filter(pk__in=descendants).update(
+        status=Status.ACTIVE, trashed_at=None, updated_at=now
+    )
     item.status = Status.ARCHIVED if item.archived_when_trashed else Status.ACTIVE
     item.trashed_at = None
     item.archived_when_trashed = False
@@ -3634,8 +3642,9 @@ def move_to_project(item, *, project, actor, trace=True, trashed=False, key=None
             # (decided 2026-12-03 by the user, verification round 14)
             unassign(todo, dropped, actor=actor, incidental=True)
         Subscription.objects.filter(item__in=pks, user__in=dropped).delete()
-    # Those who don't see it there: their lantern loses it, pinged
-    live.lantern_lost(pks)
+    # Those who don't see it there: their lantern loses it, those who see it
+    # there again find it, pinged
+    live.lantern_moved(pks)
     Item.objects.filter(pk__in=pks).update(project=project)
     Event.objects.filter(item__in=pks).update(project=project)
     Attachment.objects.filter(item__in=pks).update(project=project)
@@ -3782,8 +3791,9 @@ def move_todos_to(items, *, todolist, group=None, index=None, actor, key=None):
         for todo in todos.select_related("todo", "project"):
             unassign(todo, dropped, actor=actor)
         Subscription.objects.filter(item__in=pks, user__in=dropped).delete()
-    # Those who don't see it there: their lantern loses it, pinged
-    live.lantern_lost(pks)
+    # Those who don't see it there: their lantern loses it, those who see it
+    # there again find it, pinged
+    live.lantern_moved(pks)
     Item.objects.filter(pk__in=pks).update(project=project)
     Event.objects.filter(item__in=pks).update(project=project)
     Attachment.objects.filter(item__in=pks).update(project=project)

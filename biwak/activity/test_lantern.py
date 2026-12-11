@@ -938,6 +938,82 @@ class PingTest(LanternTestCase):
             {self.bob.pk, self.cleo.pk},
         )
 
+    # Coming back into sight, the mirror (decided 2026-12-11 by the user,
+    # verification round 25: an unread item coming back pinged nobody)
+
+    def test_restoring_an_unread_item_pings_who_has_it_unread_again(self):
+        self.comment(self.todo, "Hi")
+        lantern.read(self.bob)
+        # The list the to-do is in: its watchers aren't told of the restore
+        self.act(lambda: ops.trash(self.shared, actor=self.ada))
+        self.assertEqual(
+            self.pinged(lambda: ops.restore(self.shared, actor=self.ada)),
+            {self.cleo.pk},
+        )
+
+    def test_showing_an_unread_item_to_a_client_again_pings_the_client(self):
+        self.comment(self.todo, "Hi")
+        lantern.read(self.bob)
+        self.act(lambda: ops.set_visibility(self.shared, visible=False, actor=self.ada))
+        self.assertEqual(
+            self.pinged(
+                lambda: ops.set_visibility(self.shared, visible=True, actor=self.ada)
+            ),
+            {self.cleo.pk},
+        )
+        # Read meanwhile: nothing comes back, no ping
+        self.act(lambda: ops.set_visibility(self.shared, visible=False, actor=self.ada))
+        lantern.read(self.cleo)
+        Notification.objects.filter(user=self.cleo).update(read_at=timezone.now())
+        self.assertNotIn(
+            self.cleo.pk,
+            self.pinged(
+                lambda: ops.set_visibility(self.shared, visible=True, actor=self.ada)
+            ),
+        )
+
+    def test_adding_someone_back_to_the_project_pings_them(self):
+        from biwak.projects.operations import add_member, remove_member
+
+        self.comment(self.todo, "Hi")
+        self.act(lambda: remove_member(self.project, self.cleo, actor=self.ada))
+        self.assertIn(
+            self.cleo.pk,
+            self.pinged(lambda: add_member(self.project, self.cleo, actor=self.ada)),
+        )
+
+    def test_opening_the_project_to_all_staff_again_pings_them(self):
+        from biwak.projects.operations import update_project
+
+        Membership.objects.filter(project=self.project, user=self.bob).delete()
+        self.comment(self.todo, "Hi")
+        self.act(
+            lambda: update_project(self.project, actor=self.ada, is_all_access=False)
+        )
+        self.assertIn(
+            self.bob.pk,
+            self.pinged(
+                lambda: update_project(self.project, actor=self.ada, is_all_access=True)
+            ),
+        )
+
+    def test_moving_back_into_the_project_pings_who_sees_it_again(self):
+        from biwak.test_utils import project as make_project
+
+        other = make_project("Other", members=[self.ada], all_access=False)
+        self.comment(self.todo, "Hi")
+        self.act(
+            lambda: ops.move_to_project(self.shared, project=other, actor=self.ada)
+        )
+        self.assertEqual(
+            self.pinged(
+                lambda: ops.move_to_project(
+                    self.shared, project=self.project, actor=self.ada
+                )
+            ),
+            {self.bob.pk, self.cleo.pk},
+        )
+
 
 class FaviconTest(LanternTestCase):
     def test_the_setting(self):
