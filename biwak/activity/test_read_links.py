@@ -131,6 +131,24 @@ class ReadLinksTest(MailsBase):
         )
         self.assertIsNone(Notification.objects.get(pk=notification.pk).read_at)
 
+    def test_reads_again_after_access_came_back(self):
+        """No expiry, also across losing access (decided 2026-12-11 by the
+        user, verification round 26): it reads only what they see again"""
+        from biwak.projects import operations as project_ops
+
+        self.project.is_all_access = False
+        self.project.save()
+        link = self.mail_link()
+        self.client.force_login(self.bob)
+        self.act(
+            lambda: project_ops.remove_member(self.project, self.bob, actor=self.ada)
+        )
+        self.client.get(link)
+        self.act(lambda: project_ops.add_member(self.project, self.bob, actor=self.ada))
+        self.assertEqual(self.unread(), ["Buy pegs", "Order the tent"])
+        self.client.get(link)
+        self.assertEqual(self.unread(), ["Buy pegs"])
+
     def test_keeps_the_other_parameters(self):
         self.comment(self.todo)
         notification = Notification.objects.get(user=self.bob, event__item=self.todo)
@@ -238,3 +256,58 @@ class ReadLinksTest(MailsBase):
         response = self.client.get(batch)
         self.assertRedirects(response, "/todos/", fetch_redirect_response=False)
         self.assertEqual(self.unread(), ["Rent a van"])
+
+    def test_no_open_redirect(self):
+        """A path starting with two slashes stays on the site (found
+        2026-12-11, verification round 26: it redirected to another host,
+        as CVE-2018-14574)"""
+        self.client.force_login(self.bob)
+        for path in ["//evil.example/", "///evil.example/", "/\\evil.example/"]:
+            with self.subTest(path):
+                response = self.client.get("/x", {"read": "nonsense"}, PATH_INFO=path)
+                self.assertEqual(response.status_code, 302)
+                self.assertFalse(
+                    urlsplit(response.url).netloc
+                    or response.url.startswith(("//", "/\\")),
+                    response.url,
+                )
+
+    def test_a_decoded_path_stays_the_path(self):
+        """``%3F`` and ``%23`` in the path stay in the path"""
+        self.client.force_login(self.bob)
+        response = self.client.get(
+            "/x", {"read": "nonsense", "tab": "a"}, PATH_INFO="/files/a?b#c/"
+        )
+        self.assertEqual(response.url, "/files/a%3Fb%23c/?tab=a")
+
+    def test_a_batchs_own_link_after_its_newest_todo_was_read(self):
+        """Reads what's still unread of the batch mailed (decided 2026-12-11
+        by the user, verification round 26: it read nothing once its
+        newest to-do was read alone)"""
+        links = self.assign_both()
+        (batch,) = [found for found in links if found.startswith("/todos/?")]
+        newest = (
+            Notification.objects
+            .filter(user=self.bob, event__data__has_key="batch")
+            .latest("created_at", "pk")
+            .event.item
+        )
+        lantern.read(self.bob, item=newest)
+        self.assertEqual(len(self.unread()), 2)
+        self.client.force_login(self.bob)
+        self.client.get(batch)
+        self.assertEqual(self.unread(), ["Rent a van"])
+
+    def test_a_batchs_own_link_reads_only_what_it_told(self):
+        """Not what was chained into the lantern's entry after the mail
+        (decided 2026-12-11 by the user, verification round 26)"""
+        links = self.assign_both()
+        (batch,) = [found for found in links if found.startswith("/todos/?")]
+        later = [
+            ops.create_todo(todolist=self.shared, title=title, creator=self.ada)
+            for title in ["Pack lamps", "Pack stoves"]
+        ]
+        self.act(lambda: ops.assign_todos(later, [self.bob], actor=self.ada))
+        self.client.force_login(self.bob)
+        self.client.get(batch)
+        self.assertEqual(self.unread(), ["Pack lamps", "Pack stoves", "Rent a van"])
