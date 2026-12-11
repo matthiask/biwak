@@ -4560,3 +4560,11 @@ notifications into one entry, which following reads as the menu chains
 them (match the page to the menu?). Risks: merging projects pings no
 lantern; `_tell_carried()` after the commit, unlocked; one trashing locks
 events twice in ID order, in `forget_mentions()` and `forget_emptied()`.
+
+**Decided** (2026-12-11, the user): the lantern page groups its entries
+as the menu does, unread and read apart, also without "Unread"; the copy
+form's `@`: the best UI (decided by the user, chosen while building): it
+stays, so a copied mention shows as a name, not syntax; a mention picked
+in the copy form that the source's title didn't have is told as in a new
+list's title, the copied ones aren't (copying a template doesn't tell
+anybody again).
