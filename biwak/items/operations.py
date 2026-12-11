@@ -3449,7 +3449,18 @@ def copy_list(
     if quiet:
         subscribe(actor, copy)
     else:
-        created(copy, actor)
+        event = created(copy, actor)
+        # Mentions the list's own title didn't have are told as in a new
+        # list's title, to whoever sees the copy; the copied ones aren't,
+        # nor what the description has (decided 2026-12-11 by the user,
+        # verification round 25)
+        mentions.update(
+            copy,
+            mentions.titled(copy.title, ""),
+            actor=actor,
+            event=event,
+            previous=mentions.titled(locked.title, ""),
+        )
     return copy
 
 

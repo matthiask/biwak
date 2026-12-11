@@ -96,7 +96,9 @@ Liste; der Titel zeigt „@“ und ihren Namen.
   Anzahl Tage oder fallen weg. Die Kopie behält den Titel der Liste, mit
   „(Kopie)“, wenn das Projekt eine Liste mit diesem Namen hat, und ist
   intern, ausser du hakst „Für Kund:innen sichtbar“ an (was vorher
-  nachfragt).
+  nachfragt). Personen, die du im Titel der Kopie erwähnst und die im
+  Titel der Liste nicht erwähnt waren, werden benachrichtigt; die schon
+  erwähnten nicht.
 - **In ein anderes Projekt verschieben:** „In ein anderes Projekt verschieben…“ im Menü
   „Mehr“ der Liste verschiebt sie mit allem darin: To-dos, Kommentare,
   Reaktionen, Verlauf und öffentliche Links. Zugewiesene bleiben:

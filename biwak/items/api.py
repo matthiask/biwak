@@ -48,7 +48,6 @@ from biwak.api_conventions import (
     person_out,
     refusal,
     refuse_client_switch,
-    safe_title,
     someone_out,
 )
 from biwak.items import due, operations as ops, stale
@@ -293,8 +292,17 @@ def list_copy(request, list_id: int, data: ListCopyIn):
         copy = ops.copy_list(
             item,
             project=project,
-            # Mentions nobody: their labels safe (verification round 24)
-            title=safe_title(data.title) if data.title else item.title,
+            # @Name resolved for who sees the copy; mentions the list's
+            # own title didn't have are told (decided 2026-12-11 by the
+            # user, verification round 25)
+            title=mention_title(
+                new_item(project, data.visible_to_clients),
+                data.title,
+                author=request.user,
+                previous=item.title,
+            )
+            if data.title
+            else item.title,
             actor=request.user,
             dates=data.dates,
             days=data.days,

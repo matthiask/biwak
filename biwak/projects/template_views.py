@@ -220,6 +220,14 @@ class FromTemplateForm(across.CopyForm):
         if project.is_template:
             # Nobody sees anything in a template
             del self.fields["visible"]
+        # The @ list: whoever will see the new list, following its switch,
+        # as a new list's (decided 2026-12-11 by the user, verification
+        # round 25)
+        self.mention_project = project
+        attrs = self.fields["title"].widget.attrs
+        attrs["data-mentions"] = reverse("mentionable_new", args=[project.pk])
+        if "visible" in self.fields:
+            attrs["data-mentions-visible"] = "#id_visible"
 
 
 def template_lists(user):

@@ -188,7 +188,11 @@ def group_delete(group_id):
 @lists.command("copy")
 @click.argument("list_id", metavar="LIST", type=int)
 @click.option("--to", "project", type=int, required=True, help="The project's ID.")
-@click.option("--title", help="The copy's title; the list's own by default.")
+@click.option(
+    "--title",
+    help="The copy's title; the list's own by default. @Ada or"
+    " @ada@example.org mentions them, told unless the list's title has them.",
+)
 @click.option(
     "--shift", type=int, help="Move the due dates by DAYS (negative: earlier)."
 )
