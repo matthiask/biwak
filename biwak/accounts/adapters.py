@@ -17,6 +17,27 @@ from biwak.accounts.middleware import set_user_name
 from biwak.accounts.models import User
 
 
+def read_again(user):
+    """The person read again under their row (``FOR NO KEY UPDATE``), in
+    place, after their sign-in rows (``locks.lock_sign_in()``): a sign-in
+    waiting there for a deactivation went on with the person read before,
+    ``is_active`` still true, signed in after it and again once they were
+    activated (found 2026-12-11, verification round 25). Their row, too:
+    a deactivation of somebody without sign-in rows holds only that. An
+    account deleted meanwhile counts as inactive. Outside a transaction
+    (as ``lock_sign_in()``) only read."""
+    from django.db import connection
+
+    queryset = User.objects.all()
+    if connection.in_atomic_block:
+        queryset = queryset.select_for_update(no_key=True, of=("self",))
+    try:
+        user.refresh_from_db(from_queryset=queryset)
+    except User.DoesNotExist:
+        user.is_active = False
+    return user
+
+
 class AccountAdapter(DefaultAccountAdapter):
     """Nobody signs up: people are invited (specs/access.md)"""
 
@@ -99,10 +120,13 @@ class AccountAdapter(DefaultAccountAdapter):
         (``last_login``) and deletes their expired sessions, the order a
         sign-in reset or a deactivation takes (``locks.lock_sign_in()``;
         found 2026-12-10, verification round 24: a deadlock). Signing in
-        by code, with the app or a passkey locked them already."""
+        by code, with the app or a passkey locked them already. Then the
+        person read again (``read_again()``), refused as allauth refuses
+        an inactive account when deactivated meanwhile."""
         from biwak.projects import locks
 
         locks.lock_sign_in([user])
+        read_again(user)
         response = super().pre_login(request, user, **kwargs)
         if response is not None:
             return response
@@ -158,6 +182,20 @@ class SocialAccountAdapter(DefaultSocialAccountAdapter):
             person = request.user if request.user.is_authenticated else None
         else:
             person = sociallogin.user if sociallogin.is_existing else None
+        if person is not None and process != AuthProcess.CONNECT:
+            # Their sign-in rows before their row (a first sign-in by address
+            # writes it and ends their other sessions, signing in writes
+            # ``last_login`` and deletes their expired sessions), the order
+            # of a sign-in reset or a deactivation (``locks.lock_sign_in()``;
+            # found 2026-12-10, verification round 24: a deadlock). Then the
+            # person read again, before judging them: one deactivated while
+            # this waited is refused as inactive; a first sign-in by address
+            # saved the person read before, active again (found 2026-12-11,
+            # verification round 25)
+            from biwak.projects import locks
+
+            locks.lock_sign_in([person])
+            read_again(person)
         try:
             sso.check_social(
                 person, sociallogin.account.provider, sociallogin.account.extra_data
@@ -173,15 +211,6 @@ class SocialAccountAdapter(DefaultSocialAccountAdapter):
             # The request was anonymous: connecting the account on a first
             # sign-in is the person's change (found 2026-11-28, verification)
             set_user_name(person)
-        if person is not None and process != AuthProcess.CONNECT:
-            # Their sign-in rows before their row (a first sign-in by address
-            # writes it and ends their other sessions, signing in writes
-            # ``last_login`` and deletes their expired sessions), the order
-            # of a sign-in reset or a deactivation (``locks.lock_sign_in()``;
-            # found 2026-12-10, verification round 24: a deadlock)
-            from biwak.projects import locks
-
-            locks.lock_sign_in([person])
 
     def validate_disconnect(self, account, accounts):
         """Not for people whose organization requires single sign-on: it's

@@ -573,7 +573,15 @@ on the hot path.
     verification round 24: signing in wrote `last_login` and then
     deleted the person's expired sessions, which a reset or deactivation
     had locked first, waiting for their row; a deadlock, the reset or
-    deactivation a 500). A web request
+    deactivation a 500). Then it reads the person again under their row
+    (`adapters.read_again()`, in `pre_social_login` and `pre_login`): one
+    deactivated meanwhile is refused as an inactive account is (allauth's
+    "account inactive" page, Google's and Microsoft's "no active
+    account"), an account deleted meanwhile too (found 2026-12-11,
+    verification round 25: the sign-in went on with the person read
+    before, signed in after the deactivation's after-commit run and again
+    in the same browser once activated; a first Google sign-in by address
+    even saved them active again). A web request
     whose session or API token a sign-in reset ended is refused there
     too, once it has the person's lock (`locks.check_actor()` at the
     person's row, below, `SignedOut`; decided 2026-12-09 by the user,
