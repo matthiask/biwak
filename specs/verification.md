@@ -4462,3 +4462,30 @@ mentions, no CLI commands for the other titles' PATCH.
   (8).
 - Titles: doc versions' titles are read with the doc as item (9); lists'
   title fields offer `@` as messages' do (10).
+
+Built (2026-12-11, `fix41-mails`): to fix 6 with decision 8 (an
+adding emptied, nothing of it left in its list, is noted on its event by
+`forget_emptied()`, `emptied`, not in the API: a merge carries it only
+for those still waiting and `_tell_carried()` tells nobody new, the
+target's watchers neither), 7 (`forget_emptied()` locks the events'
+rows, then reads them, as `forget_mentions()` and `_carry_additions()`;
+shown with `Race`, the trashing paused at `adding_left()`: the merge
+waits), 8 (a list's own `added_todos` events aren't among those a
+removed mention of its texts forgets, `_telling()`: the adding tells of
+its to-dos' mentions only; also the target's for a carried adding), 9
+(a carry stores `carried_at`, not in the API; `told_anyway()` counts
+watching the target up to then, so a mention edited out, or its to-do
+out of sight, tells a watcher since the adding alike before and after
+the merge, both orders tested) and decision 7 (a skipped, unread
+notification of an active person waits for the carry, whatever their
+mails). Decided on the way: "emptied" is judged by the to-dos in the
+list, whoever sees them (as `adding_left()`'s hidden-for-now case,
+`mails.left_in_list()`), and stays once set ("restored or moved back,
+nobody is told again"); for 8 the list's adding is left out rather than
+asked `still_mentioned()`, since its `mentioned` never comes from the
+description (a client's list hidden for now would otherwise lose it).
+The events' rows are documented as locked after the projects' and
+items' locks, in ID order (`notifications.md`). Not closed: the risk of
+`_tell_carried()` after the commit, unlocked; `forget_mentions()` and
+`forget_emptied()` in one trashing lock their events in two passes, each
+in ID order, not one.
