@@ -35,7 +35,9 @@ in the menu, only when something is unread (`lantern.any_unread()`).
 The API's `all` takes `until` (the `created_at` of the newest listed,
 to the millisecond) and `mentions`, `biwak lantern --all --until TIME
 [--mentions]` (CLI 0.102.0; decided 2026-12-10 by the user,
-verification round 24).
+verification round 24). The triage skill names the notification's
+top-level `created_at` for `--until`, not its event's (decided
+2026-12-11 by the user, verification round 25; CLI 0.102.1).
 `POST /api/v1/lantern/unread/` with `item_id` marks an item's entry
 unread as the menu does (`lantern.unread()`, never mailed), `biwak
 lantern --mark-unread ITEM` (decided 2026-11-28 by the user,
