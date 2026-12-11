@@ -14,6 +14,7 @@ from biwak.activity import lantern, mails as mails_module, mentions
 from biwak.activity.mails import send_mails, unsubscribe_token
 from biwak.activity.models import Action, Event, Notification, Subscription
 from biwak.activity.operations import subscribe, unsubscribe
+from biwak.activity.reading import read_url
 from biwak.files import attachments
 from biwak.items import operations as ops
 from biwak.items.models import Item
@@ -405,9 +406,13 @@ class MailsTest(MailsBase):
         self.assertEqual(message.from_email, "Biwak <biwak@example.org>")
         self.assertIn("## Website", message.body)
         # One line per item, today's comment tomorrow
+        url = read_url(
+            f"https://biwak.example.org{self.todo.get_absolute_url()}",
+            Notification.objects.get(user=self.bob, event__item=self.todo),
+        )
         self.assertIn(
             "- Order the tent [Visible to clients]\n  1 comment by Ada Example.\n"
-            f"  https://biwak.example.org{self.todo.get_absolute_url()}\n",
+            f"  {url}\n",
             message.body,
         )
         self.assertIn("- Pack\n  1 comment by Ada Example.\n", message.body)
@@ -473,7 +478,12 @@ class MailsTest(MailsBase):
         self.act(lambda: ops.add_comment(self.todo, author=self.ada, content="Done?"))
         self.send(timezone.now() + dt.timedelta(minutes=11))
         message = next(m for m in mail.outbox if m.to == [self.bob.email])
-        url = f"https://biwak.example.org{self.todo.get_absolute_url()}"
+        # Following it reads the item (reading.py, decided 2026-12-11 by
+        # the user)
+        url = read_url(
+            f"https://biwak.example.org{self.todo.get_absolute_url()}",
+            Notification.objects.get(user=self.bob),
+        )
         self.assertTrue(
             message.body.startswith(
                 f"Clients can see this.\n\nOpen this to-do: {url}\n"

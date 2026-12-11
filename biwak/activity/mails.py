@@ -25,6 +25,7 @@ from biwak.accounts.models import MailDelivery, User
 from biwak.activity import digest, feed, mentions
 from biwak.activity.models import Action, Mention, Notification
 from biwak.activity.operations import is_subscribed
+from biwak.activity.reading import read_url
 from biwak.api_conventions import absolute
 from biwak.files import references
 from biwak.files.models import REFERENCE, Attachment
@@ -663,10 +664,22 @@ def unsubscribe_headers(url, *, one_click=True):
     return headers
 
 
+def _newest(notifications):
+    return max(notifications, key=lambda n: (n.created_at, n.pk))
+
+
+def _read_url(item, notifications):
+    """The item's link, reading it when followed by the person signed in
+    (``reading``, decided 2026-12-11 by the user): the token of the
+    newest of its notifications"""
+    return read_url(absolute(item.get_absolute_url()), _newest(notifications))
+
+
 def item_mail(user, item, notifications):
     """One mail about one item, threaded per item"""
     entries = _entries(notifications, user)
     context = _item(item, user) | {
+        "url": _read_url(item, notifications),
         "user": user,
         "entries": entries,
         "settings_url": absolute(reverse("settings")),
@@ -698,18 +711,22 @@ def _batch(notifications, user):
     batch = Batch(
         sorted(notifications, key=lambda n: (n.created_at, n.pk), reverse=True)
     )
+    by_item = {}
+    for notification in notifications:
+        by_item.setdefault(notification.event.item_id, []).append(notification)
     return {
         "batch": batch,
         "title": batch.title,
         "subject": batch.subject,
-        "url": absolute(batch.url),
+        # Reads the batch's lantern entry, as following it there does
+        "url": read_url(absolute(batch.url), _newest(notifications), entry=True),
         # To-dos assigned together may be of several projects
         "project": batch.project or "Biwak",
         "line": batch.line,
         "files": [
             {
                 "title": mentions.title(item.title, item),
-                "url": absolute(item.get_absolute_url()),
+                "url": _read_url(item, by_item[item.pk]),
             }
             for item in batch.files
         ],
@@ -811,12 +828,15 @@ def digest_mail(user, notifications, *, todos=None, short=True):
                     items.append({
                         "short": True,
                         "title": mentions.title(item.title, item),
-                        "url": absolute(item.get_absolute_url()),
+                        "url": _read_url(item, group),
                         "line": line,
                         "is_client_visible": item.is_client_visible,
                     })
             elif entries := _entries(group, user):
-                entry = _item(item, user) | {"entries": entries}
+                entry = _item(item, user) | {
+                    "entries": entries,
+                    "url": _read_url(item, group),
+                }
                 (for_you if mine else items).append(entry)
         if items:
             projects.append({"project": project or "Biwak", "items": items})
