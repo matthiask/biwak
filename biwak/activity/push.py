@@ -283,8 +283,8 @@ def content(user, notifications, *, batch=False):
                 str(line) for line in [entry.line, entry.project or ""] if line
             ),
             "tag": f"biwak-{entry.pk}",
-            # Reads the batch's lantern entry, as following it there does
-            "url": read_url(absolute(entry.url), newest, entry=True),
+            # Reads what it told about (reading.read())
+            "url": read_url(absolute(entry.url), batch=notifications),
             "icon": icon,
             "actions": actions(),
         }

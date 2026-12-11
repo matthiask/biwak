@@ -176,10 +176,20 @@ verification round 2).
   link carries the token of the newest notification about its item: a
   digest's items each their own; a batch's to-dos or files each their
   own, reading only their item; the batch's own link (the folder, the
-  list, the to-dos page) the newest notification's with an `"entry"`
-  flag in the signed token, reading the batch's lantern entry as
-  following it there does (`entry_items()`, `lantern_open`; decided
-  2026-12-11 by the user: the batch is one lantern entry). Settings and
+  list, the to-dos page) reads the batch (decided 2026-12-11 by the
+  user: the batch is one lantern entry): what the mail or push told
+  about that's still unread, also when its newest was read alone first
+  (its link, Home, its title), and nothing chained into the lantern's
+  entry after the mail (decided 2026-12-11 by the user, verification
+  round 26: it read the lantern's entry as it was when followed, nothing
+  once the newest was read). Its token names the newest notification
+  told, an `"entry"` flag and the batches' IDs (`data["batch"]`, one
+  per "Assign…", upload and so on): it reads the person's notifications
+  of those batches up to the newest (`reading.read()`), a bookmarked
+  item not (an entry of its own, as in the lantern). The token
+  still reads after its person lost access and got it back (decided
+  2026-12-11 by the user, verification round 26): only what they see
+  again, as always. Settings and
   unsubscribe links carry none; mail replies and the API are unchanged.
 - **Entries are links** (decided 2026-11-21: the address shows on
   hovering and opens in a new tab) to the item, at the comment where it
