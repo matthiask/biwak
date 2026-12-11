@@ -86,6 +86,26 @@ class ForgettingTest(AddedTodosBase, TestCase):
         edit.refresh_from_db()
         self.assertEqual(edit.data["mentioned"], [self.bob.pk])
 
+    def test_the_lists_description_edited_keeps_the_addings_mention(self):
+        """The adding tells of its to-dos' mentions, not the description's
+        (found 2026-12-11, verification round 25: removing the mention
+        from the description forgot the adding's too)"""
+        with self.captureOnCommitCallbacks(execute=True):
+            ops.update_list(
+                self.list, actor=self.ada, description=f"Ask {syntax(self.bob)}"
+            )
+        with self.captureOnCommitCallbacks(execute=True):
+            ops.add_from_text(self.list, f"- Call {syntax(self.bob)}\n", actor=self.ada)
+        event = Event.objects.get(action=Action.ADDED_TODOS)
+        self.list.refresh_from_db()
+        with self.captureOnCommitCallbacks(execute=True):
+            ops.update_list(self.list, actor=self.ada, description="Ask nobody")
+        self.assertTrue(
+            Notification.objects.filter(event=event, user=self.bob).exists()
+        )
+        event.refresh_from_db()
+        self.assertEqual(event.data["mentioned"], [self.bob.pk])
+
     def test_the_retry_given_up_keeps_a_mention_made_again(self):
         """The mentions removed from the to-dos while the mail waited, then
         one mentioning them again, the mail given up: still mentioned, so
@@ -668,6 +688,23 @@ class MergedTest(AddedTodosBase, TestCase):
             Notification.objects.filter(event__action=Action.ADDED_TODOS).exists()
         )
         self.assertNotIn("added", "".join(self.mailed().values()))
+
+    def test_the_targets_description_edited_keeps_the_addings_mention(self):
+        """Carried, the adding isn't the target's description's either
+        (found 2026-12-11, verification round 25)"""
+        with self.captureOnCommitCallbacks(execute=True):
+            ops.update_list(
+                self.target, actor=self.ada, description=f"Ask {syntax(self.bob)}"
+            )
+        event = self.add(f"- Call {syntax(self.bob)}\n")
+        self.merge()
+        self.target.refresh_from_db()
+        with self.captureOnCommitCallbacks(execute=True):
+            ops.update_list(self.target, actor=self.ada, description="Ask nobody")
+        notification = Notification.objects.get(event=event, user=self.bob)
+        self.assertTrue(lantern.prepare([notification], self.bob)[0].mentioned)
+        event.refresh_from_db()
+        self.assertEqual(event.data["mentioned"], [self.bob.pk])
 
     def test_a_watcher_of_the_target_whose_mention_was_edited_out(self):
         """Told as a watcher of the target, not as mentioned (found

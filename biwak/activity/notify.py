@@ -769,7 +769,13 @@ def _telling(item, comment, only):
     found = Event.objects.filter(item=item, data__has_key="mentioned")
     if comment is not None:
         return found.filter(action=Action.COMMENTED, data__comment=comment.pk)
-    found = found.exclude(action__in=[Action.COMMENTED, Action.ASSIGNED])
+    # Nor a list's ``added_todos``: it tells of its to-dos' mentions, not
+    # of the description's (found 2026-12-11, verification round 25: the
+    # description's mention removed forgot the adding's, a to-do still
+    # mentioning them; a carried adding's, the target's description)
+    found = found.exclude(
+        action__in=[Action.COMMENTED, Action.ASSIGNED, Action.ADDED_TODOS]
+    )
     if item.kind == Kind.TODO:
         # A to-do added from text: the event of the list it was added to
         # told of its mentions (``event_mentions()``), wherever it is now

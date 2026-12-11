@@ -189,7 +189,11 @@ disabled and the preview says why.
   (`forget_left(moved=True)`, called by `move_todos()`, `move_todos_to()`
   too), unless another to-do of the adding they see mentions them
   (`notify.still_mentioned()`, which a mail given up or built again
-  asks too). Restored or moved back, nobody is told again. Clients hear
+  asks too). A mention removed from the list's description (or, the
+  adding carried by a merge, the target's) isn't one of the adding's:
+  its mentions stay (`notify._telling()`; found 2026-12-11, verification
+  round 25: the adding forgot them, a to-do still mentioning them).
+  Restored or moved back, nobody is told again. Clients hear
   only of to-dos they see: the event is the list's, internal for an
   internal list, and clients can't be mentioned there. The mail and the
   lantern say "Bob added 12 to-dos." about the list ("You were
