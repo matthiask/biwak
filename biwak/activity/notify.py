@@ -511,15 +511,22 @@ def told_anyway(event, user_id, since):
         # The list's watchers (``wanting()``), watching before the mention;
         # carried by a merge, those of the lists it was carried from (the
         # merge subscribed them to the target later: found 2026-12-09,
-        # verification round 23)
+        # verification round 23), and those of the target before the carry
+        # (``carried_at``), whom the carry tells when their mention is gone
+        # before it (found 2026-12-11, verification round 25: the to-dos
+        # came into the target at the merge, a watcher since the mention
+        # was told or not depending on the order)
+        target_since = since
+        if carried_at := event.data.get("carried_at"):
+            target_since = max(since, dt.datetime.fromisoformat(carried_at))
+        watching = Subscription.objects.filter(user=user_id).filter(
+            Q(item__in=event.data.get("carried_from", ()), created_at__lte=since)
+            | Q(item=item, created_at__lte=target_since)
+        )
         user = User.objects.get(pk=user_id)
         return any(
             effective_level(user, watched) == NotificationLevel.EVERYTHING
-            for watched in Item.objects.filter(
-                pk__in=[item.pk, *event.data.get("carried_from", ())],
-                subscriptions__user=user_id,
-                subscriptions__created_at__lte=since,
-            )
+            for watched in Item.objects.filter(pk__in=watching.values("item"))
         )
     if event.action == Action.COMMENTED:
         since = min(since, event.created_at)

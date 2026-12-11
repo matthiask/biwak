@@ -148,7 +148,12 @@ source, the event in its history says where it went.
   sight after the merge told them nothing, the merge's subscription to
   the target being later than the mention): the event keeps the lists
   it was carried from (`carried_from`, not in the API), which
-  `notify.told_anyway()` asks too. A carried adding counts only the
+  `notify.told_anyway()` asks too, and when it was carried
+  (`carried_at`, not in the API): watching the target before the carry
+  counts as watching before the mention, a mention edited out (or its
+  to-do out of sight) before or after the merge tells a watcher of the
+  target alike (found 2026-12-11, verification round 25: after the merge,
+  a watcher since the adding was forgotten). A carried adding counts only the
   to-dos that came with the merge (decided 2026-12-10 by the user,
   verification round 24: one moved into the target before, whose
   watchers were told "moved in", was counted again): those of the

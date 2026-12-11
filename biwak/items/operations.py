@@ -4155,6 +4155,9 @@ def _carry_additions(source, target, merged):
         # The lists it was carried from: their watchers before the adding
         # are told anyway (``notify.told_anyway()``)
         event.data["carried_from"] = [*event.data.get("carried_from", ()), source.pk]
+        # When: watching the target before counts too (found 2026-12-11,
+        # verification round 25)
+        event.data["carried_at"] = timezone.now().isoformat()
         if "added" in event.data:
             event.data["not_carried"] = sorted(set(event.data["added"]) - set(merged))
         Event.objects.filter(pk=event.pk).update(item=target, data=event.data)
