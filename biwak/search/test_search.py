@@ -513,7 +513,8 @@ class ExcerptTest(SearchBase):
         self.assertContains(response, "<mark>Order</mark> the tent")
 
     def test_excerpts_are_plain_text(self):
-        """Like the excerpts elsewhere: no Markdown, mentions as written"""
+        """Like the excerpts elsewhere: no Markdown, mentions as the reader
+        reads them"""
         ops.update_todo(
             self.todo,
             actor=self.ada,

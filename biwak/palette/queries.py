@@ -23,7 +23,15 @@ from biwak.items import due
 from biwak.items.models import Item, Kind, Status
 from biwak.organizations.names import neutral_words
 from biwak.projects.models import Project
-from biwak.search.queries import Matches, prefixes, tsquery, vector
+from biwak.search.queries import (
+    Matches,
+    mentioning,
+    named,
+    prefixes,
+    shown_vector,
+    tsquery,
+    vector,
+)
 
 
 LIMIT = 20
@@ -74,13 +82,19 @@ def jumps(user, terms):
             "archived": project.archived_at is not None,
             "visible_to_clients": False,
         })
-    items = has_words(
-        Item.objects.visible_to(user).filter(
-            kind__in=ITEM_KINDS, project__is_template=False
-        ),
-        "title",
-        words,
-    ).select_related("project")
+    items = Item.objects.visible_to(user).filter(
+        kind__in=ITEM_KINDS, project__is_template=False
+    )
+    # Titles as the person reads them: mentions by their label, or by the
+    # current name where they read it, never by their syntax (decided
+    # 2026-12-11 by the user, verification round 26)
+    people = named(user, words)
+    for word in words:
+        items = items.filter(
+            Matches(shown_vector("title"), tsquery(word))
+            | Q(pk__in=mentioning(user, people[word], titles=True))
+        )
+    items = items.select_related("project")
     # Archived projects and lists (and what is in them) last, so they don't
     # crowd out the rest
     items = items.select_related("parent").annotate(

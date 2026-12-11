@@ -35,7 +35,8 @@ focus returns where it was.
   (`GET /palette/?q=`, 150 ms debounce, the latest answer wins):
   projects, lists, messages, docs, files, folders, check-in questions and
   people (not to-dos or answers), every word starting a word of the
-  title or name, at most 20, grouped by kind, in 3 queries (and a query
+  title or name, at most 20, grouped by kind, in 5 queries (two for the
+  names in mentions, `search.md`; and a query
   or two per title with a mention: titles are shown as the pages show
   them, `Item.shown_title`, found 2026-12-11, verification round 26). Through
   `accessible_to()`, `visible_to()` and `people_visible_to()`: a client

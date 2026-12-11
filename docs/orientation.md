@@ -177,8 +177,9 @@ The search field in the bar opens the command palette (<kbd>Ctrl</kbd>+<kbd>K</k
 or <kbd>/</kbd>): type to jump to a project, list, message, doc, file,
 check-in or person, or to run an action of the page. "Search for ..." at
 the end opens the search page, which finds words in titles and texts,
-comments and answers. Filters: project, kind, "Only mine" and "Include
-archived". You only find what you may see. See [Keyboard](keyboard.md).
+comments and answers. A mention is found by the name you see in it:
+"@Robert" by "Robert", also after a rename. Filters: project, kind,
+"Only mine" and "Include archived". You only find what you may see. See [Keyboard](keyboard.md).
 
 ## Writing texts
 
