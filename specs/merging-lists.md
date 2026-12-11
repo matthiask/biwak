@@ -117,7 +117,11 @@ source, the event in its history says where it went.
   aren't told again. Waiting is unsent, unread
   in the lantern, not marked unread, of a person who gets mails
   (found 2026-12-09, verification round 22: one read in the lantern,
-  or of a person without mails, was carried days later). A mail that
+  or of a person without mails, was carried days later), and marked
+  sent without a mail while unread (`skipped`: the list hidden from a
+  client for now), which comes back unread with the to-dos (decided
+  2026-12-11 by the user, verification round 25: it stayed with the
+  trashed source when nobody else waited). A mail that
   failed and waits for its retry counts as unmailed and waiting
   (decided 2026-12-09 by the user, verification round 22: the retry
   was dropped with the trashed source, nobody was told): the adding is

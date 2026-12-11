@@ -4095,7 +4095,9 @@ def _carry_additions(source, target, merged):
     hours or a retry were never told).
     Waiting: unsent, unread, not marked unread, of a person who gets mails
     (found 2026-12-09, verification round 22: one read in the lantern, or
-    of a person without mails, was taken for waiting days later). A mail
+    of a person without mails, was taken for waiting days later), or
+    marked sent without a mail and unread (decided 2026-12-11 by the
+    user, verification round 25). A mail
     failed and waiting for its retry isn't mailed: the adding is carried,
     the mail built again for the target (``outbox.sending.build_again()``;
     decided 2026-12-09 by the user, verification round 22: the retry was
@@ -4106,7 +4108,7 @@ def _carry_additions(source, target, merged):
     target before told its watchers "moved in" already (decided 2026-12-10
     by the user, verification round 24)."""
     from biwak.accounts.models import MailDelivery
-    from biwak.activity.mails import MAILABLE, MERGE_AFTER
+    from biwak.activity.mails import MAILABLE, MERGE_AFTER, SKIPPED_UNREAD
     from biwak.activity.models import Notification
     from biwak.outbox.sending import build_again
 
@@ -4134,11 +4136,19 @@ def _carry_additions(source, target, merged):
             .exclude(pk__in=retrying.values("pk"))
             .exists()
         )
+        # Or marked sent without a mail and unread (``skipped``: its list
+        # hidden from them for now), which comes back unread with the
+        # to-dos (decided 2026-12-11 by the user, verification round 25:
+        # it stayed with the trashed source)
         waiting = notifications.filter(
-            **MAILABLE,
+            Q(
+                Q(**MAILABLE),
+                ~Q(user__mail_delivery=MailDelivery.NONE),
+                user__mail_undeliverable_at=None,
+            )
+            | Q(**SKIPPED_UNREAD),
             user__is_active=True,
-            user__mail_undeliverable_at=None,
-        ).exclude(user__mail_delivery=MailDelivery.NONE)
+        )
         # Emptied (``notify.forget_emptied()``): its notifications were
         # forgotten, not "not mailed yet" (found 2026-12-11, verification
         # round 25: restored, then merged, it told everyone)

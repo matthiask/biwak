@@ -228,7 +228,10 @@ disabled and the preview says why.
   verification round 24: it was deleted for good; `mails.adding_left()`):
   back with the list, "Ada added 1 to-do."; nothing left in it, it goes.
   A to-do mentioning them moved out of their sight still forgets it for
-  those told only as mentioned (`forget_left()`). Whether the adding mentions the
+  those told only as mentioned (`forget_left()`). The list merged
+  meanwhile, the adding is carried for them too and comes back unread
+  with the to-dos in the target (decided 2026-12-11 by the user,
+  verification round 25; `merging-lists.md`). Whether the adding mentions the
   reader is judged when it's delivered too (mail, digest, lantern,
   push, a mail's retry: `mails.adding_mentions()`): by a to-do of the
   adding they see now. A to-do moved to another list which then leaves

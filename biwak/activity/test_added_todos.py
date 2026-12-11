@@ -795,6 +795,35 @@ class MergedTest(AddedTodosBase, TestCase):
         self.assertIn("Ada Example added 1 to-do.", body)
         self.assertNotIn("You were mentioned", body)
 
+    def test_a_clients_skipped_unread_notification_comes_back(self):
+        """Its list hidden for now, marked sent without a mail and unread:
+        waiting too, carried, back unread with the to-dos (decided
+        2026-12-11 by the user, verification round 25: it stayed with the
+        trashed source)"""
+        subscribe(self.cleo, self.list)
+        event = self.add("- One\n- Two\n")
+        with self.captureOnCommitCallbacks(execute=True):
+            ops.set_visibility(self.list, visible=False, actor=self.ada)
+        self.assertEqual(self.mailed(), {})
+        notification = Notification.objects.get(user=self.cleo)
+        self.assertTrue(notification.skipped)
+        Event.objects.filter(pk=event.pk).update(
+            created_at=timezone.now() - dt.timedelta(hours=1)
+        )
+        self.list.refresh_from_db()
+        self.merge()
+        event.refresh_from_db()
+        self.assertEqual(event.item, self.target)
+        self.assertEqual(
+            lantern.prepare([notification], self.cleo)[0].line,
+            "Ada Example added 2 to-dos.",
+        )
+        self.assertIn(
+            notification.pk,
+            [n.pk for n in lantern.notifications_for(self.cleo, unread=True)],
+        )
+        self.assertEqual(self.mailed(), {})
+
     def test_counts_only_the_to_dos_that_came_with_the_merge(self):
         """One moved into the target before told its watchers "moved in"
         already: not counted again (decided 2026-12-10 by the user,
