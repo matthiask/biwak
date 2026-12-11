@@ -273,6 +273,16 @@ outside changed nothing but fields the batch changed (decided
   the API's `*_html` mentions aren't links.
 - **Where:** every Markdown text of an item and its title (read as
   plain text, apart from the text: above), and comments.
+- **Titles are shown as their reader reads them** wherever an item is
+  named: `Item.shown_title` (`mentions.title()` with the item, plain
+  text), which `{{ item }}`, `str(item)`, `|item_title`, form choices,
+  messages ("… is in the trash"), "Share “…”", merging's notes, the
+  lantern's and pushes' batches and mails use; `title` stays the stored
+  syntax, for the forms and the API (found 2026-12-11, verification
+  round 25: lists' titles mentioning somebody and docs whose first line
+  does showed `[@Bob](person:12)` on the list's page, the project's, the
+  to-dos page, in "Move to…", forwarding's choices, the trash and its
+  messages, the stale mail and a moved batch's title and subject).
 - **Typing `@`** in a field with `data-mentions="URL"`
   (`frontend/mentions.js`): a list of people filtered by first, last and
   short name and email; Up/Down, Enter or a click, Escape. Endpoints:

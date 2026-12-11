@@ -46,7 +46,7 @@ class Command(BaseCommand):
     def line(self, item, state):
         """ "#12 Title (List / Group): Nothing since 3 May 2026; to warn" """
         group = item.todo.group
-        where = f"{item.parent.title} / {group.title}" if group else item.parent.title
+        where = f"{item.parent} / {group.title}" if group else str(item.parent)
         if state == "warned":
             day = date_format(stale.obsolete_on(item.todo), "DATE_FORMAT")
             what = f"warned, marked obsolete on {day}"
@@ -54,4 +54,4 @@ class Command(BaseCommand):
             what = "to warn"
         else:
             what = f"later (over {stale.WARNINGS_PER_PROJECT} a day)"
-        return f"#{item.pk} {item.title} ({where}): {stale.reason_text(item)}; {what}"
+        return f"#{item.pk} {item} ({where}): {stale.reason_text(item)}; {what}"

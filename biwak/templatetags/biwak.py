@@ -366,10 +366,9 @@ def _attachment_urls(tokens, item, *, absolute):
 
 @register.filter
 def item_title(item):
-    """An item's title with the mentions as ``@`` and current names"""
-    from biwak.activity import mentions
-
-    return mentions.title(item.title, item)
+    """An item's title with the mentions as ``@`` and current names
+    (``Item.shown_title``, what ``{{ item }}`` shows too)"""
+    return item.shown_title
 
 
 @register.filter

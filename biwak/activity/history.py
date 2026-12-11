@@ -165,7 +165,9 @@ def _show(rows, viewer, item):
     # Lists and folders in the trash too: the history is staff's, and the
     # trash is theirs (found 2026-11-28, verification: "another list")
     visible = Item.objects.visible_to(viewer, with_trashed=True)
-    items = {i.pk: i.title for i in visible.filter(pk__in=_ids(rows, "parent_id"))}
+    items = {
+        i.pk: i.shown_title for i in visible.filter(pk__in=_ids(rows, "parent_id"))
+    }
     # The groups of lists the viewer sees; of the others (a to-do moved
     # in from a project they can't open) only that they exist (found
     # 2026-11-28, verification round 2: their titles were shown)
