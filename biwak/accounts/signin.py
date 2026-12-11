@@ -293,10 +293,16 @@ def lock_own_sign_in(user):
     added by the person's own request while the reset ran survived it
     (found 2026-12-09, verification round 23). Decided by the user: refused
     too, the request judged at their row (``locks.check_actor()``,
-    ``SignedOut``), or ``PermissionDenied`` when they're inactive."""
+    ``SignedOut``), or ``PermissionDenied`` when they're inactive.
+
+    Returns the person read again under their row: single sign-on may have
+    become required while this waited, checked again by the callers as
+    ``CalendarToken.renew()`` does (found 2026-12-11, verification round
+    25: checked only before the lock, the app or passkey was kept;
+    ``sso.enforce_required()`` had run already)."""
     from biwak.accounts.models import lock_active
 
-    lock_active(user)
+    return lock_active(user)
 
 
 class AddPasskeyForm(AddWebAuthnForm):
@@ -331,7 +337,9 @@ class AddPasskeyView(AddWebAuthnView):
         return ret
 
     def form_valid(self, form):
-        lock_own_sign_in(self.request.user)
+        person = lock_own_sign_in(self.request.user)
+        if org := sso.required_organization(person):
+            return refuse_passkey(self.request, org)
         return super().form_valid(form)
 
 
@@ -342,13 +350,17 @@ def add_passkey(request):
     """allauth's page adding a passkey, not for people whose organization
     requires single sign-on (specs/sso.md)"""
     if org := sso.required_organization(request.user):
-        messages.error(
-            request,
-            _("%(message)s Passkeys aren't used there.")
-            % {"message": sso.uses_sso_message(org)},
-        )
-        return back_to_the_section()
+        return refuse_passkey(request, org)
     return add_webauthn(request)
+
+
+def refuse_passkey(request, org):
+    messages.error(
+        request,
+        _("%(message)s Passkeys aren't used there.")
+        % {"message": sso.uses_sso_message(org)},
+    )
+    return back_to_the_section()
 
 
 def connections_page(request):
@@ -445,15 +457,19 @@ def activate_app(request):
     in the last five minutes: signing in doesn't count, so it asks right
     after a sign-in too"""
     if org := sso.required_organization(request.user):
-        messages.error(
-            request,
-            _("%(message)s Authenticator apps aren't used there.")
-            % {"message": sso.uses_sso_message(org)},
-        )
-        return back_to_the_section()
+        return refuse_app(request, org)
     if authenticator_app(request.user):
         return back_to_the_section()
     return _activate_app(request)
+
+
+def refuse_app(request, org):
+    messages.error(
+        request,
+        _("%(message)s Authenticator apps aren't used there.")
+        % {"message": sso.uses_sso_message(org)},
+    )
+    return back_to_the_section()
 
 
 @reauthentication_required(app="allauth.mfa")
@@ -462,11 +478,16 @@ def _activate_app(request):
         user=request.user, data=request.POST if request.method == "POST" else None
     )
     if form.is_valid():
-        lock_own_sign_in(request.user)
-        # Again under the lock: another tab may have turned one on meanwhile
-        # (found 2026-12-10, verification round 24: a 500)
-        if authenticator_app(request.user) is None:
-            totp_flows.activate_totp(request, form)
+        person = lock_own_sign_in(request.user)
+        # Again under the lock: single sign-on may have become required
+        # (found 2026-12-11, verification round 25), another tab may have
+        # turned one on meanwhile (found 2026-12-10, verification round 24:
+        # a 500)
+        if org := sso.required_organization(person):
+            return refuse_app(request, org)
+        if authenticator_app(request.user) is not None:
+            return back_to_the_section()
+        totp_flows.activate_totp(request, form)
         return back_to_the_section()
     adapter = get_mfa_adapter()
     totp_url = adapter.build_totp_url(request.user, form.secret)
