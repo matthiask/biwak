@@ -4462,3 +4462,24 @@ mentions, no CLI commands for the other titles' PATCH.
   (8).
 - Titles: doc versions' titles are read with the doc as item (9); lists'
   title fields offer `@` as messages' do (10).
+
+Built (2026-12-11, `fix41-people`): to fix 1, a sign-in reads the person
+again under their row after their sign-in rows
+(`adapters.read_again()`, in `pre_social_login` and `pre_login`): one
+deactivated while it waited is refused as an inactive account is
+(allauth's "account inactive" page for a code and a passkey, "no active
+account" for Google and Microsoft), shown with `Race` for code, Google
+(first and again) and a passkey against a deactivation holding its
+locks, not signed in after `activate()`; found on the way: a first
+Google sign-in by address waiting there saved the person read before
+(allauth connects the account with `user.save()`), active again. To fix
+2, `ConfirmLoginCodeView` answers a code whose account was deleted while
+it waited (an invitation withdrawn) as an address without an account,
+back to asking for a code (shown with `Race` against
+`withdraw_invitation()`). To fix 3, `signin.lock_own_sign_in()` returns
+the person read again, and turning on the app or adding a passkey
+refuses as the page does when single sign-on became required meanwhile.
+To fix 4, `accounts.sessions.SessionMiddleware` answers a request whose
+session ended meanwhile without setting its cookie (shown with another
+tab's sign-in cycling the key mid-request). Decision 3: "An authenticator
+app is on already", also when the page is opened again.
