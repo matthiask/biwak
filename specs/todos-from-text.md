@@ -189,7 +189,11 @@ disabled and the preview says why.
   (`forget_left(moved=True)`, called by `move_todos()`, `move_todos_to()`
   too), unless another to-do of the adding they see mentions them
   (`notify.still_mentioned()`, which a mail given up or built again
-  asks too). Restored or moved back, nobody is told again. Clients hear
+  asks too). A mention removed from the list's description (or, the
+  adding carried by a merge, the target's) isn't one of the adding's:
+  its mentions stay (`notify._telling()`; found 2026-12-11, verification
+  round 25: the adding forgot them, a to-do still mentioning them).
+  Restored or moved back, nobody is told again. Clients hear
   only of to-dos they see: the event is the list's, internal for an
   internal list, and clients can't be mentioned there. The mail and the
   lantern say "Bob added 12 to-dos." about the list ("You were
@@ -210,7 +214,10 @@ disabled and the preview says why.
   unread; `notify.forget_emptied()`), for everyone, not only when a mail
   claims them (found 2026-12-09, verification round 23: people without
   mails, and digest people before their digest, got it back unread in
-  the lantern after a restore). The whole list leaving the reader's
+  the lantern after a restore). Emptied once (nothing of it left in its
+  list), the event notes it (`emptied`): restored and then merged, it
+  tells nobody, the target's watchers neither (decided 2026-12-11 by
+  the user, verification round 25; `merging-lists.md`). The whole list leaving the reader's
   sight (trashed, made internal, the reader removed from the project)
   is an item hidden for now instead: its adding is kept (marked sent
   without a mail once due) and comes back unread with the list, as the
@@ -221,7 +228,10 @@ disabled and the preview says why.
   verification round 24: it was deleted for good; `mails.adding_left()`):
   back with the list, "Ada added 1 to-do."; nothing left in it, it goes.
   A to-do mentioning them moved out of their sight still forgets it for
-  those told only as mentioned (`forget_left()`). Whether the adding mentions the
+  those told only as mentioned (`forget_left()`). The list merged
+  meanwhile, the adding is carried for them too and comes back unread
+  with the to-dos in the target (decided 2026-12-11 by the user,
+  verification round 25; `merging-lists.md`). Whether the adding mentions the
   reader is judged when it's delivered too (mail, digest, lantern,
   push, a mail's retry: `mails.adding_mentions()`): by a to-do of the
   adding they see now. A to-do moved to another list which then leaves

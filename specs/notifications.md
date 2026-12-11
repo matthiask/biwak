@@ -390,7 +390,13 @@ outside changed nothing but fields the batch changed (decided
   project's lock: forgetting its mentions locks the events' rows, as
   does a merge carrying the adding (`_carry_additions()`; the risks of
   verification round 24, shown: a mention edited out during the merge
-  came back). Mailed
+  came back), and so does forgetting an adding emptied by its to-dos
+  leaving (`forget_emptied()`; found 2026-12-11, verification round 25:
+  a to-do moved to another project trashed during the merge of its old
+  list read the event as before the merge, counted against the trashed
+  source and deleted a notification the carry had skipped as told).
+  The events' rows are locked after the projects' and items' locks, in
+  the order of their IDs. Mailed
   before the mention, the mail was about the event, not the mention: the
   notification waiting since, which only the mention brought, goes, and
   the event no longer "mentions" them (found 2026-12-02, verification

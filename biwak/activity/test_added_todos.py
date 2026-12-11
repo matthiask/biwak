@@ -86,6 +86,26 @@ class ForgettingTest(AddedTodosBase, TestCase):
         edit.refresh_from_db()
         self.assertEqual(edit.data["mentioned"], [self.bob.pk])
 
+    def test_the_lists_description_edited_keeps_the_addings_mention(self):
+        """The adding tells of its to-dos' mentions, not the description's
+        (found 2026-12-11, verification round 25: removing the mention
+        from the description forgot the adding's too)"""
+        with self.captureOnCommitCallbacks(execute=True):
+            ops.update_list(
+                self.list, actor=self.ada, description=f"Ask {syntax(self.bob)}"
+            )
+        with self.captureOnCommitCallbacks(execute=True):
+            ops.add_from_text(self.list, f"- Call {syntax(self.bob)}\n", actor=self.ada)
+        event = Event.objects.get(action=Action.ADDED_TODOS)
+        self.list.refresh_from_db()
+        with self.captureOnCommitCallbacks(execute=True):
+            ops.update_list(self.list, actor=self.ada, description="Ask nobody")
+        self.assertTrue(
+            Notification.objects.filter(event=event, user=self.bob).exists()
+        )
+        event.refresh_from_db()
+        self.assertEqual(event.data["mentioned"], [self.bob.pk])
+
     def test_the_retry_given_up_keeps_a_mention_made_again(self):
         """The mentions removed from the to-dos while the mail waited, then
         one mentioning them again, the mail given up: still mentioned, so
@@ -647,6 +667,45 @@ class MergedTest(AddedTodosBase, TestCase):
         )
         self.assertNotIn("added", "".join(self.mailed().values()))
 
+    def test_emptied_restored_then_merged_tells_nobody(self):
+        """Forgotten, not "not mailed yet": the target's watchers aren't
+        told either (found 2026-12-11, verification round 25: carried as
+        not mailed yet, everyone was told; decided 2026-12-11 by the user)"""
+        erin = person("Erin")
+        self.project.memberships.create(user=erin)
+        subscribe(self.bob, self.list)
+        subscribe(erin, self.target)
+        self.add("- One\n- Two\n")
+        one, two = self.todo("One"), self.todo("Two")
+        with self.captureOnCommitCallbacks(execute=True):
+            ops.trash(one, actor=self.ada)
+            ops.trash(two, actor=self.ada)
+        one.refresh_from_db()
+        with self.captureOnCommitCallbacks(execute=True):
+            ops.restore(one, actor=self.ada)
+        self.merge()
+        self.assertFalse(
+            Notification.objects.filter(event__action=Action.ADDED_TODOS).exists()
+        )
+        self.assertNotIn("added", "".join(self.mailed().values()))
+
+    def test_the_targets_description_edited_keeps_the_addings_mention(self):
+        """Carried, the adding isn't the target's description's either
+        (found 2026-12-11, verification round 25)"""
+        with self.captureOnCommitCallbacks(execute=True):
+            ops.update_list(
+                self.target, actor=self.ada, description=f"Ask {syntax(self.bob)}"
+            )
+        event = self.add(f"- Call {syntax(self.bob)}\n")
+        self.merge()
+        self.target.refresh_from_db()
+        with self.captureOnCommitCallbacks(execute=True):
+            ops.update_list(self.target, actor=self.ada, description="Ask nobody")
+        notification = Notification.objects.get(event=event, user=self.bob)
+        self.assertTrue(lantern.prepare([notification], self.bob)[0].mentioned)
+        event.refresh_from_db()
+        self.assertEqual(event.data["mentioned"], [self.bob.pk])
+
     def test_a_watcher_of_the_target_whose_mention_was_edited_out(self):
         """Told as a watcher of the target, not as mentioned (found
         2026-12-10, verification round 24: left out as ``unmentioned``)"""
@@ -668,6 +727,102 @@ class MergedTest(AddedTodosBase, TestCase):
         self.assertEqual(added.to, [erin.email])
         self.assertIn("Ada Example added 2 to-dos.", added.body)
         self.assertNotIn("You were mentioned", added.body)
+
+    def at(self, minutes):
+        start = getattr(self, "start", None) or timezone.now()
+        self.start = start
+        return time_machine.travel(start + dt.timedelta(minutes=minutes), tick=False)
+
+    def assert_watcher_of_the_target_told(self, *, edited_before):
+        """Erin starts watching the target after the adding mentioning
+        her, before the merge: told as a watcher, whether her mention is
+        edited out before or after the merge"""
+        erin = person("Erin")
+        self.project.memberships.create(user=erin)
+        title = f"Call {syntax(erin)}"
+        with self.at(0):
+            self.add(f"- {title}\n- Other\n")
+        with self.at(1):
+            subscribe(erin, self.target)
+
+        def edit():
+            with (
+                self.at(3 if edited_before else 5),
+                self.captureOnCommitCallbacks(execute=True),
+            ):
+                ops.update_todo(self.todo(title), actor=self.ada, title="Call nobody")
+
+        if edited_before:
+            edit()
+        with self.at(4):
+            self.merge()
+        if not edited_before:
+            edit()
+        self.mailed()
+        (added,) = [m for m in mail.outbox if "added" in m.body]
+        self.assertEqual(added.to, [erin.email])
+        self.assertIn("Ada Example added 2 to-dos.", added.body)
+        self.assertNotIn("You were mentioned", added.body)
+
+    def test_a_watcher_of_the_target_since_the_adding_edited_before(self):
+        self.assert_watcher_of_the_target_told(edited_before=True)
+
+    def test_a_watcher_of_the_target_since_the_adding_edited_after(self):
+        """Watching the target before the carry counts (found 2026-12-11,
+        verification round 25: a subscription before the mention was
+        asked for, the to-dos came into the target at the merge)"""
+        self.assert_watcher_of_the_target_told(edited_before=False)
+
+    def test_a_client_watching_the_target_mentioned_in_a_to_do_out_of_sight(self):
+        """Told as a watcher of the target when delivered too
+        (``mails._adding_wanted()``)"""
+        other = ops.create_list(
+            project=self.project, title="Other", creator=self.ada, visible=True
+        )
+        title = f"Call {syntax(self.cleo)}"
+        with self.at(0):
+            self.add(f"- {title}\n- Plain\n")
+        with self.at(1):
+            subscribe(self.cleo, self.target)
+        with self.at(2), self.captureOnCommitCallbacks(execute=True):
+            ops.move_todos([self.todo(title)], todolist=other, actor=self.ada)
+        with self.at(3):
+            self.merge()
+        other.refresh_from_db()
+        with self.at(4), self.captureOnCommitCallbacks(execute=True):
+            ops.set_visibility(other, visible=False, actor=self.ada)
+        body = self.mailed()[self.cleo.email]
+        self.assertIn("Ada Example added 1 to-do.", body)
+        self.assertNotIn("You were mentioned", body)
+
+    def test_a_clients_skipped_unread_notification_comes_back(self):
+        """Its list hidden for now, marked sent without a mail and unread:
+        waiting too, carried, back unread with the to-dos (decided
+        2026-12-11 by the user, verification round 25: it stayed with the
+        trashed source)"""
+        subscribe(self.cleo, self.list)
+        event = self.add("- One\n- Two\n")
+        with self.captureOnCommitCallbacks(execute=True):
+            ops.set_visibility(self.list, visible=False, actor=self.ada)
+        self.assertEqual(self.mailed(), {})
+        notification = Notification.objects.get(user=self.cleo)
+        self.assertTrue(notification.skipped)
+        Event.objects.filter(pk=event.pk).update(
+            created_at=timezone.now() - dt.timedelta(hours=1)
+        )
+        self.list.refresh_from_db()
+        self.merge()
+        event.refresh_from_db()
+        self.assertEqual(event.item, self.target)
+        self.assertEqual(
+            lantern.prepare([notification], self.cleo)[0].line,
+            "Ada Example added 2 to-dos.",
+        )
+        self.assertIn(
+            notification.pk,
+            [n.pk for n in lantern.notifications_for(self.cleo, unread=True)],
+        )
+        self.assertEqual(self.mailed(), {})
 
     def test_counts_only_the_to_dos_that_came_with_the_merge(self):
         """One moved into the target before told its watchers "moved in"
@@ -693,7 +848,8 @@ class MergedTest(AddedTodosBase, TestCase):
         (event,) = [
             e for e in response.json()["results"] if e["action"] == "added_todos"
         ]
-        self.assertNotIn("not_carried", event["data"])
+        for key in ["not_carried", "carried_from", "carried_at"]:
+            self.assertNotIn(key, event["data"])
 
     @time_machine.travel(dt.datetime(2026, 11, 24, 13, tzinfo=dt.UTC), tick=False)
     def test_still_waiting_for_some_after_the_mail_of_others(self):

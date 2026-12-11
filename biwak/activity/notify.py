@@ -511,15 +511,22 @@ def told_anyway(event, user_id, since):
         # The list's watchers (``wanting()``), watching before the mention;
         # carried by a merge, those of the lists it was carried from (the
         # merge subscribed them to the target later: found 2026-12-09,
-        # verification round 23)
+        # verification round 23), and those of the target before the carry
+        # (``carried_at``), whom the carry tells when their mention is gone
+        # before it (found 2026-12-11, verification round 25: the to-dos
+        # came into the target at the merge, a watcher since the mention
+        # was told or not depending on the order)
+        target_since = since
+        if carried_at := event.data.get("carried_at"):
+            target_since = max(since, dt.datetime.fromisoformat(carried_at))
+        watching = Subscription.objects.filter(user=user_id).filter(
+            Q(item__in=event.data.get("carried_from", ()), created_at__lte=since)
+            | Q(item=item, created_at__lte=target_since)
+        )
         user = User.objects.get(pk=user_id)
         return any(
             effective_level(user, watched) == NotificationLevel.EVERYTHING
-            for watched in Item.objects.filter(
-                pk__in=[item.pk, *event.data.get("carried_from", ())],
-                subscriptions__user=user_id,
-                subscriptions__created_at__lte=since,
-            )
+            for watched in Item.objects.filter(pk__in=watching.values("item"))
         )
     if event.action == Action.COMMENTED:
         since = min(since, event.created_at)
@@ -604,17 +611,32 @@ def forget_emptied(todos):
     their digest, the adding came back unread in the lantern). Its list
     hidden from them for now, what's left in it counts: it comes back
     unread with the list (decided 2026-12-10 by the user, verification
-    round 24)."""
-    from biwak.activity.mails import adding_left
+    round 24). Nothing of it left in its list, the event notes it
+    (``emptied``): a merge carrying it later doesn't take it for one not
+    mailed yet, restored to-dos tell nobody, the target's watchers neither
+    (``items.operations._carry_additions()``; found 2026-12-11,
+    verification round 25, decided 2026-12-11 by the user)."""
+    from biwak.activity.mails import adding_left, left_in_list
 
     if not todos:
         return
     added = Q()
     for todo in todos:
         added |= Q(data__added__contains=[todo.pk])
-    events = Event.objects.filter(added, action=Action.ADDED_TODOS).select_related(
-        "item"
+    # Locked, then read, as ``forget_mentions()`` does: a merge of the
+    # adding's list carries it (``items.operations._carry_additions()``,
+    # under its project's lock, not the to-do's when it was moved to
+    # another project; found 2026-12-11, verification round 25: read
+    # unlocked, it was counted against the trashed source and a
+    # notification the carry skipped as told was deleted)
+    locked = list(
+        Event.objects
+        .filter(added, action=Action.ADDED_TODOS)
+        .select_for_update()
+        .order_by("pk")
+        .values_list("pk", flat=True)
     )
+    events = Event.objects.filter(pk__in=locked).select_related("item").order_by("pk")
     for event in events:
         untold = (
             Notification.objects
@@ -627,6 +649,13 @@ def forget_emptied(todos):
             .exclude(pushed_at__isnull=False, push_skipped=False)
             .select_related("user")
         )
+        if (
+            "added" in event.data
+            and not event.data.get("emptied")
+            and not left_in_list(event)
+        ):
+            event.data["emptied"] = True
+            event.save(update_fields=["data"])
         gone = [n for n in untold if not adding_left(event, n.user)]
         if gone:
             Notification.objects.filter(pk__in=[n.pk for n in gone]).delete()
@@ -747,7 +776,13 @@ def _telling(item, comment, only):
     found = Event.objects.filter(item=item, data__has_key="mentioned")
     if comment is not None:
         return found.filter(action=Action.COMMENTED, data__comment=comment.pk)
-    found = found.exclude(action__in=[Action.COMMENTED, Action.ASSIGNED])
+    # Nor a list's ``added_todos``: it tells of its to-dos' mentions, not
+    # of the description's (found 2026-12-11, verification round 25: the
+    # description's mention removed forgot the adding's, a to-do still
+    # mentioning them; a carried adding's, the target's description)
+    found = found.exclude(
+        action__in=[Action.COMMENTED, Action.ASSIGNED, Action.ADDED_TODOS]
+    )
     if item.kind == Kind.TODO:
         # A to-do added from text: the event of the list it was added to
         # told of its mentions (``event_mentions()``), wherever it is now

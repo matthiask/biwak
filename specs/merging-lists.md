@@ -117,7 +117,11 @@ source, the event in its history says where it went.
   aren't told again. Waiting is unsent, unread
   in the lantern, not marked unread, of a person who gets mails
   (found 2026-12-09, verification round 22: one read in the lantern,
-  or of a person without mails, was carried days later). A mail that
+  or of a person without mails, was carried days later), and marked
+  sent without a mail while unread (`skipped`: the list hidden from a
+  client for now), which comes back unread with the to-dos (decided
+  2026-12-11 by the user, verification round 25: it stayed with the
+  trashed source when nobody else waited). A mail that
   failed and waits for its retry counts as unmailed and waiting
   (decided 2026-12-09 by the user, verification round 22: the retry
   was dropped with the trashed source, nobody was told): the adding is
@@ -128,7 +132,14 @@ source, the event in its history says where it went.
   of it left (`mails.added_count()`, as `notify.forget_emptied()`): an
   adding emptied by trashing, then merged, tells nobody, also after a
   restore (found 2026-12-10, verification round 24: the target's
-  watchers and those forgotten were told after the restore). A watcher
+  watchers and those forgotten were told after the restore). An adding
+  emptied (nothing of it left in its list, its notifications forgotten:
+  `notify.forget_emptied()` notes it, `emptied`, not in the API) and
+  restored before the merge isn't taken for one not mailed yet: it's
+  carried only for those whose notification still waits, and tells
+  nobody new, the target's watchers neither (found 2026-12-11,
+  verification round 25: carried as not mailed yet, it told everyone;
+  decided 2026-12-11 by the user). A watcher
   of the target whose mention was edited out of an added to-do before
   the merge is told as a watcher, not as mentioned (found 2026-12-10,
   verification round 24: `notify.candidates()` left them out as
@@ -141,7 +152,12 @@ source, the event in its history says where it went.
   sight after the merge told them nothing, the merge's subscription to
   the target being later than the mention): the event keeps the lists
   it was carried from (`carried_from`, not in the API), which
-  `notify.told_anyway()` asks too. A carried adding counts only the
+  `notify.told_anyway()` asks too, and when it was carried
+  (`carried_at`, not in the API): watching the target before the carry
+  counts as watching before the mention, a mention edited out (or its
+  to-do out of sight) before or after the merge tells a watcher of the
+  target alike (found 2026-12-11, verification round 25: after the merge,
+  a watcher since the adding was forgotten). A carried adding counts only the
   to-dos that came with the merge (decided 2026-12-10 by the user,
   verification round 24: one moved into the target before, whose
   watchers were told "moved in", was counted again): those of the

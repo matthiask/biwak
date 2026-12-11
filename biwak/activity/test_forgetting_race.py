@@ -16,7 +16,7 @@ from django.utils import timezone
 
 from biwak.activity import mentions
 from biwak.activity.mails import send_mails
-from biwak.activity.models import Action, Event
+from biwak.activity.models import Action, Event, Notification
 from biwak.activity.operations import subscribe
 from biwak.items import operations as ops
 from biwak.items.models import Item
@@ -216,3 +216,45 @@ class CarryingRaceTest(TransactionTestCase):
         self.assertEqual(event.data["carried_from"], [self.launch.pk])
         self.assertNotIn(self.bob.pk, event.data.get("mentioned", ()))
         self.assertEqual(event.data["unmentioned"], [self.bob.pk])
+
+
+class EmptyingRaceTest(TransactionTestCase):
+    """A to-do added from text and moved to another project trashed while
+    its old list is merged: the trashing waits for the merge's lock of the
+    adding's event, or the merge for its own, and reads it as it is then
+    (found 2026-12-11, verification round 25: ``forget_emptied()`` read
+    the event unlocked, counted against the trashed source and deleted a
+    notification the carry had skipped as told: never told)"""
+
+    def setUp(self):
+        self.ada = person("Ada")
+        self.bob = person("Bob")
+        pitch = project("Pitch", members=[self.ada, self.bob])
+        fair = project("Fair", members=[self.ada, self.bob])
+        self.launch = ops.create_list(
+            project=pitch, title="Launch", creator=self.ada, visible=True
+        )
+        self.target = ops.create_list(
+            project=pitch, title="Target", creator=self.ada, visible=True
+        )
+        booth = ops.create_list(project=fair, title="Booth", creator=self.ada)
+        subscribe(self.bob, self.launch)
+        ops.add_from_text(self.launch, "- One\n- Other\n", actor=self.ada)
+        self.one = Item.objects.get(title="One")
+        ops.move_todos_to([self.one], todolist=booth, actor=self.ada)
+
+    def test_trashed_while_its_old_list_is_merged(self):
+        def trash():
+            ops.trash(Item.objects.get(pk=self.one.pk), actor=self.ada)
+
+        race = Race(
+            trash,
+            lambda: ops.merge_list(self.launch, into=self.target, actor=self.ada),
+            pause="biwak.activity.mails.adding_left",
+        )
+        self.assertEqual(race.errors, {})
+        event = Event.objects.get(action=Action.ADDED_TODOS)
+        self.assertEqual(event.item_id, self.target.pk)
+        self.assertTrue(
+            Notification.objects.filter(event=event, user=self.bob).exists()
+        )
