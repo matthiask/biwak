@@ -1,0 +1,222 @@
+"""Following a mail's or a push's link reads its item (specs/lantern.md,
+"Reading", decided 2026-12-11 by the user): signed in as the person the
+token names, only that notification's item, then the page without the
+parameter"""
+
+import datetime as dt
+import json
+import re
+from unittest.mock import patch
+from urllib.parse import parse_qs, urlsplit
+
+from django.core import mail
+from django.test import override_settings
+from django.utils import timezone
+
+from biwak.accounts.models import MailDelivery
+from biwak.activity import lantern, mentions, push
+from biwak.activity.models import Notification
+from biwak.activity.operations import subscribe
+from biwak.activity.reading import read_url, token
+from biwak.activity.test_mails import ZURICH, MailsBase
+from biwak.activity.test_push import KEYS, subscribe_device
+from biwak.items import operations as ops
+
+
+LINK = re.compile(r"https://biwak\.example\.org(/\S*\?read=[^\s#]+)")
+
+
+class ReadLinksTest(MailsBase):
+    def setUp(self):
+        super().setUp()
+        self.other = ops.create_todo(
+            todolist=self.shared, title="Buy pegs", creator=self.ada
+        )
+        subscribe(self.bob, self.other)
+
+    def comment(self, item, content="Done?"):
+        self.act(lambda: ops.add_comment(item, author=self.ada, content=content))
+
+    def unread(self):
+        """The titles of Bob's items with unread notifications"""
+        return sorted({
+            n.event.item.title for n in lantern.notifications_for(self.bob, unread=True)
+        })
+
+    def mailed_links(self):
+        message = next(m for m in mail.outbox if m.to == [self.bob.email])
+        mail.outbox.clear()
+        return LINK.findall(message.body)
+
+    def mail_link(self):
+        """The link of Bob's mail about the to-do"""
+        self.comment(self.todo)
+        self.comment(self.other)
+        self.send(timezone.now() + dt.timedelta(minutes=11))
+        links = {
+            link
+            for link in self.mailed_links()
+            if link.startswith(f"/todos/{self.todo.pk}/")
+        }
+        (link,) = links
+        return link
+
+    def test_reads_the_item_signed_in_as_the_recipient(self):
+        self.comment(self.todo, "Again")
+        link = self.mail_link()
+        self.assertEqual(self.unread(), ["Buy pegs", "Order the tent"])
+        self.client.force_login(self.bob)
+        response = self.client.get(link)
+        # Without the parameter: reloads, bookmarks and shared links don't
+        # carry it
+        self.assertRedirects(
+            response, self.todo.get_absolute_url(), fetch_redirect_response=False
+        )
+        # All of the item's notifications, not the other item's
+        self.assertEqual(self.unread(), ["Buy pegs"])
+        self.assertEqual(self.client.get(response.url).status_code, 200)
+
+    def test_signed_out_reads_nothing_and_signing_in_keeps_it(self):
+        link = self.mail_link()
+        response = self.client.get(link)
+        self.assertEqual(response.status_code, 302)
+        (next_url,) = parse_qs(urlsplit(response.url).query)["next"]
+        self.assertEqual(next_url, link)
+        self.assertEqual(self.unread(), ["Buy pegs", "Order the tent"])
+        # Signed in, the login's ``next`` reads
+        self.client.force_login(self.bob)
+        self.client.get(next_url)
+        self.assertEqual(self.unread(), ["Buy pegs"])
+
+    def test_another_persons_session_reads_nothing(self):
+        subscribe(self.cleo, self.todo)
+        link = self.mail_link()
+        cleo_unread = lantern.unread_count(self.cleo)
+        self.client.force_login(self.cleo)
+        response = self.client.get(link)
+        self.assertRedirects(
+            response, self.todo.get_absolute_url(), fetch_redirect_response=False
+        )
+        self.assertEqual(self.unread(), ["Buy pegs", "Order the tent"])
+        self.assertEqual(lantern.unread_count(self.cleo), cleo_unread)
+
+    def test_a_tampered_token_reads_nothing(self):
+        self.comment(self.todo)
+        self.comment(self.other)
+        notification = Notification.objects.get(user=self.bob, event__item=self.todo)
+        other = Notification.objects.get(user=self.bob, event__item=self.other)
+        value = token(notification)
+        # The other notification's pk under this one's signature
+        forged = token(other).split(":")[0] + ":" + value.split(":")[1]
+        self.client.force_login(self.bob)
+        for bad in [forged, value + "x", "nonsense", ""]:
+            with self.subTest(bad):
+                response = self.client.get(self.todo.get_absolute_url(), {"read": bad})
+                self.assertRedirects(
+                    response,
+                    self.todo.get_absolute_url(),
+                    fetch_redirect_response=False,
+                )
+                self.assertEqual(self.unread(), ["Buy pegs", "Order the tent"])
+
+    def test_not_when_no_longer_visible(self):
+        self.comment(self.todo)
+        notification = Notification.objects.get(user=self.bob, event__item=self.todo)
+        url = read_url(self.todo.get_absolute_url(), notification)
+        self.act(lambda: ops.trash(self.todo, actor=self.ada))
+        self.client.force_login(self.bob)
+        response = self.client.get(url)
+        self.assertRedirects(
+            response, self.todo.get_absolute_url(), fetch_redirect_response=False
+        )
+        self.assertIsNone(Notification.objects.get(pk=notification.pk).read_at)
+
+    def test_keeps_the_other_parameters(self):
+        self.comment(self.todo)
+        notification = Notification.objects.get(user=self.bob, event__item=self.todo)
+        url = read_url(f"{self.todo.get_absolute_url()}?tab=a%26b", notification)
+        self.client.force_login(self.bob)
+        response = self.client.get(url)
+        self.assertRedirects(
+            response,
+            f"{self.todo.get_absolute_url()}?tab=a%26b",
+            fetch_redirect_response=False,
+        )
+        self.assertEqual(self.unread(), [])
+
+    def test_the_token_goes_before_the_fragment(self):
+        self.comment(self.todo)
+        notification = Notification.objects.get(user=self.bob, event__item=self.todo)
+        url = read_url("https://biwak.example.org/todos/1/#comment-2", notification)
+        self.assertRegex(
+            url, r"^https://biwak\.example\.org/todos/1/\?read=\S+#comment-2$"
+        )
+
+    def test_a_digest_reads_only_the_followed_item(self):
+        self.bob.mail_delivery = MailDelivery.DIGEST
+        self.bob.save()
+        self.comment(self.todo)
+        self.comment(self.other)
+        Notification.objects.update(
+            created_at=dt.datetime(2026, 11, 19, 22, 0, tzinfo=ZURICH)
+        )
+        self.send(dt.datetime(2026, 11, 20, 7, 0, tzinfo=ZURICH))
+        links = self.mailed_links()
+        # One per item, each with its own notification's token
+        self.assertEqual(len(links), 2)
+        (link,) = [
+            found for found in links if found.startswith(f"/todos/{self.other.pk}/")
+        ]
+        self.client.force_login(self.bob)
+        self.client.get(link)
+        self.assertEqual(self.unread(), ["Order the tent"])
+
+    def test_settings_and_unsubscribing_carry_no_token(self):
+        self.comment(self.todo)
+        self.send(timezone.now() + dt.timedelta(minutes=11))
+        message = next(m for m in mail.outbox if m.to == [self.bob.email])
+        for line in message.body.splitlines():
+            if "settings" in line or "Unsubscribe" in line:
+                with self.subTest(line):
+                    self.assertNotIn("read=", line)
+
+    @override_settings(**KEYS)
+    def test_a_push_reads(self):
+        subscribe_device(self.bob, created_at=timezone.now() - dt.timedelta(hours=1))
+        self.act(
+            lambda: ops.add_comment(
+                self.todo,
+                author=self.ada,
+                content=f"Poles, {mentions.syntax(self.bob)}?",
+            )
+        )
+        self.comment(self.other)
+        with patch("pywebpush.webpush") as webpush:
+            push.send_due(timezone.now() + dt.timedelta(minutes=11))
+        (call,) = webpush.call_args_list
+        url = json.loads(call.kwargs["data"])["url"]
+        self.assertIn("?read=", url)
+        self.client.force_login(self.bob)
+        self.client.get(url.removeprefix("https://biwak.example.org").split("#")[0])
+        self.assertEqual(self.unread(), ["Buy pegs"])
+
+    def test_a_batchs_links_read_one_item_each(self):
+        """The to-dos of one "Assign…": each linked with its own token, the
+        batch's link (the to-dos page) reads the newest one's to-do, never
+        the batch"""
+        self.act(
+            lambda: ops.assign_todos(
+                [self.todo, self.other], [self.bob], actor=self.ada
+            )
+        )
+        self.send(timezone.now() + dt.timedelta(minutes=11))
+        links = self.mailed_links()
+        (link,) = [
+            found for found in links if found.startswith(f"/todos/{self.todo.pk}/")
+        ]
+        self.client.force_login(self.bob)
+        self.client.get(link)
+        self.assertEqual(self.unread(), ["Buy pegs"])
+        (batch,) = [found for found in links if found.startswith("/todos/?")]
+        self.client.get(batch)
+        self.assertEqual(self.unread(), [])

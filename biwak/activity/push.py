@@ -26,6 +26,7 @@ from biwak.accounts.languages import language_for
 from biwak.accounts.models import PushSubscription, User
 from biwak.activity import mails, mentions
 from biwak.activity.models import Action, Notification
+from biwak.activity.reading import read_url
 from biwak.api_conventions import absolute
 
 
@@ -266,7 +267,8 @@ def content(user, notifications, *, batch=False):
     newest notification ("You were mentioned." where the lantern says it),
     the excerpt of a comment or message and the project; ``tag`` replaces
     an earlier push about the same item on the device, ``url`` is opened
-    on a tap"""
+    on a tap and reads the item (``reading``, decided 2026-12-11 by the
+    user)"""
     from biwak.activity import lantern
 
     icon = absolute(static("biwak/icon-192.png"))
@@ -281,7 +283,8 @@ def content(user, notifications, *, batch=False):
                 str(line) for line in [entry.line, entry.project or ""] if line
             ),
             "tag": f"biwak-{entry.pk}",
-            "url": absolute(entry.url),
+            # Reads one item, the newest notification's, never the batch
+            "url": read_url(absolute(entry.url), newest),
             "icon": icon,
             "actions": actions(),
         }
@@ -297,7 +300,7 @@ def content(user, notifications, *, batch=False):
             part for part in [line, event.excerpt, str(item.project)] if part
         ),
         "tag": f"biwak-item-{item.pk}",
-        "url": absolute(notification.url),
+        "url": read_url(absolute(notification.url), notification),
         "icon": icon,
         "actions": actions(),
     }

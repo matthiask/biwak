@@ -140,9 +140,12 @@ Seite „Alle Benachrichtigungen“ hat die ganze Liste, gleich gruppiert
   wieder öffnen, es ändern (auch mehrere aufs Mal mit „Zuweisen…“ oder
   „Fälligkeit…“), seine Checkliste abhaken, kommentieren,
   reagieren oder einen Check-in beantworten. Nur ansehen nicht: Einen
-  Eintrag aus der Aktivität, einer Liste, der Suche oder einer Mail zu
-  öffnen lässt ihn ungelesen. Lesezeichen setzen und abonnieren zählen
-  auch nicht.
+  Eintrag aus der Aktivität, einer Liste oder der Suche zu öffnen lässt
+  ihn ungelesen. Lesezeichen setzen und abonnieren zählen auch nicht.
+- **Einem Link in einer Mail oder einer Push-Benachrichtigung folgen
+  liest ihn:** den Eintrag, den du öffnest (in einer täglichen
+  Zusammenfassung den, dessen Link du folgst), wenn du angemeldet bist.
+  Abgemeldet wird er gelesen, sobald du dich angemeldet hast.
 - Einträge mit Lesezeichen und Benachrichtigungen bleiben in einem
   Abschnitt „Lesezeichen“.
 - Zeilen auf dem Start mit ungelesenen Benachrichtigungen sind markiert

@@ -199,6 +199,9 @@ MIDDLEWARE = [
         "biwak.accounts.two_factor.setup_middleware",
         "biwak.accounts.middleware.user_middleware",
         "biwak.accounts.passkeys.passkey_offer_middleware",
+        # Following a mail's or a push's link reads its item
+        # (specs/lantern.md, "Reading")
+        "biwak.activity.reading.middleware",
         # Waiting for a project's lock at most LOCK_TIMEOUT, "busy" else
         # (specs/access.md, "One lock per project")
         "biwak.projects.locks.RefusedMiddleware",

@@ -118,8 +118,11 @@ the same way (newest first, unread and read entries apart), with
 - **Acting on an item reads it:** completing or reopening a to-do,
   changing it (also several at once with "Assign…" or "Due date…"), ticking its checklist, commenting, reacting, or
   answering a check-in. Only looking doesn't: opening an item from the
-  feed, a list, search or a mail leaves it unread. Bookmarking and
+  feed, a list or search leaves it unread. Bookmarking and
   subscribing don't count either.
+- **Following a mail's or a push notification's link reads it:** the
+  item you open (in a daily summary the one whose link you follow),
+  when you're signed in. Signed out, it's read once you've signed in.
 - Bookmarked items with notifications stay in a "Bookmarked" section.
 - Rows on Home with unread notifications are marked and read in the
   same way.

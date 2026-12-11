@@ -18,7 +18,7 @@ from django.utils import timezone
 from pywebpush import WebPushException
 
 from biwak.accounts.models import PushSubscription
-from biwak.activity import lantern, mentions, push
+from biwak.activity import lantern, mentions, push, reading
 from biwak.activity.models import Notification
 from biwak.activity.test_mails import MailsBase
 from biwak.activity.test_quiet_hours import at
@@ -112,9 +112,13 @@ class WhatPushesTest(PushBase):
             [{"action": "off", "title": "Turn off on this device"}],
         )
         comment = self.todo.comments.get()
+        # Tapping reads it (specs/web-push.md, decided 2026-12-11 by the user)
         self.assertEqual(
             payload["url"],
-            f"https://biwak.example.org/todos/{self.todo.pk}/#comment-{comment.pk}",
+            reading.read_url(
+                f"https://biwak.example.org/todos/{self.todo.pk}/#comment-{comment.pk}",
+                Notification.objects.get(user=self.bob),
+            ),
         )
         # Once
         self.assertEqual(push.send_due(self.later(20)), 0)
@@ -179,7 +183,12 @@ class WhatPushesTest(PushBase):
         ((_endpoint, payload),) = self.pushed()
         self.assertEqual(payload["title"], "To-dos")
         self.assertEqual(payload["body"], "Ada Example assigned you 2 to-dos.\nWebsite")
-        self.assertEqual(payload["url"], "https://biwak.example.org/todos/")
+        # The newest notification's to-do is read, never the batch
+        newest = Notification.objects.filter(user=self.bob).latest("created_at", "pk")
+        self.assertEqual(
+            payload["url"],
+            reading.read_url("https://biwak.example.org/todos/", newest),
+        )
 
     def test_not_other_changes(self):
         """Bob follows the to-do: comments and others' assignments reach him

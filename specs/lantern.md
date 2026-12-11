@@ -150,9 +150,31 @@ verification round 2).
 
 ### Reading
 
-- **Only the lantern reads** (decided 2026-11-21): following an entry, "Mark as read", "Mark all as
-  read", and acting on the item (below). Opening the item some other way
-  (the feed, a list, a mail, a live update) reads nothing.
+- **What reads** (decided 2026-11-21: only the lantern; mails' and pushes' links too since 2026-12-11): following an entry, "Mark as read", "Mark all as
+  read", acting on the item (below), and following a mail's or a push's
+  link (below). Opening the item some other way (the feed, a list, a
+  live update) reads nothing.
+- **Following a mail's or a push's link reads** (decided 2026-12-11 by
+  the user; it read nothing): the links to items in notification mails
+  (a mail per change and digests, HTML and text) and a push's `data.url`
+  carry `?read=<token>` (`biwak/activity/reading.py`), signed
+  (`django.core.signing`, salted) with the notification's and its
+  person's IDs, no expiry (all it can do is read, for the person it
+  names, what they were told about; a mail read weeks later reads
+  then). A GET of any page (not the API) with it, by the person signed
+  in that the token names, reads that notification's item as
+  `lantern_open_item` does (its notifications only, never a batch), then
+  redirects to the same URL without the parameter, so reloads,
+  bookmarks and shared links don't carry it (`reading.middleware`).
+  Signed out (a mail scanner, another browser) nothing is read and the
+  sign-in's `next` keeps the parameter, so signing in reads then.
+  Another person's token, an invalid or tampered one, or a notification
+  gone or no longer visible: nothing is read, only the redirect. Each
+  link carries the token of the newest notification about its item: a
+  digest's items each their own; a batch's to-dos or files each their
+  own, the batch's own link (the folder, the list, the to-dos page) the
+  newest notification's, reading that one item. Settings and
+  unsubscribe links carry none; mail replies and the API are unchanged.
 - **Entries are links** (decided 2026-11-21: the address shows on
   hovering and opens in a new tab) to the item, at the comment where it
   applies. A click or middle click posts `/lantern/<id>/`
@@ -223,7 +245,8 @@ unread.**
   question (the question's and the person's own answer's notifications,
   not other people's answers). A direct mention among them is read too.
 - **Doesn't read:** having the item open, scrolling, a live update,
-  opening it from anywhere but the lantern, bookmarking ("later", the
+  opening it from anywhere but the lantern or a mail's or push's link
+  (above, decided 2026-12-11 by the user), bookmarking ("later", the
   opposite of dealt with), subscribing, moving, reacting with a reaction
   that's there already, removing one, pausing a question, pinning,
   changing a project, anything done to the list or project around it.

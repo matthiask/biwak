@@ -730,7 +730,11 @@ large).
   to-do: URL" in both places), named by its kind (`mails.OPEN`); the
   title stays a link too (decided 2026-12-03 by the user: the link back
   was hard to spot), check-in question mails too (decided 2026-12-04
-  by the user, `checkins.md`). Digests keep their linked titles. Clients aren't told where an item
+  by the user, `checkins.md`). Digests keep their linked titles. The
+  links to items (a mail per change, digests, a batch's to-dos and
+  files) read the item when followed signed in (`?read=<token>`,
+  decided 2026-12-11 by the user, `lantern.md`, "Reading"); settings
+  and unsubscribe links don't. Clients aren't told where an item
   moved (notifications of moves from before moving became silent): the
   name may be internal.
 - **Headers:** `From: "Ada Lovelace (Biwak)" <DEFAULT_FROM_EMAIL>`;

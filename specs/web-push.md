@@ -322,6 +322,10 @@ In this order, each step with its tests:
   at `/sw.js` (public, `no-cache`), registered at the click. A push's
   JSON: `title`, `body`, `tag`, `url`, `icon` (`push.content()`); a tap
   focuses an open Biwak window and goes to the URL, or opens one.
+  **A tap reads** (decided 2026-12-11 by the user): `url` carries the
+  newest notification's `?read=` token (before the `#comment-…`), which
+  reads its item for the person signed in (`lantern.md`, "Reading";
+  `sw.js` just opens the URL, unchanged).
 - **Content** (confirmed 2026-11-22: the lantern's entry): title the
   item's title (a batch: "To-dos"), body the lantern's line with "You
   were mentioned." where the lantern says it, the lantern's excerpt (a
