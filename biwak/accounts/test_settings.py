@@ -210,6 +210,18 @@ class SignInSectionTest(TestCase):
         self.assertEqual(response.status_code, 404)
         self.assertTrue(Authenticator.objects.filter(pk=key.pk).exists())
 
+    def test_allauths_rename_page_is_off(self):
+        """It took no lock: waiting for a reset of the person's sign-in, its
+        save inserted the deleted passkey again (verification round 26)"""
+        key = self.passkey("Laptop")
+        url = f"/accounts/2fa/webauthn/keys/{key.pk}/edit/"
+        with patch(RECENT, return_value=True):
+            self.assertEqual(self.client.get(url).status_code, 404)
+            response = self.client.post(url, {"name": "Renamed"})
+        self.assertEqual(response.status_code, 404)
+        key.refresh_from_db()
+        self.assertEqual(key.data["name"], "Laptop")
+
     def test_allauths_lists_lead_to_the_settings_page(self):
         for url in ["/accounts/2fa/", "/accounts/2fa/webauthn/", "/accounts/sessions/"]:
             self.assertRedirects(

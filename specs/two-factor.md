@@ -133,6 +133,12 @@ below is what prevents that.
   (`mfa/webauthn/add_form.html`) gives allauth's script a hidden, ticked
   "passwordless" box. Whether the key really is discoverable only the
   browser knows; one that isn't can't sign in.
+- **Renaming a passkey** isn't offered: allauth's page
+  (`/accounts/2fa/webauthn/keys/<pk>/edit/`, linked nowhere) answers 404
+  (`no_passwords` in `biwak/urls.py`; decided 2026-12-11 by the user,
+  verification round 26: it took no lock, and waiting for a sign-in
+  reset its save put the deleted passkey back). A passkey keeps the name
+  given when adding it; it's removed on the settings page.
 - **Mails on changes:** allauth's notification hook
   (`AccountAdapter.send_notification_mail`, which its passkey and TOTP
   flows call) sends `security_mails.send()` for `webauthn_added`,
@@ -191,7 +197,10 @@ below is what prevents that.
   `AccountAdapter.pre_login`. Confirming who you
   are with an app or a passkey the reset removes meanwhile stays a 500
   (allauth's forms; the reset signs the person out anyway; decided
-  2026-12-10 by the user: fixed when it happens). The reset mails
+  2026-12-10 by the user: fixed when it happens), and so does turning
+  the app off while the reset removes it (`DeactivateAppForm`, allauth's
+  `record_usage()` saving the deleted row; decided 2026-12-11 by the
+  user, verification round 26: accepted as confirming is). The reset mails
   through the outbox (`accounts/sign_in_reset.txt`, `Kind.ACCOUNT`, from the actor, not
   to inactive people or bounced addresses). The page
   `/people/<id>/reset-sign-in/` (offered on the person's page and in the

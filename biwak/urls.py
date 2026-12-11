@@ -72,7 +72,7 @@ def service_worker(request):
 def no_passwords(request, *args, **kwargs):
     """Login is by code and passkeys (specs/access.md): allauth's password
     pages (set, change, reset) don't exist, nor its pages changing one's
-    address"""
+    address, nor renaming a passkey"""
     raise Http404
 
 
@@ -138,6 +138,10 @@ urlpatterns = [
     path("accounts/2fa/", signin.passkeys_page),
     path("accounts/2fa/webauthn/", signin.passkeys_page),
     path("accounts/2fa/webauthn/add/", signin.add_passkey),
+    # Renaming a passkey isn't offered: allauth's page took no lock and put
+    # a passkey a reset deleted back (decided 2026-12-11 by the user,
+    # verification round 26, specs/two-factor.md)
+    path("accounts/2fa/webauthn/keys/<int:pk>/edit/", no_passwords),
     path("accounts/2fa/totp/activate/", signin.activate_app),
     path("accounts/2fa/totp/deactivate/", signin.deactivate_app),
     path("accounts/sessions/", signin.sessions_page),
