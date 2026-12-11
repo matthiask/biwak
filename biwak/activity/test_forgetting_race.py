@@ -311,3 +311,46 @@ class MovingSeveralRaceTest(TransactionTestCase):
             self.assertEqual(event.item_id, self.launch.pk)
             self.assertNotIn(self.cleo.pk, event.data.get("mentioned", ()))
         self.assertFalse(Notification.objects.filter(user=self.cleo).exists())
+
+
+class TellingCarriedRaceTest(TransactionTestCase):
+    """A carried adding tells the target's watchers after the merge's
+    commit, under its event's lock: a trashing emptying it meanwhile
+    either waits, deleting what was written, or comes first, and nobody
+    is told (found 2026-12-11, verification round 26: read unlocked, the
+    target's watcher got a notification for the emptied adding, mailed
+    after a restore)"""
+
+    def setUp(self):
+        self.ada = person("Ada")
+        self.bob = person("Bob")
+        self.dan = person("Dan")
+        pitch = project("Pitch", members=[self.ada, self.bob, self.dan])
+        self.launch = ops.create_list(project=pitch, title="Launch", creator=self.ada)
+        self.target = ops.create_list(project=pitch, title="Target", creator=self.ada)
+        subscribe(self.bob, self.launch)
+        subscribe(self.dan, self.target)
+        ops.add_from_text(self.launch, "- One\n", actor=self.ada)
+        self.one = Item.objects.get(title="One")
+        # The merge's own telling after its commit held back for the race
+        self.carried = []
+        with patch("biwak.items.operations._tell_carried", self.carried.append):
+            ops.merge_list(self.launch, into=self.target, actor=self.ada)
+        self.assertEqual(len(self.carried), 1)
+
+    def test_trashed_while_telling(self):
+        race = Race(
+            lambda: ops._tell_carried(self.carried[0]),
+            lambda: ops.trash(Item.objects.get(pk=self.one.pk), actor=self.ada),
+            pause="biwak.activity.notify.notify",
+            waits=False,
+        )
+        self.assertEqual(race.errors, {})
+        adding = Notification.objects.filter(
+            user=self.dan, event__action=Action.ADDED_TODOS
+        )
+        self.assertFalse(adding.exists())
+        self.assertTrue(race.waited)
+        # Restored: told of the restore (watching), not of the adding
+        ops.restore(Item.objects.get(pk=self.one.pk), actor=self.ada)
+        self.assertFalse(adding.exists())

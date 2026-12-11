@@ -4224,23 +4224,42 @@ def _tell_carried(event_pk):
     restore). Emptied once (``emptied``, ``notify.forget_emptied()``), it
     tells nobody new, the target's watchers neither: restored or moved
     back, nobody is told again (decided 2026-12-11 by the user,
-    verification round 25); carried for those still waiting only."""
+    verification round 25); carried for those still waiting only.
+
+    After the merge's commit, under the event's lock, read then: what
+    changes who is told of it (its to-dos trashed or moved,
+    ``notify.forget_left()``, a mention edited out,
+    ``notify.forget_mentions()``) locks it too, so it waits and forgets
+    what was written, or came first and is read (found 2026-12-11,
+    verification round 26: read unlocked, a trashing emptying it meanwhile
+    left the target's watcher a notification, mailed after a restore). No
+    project's lock: nothing else is locked meanwhile, as the events' rows
+    come after the projects' and items' locks (specs/notifications.md)."""
     from biwak.activity.mails import added_count
     from biwak.activity.models import Notification
     from biwak.activity.notify import candidates, notify
 
-    event = Event.objects.select_related("item").filter(pk=event_pk).first()
-    if event is None or event.item is None or event.data.get("emptied"):
-        return
-    told = set(Notification.objects.filter(event=event).values_list("user", flat=True))
-    notify(
-        event_pk,
-        only={
-            user.pk
-            for user in candidates(event).exclude(pk__in=told)
-            if added_count(event, user)
-        },
-    )
+    with transaction.atomic():
+        event = (
+            Event.objects
+            .select_for_update(of=("self",))
+            .select_related("item")
+            .filter(pk=event_pk)
+            .first()
+        )
+        if event is None or event.item is None or event.data.get("emptied"):
+            return
+        told = set(
+            Notification.objects.filter(event=event).values_list("user", flat=True)
+        )
+        notify(
+            event_pk,
+            only={
+                user.pk
+                for user in candidates(event).exclude(pk__in=told)
+                if added_count(event, user)
+            },
+        )
 
 
 def _merge_subscribers(source, target):
