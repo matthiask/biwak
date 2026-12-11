@@ -197,7 +197,10 @@ below is what prevents that.
   `AccountAdapter.pre_login`. Confirming who you
   are with an app or a passkey the reset removes meanwhile stays a 500
   (allauth's forms; the reset signs the person out anyway; decided
-  2026-12-10 by the user: fixed when it happens). The reset mails
+  2026-12-10 by the user: fixed when it happens), and so does turning
+  the app off while the reset removes it (`DeactivateAppForm`, allauth's
+  `record_usage()` saving the deleted row; decided 2026-12-11 by the
+  user, verification round 26: accepted as confirming is). The reset mails
   through the outbox (`accounts/sign_in_reset.txt`, `Kind.ACCOUNT`, from the actor, not
   to inactive people or bounced addresses). The page
   `/people/<id>/reset-sign-in/` (offered on the person's page and in the
