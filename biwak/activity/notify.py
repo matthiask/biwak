@@ -588,6 +588,13 @@ def forget_left(todos, *, moved=False):
                 for user_id, at in removed[todo.pk].items()
                 if user_id not in seeing
             }
+    # All their addings' events locked at once, in ID order, as a merge
+    # carrying them does (``items.operations._carry_additions()``), before
+    # ``forget_mentions()`` and ``forget_emptied()`` lock them again (found
+    # 2026-12-11, verification round 26: locked per to-do, the to-dos of
+    # two addings moved together deadlocked against the merge of their
+    # old list)
+    _lock_addings(todos)
     for todo in todos:
         if mentioned := removed.get(todo.pk):
             forget_mentions(
@@ -598,6 +605,24 @@ def forget_left(todos, *, moved=False):
                 ),
             )
     forget_emptied(todos)
+
+
+def _lock_addings(todos):
+    """Locks the ``added_todos`` events of these to-dos (those that added
+    them and those telling of their mentions) in the order of their IDs"""
+    if not todos:
+        return
+    found = Q()
+    for todo in todos:
+        found |= Q(data__added__contains=[todo.pk])
+        found |= Q(data__mentioning__contains=[todo.pk])
+    list(
+        Event.objects
+        .filter(found, action=Action.ADDED_TODOS)
+        .select_for_update()
+        .order_by("pk")
+        .values_list("pk", flat=True)
+    )
 
 
 def forget_emptied(todos):

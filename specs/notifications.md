@@ -399,7 +399,11 @@ outside changed nothing but fields the batch changed (decided
   list read the event as before the merge, counted against the trashed
   source and deleted a notification the carry had skipped as told).
   The events' rows are locked after the projects' and items' locks, in
-  the order of their IDs. Mailed
+  the order of their IDs, all those of one change at once: to-dos
+  trashed or moved lock their addings' events together before forgetting
+  their mentions and what emptied (`forget_left()`; found 2026-12-11,
+  verification round 26: locked per to-do, two to-dos of two addings
+  moved together deadlocked against a merge of their old list). Mailed
   before the mention, the mail was about the event, not the mention: the
   notification waiting since, which only the mention brought, goes, and
   the event no longer "mentions" them (found 2026-12-02, verification
