@@ -612,9 +612,20 @@ def forget_emptied(todos):
     added = Q()
     for todo in todos:
         added |= Q(data__added__contains=[todo.pk])
-    events = Event.objects.filter(added, action=Action.ADDED_TODOS).select_related(
-        "item"
+    # Locked, then read, as ``forget_mentions()`` does: a merge of the
+    # adding's list carries it (``items.operations._carry_additions()``,
+    # under its project's lock, not the to-do's when it was moved to
+    # another project; found 2026-12-11, verification round 25: read
+    # unlocked, it was counted against the trashed source and a
+    # notification the carry skipped as told was deleted)
+    locked = list(
+        Event.objects
+        .filter(added, action=Action.ADDED_TODOS)
+        .select_for_update()
+        .order_by("pk")
+        .values_list("pk", flat=True)
     )
+    events = Event.objects.filter(pk__in=locked).select_related("item").order_by("pk")
     for event in events:
         untold = (
             Notification.objects
