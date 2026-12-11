@@ -210,7 +210,10 @@ disabled and the preview says why.
   unread; `notify.forget_emptied()`), for everyone, not only when a mail
   claims them (found 2026-12-09, verification round 23: people without
   mails, and digest people before their digest, got it back unread in
-  the lantern after a restore). The whole list leaving the reader's
+  the lantern after a restore). Emptied once (nothing of it left in its
+  list), the event notes it (`emptied`): restored and then merged, it
+  tells nobody, the target's watchers neither (decided 2026-12-11 by
+  the user, verification round 25; `merging-lists.md`). The whole list leaving the reader's
   sight (trashed, made internal, the reader removed from the project)
   is an item hidden for now instead: its adding is kept (marked sent
   without a mail once due) and comes back unread with the list, as the

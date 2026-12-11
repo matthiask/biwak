@@ -604,8 +604,12 @@ def forget_emptied(todos):
     their digest, the adding came back unread in the lantern). Its list
     hidden from them for now, what's left in it counts: it comes back
     unread with the list (decided 2026-12-10 by the user, verification
-    round 24)."""
-    from biwak.activity.mails import adding_left
+    round 24). Nothing of it left in its list, the event notes it
+    (``emptied``): a merge carrying it later doesn't take it for one not
+    mailed yet, restored to-dos tell nobody, the target's watchers neither
+    (``items.operations._carry_additions()``; found 2026-12-11,
+    verification round 25, decided 2026-12-11 by the user)."""
+    from biwak.activity.mails import adding_left, left_in_list
 
     if not todos:
         return
@@ -638,6 +642,13 @@ def forget_emptied(todos):
             .exclude(pushed_at__isnull=False, push_skipped=False)
             .select_related("user")
         )
+        if (
+            "added" in event.data
+            and not event.data.get("emptied")
+            and not left_in_list(event)
+        ):
+            event.data["emptied"] = True
+            event.save(update_fields=["data"])
         gone = [n for n in untold if not adding_left(event, n.user)]
         if gone:
             Notification.objects.filter(pk__in=[n.pk for n in gone]).delete()

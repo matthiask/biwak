@@ -4139,8 +4139,11 @@ def _carry_additions(source, target, merged):
             user__is_active=True,
             user__mail_undeliverable_at=None,
         ).exclude(user__mail_delivery=MailDelivery.NONE)
+        # Emptied (``notify.forget_emptied()``): its notifications were
+        # forgotten, not "not mailed yet" (found 2026-12-11, verification
+        # round 25: restored, then merged, it told everyone)
         if (
-            (mailed or event.created_at < recent)
+            (mailed or event.created_at < recent or event.data.get("emptied"))
             and not waiting.exists()
             and not retrying.exists()
         ):
@@ -4167,13 +4170,16 @@ def _tell_carried(event_pk):
     as ``notify.forget_emptied()``): nothing left, nothing is told, also
     after a restore (found 2026-12-10, verification round 24: an adding
     emptied by trashing, then merged, told the target's watchers after a
-    restore)."""
+    restore). Emptied once (``emptied``, ``notify.forget_emptied()``), it
+    tells nobody new, the target's watchers neither: restored or moved
+    back, nobody is told again (decided 2026-12-11 by the user,
+    verification round 25); carried for those still waiting only."""
     from biwak.activity.mails import added_count
     from biwak.activity.models import Notification
     from biwak.activity.notify import candidates, notify
 
     event = Event.objects.select_related("item").filter(pk=event_pk).first()
-    if event is None or event.item is None:
+    if event is None or event.item is None or event.data.get("emptied"):
         return
     told = set(Notification.objects.filter(event=event).values_list("user", flat=True))
     notify(

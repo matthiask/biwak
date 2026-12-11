@@ -269,6 +269,13 @@ def adding_left(event, user):
         or Item.objects.visible_to(user).filter(pk=event.item_id).exists()
     ):
         return False
+    return left_in_list(event)
+
+
+def left_in_list(event):
+    """Whether a to-do the ``added_todos`` event added is still in its
+    list, not trashed, whoever sees it (those of it elsewhere since a merge,
+    ``not_carried``, don't count)"""
     return (
         Item.objects
         .filter(

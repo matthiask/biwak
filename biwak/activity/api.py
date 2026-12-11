@@ -141,6 +141,8 @@ def event_out(event, user):
     # to-dos it didn't carry: ``mails.added_count()``'s
     data.pop("carried_from", None)
     data.pop("not_carried", None)
+    # An adding emptied once: ``notify.forget_emptied()``'s
+    data.pop("emptied", None)
     _todo_data(user, data)
     # A column's group and list: only if the viewer may see the list now
     # (feed.add_target_groups()); else the group is null

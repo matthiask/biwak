@@ -647,6 +647,28 @@ class MergedTest(AddedTodosBase, TestCase):
         )
         self.assertNotIn("added", "".join(self.mailed().values()))
 
+    def test_emptied_restored_then_merged_tells_nobody(self):
+        """Forgotten, not "not mailed yet": the target's watchers aren't
+        told either (found 2026-12-11, verification round 25: carried as
+        not mailed yet, everyone was told; decided 2026-12-11 by the user)"""
+        erin = person("Erin")
+        self.project.memberships.create(user=erin)
+        subscribe(self.bob, self.list)
+        subscribe(erin, self.target)
+        self.add("- One\n- Two\n")
+        one, two = self.todo("One"), self.todo("Two")
+        with self.captureOnCommitCallbacks(execute=True):
+            ops.trash(one, actor=self.ada)
+            ops.trash(two, actor=self.ada)
+        one.refresh_from_db()
+        with self.captureOnCommitCallbacks(execute=True):
+            ops.restore(one, actor=self.ada)
+        self.merge()
+        self.assertFalse(
+            Notification.objects.filter(event__action=Action.ADDED_TODOS).exists()
+        )
+        self.assertNotIn("added", "".join(self.mailed().values()))
+
     def test_a_watcher_of_the_target_whose_mention_was_edited_out(self):
         """Told as a watcher of the target, not as mentioned (found
         2026-12-10, verification round 24: left out as ``unmentioned``)"""
