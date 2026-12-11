@@ -238,3 +238,26 @@ class ReadLinksTest(MailsBase):
         response = self.client.get(batch)
         self.assertRedirects(response, "/todos/", fetch_redirect_response=False)
         self.assertEqual(self.unread(), ["Rent a van"])
+
+    def test_no_open_redirect(self):
+        """A path starting with two slashes stays on the site (found
+        2026-12-11, verification round 26: it redirected to another host,
+        as CVE-2018-14574)"""
+        self.client.force_login(self.bob)
+        for path in ["//evil.example/", "///evil.example/", "/\\evil.example/"]:
+            with self.subTest(path):
+                response = self.client.get("/x", {"read": "nonsense"}, PATH_INFO=path)
+                self.assertEqual(response.status_code, 302)
+                self.assertFalse(
+                    urlsplit(response.url).netloc
+                    or response.url.startswith(("//", "/\\")),
+                    response.url,
+                )
+
+    def test_a_decoded_path_stays_the_path(self):
+        """``%3F`` and ``%23`` in the path stay in the path"""
+        self.client.force_login(self.bob)
+        response = self.client.get(
+            "/x", {"read": "nonsense", "tab": "a"}, PATH_INFO="/files/a?b#c/"
+        )
+        self.assertEqual(response.url, "/files/a%3Fb%23c/?tab=a")

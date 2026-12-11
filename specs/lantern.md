@@ -165,7 +165,10 @@ verification round 2).
   in that the token names, reads that notification's item as
   `lantern_open_item` does (its notifications only, never a batch), then
   redirects to the same URL without the parameter, so reloads,
-  bookmarks and shared links don't carry it (`reading.middleware`).
+  bookmarks and shared links don't carry it (`reading.middleware`); the
+  path as requested (`%3F` and `%23` stay in it), a leading `//`
+  escaped so it never leads to another host (found 2026-12-11,
+  verification round 26: an open redirect).
   Signed out (a mail scanner, another browser) nothing is read and the
   sign-in's `next` keeps the parameter, so signing in reads then.
   Another person's token, an invalid or tampered one, or a notification

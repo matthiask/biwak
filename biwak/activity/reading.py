@@ -10,7 +10,8 @@ from urllib.parse import urlsplit, urlunsplit
 
 from django.core import signing
 from django.http import HttpResponseRedirect
-from django.utils.http import urlencode
+from django.utils.encoding import escape_uri_path
+from django.utils.http import escape_leading_slashes, urlencode
 
 
 PARAMETER = "read"
@@ -91,7 +92,9 @@ def middleware(get_response):
         read(request.user, request.GET[PARAMETER])
         query = request.GET.copy()
         del query[PARAMETER]
-        url = request.path
+        # The path as requested (``%3F`` stays in it), never starting with
+        # ``//`` (another host; found 2026-12-11, verification round 26)
+        url = escape_leading_slashes(escape_uri_path(request.path))
         if query:
             url = f"{url}?{query.urlencode()}"
         return HttpResponseRedirect(url)
