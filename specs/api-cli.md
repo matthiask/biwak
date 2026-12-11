@@ -62,8 +62,11 @@ API first: everything the web interface does is possible through the API
   lists, messages and files resolve `@Ada` in their titles, labels made
   safe, with the same 400 (`api_conventions.mention_title()`); a doc's
   title, the heading of its text, as Markdown, cut to the field's length
-  as before; folders' and copied lists' titles, which mention nobody,
-  get their labels made safe (`safe_title()`), the same 400; decided
+  as before; folders' titles, which mention nobody, get their labels
+  made safe (`safe_title()`), the same 400 (copied lists' too until
+  2026-12-11: since then they resolve `@Ada` for who sees the copy and
+  tell the mentions the list's own title didn't have, decided by the
+  user, verification round 25); decided
   2026-12-10 by the user, verification round 24: only to-dos' titles
   went through `resolve()`, the others kept backticks and addresses in
   labels as typed, clients read an address in a visible message's

@@ -79,7 +79,8 @@ editing or copying a list; the title shows "@" and their name.
   `--confirm` for them). The due dates stay, move by a number of days or go. The copy
   keeps the list's title, with "(copy)" if the project has a list of
   that name, and is internal unless you tick "Visible to clients"
-  (which asks first).
+  (which asks first). People you mention in the copy's title who
+  weren't in the list's are told; those already mentioned aren't.
 - **Move to another project:** "Move to another project…" in the list's "More" menu
   moves it with everything in it: to-dos, comments, reactions, history
   and public links. Assignees stay: staff who aren't in that project are

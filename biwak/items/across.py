@@ -305,7 +305,9 @@ def list_copy(request, pk):
         },
     )
     # The @ list as the list's own title field (decided 2026-12-11 by the
-    # user, verification round 25)
+    # user, verification round 25): the project is chosen in the same form,
+    # so it lists who sees the list; who is told decides who sees the copy
+    # (``copy_list()``)
     form.mentions(item, "title")
     notes = NO_NOTES
     if form.is_valid():

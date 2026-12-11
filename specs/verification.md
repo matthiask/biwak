@@ -4581,3 +4581,22 @@ the unread side, so following them reads what the menu would. The API's
 listing and the CLI's `biwak lantern` list notifications flat (the CLI
 rows per item, read and unread of one item together, as the menu), left
 as they are.
+
+Built (2026-12-11, `fix42-copy-title`): the copy form's `@` with the
+decision: `copy_list()` records the copy's title mentions on its
+`created` event with the list's own title as the text before
+(`mentions.update()`), so a mention picked in the copy form that the
+list's title didn't have is told, to the people who see the copy in
+its project (internal or shown to clients), and the copied ones aren't,
+nor the description's; nothing into or from a template (a template's
+mentions tell nobody, copying one tells nobody again). The copy form's
+`@` list stays the list's (the people who see it): the target project
+is chosen in the same form and the list doesn't follow it, so telling
+decides by who sees the copy; "From a template…" knows its project, its
+`@` list is a new list's there (`mentionable_new`, following its
+switch). The API's `title` for a copy goes through `mention_title()`
+for who sees the copy, the list's title as `previous` (`@Dan`
+resolved, new mentions told), no longer `safe_title()`; `biwak lists
+copy --title` says so (CLI 0.102.2). The risk closed: `copy_title()`
+cuts for " (copy)" before a mention, never inside its syntax.
+`biwak/items/test_copy_mentions.py`.

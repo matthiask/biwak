@@ -13,7 +13,19 @@ Templates copy lists the same way (`templates.md`).
   create lists in; the same project preselected), the new title and
   the dates (below). The title is the list's own; only when the target
   project already has a list of that name (ignoring case) it gets
-  " (copy)", then " (copy 2)" and so on (decided 2026-11-22).
+  " (copy)", then " (copy 2)" and so on (decided 2026-11-22); a title
+  too long for it is cut before a mention, never inside its syntax
+  (found 2026-12-11, verification round 25).
+- **Mentions in the title** (decided 2026-12-11 by the user,
+  verification round 25): the title field offers `@`, so a copied
+  mention shows as a name, not syntax. A mention the list's own title
+  didn't have is told as in a new list's title, to the people who see
+  the copy in its project; the copied ones aren't told (copying a
+  template tells nobody again), nor the description's. The `@` list is
+  the list's (the people who see it): the target project is chosen in
+  the same form and the list doesn't follow it, so who is told decides
+  by who sees the copy. "From a template…" knows its project: its `@`
+  list is a new list's there, following its switch.
 - **The open work** (decided 2026-11-22): title, description, groups
   (in order, with their color and "Keep untouched to-dos for a year",
   decided 2026-11-28), open to-dos in order with their notes and checklists
@@ -202,7 +214,9 @@ Templates copy lists the same way (`templates.md`).
   form field's `shown_for`, `frontend/shown-for.js`); without
   JavaScript it stays visible.
 - **API:** `POST /lists/{id}/copy/` (`project_id`, `title`, `dates`
-  keep|shift|remove, `days`, `visible_to_clients`; staff), and `POST
+  keep|shift|remove, `days`, `visible_to_clients`; staff; `@Name` in
+  `title` resolved for who sees the copy, mentions the list's own title
+  didn't have told, decided 2026-12-11), and `POST
   /items/{id}/move/` with `project_id` (top-level items; a 400 with the
   sentences, people added or dropped and clients who'd see it, unless
   `confirm`; decided 2026-11-22). Since 2026-11-29 (the user,

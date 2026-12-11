@@ -277,7 +277,10 @@ outside changed nothing but fields the batch changed (decided
   lists' new, edited and copied: decided 2026-12-11 by the user,
   verification round 25, only the API mentioned in lists' titles, their
   forms showed the syntax); a new list's `@` list asks for the people
-  who will see it, its switch included, as a new message's.
+  who will see it, its switch included, as a new message's. A copy's
+  title tells only the mentions the list's own title didn't have, to
+  who sees the copy (decided 2026-12-11 by the user, verification round
+  25: the copy form offered `@` and told nobody; `lists-across-projects.md`).
 - **Titles are shown as their reader reads them** wherever an item is
   named: `Item.shown_title` (`mentions.title()` with the item, plain
   text), which `{{ item }}`, `str(item)`, `|item_title`, form choices,
