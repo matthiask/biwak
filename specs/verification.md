@@ -8,7 +8,7 @@ decided 2026-11-28 by the user).
 **Status:** spec written (2026-11-28); rounds 1, 2 and 3 run on
 2026-11-28; round 2's questions were answered and built the same day,
 round 3's too; rounds 4 and 5 and a second check of the risks run,
-decided and built on 2026-11-29; round 6 run, decided and built on 2026-11-29; round 7 run, decided and built on 2026-11-29; round 8 run, decided and built on 2026-11-29; round 9 run, decided and built on 2026-11-29; round 12 run, decided and built on 2026-12-02; round 13 run, decided and built on 2026-12-02, its and round 12's risks checked, decided and built the same day; round 14 run, decided and built on 2026-12-03, its risks checked, decided and built the same day; round 15 run, decided and built on 2026-12-04; rounds 16 and 17 and their risks run, decided and built the same day; round 18 run, decided and built on 2026-12-05; round 19 run, decided and built on 2026-12-07; round 20 run, decided and built on 2026-12-08; round 21 run, decided and built on 2026-12-08; round 22 run, decided and built on 2026-12-09; round 23 run, decided and built on 2026-12-09, its risks checked the same day, decided and built on 2026-12-10; round 24 run, decided and built on 2026-12-10; round 25 run, decided and built on 2026-12-11. What's open now is under "Open now";
+decided and built on 2026-11-29; round 6 run, decided and built on 2026-11-29; round 7 run, decided and built on 2026-11-29; round 8 run, decided and built on 2026-11-29; round 9 run, decided and built on 2026-11-29; round 12 run, decided and built on 2026-12-02; round 13 run, decided and built on 2026-12-02, its and round 12's risks checked, decided and built the same day; round 14 run, decided and built on 2026-12-03, its risks checked, decided and built the same day; round 15 run, decided and built on 2026-12-04; rounds 16 and 17 and their risks run, decided and built the same day; round 18 run, decided and built on 2026-12-05; round 19 run, decided and built on 2026-12-07; round 20 run, decided and built on 2026-12-08; round 21 run, decided and built on 2026-12-08; round 22 run, decided and built on 2026-12-09; round 23 run, decided and built on 2026-12-09, its risks checked the same day, decided and built on 2026-12-10; round 24 run, decided and built on 2026-12-10; round 25 run, decided and built on 2026-12-11; round 26 run on 2026-12-11. What's open now is under "Open now";
 the rounds below are the history (each open list says where it was
 settled).
 
@@ -4599,3 +4599,92 @@ resolved, new mentions told), no longer `safe_title()`; `biwak lists
 copy --title` says so (CLI 0.102.2). The risk closed: `copy_title()`
 cuts for " (copy)" before a mention, never inside its syntax.
 `biwak/items/test_copy_mentions.py`.
+
+### Round 26 (2026-12-11): round 25's fixes and reading from mail
+
+Four areas, an agent each, read-only in the `biwak-verify-*` worktrees
+at `762c0013` (`main`, not deployed: production at `feb02071`): signing
+in, single sign-on and sessions; the lantern's reading and the `?read=`
+links; titles with mentions; added to-dos across merges. Every bug shown
+with a throwaway test by the agents; the lines read again in this
+session. Held: `read_again()` for code, Google and a passkey, the app's
+step during a deactivation, the new `SessionMiddleware` (sign-out, a
+sign-in cycling its key, messages, websockets), `lock_active()` for
+tokens, calendar links and devices; `lantern_found()`/`lantern_moved()`,
+tokens of another person, tampered, deleted or merged notifications,
+HEAD and the API reading nothing; `shown_title` showing clients labels
+as comments do, every mail, push, digest, calendar and lantern title
+read with its item, no `|safe` on titles; an emptied adding restored
+then merged telling nobody, `forget_emptied()`'s lock, `_telling()`
+without the list's own adding, the API hiding the events' marks.
+
+**To fix**
+
+1. Reading from mail: an open redirect. A signed-in person opening
+   `//evil.example/?read=x` is redirected to `//evil.example/` (any
+   token, valid or not): `reading.middleware` redirects to
+   `request.path` (`activity/reading.py:96-100`); Django's
+   `escape_leading_slashes` (CVE-2018-14574). Not deployed.
+2. Reading from mail: a batch's own link reads nothing once its newest
+   to-do was read alone (its link, Home, its title): the token names the
+   newest notification, `entry_items()` then picks the read side
+   (`mails.py:722`, `push.py:287`, `lantern.py:200-202`); the older
+   to-dos of the batch stay unread.
+3. Passkeys: allauth's rename page (`/accounts/2fa/webauthn/keys/<pk>/
+   edit/`, through `include("allauth.urls")`, linked nowhere) takes no
+   lock; waiting for a sign-in reset, its `save()` inserts the deleted
+   passkey again (round 23: one's own request is refused meanwhile).
+4. Added to-dos: moving several to-dos added from text locks their
+   addings' events per to-do, not in ID order (`activity/notify.py:
+   591-599`), and deadlocks against a merge of their old list locking
+   them in ID order (`items/operations.py:4175-4180`).
+5. Added to-dos: `_tell_carried()` after the merge's commit, unlocked
+   (round 25's risk): a trashing committing meanwhile marks the adding
+   emptied, `notify()` still writes the target's watcher's notification,
+   mailed after a restore (`items/operations.py:4212-4246`).
+6. Titles: the palette (search and bookmarks) shows a list's title with
+   the mentions' stored labels, not current names (`palette/queries.py:
+   101,187`, `plain_title()` without the item).
+7. Titles: the feed's "moved … to <list>" and merge lines and a moved
+   batch's mail line show the list's current title with stored labels
+   (`activity/feed.py:436-441,476-487`, `_event.html:155,186-190`,
+   `mails.py:226`).
+
+**Risks** (not shown): the redirect's decoded `request.path` (`%3F`,
+`%23`); two-factor setup, single sign-on and the passkey offer keeping
+`?read=` in `next`; a batch's link reading files chained into the entry
+after the mail; confirming with a passkey during a reset (the accepted
+500); `sso.enforce_required()` against the passkey rename; connecting a
+Google or Microsoft account unlocked (harmless while resets keep them);
+`_tell_carried()` racing a mention edited out (the mail filters it, the
+lantern and pushes not checked); chained merges and a watcher who
+unsubscribed from the last target; the importer trashing without
+`forget_left()`; `str(item)` costing queries since 5fd7a20d (about two
+per row with a mention); `title_text` without an item still looking up
+people (its docstring says not); escaped mention syntax in a title
+shown as written.
+
+**Questions**
+
+1. Reading from mail: a batch's link whose newest to-do was read: read
+   what's still unread of the batch mailed? Recommended: yes.
+2. Reading from mail: a batch's link reads only what the mail or push
+   told about, not files chained into the entry since? Recommended:
+   yes.
+3. Reading from mail: a token still reads after its person lost access
+   and got it back (no expiry)? Recommended: yes, it reads only what
+   they see again.
+4. Passkeys: allauth's rename page: turn it off (404) or offer renaming
+   on the settings page under the lock? Recommended: off.
+5. Authenticator app: turning it off while a reset removes it is a 500
+   (`DeactivateAppForm`, `record_usage()`): accepted as confirming is
+   (2026-12-10)? Recommended: yes.
+6. Merging lists: a watcher made by the merge counts for a carried
+   adding only if they watched the source before the adding (as
+   `carried_from`)? Recommended: yes.
+7. Copying lists: "a list of that name" for " (copy)" compares shown
+   titles (mentions by person, not label)? Recommended: yes.
+8. Search: matches the mention syntax ("person", a person's ID, the old
+   label) and not the current name; a client can find what mentions a
+   person shown to them as "Someone at …" by ID. Match what the page
+   shows? Recommended: yes.
