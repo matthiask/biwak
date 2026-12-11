@@ -133,6 +133,12 @@ below is what prevents that.
   (`mfa/webauthn/add_form.html`) gives allauth's script a hidden, ticked
   "passwordless" box. Whether the key really is discoverable only the
   browser knows; one that isn't can't sign in.
+- **Renaming a passkey** isn't offered: allauth's page
+  (`/accounts/2fa/webauthn/keys/<pk>/edit/`, linked nowhere) answers 404
+  (`no_passwords` in `biwak/urls.py`; decided 2026-12-11 by the user,
+  verification round 26: it took no lock, and waiting for a sign-in
+  reset its save put the deleted passkey back). A passkey keeps the name
+  given when adding it; it's removed on the settings page.
 - **Mails on changes:** allauth's notification hook
   (`AccountAdapter.send_notification_mail`, which its passkey and TOTP
   flows call) sends `security_mails.send()` for `webauthn_added`,

@@ -34,6 +34,8 @@ PUBLIC = {
     "^accounts/password/",
     "^accounts/email/",
     "^accounts/confirm-email/",
+    # allauth's page renaming a passkey doesn't exist (specs/two-factor.md)
+    "accounts/2fa/webauthn/keys/<int:pk>/edit/",
     # Django's, sending to the login
     "admin/login/",
     # The login pages, allauth's wrapped to send people of organizations
