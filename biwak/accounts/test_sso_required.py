@@ -4,6 +4,8 @@ refused, passkeys removed, sessions and API tokens for 24 hours"""
 import datetime as dt
 import re
 import time
+from types import SimpleNamespace
+from unittest.mock import patch
 from urllib.parse import parse_qs, urlparse
 
 from allauth.account.internal.flows.login import perform_login, record_authentication
@@ -24,8 +26,9 @@ from django.http import HttpResponse
 from django.test import Client, RequestFactory, TestCase, override_settings
 from django.utils import timezone
 
-from biwak.accounts import passkeys, sso
+from biwak.accounts import passkeys, signin, sso
 from biwak.accounts.models import APIToken, CalendarToken, PushSubscription, User
+from biwak.accounts.test_two_factor import RECENTLY, code_for
 from biwak.accounts.views import DEVICE_COOKIE
 from biwak.activity.test_push import subscribe_device
 from biwak.organizations import operations as org_ops
@@ -472,6 +475,64 @@ class PasskeysTest(RequiredTestCase):
         # allauth's page (asking to confirm who one is first)
         response = self.client.get("/accounts/2fa/webauthn/add/")
         self.assertIn("/accounts/reauthenticate/", response["Location"])
+
+
+class TurnedOnWhileRequiredTest(RequiredTestCase):
+    """Single sign-on required while the page turning on the authenticator
+    app or adding a passkey waited at ``lock_own_sign_in()``: checked only
+    before it, the app or passkey was kept (``enforce_required()`` had run
+    already; found 2026-12-11, verification round 25). Checked again under
+    the lock, as ``CalendarToken.renew()`` does: refused as the page
+    refuses."""
+
+    def required_meanwhile(self):
+        """``lock_own_sign_in()`` waiting for the switch to commit"""
+        lock = signin.lock_own_sign_in
+
+        def waited(user):
+            self.require()
+            return lock(user)
+
+        return patch.object(signin, "lock_own_sign_in", waited)
+
+    def test_the_authenticator_app(self):
+        self.client.force_login(self.cleo)
+        with patch(RECENTLY, return_value=True):
+            secret = self.client.get("/accounts/2fa/totp/activate/").context["secret"]
+            with self.required_meanwhile():
+                response = self.client.post(
+                    "/accounts/2fa/totp/activate/", {"code": code_for(secret)}
+                )
+        self.assertFalse(Authenticator.objects.filter(user=self.cleo).exists())
+        self.assertRedirects(
+            response, "/accounts/settings/#sign-in", fetch_redirect_response=False
+        )
+        self.assertIn(
+            "Authenticator apps aren't used there", self.messages(response)[0]
+        )
+
+    def test_a_passkey(self):
+        User.objects.filter(pk=self.cleo.pk).update(passkey_offer_done=True)
+        self.client.force_login(self.cleo)
+        binding = SimpleNamespace(is_user_verified=lambda: True)
+        with (
+            patch(RECENTLY, return_value=True),
+            patch("allauth.mfa.webauthn.internal.auth.parse_registration_response"),
+            patch(
+                "allauth.mfa.webauthn.internal.auth.complete_registration",
+                return_value=binding,
+            ),
+            self.required_meanwhile(),
+        ):
+            response = self.client.post(
+                "/accounts/2fa/webauthn/add/",
+                {"name": "Key", "credential": '{"id": "x"}'},
+            )
+        self.assertFalse(Authenticator.objects.filter(user=self.cleo).exists())
+        self.assertRedirects(
+            response, "/accounts/settings/#sign-in", fetch_redirect_response=False
+        )
+        self.assertIn("Passkeys aren't used there", self.messages(response)[0])
 
 
 class ConnectedAccountsTest(RequiredTestCase):

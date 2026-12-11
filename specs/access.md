@@ -573,7 +573,18 @@ on the hot path.
     verification round 24: signing in wrote `last_login` and then
     deleted the person's expired sessions, which a reset or deactivation
     had locked first, waiting for their row; a deadlock, the reset or
-    deactivation a 500). A web request
+    deactivation a 500). Then it reads the person again under their row
+    (`adapters.read_again()`, in `pre_social_login` and `pre_login`): one
+    deactivated meanwhile is refused as an inactive account is (allauth's
+    "account inactive" page, Google's and Microsoft's "no active
+    account"), an account deleted meanwhile too (found 2026-12-11,
+    verification round 25: the sign-in went on with the person read
+    before, signed in after the deactivation's after-commit run and again
+    in the same browser once activated; a first Google sign-in by address
+    even saved them active again). A code entered while the invitee's
+    invitation is withdrawn, the account deleted, is answered as an
+    address without an account: back to asking for a code (found
+    2026-12-11, verification round 25: a 500 writing `last_login`). A web request
     whose session or API token a sign-in reset ended is refused there
     too, once it has the person's lock (`locks.check_actor()` at the
     person's row, below, `SignedOut`; decided 2026-12-09 by the user,
@@ -605,7 +616,11 @@ on the hot path.
     for committed ones with their change kept); only then: a session still
     there failing to save (a lock timeout, a lost connection) raises as in
     Django (found 2026-12-10, the risks of verification round 24: every
-    failure was swallowed). Creating a project takes no lock a
+    failure was swallowed). Such a request is answered without setting the
+    session's cookie (`accounts.sessions.SessionMiddleware`; found
+    2026-12-11, verification round 25: Django set the ended key's cookie
+    again, over the new session a sign-in in another tab had made by
+    cycling the key, signed out right after signing in). Creating a project takes no lock a
     deactivation holds: such a request waits only for the person's row
     (its membership's key) and finishes after it, a new project with its
     creator inactive, as a session's request always could. The order check makes it the first

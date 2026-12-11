@@ -24,7 +24,7 @@ from biwak.accounts.test_two_factor import TWO_FACTOR, SignInMixin, app, code_fo
 from biwak.items.test_lock_order import Race
 from biwak.organizations import activation
 from biwak.organizations.models import Organization
-from biwak.test_utils import SSO_PROVIDERS, person
+from biwak.test_utils import SSO_PROVIDERS, person, project
 
 
 PASSKEY_LOGIN = "/accounts/2fa/webauthn/login/"
@@ -285,3 +285,148 @@ class SignInLockOrderTest(SignInMixin, TransactionTestCase):
             )
         self.assertNoErrors(race)
         self.assertFalse(Authenticator.objects.exists())
+
+
+@override_settings(SOCIALACCOUNT_PROVIDERS=SSO_PROVIDERS)
+class SigningInDuringDeactivationTest(SignInMixin, TransactionTestCase):
+    """A sign-in waiting for a deactivation of the same person at their
+    sign-in rows went on with the person read before (``is_active`` still
+    true): signed in after the deactivation's after-commit run, and signed
+    in again in the same browser once activated (found 2026-12-11,
+    verification round 25). Read again under the lock, refused as allauth
+    refuses an inactive account."""
+
+    def setUp(self):
+        cache.clear()
+        self.bea = person("Bea", is_admin=True)
+        self.ada = person("Ada")
+        # Sign-in rows the deactivation locks
+        APIToken.create_for(user=self.ada, title="CLI", access="write")
+
+    def deactivate(self):
+        activation.deactivate([fresh(self.ada)], actor=fresh(self.bea))
+
+    def activate(self):
+        activation.activate([fresh(self.ada)], actor=fresh(self.bea))
+
+    def race(self, sign_in):
+        responses = []
+        race = Race(self.deactivate, lambda: responses.append(sign_in()))
+        self.assertEqual({k: repr(v) for k, v in race.errors.items()}, {})
+        self.assertFalse(fresh(self.ada).is_active)
+        self.assertFalse(UserSession.objects.filter(user=self.ada).exists())
+        return responses[0]
+
+    def assertInactive(self, response):
+        self.assertRedirects(
+            response, reverse("account_inactive"), fetch_redirect_response=False
+        )
+
+    def test_by_code(self):
+        client, code = SigningInDuringResetTest.asked_for_code(self)
+        response = self.race(
+            lambda: client.post("/accounts/login/code/confirm/", {"code": code})
+        )
+        self.assertInactive(response)
+        self.activate()
+        self.assertNotEqual(client.get(reverse("settings")).status_code, 200)
+
+    def test_by_google(self):
+        """Refused as an inactive person signing in with Google is: no
+        active account for the address. Before, the first sign-in by
+        address saved the person read before the deactivation: active
+        again."""
+        own = Organization.objects.own()
+        own.domains = ["example.org"]
+        own.save()
+        request, response = self.race(
+            lambda: SocialTestCase.sign_in(
+                self, "google", google_claims(self.ada.email, hd="example.org")
+            )
+        )
+        SocialTestCase.assert_refused(self, request, response, "no active account")
+        self.activate()
+        self.assertFalse(
+            Session.objects.filter(session_key=request.session.session_key).exists()
+        )
+
+    def test_by_google_again(self):
+        """Connected already: allauth's refusal of an inactive account"""
+        own = Organization.objects.own()
+        own.domains = ["example.org"]
+        own.save()
+        claims = google_claims(self.ada.email, hd="example.org")
+        SocialTestCase.sign_in(self, "google", claims)
+        Session.objects.all().delete()
+        UserSession.objects.all().delete()
+        request, response = self.race(
+            lambda: SocialTestCase.sign_in(self, "google", claims)
+        )
+        SocialTestCase.assert_refused(self, request, response, "no active account")
+        self.activate()
+        self.assertFalse(
+            Session.objects.filter(session_key=request.session.session_key).exists()
+        )
+
+    def test_by_a_passkey(self):
+        """Deactivating keeps the passkey (deletes no authenticators): its
+        sign-in waits at the person's sign-in rows"""
+        key = Authenticator.objects.create(
+            user=self.ada, type=Authenticator.Type.WEBAUTHN, data={"name": "Laptop"}
+        )
+        client = Client()
+        verified = SimpleNamespace(
+            response=SimpleNamespace(
+                authenticator_data=SimpleNamespace(is_user_verified=lambda: True)
+            )
+        )
+        auth = "allauth.mfa.webauthn.forms.auth"
+        with (
+            patch(f"{auth}.parse_authentication_response", return_value=verified),
+            patch(f"{auth}.extract_user_from_response", return_value=fresh(self.ada)),
+            patch(f"{auth}.complete_authentication", return_value=key),
+        ):
+            response = self.race(
+                lambda: client.post(PASSKEY_LOGIN, {"credential": '{"id": "laptop"}'})
+            )
+        self.assertInactive(response)
+        self.activate()
+        self.assertNotEqual(client.get(reverse("settings")).status_code, 200)
+
+
+class SigningInDuringWithdrawalTest(SignInMixin, TransactionTestCase):
+    """An invitee entering the code while their invitation is withdrawn,
+    the account deleted: the code's page read the person before, waited
+    for the withdrawal at their row and went on, a 500 writing
+    ``last_login`` (found 2026-12-11, verification round 25). As an
+    address without an account: back to asking for a code."""
+
+    def test_by_code(self):
+        from biwak.projects import operations as project_ops
+
+        cache.clear()
+        ada = person("Ada")
+        site = project("Site", members=[ada])
+        project_ops.invite_people(
+            [site],
+            [{"email": "dora@example.net", "full_name": "Dora Example"}],
+            actor=ada,
+        )
+        dora = User.objects.get(email="dora@example.net")
+        client = Client()
+        mail.outbox.clear()
+        client.post("/accounts/login/code/", {"email": dora.email})
+        code = re.search(r"\b([A-Z0-9]{4}-[A-Z0-9]{4})\b", mail.outbox[-1].body)
+        responses = []
+        race = Race(
+            lambda: project_ops.withdraw_invitation(fresh(dora), actor=fresh(ada)),
+            lambda: responses.append(
+                client.post("/accounts/login/code/confirm/", {"code": code.group(1)})
+            ),
+        )
+        self.assertEqual({k: repr(v) for k, v in race.errors.items()}, {})
+        self.assertFalse(User.objects.filter(pk=dora.pk).exists())
+        self.assertRedirects(
+            responses[0], "/accounts/login/code/", fetch_redirect_response=False
+        )
+        self.assertNotEqual(client.get(reverse("settings")).status_code, 200)

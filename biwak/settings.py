@@ -175,7 +175,8 @@ MIDDLEWARE = [
         "canonical_domain.middleware.canonical_domain",
         "django.middleware.security.SecurityMiddleware" if LIVE else "",
         "debug_toolbar.middleware.DebugToolbarMiddleware" if DEBUG_TOOLBAR else "",
-        "django.contrib.sessions.middleware.SessionMiddleware",
+        # Not setting the cookie of a session ended meanwhile
+        "biwak.accounts.sessions.SessionMiddleware",
         "django.middleware.common.CommonMiddleware",
         "biwak.accounts.middleware.language_middleware",
         "django.middleware.locale.LocaleMiddleware",

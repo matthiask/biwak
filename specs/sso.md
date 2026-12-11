@@ -82,7 +82,11 @@ one), so codes and passkeys keep working for staff.
   - passkeys and authenticator apps aren't offered (no passkey offer, no
     "Add a passkey", no "Authenticator app"); existing ones are removed
     when the organization switches to "required" or a person moves into
-    it, and signing in with one is refused. Removed, not only blocked, so
+    it, and signing in with one is refused; a page turning the app on or
+    adding a passkey checks again under the person's lock
+    (`signin.lock_own_sign_in()`) and refuses as it does before, so one
+    waiting there while single sign-on becomes required doesn't keep it
+    (found 2026-12-11, verification round 25). Removed, not only blocked, so
     switching back, say during an IdP outage, can't revive the passkeys
     of people who left the company meanwhile; codes are the fallback
     then, and they need the company mailbox;

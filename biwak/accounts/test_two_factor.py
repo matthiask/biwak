@@ -19,6 +19,7 @@ from allauth.mfa.webauthn.internal.flows import perform_passwordless_login
 from django.conf import settings
 from django.contrib.auth import get_user
 from django.contrib.auth.middleware import AuthenticationMiddleware
+from django.contrib.messages import get_messages
 from django.contrib.messages.middleware import MessageMiddleware
 from django.contrib.sessions.middleware import SessionMiddleware
 from django.core import mail
@@ -316,7 +317,8 @@ class SettingsTest(SignInMixin, TestCase):
     def test_two_tabs_at_once(self):
         """Both pages checked before either turned it on; the second waited
         at ``lock_own_sign_in()`` for the first: answered as one already
-        turned on, not a 500 (found 2026-12-10, verification round 24)"""
+        turned on, not a 500 (found 2026-12-10, verification round 24),
+        saying so (decided 2026-12-11 by the user, verification round 25)"""
         self.client.force_login(self.ada)
         with patch(RECENTLY, return_value=True):
             secret = self.client.get("/accounts/2fa/totp/activate/").context["secret"]
@@ -334,6 +336,17 @@ class SettingsTest(SignInMixin, TestCase):
             response, "/accounts/settings/#sign-in", fetch_redirect_response=False
         )
         self.assertEqual(Authenticator.objects.filter(user=self.ada).count(), 1)
+        self.assertEqual(
+            [str(m) for m in get_messages(response.wsgi_request)],
+            ["An authenticator app is on already."],
+        )
+        # The other tab's page, opened again
+        self.client.cookies.pop("messages")
+        response = self.client.get("/accounts/2fa/totp/activate/")
+        self.assertEqual(
+            [str(m) for m in get_messages(response.wsgi_request)],
+            ["An authenticator app is on already."],
+        )
 
     def test_turning_it_off_needs_its_code(self):
         secret = app(self.ada)
