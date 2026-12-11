@@ -100,6 +100,24 @@ class CopyTitleTest(Fixture, TestCase):
         self.assertEqual(copied, "x" * (limit - len(tail)) + " (copy)")
         self.assertLessEqual(len(copied), limit)
 
+    def test_compares_shown_titles(self):
+        """Mentions by person, not label (decided 2026-12-11 by the user,
+        verification round 26): a label written before a rename is the
+        same list's name"""
+        ops.create_list(
+            project=self.website,
+            title=f"Ask [@Bob](person:{self.bob.pk})",
+            creator=self.ada,
+        )
+        title = f"Ask [@Robert](person:{self.bob.pk})"
+        self.assertEqual(ops.copy_title(title, self.website), f"{title} (copy)")
+        # Somebody else, or the name as text, is another name
+        self.assertEqual(
+            ops.copy_title(f"Ask [@Bob](person:{self.zed.pk})", self.website),
+            f"Ask [@Bob](person:{self.zed.pk})",
+        )
+        self.assertEqual(ops.copy_title("Ask @Bob", self.website), "Ask @Bob")
+
 
 class CopyFormTest(Fixture, TestCase):
     def setUp(self):

@@ -3,19 +3,37 @@
 titles of items, the text of every kind (in its detail model) and the
 comments.
 
-The texts are indexed by expression indexes (``migrations/0001_indexes.py``),
-so nothing has to be kept up to date. The search finds item IDs, which then
-go through ``Item.objects.visible_to()`` like every other query for items:
-comments are found through their item, and a client never finds what they
-can't see.
+The texts are indexed by expression indexes (``migrations/0001_indexes.py``,
+``0002_texts_without_mention_syntax.py``), so nothing has to be kept up to
+date. The search finds item IDs, which then go through
+``Item.objects.visible_to()`` like every other query for items: comments
+are found through their item, and a client never finds what they can't
+see.
+
+Mentions are matched as the pages show them, never their syntax (decided
+2026-12-11 by the user, verification round 26): the index has their labels
+(``shown_vector()``), and the people's current names are found through the
+mentions (``mentioning()``), only where the searcher reads that name.
 """
 
 import html
 
 from django.db import connection
-from django.db.models import BooleanField, F, Func, Q, Value
+from django.db.models import (
+    BooleanField,
+    CharField,
+    Exists,
+    F,
+    Func,
+    OuterRef,
+    Q,
+    Value,
+)
+from django.db.models.functions import Cast, Concat
 from django.utils.safestring import mark_safe
 
+from biwak.accounts.models import own_staff
+from biwak.activity.models import Mention
 from biwak.checkins.models import Answer
 from biwak.items.glance import with_checklist
 from biwak.items.models import (
@@ -29,6 +47,8 @@ from biwak.items.models import (
     TodoList,
     Upload,
 )
+from biwak.organizations.names import display_names
+from biwak.projects.models import Membership
 
 
 PAGE_SIZE = 50
@@ -52,9 +72,83 @@ TEXTS = {
 START, STOP = "", ""
 
 
+# A mention's syntax (``activity.mentions.MENTION`` without its lookbehind:
+# escaped ones and those in code count too, never matched by their syntax)
+# in PostgreSQL's regular expressions, as the indexes have it
+# (``migrations/0002_texts_without_mention_syntax.py``)
+MENTION_SQL = r"\[@((?:[^][\n\\]|\\.)*)\]\(person:\d+\)"
+
+
 def vector(column):
-    """The expression of the indexes"""
+    """A text without mentions (projects' and people's names, addresses)"""
     return Func(Value("simple"), F(column), function="to_tsvector")
+
+
+def shown_vector(column):
+    """The expression of the indexes of the items' texts: mentions as "@"
+    and their label, without "person" and the ID"""
+    shown = Func(
+        F(column),
+        Value(MENTION_SQL),
+        Value(r"@\1"),
+        Value("g"),
+        function="regexp_replace",
+    )
+    return Func(Value("simple"), shown, function="to_tsvector")
+
+
+def named(user, words):
+    """``{word: IDs}`` of the people whose name as ``user`` reads it
+    (``display_names()``: those they may know) has a word starting with
+    each of ``words`` (``prefixes()``); one query for all"""
+    names = display_names(user)
+    found = {word: [] for word in words}
+    if not names or not words:
+        return found
+    with connection.cursor() as cursor:
+        cursor.execute(
+            "SELECT w, id FROM unnest(%s::int[], %s::text[]) AS u(id, name),"
+            " unnest(%s::text[]) AS w"
+            " WHERE to_tsvector('simple', name) @@ to_tsquery('simple', w)",
+            [list(names), list(names.values()), list(words)],
+        )
+        for word, pk in cursor.fetchall():
+            found[word].append(pk)
+    return found
+
+
+def mentioning(user, ids, *, titles=False):
+    """The mentions (``Mention``: item ID in ``item_id``) of the people
+    ``ids`` (``named()``), where ``user`` reads
+    that name (``mentions.plain()``): the person sees the item
+    (``notify.people_who_see()``) and ``user`` may know them in its project
+    (``mentions.known_to()``). That is: a member, clients only in what
+    they see; own staff in all-access projects, not for clients, who know
+    the members. ``titles``: only those in the items' titles."""
+    member = Exists(
+        Membership.objects.filter(
+            project=OuterRef("item__project"), user=OuterRef("user")
+        )
+    )
+    shown = Q(member) & (Q(user__is_client=False) | Q(item__is_client_visible=True))
+    if not user.is_client:
+        shown |= own_staff("user__") & Q(item__project__is_all_access=True)
+    found = Mention.objects.filter(user__in=ids).filter(shown)
+    if titles:
+        found = (
+            found
+            .filter(comment=None)
+            .annotate(
+                syntax=Concat(
+                    Value("](person:"),
+                    Cast("user_id", CharField()),
+                    Value(")"),
+                    output_field=CharField(),
+                )
+            )
+            .filter(item__title__contains=F("syntax"))
+        )
+    return found.values("item_id")
 
 
 class Matches(Func):
@@ -98,16 +192,21 @@ def is_archived(item):
     return any(i.kind == Kind.LIST and i.status == Status.ARCHIVED for i in lists)
 
 
-def matching_ids(prefix):
+def matching_ids(user, prefix, people):
     """A query for the IDs of the items with the word in their title, in
-    their text or in one of their comments. Every part uses its index."""
+    their text or in one of their comments, as ``user`` reads them
+    (mentions: ``mentioning()`` of ``people``, ``named()``'s for the
+    word). Every part uses its index."""
     query = tsquery(prefix)
     parts = [
-        Item.objects.filter(Matches(vector("title"), query)).values("pk"),
-        Comment.objects.filter(Matches(vector("content"), query)).values("item_id"),
+        Item.objects.filter(Matches(shown_vector("title"), query)).values("pk"),
+        Comment.objects.filter(Matches(shown_vector("content"), query)).values(
+            "item_id"
+        ),
+        mentioning(user, people),
     ]
     parts += [
-        model.objects.filter(Matches(vector(column), query)).values("pk")
+        model.objects.filter(Matches(shown_vector(column), query)).values("pk")
         for model, column in TEXTS.values()
     ]
     return parts[0].union(*parts[1:], all=True)
@@ -135,8 +234,9 @@ def search(
     )
     # Every word anywhere in the item: the title can have one, the text
     # another, a comment a third
+    people = named(user, words)
     for word in words:
-        items = items.filter(pk__in=matching_ids(word))
+        items = items.filter(pk__in=matching_ids(user, word, people[word]))
     if project is not None:
         items = items.filter(project=project)
     if kind:
@@ -212,11 +312,12 @@ def headlines(texts, text):
         return [row[0] for row in cursor.fetchall()]
 
 
-def as_text(text):
-    """Markdown as plain text, the whole of it"""
+def as_text(text, item=None):
+    """Markdown as plain text, the whole of it, mentions as the reader
+    reads them in ``item``"""
     from biwak.templatetags.biwak import excerpt
 
-    return excerpt(text, chars=len(text or "") + 1) if text else ""
+    return excerpt(text, chars=len(text or "") + 1, item=item) if text else ""
 
 
 def hits(items, terms):
@@ -252,9 +353,11 @@ def hits(items, terms):
     # Titles first, then the texts, then the comments: one query
     sources = [mentions_title(item.title, item) for item in items]
     # Texts as plain text, like the excerpts elsewhere (specs/glance.md):
-    # no Markdown, mentions as written (no query per result)
-    sources += [as_text(texts.get(item.pk, "")) for item in items]
-    sources += [as_text(comments.get(item.pk, "")) for item in items]
+    # no Markdown, mentions as the reader reads them, as they're matched (a
+    # query or two per text with a mention; decided 2026-12-11 by the user,
+    # verification round 26)
+    sources += [as_text(texts.get(item.pk, ""), item) for item in items]
+    sources += [as_text(comments.get(item.pk, ""), item) for item in items]
     marked = headlines(sources, text)
     count = len(items)
     result = {}

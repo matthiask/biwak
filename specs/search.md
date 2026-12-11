@@ -3,7 +3,9 @@
 Finding things across projects: a to-do, a message, a doc, a file, a
 comment, a check-in answer, by words in their title or text.
 
-**Status:** built (2026-11-20).
+**Status:** built (2026-11-20). Mentions matched as shown (2026-12-11);
+open: whether a mention's stored label must stop matching for readers
+who see the person's current name instead.
 
 ## Decided
 
@@ -28,13 +30,14 @@ comment, a check-in answer, by words in their title or text.
 In `biwak/search/`.
 
 - **Indexes, not stored vectors:** expression GIN indexes on
-  `to_tsvector('simple', …)` of every searched text
+  `to_tsvector('simple', …)` of every searched text (without the
+  mentions' syntax, below)
   (`biwak/search/migrations/0001_indexes.py`: item titles, list
   descriptions, to-do notes, messages, docs, file descriptions, answers,
   comments). They follow every write, whoever makes it (importer, admin,
   SQL), and the audit trigger doesn't see a vector column. **Rule:**
   `vector()` in `biwak/search/queries.py` must use the same expression
-  as the migration, and a new searchable text gets its index in a
+  as the migration (`shown_vector()` for the items' texts), and a new searchable text gets its index in a
   migration and its entry in `TEXTS`. Old doc versions aren't searched.
 - **The query:** each word is read by the database
   (`to_tsvector('simple', …)`, so "1.5" and addresses match as indexed),
@@ -48,10 +51,39 @@ In `biwak/search/`.
   2026-11-28 by the user, verification).
   Fast enough on a few hundred thousand items (measured 2026-11-20: 15
   to 130 ms for realistic words).
+- **Mentions** are matched as the pages show them, never their syntax
+  (decided 2026-12-11 by the user, verification round 26: "person", a
+  person's ID and the stored label matched, the current name didn't;
+  a client found what mentions a person they read as "Someone at …"
+  by the ID). Two parts:
+  - The indexes have the texts with each `[@Label](person:ID)` as
+    `@Label` (`regexp_replace()` in the index expression,
+    `search/migrations/0002_texts_without_mention_syntax.py`,
+    `queries.shown_vector()` and `MENTION_SQL`, a test keeps them the
+    same; escaped ones and those in code too). Labels are what readers
+    who don't read the current name see (clients reading non-members).
+  - Current names through the mentions (`queries.mentioning()`): the
+    people whose name as the searcher reads it (`display_names()`, so
+    only people they may know) has the word, and the items whose
+    `Mention` rows name them where the searcher reads that name: the
+    person sees the item (`people_who_see()`) and the searcher may
+    know them in its project (`known_to()`), which comes down to a
+    member (clients only in what clients see) or own staff in an
+    all-access project, the latter not for client searchers. The
+    palette asks the same for titles (the syntax in the title).
+  Chosen over rewriting the labels on renames: that would change the
+  stored texts (docs' live state, the audit log, the API's Markdown)
+  and show new names to readers who may not know the person. Mentions
+  without a `Mention` row (typed by hand for somebody the typist may not
+  know, or who couldn't see the item then) are found by their label
+  only. The old label keeps matching for readers who see the current
+  name (left open, see the status line).
 - **Excerpts:** `ts_headline` for the page's results in one query,
   with private-use characters as markers, then escaped, `<mark>` the
   only markup; texts made plain first (Markdown rendered, mentions as
-  written). The item's text if it has the words, else the first
+  the reader reads them, with the item: a query or two per text with a
+  mention, so the current name a result was found by is marked;
+  following the decision of 2026-12-11, verification round 26, above). The item's text if it has the words, else the first
   matching comment ("Comment:"), none if only the title has them.
 - **Results:** kind icon, title, project with its color, the excerpt,
   the client badge, the date, the checklist count.

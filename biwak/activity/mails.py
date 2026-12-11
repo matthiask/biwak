@@ -153,9 +153,12 @@ def _moved(event, user):
     if not hasattr(event, "target_list"):
         feed.add_target_lists([event], user)
     if event.data.get("group"):
-        to = event.target_group or _("another group")
+        to = mentions.plain(event.target_group or "", markdown=False) or _(
+            "another group"
+        )
     else:
-        to = event.target_list
+        # As the recipient reads it (``feed.shown_titles()``)
+        to = event.target_list_shown
     if to:
         return _("%(actor)s moved it to %(to)s."), to
     if "group" in event.data:
@@ -234,7 +237,7 @@ def describe(event, user):
             text = _("%(actor)s restored it from the trash.")
         case _:
             return _other(event, user, actor)
-    return text % {"actor": actor, "to": mentions.plain(to or "", markdown=False)}
+    return text % {"actor": actor, "to": to or ""}
 
 
 def added_count(event, user):

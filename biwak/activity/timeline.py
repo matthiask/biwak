@@ -307,7 +307,7 @@ def _move(event, it):
             return _("moved %(it)s to %(to)s") % {"it": it, "to": to}
         return _("moved %(it)s out of its group") % {"it": it}
     # Another list's name only if the viewer may see it
-    to = mentions.plain(event.target_list, markdown=False) or _("another list")
+    to = event.target_list_shown or _("another list")
     return _("moved %(it)s to %(to)s") % {"it": it, "to": to}
 
 

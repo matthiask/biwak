@@ -116,7 +116,7 @@
     {% if event.target_project and event.target_list %}
       {% capture as target %}<a
         href="{% url 'list' event.data.to_id %}"
-      >{{ event.target_list|title_text }}</a>{% endcapture %}
+      >{{ event.target_list_shown }}</a>{% endcapture %}
       {% blocktranslate trimmed count counter=event.data.todos with project=event.target_project %}
         moved {{ counter }} to-do to {{ target }} in {{ project }}
       {% plural %}
@@ -152,7 +152,7 @@
   {% elif event.data.group %}
     {% blocktranslate %}moved {{ subject }} to another group{% endblocktranslate %}
   {% elif event.target_list %}
-    {% blocktranslate with target=event.target_list|title_text %}moved {{ subject }} to {{ target }}{% endblocktranslate %}
+    {% blocktranslate with target=event.target_list_shown %}moved {{ subject }} to {{ target }}{% endblocktranslate %}
   {% elif event.data.list %}
     {% blocktranslate %}moved {{ subject }} out of its group{% endblocktranslate %}
   {% else %}
@@ -183,11 +183,11 @@
 {% elif event.action == "merged" and event.item %}
   {# A list merged into another, in both lists, each named only if the viewer sees it now (feed.add_merged_lists(), specs/merging-lists.md) #}
   {% if event.source_list and event.target_list_name %}
-    {% blocktranslate with source=event.source_list|title_text target=event.target_list_name|title_text %}merged {{ source }} into {{ target }}{% endblocktranslate %}
+    {% blocktranslate with source=event.source_list_shown target=event.target_list_name_shown %}merged {{ source }} into {{ target }}{% endblocktranslate %}
   {% elif event.target_list_name %}
-    {% blocktranslate with target=event.target_list_name|title_text %}merged another list into {{ target }}{% endblocktranslate %}
+    {% blocktranslate with target=event.target_list_name_shown %}merged another list into {{ target }}{% endblocktranslate %}
   {% elif event.source_list %}
-    {% blocktranslate with source=event.source_list|title_text %}merged {{ source }} into another list{% endblocktranslate %}
+    {% blocktranslate with source=event.source_list_shown %}merged {{ source }} into another list{% endblocktranslate %}
   {% else %}
     {% translate "merged a list into another one" %}
   {% endif %}

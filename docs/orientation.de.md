@@ -201,7 +201,9 @@ Das Suchfeld in der Leiste öffnet die Befehlspalette
 Projekt, einer Liste, Mitteilung, einem Dokument, einer Datei, einem
 Check-in oder einer Person zu springen oder eine Aktion der Seite
 auszuführen. „Nach „…“ suchen“ am Ende öffnet die Suchseite, die Wörter
-in Titeln und Texten, Kommentaren und Antworten findet. Filter:
+in Titeln und Texten, Kommentaren und Antworten findet. Eine Erwähnung
+findest du unter dem Namen, den du darin siehst: „@Robert“ mit
+„Robert“, auch nach einer Umbenennung. Filter:
 Projekt, Art, „Nur meine“ und „Archivierte einschliessen“. Du findest
 nur, was du sehen darfst. Siehe [Tastatur](keyboard.de.md).
 
