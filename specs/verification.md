@@ -158,7 +158,8 @@ short name has ", " shows as text; confirming who you are with an
 authenticator app or a passkey that a sign-in reset deletes at that
 moment is a 500 (allauth's `record_usage()` saving a deleted row; the
 person is signed out by the reset anyway; decided 2026-12-10 by the
-user: fixed when it happens).
+user: fixed when it happens), turning the app off then too (decided
+2026-12-11 by the user, round 26).
 
 ## Rounds
 
@@ -4688,3 +4689,14 @@ shown as written.
    label) and not the current name; a client can find what mentions a
    person shown to them as "Someone at …" by ID. Match what the page
    shows? Recommended: yes.
+
+**Decided** (2026-12-11, the user, all as recommended): a batch's link
+whose newest to-do was read reads what's still unread of the batch
+mailed (1), only what the mail or push told about, not files chained
+into the entry since (2); a token still reads after its person lost
+access and got it back (3); allauth's passkey rename page is turned off
+(4); turning the app off while a reset removes it is accepted as
+confirming is (5); a watcher made by a merge counts for a carried adding
+only if they watched the source before the adding (6); " (copy)"
+compares shown titles, mentions by person (7); search matches what the
+page shows, never the mention syntax (8).
