@@ -8,7 +8,7 @@ decided 2026-11-28 by the user).
 **Status:** spec written (2026-11-28); rounds 1, 2 and 3 run on
 2026-11-28; round 2's questions were answered and built the same day,
 round 3's too; rounds 4 and 5 and a second check of the risks run,
-decided and built on 2026-11-29; round 6 run, decided and built on 2026-11-29; round 7 run, decided and built on 2026-11-29; round 8 run, decided and built on 2026-11-29; round 9 run, decided and built on 2026-11-29; round 12 run, decided and built on 2026-12-02; round 13 run, decided and built on 2026-12-02, its and round 12's risks checked, decided and built the same day; round 14 run, decided and built on 2026-12-03, its risks checked, decided and built the same day; round 15 run, decided and built on 2026-12-04; rounds 16 and 17 and their risks run, decided and built the same day; round 18 run, decided and built on 2026-12-05; round 19 run, decided and built on 2026-12-07; round 20 run, decided and built on 2026-12-08; round 21 run, decided and built on 2026-12-08; round 22 run, decided and built on 2026-12-09; round 23 run, decided and built on 2026-12-09, its risks checked the same day, decided and built on 2026-12-10; round 24 run, decided and built on 2026-12-10. What's open now is under "Open now";
+decided and built on 2026-11-29; round 6 run, decided and built on 2026-11-29; round 7 run, decided and built on 2026-11-29; round 8 run, decided and built on 2026-11-29; round 9 run, decided and built on 2026-11-29; round 12 run, decided and built on 2026-12-02; round 13 run, decided and built on 2026-12-02, its and round 12's risks checked, decided and built the same day; round 14 run, decided and built on 2026-12-03, its risks checked, decided and built the same day; round 15 run, decided and built on 2026-12-04; rounds 16 and 17 and their risks run, decided and built the same day; round 18 run, decided and built on 2026-12-05; round 19 run, decided and built on 2026-12-07; round 20 run, decided and built on 2026-12-08; round 21 run, decided and built on 2026-12-08; round 22 run, decided and built on 2026-12-09; round 23 run, decided and built on 2026-12-09, its risks checked the same day, decided and built on 2026-12-10; round 24 run, decided and built on 2026-12-10; round 25 run on 2026-12-11. What's open now is under "Open now";
 the rounds below are the history (each open list says where it was
 settled).
 
@@ -4317,3 +4317,130 @@ millisecond as the API gives it) and `mentions`, the CLI `--all
 --until TIME [--mentions]` (0.102.0, the triage skill uses it). Decided
 on the way: "Older" pages read all up to the newest when shown (the
 cut-off is the person's newest notification, not the page's).
+
+### Round 25 (2026-12-11): round 24's fixes
+
+Four areas, an agent each, read-only in the `biwak-verify-*` worktrees
+at `feb02071` (deployed): signing in, resets, sessions and locks; the
+lantern's reading and pings; titles as mention texts; added to-dos across
+merges, trashing, restoring and hiding. Every bug shown with a throwaway
+test by the agents; the lines read again in this session. Held: the
+dropped pending sign-in for a reset, single sign-on required and the app
+turned off elsewhere (no loop, no code asked before a reset signing in);
+every sign-in locking its sign-in rows first, never refused `NOWAIT`;
+`SessionStore` raising on other errors; the help in both languages;
+`until` (microseconds and offset kept, 400 without a time zone, the API's
+millisecond rounded up, merged and revived notifications moved forward,
+clients' `newest()` leaking nothing, old CLIs' `--all`); "Mentions only"
+against forgotten mentions; `_to_mark_unread()`; `lantern_lost()` on
+every way an item leaves sight, sent after the commit; `Race`'s
+`waits=False` opt-outs; `doc_title()` on 23 edge lines, `_cut()`,
+telling a title's mention once, 0038 (idempotent, newest version only),
+`mention_title()` the same on create and update and as the pages; titles
+of docs, messages and files in their pages, mails, pushes, the lantern,
+search and the palette; `not_carried` over several carries, the hide,
+show, hide adding, the lock order of 8e36a86c (no cycle).
+
+**To fix**
+
+1. Sign-in: a sign-in (code, Google, likely a passkey) waiting at
+   `lock_sign_in()` for a deactivation goes on with the `User` read before
+   the lock (`is_active` still true): allauth's `pre_login`
+   (`accounts/adapters.py:104-106`) lets it in, its `Session` and
+   `UserSession` are made after the deactivation's after-commit run, and
+   after `activate()` the same browser is signed in again (within 30
+   days); `activation.md`: what other requests made meanwhile goes too.
+2. Sign-in: an invitee entering the code while the invitation is
+   withdrawn (the account deleted) is a 500: `asked_before_reset()` reads
+   `None` and goes on, `update_last_login` raises `NotUpdated`
+   (`accounts/signin.py:205-215`; older than round 24).
+3. Authenticator app (likely passkeys and moving into an organization
+   too): turning it on while single sign-on becomes required keeps it:
+   single sign-on is checked before `lock_own_sign_in()` only
+   (`signin.py:442-461`); `sso.enforce_required()` removes them,
+   `CalendarToken.renew()` checks again under its lock.
+4. Sessions: a request still running with a session whose key a new
+   sign-in of the same person cycled swallows the `UpdateError` (the row
+   is gone) and Django's middleware sets the old cookie again, so the
+   browser is signed out right after signing in (`accounts/sessions.py`).
+5. Lantern: following an entry reads other entries of the same chain:
+   `entry_items()` groups all of the person's notifications, read and
+   unread, the menu its unread and read ones apart
+   (`activity/lantern.py:165-197`, `508-541`); three batches A, B, C,
+   B read alone: following A reads C too (round 24's risk at the 100
+   limit, without it).
+6. Added to-dos: an adding emptied by trashing (notifications forgotten),
+   restored, then its list merged within `MERGE_AFTER` is carried as "not
+   mailed yet" and `_tell_carried()` tells everyone
+   (`items/operations.py:4142-4186`); `todos-from-text.md`: restored,
+   nobody is told again.
+7. Added to-dos: trashing a to-do moved to another project races a merge
+   of its old list: `forget_emptied()` reads the event unlocked
+   (`activity/notify.py:615`), `adding_left()` then counts against the
+   trashed source and deletes a waiting notification `_tell_carried()`
+   skipped as told: never told.
+8. Mentions: removing a mention from a list's description forgets the
+   adding's mention of the same person although a to-do still mentions
+   them: `still_mentioned()` is asked only for other items' events
+   (`notify.py:682`, `_telling()` at `747`; older than round 24).
+9. Merging lists: a watcher of the target whose mention is edited out
+   after the merge isn't told (before the merge they are, d6f51fb4):
+   `told_anyway()` wants a subscription before the mention, but the
+   to-dos came into the target at the merge (`notify.py:510-523`,
+   `mails.py:548-563`).
+10. Titles: lists' titles with a mention (API since a4673e88) show the raw
+    syntax wherever `{{ item }}`, `str()` or `.title` names them: the
+    list page's `<h1>` and `<title>`, the project page, the to-dos page,
+    the merge form and its message, "Move to…", forwarding's choices,
+    archived lists, the trash page, the stale mail, the lantern's and the
+    push's batch titles and the mail subject of a moved batch.
+11. Titles: the trash's messages ("… is in the trash for 30 days",
+    `items/views.py:1567`, `files/library.py:434,513,530`) and "Share
+    “…”" (`public_links/views.py:54`) show a mention's syntax: common for
+    docs since 47796652.
+
+**Risks** (not shown): turning the app off while a reset removes it (the
+accepted 500); `push.send()` holding a device row during its HTTP calls
+if inside a transaction; "Mark all as read" reading a notification
+stamped before the newest shown but committed after it (`_tell()` stamps
+before its commit); fixed sleeps in race tests outside `Race`
+(`projects/test_access_locks.py:84`, `projects/test_locks.py:90`,
+`items/test_stale.py:1433`); the importer's trashing pings nobody's tabs;
+after chained merges `not_carried` counting a to-do moved in before the
+first; `_tell_carried()` after the commit, unlocked, racing like 7;
+`added_count()` per person; 0038 missing a first line with hand-escaped
+syntax (until its next save); `copy_title()` cutting inside a mention
+near 500 characters; `biwak todos update --title` not saying `@Ada`
+mentions, no CLI commands for the other titles' PATCH.
+
+**Questions**
+
+1. Sign-in: a pending sign-in dropped because the app went away lands on
+   "ask for a code" without a word, also right after typing the app's
+   code. Say why? Recommended: yes.
+2. Sign-in: a person deactivated while at the app's step gets the 403
+   page and the pending sign-in stays (`/accounts/login/` sends back for
+   15 minutes). Drop it too, with allauth's "account inactive"?
+   Recommended: yes.
+3. Authenticator app: the second tab turning it on goes back to the
+   settings silently, its QR code maybe scanned. Say "An authenticator
+   app is on already"? Recommended: yes.
+4. Lantern: an unread item coming back (moved back, a list visible again,
+   a client added back) pings nobody's tabs. Ping as `lantern_lost()`?
+   Recommended: yes.
+5. Lantern: following a row on Home (and to-do titles, due check-ins)
+   reads the whole batch when its newest notification is a batch's (one
+   "Assign…" of two to-dos). Read only the row's item? Recommended: yes.
+6. Triage skill: name the notification's top-level `created_at` for
+   `--until` (not the event's)? Recommended: yes.
+7. Added to-dos: a client's skipped, unread notification (the list
+   hidden for now) isn't "waiting" for a merge's carry, so it stays on
+   the trashed source when nobody else waits. Count it as waiting, so it
+   comes back with the to-dos? Recommended: yes.
+8. Added to-dos (6): an adding emptied and restored before the merge:
+   tell nobody, the target's watchers included? Recommended: yes.
+9. Doc versions: the version list and page show stored labels and
+   pre-0038 titles; read them with the doc as item? Recommended: yes.
+10. Lists' titles: their forms don't offer `@` (messages' and files' do),
+    so a mention made by the API shows as syntax there. Offer it?
+    Recommended: yes.
