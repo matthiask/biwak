@@ -4734,3 +4734,8 @@ per mention); mentions without a `Mention` row (typed by hand, or of a
 person who couldn't see the item then) are found by their label only;
 search queries in the test database take seconds of PostgreSQL JIT
 (older than this round).
+
+**Decided** (2026-12-11, the user): a stored label keeps matching for
+searchers who read the current name (`search.md`); the tests turn
+PostgreSQL's JIT off (`settings.py`, `-c jit=off` when `TESTING`):
+`biwak.search.test_search` went from four minutes to one.

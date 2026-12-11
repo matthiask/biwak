@@ -274,6 +274,10 @@ DATABASES["default"] |= {
     "CONN_MAX_AGE": 0,
     "DISABLE_SERVER_SIDE_CURSORS": True,
 }
+if TESTING:
+    # The test database's tiny tables give the planner estimates that make
+    # PostgreSQL compile search queries (JIT), seconds each
+    DATABASES["default"].setdefault("OPTIONS", {})["options"] = "-c jit=off"
 
 # English until the German translation at the end (SPEC.md); otherwise
 # allauth and Django speak German beside our English texts

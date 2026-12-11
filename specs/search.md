@@ -4,8 +4,10 @@ Finding things across projects: a to-do, a message, a doc, a file, a
 comment, a check-in answer, by words in their title or text.
 
 **Status:** built (2026-11-20). Mentions matched as shown (2026-12-11);
-open: whether a mention's stored label must stop matching for readers
-who see the person's current name instead.
+a mention's stored label keeps matching, also for readers who see the
+person's current name (decided 2026-12-11 by the user, verification
+round 26: clients reading the label need it, stopping it for the others
+would need the label per mention).
 
 ## Decided
 
