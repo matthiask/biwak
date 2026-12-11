@@ -167,3 +167,29 @@ class TitlesShownTest(TestCase):
             )
             self.assertNotIn(SYNTAX, content["title"])
             self.assertNotIn(SYNTAX, content["body"])
+
+
+class DocVersionTitlesTest(TestCase):
+    """The versions' titles are read with the doc as item, as the heading
+    beside them (decided 2026-12-11 by the user, verification round 25:
+    they showed the stored labels)"""
+
+    def test_current_names(self):
+        ada = person("Ada")
+        bob = person("Bob")
+        doc = ops.create_doc(
+            project=project(members=[ada, bob]),
+            title=f"Notes for [@Robby](person:{bob.pk})",
+            creator=ada,
+        )
+        version = doc.doc.versions.get()
+        self.client.force_login(ada)
+        for url in [
+            reverse("doc_versions", args=[doc.pk]),
+            reverse("doc_version", args=[doc.pk, version.pk]),
+        ]:
+            with self.subTest(url):
+                response = self.client.get(url)
+                self.assertContains(response, "Notes for @Bob")
+                # The diff shows the source as written
+                self.assertNotContains(response, "Notes for @Robby")

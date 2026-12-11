@@ -282,7 +282,10 @@ outside changed nothing but fields the batch changed (decided
   round 25: lists' titles mentioning somebody and docs whose first line
   does showed `[@Bob](person:12)` on the list's page, the project's, the
   to-dos page, in "Move to…", forwarding's choices, the trash and its
-  messages, the stale mail and a moved batch's title and subject).
+  messages, the stale mail and a moved batch's title and subject). A
+  title stored apart from its item, a doc version's, is read with the
+  doc as item (`|title_for:item`, decided 2026-12-11 by the user,
+  verification round 25: the versions showed the stored labels).
 - **Typing `@`** in a field with `data-mentions="URL"`
   (`frontend/mentions.js`): a list of people filtered by first, last and
   short name and email; Up/Down, Enter or a click, Escape. Endpoints:

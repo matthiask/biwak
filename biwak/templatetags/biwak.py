@@ -372,6 +372,16 @@ def item_title(item):
 
 
 @register.filter
+def title_for(title, item):
+    """A title stored apart from the item (a doc's version's) read as the
+    item's: the mentions with the current names of who sees it (decided
+    2026-12-11 by the user, verification round 25)"""
+    from biwak.activity import mentions
+
+    return mentions.title(title, item)
+
+
+@register.filter
 def title_text(title):
     """A stored title (e.g. an event's) with the mentions as ``@`` and their
     labels, without looking anybody up"""
