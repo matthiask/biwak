@@ -581,7 +581,10 @@ on the hot path.
     verification round 25: the sign-in went on with the person read
     before, signed in after the deactivation's after-commit run and again
     in the same browser once activated; a first Google sign-in by address
-    even saved them active again). A web request
+    even saved them active again). A code entered while the invitee's
+    invitation is withdrawn, the account deleted, is answered as an
+    address without an account: back to asking for a code (found
+    2026-12-11, verification round 25: a 500 writing `last_login`). A web request
     whose session or API token a sign-in reset ended is refused there
     too, once it has the person's lock (`locks.check_actor()` at the
     person's row, below, `SignedOut`; decided 2026-12-09 by the user,

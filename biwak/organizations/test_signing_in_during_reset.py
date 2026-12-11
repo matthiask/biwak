@@ -24,7 +24,7 @@ from biwak.accounts.test_two_factor import TWO_FACTOR, SignInMixin, app, code_fo
 from biwak.items.test_lock_order import Race
 from biwak.organizations import activation
 from biwak.organizations.models import Organization
-from biwak.test_utils import SSO_PROVIDERS, person
+from biwak.test_utils import SSO_PROVIDERS, person, project
 
 
 PASSKEY_LOGIN = "/accounts/2fa/webauthn/login/"
@@ -391,4 +391,42 @@ class SigningInDuringDeactivationTest(SignInMixin, TransactionTestCase):
             )
         self.assertInactive(response)
         self.activate()
+        self.assertNotEqual(client.get(reverse("settings")).status_code, 200)
+
+
+class SigningInDuringWithdrawalTest(SignInMixin, TransactionTestCase):
+    """An invitee entering the code while their invitation is withdrawn,
+    the account deleted: the code's page read the person before, waited
+    for the withdrawal at their row and went on, a 500 writing
+    ``last_login`` (found 2026-12-11, verification round 25). As an
+    address without an account: back to asking for a code."""
+
+    def test_by_code(self):
+        from biwak.projects import operations as project_ops
+
+        cache.clear()
+        ada = person("Ada")
+        site = project("Site", members=[ada])
+        project_ops.invite_people(
+            [site],
+            [{"email": "dora@example.net", "full_name": "Dora Example"}],
+            actor=ada,
+        )
+        dora = User.objects.get(email="dora@example.net")
+        client = Client()
+        mail.outbox.clear()
+        client.post("/accounts/login/code/", {"email": dora.email})
+        code = re.search(r"\b([A-Z0-9]{4}-[A-Z0-9]{4})\b", mail.outbox[-1].body)
+        responses = []
+        race = Race(
+            lambda: project_ops.withdraw_invitation(fresh(dora), actor=fresh(ada)),
+            lambda: responses.append(
+                client.post("/accounts/login/code/confirm/", {"code": code.group(1)})
+            ),
+        )
+        self.assertEqual({k: repr(v) for k, v in race.errors.items()}, {})
+        self.assertFalse(User.objects.filter(pk=dora.pk).exists())
+        self.assertRedirects(
+            responses[0], "/accounts/login/code/", fetch_redirect_response=False
+        )
         self.assertNotEqual(client.get(reverse("settings")).status_code, 200)

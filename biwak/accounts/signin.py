@@ -205,13 +205,20 @@ class ConfirmLoginCodeView(AllauthConfirmLoginCodeView):
         # expired sessions after writing their row (found 2026-12-10,
         # verification round 24: a deadlock)
         locks.lock_sign_in([user])
-        reset_at = (
+        found = (
             User.objects
             .select_for_update(no_key=True)
             .filter(pk=user.pk)
             .values_list("sign_in_reset_at", flat=True)
-            .first()
         )
+        if not found:
+            # Deleted while this waited (an invitation withdrawn): as an
+            # address without an account, back to asking for a code (found
+            # 2026-12-11, verification round 25: a 500 writing
+            # ``last_login``)
+            self._process.abort()
+            return redirect("account_request_login_code")
+        reset_at = found[0]
         if reset_at is None or self._process.state["at"] >= reset_at.timestamp():
             return None
         self._process.abort()
