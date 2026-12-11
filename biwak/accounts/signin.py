@@ -459,7 +459,7 @@ def activate_app(request):
     if org := sso.required_organization(request.user):
         return refuse_app(request, org)
     if authenticator_app(request.user):
-        return back_to_the_section()
+        return app_on_already(request)
     return _activate_app(request)
 
 
@@ -469,6 +469,14 @@ def refuse_app(request, org):
         _("%(message)s Authenticator apps aren't used there.")
         % {"message": sso.uses_sso_message(org)},
     )
+    return back_to_the_section()
+
+
+def app_on_already(request):
+    """Another tab turned one on meanwhile: its QR code may have been
+    scanned for nothing (decided 2026-12-11 by the user, verification
+    round 25: said, not silently)"""
+    messages.info(request, _("An authenticator app is on already."))
     return back_to_the_section()
 
 
@@ -486,7 +494,7 @@ def _activate_app(request):
         if org := sso.required_organization(person):
             return refuse_app(request, org)
         if authenticator_app(request.user) is not None:
-            return back_to_the_section()
+            return app_on_already(request)
         totp_flows.activate_totp(request, form)
         return back_to_the_section()
     adapter = get_mfa_adapter()
