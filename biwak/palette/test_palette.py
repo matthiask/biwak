@@ -6,6 +6,7 @@ from django.db import connection
 from django.test import TestCase
 from django.test.utils import CaptureQueriesContext
 
+from biwak.bookmarks.models import Bookmark
 from biwak.checkins import operations as checkin_ops
 from biwak.checkins.support import MONDAY_9, at
 from biwak.items import operations as ops
@@ -171,14 +172,24 @@ class JumpsTest(PaletteBase):
             )
         self.assertEqual(len(self.jump(self.ada, "bulk")), queries.LIMIT)
 
-    def test_titles_show_mentions_as_written(self):
-        ops.create_list(
+    def test_titles_show_current_names(self):
+        """As the pages show them (found 2026-12-11, verification round 26:
+        the palette showed the stored label): the current name to those who
+        may know the person, the label to clients, who know the members"""
+        tent = ops.create_list(
             project=self.camp,
-            title=f"Ask [@Ada Example](person:{self.ada.pk}) about hats",
+            title=f"Ask [@Bob](person:{self.bob.pk}) about hats",
             creator=self.ada,
+            visible=True,
         )
-        self.assertEqual(self.titles(self.cleo, "hats"), [])
-        self.assertEqual(self.titles(self.ada, "hats"), ["Ask @Ada Example about hats"])
+        self.bob.full_name = "Robert Example"
+        self.bob.save()
+        self.assertEqual(self.titles(self.ada, "hats"), ["Ask @Robert about hats"])
+        self.assertEqual(self.titles(self.cleo, "hats"), ["Ask @Bob about hats"])
+        Bookmark.objects.create(user=self.ada, item=tent)
+        self.client.force_login(self.ada)
+        bookmarks = self.client.get("/palette/").json()["bookmarks"]
+        self.assertEqual([b["title"] for b in bookmarks], ["Ask @Robert about hats"])
 
     def test_a_fixed_number_of_queries(self):
         for user in [self.ada, self.cleo, self.bob]:

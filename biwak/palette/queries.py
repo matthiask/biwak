@@ -6,8 +6,10 @@ configuration and its word reading, ``biwak.search.queries``).
 Everything goes through the same checks as everything else:
 ``Project.objects.accessible_to()``, ``Item.objects.visible_to()`` and, for
 people, ``people_visible_to()`` (the members rule: clients only learn about
-the members of their projects). Titles are shown as written: mentions with
-the label, never the current name."""
+the members of their projects). Titles are shown as the pages show them
+(``Item.shown_title``): mentions with the current name for those who may
+know the person, else the label (found 2026-12-11, verification round 26);
+a query or two per hit with a mention."""
 
 from django.db.models import BooleanField, Case, Q, When
 from django.db.models.functions import Lower
@@ -15,7 +17,6 @@ from django.urls import reverse
 from django.utils.translation import gettext as _
 
 from biwak.activity.feed import people_visible_to
-from biwak.activity.mentions import title as plain_title
 from biwak.bookmarks.models import Bookmark
 from biwak.formats import format_date
 from biwak.items import due
@@ -98,7 +99,7 @@ def jumps(user, terms):
         results.append({
             "kind": item.kind,
             "label": item.get_kind_display(),
-            "title": plain_title(item.title),
+            "title": item.shown_title,
             "url": item.get_absolute_url(),
             "context": item.project.name,
             **color_of(item.project),
@@ -184,7 +185,7 @@ def bookmarks(user):
             results.append({
                 "kind": item.kind,
                 "label": item.get_kind_display(),
-                "title": plain_title(item.title),
+                "title": item.shown_title,
                 "url": item.get_absolute_url(),
                 "context": item.project.name,
                 **color_of(item.project),
