@@ -51,7 +51,7 @@ def _share_page(request, item, form, *, created=False):
     return form_response(
         request,
         form,
-        title=_("Share “%(title)s”") % {"title": item.title},
+        title=_("Share “%(title)s”") % {"title": item.shown_title},
         item=item,
         cancel_url=next_url(request) or item.get_absolute_url(),
         help_page="clients",

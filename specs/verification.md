@@ -4483,3 +4483,27 @@ To fix 4, `accounts.sessions.SessionMiddleware` answers a request whose
 session ended meanwhile without setting its cookie (shown with another
 tab's sign-in cycling the key mid-request). Decision 3: "An authenticator
 app is on already", also when the page is opened again.
+||||||| 4c368a79
+
+Built (2026-12-11, `fix41-titles`): To fix 10 and 11 at their cause,
+`Item.shown_title` (what `{{ item }}`, `str(item)` and `|item_title`
+show) reads the title through `mentions.title()` with the item, so
+every page, form choice, message and mail naming an item shows `@` and
+the name; `title` stays the stored syntax (forms, the API). The Python
+naming items by `title` uses it: merging's intro, notes, choices,
+message and its "changed meanwhile" error, the lantern's batch title,
+line and subject (pushes and mails take them), "Share “…”", "Assign…"'s
+intro, the history's lists, template lists' choices, the outbox admin,
+`stale_todos`' lines; the public links' list reads it too.
+`biwak/items/test_titles_shown.py` renders the pages named in the
+findings (a list titled by the API with `@Bob`, a doc whose first line
+mentions him) and fails on `](person:` anywhere in them, the trash's
+messages, the merge, the stale mail and a moved batch. Decision 9:
+`|title_for:item` on the doc versions' list and page. Decision 10:
+lists' new, edit and copy forms offer `@` in the title (`form.mentions()`,
+a new list `mentionable_new` with its switch), stored through the forms'
+`safe_labels()` as messages'; decided on the way: the edit form's
+description offers it too (it had an empty `data-mentions`, unlike a new
+list's), a new list's `@` list follows its switch as a new message's;
+no JavaScript changed. The risk: `biwak todos update --title` says that
+`@Ada` mentions (CLI 0.102.1).

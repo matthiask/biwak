@@ -625,7 +625,9 @@ def list_add_from_text(list_id, file, preview, as_json):
 
 @todos.command("update")
 @click.argument("todo_id", metavar="TODO", type=int)
-@click.option("--title")
+@click.option(
+    "--title", help="@Ada or @ada@example.org mentions them, as in the notes."
+)
 @click.option("--notes", help="Markdown, replaces the notes.")
 @click.option("--due", help="YYYY-MM-DD, or 'none' to remove it (and the start date).")
 @click.option(

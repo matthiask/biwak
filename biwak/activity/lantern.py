@@ -357,10 +357,12 @@ class Batch:
                 .filter(pk=event.data.get("to_id"))
                 .first()
             )
-            self.title = todolist.title if todolist else _("To-dos")
+            self.title = todolist.shown_title if todolist else _("To-dos")
             self.url = todolist.get_absolute_url() if todolist else reverse("todos")
             self.line = moved_line(
-                event.actor_name, len(self.files), todolist.title if todolist else ""
+                event.actor_name,
+                len(self.files),
+                todolist.shown_title if todolist else "",
             )
             self.subject = self.line.removesuffix(".")
             return
@@ -375,7 +377,7 @@ class Batch:
         self.kind_icon = "upload"
         self.item_icon = "file-earmark"
         folder = self.files[0].parent
-        self.title = folder.title if folder else _("Docs and files")
+        self.title = folder.shown_title if folder else _("Docs and files")
         self.subject = self.title
         self.url = (
             folder.get_absolute_url()

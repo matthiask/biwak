@@ -178,7 +178,7 @@ def clients_note(template):
 
 def list_label(item):
     """ "Onboarding [name] · Lists library" """
-    return f"{item.title} · {item.project.name}"
+    return f"{item.shown_title} · {item.project.name}"
 
 
 class TemplateListChoice(forms.ModelChoiceField):

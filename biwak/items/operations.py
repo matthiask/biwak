@@ -3960,7 +3960,7 @@ class ListMergeChanged(ValueError):
     def __init__(self, source, target):
         super().__init__(
             gettext("%(source)s or %(target)s changed meanwhile: nothing was merged.")
-            % {"source": source.title, "target": target.title}
+            % {"source": source.shown_title, "target": target.shown_title}
         )
 
 

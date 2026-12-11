@@ -153,9 +153,16 @@ class Item(TreeNode):
 
     @property
     def shown_title(self):
-        """The title, "Untitled" in the reader's language for a doc without
-        one (stored empty, specs/files.md)"""
-        return self.title or str(_("Untitled"))
+        """The title as the reader reads it: its mentions as ``@`` and the
+        current name (``mentions.title()``, plain text), "Untitled" in the
+        reader's language for a doc without one (stored empty,
+        specs/files.md). What ``{{ item }}`` and ``str()`` show (found
+        2026-12-11, verification round 25: lists' and docs' titles showed
+        the syntax wherever they named the item); ``title`` is the stored
+        one, for forms and the API."""
+        from biwak.activity import mentions
+
+        return mentions.title(self.title, self)
 
     def get_absolute_url(self):
         """An answer's needs its occurrence: lists of items load it with

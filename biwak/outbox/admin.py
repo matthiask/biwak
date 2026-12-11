@@ -75,7 +75,7 @@ class OutgoingMailAdmin(admin.ModelAdmin):
         if obj.item is None:
             return "-"
         return format_html(
-            '<a href="{}">{}</a>', obj.item.get_absolute_url(), obj.item.title
+            '<a href="{}">{}</a>', obj.item.get_absolute_url(), obj.item.shown_title
         )
 
     @admin.display(description=_("state"))

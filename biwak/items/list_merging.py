@@ -52,7 +52,7 @@ def _counts(plan):
 def merge_notes(plan, viewer):
     """What merging does, before it does it: ``{"moves", "clients",
     "warnings", "trashed"}``, sentences or lists of them"""
-    source, target = plan.source.title, plan.target.title
+    source, target = plan.source.shown_title, plan.target.shown_title
     if parts := _counts(plan):
         moves = _("Moves %(what)s to %(target)s.") % {
             "what": get_text_list(parts, gettext("and")),
@@ -131,8 +131,8 @@ class ListChoice(forms.ModelChoiceField):
 
     def label_from_instance(self, obj):
         if obj.is_client_visible:
-            return f"{obj.title} ({gettext('clients can see this')})"
-        return obj.title
+            return f"{obj.shown_title} ({gettext('clients can see this')})"
+        return obj.shown_title
 
 
 class ListMergeForm(Confirming):
@@ -177,7 +177,7 @@ def list_merge(request, pk):
                 messages.success(
                     request,
                     _("Merged %(source)s into %(target)s.")
-                    % {"source": item.title, "target": target.title},
+                    % {"source": item.shown_title, "target": target.shown_title},
                 )
                 return redirect(target)
         else:
@@ -192,7 +192,7 @@ def list_merge(request, pk):
             "The groups and to-dos of %(list)s move to the list you choose,"
             " and %(list)s goes to the trash."
         )
-        % {"list": item.title},
+        % {"list": item.shown_title},
         submit_label=_("Merge"),
         destructive=True,
         template="items/list_merge_form.html",

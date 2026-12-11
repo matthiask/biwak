@@ -107,7 +107,7 @@ def _refuse_missing(form, missing):
 
 def _intro(todos):
     if len(todos) == 1:
-        return f"“{todos[0].title}”"
+        return f"“{todos[0].shown_title}”"
     return _("%(count)s to-dos") % {"count": len(todos)}
 
 

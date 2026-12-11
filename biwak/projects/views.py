@@ -771,14 +771,17 @@ def list_new(request, pk):
     if not ops.can_create(request.user, Kind.LIST):
         raise PermissionDenied
     form = ListForm(request.POST or None)
-    # The @ list: whoever will see the new list
-    form.mention_project = project
-    form.fields["description"].widget.attrs["data-mentions"] = reverse(
-        "mentionable_new", args=[project.pk]
-    )
     if not project.offers_client_switch():
         # No clients, no switch (decided 2026-11-23, specs/access.md)
         del form.fields["visible"]
+    # The @ list: whoever will see the new list, in its title too (decided
+    # 2026-12-11 by the user, verification round 25)
+    form.mention_project = project
+    for name in ["title", "description"]:
+        attrs = form.fields[name].widget.attrs
+        attrs["data-mentions"] = reverse("mentionable_new", args=[project.pk])
+        if "visible" in form.fields:
+            attrs["data-mentions-visible"] = "#id_visible"
     if form.is_valid():
         try:
             item = ops.create_list(

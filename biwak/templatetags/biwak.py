@@ -366,10 +366,19 @@ def _attachment_urls(tokens, item, *, absolute):
 
 @register.filter
 def item_title(item):
-    """An item's title with the mentions as ``@`` and current names"""
+    """An item's title with the mentions as ``@`` and current names
+    (``Item.shown_title``, what ``{{ item }}`` shows too)"""
+    return item.shown_title
+
+
+@register.filter
+def title_for(title, item):
+    """A title stored apart from the item (a doc's version's) read as the
+    item's: the mentions with the current names of who sees it (decided
+    2026-12-11 by the user, verification round 25)"""
     from biwak.activity import mentions
 
-    return mentions.title(item.title, item)
+    return mentions.title(title, item)
 
 
 @register.filter
