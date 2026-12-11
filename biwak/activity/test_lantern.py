@@ -1383,6 +1383,59 @@ class CountByItemsTest(LanternTestCase):
             {"C1", "C2"},
         )
 
+    def test_the_page_groups_its_entries_as_the_menu(self):
+        """The A, B, C moves, B read alone: the page without "Unread" shows
+        A and C as entries of their own and B as a read entry, as the menu,
+        and following each reads only it (decided 2026-12-11 by the user,
+        verification round 25: the page chained them into one entry)"""
+        launch = ops.create_list(project=self.project, title="Launch", creator=self.ada)
+        set_level_override(self.bob, NotificationLevel.EVERYTHING, item=launch)
+        batches = [
+            [
+                ops.create_todo(
+                    todolist=self.internal, title=f"{name}{n}", creator=self.ada
+                )
+                for n in [1, 2]
+            ]
+            for name in "ABC"
+        ]
+        Notification.objects.all().delete()
+        start = timezone.now()
+        for minutes, todos in zip([0, 8, 16], batches, strict=True):
+            with time_machine.travel(start + dt.timedelta(minutes=minutes)):
+                self.act(
+                    lambda todos=todos: ops.move_todos(
+                        todos, todolist=launch, actor=self.ada
+                    )
+                )
+        lantern.read(self.bob, items=batches[1])
+        for size in [50, 2]:
+            with self.subTest(size=size):
+                groups, cursor = lantern.page(self.bob, size=size)
+                while cursor:
+                    more, cursor = lantern.page(self.bob, size=size, before=cursor)
+                    groups += more
+                self.assertEqual(
+                    [
+                        (sorted(f.title for f in entry.files), entry.has_unread)
+                        for entry, _e in groups
+                    ],
+                    [(["C1", "C2"], True), (["B1", "B2"], False), (["A1", "A2"], True)],
+                )
+        self.client.force_login(self.bob)
+        for name, left in [("A", {"C1", "C2"}), ("C", set())]:
+            a = Notification.objects.get(user=self.bob, event__item__title=f"{name}1")
+            self.client.post(
+                reverse("lantern_open", args=[a.pk]), headers={"HX-Request": "true"}
+            )
+            self.assertEqual(
+                {
+                    n.event.item.title
+                    for n in Notification.objects.filter(user=self.bob, read_at=None)
+                },
+                left,
+            )
+
     def test_only_bookmarked_items_unread_the_menu_marks_all_read(self):
         """Whenever the badge counts something (decided 2026-12-09 by the
         user, verification round 23: only bookmarked items unread, the

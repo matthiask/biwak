@@ -196,19 +196,7 @@ def entry_items(user, notification):
         list(same.filter(event__data__has_key="batch").exclude(event__item__in=marked)),
         user,
     )
-    # The items with unread notifications the lantern shows: the menu's
-    # unread entries, with their read notifications
-    unread = {
-        n.event.item_id
-        for n in wanted(
-            list(
-                notifications_for(user, unread=True).filter(
-                    event__item__in={n.event.item_id for n in same}
-                )
-            ),
-            user,
-        )
-    }
+    unread = unread_items(user, {n.event.item_id for n in same})
     side = notification.event.item_id in unread
     same = group_batches([n for n in same if (n.event.item_id in unread) == side])
     entry = next(
@@ -219,6 +207,35 @@ def entry_items(user, notification):
         # Not shown (completing and reopening cancelled out): its item
         return [notification.event.item]
     return [n.event.item for n in same if n.batch_entry == entry]
+
+
+def unread_items(user, item_ids):
+    """The IDs of those items with unread notifications the lantern shows:
+    their entries are among the unread ones, with their read
+    notifications (``entries()``)"""
+    return {
+        n.event.item_id
+        for n in wanted(
+            list(notifications_for(user, unread=True).filter(event__item__in=item_ids)),
+            user,
+        )
+    }
+
+
+def entries(notifications, unread):
+    """``(unread groups, read groups)``: the notifications grouped as the
+    menu shows them, ``by_item()`` on each side apart: the notifications
+    of the items in ``unread`` (IDs, with their read notifications, one
+    entry per item, decided 2026-11-23), and the others. Batches chain on
+    their side only (``entry_items()`` reads them so; decided 2026-12-11
+    by the user, verification round 25: the page too)."""
+    notifications = sorted(
+        notifications, key=lambda n: (n.created_at, n.pk), reverse=True
+    )
+    return (
+        by_item([n for n in notifications if n.event.item_id in unread]),
+        by_item([n for n in notifications if n.event.item_id not in unread]),
+    )
 
 
 def unread_counts(user):
@@ -556,17 +573,7 @@ def menu(user):
         user,
     )
     prepare(unread + read, user)
-    # One entry per item (decided 2026-11-23): an item with unread
-    # notifications shows its read ones in its entry among the unread,
-    # not a second time among the read
-    unread_items = {n.event.item_id for n in unread}
-    shown = sorted(
-        [*unread, *(n for n in read if n.event.item_id in unread_items)],
-        key=lambda n: (n.created_at, n.pk),
-        reverse=True,
-    )
-    read = [n for n in read if n.event.item_id not in unread_items]
-    return marks, by_item(shown), by_item(read), more
+    return marks, *entries(unread + read, {n.event.item_id for n in unread}), more
 
 
 @transaction.atomic
@@ -739,4 +746,16 @@ def page(user, *, unread=None, mentions=False, before=None, size=50):
     # empty page (decided 2026-12-08, verification round 21)
     rows, more = read_on(notifications, user, size, mentions=mentions)
     cursor = cursors.encode(rows[-1].created_at, rows[-1].pk) if more else None
-    return by_item(prepare(rows, user)), cursor
+    # Grouped as the menu, unread and read apart, in one list by each
+    # entry's newest notification (decided 2026-12-11 by the user,
+    # verification round 25: a batch read alone chained the unread ones
+    # around it into one entry, which following didn't read)
+    unread, read = entries(
+        prepare(rows, user), unread_items(user, {n.event.item_id for n in rows})
+    )
+    groups = sorted(
+        [*unread, *read],
+        key=lambda group: (group[1][0].created_at, group[1][0].pk),
+        reverse=True,
+    )
+    return groups, cursor

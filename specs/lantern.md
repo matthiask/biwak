@@ -97,7 +97,7 @@ verification round 2).
   entry of its own under "Bookmarked": following either reads only its
   own (`entry_items()`; found 2026-12-10, verification round 24:
   following one read the other). Following an entry reads the entry as
-  the menu chains it: among the unread notifications (with the read ones
+  the menu (and the page) chains it: among the unread notifications (with the read ones
   of items still unread), not with batches read alone in between (found
   2026-12-11, verification round 25: three batches A, B, C, B read
   alone, following A read C too).
@@ -111,7 +111,13 @@ verification round 2).
   out also when one was mailed already: someone may have got both mails
   while the lantern shows neither, by design (`notifications.md`).
 - **The page** `/lantern/`: the same, paginated like the feed, filters
-  "unread" and "mentions only". "Older" never leads to an empty page,
+  "unread" and "mentions only". Grouped as the menu, also without
+  "Unread" and on "Older" pages (`lantern.entries()`, decided 2026-12-11
+  by the user, verification round 25: the page chained read and unread
+  notifications into one entry, which following didn't read): an item
+  with unread notifications (anywhere, `unread_items()`) has its read
+  ones in its entry, the others are read entries, batches chain on their
+  side only; in one list, newest entry first, no headings. "Older" never leads to an empty page,
   as the feed's (decided 2026-12-08 by the user, verification round
   21): `lantern.page()` reads on (`read_on()`, the menu's too) past what `wanted()` leaves out until
   it has its 50 entries and one more, or nothing is left, and links on
