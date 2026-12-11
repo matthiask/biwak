@@ -15,11 +15,11 @@ from django.utils import timezone
 from biwak.accounts.models import APIToken, NotificationLevel
 from biwak.accounts.readers import reading_as
 from biwak.activity import lantern, push
-from biwak.activity.models import Notification
+from biwak.activity.models import Mention, Notification
 from biwak.activity.operations import set_level_override
 from biwak.items import operations as ops
 from biwak.items.models import Item, Todo
-from biwak.test_utils import person, project
+from biwak.test_utils import person, project, tags
 
 
 SYNTAX = "](person:"
@@ -193,3 +193,57 @@ class DocVersionTitlesTest(TestCase):
                 self.assertContains(response, "Notes for @Bob")
                 # The diff shows the source as written
                 self.assertNotContains(response, "Notes for @Robby")
+
+
+class ListTitleMentionsTest(TestCase):
+    """Lists' title fields offer the ``@`` list as messages' and files'
+    do; the title stored with its labels made safe as theirs (decided
+    2026-12-11 by the user, verification round 25)"""
+
+    def setUp(self):
+        self.ada = person("Ada")
+        self.zed = person("Zed")
+        self.project = project(members=[self.ada, self.zed])
+        self.list = ops.create_list(
+            project=self.project, title="Launch", creator=self.ada
+        )
+        self.client.force_login(self.ada)
+
+    def field(self, response, name):
+        (tag,) = tags(response.content.decode(), cls="form-control", name=name)
+        return tag
+
+    def test_the_forms_offer_it(self):
+        mentionable = reverse("mentionable", args=[self.list.pk])
+        mentionable_new = reverse("mentionable_new", args=[self.project.pk])
+        for url, expected in [
+            (reverse("list_edit", args=[self.list.pk]), mentionable),
+            (reverse("list_copy", args=[self.list.pk]), mentionable),
+            (reverse("list_new", args=[self.project.pk]), mentionable_new),
+        ]:
+            with self.subTest(url):
+                field = self.field(self.client.get(url), "title")
+                self.assertEqual(field["data-mentions"], expected)
+
+    def test_the_description_too(self):
+        response = self.client.get(reverse("list_edit", args=[self.list.pk]))
+        self.assertEqual(
+            self.field(response, "description")["data-mentions"],
+            reverse("mentionable", args=[self.list.pk]),
+        )
+
+    def test_stored_with_safe_labels_and_told(self):
+        response = self.client.post(
+            reverse("list_edit", args=[self.list.pk]),
+            {
+                "title": f"Launch with [@zed@example.org](person:{self.zed.pk})",
+                "description": "",
+                "view": "list",
+            },
+        )
+        self.assertEqual(response.status_code, 302)
+        self.list.refresh_from_db()
+        # Never an address as the label (``safe_labels()``)
+        self.assertNotIn("example.org", self.list.title)
+        self.assertIn(f"](person:{self.zed.pk})", self.list.title)
+        self.assertTrue(Mention.objects.filter(item=self.list, user=self.zed).exists())

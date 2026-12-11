@@ -304,6 +304,9 @@ def list_copy(request, pk):
             "title": item.title,
         },
     )
+    # The @ list as the list's own title field (decided 2026-12-11 by the
+    # user, verification round 25)
+    form.mentions(item, "title")
     notes = NO_NOTES
     if form.is_valid():
         data = form.cleaned_data

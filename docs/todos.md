@@ -3,6 +3,8 @@
 A to-do is one thing to do. It belongs to a list, which belongs to a
 project. Staff create lists with "New list" on the project's page: a
 title, a description, and whether it's shown as a list or a board.
+Type `@` in the title or the description to mention a person, also when
+editing or copying a list; the title shows "@" and their name.
 
 ## Lists and groups
 

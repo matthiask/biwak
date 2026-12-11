@@ -1661,7 +1661,9 @@ def list_edit(request, pk):
             "base": editing.version(item),
         },
     )
-    form.mention_item = item
+    # The @ list as messages' (decided 2026-12-11 by the user, verification
+    # round 25)
+    form.mentions(item, "title", "description")
     if form.is_valid():
         try:
             ops.update_list(item, actor=request.user, **form.cleaned_data)

@@ -272,7 +272,12 @@ outside changed nothing but fields the batch changed (decided
   through `reader()`, so a mail uses its recipient's view; in mails and
   the API's `*_html` mentions aren't links.
 - **Where:** every Markdown text of an item and its title (read as
-  plain text, apart from the text: above), and comments.
+  plain text, apart from the text: above), and comments. Every title
+  field of an item's form offers `@` (to-dos', messages', files', and
+  lists' new, edited and copied: decided 2026-12-11 by the user,
+  verification round 25, only the API mentioned in lists' titles, their
+  forms showed the syntax); a new list's `@` list asks for the people
+  who will see it, its switch included, as a new message's.
 - **Titles are shown as their reader reads them** wherever an item is
   named: `Item.shown_title` (`mentions.title()` with the item, plain
   text), which `{{ item }}`, `str(item)`, `|item_title`, form choices,
