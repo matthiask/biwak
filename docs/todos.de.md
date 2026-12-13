@@ -64,7 +64,10 @@ um eine Person zu erwähnen.
   Zugewiesene bleiben, wo sie die Kopie sehen; der Dialog nennt, wer dem
   Projekt hinzugefügt oder weggelassen würde. Die Fälligkeiten bleiben,
   verschieben sich um eine Anzahl Tage oder fallen weg. Die Kopie ist
-  intern, ausser du kreuzt „Für Kund:innen sichtbar“ an.
+  intern, ausser du kreuzt „Für Kund:innen sichtbar“ an. Die kopierten
+  Erwähnungen benachrichtigen niemanden; erwähnst du jemanden in der
+  Kopie nochmals, wird die Person benachrichtigt, ebenso bei einer
+  Erwähnung, die du im Titel hinzufügst.
 - **In ein anderes Projekt verschieben:** „In ein anderes Projekt
   verschieben…“ im Menü „Mehr“ der Liste verschiebt sie mit allem darin.
   Der Dialog nennt, wer dem Projekt hinzugefügt würde und wer sie dort

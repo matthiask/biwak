@@ -20,6 +20,7 @@ from types import SimpleNamespace
 from typing import NamedTuple
 
 from django.db import models
+from django.utils import timezone
 from django.utils.translation import gettext as _
 
 from biwak.accounts.models import User, shows_email
@@ -529,7 +530,9 @@ def update(item, text, *, comment=None, actor, event=None, previous="", credit=N
     members), and only those this save adds: mentions already in
     ``previous`` (the text before) were looked at when they were written,
     also the rejected ones, and so were those in code there
-    (``all_counts()``: unless the syntax is there more often now); those newly mentioned are subscribed (even
+    (``all_counts()``: unless the syntax is there more often now), but
+    not those only copied (``copied()``: told when typed, then told
+    rows); those newly mentioned are subscribed (even
     after unsubscribing) and added to ``event.data["mentioned"]``, so
     ``notify()`` tells them. People no longer mentioned are forgotten:
     mentioning them again counts as new, and what waits to tell them of the
@@ -546,19 +549,25 @@ def update(item, text, *, comment=None, actor, event=None, previous="", credit=N
     events = [event, *(e for _by, e in credit.values())]
     mentions = Mention.objects.filter(item=item, comment=comment)
     # Who and since when, read before the rows of those removed go
-    stored = dict(mentions.values_list("user", "created_at"))
+    stored = {}
+    copied_ids = set()
+    for user, at, was_copied in mentions.values_list("user", "created_at", "copied"):
+        stored[user] = at
+        if was_copied:
+            copied_ids.add(user)
     removed = {user: at for user, at in stored.items() if user not in ids}
     if removed:
         forget_mentions(item, removed, comment=comment, events=events)
         mentions.filter(user__in=removed).delete()
     # In code too: one leaving it without being typed isn't new; one typed
-    # next to a copy in code is (the syntax more often than before)
+    # next to a copy in code is (the syntax more often than before).
+    # Copied mentions (``copied()``) aren't known: only that count says
+    # whether one was typed (decided 2026-12-13 by the user, verification
+    # round 28)
     before, now = all_counts(previous), all_counts(text)
-    known = (
-        (set(stored) - set(removed))
-        | mentioned_ids(previous)
-        | {pk for pk, count in before.items() if now[pk] <= count}
-    )
+    known = (((set(stored) - set(removed)) | mentioned_ids(previous)) - copied_ids) | {
+        pk for pk, count in before.items() if now[pk] <= count
+    }
     known_ids = {}
 
     def known_by(by, user):
@@ -581,8 +590,15 @@ def update(item, text, *, comment=None, actor, event=None, previous="", credit=N
             continue
         people.append((user, by, by_event))
     Mention.objects.bulk_create([
-        Mention(item=item, comment=comment, user=user) for user, _by, _e in people
+        Mention(item=item, comment=comment, user=user)
+        for user, _by, _e in people
+        if user.pk not in copied_ids
     ])
+    # A copied one typed: told from now on, as if just written
+    if told_now := [user.pk for user, _by, _e in people if user.pk in copied_ids]:
+        mentions.filter(user__in=told_now).update(
+            copied=False, created_at=timezone.now()
+        )
     newly = []
     # Event ID: (event, IDs of those it newly mentions); every event of
     # this save, also those mentioning nobody new
@@ -608,7 +624,10 @@ def copied(item, text, *, actor):
     mentions aren't told), only so that search finds the copy by the
     current names its page shows (decided 2026-12-13 by the user,
     verification round 27). Those stored already (``update()`` of what
-    the copy adds) stay as they are. Nothing in a template."""
+    the copy adds) stay as they are. Stored as ``copied``: they don't
+    count as known, so a mention of them typed into the copy tells them
+    (``update()``, decided 2026-12-13 by the user, verification round
+    28). Nothing in a template."""
     if item.project.is_template:
         return
     ids = mentioned_ids(text)
@@ -618,7 +637,8 @@ def copied(item, text, *, actor):
     if not is_importing():
         people = known_to(people, item.project, actor)
     Mention.objects.bulk_create(
-        [Mention(item=item, user=user) for user in people], ignore_conflicts=True
+        [Mention(item=item, user=user, copied=True) for user in people],
+        ignore_conflicts=True,
     )
 
 

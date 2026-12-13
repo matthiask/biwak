@@ -27,7 +27,10 @@ Templates copy lists the same way (`templates.md`).
   stored all the same, the title's, the description's and the to-dos'
   (`mentions.copied()`), silently: search finds the copy by the current
   names its page shows (decided 2026-12-13 by the user, verification
-  round 27: found by the stored labels only). The `@` list is
+  round 27: found by the stored labels only). They don't count as
+  known: a mention of the person typed into the copy later tells them
+  (decided 2026-12-13 by the user, verification round 28,
+  `notifications.md`). The `@` list is
   the list's (the people who see it): the target project is chosen in
   the same form and the list doesn't follow it, so who is told decides
   by who sees the copy. "From a template…" knows its project: its `@`

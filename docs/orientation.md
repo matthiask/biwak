@@ -127,7 +127,8 @@ New projects can start from a template, a project kept for that
   are kept: those who wouldn't see the new project become its members.
   Staff moved to an external organization (also when another
   organization becomes your own) are taken off the templates' to-dos
-  and check-ins. Changing the
+  and check-ins. Mentions in the copies tell nobody; mentioning
+  somebody again in one does. Changing the
   template later changes no project made from it.
 - **A list from a template:** "New list" offers "From a template…":
   pick a list of any template, then give it a title (fill in what the

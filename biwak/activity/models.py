@@ -229,6 +229,10 @@ class Mention(models.Model):
         verbose_name=_("person"),
     )
     created_at = models.DateTimeField(_("created at"), default=timezone.now)
+    # Stored silently with a copy (``mentions.copied()``), nobody told: it
+    # doesn't count as known, so a mention typed there tells them (decided
+    # 2026-12-13 by the user, verification round 28)
+    copied = models.BooleanField(_("copied"), default=False)
 
     class Meta:
         constraints = [

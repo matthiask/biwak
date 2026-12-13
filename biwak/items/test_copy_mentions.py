@@ -281,3 +281,71 @@ class CopiedMentionsStoredTest(Fixture, TestCase):
         self.assertFalse(
             Event.objects.filter(project=new, data__has_key="mentioned").exists()
         )
+
+
+class TypedIntoACopyTest(Fixture, TestCase):
+    """A mention typed into a copy of a person whose mention there was
+    only copied tells them: copied mentions don't count as known (decided
+    2026-12-13 by the user, verification round 28)"""
+
+    def setUp(self):
+        super().setUp()
+        self.source = ops.create_list(
+            project=self.pitch,
+            title="Plan",
+            description=f"Ask {mention(self.bob)}",
+            creator=self.ada,
+        )
+        self.copy = ops.copy_list(
+            self.source, project=self.pitch, title="Plan (copy)", actor=self.ada
+        )
+
+    def edited(self, item):
+        event = Event.objects.filter(item=item, action=Action.EDITED).latest("pk")
+        return event.data.get("mentioned", [])
+
+    def test_typed_again_tells(self):
+        ops.update_list(
+            self.copy,
+            actor=self.ada,
+            description=f"Ask {mention(self.bob)}, then {mention(self.bob)}",
+        )
+        self.assertEqual(self.edited(self.copy), [self.bob.pk])
+        # Told now: known from here on, as in originals
+        self.assertFalse(Mention.objects.get(item=self.copy, user=self.bob).copied)
+
+    def test_an_edit_not_typing_it_tells_nobody(self):
+        ops.update_list(
+            self.copy, actor=self.ada, description=f"Please ask {mention(self.bob)}"
+        )
+        self.assertEqual(self.edited(self.copy), [])
+
+    def test_the_original_stays_silent(self):
+        ops.update_list(
+            self.source,
+            actor=self.ada,
+            description=f"Ask {mention(self.bob)}, then {mention(self.bob)}",
+        )
+        self.assertEqual(self.edited(self.source), [])
+
+    def test_a_copied_message_from_a_template(self):
+        from biwak.files import operations as file_ops
+        from biwak.projects import operations as project_ops
+
+        template = project_ops.create_template(name="Web project", actor=self.ada)
+        ops.create_message(
+            project=template,
+            title="Hello",
+            content=f"Ask {mention(self.bob)}",
+            creator=self.ada,
+        )
+        new = project_ops.create_from_template(
+            template, actor=self.ada, name="Shop", members=[self.bob]
+        )
+        message = Item.objects.get(project=new, kind=Kind.MESSAGE)
+        file_ops.update_message(
+            message,
+            actor=self.ada,
+            content=f"Ask {mention(self.bob)} and {mention(self.bob)}",
+        )
+        self.assertEqual(self.edited(message), [self.bob.pk])

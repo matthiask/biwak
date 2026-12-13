@@ -54,7 +54,9 @@ Type `@` in the title or the description to mention a person.
   rules, not comments. Assignees stay where they can see the copy; the
   dialog names who would be added to the project or left out. The due
   dates stay, move by a number of days or go. The copy is internal
-  unless you tick "Visible to clients".
+  unless you tick "Visible to clients". The mentions it copies tell
+  nobody; mentioning somebody again in the copy tells them, as does a
+  mention you add to its title.
 - **Move to another project:** "Move to another project…" in the list's
   "More" menu moves it with everything in it. The dialog names who
   would be added to the project and who won't see it there, and asks
