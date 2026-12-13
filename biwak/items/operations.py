@@ -2116,17 +2116,24 @@ def series_carrier(item, user):
 
 @transaction.atomic
 def reopen(item, *, actor):
-    """Back at the end of its group, in the list it's in now, locked
-    (``_locked_todo()``; verification round 6, 2026-11-29: a stale
-    instance put it among the old list's to-dos). Open again, it loses the
+    """Back where it was among its group's open to-dos (completing keeps
+    its position; decided 2026-12-13 by the user, verification round 27:
+    at the end, others and a reload saw it moved), at the end when an
+    open one has its position now (moved since, its group removed), in
+    the list it's in now, locked (``_locked_todo()``; verification round
+    6, 2026-11-29: a stale instance put it among the old list's to-dos).
+    Open again, it loses the
     assignees who can't open it any more (``unassign_hidden()``: removed
     from the project, clients after it went internal; decided 2026-12-02
     by the user), as hiding and moving do for open to-dos."""
     todo = _locked_todo(item, actor)
     if not todo.is_completed:
         return
-    item.position = _next_position(_todos_in(item.parent_id, todo.group_id))
-    item.save(update_fields=["position"])
+    siblings = _todos_in(item.parent_id, todo.group_id)
+    item.position = todo.item.position
+    if siblings.filter(position=item.position).exists():
+        item.position = _next_position(siblings)
+        item.save(update_fields=["position"])
     todo.completed_at = None
     todo.completed_by = None
     todo.obsolete = False

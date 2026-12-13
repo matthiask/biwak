@@ -175,6 +175,14 @@ groupings and "assigned by" 2026-11-21; filters on a list 2026-11-24).
   address in the bar (`hx-replace-url`), so reloading and live updates
   (which fetch the page's address) keep what was loaded. The API
   (`lists/{id}/todos/completed/`) has its cursor.
+- **Reopening puts it back where it was** (decided 2026-12-13 by the
+  user, verification round 27: `reopen()` put it at the end of its group,
+  so reopening a row "in place" moved it for others and after a reload):
+  completing keeps the to-do's position, reopening keeps it too, among
+  its group's open to-dos; from the completed section as in place. When
+  an open to-do of its group has that position now (renumbered by a
+  move since, its group removed and its to-dos ungrouped) it goes at the
+  end of its group, as before.
 - **Locks** for lists and to-dos (`ops.lock_lists()`): the project's
   lock first (one lock per project, `access.md`, decided 2026-11-29:
   the row locks' order deadlocked in every verification round), then
