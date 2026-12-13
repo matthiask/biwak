@@ -10,9 +10,11 @@ app.
   `/`, `standalone`, icons 192 and 512 px and a maskable one
   (`biwak/static/biwak/`: the logo on the light stone `#eeebe4` of
   then, made once from `favicon.svg`). `theme_color` and the `theme-color` tags are
-  the neutral bar's surface (`#ffffff` light, `#1c1c1f` dark; decided
-  2026-12-13 by the user, UI review: the bar isn't the accent anymore,
-  `ui.md`), `background_color` the page's `#f3f4f6`.
+  the default accent's bar, Lake's (`#1c589c` light, `#1c3b5f` dark;
+  the bar is in the accent again, white text, no amber rule, decided
+  2026-12-13 by the user: the neutral bar was too plain, `ui.md`): the
+  manifest is static, a person's accent isn't reflected.
+  `background_color` is the page's `#f3f4f6`.
 - **Apple:** `apple-touch-icon` and the `apple-mobile-web-app-*` tags.
 - **No service worker and no offline caching** (decided 2026-11-21):
   cached pages would show stale data, maybe what somebody may not see

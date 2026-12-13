@@ -441,7 +441,7 @@ class ManifestTest(TestCase):
         self.assertEqual(data["start_url"], "/")
         self.assertEqual(data["scope"], "/")
         self.assertEqual(data["display"], "standalone")
-        self.assertEqual(data["theme_color"], "#ffffff")
+        self.assertEqual(data["theme_color"], "#1c589c")
         self.assertEqual(
             [(i["sizes"], i["purpose"]) for i in data["icons"]],
             [("192x192", "any"), ("512x512", "any"), ("512x512", "maskable")],
@@ -454,8 +454,8 @@ class ManifestTest(TestCase):
         content = self.client.get("/accounts/login/code/").content.decode()
         for needle in [
             '<link rel="manifest" href="/manifest.webmanifest">',
-            'name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)"',
-            'name="theme-color" content="#1c1c1f" media="(prefers-color-scheme: dark)"',
+            'name="theme-color" content="#1c589c" media="(prefers-color-scheme: light)"',
+            'name="theme-color" content="#1c3b5f" media="(prefers-color-scheme: dark)"',
             'rel="apple-touch-icon"',
             "apple-touch-icon.png",
             'name="apple-mobile-web-app-capable" content="yes"',

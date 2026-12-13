@@ -314,12 +314,21 @@ read as a verb, binning the project).
   none of them for clients (decided 2026-12-13 by the user).
 - **Icons** with `{% icon %}`; a new one goes into
   `frontend/styles/icons.css` (`biwak/test_icons.py` checks).
-- **A neutral bar** (decided 2026-12-13 by the user, UI review: the
-  bar in the accent with an amber rule under it was decoration): the navigation bar is the
-  cards' surface (white in light mode, `#1c1c1f` in dark) with a border
-  below, its links the secondary text, the active one the body color
-  with a 2px underline in the accent's fill; the accent is for that
-  marker, links, primary buttons and selections.
+- **The bar in the accent** (decided 2026-12-13 by the user: the
+  neutral bar of the UI review that morning was too plain, "looks like
+  GitHub"; the accent bar has the best personality): the navigation bar
+  is the person's accent's `bar` shade (`--wb-accent-bar`), with white
+  text: the brand and the active link white, the active one with a
+  white 2px underline, the other links white at 78% (AA on every
+  accent's bar in both themes, `test_palette`). No amber rule under it,
+  and the page stays untinted ("Cool neutrals"). The bar's buttons
+  (search, theme, lantern, account) don't look like buttons: no border,
+  no background at rest, white icons and text, a translucent white fill
+  on hover, the same touch targets; the shortcut hint beside the search
+  is plain white text at 78%, no key cap. The lantern's unread dot is
+  white on the bar, ringed in the bar's color (the accent's fill would
+  vanish there); in the lantern's menu and on the tab's icon it stays
+  the accent's fill.
 - **Cool neutrals** (decided 2026-12-13 by the user, UI review: the warm
   stone `#eeebe4` came from Basecamp, tinted with the accent): the page
   is one token, `--bs-body-bg`, a light cool grey `#f3f4f6` with white
@@ -387,8 +396,8 @@ read as a verb, binning the project).
 ## Keyboard and accessibility
 
 - **Focus is always visible** (decided 2026-11-22): every button gets a
-  2px outline in the accent's ring color when focused by keyboard, the
-  bar's links and buttons too, whatever its variant.
+  2px outline in the accent's ring color when focused by keyboard
+  (white on the bar), whatever its variant.
 - **"Skip to content"** is the first link of every page, shown when
   focused; `<main id="main">` is its target. Every `<nav>` has a label
   ("Main", "Breadcrumbs", …) and error pages (403, 404, 500) put their

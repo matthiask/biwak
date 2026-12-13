@@ -75,6 +75,7 @@ body {
    contrast of every one (WCAG AA). The clients' amber is not part of it.
      fill: buttons, checked boxes (white text on it)
      text: links and text on the page and on cards
+     bar: the navigation (white text on it)
      tint: backgrounds of selections, with their ink
      ring: the focus ring */
 [data-bs-theme="light"] {
@@ -82,6 +83,7 @@ body {
   --wb-palette-heather-fill-hover: #5433a8;
   --wb-palette-heather-text: #6741c4;
   --wb-palette-heather-text-hover: #4e2f9c;
+  --wb-palette-heather-bar: #5b37b0;
   --wb-palette-heather-tint-bg: #ece6fb;
   --wb-palette-heather-tint-ink: #4e2f9c;
   --wb-palette-heather-ring: #6741c4;
@@ -92,6 +94,7 @@ body {
   --wb-palette-lake-fill-hover: #1c599e;
   --wb-palette-lake-text: #1f64b2;
   --wb-palette-lake-text-hover: #154479;
+  --wb-palette-lake-bar: #1c589c;
   --wb-palette-lake-tint-bg: #d9e9fc;
   --wb-palette-lake-tint-ink: #184b86;
   --wb-palette-lake-ring: #226dc3;
@@ -102,6 +105,7 @@ body {
   --wb-palette-forest-fill-hover: #18623b;
   --wb-palette-forest-text: #1c6e42;
   --wb-palette-forest-text-hover: #134e2f;
+  --wb-palette-forest-bar: #18623b;
   --wb-palette-forest-tint-bg: #dbfaea;
   --wb-palette-forest-tint-ink: #175e38;
   --wb-palette-forest-ring: #207e4c;
@@ -112,6 +116,7 @@ body {
   --wb-palette-glacier-fill-hover: #0e5d62;
   --wb-palette-glacier-text: #116d74;
   --wb-palette-glacier-text-hover: #0b4c50;
+  --wb-palette-glacier-bar: #0f6167;
   --wb-palette-glacier-tint-bg: #d8fbfd;
   --wb-palette-glacier-tint-ink: #0d585e;
   --wb-palette-glacier-ring: #127a81;
@@ -122,6 +127,7 @@ body {
   --wb-palette-ember-fill-hover: #9c3616;
   --wb-palette-ember-text: #ae3c19;
   --wb-palette-ember-text-hover: #782911;
+  --wb-palette-ember-bar: #983416;
   --wb-palette-ember-tint-bg: #fde1d8;
   --wb-palette-ember-tint-ink: #862e13;
   --wb-palette-ember-ring: #c4431c;
@@ -132,6 +138,7 @@ body {
   --wb-palette-alpenglow-fill-hover: #a62353;
   --wb-palette-alpenglow-text: #b9275d;
   --wb-palette-alpenglow-text-hover: #821c41;
+  --wb-palette-alpenglow-bar: #a02250;
   --wb-palette-alpenglow-tint-bg: #fbdae6;
   --wb-palette-alpenglow-tint-ink: #871d43;
   --wb-palette-alpenglow-ring: #ce2c67;
@@ -142,6 +149,7 @@ body {
   --wb-palette-moss-fill-hover: #495c1f;
   --wb-palette-moss-text: #566b24;
   --wb-palette-moss-text-hover: #3a4918;
+  --wb-palette-moss-bar: #4c6020;
   --wb-palette-moss-tint-bg: #f0f8dd;
   --wb-palette-moss-tint-ink: #46581d;
   --wb-palette-moss-ring: #5f7728;
@@ -152,6 +160,7 @@ body {
   --wb-palette-slate-fill-hover: #495b6e;
   --wb-palette-slate-text: #52657a;
   --wb-palette-slate-text-hover: #394656;
+  --wb-palette-slate-bar: #495b6e;
   --wb-palette-slate-tint-bg: #e3eaf2;
   --wb-palette-slate-tint-ink: #3f4e5f;
   --wb-palette-slate-ring: #5c718a;
@@ -162,6 +171,7 @@ body {
   --wb-palette-bark-fill-hover: #765032;
   --wb-palette-bark-text: #845939;
   --wb-palette-bark-text-hover: #5d3f28;
+  --wb-palette-bark-bar: #765032;
   --wb-palette-bark-tint-bg: #f6e9df;
   --wb-palette-bark-tint-ink: #68462c;
   --wb-palette-bark-ring: #92633f;
@@ -172,6 +182,7 @@ body {
   --wb-palette-berry-fill-hover: #97268c;
   --wb-palette-berry-text: #a72a9b;
   --wb-palette-berry-text-hover: #761e6d;
+  --wb-palette-berry-bar: #932588;
   --wb-palette-berry-tint-bg: #fadbf7;
   --wb-palette-berry-tint-ink: #7e2075;
   --wb-palette-berry-ring: #bc2fae;
@@ -185,6 +196,7 @@ body {
   --wb-palette-heather-fill-hover: #5433a8;
   --wb-palette-heather-text: #b9a3f0;
   --wb-palette-heather-text-hover: #d3c6f7;
+  --wb-palette-heather-bar: #3a2378;
   --wb-palette-heather-tint-bg: #2a1f4a;
   --wb-palette-heather-tint-ink: #c7b7f5;
   --wb-palette-heather-ring: #b9a3f0;
@@ -195,6 +207,7 @@ body {
   --wb-palette-lake-fill-hover: #1d5ea7;
   --wb-palette-lake-text: #68a6ee;
   --wb-palette-lake-text-hover: #9fc7f4;
+  --wb-palette-lake-bar: #1c3b5f;
   --wb-palette-lake-tint-bg: #162a41;
   --wb-palette-lake-tint-ink: #88b9f2;
   --wb-palette-lake-ring: #68a6ee;
@@ -205,6 +218,7 @@ body {
   --wb-palette-forest-fill-hover: #1b6a40;
   --wb-palette-forest-text: #26d97a;
   --wb-palette-forest-text-hover: #38dc84;
+  --wb-palette-forest-bar: #1c5f3b;
   --wb-palette-forest-tint-bg: #16412a;
   --wb-palette-forest-tint-ink: #5ae29a;
   --wb-palette-forest-ring: #26d97a;
@@ -215,6 +229,7 @@ body {
   --wb-palette-glacier-fill-hover: #0f656b;
   --wb-palette-glacier-text: #13ddec;
   --wb-palette-glacier-text-hover: #13ddec;
+  --wb-palette-glacier-bar: #1c5a5f;
   --wb-palette-glacier-tint-bg: #163e41;
   --wb-palette-glacier-tint-ink: #13ddec;
   --wb-palette-glacier-ring: #13ddec;
@@ -225,6 +240,7 @@ body {
   --wb-palette-ember-fill-hover: #a53918;
   --wb-palette-ember-text: #f28563;
   --wb-palette-ember-text-hover: #f7b19c;
+  --wb-palette-ember-bar: #5f2b1c;
   --wb-palette-ember-tint-bg: #412016;
   --wb-palette-ember-tint-ink: #f59f84;
   --wb-palette-ember-ring: #f28563;
@@ -235,6 +251,7 @@ body {
   --wb-palette-alpenglow-fill-hover: #af2557;
   --wb-palette-alpenglow-text: #ed82a9;
   --wb-palette-alpenglow-text-hover: #f4afc8;
+  --wb-palette-alpenglow-bar: #5f1c34;
   --wb-palette-alpenglow-tint-bg: #411626;
   --wb-palette-alpenglow-tint-ink: #f094b6;
   --wb-palette-alpenglow-ring: #ed82a9;
@@ -245,6 +262,7 @@ body {
   --wb-palette-moss-fill-hover: #506321;
   --wb-palette-moss-text: #9ecc33;
   --wb-palette-moss-text-hover: #a6d043;
+  --wb-palette-moss-bar: #495c1f;
   --wb-palette-moss-tint-bg: #344116;
   --wb-palette-moss-tint-ink: #bbdb70;
   --wb-palette-moss-ring: #9ecc33;
@@ -255,6 +273,7 @@ body {
   --wb-palette-slate-fill-hover: #4d5e73;
   --wb-palette-slate-text: #8ea7c2;
   --wb-palette-slate-text-hover: #b6c6d8;
+  --wb-palette-slate-bar: #313c49;
   --wb-palette-slate-tint-bg: #232b34;
   --wb-palette-slate-tint-ink: #a5b9cf;
   --wb-palette-slate-ring: #8ea7c2;
@@ -265,6 +284,7 @@ body {
   --wb-palette-bark-fill-hover: #7d5436;
   --wb-palette-bark-text: #cf986e;
   --wb-palette-bark-text-hover: #dfbb9f;
+  --wb-palette-bark-bar: #563a25;
   --wb-palette-bark-tint-bg: #3d291a;
   --wb-palette-bark-tint-ink: #dbb394;
   --wb-palette-bark-ring: #cf986e;
@@ -275,6 +295,7 @@ body {
   --wb-palette-berry-fill-hover: #9f2893;
   --wb-palette-berry-text: #e87ddd;
   --wb-palette-berry-text-hover: #f0adea;
+  --wb-palette-berry-bar: #5f1c58;
   --wb-palette-berry-tint-bg: #41163d;
   --wb-palette-berry-tint-ink: #ed97e4;
   --wb-palette-berry-ring: #e87ddd;
@@ -294,6 +315,7 @@ body {
   --wb-accent-text-rgb: var(--wb-palette-lake-text-rgb);
   --wb-accent-text-hover: var(--wb-palette-lake-text-hover);
   --wb-accent-text-hover-rgb: var(--wb-palette-lake-text-hover-rgb);
+  --wb-accent-bar: var(--wb-palette-lake-bar);
   --wb-accent-tint-bg: var(--wb-palette-lake-tint-bg);
   --wb-accent-tint-ink: var(--wb-palette-lake-tint-ink);
   --wb-accent-ring: var(--wb-palette-lake-ring);
@@ -307,6 +329,7 @@ body {
   --wb-accent-text-rgb: var(--wb-palette-heather-text-rgb);
   --wb-accent-text-hover: var(--wb-palette-heather-text-hover);
   --wb-accent-text-hover-rgb: var(--wb-palette-heather-text-hover-rgb);
+  --wb-accent-bar: var(--wb-palette-heather-bar);
   --wb-accent-tint-bg: var(--wb-palette-heather-tint-bg);
   --wb-accent-tint-ink: var(--wb-palette-heather-tint-ink);
   --wb-accent-ring: var(--wb-palette-heather-ring);
@@ -320,6 +343,7 @@ body {
   --wb-accent-text-rgb: var(--wb-palette-forest-text-rgb);
   --wb-accent-text-hover: var(--wb-palette-forest-text-hover);
   --wb-accent-text-hover-rgb: var(--wb-palette-forest-text-hover-rgb);
+  --wb-accent-bar: var(--wb-palette-forest-bar);
   --wb-accent-tint-bg: var(--wb-palette-forest-tint-bg);
   --wb-accent-tint-ink: var(--wb-palette-forest-tint-ink);
   --wb-accent-ring: var(--wb-palette-forest-ring);
@@ -333,6 +357,7 @@ body {
   --wb-accent-text-rgb: var(--wb-palette-glacier-text-rgb);
   --wb-accent-text-hover: var(--wb-palette-glacier-text-hover);
   --wb-accent-text-hover-rgb: var(--wb-palette-glacier-text-hover-rgb);
+  --wb-accent-bar: var(--wb-palette-glacier-bar);
   --wb-accent-tint-bg: var(--wb-palette-glacier-tint-bg);
   --wb-accent-tint-ink: var(--wb-palette-glacier-tint-ink);
   --wb-accent-ring: var(--wb-palette-glacier-ring);
@@ -346,6 +371,7 @@ body {
   --wb-accent-text-rgb: var(--wb-palette-ember-text-rgb);
   --wb-accent-text-hover: var(--wb-palette-ember-text-hover);
   --wb-accent-text-hover-rgb: var(--wb-palette-ember-text-hover-rgb);
+  --wb-accent-bar: var(--wb-palette-ember-bar);
   --wb-accent-tint-bg: var(--wb-palette-ember-tint-bg);
   --wb-accent-tint-ink: var(--wb-palette-ember-tint-ink);
   --wb-accent-ring: var(--wb-palette-ember-ring);
@@ -359,6 +385,7 @@ body {
   --wb-accent-text-rgb: var(--wb-palette-alpenglow-text-rgb);
   --wb-accent-text-hover: var(--wb-palette-alpenglow-text-hover);
   --wb-accent-text-hover-rgb: var(--wb-palette-alpenglow-text-hover-rgb);
+  --wb-accent-bar: var(--wb-palette-alpenglow-bar);
   --wb-accent-tint-bg: var(--wb-palette-alpenglow-tint-bg);
   --wb-accent-tint-ink: var(--wb-palette-alpenglow-tint-ink);
   --wb-accent-ring: var(--wb-palette-alpenglow-ring);
@@ -404,7 +431,7 @@ body {
 
 /* Every button shows the keyboard's focus clearly (decided 2026-11-22):
    Bootstrap's shadow needs a color the quiet buttons never set, and a
-   faint one is easy to miss. The bar's links too. */
+   faint one is easy to miss. On the bar, white like its text. */
 .btn:focus-visible {
   outline: 2px solid var(--wb-accent-ring);
   outline-offset: 2px;
@@ -412,7 +439,7 @@ body {
 
 .wb-navbar
   :is(.btn, .nav-link, .navbar-brand):focus-visible:not(.dropdown-menu *) {
-  outline: 2px solid var(--wb-accent-ring);
+  outline: 2px solid #fff;
   outline-offset: 2px;
   box-shadow: none;
 }
@@ -578,24 +605,60 @@ h3,
   --bs-list-group-border-color: var(--wb-surface-border);
 }
 
-/* The bar is neutral, on the cards' surface; the accent marks only the
-   active link (decided 2026-12-13 by the user, UI review: the bar in the
-   accent with an amber rule was decoration) */
+/* The bar in the person's accent with white text: Biwak's personality
+   (decided 2026-12-13 by the user: the neutral bar was too plain); no rule
+   under it, the page stays untinted. Bootstrap's .navbar and .navbar-nav set
+   the links' colors themselves, so they're set here on both, and on the
+   links: the light theme kept grey links otherwise. */
+.wb-navbar,
+.wb-navbar .navbar-nav {
+  --bs-navbar-color: rgba(255, 255, 255, 0.78);
+  --bs-navbar-hover-color: #fff;
+  --bs-navbar-active-color: #fff;
+  --bs-navbar-brand-color: #fff;
+  --bs-navbar-brand-hover-color: #fff;
+  --bs-nav-link-color: rgba(255, 255, 255, 0.78);
+  --bs-nav-link-hover-color: #fff;
+}
+
 .wb-navbar {
-  --bs-navbar-color: var(--bs-secondary-color);
-  --bs-navbar-hover-color: var(--bs-body-color);
-  --bs-navbar-active-color: var(--bs-body-color);
-  --bs-navbar-brand-color: var(--bs-body-color);
-  --bs-navbar-brand-hover-color: var(--bs-body-color);
-  background: var(--wb-surface);
-  border-bottom: 1px solid var(--wb-surface-border);
+  background: var(--wb-accent-bar);
   /* Its menus (the lantern, the account) open above the client tab */
   position: relative;
   z-index: 1020;
 }
 
-.wb-navbar .nav-link.active {
-  box-shadow: inset 0 -2px 0 var(--wb-accent-fill);
+.wb-navbar .navbar-brand {
+  color: #fff;
+}
+
+.wb-navbar .navbar-nav .nav-link {
+  color: rgba(255, 255, 255, 0.78);
+}
+
+.wb-navbar .navbar-nav .nav-link:hover,
+.wb-navbar .navbar-nav .nav-link.active {
+  color: #fff;
+}
+
+.wb-navbar .navbar-nav .nav-link.active {
+  box-shadow: inset 0 -2px 0 #fff;
+}
+
+/* The bar's buttons (search, theme, lantern, account), not those in its
+   menus: no border and no background at rest, white like the links, a
+   translucent white fill on hover (decided 2026-12-13 by the user: they
+   shouldn't look like buttons on the bar) */
+.wb-navbar .btn-quiet:not(.dropdown-menu *) {
+  --bs-btn-color: #fff;
+  --bs-btn-bg: transparent;
+  --bs-btn-border-color: transparent;
+  --bs-btn-hover-color: #fff;
+  --bs-btn-hover-bg: rgba(255, 255, 255, 0.14);
+  --bs-btn-hover-border-color: transparent;
+  --bs-btn-active-color: #fff;
+  --bs-btn-active-bg: rgba(255, 255, 255, 0.2);
+  --bs-btn-active-border-color: transparent;
 }
 
 /* Small screens without Bootstrap's JavaScript: the brand and the user's
@@ -637,7 +700,7 @@ h3,
   gap: 0.4rem;
 }
 
-/* Readable but quiet: no filled key cap */
+/* Plain white text at reduced opacity, no filled key cap */
 .wb-nav-search-hint {
   padding: 0;
   font-family: inherit;
@@ -645,6 +708,7 @@ h3,
   color: inherit;
   background: transparent;
   box-shadow: none;
+  opacity: 0.78;
 }
 
 .btn-quiet {
@@ -2657,8 +2721,8 @@ button.wb-signal:hover {
   --wb-lantern-dot: var(--wb-accent-fill);
 }
 
-/* On the button's corner, outside the torch's light, ringed in the bar's
-   color (the surface) so that it stands apart from the button's border */
+/* On the button's corner, outside the torch's light, ringed in the
+   surface's color so that it stands apart from what's around it */
 .wb-lantern-dot {
   position: absolute;
   top: -0.3rem;
@@ -2668,6 +2732,17 @@ button.wb-signal:hover {
   background: var(--wb-lantern-dot);
   border-radius: 50%;
   box-shadow: 0 0 0 2px var(--wb-surface);
+}
+
+/* On the bar the accent's fill would vanish in the accent's bar: the dot is
+   white there, ringed in the bar's color to stand apart from the white
+   torch. Only on the button: the menu's unread dots stay in the accent. */
+.wb-navbar .wb-lantern-button {
+  --wb-lantern-dot: #fff;
+}
+
+.wb-navbar .wb-lantern-dot {
+  box-shadow: 0 0 0 2px var(--wb-accent-bar);
 }
 
 .wb-lantern-dot[hidden] {
