@@ -7,6 +7,7 @@ import threading
 from unittest import mock
 
 import time_machine
+from django.contrib.messages import get_messages
 from django.core.management import call_command
 from django.db import close_old_connections, connection
 from django.test import TestCase, TransactionTestCase
@@ -171,6 +172,23 @@ class ManageTest(TestCase):
                 self.assertEqual(response.status_code, 400)
                 self.todo.refresh_from_db()
                 self.assertEqual(self.todo.parent_id, self.shared.pk)
+
+    def test_a_completed_to_dos_drag_is_refused_with_its_reason(self):
+        """Like other refused drags: the reason, shown as a message after
+        the script's reload (decided 2026-12-13 by the user, verification
+        round 27: a bare 400 reloaded without a word)"""
+        ops.complete(self.todo, actor=self.ada)
+        self.client.force_login(self.ada)
+        response = self.client.post(
+            f"/lists/{self.shared.pk}/todos/move/", {"todos": [self.todo.pk]}
+        )
+        self.assertContains(
+            response, "Completed to-dos can't be moved.", status_code=400
+        )
+        self.assertEqual(
+            [str(m) for m in get_messages(response.wsgi_request)],
+            ["Completed to-dos can't be moved."],
+        )
 
     def test_completed_todos_dont_move_one_by_one(self):
         """The API's todos/{id}/move/ like the page's "Move to…"
