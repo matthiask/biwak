@@ -683,6 +683,21 @@ def carried(source, items):
     Mention.objects.bulk_create(rows, ignore_conflicts=True)
 
 
+def uncarried(item, text, *, events=()):
+    """After ``update()`` of an item carrying a title (a check-in
+    answer, ``carried()``): the typed rows of people its own ``text`` no
+    longer mentions but the title does go back to ``copied``, forgotten
+    as ``update()`` forgets those removed, so that renaming the question
+    takes them (decided 2026-12-13 by the user, verification round 29:
+    ``update()`` kept them, the title still mentioning them)"""
+    rows = Mention.objects.filter(item=item, comment=None, copied=False).filter(
+        user__in=mentioned_ids(item.title, markdown=False) - mentioned_ids(text)
+    )
+    if dropped := dict(rows.values_list("user", "created_at")):
+        forget_mentions(item, dropped, events=events)
+        rows.update(copied=True)
+
+
 def _follow_text(told_event, ids, told_ids):
     """The event's ``mentioned`` after a save of the text mentioning
     ``ids``, ``told_ids`` newly (``update()``)"""

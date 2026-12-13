@@ -774,7 +774,8 @@ versions.
   only: they can hold what was internal before the item was shown.
 - Mentions in messages, docs and files: the forms offer `@` (new ones
   ask the project who will see them, `notifications.md`); the API
-  resolves `@ada@example.org` and an unambiguous `@Ada`.
+  resolves `@ada@example.org` and an unambiguous `@Ada`, in folders'
+  titles too (decided 2026-12-13 by the user, verification round 29).
 
 ## API and CLI
 

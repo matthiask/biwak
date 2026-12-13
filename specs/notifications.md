@@ -236,11 +236,13 @@ outside changed nothing but fields the batch changed (decided
   by the user, verification round 23): `matches()`, `plain()`
   (`title()`, `|item_title`, the lists' names in mails, the feed, the
   timeline, the history), `safe_labels()` (the pages' one line fields)
-  and `resolve()` (the API's titles: to-dos', lists', messages' and
-  files', creating and changing, labels made safe, a 400 when too long
-  with mentions written out, `api_conventions.mention_title()`; decided
-  2026-12-10 by the user, verification round 24: only to-dos' went
-  through it) read them with `markdown=False`,
+  and `resolve()` (the API's titles: to-dos', lists', messages',
+  files', check-in questions' and folders', creating and changing,
+  labels made safe, a 400 when too long with mentions written out,
+  `api_conventions.mention_title()`; decided 2026-12-10 by the user,
+  verification round 24: only to-dos' went through it; questions' and
+  folders' decided 2026-12-13 by the user, verification round 29:
+  questions' were stored as sent, folders' kept `@Bob` as text) read them with `markdown=False`,
   where only escaping counts (`\[@Bob](person:12)` stays text), no code,
   links or URLs; and separately from the text, `mentions.titled(title,
   text)` for `update()`: `f"{title}\n\n{notes}"` read a title starting
@@ -350,7 +352,8 @@ outside changed nothing but fields the batch changed (decided
   user: the copy in code kept it from telling).
   **Copied mentions aren't known** (decided 2026-12-13 by the user,
   verification round 28, not as recommended): copies (`copy_list()`,
-  what a new project gets of its template) store their mentions
+  what a new project gets of its template, the next to-do of a repeating
+  one: decided 2026-12-13 by the user, verification round 29) store their mentions
   silently as `copied` rows (`Mention.copied`, `mentions.copied()`);
   `update()` doesn't count them, nor the same mentions in `previous`,
   as known, only the syntax's count does: an edit typing a mention of

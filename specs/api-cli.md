@@ -59,11 +59,14 @@ API first: everything the web interface does is possible through the API
   `forms.too_long()`; decided 2026-12-09 by the user, verification round
   23: the model's 400 named the resolved length, the forms a 500. The
   same for every title that's a mention text, creating and changing:
-  lists, messages and files resolve `@Ada` in their titles, labels made
-  safe, with the same 400 (`api_conventions.mention_title()`); a doc's
-  title, the heading of its text, as Markdown, cut to the field's length
-  as before; folders' titles, which mention nobody, get their labels
-  made safe (`safe_title()`), the same 400 (copied lists' too until
+  lists, messages, files, check-in questions and folders resolve `@Ada`
+  in their titles, labels made safe, with the same 400
+  (`api_conventions.mention_title()`; questions' and folders' decided
+  2026-12-13 by the user, verification round 29: questions' were stored
+  as sent, folders' only had their labels made safe, `@Bob` staying
+  text); a doc's title, the heading of its text, as Markdown, cut to
+  the field's length as before (copied lists' had their labels made
+  safe only until
   2026-12-11: since then they resolve `@Ada` for who sees the copy and
   tell the mentions the list's own title didn't have, decided by the
   user, verification round 25); decided

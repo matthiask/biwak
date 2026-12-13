@@ -1,16 +1,21 @@
 """The API resolves ``@Name`` in the titles of lists, messages, docs and
 files as in to-dos', with their labels made safe and the same 400 when that
-makes a title too long; folders' and copies' titles, which mention nobody,
-get their labels made safe (decided 2026-12-10 by the user, verification
-round 24: only to-dos' titles went through ``resolve()``, the others kept
-backticks and addresses in labels as typed, clients read an address in a
-visible message's title)"""
+makes a title too long; copies' titles get their labels made safe
+(decided 2026-12-10 by the user, verification round 24: only to-dos'
+titles went through ``resolve()``, the others kept backticks and
+addresses in labels as typed, clients read an address in a visible
+message's title). Check-in questions' and folders' titles too (decided
+2026-12-13 by the user, verification round 29: questions' were stored as
+sent, folders' kept ``@Bob`` as text)"""
+
+import datetime as dt
 
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase
 
 from biwak.accounts.models import APIToken
 from biwak.activity.models import Mention
+from biwak.checkins import operations as checkin_ops
 from biwak.items import operations as ops
 from biwak.items.models import Item
 from biwak.test_utils import organization, person, project
@@ -38,6 +43,14 @@ class APITitleMentionsTest(TestCase):
         self.folder = ops.create_folder(
             project=self.project, title="Assets", creator=self.ada
         )
+        self.question = checkin_ops.create_question(
+            project=self.project,
+            title="How are you?",
+            creator=self.ada,
+            rule="FREQ=WEEKLY;BYDAY=MO",
+            starts_on=dt.date(2027, 3, 22),
+            time_of_day=dt.time(9),
+        )
         _token, secret = APIToken.create_for(user=self.ada, title="T", access="write")
         self.headers = {"authorization": f"Bearer {secret}"}
         self.bob_syntax = f"[@Bob](person:{self.bob.pk})"
@@ -49,6 +62,8 @@ class APITitleMentionsTest(TestCase):
         )
 
     def send(self, method, path, data):
+        if path.endswith("/checkins/"):
+            data = data | {"schedule": "weekly", "time_of_day": "09:00"}
         return getattr(self.client, method)(
             f"/api/v1/{path}",
             data,
@@ -65,6 +80,10 @@ class APITitleMentionsTest(TestCase):
             ("post", f"projects/{p}/messages/", None),
             ("patch", f"messages/{self.message.pk}/", self.message),
             ("patch", f"files/{self.file.pk}/", self.file),
+            ("post", f"projects/{p}/checkins/", None),
+            ("patch", f"checkins/{self.question.pk}/", self.question),
+            ("post", f"projects/{p}/folders/", None),
+            ("patch", f"folders/{self.folder.pk}/", self.folder),
         ]
 
     def stored(self, response, item):
@@ -90,8 +109,6 @@ class APITitleMentionsTest(TestCase):
         for method, path, item in [
             *self.endpoints(),
             ("post", f"projects/{p}/docs/", None),
-            ("post", f"projects/{p}/folders/", None),
-            ("patch", f"folders/{self.folder.pk}/", self.folder),
             ("post", f"lists/{self.list.pk}/copy/", None),
         ]:
             with self.subTest(path):

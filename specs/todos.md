@@ -339,7 +339,11 @@ groupings and "assigned by" 2026-11-21; filters on a list 2026-11-24).
   internal list was subscribed to its next one); its checklist unticked (decided 2026-11-28 by the user,
   verification round 2: `checklists.untick()`, the stored counts
   follow); the list's watchers are subscribed as to any new to-do
-  (decided 2026-11-28, verification round 1, `notifications.md`). **The rule moves** to it with its end date and count
+  (decided 2026-11-28, verification round 1, `notifications.md`); its
+  mentions are stored as a copy's, silently (`mentions.copied()` for
+  the one completing: nobody told, search finds it by the current names,
+  a mention typed again tells; decided 2026-12-13 by the user,
+  verification round 29: it had no rows). **The rule moves** to it with its end date and count
   (decided 2026-11-23 by the user, as Basecamp does): the completed one
   keeps none, so changing an old to-do's due date never touches the
   schedule; a rule used up (no next one) stays where it is. Migration

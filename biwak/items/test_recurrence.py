@@ -8,7 +8,7 @@ from django.utils.html import strip_tags
 
 from biwak import schedules
 from biwak.accounts.models import APIToken, NotificationLevel
-from biwak.activity.models import Action, Event, Subscription
+from biwak.activity.models import Action, Event, Mention, Subscription
 from biwak.activity.operations import importing, set_level_override, subscribe
 from biwak.items import operations as ops
 from biwak.items.models import Item, Todo
@@ -535,6 +535,41 @@ class OperationsTest(RecurrenceTestCase):
             (todo.recurrence, todo.recurrence_ends_on, todo.recurrence_count),
             ("", None, None),
         )
+
+    def test_the_next_ones_mentions_as_a_copys(self):
+        """Stored silently as copied rows, so search finds it by the
+        current names and typing a person again tells them (decided
+        2026-12-13 by the user, verification round 29)"""
+        item = ops.create_todo(
+            todolist=self.internal,
+            title=f"Water the plants with {mention(self.bob)}",
+            notes=f"Ask {mention(self.cleo)}",
+            creator=self.ada,
+            due_on=d("2026-11-16"),
+            recurrence="FREQ=WEEKLY;BYDAY=MO",
+        )
+        with at("2026-11-20 10:00"):
+            ops.complete(item, actor=self.ada)
+        new = self.following(item)
+        # Cleo doesn't see the internal list
+        self.assertEqual(
+            dict(Mention.objects.filter(item=new).values_list("user", "copied")),
+            {self.bob.pk: True},
+        )
+        self.assertFalse(
+            Event.objects.get(item=new, action=Action.CREATED).data.get("mentioned")
+        )
+        ops.update_todo(
+            new,
+            actor=self.ada,
+            notes=f"Ask {mention(self.cleo)} and {mention(self.bob)}",
+        )
+        event = Event.objects.filter(item=new, action=Action.EDITED).latest("pk")
+        self.assertEqual(event.data.get("mentioned"), [self.bob.pk])
+
+
+def mention(user):
+    return f"[@{user.get_short_name()}](person:{user.pk})"
 
 
 class PagesTest(RecurrenceTestCase):

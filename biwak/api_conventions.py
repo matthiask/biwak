@@ -152,16 +152,6 @@ def mention_title(item, title, *, author, previous="", markdown=False):
     )
 
 
-def safe_title(title, *, previous=""):
-    """A title which mentions nobody (a folder's) with its
-    mentions' labels made safe (``mentions.safe_labels()``), as the pages'
-    forms make them, and the same 400 (decided 2026-12-10 by the user,
-    verification round 24)"""
-    from biwak.activity.mentions import safe_labels
-
-    return _within_title_length(safe_labels(title, previous, markdown=False))
-
-
 def _within_title_length(title):
     from biwak.forms import too_long
     from biwak.items.models import Item

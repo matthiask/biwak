@@ -84,7 +84,8 @@ In `biwak/search/`.
   (answers' copied from their question's, silently; decided 2026-12-13
   by the user, verification round 28, those made before added by
   `activity/migrations/0038_title_mentions_stored.py`). Copies (lists with their to-dos, and what a new project gets of
-  its template) store their mentions silently (`mentions.copied()`,
+  its template; the next to-do of a repeating one, decided 2026-12-13
+  by the user, verification round 29) store their mentions silently (`mentions.copied()`,
   nobody told), so they aren't among those (decided 2026-12-13 by the
   user, verification round 27). The old label keeps matching for readers who see the current
   name (left open, see the status line).

@@ -2044,6 +2044,14 @@ def _create_next(item, todo, *, actor):
         recurrence_anchor=due_on,
         previous=item,
     )
+    # Its mentions as a copy's: silently, so search finds it by the current
+    # names and a mention typed again tells (decided 2026-12-13 by the
+    # user, verification round 29)
+    mentions.copied(
+        following,
+        mentions.titled(following.title, following.todo.notes),
+        actor=actor,
+    )
     # Moved, not copied (decided 2026-11-23): only the newest repeats, so
     # changing a done one's due date can't touch the schedule
     todo.recurrence = ""
