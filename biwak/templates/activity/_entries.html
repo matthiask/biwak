@@ -1,63 +1,86 @@
 {% load biwak i18n %}
+{% comment %}
+  The feed's entries by day (the feed, Home, a person's page): fixed
+  columns, the time and what happened in a gutter, who did it, then the
+  project, the line and what it says at one left edge (decided 2026-12-13
+  by the user, comparing with Basecamp; specs/feed.md, "How it looks")
+{% endcomment %}
 {% for day, label, entries in days %}
-  <h2 class="h6 wb-subheading mt-4">
-    {% if label %}{{ label }} · {% endif %}{{ day|dateformat:"WEEKDAY_DATE_FORMAT" }}
-  </h2>
-  <ul class="list-unstyled">
-    {% for entry in entries %}
-      <li class="mb-2 wb-event" data-kb-row>
-        {% if entry.is_conversation %}
-          {% with event=entry.latest %}
-            <span class="fw-semibold">{% translate "Conversation on" %}</span>
-            {% include "activity/_subject.html" %}
-            <span class="small text-body-secondary">· {{ event.created_at|dateformat:"TIME_FORMAT" }}</span>
-            {% if not project %}<span class="small text-body-secondary">·
-                {% project_dot event.project %}{{ event.project }}</span>{% endif %}
-          {% endwith %}
-          <ul class="list-unstyled ms-4 small wb-event-entries">
-            {% for event in entry.comments %}
-              <li>
-                {% if event.actor %}{% avatar event.actor %}{% endif %}
-                <span class="fw-semibold">{% person_link event.actor %}</span>
-                {% if event.created_at|dateformat:"TIME_FORMAT" != entry.latest.created_at|dateformat:"TIME_FORMAT" %}<span
-                    class="text-body-secondary"
-                  >· {{ event.created_at|dateformat:"TIME_FORMAT" }}</span>{% endif %}
-                {% if event.excerpt %}<div class="wb-excerpt">{{ event.excerpt }}</div>{% endif %}
-              </li>
-            {% endfor %}
-          </ul>
-        {% elif entry.is_merged %}
-          {% include "activity/_event.html" with event=entry.latest what=entry.what where=entry.where contents=entry.contents took_on=entry.took_on own_excerpt=True %}
-          <span class="small text-body-secondary">· {{ entry.latest.created_at|dateformat:"TIME_FORMAT" }}</span>
-          {% include "activity/_excerpt.html" with event=entry.latest what=entry.what %}
-          <ul class="list-unstyled ms-4 small wb-event-entries">
-            {% comment %}
-              The entry's rows without its actor, and their time only where
-              it differs from the entry's (decided 2026-12-13 by the user, UI
-              review)
-            {% endcomment %}
-            {% for event in entry.events %}
-              <li>
-                {% include "activity/_event.html" with own_excerpt=True no_actor=True %}
-                {% if event.created_at|dateformat:"TIME_FORMAT" != entry.latest.created_at|dateformat:"TIME_FORMAT" %}<span
-                    class="text-body-secondary"
-                  >· {{ event.created_at|dateformat:"TIME_FORMAT" }}</span>{% endif %}
+  <section class="wb-feed-day">
+    <h2 class="wb-subheading wb-feed-day-heading">
+      {% if label %}{{ label }} · {% endif %}{{ day|dateformat:"WEEKDAY_DATE_FORMAT" }}
+    </h2>
+    <ul class="list-unstyled wb-feed{% if project %} wb-feed-in-project{% endif %}">
+      {% for entry in entries %}
+        {% with event=entry.latest %}
+          <li class="wb-event wb-feed-entry" data-kb-row>
+            <div class="wb-feed-gutter">
+              <span class="wb-feed-time">{{ event.created_at|dateformat:"TIME_FORMAT" }}</span>
+              <span
+                class="wb-feed-kind"
+              >{% if not entry.is_conversation %}{% include "activity/_action_icon.html" %}{% endif %}</span>
+            </div>
+            <div class="wb-feed-mark">
+              {% if entry.is_conversation %}
+                <span class="wb-avatar wb-avatar-md wb-feed-mark-icon">{% icon "chat" %}</span>
+              {% elif event.actor %}
+                {% avatar event.actor "md" %}
+              {% endif %}
+            </div>
+            {% if not project %}<div class="wb-feed-project">
+                {% project_dot event.project %}{{ event.project }}
+              </div>{% endif %}
+            <div class="wb-feed-body">
+              {% if entry.is_conversation %}
+                <div class="wb-feed-headline">
+                  {% translate "Conversation on" %}
+                  {% include "activity/_subject.html" %}
+                </div>
+                <ul class="list-unstyled wb-feed-rows">
+                  {% for event in entry.comments %}
+                    <li class="wb-feed-comment">
+                      {% if event.actor %}{% avatar event.actor %}{% endif %}
+                      <span class="wb-feed-comment-who">{% person_link event.actor %}</span>
+                      {% if event.created_at|dateformat:"TIME_FORMAT" != entry.latest.created_at|dateformat:"TIME_FORMAT" %}<span
+                          class="wb-feed-row-time"
+                        >{{ event.created_at|dateformat:"TIME_FORMAT" }}</span>{% endif %}
+                      {% if event.excerpt %}<span class="wb-feed-comment-text">{{ event.excerpt }}</span>{% endif %}
+                    </li>
+                  {% endfor %}
+                </ul>
+              {% elif entry.is_merged %}
+                <div class="wb-feed-headline">
+                  {% include "activity/_event.html" with what=entry.what where=entry.where contents=entry.contents took_on=entry.took_on own_excerpt=True %}
+                </div>
+                {% include "activity/_excerpt.html" with what=entry.what %}
+                <ul class="list-unstyled wb-feed-rows">
+                  {% comment %}
+                    The entry's rows without its actor, and their time only where
+                    it differs from the entry's (decided 2026-12-13 by the user, UI
+                    review)
+                  {% endcomment %}
+                  {% for event in entry.events %}
+                    <li>
+                      {% include "activity/_event.html" with own_excerpt=True no_actor=True %}
+                      {% if event.created_at|dateformat:"TIME_FORMAT" != entry.latest.created_at|dateformat:"TIME_FORMAT" %}<span
+                          class="wb-feed-row-time"
+                        >{{ event.created_at|dateformat:"TIME_FORMAT" }}</span>{% endif %}
+                      {% include "activity/_excerpt.html" %}
+                    </li>
+                  {% endfor %}
+                </ul>
+              {% else %}
+                <div class="wb-feed-headline">
+                  {% include "activity/_event.html" with own_excerpt=True %}
+                </div>
                 {% include "activity/_excerpt.html" %}
-              </li>
-            {% endfor %}
-          </ul>
-        {% else %}
-          {% with event=entry.latest %}
-            {% include "activity/_event.html" with own_excerpt=True %}
-            <span class="small text-body-secondary">· {{ event.created_at|dateformat:"TIME_FORMAT" }}</span>
-            {% if not project %}<span class="small text-body-secondary">·
-                {% project_dot event.project %}{{ event.project }}</span>{% endif %}
-            {% include "activity/_excerpt.html" %}
-          {% endwith %}
-        {% endif %}
-      </li>
-    {% endfor %}
-  </ul>
+              {% endif %}
+            </div>
+          </li>
+        {% endwith %}
+      {% endfor %}
+    </ul>
+  </section>
 {% empty %}
   <p class="text-body-secondary">{% translate "Nothing yet." %}</p>
 {% endfor %}

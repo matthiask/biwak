@@ -123,7 +123,11 @@ read as a verb, binning the project).
   sections (`.h5`) are quieter at 1.05rem, and the sections by date under
   them (Home's Overdue, Today, Next week, the to-dos by due date, the
   activity's days: `.wb-subheading`) small in the secondary color,
-  Overdue in danger ink. Rows keep their spacing.
+  Overdue in danger ink. Rows keep their spacing. The sections by date
+  are semibold in the body's color, no longer grey (decided 2026-12-13
+  by the user, the feed's layout: days have to separate clearly, but
+  quietly); the activity's days with a hairline after them
+  (`feed.md`).
 - **One primary button:** the button creating what a page is about is
   primary when it's the page's one such action (new project, message,
   check-in); elsewhere it's quiet (`btn-quiet`). The chosen part of a

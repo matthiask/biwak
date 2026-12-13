@@ -289,3 +289,12 @@
 .bi-check-square::before {
   content: "\f26d";
 }
+.bi-chat::before {
+  content: "\f268";
+}
+.bi-archive::before {
+  content: "\f10d";
+}
+.bi-plus-circle::before {
+  content: "\f4fa";
+}

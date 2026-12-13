@@ -182,7 +182,11 @@ Aktivität nach dir gefiltert). Filter grenzen sie auf eine Art von
 Eintrag, eine Person, ein Team (Mitarbeitende: was seine Mitglieder
 getan haben) oder eine Aktion ein (auf dem Handy hinter „Filter“). Alle Kommentare zum selben Eintrag am selben Tag werden als
 ein Gespräch gezeigt, an der Stelle des neusten, vollständig, auch wenn
-es weiter unten angefangen hat.
+es weiter unten angefangen hat. Jeder Eintrag zeigt links seine Zeit
+und ein kleines Symbol dafür, was passiert ist, dann wer es getan hat,
+das Projekt, die Zeile und einen Auszug; die Kommentare eines Gesprächs
+sind je eine oder zwei Zeilen, wer und was (auf dem Handy steht die
+Zeit auf der Zeile des Projekts).
 
 ## Die Laterne
 
