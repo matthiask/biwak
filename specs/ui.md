@@ -133,7 +133,18 @@ read as a verb, binning the project).
   with many projects gets hard to parse visually"). A to-do
   list's groups are cards, in the list as on the board (decided
   2026-11-23, the user: "the to do list view doesn't use any cards at
-  all"; `todos.md`).
+  all"; `todos.md`). **An item's comments are one surface**, not a card
+  each (decided 2026-12-13 by the user, UI review: cards alternating
+  with unboxed timeline lines): one card under the item's with a
+  divider between the comments, like the lantern's entries, the
+  timeline's lines quiet rows inside it, consecutive ones without a
+  divider (`items/_comments.html`, `.wb-thread`; hidden while empty, a
+  live update adds to it); on every page with comments (to-dos,
+  messages, docs, files). A check-in answer's comments were already
+  inside its card, below a divider. **No card inside a card** (decided
+  2026-12-13 by the user, UI review): what sits in a card (the add-to-do
+  form in a group) has no border or shadow of its own; spacing sets it
+  apart.
 - **Page width:** pages keep the container's width, except a list's
   board (decided 2026-11-23 by the user: "the project board should use
   the full width of the browser window, at least when the columns do
@@ -147,9 +158,17 @@ read as a verb, binning the project).
   heights): page headers show icons only (`.wb-label` hidden, the label
   as `title`) and what isn't needed often moves into "More"
   (`.wb-phone-hide`, `.wb-phone-only`); on lists the bookmark, Edit and
-  List/Board stay, on to-dos Complete, Edit and the bookmark. Every
+  List/Board stay, on to-dos Complete, Edit and the bookmark, on
+  projects "All to-dos" and the bookmark (decided 2026-12-13 by the
+  user, UI review). Every
   item's page does this (`wb-page-actions is-compact`, `.wb-label` and a
-  `title` on every button with an icon; 2026-11-22). Grids go to one
+  `title` on every button with an icon; 2026-11-22), except a to-do's
+  "Complete", which keeps its label (`.wb-label-kept`; decided
+  2026-12-13 by the user, UI review: its check alone read as an empty
+  square next to the pencil; it's the page's action). Drag handles stay
+  on phones and touch screens: dragging rows, groups and lists works
+  only by the handle there (Sortable's `handle`, `frontend/todos.js`,
+  `sortable-order.js`; checked 2026-12-13, UI review). Grids go to one
   column.
 - **Floating disclosures** (menus, the reaction picker, the people
   picker's list) close on a click elsewhere and Escape (`data-dismiss`;

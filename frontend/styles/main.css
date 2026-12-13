@@ -762,6 +762,17 @@ h3,
     clip-path: inset(50%);
     white-space: nowrap;
   }
+
+  /* A to-do's "Complete" keeps its label: it's the page's action, and its
+     check alone read as an empty square (decided 2026-12-13 by the user, UI
+     review) */
+  .wb-page-actions .wb-label.wb-label-kept {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip-path: none;
+  }
 }
 
 @media (min-width: 576px) {
@@ -1139,62 +1150,49 @@ body:has(.wb-client-tab) .wb-board-frame {
   padding: 0.5rem;
 }
 
-/* Group colors (specs/core.md, "Group colors"): a stripe at the top of the
-   group's card in the palette's fill and the heading in its text tone, in
-   the list and on the board; the name is always next to it */
+/* Group colors (specs/core.md, "Group colors"): a square in the palette's
+   fill before the group's name ({% project_dot %}) and the name in its text
+   tone, in the list and on the board; no stripe, which scrolled away on a
+   long group (decided 2026-12-13 by the user, UI review) */
 
 [data-group-color="heather"] {
-  --wb-group-fill: var(--wb-palette-heather-fill);
   --wb-group-text: var(--wb-palette-heather-text);
 }
 
 [data-group-color="lake"] {
-  --wb-group-fill: var(--wb-palette-lake-fill);
   --wb-group-text: var(--wb-palette-lake-text);
 }
 
 [data-group-color="forest"] {
-  --wb-group-fill: var(--wb-palette-forest-fill);
   --wb-group-text: var(--wb-palette-forest-text);
 }
 
 [data-group-color="glacier"] {
-  --wb-group-fill: var(--wb-palette-glacier-fill);
   --wb-group-text: var(--wb-palette-glacier-text);
 }
 
 [data-group-color="ember"] {
-  --wb-group-fill: var(--wb-palette-ember-fill);
   --wb-group-text: var(--wb-palette-ember-text);
 }
 
 [data-group-color="alpenglow"] {
-  --wb-group-fill: var(--wb-palette-alpenglow-fill);
   --wb-group-text: var(--wb-palette-alpenglow-text);
 }
 
 [data-group-color="moss"] {
-  --wb-group-fill: var(--wb-palette-moss-fill);
   --wb-group-text: var(--wb-palette-moss-text);
 }
 
 [data-group-color="slate"] {
-  --wb-group-fill: var(--wb-palette-slate-fill);
   --wb-group-text: var(--wb-palette-slate-text);
 }
 
 [data-group-color="bark"] {
-  --wb-group-fill: var(--wb-palette-bark-fill);
   --wb-group-text: var(--wb-palette-bark-text);
 }
 
 [data-group-color="berry"] {
-  --wb-group-fill: var(--wb-palette-berry-fill);
   --wb-group-text: var(--wb-palette-berry-text);
-}
-
-.wb-group[data-group-color] {
-  border-top: 0.25rem solid var(--wb-group-fill);
 }
 
 .wb-group[data-group-color] .wb-group-name {
@@ -1218,6 +1216,26 @@ body:has(.wb-client-tab) .wb-board-frame {
   align-items: center;
   gap: 0.25rem;
   margin-bottom: 0.25rem;
+}
+
+/* In the list a group's heading sticks to the top of the window while its
+   to-dos scroll by, on the card's background, so halfway down a long group
+   its name and color are still in view (decided 2026-12-13 by the user, UI
+   review). Not on the board: its columns scroll inside their frame, which
+   doesn't scroll vertically, so sticking does nothing there. */
+.wb-todolist:not(.is-board) .wb-group-title {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  margin: -0.5rem -0.75rem 0.25rem;
+  padding: 0.5rem 0.75rem 0.25rem;
+  border-radius: var(--bs-border-radius) var(--bs-border-radius) 0 0;
+  background: var(--wb-surface);
+}
+
+/* An open "…" menu stays above the next group's heading */
+.wb-todolist:not(.is-board) .wb-group-title:has(details[open]) {
+  z-index: 3;
 }
 
 .wb-todos {
@@ -1656,13 +1674,12 @@ html:not(.js) .wb-handle {
   display: none;
 }
 
+/* Inside the group's card: no border or shadow of its own, spacing sets it
+   apart (specs/ui.md, "Cards": no card inside a card, decided 2026-12-13 by
+   the user, UI review) */
 .wb-add-todo-form {
   max-width: 36rem;
-  padding: 0.75rem;
-  background: var(--wb-surface);
-  border: 1px solid var(--wb-field-border);
-  border-radius: var(--bs-border-radius);
-  box-shadow: var(--wb-shadow);
+  padding-block: 0.5rem 0.25rem;
 }
 
 .wb-add-todo-meta {
@@ -3729,6 +3746,35 @@ main:has([data-hide-title]) [data-edit-open] {
   }
 }
 
+/* Tiles without a preview (folders, "..", docs, files other than images):
+   a small icon beside the name instead of a big grey placeholder, as short
+   as their contents (decided 2026-12-13 by the user, UI review); room for
+   the "…" menu laid over them */
+.wb-tiles > li:has(> .wb-tile.is-compact) {
+  align-self: start;
+}
+
+.wb-tile.is-compact {
+  flex-direction: row;
+  align-items: center;
+  gap: 0.75rem;
+  padding-inline-end: 2.75rem;
+}
+
+.wb-tile.is-compact .wb-tile-visual {
+  flex: none;
+  width: 2.5rem;
+  height: 2.5rem;
+  aspect-ratio: auto;
+  margin: 0;
+  font-size: 1.25rem;
+}
+
+.wb-tiles > li:has(> .wb-tile.is-compact) > .wb-tile-menu {
+  top: 50%;
+  transform: translateY(-50%);
+}
+
 /* Selecting and dragging tiles (specs/files.md, "Moving and selecting",
    frontend/files.js) */
 .wb-tile.is-selected {
@@ -3972,6 +4018,41 @@ a.is-drop-target,
 .wb-mark-choice:focus-visible {
   outline: 2px solid var(--bs-body-color);
   outline-offset: 2px;
+}
+
+/* An item's comments and its timeline's lines on one surface with dividers
+   between them, like the lantern's entries (items/_comments.html; decided
+   2026-12-13 by the user, UI review: a card per comment); the lines quiet
+   rows, consecutive ones without a divider */
+.wb-thread {
+  margin-bottom: 0.5rem;
+  padding: 0 1rem;
+  background: var(--wb-surface);
+  border: 1px solid var(--wb-surface-border);
+  border-radius: var(--bs-border-radius);
+  box-shadow: var(--wb-shadow);
+}
+
+.wb-thread:not(:has(> *)) {
+  display: none;
+}
+
+.wb-thread-entry {
+  padding-block: 0.75rem;
+}
+
+.wb-thread > .wb-timeline-line {
+  margin: 0;
+  padding-block: 0.5rem;
+}
+
+.wb-thread > * + * {
+  border-top: 1px solid var(--wb-field-border);
+}
+
+.wb-thread > .wb-timeline-line + .wb-timeline-line {
+  border-top: 0;
+  padding-top: 0;
 }
 
 /* A comment's "…" menu, for its author (items/_comment_menu.html): in the

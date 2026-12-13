@@ -65,7 +65,7 @@ def _file(page, language):
 
 def chapters(page, language="en"):
     """All pages in their order (the start page first), for the navigation
-    above each: their titles, the current one"""
+    above each chapter: their titles, the current one"""
     result = []
     for key in PAGES["en"]:
         with (settings.BASE_DIR / "docs" / _file(key, language)).open() as f:
@@ -106,7 +106,9 @@ def help_page(request, page=""):
         # A page without a German file is shown in English, with a line
         # saying so (specs/help.md)
         "english_only": _file(page, language) != PAGES[language][page],
-        "chapters": chapters(page, language),
+        # Not on the start page: its list of the chapters is the index
+        # (decided 2026-12-13 by the user, UI review)
+        "chapters": chapters(page, language) if page else [],
         "shortcuts": page in WITH_SHORTCUTS,
     }
     context["title"], context["html"] = render_page(page, language)

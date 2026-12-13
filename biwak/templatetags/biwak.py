@@ -777,8 +777,8 @@ def can_change_comment(comment, user):
 
 @register.simple_tag
 def project_dot(project):
-    """The project's color as a dot before its name (specs/project-colors.md);
-    nothing without a color. The color's name is there for screen readers: a
+    """The project's color as a dot before its name (specs/project-colors.md),
+    or a group's (specs/core.md, "Group colors"); nothing without a color. The color's name is there for screen readers: a
     color is never the only signal."""
     color = getattr(project, "color", "")
     if not color:

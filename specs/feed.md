@@ -1,8 +1,9 @@
 # Activity feed, item history, bookmarks, links
 
 **Status:** built (2026-11-20; links on projects only since 2026-11-21; the bookmarks page with cards and Home's rows since 2026-11-30; conversations of a whole day, complete across pages, since 2026-12-08).
-The project page keeps its short list of the latest 20 events
-(`activity/_events.html`) with a link to the feed.
+The project page keeps its short list of the latest 8 events
+(`activity/_events.html`, `FRONT_EVENTS`; 20 until decided 2026-12-13
+by the user, UI review, `core.md`) with a link to the feed.
 
 ## Activity feed
 

@@ -337,7 +337,9 @@ with an "All messages" link (`queries.front_messages()`).
 `/projects/<pk>/files/` (the project's "Docs and files") and
 `/folders/<pk>/`, with breadcrumbs. The project page lists the five
 latest changed docs and files at any depth (`queries.front_files()`) and
-the counts of the top level's folders, docs and files.
+the counts of the top level's folders, docs and files, when there are
+any (decided 2026-12-13 by the user, UI review; an empty project shows
+one empty state, `core.md`).
 
 - **Tiles** (decided 2026-11-21: a grid, not a list in a card,
   `files/_tiles.html`, `.wb-tiles`): an icon by kind or file type, an
@@ -345,7 +347,12 @@ the counts of the top level's folders, docs and files.
   (docs) or what a folder holds directly (decided 2026-11-22: "2
   folders · 1 doc · 3 files", zeros left out, "Empty"; counted for the
   viewer, `queries.folder_counts()`), the client badge; two to five columns by width, compact cards
-  in one column on a phone. Empty: "Nothing here yet."
+  in one column on a phone. Empty: "Nothing here yet." **Only images
+  get a big tile** with their preview; folders, "..", docs and other
+  files are compact, a small icon (a folder's in its color's tint)
+  beside the name, as short as their contents (`is-compact`; decided
+  2026-12-13 by the user, UI review: big grey placeholders with a
+  generic icon in a white card).
 - **A "…" menu on every tile** (decided 2026-11-21: "Folders should
   have a '...' menu for renaming and editing etc.", docs and files too
   for consistency; `files/_tile_menu.html`): a small button in the

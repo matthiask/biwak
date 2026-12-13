@@ -1,10 +1,16 @@
 {% load biwak i18n %}
 {% comment %}Who gets mails about an item, and the person's own subscription and level.
-  `assigned`: the person is assigned to the to-do, which means subscribed.{% endcomment %}
+  `assigned`: the person is assigned to the to-do, which means subscribed.
+  `same_as_asked`: a check-in's subscribers are its people asked, listed
+  above them, so not again (decided 2026-12-13 by the user, UI review).{% endcomment %}
 <h2 class="h6">{% translate "Subscribers" %}</h2>
 <p class="small">
-  {% for person in subscribers %}{% person_page person %}{% if not forloop.last %},
-    {% endif %}{% empty %}–{% endfor %}
+  {% if same_as_asked %}
+    {% translate "The same as the people asked." %}
+  {% else %}
+    {% for person in subscribers %}{% person_page person %}{% if not forloop.last %},
+      {% endif %}{% empty %}–{% endfor %}
+  {% endif %}
 </p>
 <form method="post" action="{% url 'subscription' item.pk %}">
   {% csrf_token %}

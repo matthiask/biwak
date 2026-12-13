@@ -4,7 +4,8 @@ import re
 
 from django.test import TestCase
 
-from biwak.test_utils import person, project
+from biwak.items import operations as ops
+from biwak.test_utils import person, project, tags
 
 
 class ProjectTodoLinksTest(TestCase):
@@ -14,26 +15,30 @@ class ProjectTodoLinksTest(TestCase):
         self.project = project(members=[self.ada, self.cleo])
         self.todos = f"/projects/{self.project.pk}/todos/"
 
-    def test_both_groupings_are_linked_next_to_the_lists(self):
+    def test_the_header_links_to_all_todos_once(self):
+        """Not again under "To-do lists" (decided 2026-12-13 by the user, UI
+        review); the lists' heading leads there too, by list"""
         for user in [self.ada, self.cleo]:
             self.client.force_login(user)
-            response = self.client.get(self.project.get_absolute_url())
-            self.assertContains(response, f'href="{self.todos}"')
-            self.assertContains(response, f'href="{self.todos}?grouping=due"')
+            html = self.client.get(self.project.get_absolute_url()).content.decode()
+            self.assertNotIn("All to-dos:", html)
+            self.assertNotIn(f'href="{self.todos}?grouping=due"', html)
+            self.assertEqual(html.count("All to-dos</span>"), 1)
 
     def test_the_header_says_all_todos_and_restores_the_filters(self):
+        """On phones too, as an icon with its title"""
         self.client.force_login(self.ada)
         html = self.client.get(self.project.get_absolute_url()).content.decode()
         self.assertNotIn("To-dos by due date", html)
-        self.assertIn(
-            f'<a\n        class="btn btn-sm btn-quiet wb-phone-hide"\n        href="{self.todos}"\n        data-restore-filters',
-            html,
-        )
+        (button,) = tags(html, cls="btn", href=self.todos)
+        self.assertEqual(button["class"], "btn btn-sm btn-quiet")
+        self.assertEqual(button["title"], "All to-dos")
+        self.assertIn("data-restore-filters", button)
 
     def test_the_more_menu_has_check_ins_but_not_all_todos(self):
-        """The page links to all to-dos twice below the header, so "More"
-        doesn't on phones (decided 2026-11-29, GitHub issue #10); Check-ins,
-        whose header button phones don't show, stays there"""
+        """The header's "All to-dos" shows on phones, so "More" doesn't
+        offer it (decided 2026-11-29, GitHub issue #10; 2026-12-13);
+        Check-ins, whose header button phones don't show, stays there"""
         for user in [self.ada, self.cleo]:
             self.client.force_login(user)
             html = self.client.get(self.project.get_absolute_url()).content.decode()
@@ -58,6 +63,8 @@ class SectionHeadingsTest(TestCase):
         ada = person("Ada")
         cleo = person("Cleo", client=True)
         p = project(members=[ada, cleo])
+        # Not empty: an empty project shows one empty state instead
+        ops.create_list(project=p, title="Shared", creator=ada, visible=True)
         for user in [ada, cleo]:
             self.client.force_login(user)
             html = self.client.get(p.get_absolute_url()).content.decode()

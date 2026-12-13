@@ -457,13 +457,16 @@ see, `/projects/<pk>/todos/` per project; "To-dos" in the top bar.
   (Reopen) to `/todos/<id>/toggle/`; a to-do already so stays as it is,
   so a page from before someone else completed it never reopens it. The
   API has `complete/` and `reopen/`.
-- **From the project page:** "All to-dos: by list · by due date" below
-  the lists' heading, each keeping its own query; the header's "All
-  to-dos" restores the remembered filters. Phones don't show that button
-  and "More" doesn't offer it either: the page's two links are enough
-  (decided 2026-11-29 by the user, GitHub issue #10: "all to do items
-  doesn't need to be in the drop-down too"); Check-ins stays in "More"
-  on phones.
+- **From the project page:** the header's "All to-dos" restores the
+  remembered filters, on phones too (an icon with its title); the
+  lists' heading leads to the to-dos by list. The line "All to-dos: by
+  list · by due date" below the lists' heading is gone (decided
+  2026-12-13 by the user, UI review: the page said "All to-dos" twice;
+  the button stays because it's where a page's actions are and restores
+  the filters, by due date is the to-dos page's own choice). "More"
+  doesn't offer it (decided 2026-11-29 by the user, GitHub issue #10:
+  "all to do items doesn't need to be in the drop-down too"); Check-ins
+  stays in "More" on phones.
 - **API:** `GET /api/v1/todos/` with `project_id`, `assignee` (`me`,
   `anybody`, `nobody`, an ID), `assigned_by=me` (else 400; to anybody
   else without an assignee, like the page), `team_id` (staff, else

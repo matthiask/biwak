@@ -64,7 +64,10 @@ Mitteilungen, Dokumente und Dateien, Check-ins, Mitglieder.
   kopierten, sind Mitglieder.
 - Die Seite des Projekts zeigt seine To-do-Listen, die neuesten
   Mitteilungen, Dokumente und Dateien, Check-ins, die auf dich warten,
-  Links und die neueste Aktivität. Das Menü „Mehr“ hat
+  Links und die neueste Aktivität („Alle Aktivität“ für mehr); „Alle
+  To-dos“ oben zeigt die To-dos all seiner Listen. Ein Projekt ohne
+  Listen, Mitteilungen, Dokumente oder Dateien sagt das einmal, mit
+  „Neue Liste“ und „Neue Mitteilung“. Das Menü „Mehr“ hat
   „Benachrichtigungen…“ (die Stufe des Projekts), „Projekt
   bearbeiten…“, „Mit einem anderen Projekt zusammenführen…“, „Projekt
   archivieren“ und „Gelöschte Einträge“ (den Papierkorb des Projekts);

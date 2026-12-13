@@ -722,7 +722,7 @@ class TodoPageTest(E2ETestCase):
         ops.add_comment(self.todo, author=self.bob, content="Hello")
         page = self.page
         self.goto(page, self.todo)
-        reactions = page.locator("#live-comments .card .wb-reactions")
+        reactions = page.locator("#live-comments .wb-thread-entry .wb-reactions")
         reactions.locator(".wb-reaction-add summary").click()
         reactions.locator("button", has_text="👍").click()
         reactions.locator(".wb-reaction.is-mine").wait_for()

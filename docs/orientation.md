@@ -57,7 +57,10 @@ lists, messages, docs and files, check-ins, members.
   is unassigned from its open to-dos. Staff assigned to a to-do, also
   one moved or copied there, are members.
 - The project's page shows its to-do lists, the latest messages, docs
-  and files, check-ins waiting for you, links and the latest activity.
+  and files, check-ins waiting for you, links and the latest activity
+  ("All activity" for more); "All to-dos" at the top shows the to-dos of
+  all its lists. A project without lists, messages, docs or files says
+  so once, with "New list" and "New message".
   The "More" menu has "Notifications…" (the project's level), "Edit
   project…", "Merge into another project…", "Archive project" and
   "Deleted items" (the project's trash); a list is archived from its own

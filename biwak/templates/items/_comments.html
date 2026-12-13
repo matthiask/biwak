@@ -1,6 +1,11 @@
 {% load attachments biwak i18n reactions %}
 <h2 class="h5" id="comments">{% translate "Comments" %}</h2>
-<div id="live-comments" data-live-list>
+{% comment %}
+  The comments and the timeline's lines on one surface, dividers between
+  them (decided 2026-12-13 by the user, UI review: a card per comment);
+  hidden while empty, live updates add to it (frontend/live.js)
+{% endcomment %}
+<div id="live-comments" class="wb-thread" data-live-list>
   {% if timeline is not None %}
     {% for entry in timeline %}
       {% if entry.is_line %}

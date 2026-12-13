@@ -72,8 +72,9 @@ Projekts.
 Es gibt keine Erinnerungen: Die Mail ist das einzige Mal, dass du
 gefragt wirst. Wer noch nicht geantwortet hat, steht auf der Seite der
 Frage. Runden aus Basecamp nennen niemanden, und „Antworten“ (auf der
-Seite, im CLI) beantwortet die letzte Runde, die Biwak gefragt hat; eine
-importierte Runde beantwortest du mit ihrem eigenen „Antworten“. Wer abwesend ist (siehe
+Seite, im CLI) beantwortet die letzte Runde, die Biwak gefragt hat (oben
+auf der Seite); eine ältere oder importierte Runde beantwortest du mit
+ihrem eigenen „Antworten“ neben ihrem Datum. Wer abwesend ist (siehe
 [Benachrichtigungen](notifications.de.md)), wird dieses Mal nicht
 gefragt und fehlt nicht.
 
@@ -90,7 +91,9 @@ hat.
 Die **Abonnent:innen** der Frage hören von den Antworten; anfangs sind
 das die Gefragten und wer die Frage erstellt hat. Wie bei jedem Eintrag
 ändern „Abonnieren“ und „Nicht mehr abonnieren“ auf der Seite der Frage
-das, und „Verwalten…“ fügt weitere hinzu. Deine
+das, und „Verwalten…“ fügt weitere hinzu; solange es genau die
+gefragten Personen sind, sagt die Seite „Dieselben wie die gefragten
+Personen.“, statt sie nochmals aufzuzählen. Deine
 Benachrichtigungsstufe spielt hier keine Rolle: Abonniert heisst, du
 hörst von den Antworten. Antworten abonniert dich für deine eigene
 Antwort (Kommentare dazu erreichen dich), nicht für die aller.

@@ -362,6 +362,11 @@ def question(request, pk):
         answer.author_id for found in answers.values() for answer, *_rest in found
     }
     known = item.project.known_ids(user)
+    # Who hears about the answers, a list of its own (specs/checkins.md,
+    # decided 2026-11-21); clients only learn about the members
+    subscribers = item.project.people_known_to(
+        user, [s.user for s in item.subscriptions.select_related("user")]
+    )
     return render(
         request,
         "checkins/question.html",
@@ -385,11 +390,11 @@ def question(request, pk):
             "mode": mail_mode(user, item),
             "modes": Mode.choices,
             "is_subscribed": is_subscribed(user, item),
-            # Who hears about the answers, a list of its own (specs/checkins.md,
-            # decided 2026-11-21); clients only learn about the members
-            "subscribers": item.project.people_known_to(
-                user, [s.user for s in item.subscriptions.select_related("user")]
-            ),
+            "subscribers": subscribers,
+            # Listed once when they're the same (decided 2026-12-13 by the
+            # user, UI review)
+            "same_as_asked": bool(people)
+            and {p.pk for p in subscribers} == {p.pk for p in people},
             "can_manage": not user.is_client,
             "is_paused": question.is_paused,
         },
