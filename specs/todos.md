@@ -197,7 +197,9 @@ groupings and "assigned by" 2026-11-21; filters on a list 2026-11-24).
   Also one completed while the drag waited for the lock: read again
   under it, refused the same way (`move_todos(open_only=True)` from the
   page's and the API's drags; the risks of verification round 28: it was
-  moved). Dropped next to a row completed a moment ago, a to-do is placed by the
+  moved), and by the single moves too (the page's `todos/<pk>/move/`,
+  "Move to…", the API's `todos/{id}/move/`: `move_todo(open_only=True)`;
+  verification round 29: they moved it). Dropped next to a row completed a moment ago, a to-do is placed by the
   open row shown next to it (`frontend/todos.js` counts only rows with
   `data-todo`; round 27: the completed one was taken as the neighbour,
   one off).

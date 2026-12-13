@@ -2158,10 +2158,19 @@ def _renumber(items):
 
 
 @transaction.atomic
-def move_todo(item, *, todolist, group=None, index=None, actor):
+def move_todo(item, *, todolist, group=None, index=None, actor, open_only=False):
     """Moves a to-do into a list's group (or ungrouped) at ``index`` (0-based,
-    None: at the end), see ``move_todos()``"""
-    move_todos([item], todolist=todolist, group=group, index=index, actor=actor)
+    None: at the end), see ``move_todos()``; ``open_only`` (the page's and
+    the API's single moves, which refuse completed ones): refused for one
+    completed meanwhile (verification round 29: it was moved)"""
+    move_todos(
+        [item],
+        todolist=todolist,
+        group=group,
+        index=index,
+        actor=actor,
+        open_only=open_only,
+    )
 
 
 def _index_among(siblings, index, *, after, before):

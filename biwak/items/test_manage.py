@@ -229,6 +229,64 @@ class ManageTest(TestCase):
                 )
                 ops.reopen(Item.objects.get(pk=self.todo.pk), actor=self.ada)
 
+    def test_a_single_move_of_a_to_do_completed_meanwhile_is_refused(self):
+        """Completed after the request's check: refused as the drags are, by
+        the page's drag, "Move to…" and the API's todos/{id}/move/
+        (verification round 29: ``move_todo()`` moved it)"""
+        from biwak.items import api, views
+
+        _token, secret = APIToken.create_for(user=self.ada, title="T", access="write")
+        self.client.force_login(self.ada)
+        for module, helper, url, data, kwargs, status in [
+            (
+                views,
+                "refuse_showing",
+                f"/todos/{self.todo.pk}/move/",
+                {"list": self.shared.pk, "group": self.group.pk},
+                {},
+                400,
+            ),
+            (
+                views,
+                "shown_note",
+                f"/todos/{self.todo.pk}/move-to/",
+                {"target": f"{self.shared.pk}:{self.group.pk}", "index": "end"},
+                {},
+                200,
+            ),
+            (
+                api,
+                "showing",
+                f"/api/v1/todos/{self.todo.pk}/move/",
+                {"list_id": self.shared.pk, "group_id": self.group.pk},
+                {
+                    "content_type": "application/json",
+                    "headers": {"authorization": f"Bearer {secret}"},
+                },
+                400,
+            ),
+        ]:
+            with self.subTest(url=url):
+                original = getattr(module, helper)
+
+                def checked(*args, original=original, **kw):
+                    ops.complete(Item.objects.get(pk=self.todo.pk), actor=self.ada)
+                    return original(*args, **kw)
+
+                with mock.patch.object(module, helper, checked):
+                    response = self.client.post(url, data, **kwargs)
+                todo = Item.objects.get(pk=self.todo.pk)
+                group_id = todo.todo.group_id
+                ops.reopen(todo, actor=self.ada)
+                self.assertIsNone(group_id)
+                self.assertContains(
+                    response,
+                    "Completed to-dos can&#x27;t be moved."
+                    if status == 200
+                    else "Completed to-dos can't be moved.",
+                    status_code=status,
+                )
+
     def test_completed_todos_dont_move_one_by_one(self):
         """The API's todos/{id}/move/ like the page's "Move to…"
         (verification round 1, consistent); the bulk move takes them on
