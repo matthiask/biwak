@@ -5206,3 +5206,35 @@ answer under "act" (10); a skip by unsubscribing of a person without
 mails doesn't wait (11); a skipped, unread notification waits only for
 7 days from the adding, at every merge (12); the to-dos page moves a
 to-do reopened where its position was taken to the end too (13).
+
+Built (2026-12-13, `fix46-mentions`, `fix46-todos`, `fix46-checkins`,
+`fix46-lantern` in part): to fix 1, the lantern page looks up the
+creations of the assignments it added for its edge too; 5, single moves
+(the page's, "Move to…", the API's) refuse a to-do completed while
+waiting, the importer still moving completed ones; 6, "All done." counts
+rows reopened in the completed section; 7 with decision 6,
+`_create_next()` stores the next to-do's mentions as a copy's (the
+person completing it deciding who's known, as copies); 8 with decision
+7, `mentions.uncarried()` in `update_answer()`; 9 with decision 8, the
+API's questions' and folders' titles through `mention_title()`
+(`safe_title()` gone); 10 with decision 1, the importer's pause under
+`importing(noted="basecamp")`, "Biwak paused …" at the creation's time;
+11 with decisions 2 and 3, `resumed_at` only when a scheduled date was
+skipped (`skipped()`, the schedule as it is at resuming), set too by
+restoring a question and unarchiving its project (`came_back()`);
+decisions 11 and 12, a skipped, unread notification waits only for a
+person who gets mails at the merge (as round 22's unread ones) and only
+for `mails.WAITING_FOR` (7 days) from the adding; decision 13, the
+to-dos page and Home fetch the page and place the rows in the server's
+order (`placeAsServed()`; `biwak:live-refresh` cancelable); decisions 9
+and 10, the skills, CLI 0.102.9. To fix 2–4 and decision 4 are being
+built on `fix46-lantern`.
+
+**Decided** (2026-12-13, the user): a skip from an address still
+bouncing at the merge doesn't wait (chosen on the way, kept); the
+existing imported check-ins keep their events (no data migration); the
+next to-do's mentions as built.
+
+Also built (2026-12-13, decided by the user): `import_basecamp --imported`
+updates every imported project still active in Basecamp, one process
+each, never templates (`specs/import-basecamp.md`).
