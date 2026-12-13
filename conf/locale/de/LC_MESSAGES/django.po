@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Biwak\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-13 10:11+0100\n"
+"POT-Creation-Date: 2026-12-13 10:14+0100\n"
 "PO-Revision-Date: 2026-11-22 14:00+0100\n"
 "Last-Translator: Biwak\n"
 "Language-Team: German\n"
@@ -8234,16 +8234,12 @@ msgid "Connecting…"
 msgstr "Verbinden…"
 
 #: biwak/templates/files/doc_live.html
-msgid "Changes are saved as you type."
-msgstr "Änderungen werden beim Tippen gespeichert."
-
-#: biwak/templates/files/doc_live.html
 msgid "Offline. Your changes are kept and merged when the connection is back."
 msgstr "Offline. Deine Änderungen bleiben erhalten und werden zusammengeführt, sobald die Verbindung wieder steht."
 
 #: biwak/templates/files/doc_live.html
-msgid "You are watching. You can’t change this doc."
-msgstr "Du schaust zu. Du kannst dieses Dokument nicht ändern."
+msgid "Read only: you can’t change this doc."
+msgstr "Nur lesen: Du kannst dieses Dokument nicht ändern."
 
 #: biwak/templates/files/doc_live.html
 msgid "You can’t see this doc anymore."

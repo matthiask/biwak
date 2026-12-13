@@ -328,6 +328,8 @@ class CollabTest(E2ETestCase):
         expect(self.content(bob)).not_to_contain_text("Typed offline")
         ada.context.set_offline(False)
         expect(live).to_have_attribute("data-collab-state", "connected")
+        # Connected says nothing (decided 2026-12-13 by the user)
+        expect(ada.locator("[data-collab-status]")).to_have_text("")
         for page in [ada, bob]:
             expect(self.content(page)).to_contain_text("Typed offline")
             expect(self.content(page)).to_contain_text("Typed online.")
@@ -344,7 +346,9 @@ class CollabTest(E2ETestCase):
         expect(cleo.locator("[data-collab]")).to_have_attribute(
             "data-collab-state", "watching"
         )
-        expect(cleo.locator("[data-collab-status]")).to_contain_text("watching")
+        expect(cleo.locator("[data-collab-status]")).to_have_text(
+            "Read only: you can’t change this doc."
+        )
         expect(self.content(cleo)).to_have_attribute("contenteditable", "false")
         self.type(ada, "Decided: yes")
         expect(self.content(cleo)).to_contain_text("Decided: yes")
@@ -383,7 +387,7 @@ class CollabTest(E2ETestCase):
         page.get_by_role("button", name="Make read-only").click()
         page.wait_for_load_state()
         expect(self.content(bob)).to_have_attribute("contenteditable", "false")
-        expect(bob.locator("[data-collab-status]")).to_contain_text("watching")
+        expect(bob.locator("[data-collab-status]")).to_contain_text("Read only")
 
     def test_undo_is_ones_own_and_composition_beside_typing(self):
         """Undo takes back one's own typing, not the other's; composing

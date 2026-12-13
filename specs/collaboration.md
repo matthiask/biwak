@@ -220,8 +220,10 @@ for or removes somebody else.
   (accepted 2026-11-28); ticking takes either text (`tick_doc()`).
 - **Line breaks are LF only** (`biwak/richtext/text.py`).
 - **The page:** "Edit" opens the editor (`/docs/<id>/edit/`), "Watch
-  live" for who can't edit. A status line (connecting, saved as you
-  type, offline, watching, gone), who else is here, "Save as a
+  live" for who can't edit. A status line (connecting, offline, "Read
+  only: you can’t change this doc.", gone; nothing while connected,
+  decided 2026-12-13 by the user: "Changes are saved as you type." was
+  always there), who else is here, "Save as a
   version", attaching files. Read-only until the first sync: the
   toolbar and "Attach files" show only while one may type (found
   2026-11-29: a file chosen before the first sync was dropped without a
