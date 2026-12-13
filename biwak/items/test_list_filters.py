@@ -160,6 +160,19 @@ class ListFilterTest(TestCase):
             f'?view=board&amp;assignee={self.bob.pk}"',
         )
 
+    def test_the_chosen_view_is_marked_not_primary(self):
+        """One primary button: the switch's chosen part is tinted
+        (decided 2026-12-13 by the user, UI review)"""
+        for view in ["list", "board"]:
+            with self.subTest(view=view):
+                content = self.page(self.ada, view=view).content.decode()
+                switch = re.search(
+                    r'aria-label="View">(.*?)</div>', content, re.DOTALL
+                ).group(1)
+                self.assertNotIn("btn-primary", switch)
+                self.assertEqual(switch.count('aria-current="page"'), 1)
+                self.assertRegex(switch, rf'href="\?view={view}"\s*aria-current="page"')
+
     def test_completing_returns_to_the_filtered_page(self):
         self.client.force_login(self.ada)
         todo = Item.objects.get(title="Bob's")

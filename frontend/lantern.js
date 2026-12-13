@@ -102,11 +102,10 @@ async function dot() {
   }
   context.beginPath()
   context.arc(48, 16, 14, 0, 2 * Math.PI)
-  // The same red as the dot on the lantern's button (--wb-lantern-dot)
-  context.fillStyle =
-    getComputedStyle(document.documentElement)
-      .getPropertyValue("--wb-lantern-dot")
-      .trim() || "#e03131"
+  // The same color as the dot on the lantern's button (--wb-lantern-dot)
+  context.fillStyle = getComputedStyle(document.documentElement)
+    .getPropertyValue("--wb-lantern-dot")
+    .trim()
   context.fill()
   dotted = canvas.toDataURL("image/png")
   return dotted

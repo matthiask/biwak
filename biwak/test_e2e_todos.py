@@ -893,10 +893,6 @@ class CompletionTest(E2ETestCase):
         expect(row.locator(".wb-todo-title")).to_have_class(
             re.compile(r"\bis-striking\b")
         )
-        # Not the last one: no burst
-        expect(row.locator(".wb-check")).not_to_have_class(
-            re.compile(r"\bis-bursting\b")
-        )
         # Done on the server, gone from the list once the animation ended
         expect(page.locator("[data-todos] .wb-todo", has_text="Plan")).to_have_count(0)
         expect(page.locator("[data-todos] .wb-todo", has_text="Pack")).to_have_count(1)
@@ -904,13 +900,15 @@ class CompletionTest(E2ETestCase):
         self.assertEqual(page.locator(".wb-all-done").count(), 0)
         self.assertEqual(self.errors, [])
 
-    def test_the_last_open_to_do_bursts_and_the_list_says_so(self):
+    def test_the_last_open_to_do_and_the_list_says_so(self):
+        """No burst of dots (decided 2026-12-13 by the user, UI review), the
+        list says it's done"""
         page = self.page
         self.make_list("Launch", todos=["Plan"])
         self.goto(page, Item.objects.get(title="Launch"))
         row = page.locator(".wb-todo", has_text="Plan")
         row.get_by_role("button", name="Complete").click()
-        expect(row.locator(".wb-check")).to_have_class(re.compile(r"\bis-bursting\b"))
+        expect(row.locator(".wb-check")).to_have_class(re.compile(r"\bis-popping\b"))
         expect(page.locator(".wb-all-done")).to_have_text("All done.")
         # The page after the reload says it as well
         expect(page.locator("[data-todos] .wb-todo")).to_have_count(0)
@@ -937,9 +935,7 @@ class CompletionTest(E2ETestCase):
         row = page.locator(".wb-completed .wb-todo", has_text="Plan")
         row.get_by_role("button", name="Reopen").click()
         expect(row).to_have_class(re.compile(r"\bis-reopening\b"))
-        expect(row.locator(".wb-check")).not_to_have_class(
-            re.compile(r"is-popping|is-bursting")
-        )
+        expect(row.locator(".wb-check")).not_to_have_class(re.compile(r"is-popping"))
         expect(page.locator("[data-todos] .wb-todo", has_text="Plan")).to_have_count(1)
         self.assertEqual(Item.objects.get(title="Plan").todo.is_completed, False)
 
@@ -967,7 +963,7 @@ class CompletionTest(E2ETestCase):
         page.locator(".wb-todo", has_text="Plan").get_by_role(
             "button", name="Complete"
         ).click()
-        # The animations alone take over a second, with the burst
+        # The animations alone take 0.6 s, the page's reload after them
         expect(page.locator(".wb-all-done")).to_have_text("All done.", timeout=700)
         self.assertEqual(Item.objects.get(title="Plan").todo.is_completed, True)
 

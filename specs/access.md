@@ -850,7 +850,7 @@ dark yellow border, the badge with the tab's `eye` before "Clients"
 (`--wb-client-tint-*`, light `#574400` on `#fff5c2`, 8.6:1; dark
 `#ffe680` on `#342c06`, 11.2:1). The tab keeps the bright yellow
 (`--wb-client-bg`): it's the only marker on an item's page, small at the
-window's edge, and a pale tint would vanish against the stone page.
+window's edge, and a pale tint would vanish against the page.
 Yellow stays the clients' alone, never a palette color.
 
 - **For staff only** (decided 2026-12-13 by the user): clients never see

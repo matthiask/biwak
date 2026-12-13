@@ -7,20 +7,27 @@
     "Inter Variable", system-ui, -apple-system, "Segoe UI", sans-serif;
   --bs-body-font-size: 0.9rem;
   --bs-body-line-height: 1.55;
-  --bs-body-bg: color-mix(in oklab, var(--wb-accent-bar) 5%, #eeebe4);
-  --bs-body-color: #22251f;
-  --bs-border-color: #e2ddd2;
-  --bs-secondary-color: rgba(34, 37, 31, 0.68);
+  /* A quiet cool grey, untinted by the accent, the cards white (decided
+     2026-12-13 by the user, UI review: not the warm stone from Basecamp).
+     The one token to tweak the page's background. */
+  --bs-body-bg: #f3f4f6;
+  --bs-body-color: #1f2328;
+  --bs-border-color: #e2e5e9;
+  --bs-secondary-color: rgba(31, 35, 40, 0.68);
   --bs-border-radius: 0.5rem;
   --wb-surface: #fff;
   /* Fields on the page's background */
   --wb-field-bg: #fff;
-  /* Stronger than the cards' borders: fields sit on the stone page too */
-  --wb-field-border: #c9c1b1;
-  --wb-surface-border: #e2ddd2;
-  --wb-shadow: 0 1px 2px rgba(40, 32, 16, 0.05);
+  /* Stronger than the cards' borders, 3:1 on the page and on cards */
+  --wb-field-border: #868c96;
+  --wb-surface-border: #e2e5e9;
+  /* Two shadows (decided 2026-12-13 by the user, UI review): resting
+     cards, and what floats above the page (menus, dialogs, pickers, the
+     palette, banners) */
+  --wb-shadow: 0 1px 2px rgb(0 0 0 / 0.05);
+  --wb-shadow-float: 0 0.5rem 1.5rem rgb(0 0 0 / 0.12);
   /* Behind dialogs */
-  --wb-backdrop: rgb(20 16 30 / 0.45);
+  --wb-backdrop: rgb(15 17 20 / 0.45);
 }
 
 /* A word longer than its line (a file name, an address) breaks instead of
@@ -43,30 +50,22 @@ body {
 }
 
 [data-bs-theme="dark"] {
-  --bs-body-bg: color-mix(in oklab, var(--wb-accent-bar) 12%, #0e0d11);
-  --bs-body-color: #e2e3dc;
-  --bs-border-color: #2f2c36;
-  --bs-secondary-color: rgba(226, 227, 220, 0.62);
-  --wb-surface: #18161d;
+  /* A neutral near-black, not violet nor warm, the cards a step lighter
+     (decided 2026-12-13 by the user, UI review) */
+  --bs-body-bg: #111113;
+  --bs-body-color: #e4e5e8;
+  --bs-border-color: #2f2f34;
+  --bs-secondary-color: rgba(228, 229, 232, 0.62);
+  --wb-surface: #1c1c1f;
   /* A little darker than the cards, not black (decided 2026-11-22) */
-  --wb-field-bg: #100e14;
-  --wb-field-border: #474352;
-  --wb-surface-border: #2f2c36;
+  --wb-field-bg: #151518;
+  /* 3:1 on the page, the cards and the fields */
+  --wb-field-border: #6b6c74;
+  --wb-surface-border: #2f2f34;
   --wb-shadow: none;
+  --wb-shadow-float: 0 0.5rem 1.5rem rgb(0 0 0 / 0.5);
   /* Dimming a dark page needs more */
   --wb-backdrop: rgb(0 0 0 / 0.7);
-}
-
-/* Old browsers without color-mix(): the plain stone */
-@supports not (color: color-mix(in oklab, red, blue)) {
-  :root,
-  [data-bs-theme="light"] {
-    --bs-body-bg: #eeebe4;
-  }
-
-  [data-bs-theme="dark"] {
-    --bs-body-bg: #0e0d11;
-  }
 }
 
 /* The palette (specs/keyboard.md, "The palette"): ten named colors, each with
@@ -76,7 +75,6 @@ body {
    contrast of every one (WCAG AA). The clients' amber is not part of it.
      fill: buttons, checked boxes (white text on it)
      text: links and text on the page and on cards
-     bar: the navigation (light text on it)
      tint: backgrounds of selections, with their ink
      ring: the focus ring */
 [data-bs-theme="light"] {
@@ -84,7 +82,6 @@ body {
   --wb-palette-heather-fill-hover: #5433a8;
   --wb-palette-heather-text: #6741c4;
   --wb-palette-heather-text-hover: #4e2f9c;
-  --wb-palette-heather-bar: #5b37b0;
   --wb-palette-heather-tint-bg: #ece6fb;
   --wb-palette-heather-tint-ink: #4e2f9c;
   --wb-palette-heather-ring: #6741c4;
@@ -95,7 +92,6 @@ body {
   --wb-palette-lake-fill-hover: #1c599e;
   --wb-palette-lake-text: #1f64b2;
   --wb-palette-lake-text-hover: #154479;
-  --wb-palette-lake-bar: #1c589c;
   --wb-palette-lake-tint-bg: #d9e9fc;
   --wb-palette-lake-tint-ink: #184b86;
   --wb-palette-lake-ring: #226dc3;
@@ -106,7 +102,6 @@ body {
   --wb-palette-forest-fill-hover: #18623b;
   --wb-palette-forest-text: #1c6e42;
   --wb-palette-forest-text-hover: #134e2f;
-  --wb-palette-forest-bar: #18623b;
   --wb-palette-forest-tint-bg: #dbfaea;
   --wb-palette-forest-tint-ink: #175e38;
   --wb-palette-forest-ring: #207e4c;
@@ -117,7 +112,6 @@ body {
   --wb-palette-glacier-fill-hover: #0e5d62;
   --wb-palette-glacier-text: #116d74;
   --wb-palette-glacier-text-hover: #0b4c50;
-  --wb-palette-glacier-bar: #0f6167;
   --wb-palette-glacier-tint-bg: #d8fbfd;
   --wb-palette-glacier-tint-ink: #0d585e;
   --wb-palette-glacier-ring: #127a81;
@@ -128,7 +122,6 @@ body {
   --wb-palette-ember-fill-hover: #9c3616;
   --wb-palette-ember-text: #ae3c19;
   --wb-palette-ember-text-hover: #782911;
-  --wb-palette-ember-bar: #983416;
   --wb-palette-ember-tint-bg: #fde1d8;
   --wb-palette-ember-tint-ink: #862e13;
   --wb-palette-ember-ring: #c4431c;
@@ -139,7 +132,6 @@ body {
   --wb-palette-alpenglow-fill-hover: #a62353;
   --wb-palette-alpenglow-text: #b9275d;
   --wb-palette-alpenglow-text-hover: #821c41;
-  --wb-palette-alpenglow-bar: #a02250;
   --wb-palette-alpenglow-tint-bg: #fbdae6;
   --wb-palette-alpenglow-tint-ink: #871d43;
   --wb-palette-alpenglow-ring: #ce2c67;
@@ -150,7 +142,6 @@ body {
   --wb-palette-moss-fill-hover: #495c1f;
   --wb-palette-moss-text: #566b24;
   --wb-palette-moss-text-hover: #3a4918;
-  --wb-palette-moss-bar: #4c6020;
   --wb-palette-moss-tint-bg: #f0f8dd;
   --wb-palette-moss-tint-ink: #46581d;
   --wb-palette-moss-ring: #5f7728;
@@ -161,7 +152,6 @@ body {
   --wb-palette-slate-fill-hover: #495b6e;
   --wb-palette-slate-text: #52657a;
   --wb-palette-slate-text-hover: #394656;
-  --wb-palette-slate-bar: #495b6e;
   --wb-palette-slate-tint-bg: #e3eaf2;
   --wb-palette-slate-tint-ink: #3f4e5f;
   --wb-palette-slate-ring: #5c718a;
@@ -172,7 +162,6 @@ body {
   --wb-palette-bark-fill-hover: #765032;
   --wb-palette-bark-text: #845939;
   --wb-palette-bark-text-hover: #5d3f28;
-  --wb-palette-bark-bar: #765032;
   --wb-palette-bark-tint-bg: #f6e9df;
   --wb-palette-bark-tint-ink: #68462c;
   --wb-palette-bark-ring: #92633f;
@@ -183,7 +172,6 @@ body {
   --wb-palette-berry-fill-hover: #97268c;
   --wb-palette-berry-text: #a72a9b;
   --wb-palette-berry-text-hover: #761e6d;
-  --wb-palette-berry-bar: #932588;
   --wb-palette-berry-tint-bg: #fadbf7;
   --wb-palette-berry-tint-ink: #7e2075;
   --wb-palette-berry-ring: #bc2fae;
@@ -197,7 +185,6 @@ body {
   --wb-palette-heather-fill-hover: #5433a8;
   --wb-palette-heather-text: #b9a3f0;
   --wb-palette-heather-text-hover: #d3c6f7;
-  --wb-palette-heather-bar: #3a2378;
   --wb-palette-heather-tint-bg: #2a1f4a;
   --wb-palette-heather-tint-ink: #c7b7f5;
   --wb-palette-heather-ring: #b9a3f0;
@@ -208,7 +195,6 @@ body {
   --wb-palette-lake-fill-hover: #1d5ea7;
   --wb-palette-lake-text: #68a6ee;
   --wb-palette-lake-text-hover: #9fc7f4;
-  --wb-palette-lake-bar: #1c3b5f;
   --wb-palette-lake-tint-bg: #162a41;
   --wb-palette-lake-tint-ink: #88b9f2;
   --wb-palette-lake-ring: #68a6ee;
@@ -219,7 +205,6 @@ body {
   --wb-palette-forest-fill-hover: #1b6a40;
   --wb-palette-forest-text: #26d97a;
   --wb-palette-forest-text-hover: #38dc84;
-  --wb-palette-forest-bar: #1c5f3b;
   --wb-palette-forest-tint-bg: #16412a;
   --wb-palette-forest-tint-ink: #5ae29a;
   --wb-palette-forest-ring: #26d97a;
@@ -230,7 +215,6 @@ body {
   --wb-palette-glacier-fill-hover: #0f656b;
   --wb-palette-glacier-text: #13ddec;
   --wb-palette-glacier-text-hover: #13ddec;
-  --wb-palette-glacier-bar: #1c5a5f;
   --wb-palette-glacier-tint-bg: #163e41;
   --wb-palette-glacier-tint-ink: #13ddec;
   --wb-palette-glacier-ring: #13ddec;
@@ -241,7 +225,6 @@ body {
   --wb-palette-ember-fill-hover: #a53918;
   --wb-palette-ember-text: #f28563;
   --wb-palette-ember-text-hover: #f7b19c;
-  --wb-palette-ember-bar: #5f2b1c;
   --wb-palette-ember-tint-bg: #412016;
   --wb-palette-ember-tint-ink: #f59f84;
   --wb-palette-ember-ring: #f28563;
@@ -252,7 +235,6 @@ body {
   --wb-palette-alpenglow-fill-hover: #af2557;
   --wb-palette-alpenglow-text: #ed82a9;
   --wb-palette-alpenglow-text-hover: #f4afc8;
-  --wb-palette-alpenglow-bar: #5f1c34;
   --wb-palette-alpenglow-tint-bg: #411626;
   --wb-palette-alpenglow-tint-ink: #f094b6;
   --wb-palette-alpenglow-ring: #ed82a9;
@@ -263,7 +245,6 @@ body {
   --wb-palette-moss-fill-hover: #506321;
   --wb-palette-moss-text: #9ecc33;
   --wb-palette-moss-text-hover: #a6d043;
-  --wb-palette-moss-bar: #495c1f;
   --wb-palette-moss-tint-bg: #344116;
   --wb-palette-moss-tint-ink: #bbdb70;
   --wb-palette-moss-ring: #9ecc33;
@@ -274,7 +255,6 @@ body {
   --wb-palette-slate-fill-hover: #4d5e73;
   --wb-palette-slate-text: #8ea7c2;
   --wb-palette-slate-text-hover: #b6c6d8;
-  --wb-palette-slate-bar: #313c49;
   --wb-palette-slate-tint-bg: #232b34;
   --wb-palette-slate-tint-ink: #a5b9cf;
   --wb-palette-slate-ring: #8ea7c2;
@@ -285,7 +265,6 @@ body {
   --wb-palette-bark-fill-hover: #7d5436;
   --wb-palette-bark-text: #cf986e;
   --wb-palette-bark-text-hover: #dfbb9f;
-  --wb-palette-bark-bar: #563a25;
   --wb-palette-bark-tint-bg: #3d291a;
   --wb-palette-bark-tint-ink: #dbb394;
   --wb-palette-bark-ring: #cf986e;
@@ -296,7 +275,6 @@ body {
   --wb-palette-berry-fill-hover: #9f2893;
   --wb-palette-berry-text: #e87ddd;
   --wb-palette-berry-text-hover: #f0adea;
-  --wb-palette-berry-bar: #5f1c58;
   --wb-palette-berry-tint-bg: #41163d;
   --wb-palette-berry-tint-ink: #ed97e4;
   --wb-palette-berry-ring: #e87ddd;
@@ -305,22 +283,9 @@ body {
   --wb-palette-berry-text-hover-rgb: 240, 173, 234;
 }
 
-/* The person's accent color: the tokens the rest of the stylesheet uses */
+/* The person's accent color: the tokens the rest of the stylesheet uses;
+   Lake without a choice (decided 2026-12-13 by the user, UI review) */
 :root,
-[data-accent="heather"] {
-  --wb-accent-fill: var(--wb-palette-heather-fill);
-  --wb-accent-fill-hover: var(--wb-palette-heather-fill-hover);
-  --wb-accent-fill-rgb: var(--wb-palette-heather-fill-rgb);
-  --wb-accent-text: var(--wb-palette-heather-text);
-  --wb-accent-text-rgb: var(--wb-palette-heather-text-rgb);
-  --wb-accent-text-hover: var(--wb-palette-heather-text-hover);
-  --wb-accent-text-hover-rgb: var(--wb-palette-heather-text-hover-rgb);
-  --wb-accent-bar: var(--wb-palette-heather-bar);
-  --wb-accent-tint-bg: var(--wb-palette-heather-tint-bg);
-  --wb-accent-tint-ink: var(--wb-palette-heather-tint-ink);
-  --wb-accent-ring: var(--wb-palette-heather-ring);
-}
-
 [data-accent="lake"] {
   --wb-accent-fill: var(--wb-palette-lake-fill);
   --wb-accent-fill-hover: var(--wb-palette-lake-fill-hover);
@@ -329,10 +294,22 @@ body {
   --wb-accent-text-rgb: var(--wb-palette-lake-text-rgb);
   --wb-accent-text-hover: var(--wb-palette-lake-text-hover);
   --wb-accent-text-hover-rgb: var(--wb-palette-lake-text-hover-rgb);
-  --wb-accent-bar: var(--wb-palette-lake-bar);
   --wb-accent-tint-bg: var(--wb-palette-lake-tint-bg);
   --wb-accent-tint-ink: var(--wb-palette-lake-tint-ink);
   --wb-accent-ring: var(--wb-palette-lake-ring);
+}
+
+[data-accent="heather"] {
+  --wb-accent-fill: var(--wb-palette-heather-fill);
+  --wb-accent-fill-hover: var(--wb-palette-heather-fill-hover);
+  --wb-accent-fill-rgb: var(--wb-palette-heather-fill-rgb);
+  --wb-accent-text: var(--wb-palette-heather-text);
+  --wb-accent-text-rgb: var(--wb-palette-heather-text-rgb);
+  --wb-accent-text-hover: var(--wb-palette-heather-text-hover);
+  --wb-accent-text-hover-rgb: var(--wb-palette-heather-text-hover-rgb);
+  --wb-accent-tint-bg: var(--wb-palette-heather-tint-bg);
+  --wb-accent-tint-ink: var(--wb-palette-heather-tint-ink);
+  --wb-accent-ring: var(--wb-palette-heather-ring);
 }
 
 [data-accent="forest"] {
@@ -343,7 +320,6 @@ body {
   --wb-accent-text-rgb: var(--wb-palette-forest-text-rgb);
   --wb-accent-text-hover: var(--wb-palette-forest-text-hover);
   --wb-accent-text-hover-rgb: var(--wb-palette-forest-text-hover-rgb);
-  --wb-accent-bar: var(--wb-palette-forest-bar);
   --wb-accent-tint-bg: var(--wb-palette-forest-tint-bg);
   --wb-accent-tint-ink: var(--wb-palette-forest-tint-ink);
   --wb-accent-ring: var(--wb-palette-forest-ring);
@@ -357,7 +333,6 @@ body {
   --wb-accent-text-rgb: var(--wb-palette-glacier-text-rgb);
   --wb-accent-text-hover: var(--wb-palette-glacier-text-hover);
   --wb-accent-text-hover-rgb: var(--wb-palette-glacier-text-hover-rgb);
-  --wb-accent-bar: var(--wb-palette-glacier-bar);
   --wb-accent-tint-bg: var(--wb-palette-glacier-tint-bg);
   --wb-accent-tint-ink: var(--wb-palette-glacier-tint-ink);
   --wb-accent-ring: var(--wb-palette-glacier-ring);
@@ -371,7 +346,6 @@ body {
   --wb-accent-text-rgb: var(--wb-palette-ember-text-rgb);
   --wb-accent-text-hover: var(--wb-palette-ember-text-hover);
   --wb-accent-text-hover-rgb: var(--wb-palette-ember-text-hover-rgb);
-  --wb-accent-bar: var(--wb-palette-ember-bar);
   --wb-accent-tint-bg: var(--wb-palette-ember-tint-bg);
   --wb-accent-tint-ink: var(--wb-palette-ember-tint-ink);
   --wb-accent-ring: var(--wb-palette-ember-ring);
@@ -385,7 +359,6 @@ body {
   --wb-accent-text-rgb: var(--wb-palette-alpenglow-text-rgb);
   --wb-accent-text-hover: var(--wb-palette-alpenglow-text-hover);
   --wb-accent-text-hover-rgb: var(--wb-palette-alpenglow-text-hover-rgb);
-  --wb-accent-bar: var(--wb-palette-alpenglow-bar);
   --wb-accent-tint-bg: var(--wb-palette-alpenglow-tint-bg);
   --wb-accent-tint-ink: var(--wb-palette-alpenglow-tint-ink);
   --wb-accent-ring: var(--wb-palette-alpenglow-ring);
@@ -431,7 +404,7 @@ body {
 
 /* Every button shows the keyboard's focus clearly (decided 2026-11-22):
    Bootstrap's shadow needs a color the quiet buttons never set, and a
-   faint one is easy to miss. On the bar, in its light text's color. */
+   faint one is easy to miss. The bar's links too. */
 .btn:focus-visible {
   outline: 2px solid var(--wb-accent-ring);
   outline-offset: 2px;
@@ -439,7 +412,7 @@ body {
 
 .wb-navbar
   :is(.btn, .nav-link, .navbar-brand):focus-visible:not(.dropdown-menu *) {
-  outline: 2px solid #fff;
+  outline: 2px solid var(--wb-accent-ring);
   outline-offset: 2px;
   box-shadow: none;
 }
@@ -466,7 +439,7 @@ body {
   border-radius: var(--bs-border-radius);
   background: var(--wb-surface);
   color: var(--bs-body-color);
-  box-shadow: 0 0.125rem 0.5rem rgb(0 0 0 / 0.2);
+  box-shadow: var(--wb-shadow-float);
   transform: translateY(-200%);
 }
 
@@ -481,6 +454,7 @@ body {
 .dropdown-menu {
   --bs-dropdown-bg: var(--wb-surface);
   --bs-dropdown-link-active-bg: var(--wb-accent-fill);
+  box-shadow: var(--wb-shadow-float);
 }
 
 .list-group {
@@ -507,7 +481,7 @@ body {
   gap: 0.4rem;
   padding: 0.25rem 0.6rem 0.25rem 0.4rem;
   border: 1px solid var(--wb-field-border);
-  border-radius: 2rem;
+  border-radius: var(--bs-border-radius-pill);
   cursor: pointer;
 }
 
@@ -533,12 +507,12 @@ body {
   background: var(--wb-accent-fill);
 }
 
-.wb-swatch[data-swatch="heather"] {
-  background: var(--wb-palette-heather-fill);
-}
-
 .wb-swatch[data-swatch="lake"] {
   background: var(--wb-palette-lake-fill);
+}
+
+.wb-swatch[data-swatch="heather"] {
+  background: var(--wb-palette-heather-fill);
 }
 
 .wb-swatch[data-swatch="forest"] {
@@ -604,22 +578,24 @@ h3,
   --bs-list-group-border-color: var(--wb-surface-border);
 }
 
-/* The bar in the accent color with the amber tent: Biwak at a glance, in both modes */
+/* The bar is neutral, on the cards' surface; the accent marks only the
+   active link (decided 2026-12-13 by the user, UI review: the bar in the
+   accent with an amber rule was decoration) */
 .wb-navbar {
-  --bs-navbar-color: rgba(255, 255, 255, 0.78);
-  --bs-navbar-hover-color: #fff;
-  --bs-navbar-active-color: #fff;
-  --bs-navbar-brand-color: #fff;
-  --bs-navbar-brand-hover-color: #fff;
-  background: var(--wb-accent-bar);
-  border-bottom: 3px solid #e8a33d;
+  --bs-navbar-color: var(--bs-secondary-color);
+  --bs-navbar-hover-color: var(--bs-body-color);
+  --bs-navbar-active-color: var(--bs-body-color);
+  --bs-navbar-brand-color: var(--bs-body-color);
+  --bs-navbar-brand-hover-color: var(--bs-body-color);
+  background: var(--wb-surface);
+  border-bottom: 1px solid var(--wb-surface-border);
   /* Its menus (the lantern, the account) open above the client tab */
   position: relative;
   z-index: 1020;
 }
 
 .wb-navbar .nav-link.active {
-  box-shadow: inset 0 -2px 0 #e8a33d;
+  box-shadow: inset 0 -2px 0 var(--wb-accent-fill);
 }
 
 /* Small screens without Bootstrap's JavaScript: the brand and the user's
@@ -681,6 +657,21 @@ h3,
   --bs-btn-active-bg: var(--bs-secondary-bg);
 }
 
+/* The chosen part of a switch (a list's view, the board's order, the people
+   page's filter): the accent's tint, not a primary button (decided
+   2026-12-13 by the user, UI review; specs/ui.md, "One primary button") */
+.btn-quiet:is([aria-current="page"], [aria-pressed="true"]) {
+  --bs-btn-color: var(--wb-primary-ink);
+  --bs-btn-bg: var(--wb-primary-bg);
+  --bs-btn-border-color: var(--wb-primary-bg);
+  --bs-btn-hover-color: var(--wb-primary-ink);
+  --bs-btn-hover-bg: var(--wb-primary-bg);
+  --bs-btn-hover-border-color: var(--wb-primary-bg);
+  --bs-btn-active-color: var(--wb-primary-ink);
+  --bs-btn-active-bg: var(--wb-primary-bg);
+  --bs-btn-active-border-color: var(--wb-primary-bg);
+}
+
 /* An action repeated on every row (organizations/_change_organization.html):
    an icon without a border, quiet until hovered or focused; the label is
    its title and aria-label (specs/organizations.md, decided 2026-11-23) */
@@ -693,18 +684,6 @@ h3,
   --bs-btn-active-color: var(--bs-body-color);
   --bs-btn-active-border-color: transparent;
   flex: none;
-}
-
-/* The bar's buttons, not those in its menus (the lantern's) */
-.wb-navbar .btn-quiet:not(.dropdown-menu *) {
-  --bs-btn-color: rgba(255, 255, 255, 0.85);
-  --bs-btn-bg: transparent;
-  --bs-btn-border-color: rgba(255, 255, 255, 0.25);
-  --bs-btn-hover-color: #fff;
-  --bs-btn-hover-bg: rgba(255, 255, 255, 0.1);
-  --bs-btn-hover-border-color: rgba(255, 255, 255, 0.4);
-  --bs-btn-active-color: #fff;
-  --bs-btn-active-bg: rgba(255, 255, 255, 0.15);
 }
 
 /* Buttons destroying or ending something (deleting, removing somebody,
@@ -834,7 +813,7 @@ h3,
   margin-top: 0.125rem;
 }
 
-/* Fields stand out on cards and on the stone page alike */
+/* Fields stand out on cards and on the page alike */
 :is(.form-select, .form-control) {
   background-color: var(--wb-field-bg);
   border-color: var(--wb-field-border);
@@ -946,8 +925,8 @@ h3,
    it), for states (paused, current, archived, waiting) */
 :root,
 [data-bs-theme="light"] {
-  --wb-neutral-bg: #ebe7df;
-  --wb-neutral-ink: #514c42;
+  --wb-neutral-bg: #eceef1;
+  --wb-neutral-ink: #4a505a;
   --wb-success-bg: #dcf3e9;
   --wb-success-ink: #0f6e4b;
   --wb-warning-bg: #fbefd2;
@@ -957,8 +936,8 @@ h3,
 }
 
 [data-bs-theme="dark"] {
-  --wb-neutral-bg: #2a2830;
-  --wb-neutral-ink: #c9cbc2;
+  --wb-neutral-bg: #2a2a2f;
+  --wb-neutral-ink: #c8cad0;
   --wb-success-bg: #0f3326;
   --wb-success-ink: #6fd6a8;
   --wb-warning-bg: #3a2c0c;
@@ -1074,7 +1053,7 @@ h3,
   font-size: 0.8125rem;
   font-weight: 600;
   white-space: nowrap;
-  box-shadow: 0 0.125rem 0.5rem rgb(0 0 0 / 0.15);
+  box-shadow: var(--wb-shadow-float);
 }
 
 /* Below the bar, which takes two rows on small screens */
@@ -1345,7 +1324,7 @@ html:not(.js) .wb-handle {
   align-items: center;
   justify-content: center;
   border: 1.5px solid var(--bs-secondary-color);
-  border-radius: 0.25rem;
+  border-radius: var(--bs-border-radius-sm);
   background: var(--wb-field-bg);
   color: var(--bs-body-color);
   padding: 0;
@@ -1403,8 +1382,8 @@ html:not(.js) .wb-handle {
 
 /* Completing a to-do (frontend/celebrate.js, specs/celebrations.md): the
    check pops, the title is struck through, then the row fades and
-   collapses; the last open one of a list bursts into dots. The icon is
-   always in the check, shown when it's done. */
+   collapses, all within 0.6 s. The icon is always in the check, shown when
+   it's done. */
 .wb-check:not(.is-done) > .bi {
   display: none;
 }
@@ -1464,89 +1443,15 @@ html:not(.js) .wb-handle {
   }
 }
 
+/* After the strike (0.25 s) and a breath: 0.6 s in all (specs/ui.md) */
 .wb-todo.is-completing {
   pointer-events: none;
-  animation: wb-collapse 0.3s ease-in 0.45s forwards;
-}
-
-.wb-todo.is-completing.is-last {
-  animation-delay: 0.8s;
+  animation: wb-collapse 0.3s ease-in 0.3s forwards;
 }
 
 .wb-todo.is-reopening {
   pointer-events: none;
   animation: wb-fade-out 0.2s ease-out forwards;
-}
-
-/* The burst: a dozen dots from the check, six on each pseudo-element, in
-   two accent colors */
-@keyframes wb-burst-before {
-  from {
-    box-shadow:
-      0 0 0 var(--bs-primary),
-      0 0 0 var(--bs-primary),
-      0 0 0 var(--bs-primary),
-      0 0 0 var(--bs-primary),
-      0 0 0 var(--bs-primary),
-      0 0 0 var(--bs-primary);
-    opacity: 1;
-  }
-
-  to {
-    box-shadow:
-      0 -1.5rem 0 var(--bs-primary),
-      1.3rem -0.75rem 0 var(--bs-primary),
-      1.3rem 0.75rem 0 var(--bs-primary),
-      0 1.5rem 0 var(--bs-primary),
-      -1.3rem 0.75rem 0 var(--bs-primary),
-      -1.3rem -0.75rem 0 var(--bs-primary);
-    opacity: 0;
-  }
-}
-
-@keyframes wb-burst-after {
-  from {
-    box-shadow:
-      0 0 0 var(--wb-accent-bar),
-      0 0 0 var(--wb-accent-bar),
-      0 0 0 var(--wb-accent-bar),
-      0 0 0 var(--wb-accent-bar),
-      0 0 0 var(--wb-accent-bar),
-      0 0 0 var(--wb-accent-bar);
-    opacity: 1;
-  }
-
-  to {
-    box-shadow:
-      0.75rem -1.3rem 0 var(--wb-accent-bar),
-      1.5rem 0 0 var(--wb-accent-bar),
-      0.75rem 1.3rem 0 var(--wb-accent-bar),
-      -0.75rem 1.3rem 0 var(--wb-accent-bar),
-      -1.5rem 0 0 var(--wb-accent-bar),
-      -0.75rem -1.3rem 0 var(--wb-accent-bar);
-    opacity: 0;
-  }
-}
-
-.wb-check.is-bursting::before,
-.wb-check.is-bursting::after {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: 0.3rem;
-  height: 0.3rem;
-  margin: -0.15rem 0 0 -0.15rem;
-  pointer-events: none;
-  content: "";
-  border-radius: 50%;
-}
-
-.wb-check.is-bursting::before {
-  animation: wb-burst-before 0.7s ease-out 0.05s both;
-}
-
-.wb-check.is-bursting::after {
-  animation: wb-burst-after 0.7s ease-out 0.05s both;
 }
 
 @keyframes wb-fade-in {
@@ -1565,8 +1470,6 @@ html:not(.js) .wb-handle {
   .wb-todo-title.is-striking,
   .wb-todo.is-completing,
   .wb-todo.is-reopening,
-  .wb-check.is-bursting::before,
-  .wb-check.is-bursting::after,
   .wb-all-done.is-new {
     animation: none;
   }
@@ -1786,19 +1689,22 @@ html:not(.js) .wb-handle {
   display: inline-block;
   padding: 0.125rem 0.5rem;
   border: 1px solid var(--wb-field-border);
-  border-radius: 1rem;
+  border-radius: var(--bs-border-radius-pill);
   font-size: 0.8rem;
   cursor: pointer;
 }
 
+/* Checked: the accent's tint like .wb-tone-accent, not a solid fill
+   (decided 2026-12-13 by the user, UI review), its border in the fill so the
+   state doesn't rest on the pale tint alone */
 .wb-chip input:checked + span {
-  background: var(--bs-primary);
-  border-color: var(--bs-primary);
-  color: #fff;
+  background: var(--wb-accent-tint-bg);
+  border-color: var(--wb-accent-fill);
+  color: var(--wb-accent-tint-ink);
 }
 
 .wb-chip input:focus-visible + span {
-  outline: 2px solid var(--bs-primary);
+  outline: 2px solid var(--wb-accent-ring);
   outline-offset: 1px;
 }
 
@@ -1915,7 +1821,7 @@ html:not(.js) .wb-handle {
   top: -1.15em;
   left: -1px;
   padding-inline: 0.2rem;
-  border-radius: 0.2rem;
+  border-radius: var(--bs-border-radius-sm);
   color: #fff;
   font-size: 0.75rem;
   font-style: normal;
@@ -1952,7 +1858,7 @@ img.wb-attachment-image {
   min-width: 14rem;
   max-width: min(28rem, 100%);
   margin-top: 0.25rem;
-  box-shadow: 0 4px 12px rgba(16, 24, 40, 0.12);
+  box-shadow: var(--wb-shadow-float);
 }
 
 .wb-mentions .list-group-item {
@@ -2075,7 +1981,7 @@ button.wb-signal:hover {
   line-height: 1;
   background: var(--wb-surface);
   border: 1px solid var(--bs-border-color);
-  border-radius: 1rem;
+  border-radius: var(--bs-border-radius-pill);
 }
 
 .wb-reaction.is-words {
@@ -2092,7 +1998,7 @@ button.wb-signal:hover {
   display: inline-flex;
   align-items: center;
   border: 1px solid var(--bs-primary);
-  border-radius: 1rem;
+  border-radius: var(--bs-border-radius-pill);
   background: var(--wb-primary-bg);
 }
 
@@ -2137,6 +2043,7 @@ button.wb-signal:hover {
 .wb-reaction-picker {
   position: absolute;
   z-index: 10;
+  box-shadow: var(--wb-shadow-float);
   width: max-content;
   max-width: 80vw;
 }
@@ -2350,7 +2257,7 @@ button.wb-signal:hover {
   display: inline-flex;
   padding: 0.2rem;
   border: 2px solid transparent;
-  border-radius: 0.4rem;
+  border-radius: var(--bs-border-radius);
   cursor: pointer;
 }
 
@@ -2375,7 +2282,7 @@ button.wb-signal:hover {
   width: 1.5rem;
   height: 1.5rem;
   margin: 0;
-  border-radius: 0.25rem;
+  border-radius: var(--bs-border-radius-sm);
 }
 
 /* None: an empty square, struck through */
@@ -2460,8 +2367,8 @@ button.wb-signal:hover {
   color: var(--bs-body-color);
   background: var(--wb-surface);
   border: 1px solid var(--wb-surface-border);
-  border-radius: var(--bs-border-radius-lg, 0.75rem);
-  box-shadow: 0 1rem 3rem rgba(0, 0, 0, 0.3);
+  border-radius: var(--bs-border-radius-lg);
+  box-shadow: var(--wb-shadow-float);
 }
 
 .wb-dialog::backdrop {
@@ -2484,7 +2391,6 @@ button.wb-signal:hover {
   color: var(--bs-secondary-color);
   font-size: 0.75rem;
   font-weight: 600;
-  text-transform: uppercase;
 }
 
 .wb-palette-option {
@@ -2653,7 +2559,7 @@ button.wb-signal:hover {
   position: absolute;
   z-index: 20;
   width: min(24rem, 100%);
-  box-shadow: 0 4px 12px rgba(16, 24, 40, 0.12);
+  box-shadow: var(--wb-shadow-float);
 }
 
 /* The bar of the table the cursor is in (frontend/editor/tables.js):
@@ -2669,7 +2575,7 @@ button.wb-signal:hover {
   background: var(--wb-surface);
   border: 1px solid var(--wb-surface-border);
   border-radius: var(--bs-border-radius);
-  box-shadow: 0 4px 12px rgba(16, 24, 40, 0.12);
+  box-shadow: var(--wb-shadow-float);
 }
 
 .wb-table-bar .btn[aria-pressed="true"] {
@@ -2726,14 +2632,16 @@ button.wb-signal:hover {
   --bs-btn-padding-x: 6px;
 }
 
-/* Unread notifications: a small red dot on the lantern, the same as on the
-   tab's icon (frontend/lantern.js); no number (decided 2026-11-21) */
+/* Unread notifications: a small dot in the accent's fill on the lantern,
+   the same as on the tab's icon (frontend/lantern.js); no number (decided
+   2026-11-21). Not red: red means overdue and danger (decided 2026-12-13
+   by the user, UI review) */
 :root {
-  --wb-lantern-dot: #e03131;
+  --wb-lantern-dot: var(--wb-accent-fill);
 }
 
 /* On the button's corner, outside the torch's light, ringed in the bar's
-   color so that it stands apart from the button's border */
+   color (the surface) so that it stands apart from the button's border */
 .wb-lantern-dot {
   position: absolute;
   top: -0.3rem;
@@ -2742,7 +2650,7 @@ button.wb-signal:hover {
   height: 0.6rem;
   background: var(--wb-lantern-dot);
   border-radius: 50%;
-  box-shadow: 0 0 0 2px var(--wb-accent-bar, #5b37b0);
+  box-shadow: 0 0 0 2px var(--wb-surface);
 }
 
 .wb-lantern-dot[hidden] {
@@ -2796,7 +2704,7 @@ button.wb-signal:hover {
 }
 
 /* Read items are quiet: the secondary color, not bold. Unread ones are
-   bold, with a red dot before the title, the lantern button's red. */
+   bold, with a dot before the title, the lantern button's. */
 .wb-lantern-title {
   text-decoration: none;
   color: var(--bs-secondary-color);
@@ -2866,10 +2774,12 @@ button.wb-signal:hover {
   content: "";
 }
 
-/* Live updates (specs/lantern.md): what's new slides in, quietly marked */
+/* Live updates (specs/lantern.md): what's new is quietly marked, fading
+   from the accent's tint (yellow is the clients'; decided 2026-12-13 by the
+   user, UI review) */
 @keyframes wb-live-new {
   from {
-    background-color: var(--wb-client-bg);
+    background-color: var(--wb-accent-tint-bg);
   }
   to {
     background-color: transparent;
@@ -2896,7 +2806,7 @@ button.wb-signal:hover {
   background: var(--wb-surface);
   border: 1px solid var(--wb-surface-border);
   border-radius: var(--bs-border-radius-lg);
-  box-shadow: var(--bs-box-shadow-lg);
+  box-shadow: var(--wb-shadow-float);
 }
 
 /* Forms with long texts (a project's or list's description) get more
@@ -2992,10 +2902,6 @@ body:has(.wb-modal[open]) {
   }
 }
 
-.wb-live-enter {
-  animation: wb-slide-in 0.25s ease-out;
-}
-
 /* A reaction that wasn't there pops in, a count that grew bumps
    (frontend/reactions.js) */
 @keyframes wb-pop-in {
@@ -3007,7 +2913,7 @@ body:has(.wb-modal[open]) {
 
 @keyframes wb-bump {
   50% {
-    transform: scale(1.5);
+    transform: scale(1.15);
   }
 }
 
@@ -3029,7 +2935,7 @@ body:has(.wb-modal[open]) {
   }
 
   40% {
-    transform: scale(1.5);
+    transform: scale(1.15);
   }
 
   100% {
@@ -3055,7 +2961,6 @@ body:has(.wb-modal[open]) {
   .wb-modal[open]::backdrop,
   .wb-menu[open] > .dropdown-menu,
   .wb-reaction-add[open] > .wb-reaction-picker,
-  .wb-live-enter,
   .wb-reactions > form.is-new,
   .wb-reaction-count.is-bumped,
   .wb-lantern-dot.is-pulsing,
@@ -3080,7 +2985,7 @@ body:has(.wb-modal[open]) {
   background: var(--bs-warning-bg-subtle);
   border: 1px solid var(--bs-warning-border-subtle);
   border-radius: var(--bs-border-radius);
-  box-shadow: 0 0.5rem 1.5rem rgba(0, 0, 0, 0.18);
+  box-shadow: var(--wb-shadow-float);
   translate: -50% 0;
 }
 
@@ -3111,7 +3016,7 @@ body:has(.wb-selection-bar:not([hidden])) .wb-connection {
   width: max-content;
   max-width: calc(100vw - 2rem);
   margin: 0;
-  box-shadow: 0 0.5rem 1.5rem rgba(0, 0, 0, 0.18);
+  box-shadow: var(--wb-shadow-float);
   translate: -50% 0;
   cursor: pointer;
 }
@@ -3150,9 +3055,11 @@ body:has(.wb-selection-bar:not([hidden])) .wb-refusal {
   align-items: center;
   gap: 0.25rem;
   padding: 0.0625rem 0.25rem 0.0625rem 0.5rem;
-  border-radius: 1rem;
-  background: var(--bs-primary);
-  color: #fff;
+  border-radius: var(--bs-border-radius-pill);
+  /* The accent's tint like .wb-tone-accent, not a solid fill (decided
+     2026-12-13 by the user, UI review) */
+  background: var(--wb-accent-tint-bg);
+  color: var(--wb-accent-tint-ink);
   font-size: 0.8rem;
 }
 
@@ -3191,7 +3098,7 @@ html.js .wb-nojs {
 
 .wb-pill-remove:hover,
 .wb-pill-remove:focus-visible {
-  background: rgb(255 255 255 / 0.25);
+  background: color-mix(in srgb, currentColor 15%, transparent);
 }
 
 .wb-picker-input {
@@ -3887,7 +3794,7 @@ a.is-drop-target,
   border: 1px solid var(--wb-surface-border);
   border-radius: var(--bs-border-radius);
   background: var(--wb-surface);
-  box-shadow: 0 0.5rem 1.5rem rgba(0, 0, 0, 0.18);
+  box-shadow: var(--wb-shadow-float);
   translate: -50% 0;
 }
 
@@ -3991,7 +3898,7 @@ a.is-drop-target,
     position: relative;
   }
 
-  button.wb-check:not(.is-bursting)::before,
+  button.wb-check::before,
   .wb-signal::before {
     position: absolute;
     inset: 0 -0.25rem;
@@ -4003,7 +3910,7 @@ a.is-drop-target,
     bottom: -0.25rem;
   }
 
-  button.wb-check:not(.is-bursting)::before {
+  button.wb-check::before {
     inset: -0.5rem;
   }
 

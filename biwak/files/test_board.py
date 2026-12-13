@@ -747,6 +747,13 @@ class OrderTest(Fixture, TestCase):
         self.assertContains(
             response, 'name="order"\n          value="newest"', html=False
         )
+        # The chosen order is pressed, tinted, not a primary button
+        self.assertContains(
+            response,
+            'value="latest"\n          class="btn btn-sm btn-quiet"\n'
+            '          aria-pressed="true"',
+            html=False,
+        )
         response = self.client.post(url, {"order": "newest"})
         self.assertRedirects(response, self.url())
         self.project.refresh_from_db()

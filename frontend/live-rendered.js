@@ -19,11 +19,8 @@ export function normalized(el) {
   // Django masks the CSRF token differently on every page
   for (const token of clone.querySelectorAll("[name=csrfmiddlewaretoken]"))
     token.removeAttribute("value")
-  for (const node of [
-    clone,
-    ...clone.querySelectorAll(".wb-live-new, .wb-live-enter"),
-  ])
-    node.classList.remove("wb-live-new", "wb-live-enter")
+  for (const node of [clone, ...clone.querySelectorAll(".wb-live-new")])
+    node.classList.remove("wb-live-new")
   for (const note of clone.querySelectorAll("[data-live-note]")) note.remove()
   // What scripts set on the page (menus placed, dragging, htmx)
   for (const node of [clone, ...clone.querySelectorAll("*")]) {

@@ -404,7 +404,7 @@ class KeyboardTest(E2ETestCase):
         expect(page.locator("h1")).to_contain_text("Launch plan")
 
     def test_every_button_shows_the_keyboards_focus(self):
-        """A ring in the accent's color, white on the bar (specs/ui.md)"""
+        """A ring in the accent's color, on the bar too (specs/ui.md)"""
         page = self.page
         todolist = self.make_list(todos=["Pack"])
         self.goto(page, todolist)
@@ -415,9 +415,9 @@ class KeyboardTest(E2ETestCase):
         }"""
         for selector, color in [
             # Quiet buttons on the page and as a menu's summary
-            (".wb-page-header .btn-group a.btn-quiet", "rgb(103, 65, 196)"),
-            (".wb-page-header .wb-menu > summary", "rgb(103, 65, 196)"),
-            (".wb-navbar .wb-lantern-button", "rgb(255, 255, 255)"),
+            (".wb-page-header .btn-group a.btn-quiet", "rgb(34, 109, 195)"),
+            (".wb-page-header .wb-menu > summary", "rgb(34, 109, 195)"),
+            (".wb-navbar .wb-lantern-button", "rgb(34, 109, 195)"),
         ]:
             with self.subTest(selector):
                 button = page.locator(selector).first

@@ -70,7 +70,8 @@ groupings and "assigned by" 2026-11-21; filters on a list 2026-11-24).
   (Basecamp doesn't say).
 - **The picker** (`frontend/people-picker.js`, `PeopleField`, also for
   subscribers and whom to notify): pills with
-  ×, a field that opens the list on a click, typing or Down (not on focus
+  × in the accent's tint, as the assignee chips when checked (not a
+  solid fill: decided 2026-12-13 by the user, UI review), a field that opens the list on a click, typing or Down (not on focus
   alone, decided 2026-11-21) and filters while typing
   (Up/Down, Enter, Escape, Backspace removes the last pill; decided
   2026-11-22: Left at the field's start or Home in an empty one reaches

@@ -110,8 +110,8 @@ one form per part, each posting to its own URL and saving itself
 (decided 2026-11-23, `ui.md`, "Saving on change"); the old
 `/accounts/notifications/` redirects (301). Sections:
 
-- **Appearance** first, so the navigation bar, which shows the accent
-  most, stays in view while choosing: a card of its own with the theme
+- **Appearance** first, so the navigation bar stays in view while
+  choosing: a card of its own with the theme
   (light, dark, as the system) and the accent color, stored on the
   person (`User.theme`, `User.accent`) so they follow them to other
   devices; the navigation's theme toggle saves there too, one save after
@@ -142,8 +142,8 @@ guesses, to be tweaked.
 
 | Name | Character | Accent |
 | --- | --- | --- |
-| Heather | violet (the default) | yes |
-| Lake | clear blue | yes |
+| Heather | violet | yes |
+| Lake | clear blue (the default) | yes |
 | Forest | deep green | yes |
 | Glacier | cool teal | yes |
 | Ember | warm orange-red | yes |
@@ -153,16 +153,28 @@ guesses, to be tweaked.
 | Bark | earthy brown | |
 | Berry | magenta | |
 
+- **Lake is the default accent** (decided 2026-12-13 by the user, UI
+  review: violet is the generic choice of generated interfaces; Heather
+  was the default before): new people get it, and a migration gave it to
+  everybody who had Heather (`accounts` 0038), as a stored Heather can't
+  tell a choice from the default; Heather stays to choose in the settings.
+  The stylesheet's `:root` falls back to Lake as well. The default comes
+  first where the accents are listed (`ACCENT_NAMES`, the settings'
+  swatches, the API's choices; decided 2026-12-13 by the user); the
+  palette's order above, which the project, folder and group colors
+  follow, stays as it is: they have no default.
 - The clients' amber is not in the palette, so the client badge and
   banner always stand out.
 - Tokens in `frontend/styles/main.css`: `--wb-palette-<name>-<shade>`
   (`fill` with white text on it, `fill-hover`, `text`, `text-hover`,
-  `bar`, `tint-bg`, `tint-ink`, `ring`, and `-rgb` variants), for light
+  `tint-bg`, `tint-ink`, `ring`, and `-rgb` variants; the `bar` shade
+  went with the accent's bar, 2026-12-13), for light
   and dark; an accent maps them to `--wb-accent-*`. Colors in the
   stylesheet are tokens, never hard-coded.
 - **Contrast:** `biwak/accounts/test_palette.py` checks WCAG AA (4.5
-  for text, 3 for controls) over all ten, the danger tone and every
-  accent's page background.
-- **The page background** takes a hint of the accent:
-  `color-mix(in oklab, var(--wb-accent-bar) 5%, #eeebe4)` in light, 12%
-  into `#0e0d11` in dark, the plain color as the fallback.
+  for text, 3 for controls) over all ten and the tones, on the page and
+  on the cards' surface (which the navigation bar is too).
+- **The page background** is a flat cool neutral, untinted: `#f3f4f6`
+  in light, `#111113` in dark (decided 2026-12-13 by the user, UI
+  review; it was a warm stone with a hint of the accent before, `ui.md`,
+  "Cool neutrals").

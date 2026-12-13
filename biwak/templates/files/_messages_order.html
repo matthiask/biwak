@@ -12,8 +12,8 @@ for everybody, clients look the other way with ?order= like a list's view
           type="submit"
           name="order"
           value="{{ value }}"
-          class="btn btn-sm {% if order == value %}btn-primary{% else %}btn-quiet{% endif %}"
-          {% if order == value %}aria-pressed="true"{% endif %}
+          class="btn btn-sm btn-quiet"
+          aria-pressed="{% if order == value %}true{% else %}false{% endif %}"
         >
           {{ label }}
         </button>
@@ -24,7 +24,7 @@ for everybody, clients look the other way with ?order= like a list's view
   <div class="btn-group btn-group-sm" role="group" aria-label="{% translate 'Order' %}">
     {% for value, label in orders %}
       <a
-        class="btn btn-sm {% if order == value %}btn-primary{% else %}btn-quiet{% endif %}"
+        class="btn btn-sm btn-quiet"
         href="?order={{ value }}"
         {% if order == value %}aria-current="page"{% endif %}
       >{{ label }}</a>

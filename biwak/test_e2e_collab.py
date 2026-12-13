@@ -576,19 +576,34 @@ class LiveTest(E2ETestCase):
         expect(lines).to_have_count(0)
         self.assertFalse(self.errors)
 
-    def test_a_row_slides_in_and_the_lantern_dot_pulses(self):
+    def test_a_new_row_is_highlighted_and_the_lantern_dot_pulses(self):
+        """One effect for a new row: the highlight, no slide-in (decided
+        2026-12-13 by the user, UI review)"""
         ada = self.login(self.ada)
         self.watch_classes(ada)
         self.open(self.ada, self.todo, page=ada)
         bob = self.open(self.bob, self.todo)
-        self.never_class(ada, "wb-live-enter")
+        self.never_class(ada, "wb-live-new")
         self.never_class(ada, "is-pulsing")
         self.comment(bob, "Ordered!")
         # The comment is new (a row of a list), and Ada has something unread
-        self.seen_class(ada, "wb-live-enter")
+        self.seen_class(ada, "wb-live-new")
         self.seen_class(ada, "is-pulsing")
         expect(ada.locator("[data-lantern-count]")).to_have_text("1 unread")
-        expect(ada.locator("#live-comments .wb-live-enter")).to_have_count(0)
+        comment = ada.locator("#live-comments .wb-live-new")
+        expect(comment).to_have_count(1)
+        # From the accent's tint (Lake's), not the clients' yellow: the
+        # highlight restarted and held at its start
+        start = """el => {
+          el.classList.remove("wb-live-new")
+          void el.offsetWidth
+          el.classList.add("wb-live-new")
+          const [animation] = el.getAnimations()
+          animation.pause()
+          animation.currentTime = 0
+          return getComputedStyle(el).backgroundColor
+        }"""
+        self.assertEqual(comment.evaluate(start), "rgb(217, 233, 252)")
         self.assertFalse(self.errors)
 
     def test_a_todo_added_and_moved_on_the_board(self):
@@ -772,7 +787,6 @@ class LiveTest(E2ETestCase):
         expect(page.locator("main")).to_contain_text("Order the big tent")
         expect(page.locator("main")).to_contain_text("Pack")
         self.never_class(page, "wb-live-new")
-        self.never_class(page, "wb-live-enter")
 
     def test_the_lantern_count_and_menu(self):
         ada = self.open(self.ada, reverse("projects"), page=self.page)
@@ -794,7 +808,8 @@ class LiveTest(E2ETestCase):
         self.assertFalse(self.errors)
 
     def test_unread_and_read_items_and_one_divider(self):
-        """Unread items have a red dot and bold text, read ones are quiet,
+        """Unread items have a dot in the accent (not red: red is overdue)
+        and bold text, read ones are quiet,
         and one line (not two) separates the groups (specs/lantern.md, "The lantern")"""
         from biwak.activity import lantern
 
@@ -818,6 +833,11 @@ class LiveTest(E2ETestCase):
         def style(locator, prop):
             return locator.evaluate(f"el => getComputedStyle(el).{prop}")
 
+        # Lake's fill, the default accent
+        self.assertEqual(
+            style(unread.locator(".wb-lantern-unread"), "backgroundColor"),
+            "rgb(34, 109, 195)",
+        )
         # Quiet: not bold, and not the unread items' color
         title = read.locator(".wb-lantern-title")
         self.assertLess(int(style(title, "fontWeight")), 600)

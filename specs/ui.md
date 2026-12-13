@@ -119,7 +119,11 @@ read as a verb, binning the project).
 - **Page headers:** all actions in one row at the `btn-sm` height.
 - **One primary button:** the button creating what a page is about is
   primary when it's the page's one such action (new project, message,
-  check-in); elsewhere it's quiet (`btn-quiet`).
+  check-in); elsewhere it's quiet (`btn-quiet`). The chosen part of a
+  switch (a list's List/Board, the message board's order, the people
+  page's filter) is a quiet button in the accent's tint with
+  `aria-current="page"` or `aria-pressed="true"`, never primary (decided
+  2026-12-13 by the user, UI review).
 - **Cards** (2026-11-21: pages looked unstructured): an item's page
   shows its content in one card (the to-do's facts and notes, the doc's
   and the message's text, a check-in answer, `todos.md`, `files.md`); collections are cards or tiles in a
@@ -291,12 +295,37 @@ read as a verb, binning the project).
   none of them for clients (decided 2026-12-13 by the user).
 - **Icons** with `{% icon %}`; a new one goes into
   `frontend/styles/icons.css` (`biwak/test_icons.py` checks).
+- **A neutral bar** (decided 2026-12-13 by the user, UI review: the
+  bar in the accent with an amber rule under it was decoration): the navigation bar is the
+  cards' surface (white in light mode, `#1c1c1f` in dark) with a border
+  below, its links the secondary text, the active one the body color
+  with a 2px underline in the accent's fill; the accent is for that
+  marker, links, primary buttons and selections.
+- **Cool neutrals** (decided 2026-12-13 by the user, UI review: the warm
+  stone `#eeebe4` came from Basecamp, tinted with the accent): the page
+  is one token, `--bs-body-bg`, a light cool grey `#f3f4f6` with white
+  cards; ink `#1f2328`, the secondary text the ink at 68%, borders
+  `#e2e5e9`, fields' borders `#868c96` (3:1 on page and cards), neutral
+  shadows. Dark: the page a neutral near-black `#111113`, cards a step
+  lighter `#1c1c1f`, fields `#151518`, borders `#2f2f34`, fields'
+  borders `#6b6c74`, ink `#e4e5e8`; no violet, nothing warm.
+  `biwak/accounts/test_palette.py` checks text AA and the fields'
+  borders 3:1 on page and cards.
+- **Two shadows, a few radii** (decided 2026-12-13 by the user, UI
+  review): `--wb-shadow` for resting cards, `--wb-shadow-float` for all
+  that floats (menus, the reaction picker, the people picker's and the
+  combobox's lists, the editor's link field and table bar, dialogs, the
+  palette, the modal, the connection and refusal banners, the selection
+  bar, the client tab, the skip link), neutral black, stronger in dark
+  mode. Radii are `--bs-border-radius`, `-sm`, `-lg`, `-pill` or 50%;
+  the project color's small square (`0.15em`, it scales with the text)
+  and the project page's thin line stay as they are.
 - **Colors are palette tokens** (`--wb-palette-*`, `--wb-accent-*`),
   never hard-coded violet; the clients' amber stays out of the palette
   (`keyboard.md`, "The palette of colors").
 - **Danger ink** (`--wb-danger-ink`, also `.text-danger` and invalid
-  fields) instead of Bootstrap's red, which is below AA on the stone
-  page (2026-11-22).
+  fields) instead of Bootstrap's red, which is below AA on the page
+  (2026-11-22).
 - **Dark mode** (2026-11-22): fields a little darker than cards, not
   black (`--wb-field-bg`); dialogs dim the page more
   (`--wb-backdrop`).
@@ -317,7 +346,11 @@ read as a verb, binning the project).
 ## Motion
 
 - **Short and quiet** (`celebrations.md`): 150 to 600 ms, never
-  blocking, nothing on page load, CSS first, one celebration per action.
+  blocking, nothing on page load, CSS first, one celebration per action,
+  one effect per change (decided 2026-12-13 by the user, UI review: no
+  burst of dots, no slide-in beside the highlight, scaling to 1.15 at
+  most). Group headings in the palette are in normal case, not
+  capitals.
 - **`prefers-reduced-motion: reduce` turns every animation off;** the
   scripts then don't intercept at all.
 - **A save that failed shakes** what was changed, side to side for 0.4 s
@@ -328,8 +361,8 @@ read as a verb, binning the project).
 ## Keyboard and accessibility
 
 - **Focus is always visible** (decided 2026-11-22): every button gets a
-  2px outline in the accent's ring color when focused by keyboard
-  (white on the bar), whatever its variant.
+  2px outline in the accent's ring color when focused by keyboard, the
+  bar's links and buttons too, whatever its variant.
 - **"Skip to content"** is the first link of every page, shown when
   focused; `<main id="main">` is its target. Every `<nav>` has a label
   ("Main", "Breadcrumbs", …) and error pages (403, 404, 500) put their

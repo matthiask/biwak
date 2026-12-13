@@ -105,8 +105,9 @@ class Color(models.TextChoices):
     BERRY = "berry", _("Berry")
 
 
-# The colors people may pick as their accent; the others are for projects only
-ACCENT_NAMES = ["heather", "lake", "forest", "glacier", "ember", "alpenglow"]
+# The colors people may pick as their accent; the others are for projects
+# only. The default first (decided 2026-12-13 by the user, UI review)
+ACCENT_NAMES = ["lake", "heather", "forest", "glacier", "ember", "alpenglow"]
 Accent = models.TextChoices(
     "Accent", [(Color(name).name, (name, Color(name).label)) for name in ACCENT_NAMES]
 )
@@ -311,7 +312,7 @@ class User(AbstractBaseUser):
         _("theme"), max_length=10, choices=Theme, default=Theme.AUTO
     )
     accent = models.CharField(
-        _("accent color"), max_length=10, choices=Accent, default=Accent.HEATHER
+        _("accent color"), max_length=10, choices=Accent, default=Accent.LAKE
     )
 
     # The profile image (specs/people.md): 256 pixel WebP in the default

@@ -17,7 +17,7 @@ and pages that update while they're open.
   out of it; a mail or digest with nothing left isn't sent.
 - **Live** on item pages (to-dos, messages, docs, files, check-in
   questions), lists and the board, reactions included. Not the feed or
-  the project page. What's new slides in quietly; nothing moves what
+  the project page. What's new is highlighted quietly; nothing moves what
   you're reading or typing in.
 - **Browser notifications** (Web Push): mentions and assignments only,
   `web-push.md` (built 2026-11-22).
@@ -64,13 +64,15 @@ verification round 2).
 - **An entry:** the item's title, kind icon and project (no client badge:
   calmer, and the item's page shows it, decided 2026-11-21); what
   happened, in the mails' words (`mails.describe()`), with the excerpt
-  where there is one; when. An item with unread notifications has a red
-  dot before its title (`--wb-lantern-dot`, `.wb-lantern-unread`); read
+  where there is one; when. An item with unread notifications has a
+  dot in the accent's fill before its title (`--wb-lantern-dot`,
+  `.wb-lantern-unread`; red before, decided 2026-12-13 by the user, UI
+  review: red means overdue and danger only); read
   ones are quiet (secondary color, not bold), in the menu and on the
   page.
 - **The count is the number of items** with unread notifications, not
   of notifications (decided 2026-11-21: the menu groups by item): the
-  button shows a small red dot without a number, the number is in its
+  button shows a small dot in the accent's fill without a number, the number is in its
   tooltip and screen-reader text and `/lantern/count/`
   (`unread_count()`; `unread_counts()` gives both, counted in the
   database since 2026-11-28: only what needs the order of events, the
@@ -133,7 +135,7 @@ verification round 2).
 - **The favicon** (decided 2026-11-21): with `User.lantern_in_favicon`
   (on by default, in the settings' notifications section) the tab's icon
   shows a dot while something is unread, updated live, drawn on a
-  canvas.
+  canvas in the same color.
 - **Visibility:** listing applies the mails' rules
   (`notifications_for()`, `wanted()`, `mails._deliverable()`): only items
   the person sees now, for clients only events of the time clients saw
@@ -342,8 +344,10 @@ socket per tab: the editor's); its lantern count is fetched on load.
   trashed, or you can’t see it anymore.", with a link back); on lists
   and the board to-dos added, completed, reopened, renamed, moved,
   reordered, trashed, and reactions on rows.
-- **Not disturbing:** new things slide in with a short highlight
-  (`.wb-live-new`); the scroll stays; a region with focus in a field, a
+- **Not disturbing:** new things get a short highlight
+  (`.wb-live-new`, fading from the accent's tint; one effect, no
+  slide-in, and not the clients' yellow: decided 2026-12-13 by the user,
+  UI review); the scroll stays; a region with focus in a field, a
   changed field, an open `<details>` or an open peek waits with "Changed
   meanwhile: shown once you save or close this." and takes over once
   left; several changes within 300 ms are fetched once.
