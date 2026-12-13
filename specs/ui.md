@@ -151,7 +151,13 @@ read as a verb, binning the project).
   inside its card, below a divider. **No card inside a card** (decided
   2026-12-13 by the user, UI review): what sits in a card (the add-to-do
   form in a group) has no border or shadow of its own; spacing sets it
-  apart.
+  apart. **Cards stay where they show the structure** (decided
+  2026-12-13 by the user, UI review: "it's really important that the
+  structure is obvious. I'd rather have cards than a confusing
+  interface"): typography and spacing may do it instead only where the
+  structure stays as obvious. Tried and kept as cards: a list's groups
+  on one surface, the settings' sections without cards (their sections
+  and the parts in them looked alike).
 - **Page width:** pages keep the container's width, except a list's
   board (decided 2026-11-23 by the user: "the project board should use
   the full width of the browser window, at least when the columns do
