@@ -228,11 +228,8 @@ class SettingsForm(Form):
         choices=NotificationLevel.choices,
         widget=forms.RadioSelect,
         help_text=_(
-            "What you're subscribed to automatically. Subscribed, you hear"
-            " about everything on an item; unsubscribe to stop. Everything:"
-            " posts to everybody subscribe you. Only what concerns me: being"
-            " mentioned or assigned and your own things. Never about what you"
-            " do yourself. The activity feed always shows everything."
+            "Everything: every new post in your projects. Only what concerns"
+            " me: mentions, assignments and your own posts."
         ),
     )
     mail_delivery = forms.ChoiceField(
@@ -240,9 +237,8 @@ class SettingsForm(Form):
         choices=MailDelivery.choices,
         widget=forms.RadioSelect,
         help_text=_(
-            "A mail about an item comes ten minutes after its last change;"
-            " the digest at 07:00 with what happened the day before. What"
-            " you read in the lantern before isn't mailed."
+            "Mails come ten minutes after the last change, the digest at"
+            " 07:00. What you've read already isn't mailed."
         ),
     )
     lantern_in_favicon = forms.BooleanField(
@@ -253,11 +249,7 @@ class SettingsForm(Form):
     quiet_hours = forms.BooleanField(
         label=_("Quiet hours"),
         required=False,
-        help_text=_(
-            "Mails and digests wait outside your working days and hours and"
-            " go out as one mail when your working time starts. The lantern"
-            " shows everything as it happens."
-        ),
+        help_text=_("Outside these hours, mails wait until you start."),
     )
     working_days = forms.TypedMultipleChoiceField(
         label=_("Working days"),
@@ -355,12 +347,7 @@ def project_notifications(request, pk):
         request,
         form,
         title=_("Notifications for this project"),
-        intro=_(
-            "Your own level for this project instead of the one in your"
-            " settings: whether posts to everybody and new to-dos in lists"
-            " you follow reach you. The activity feed always shows"
-            " everything."
-        ),
+        intro=_("Overrides your setting for this project."),
         project=project,
         cancel_url=project.get_absolute_url(),
     )
@@ -509,11 +496,8 @@ def item_notifications(request, pk):
         form,
         title=_("Notifications for this list"),
         intro=_(
-            "Your own level for this list instead of the one of the project."
-            " On “Everything” you watch it: you're subscribed to it and"
-            " to every new to-do in it, and hear when to-dos move between its"
-            " groups. To-dos you're subscribed to tell you everything. The"
-            " activity feed always shows everything."
+            "Overrides the project's setting for this list. On “Everything”"
+            " you hear about every new to-do in it."
         ),
         item=item,
         parent=item.parent,

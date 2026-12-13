@@ -527,7 +527,7 @@ def table(*columns):
 notify_option = click.option(
     "--notify-about-everything",
     is_flag=True,
-    help="Notify them of everything new (default: only when tagged).",
+    help="Notify them of everything (default: only what concerns them).",
 )
 
 

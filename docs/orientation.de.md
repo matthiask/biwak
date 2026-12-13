@@ -333,8 +333,8 @@ die sie kennen dürfen. Dich selbst abwesend melden:
 **Personen einladen:** „Personen einladen“ auf der Seite Personen oder
 „Per Mail einladen“ auf der Personenseite eines Projekts (mit diesem
 Projekt gewählt) öffnet ein Formular für mehrere Personen auf einmal.
-Wähle die Projekte, ob sie „Nur wenn markiert“ (der Standard) oder über
-„Alles Neue“ benachrichtigt werden, und fülle eine Zeile pro Person aus: Adresse, Name
+Wähle die Projekte, ob sie über „Nur was mich betrifft“ (der Standard) oder
+„Alles“ benachrichtigt werden, und fülle eine Zeile pro Person aus: Adresse, Name
 (nötig), Organisation (leer: die der Domain der
 Adresse) und Mitarbeitende oder Kund:in. Mitarbeitende, eingeladen von
 jemandem, der kein Admin ist, sind Externe, in einer externen

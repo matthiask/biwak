@@ -446,8 +446,7 @@ audit log), delete only without people. Externals manage none
   email" and "Organizations" in the page header (all quiet, icons only on
   phones). **Each row has its actions in it** (decided 2026-11-22, the
   user: the "…" menu and its modals took too many clicks): the choice of
-  `notifications.md` as a small select ("Only when tagged", "Everything
-  new") where `can_change_notify_choice()` allows it, saving
+  `notifications.md` as a small select ("Only what concerns me", "Everything") where `can_change_notify_choice()` allows it, saving
   itself on change (`frontend/save-on-change.js`,
   `[data-save-on-change]`, posting to `member_notify`; a Save button
   without JavaScript), and for own staff "Remove", which asks first in
@@ -467,7 +466,7 @@ audit log), delete only without people. Externals manage none
   …?", then the projects page. Only own staff (`can_manage_members()`)
   remove people, anybody including themselves; clients and externals
   can't leave (403 on the page and in the API): notifications cover
-  dropping a project or not hearing about it ("Only when tagged", "No
+  dropping a project or not hearing about it ("Only what concerns me", "No
   mails", unsubscribing), and letting clients and externals leave let
   them get around the organization's decisions about who works on a
   project.

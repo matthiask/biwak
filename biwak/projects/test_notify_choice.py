@@ -199,8 +199,8 @@ class PageTest(Fixture, TestCase):
     def test_staff_see_everybodys_choice(self):
         self.client.force_login(self.ada)
         response = self.client.get(self.people_url)
-        self.assertContains(response, "Only when tagged")
-        self.assertContains(response, "Everything new")
+        self.assertContains(response, "Only what concerns me")
+        self.assertContains(response, "Everything")
         self.assertContains(response, f"people/{self.dan.pk}/notify/")
         self.assertContains(response, f"people/{self.cleo.pk}/notify/")
 
@@ -229,8 +229,8 @@ class PageTest(Fixture, TestCase):
         self.assertInHTML(
             f'<select name="notify" id="notify-{self.dan.pk}"'
             ' class="form-select form-select-sm">'
-            '<option value="tagged" selected>Only when tagged</option>'
-            '<option value="default">Everything new</option></select>',
+            '<option value="tagged" selected>Only what concerns me</option>'
+            '<option value="default">Everything</option></select>',
             html,
         )
         self.assertInHTML(
@@ -442,8 +442,8 @@ class CLITest(Fixture, test_cli.CLITest):
     def test_members_show_the_choice(self):
         project_ops.add_member(self.project, self.dan, actor=self.ada, notify="tagged")
         output = self.biwak("members", "--project", self.project.pk).output
-        self.assertIn("only when tagged", output)
-        self.assertIn("everything new", output)
+        self.assertIn("only what concerns me", output)
+        self.assertIn("everything", output)
         data = json.loads(
             self.biwak("members", "--project", self.project.pk, "--json").stdout
         )
@@ -454,12 +454,12 @@ class CLITest(Fixture, test_cli.CLITest):
     def test_add_and_invite(self):
         result = self.biwak("members", "add", self.project.pk, self.bob.pk)
         self.assertEqual(result.exit_code, 0, result.output)
-        self.assertIn("only when tagged", result.output)
+        self.assertIn("only what concerns me", result.output)
         self.assertEqual(self.level(self.bob), NotificationLevel.CONCERNS_ME)
         result = self.biwak(
             "members", "add", self.project.pk, self.dan.pk, "--notify-about-everything"
         )
-        self.assertIn("everything new", result.output)
+        self.assertIn("everything", result.output)
         self.assertEqual(self.level(self.dan), NotificationLevel.EVERYTHING)
         with self.captureOnCommitCallbacks(execute=True):
             result = self.biwak(

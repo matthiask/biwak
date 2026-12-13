@@ -290,7 +290,7 @@ they may know. Setting yourself away: [Notifications](notifications.md).
 **Inviting people:** "Invite people" on the People page, or "Invite by
 email" on a project's people page (with that project chosen), opens one
 form for several people at once. Choose the projects, whether they are
-notified "Only when tagged" (the default) or about "Everything new", and fill a row per person:
+notified about "Only what concerns me" (the default) or "Everything", and fill a row per person:
 address, name (required), organization (left empty:
 the one of the address's domain) and staff or client. Staff invited by
 somebody who isn't an admin are externals, in an external organization

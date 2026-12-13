@@ -361,8 +361,8 @@ class FormTest(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertFalse(User.objects.filter(email="fay@example.net").exists())
 
-    def test_the_everything_new_help_says_what_it_does(self):
-        """The default, "Only when tagged", needs no explaining; the other
+    def test_the_everything_help_says_what_it_does(self):
+        """The default, "Only what concerns me", needs no explaining; the other
         choice does (specs/notifications.md, "Levels"), in the invite and
         the add form"""
         self.client.force_login(self.ada)
@@ -370,8 +370,7 @@ class FormTest(TestCase):
             response = self.client.get(url)
             self.assertContains(
                 response,
-                "Everything new: every new message, doc or file tells the"
-                " person and subscribes them to its comments.",
+                "Everything: they hear about every new message, doc and file.",
             )
             self.assertNotContains(response, "held back")
 

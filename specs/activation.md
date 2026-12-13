@@ -125,7 +125,7 @@ The form is `biwak/projects/invitations.py` with `frontend/invite.js`;
   API (`POST invitations/`, `members/invite/`) and the CLI fill in
   nothing: they keep requiring the name.
 - **The projects:** one set for all rows, those the inviter can open and
-  not archived, with one "Only when tagged / Everything new" choice
+  not archived, with one "Only what concerns me / Everything" choice
   for the round, stored per project. The API's
   `projects/{id}/members/invite/` refuses an archived project too (400,
   verification round 2, 2026-11-28: it invited and mailed). The

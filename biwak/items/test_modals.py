@@ -231,7 +231,7 @@ class NotificationsModalTest(ItemModalBase):
         response = self.client.get(url, headers=MODAL)
         assert_modal(self, response, title="Notifications for this list")
         self.assertContains(response, "As usual (")
-        self.assertContains(response, "activity feed always shows everything")
+        self.assertContains(response, "setting for this list")
         assert_page(self, self.client.get(url), title="Notifications for this list")
         response = self.client.post(url, {"level": "concerns_me"}, headers=MODAL)
         assert_modal_redirect(self, response, self.shared.get_absolute_url())

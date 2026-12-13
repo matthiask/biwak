@@ -10,7 +10,7 @@ from django.utils.translation import gettext_lazy as _
 from django.views.decorators.http import require_POST
 
 from biwak import schedules
-from biwak.accounts.models import Color, User, own_staff
+from biwak.accounts.models import Color, NotificationLevel, User, own_staff
 from biwak.activity import feed
 from biwak.activity.models import Action, Event
 from biwak.files import queries as file_queries
@@ -421,9 +421,11 @@ def project_join(request, pk):
     return redirect(next_url(request) or project)
 
 
+# The same names as the levels in the settings (decided 2026-12-13 by the
+# user: one name per thing)
 NOTIFY_LABELS = {
-    project_ops.NOTIFY_TAGGED: _("Only when tagged"),
-    project_ops.NOTIFY_DEFAULT: _("Everything new"),
+    project_ops.NOTIFY_TAGGED: NotificationLevel.CONCERNS_ME.label,
+    project_ops.NOTIFY_DEFAULT: NotificationLevel.EVERYTHING.label,
 }
 
 
@@ -452,10 +454,7 @@ def notify_field():
         choices=list(NOTIFY_LABELS.items()),
         initial=project_ops.NOTIFY_TAGGED,
         widget=forms.RadioSelect,
-        help_text=_(
-            "Everything new: every new message, doc or file tells the person"
-            " and subscribes them to its comments."
-        ),
+        help_text=_("Everything: they hear about every new message, doc and file."),
     )
 
 
