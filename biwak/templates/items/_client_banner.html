@@ -1,5 +1,5 @@
 {% load biwak i18n %}
-{% if item.is_client_visible %}
+{% if item.is_client_visible and not request.user.is_client %}
   <div class="wb-client-banner" role="note">
     {% icon "eye" %}
     {% translate "Clients can see this." %}

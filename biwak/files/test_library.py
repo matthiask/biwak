@@ -1246,7 +1246,11 @@ class FilePageTest(Fixture, TestCase):
         for user in [self.ada, self.cleo]:
             response = self.page(user)
             self.assertContains(response, "shared.txt")
-            self.assertContains(response, "Clients can see this")
+            # The tab for staff only (decided 2026-12-13 by the user)
+            self.assertEqual(
+                "Clients can see this" in response.content.decode(),
+                not user.is_client,
+            )
             # The storage's URL (specs/files.md, "Downloads")
             self.assertContains(
                 response, self.shared_file.upload.versions.get().file.url

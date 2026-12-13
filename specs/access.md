@@ -844,6 +844,15 @@ the user, verification round 2, `new_list_visible()`). Tests:
 
 Like Basecamp's bright yellow:
 
+- **For staff only** (decided 2026-12-13 by the user): clients never see
+  the badge, the tab or the banner; for them everything they see is
+  visible to them, so the markers say nothing (`client_badge` takes the
+  viewer from the context, the tab and the banner check
+  `request.user.is_client`; the palette's results send
+  `visible_to_clients` false to clients; live updates fetch the page
+  through its view, so they follow). The API and the CLI keep
+  `visible_to_clients` (`biwak/test_client_markers.py`). The mails'
+  first line wasn't part of this decision.
 - A badge on everything visible to clients wherever it's listed (lists,
   to-dos, messages, docs, files, search results, the to-dos by date); not
   in the feed and the lantern (`feed.md`).

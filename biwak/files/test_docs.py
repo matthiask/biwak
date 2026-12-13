@@ -120,7 +120,11 @@ class DocPageTest(Fixture, TestCase):
             self.client.force_login(user)
             for doc in [self.shared, self.nested]:
                 response = self.client.get(doc.get_absolute_url())
-                self.assertContains(response, "Clients can see this")
+                # The tab for staff only (decided 2026-12-13 by the user)
+                self.assertEqual(
+                    "Clients can see this" in response.content.decode(),
+                    not user.is_client,
+                )
                 # Clients edit only docs they created, and watch the others
                 self.assertContains(response, self.url("doc_edit", doc))
                 if user.is_client:

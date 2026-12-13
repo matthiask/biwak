@@ -114,7 +114,7 @@ class PagesTest(ViewsTestCase):
         self.assertContains(response, "Shared question")
         self.assertNotContains(response, "How are you?")
         self.assertNotContains(response, "New check-in")
-        self.assertContains(response, "wb-client-badge")
+        self.assertNotContains(response, "wb-client-badge")
 
     def test_nobody_outside_the_project(self):
         other = project("Secret", all_access=False)
@@ -230,7 +230,7 @@ class PagesTest(ViewsTestCase):
         ops.answer(self.item, user=self.ada, content="Internal answer")
         response = self.get(self.cleo, self.shared.get_absolute_url())
         self.assertContains(response, "Hello from the client")
-        self.assertContains(response, "Clients can see this.")
+        self.assertNotContains(response, "Clients can see this.")
         self.assertNotContains(response, "Show to clients")
         self.assertNotContains(response, self.url("question_edit", self.shared))
         self.assertNotContains(response, "Pause")
@@ -920,7 +920,10 @@ class FormsTest(ViewsTestCase):
         self.post(self.ada, reverse("switch", args=[self.item.pk]), {"visible": "1"})
         self.assertTrue(Item.objects.get(pk=self.item.pk).is_client_visible)
         self.assertContains(
-            self.get(self.cleo, self.item.get_absolute_url()), "Clients can see this."
+            self.get(self.ada, self.item.get_absolute_url()), "Clients can see this."
+        )
+        self.assertEqual(
+            self.get(self.cleo, self.item.get_absolute_url()).status_code, 200
         )
 
 
@@ -993,7 +996,8 @@ class AnsweringPagesTest(ViewsTestCase):
 
     def test_a_client_answers_a_visible_question(self):
         url = self.url("question_answer", self.shared)
-        self.assertContains(self.get(self.cleo, url), "Clients can see this.")
+        self.assertContains(self.get(self.ada, url), "Clients can see this.")
+        self.assertNotContains(self.get(self.cleo, url), "Clients can see this.")
         self.post(self.cleo, url, {"content": "From the client"})
         self.assertTrue(Item.objects.get(kind="answer").is_client_visible)
 

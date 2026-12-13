@@ -67,12 +67,16 @@ Staff never have to guess:
 
 - a **"Clients" badge** next to everything clients can see, wherever it
   is listed (lists, to-dos, messages, docs, files, search results and
-  the to-dos page; the feed and the lantern don't carry it, the item's
-  page does);
-- a **banner** "Clients can see this." on the page of such an item and
-  above its comment and edit forms;
+  the to-dos page; the feed and the lantern don't carry it; where to-dos
+  are grouped under their list, the list's heading has it);
+- a **tab** "Clients can see this." at the window's right edge on the
+  page of such an item, staying while you scroll, and a banner above
+  its forms in a dialog;
 - mails about such items say so in their first line;
 - the filter "Visible to clients" on the feed and the to-dos page.
+
+Clients don't see the badge, the tab or the banner: for them,
+everything they see is visible to them.
 
 ## What clients can do
 

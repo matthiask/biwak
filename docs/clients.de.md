@@ -78,12 +78,17 @@ Mitarbeitende müssen nie raten:
 - ein **Abzeichen „Kund:innen“** neben allem, was Kund:innen sehen
   können, wo immer es aufgeführt ist (Listen, To-dos, Mitteilungen,
   Dokumente, Dateien, Suchergebnisse und die To-do-Seite; die Aktivität
-  und die Laterne haben es nicht, die Seite des Eintrags schon);
-- ein **Banner** „Kund:innen können das sehen.“ auf der Seite eines
-  solchen Eintrags und über seinen Kommentar- und Bearbeitungsformularen;
+  und die Laterne haben es nicht; wo To-dos unter ihrer Liste gruppiert
+  sind, hat es die Überschrift der Liste);
+- ein **Reiter** „Kund:innen können das sehen.“ am rechten Fensterrand
+  auf der Seite eines solchen Eintrags, der beim Scrollen bleibt, und
+  ein Banner über seinen Formularen in einem Dialog;
 - Mails zu solchen Einträgen sagen es in ihrer ersten Zeile;
 - der Filter „Für Kund:innen sichtbar“ in der Aktivität und auf der
   To-do-Seite.
+
+Kund:innen sehen weder das Abzeichen noch den Reiter oder das Banner:
+Für sie ist alles, was sie sehen, für sie sichtbar.
 
 ## Was Kund:innen tun können
 

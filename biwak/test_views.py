@@ -77,7 +77,8 @@ class ViewsTest(TestCase):
         self.assertEqual(Item.objects.get(pk=self.todo.pk).parent, self.shared)
 
     def test_a_client_on_a_visible_list(self):
-        """The badge and the banner, none of staff's controls"""
+        """None of staff's controls, nor the badge and the tab: for clients
+        everything is visible to them (decided 2026-12-13 by the user)"""
         ops.create_group(todolist=self.shared.todolist, title="Soon")
         self.client.force_login(self.ada)
         response = self.client.get(self.shared.get_absolute_url())
@@ -89,9 +90,9 @@ class ViewsTest(TestCase):
         self.assertContains(response, "wb-group-menu")
         self.client.force_login(self.cleo)
         response = self.client.get(self.shared.get_absolute_url())
-        self.assertContains(response, "wb-client-badge")
-        self.assertContains(response, "Clients can see this.")
         for absent in [
+            "wb-client-badge",
+            "Clients can see this",
             "Hide from clients",
             "Show to clients",
             "Edit list…",
@@ -104,8 +105,8 @@ class ViewsTest(TestCase):
         # Their own to-do's page too
         own = ops.create_todo(todolist=self.shared, title="Mine", creator=self.cleo)
         response = self.client.get(own.get_absolute_url())
-        self.assertContains(response, "wb-client-badge")
-        self.assertContains(response, "Clients can see this")
+        self.assertContains(response, "Mine")
+        self.assertNotContains(response, "Clients can see this")
         self.assertNotContains(response, "Show to clients")
 
     def test_limited_project(self):

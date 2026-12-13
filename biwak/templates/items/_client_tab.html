@@ -4,8 +4,9 @@
   edge that stays while scrolling (like Basecamp's), instead of a banner
   above the page and above the comment form. Forms in modals keep the banner
   (items/_client_banner.html): the dialog covers the page.
+  Not for clients: for them everything they see is visible to them.
 {% endcomment %}
-{% if item.is_client_visible %}
+{% if item.is_client_visible and not request.user.is_client %}
   <div class="wb-client-tab" role="note">
     {% icon "eye" %}
     {% translate "Clients can see this." %}

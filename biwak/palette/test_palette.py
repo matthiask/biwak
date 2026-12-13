@@ -120,6 +120,19 @@ class JumpsTest(PaletteBase):
             ],
         )
 
+    def test_clients_get_no_client_badges(self):
+        """For them everything is visible to them (decided 2026-12-13 by
+        the user, specs/access.md, "Making it obvious")"""
+        results = self.jump(self.cleo, "tent")
+        self.assertFalse(any(r["visible_to_clients"] for r in results))
+        Bookmark.objects.create(user=self.cleo, item=self.message)
+        Bookmark.objects.create(user=self.ada, item=self.message)
+        for user, badge in [(self.cleo, False), (self.ada, True)]:
+            with self.subTest(user=user):
+                self.client.force_login(user)
+                bookmarks = self.client.get("/palette/").json()["bookmarks"]
+                self.assertIs(bookmarks[0]["visible_to_clients"], badge)
+
     def test_a_client_of_another_project_finds_that_project_only(self):
         self.assertEqual(self.titles(self.eve, "tent"), ["Tent office"])
 
