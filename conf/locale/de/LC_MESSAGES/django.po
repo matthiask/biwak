@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Biwak\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-13 10:14+0100\n"
+"POT-Creation-Date: 2026-12-13 10:15+0100\n"
 "PO-Revision-Date: 2026-11-22 14:00+0100\n"
 "Last-Translator: Biwak\n"
 "Language-Team: German\n"
@@ -1290,7 +1290,7 @@ msgstr "Zum ersten Mal gefragt am"
 msgid "Time of day"
 msgstr "Uhrzeit"
 
-#: biwak/activity/history.py
+#: biwak/activity/history.py biwak/templates/checkins/question.html
 msgid "Paused"
 msgstr "Pausiert"
 
@@ -2110,7 +2110,7 @@ msgstr "Person"
 msgid "Everybody"
 msgstr "Alle"
 
-#: biwak/activity/views.py
+#: biwak/activity/views.py biwak/templates/teams/team_detail.html
 msgid "Team"
 msgstr "Team"
 
@@ -3688,7 +3688,7 @@ msgid "assigned to"
 msgstr "zugewiesen an"
 
 #: biwak/items/by_due.py biwak/items/filters.py biwak/teams/models.py
-#: biwak/teams/picking.py biwak/templates/teams/team_detail.html
+#: biwak/teams/picking.py
 msgid "team"
 msgstr "Team"
 
@@ -3807,6 +3807,8 @@ msgstr "Niemand aktiv"
 #: biwak/items/filters.py
 #: biwak/templates/organizations/organization_detail.html
 #: biwak/templates/organizations/people.html
+#: biwak/templates/organizations/person.html
+#: biwak/templates/teams/team_detail.html
 msgid "Inactive"
 msgstr "Inaktiv"
 
@@ -5005,7 +5007,7 @@ msgstr "Gib die Microsoft-Tenant-ID der Organisation ein."
 msgid "Only admins change how an organization signs in."
 msgstr "Nur Admins ändern, wie sich eine Organisation anmeldet."
 
-#: biwak/organizations/people.py biwak/templates/teams/team_detail.html
+#: biwak/organizations/people.py
 msgid "client"
 msgstr "Kund:in"
 
@@ -5809,6 +5811,7 @@ msgstr "Team oder Kund:in"
 #: biwak/projects/invitations.py
 #: biwak/templates/organizations/organization_detail.html
 #: biwak/templates/projects/_people_groups.html
+#: biwak/templates/teams/team_detail.html
 msgid "Client"
 msgstr "Kund:in"
 
@@ -6788,8 +6791,7 @@ msgstr "Niemand mit der ID %(ids)s."
 msgid "%(team)s was deleted meanwhile."
 msgstr "%(team)s wurde inzwischen gelöscht."
 
-#: biwak/teams/picking.py biwak/templates/organizations/person.html
-#: biwak/templates/teams/team_detail.html
+#: biwak/teams/picking.py
 msgid "inactive"
 msgstr "inaktiv"
 
@@ -7966,8 +7968,8 @@ msgid "No links yet."
 msgstr "Noch keine Links."
 
 #: biwak/templates/bookmarks/bookmarks.html
-msgid "Nothing bookmarked yet. Use the bookmark icon on a project or an item."
-msgstr "Noch keine Lesezeichen. Verwende das Lesezeichen-Symbol bei einem Projekt oder einem Eintrag."
+msgid "Nothing bookmarked yet. Use the bookmark icon on a project, list, to-do, message, doc, file, folder or check-in."
+msgstr "Noch keine Lesezeichen. Verwende das Lesezeichen-Symbol bei einem Projekt, einer Liste, einem To-do, einer Mitteilung, einem Dokument, einer Datei, einem Ordner oder einem Check-in."
 
 #: biwak/templates/checkins/_due.html
 #: biwak/templates/checkins/project_checkins.html
@@ -8070,7 +8072,6 @@ msgid "Resume all paused"
 msgstr "Alle pausierten fortsetzen"
 
 #: biwak/templates/checkins/project_checkins.html
-#: biwak/templates/checkins/question.html
 msgid "paused"
 msgstr "pausiert"
 
@@ -8278,8 +8279,8 @@ msgid "The first version"
 msgstr "Die erste Version"
 
 #: biwak/templates/files/doc_versions.html
-msgid "current"
-msgstr "aktuell"
+msgid "Current"
+msgstr "Aktuell"
 
 #: biwak/templates/files/file.html biwak/templates/files/message.html
 #: biwak/templates/items/todo.html
@@ -9566,8 +9567,8 @@ msgstr "Noch keine Vorlagen."
 
 #: biwak/templates/projects/trash.html
 #, python-format
-msgid "Trashed items are deleted for good after %(days)s days, with everything in them."
-msgstr "Einträge im Papierkorb werden nach %(days)s Tagen endgültig gelöscht, mit allem, was darin ist."
+msgid "Items here are deleted for good after %(days)s days."
+msgstr "Einträge hier werden nach %(days)s Tagen endgültig gelöscht."
 
 #: biwak/templates/projects/trash.html
 #, python-format

@@ -157,7 +157,7 @@ class PageTest(Base):
                 self.assertContains(response, f"left on {date_format(LEFT_ON)}")
                 waiting = self.client.get(f"/people/{self.wade.pk}/")
                 self.assertNotContains(waiting, "left on")
-                self.assertContains(waiting, "inactive")
+                self.assertContains(waiting, "Inactive")
 
     def test_clients_and_externals_see_their_pages_as_before(self):
         for viewer in [self.pia, self.chris]:
@@ -165,7 +165,7 @@ class PageTest(Base):
                 self.client.force_login(viewer)
                 response = self.client.get(f"/people/{self.lena.pk}/")
                 self.assertContains(response, "Lena Example")
-                self.assertContains(response, "inactive")
+                self.assertContains(response, "Inactive")
                 self.assertNotContains(response, "left on")
 
 

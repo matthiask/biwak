@@ -1052,7 +1052,7 @@ class VersionsTest(Fixture, TestCase):
     def test_staff_see_the_list_and_the_versions(self):
         self.client.force_login(self.ada)
         response = self.client.get(self.url("doc_versions", self.shared))
-        self.assertContains(response, "current")
+        self.assertContains(response, "Current")
         self.assertEqual(len(response.context["versions"]), 3)
         oldest = self.versions[-1]
         response = self.client.get(self.url("doc_version", self.shared, oldest.pk))
