@@ -5189,3 +5189,20 @@ activity 0038's history: dropped and made again.
 13. The to-dos page (no live updates): a to-do reopened where its
     position was taken moves to the end there too (fetching the page)?
     Recommended: yes.
+
+**Decided** (2026-12-13, the user): all as recommended: the importer's
+pause is its own ("Biwak paused …") (1); unarchiving or restoring makes
+earlier occurrences not due, as resuming (2); a pause that skipped no
+scheduled date keeps today's question due (3); someone subscribed only
+by an assignment taken back within the minute gets no mail and no
+lantern entry either (4); the menu and the unread page may differ (5,
+no change); the next to-do of a repeating one gets its mentions as a
+copy's (6); an answer's typed row dropped by an edit goes back to
+`copied` while the title mentions the person (7); the API resolves
+mentions and makes labels safe in questions' and folders' titles (8);
+the weekly-summary skill tells a client the post is visible to the
+project's clients (9); the triage skill lists check-ins waiting for an
+answer under "act" (10); a skip by unsubscribing of a person without
+mails doesn't wait (11); a skipped, unread notification waits only for
+7 days from the adding, at every merge (12); the to-dos page moves a
+to-do reopened where its position was taken to the end too (13).
