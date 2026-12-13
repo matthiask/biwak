@@ -8,7 +8,7 @@ decided 2026-11-28 by the user).
 **Status:** spec written (2026-11-28); rounds 1, 2 and 3 run on
 2026-11-28; round 2's questions were answered and built the same day,
 round 3's too; rounds 4 and 5 and a second check of the risks run,
-decided and built on 2026-11-29; round 6 run, decided and built on 2026-11-29; round 7 run, decided and built on 2026-11-29; round 8 run, decided and built on 2026-11-29; round 9 run, decided and built on 2026-11-29; round 12 run, decided and built on 2026-12-02; round 13 run, decided and built on 2026-12-02, its and round 12's risks checked, decided and built the same day; round 14 run, decided and built on 2026-12-03, its risks checked, decided and built the same day; round 15 run, decided and built on 2026-12-04; rounds 16 and 17 and their risks run, decided and built the same day; round 18 run, decided and built on 2026-12-05; round 19 run, decided and built on 2026-12-07; round 20 run, decided and built on 2026-12-08; round 21 run, decided and built on 2026-12-08; round 22 run, decided and built on 2026-12-09; round 23 run, decided and built on 2026-12-09, its risks checked the same day, decided and built on 2026-12-10; round 24 run, decided and built on 2026-12-10; round 25 run, decided and built on 2026-12-11; round 26 run, decided and built on 2026-12-11; round 27 run, decided and built on 2026-12-13. What's open now is under "Open now";
+decided and built on 2026-11-29; round 6 run, decided and built on 2026-11-29; round 7 run, decided and built on 2026-11-29; round 8 run, decided and built on 2026-11-29; round 9 run, decided and built on 2026-11-29; round 12 run, decided and built on 2026-12-02; round 13 run, decided and built on 2026-12-02, its and round 12's risks checked, decided and built the same day; round 14 run, decided and built on 2026-12-03, its risks checked, decided and built the same day; round 15 run, decided and built on 2026-12-04; rounds 16 and 17 and their risks run, decided and built the same day; round 18 run, decided and built on 2026-12-05; round 19 run, decided and built on 2026-12-07; round 20 run, decided and built on 2026-12-08; round 21 run, decided and built on 2026-12-08; round 22 run, decided and built on 2026-12-09; round 23 run, decided and built on 2026-12-09, its risks checked the same day, decided and built on 2026-12-10; round 24 run, decided and built on 2026-12-10; round 25 run, decided and built on 2026-12-11; round 26 run, decided and built on 2026-12-11; round 27 run, decided and built on 2026-12-13; round 28 run on 2026-12-13. What's open now is under "Open now";
 the rounds below are the history (each open list says where it was
 settled).
 
@@ -4909,3 +4909,102 @@ new browser tests ran first in CI.
 stay joined with ", " ("assigned you, Dan"); the agent skills
 biwak-triage and biwak-weekly-summary leave out "[clients]" when the
 user is a client (`is_client` from `biwak me --json`), CLI 0.102.6.
+
+### Round 28 (2026-12-13): round 27's fixes
+
+Four areas, an agent each, read-only in the `biwak-verify-*` worktrees
+at `6a304729` (`main`, not deployed: production at `bbbea71d`): the
+joined creation-and-assignment lines; to-dos over time (reopening,
+positions, the completed row, merges); search, mentions and copies;
+clients and check-ins over time. Every bug shown with a throwaway test
+by the agents (the to-dos page's "undefined" read in the script); the
+lines read again in this session. Held: clients' filtering of joined
+lines, reading and "Mark as unread" on the whole item, pushes, the API
+and CLI's raw notifications; `reopen()`'s positions from every entry
+point (renumbering, groups deleted, merges, copies, the repeating next
+one, concurrent reopens), `refused_drag()`, `next()` around id-less
+rows, Shift+x during the collapse, `leaving()`; copies' silent rows
+telling nobody (also after edits), found by current names by staff and
+clients, moved or made internal following the page, `UNESCAPED_SQL`
+against `mentions.matches()`, feed subjects; `X-Biwak-Client` per
+request from the token's person, externals `0`, mails to clients
+without the marker, the clients' eye, "Edit answer", the empty project,
+`due()` without paused, trashed or internal questions.
+
+**To fix**
+
+1. Feed and project page: a to-do taken on, given up and taken on again
+   within the minute reads as unassigned: every assignment of the minute
+   joins the creation's line (`activity/feed.py:814-833`), below the
+   newer removal.
+2. Timeline: the same shows only "Ada gave this up"; `_with_creation()`
+   hides every self-assignment by the creator within the minute
+   (`activity/timeline.py:582-591`); assigned to Bob then taken on
+   shows only "Ada assigned Bob".
+3. Mails, digests, lantern: the joined line sits at the newest
+   assignment's place (`activity/mails.py:263`), after a comment or edit
+   made in between.
+4. Lantern page and menu: the joined line split by a page's edge
+   ("assigned you." here, "added it." on the next) or `MENU_READ`'s
+   cut (`lantern.py:642,821`; `prepare_joined()` only for bookmarks and
+   pushes).
+5. Merging lists: round 27's "hidden at the merge"
+   (`items/operations.py:4180-4194`) loses an unread notification
+   skipped while the list was hidden or trashed and shown or restored
+   before the merge, and counts a client removed from the project as
+   waiting (the target's watchers told).
+6. To-dos page and Home: completed then reopened in place, a row gets
+   `data-select-row="undefined"` (`_due_row.html:2` has no `data-todo`,
+   `celebrate.js:69-74`); the selection bar then answers 404 for the
+   whole selection.
+7. CLI: a client still gets "Clients can see this …" on stderr
+   (`todos.py:894`, `checkins.py:146`, `files.py:570`,
+   `notifications.py:94`; before any request on `--visible`:
+   `files.py:361,533`, `messages.py:141`).
+
+**Risks** (not shown): `prepare_joined()` building names twice (25, 29,
+33 queries for 1–3 bookmarked joined to-dos, 21 without); `_names()` in
+the user table's order, not the assignees'; "Assign…" within the
+creation's minute joined in the digest only; a creation and assignment
+across the digest's midnight; someone else reopening my just-completed
+row shows it twice for up to 5 seconds (`live.js:336-343`); reopening
+from the completed section leaves a server-rendered "All done."
+(`celebrate.js:162`, `openRows()`); a row reopened in place where the
+server put it at the end, a drop next to it then going to the end; a
+drag waiting for the lock moves a to-do completed meanwhile
+(`_read_again()` doesn't check completion); a completion during a live
+update missing from the completed section until the next; answers'
+titles (their question's) without `Mention` rows; a deleted person's
+mention showing a raw pre-round-7 address label; an old CLI printing
+`[clients]` to clients, a new CLI against an older server; the admins'
+all-projects page counting client organizations by `is_active`.
+
+**Questions**
+
+1. The joined line at the creation's place, as the feed? Recommended:
+   yes.
+2. People unassigned again within the minute left out of the joined
+   line (lantern, mails, pushes, feed)? Recommended: yes.
+3. The timeline hides only the self-assignment made with the creation?
+   Recommended: yes.
+4. The lantern page looks up a creation beyond its edge; the menu's
+   `MENU_READ` cut accepted? Recommended: yes.
+5. Merging: why a notification was skipped stored (hidden for now or
+   not) and the carry deciding by it? Recommended: yes.
+6. Pausing and resuming a check-in tell subscribers "Ada changed it."
+   (`checkins/operations.py:364,378`, `EDITED` not silent): silent?
+   Recommended: silent.
+7. Resuming: an occurrence asked before the pause due again (Home, the
+   project page, `me/checkins/due/`, `biwak checkins due`)? Recommended:
+   no.
+8. A paused check-in answered through the mail's link, the API, the CLI
+   and replies by mail? Recommended: still allowed (answering late is
+   fine; only the header stops offering it).
+9. The biwak-from-mail skill leaves out "whether clients can see it" for
+   a client? Recommended: yes.
+10. Reopened in place where the server put it at the end: its own tab
+    moves it there? Recommended: yes.
+11. A mention typed into a copy that already mentions the person stays
+    silent, as in originals? Recommended: yes.
+12. Questions', folders' and answers' titles get `Mention` rows (silent
+    for answers' copied titles)? Recommended: yes.
