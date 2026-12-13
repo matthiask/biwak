@@ -158,7 +158,13 @@ read as a verb, binning the project).
   projects "All to-dos" and the bookmark (decided 2026-12-13 by the
   user, UI review). Every
   item's page does this (`wb-page-actions is-compact`, `.wb-label` and a
-  `title` on every button with an icon; 2026-11-22). Grids go to one
+  `title` on every button with an icon; 2026-11-22), except a to-do's
+  "Complete", which keeps its label (`.wb-label-kept`; decided
+  2026-12-13 by the user, UI review: its check alone read as an empty
+  square next to the pencil; it's the page's action). Drag handles stay
+  on phones and touch screens: dragging rows, groups and lists works
+  only by the handle there (Sortable's `handle`, `frontend/todos.js`,
+  `sortable-order.js`; checked 2026-12-13, UI review). Grids go to one
   column.
 - **Floating disclosures** (menus, the reaction picker, the people
   picker's list) close on a click elsewhere and Escape (`data-dismiss`;
