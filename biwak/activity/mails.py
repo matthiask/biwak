@@ -5,6 +5,7 @@ item once its newest notification is 10 minutes old, or a daily digest at
 import datetime as dt
 import logging
 import re
+from collections import UserList
 from email.utils import formataddr, make_msgid, parseaddr
 from itertools import groupby
 from urllib.parse import urlsplit
@@ -202,16 +203,25 @@ def _assignment(event, user, actor):
     return text % {"actor": actor, "people": people}
 
 
-def created_and_assigned(assignments, user, *, mentioned=False):
+def created_and_assigned(assignments, user, *, mentioned=False, left_out=()):
     """One line for a to-do and its assignments made with it (``feed.
     WITH_CREATION``, oldest first): "Dan added it and assigned you." (decided
     2026-12-13 by the user, UI review: "Dan assigned you." and "Dan added
     it." for one change), everybody they assigned named once ("… assigned
-    you, Cleo.", decided 2026-12-13 by the user, verification round 27);
-    ``mentioned``: "(and mentioned you)", as an assignment's line says it"""
+    you, Cleo.", decided 2026-12-13 by the user, verification round 27),
+    not those ``left_out`` (taken off again within the minute, decided
+    2026-12-13 by the user, verification round 28); ``mentioned``: "(and
+    mentioned you)", as an assignment's line says it"""
     first = assignments[0]
     actor = first.actor_name
-    ids = feed.joined_assignees(assignments)
+    ids = feed.joined_assignees(assignments, left_out)
+    if not ids:
+        text = (
+            _("%(actor)s added it (and mentioned you).")
+            if mentioned
+            else _("%(actor)s added it.")
+        )
+        return text % {"actor": actor}
     if first.actor_id is not None and ids == [first.actor_id]:
         text = (
             _("%(actor)s added it and took it on (and mentioned you).")
@@ -235,23 +245,31 @@ def created_and_assigned(assignments, user, *, mentioned=False):
     return text % {"actor": actor, "people": people}
 
 
+class Joined(UserList):
+    """A to-do's creation and the assignments made with it, notifications
+    oldest first (``join_creations()``); ``left_out``: the IDs of the people
+    taken off again within the minute"""
+
+    def __init__(self, notifications, left_out=()):
+        super().__init__(notifications)
+        self.left_out = set(left_out)
+
+
 def join_creations(notifications):
     """The to-dos' creations among ``notifications`` with the assignments
-    their creator made with them (``feed.made_with()``), told as one line
-    (``created_and_assigned()``): ``{newest assignment: [creation,
-    assignments oldest first …]}``, the line at the newest assignment's
-    place, the others left out. The lantern, the mails, the digest and the
-    pushes say it so (decided 2026-12-13 by the user, verification round
-    27)."""
+    their creator made with them (``feed.joined_with()``), told as one line
+    (``created_and_assigned()``): ``{creation: Joined([creation,
+    assignments oldest first …])}``, the line at the creation's place
+    (decided 2026-12-13 by the user, verification round 28), the others
+    left out. The lantern, the mails, the digest and the pushes say it so
+    (decided 2026-12-13 by the user, verification round 27)."""
     creations = {
         (n.event.item_id, n.event.actor_id): n
         for n in notifications
         if n.event.action == Action.CREATED and n.event.actor_id is not None
     }
-    joined = {}
-    for notification in sorted(
-        notifications, key=lambda n: (n.event.created_at, n.event.pk)
-    ):
+    candidates = {}
+    for notification in notifications:
         event = notification.event
         created = creations.get((event.item_id, event.actor_id))
         if (
@@ -259,8 +277,21 @@ def join_creations(notifications):
             and created is not None
             and feed.made_with(event, created.event.created_at)
         ):
-            joined.setdefault(created.pk, [created]).append(notification)
-    return {group[-1]: group for group in joined.values()}
+            candidates.setdefault(created, []).append(notification)
+    removals = feed.removals([created.event for created in candidates])
+    joined = {}
+    for created, assigned in candidates.items():
+        events, left_out = feed.joined_with(
+            created.event,
+            [n.event for n in assigned],
+            removals.get(created.event.item_id, ()),
+        )
+        by_event = {n.event.pk: n for n in assigned}
+        if events:
+            joined[created] = Joined(
+                [created, *(by_event[e.pk] for e in events)], left_out
+            )
+    return joined
 
 
 def joined_line(group, user, *, mentioned=False):
@@ -270,6 +301,7 @@ def joined_line(group, user, *, mentioned=False):
         [n.event for n in group[1:]],
         user,
         mentioned=mentioned and mentions_in(group, user),
+        left_out=group.left_out,
     )
 
 
@@ -461,16 +493,16 @@ def _other(event, user, actor):
 
 def joined_lines(notifications, user):
     """``(lines, left out)``: the one line of each creation and its
-    assignments (``join_creations()``) by the notification saying it, and
+    assignments (``join_creations()``) by the creation's notification, and
     the IDs of the notifications it says too, as the lantern does (decided
     2026-12-13 by the user, verification round 27)"""
     joined = join_creations(notifications)
     return (
         {
-            newest.pk: joined_line(group, user, mentioned=True)
-            for newest, group in joined.items()
+            created.pk: joined_line(group, user, mentioned=True)
+            for created, group in joined.items()
         },
-        {n.pk for group in joined.values() for n in group[:-1]},
+        {n.pk for group in joined.values() for n in group[1:]},
     )
 
 

@@ -750,7 +750,10 @@ large).
   added it and assigned you, Dan." ("… (and mentioned you)." when one
   of them mentions the reader), not a line each
   (`mails.joined_lines()`, decided 2026-12-13 by the user, verification
-  round 27), in a mail per change and in digests alike. Clients aren't told where an item
+  round 27), in a mail per change and in digests alike, at the
+  creation's place, without those taken off again within the minute
+  (the lantern's rule, decided 2026-12-13 by the user, verification
+  round 28). Clients aren't told where an item
   moved (notifications of moves from before moving became silent): the
   name may be internal.
 - **Headers:** `From: "Ada Lovelace (Biwak)" <DEFAULT_FROM_EMAIL>`;

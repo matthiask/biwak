@@ -80,9 +80,10 @@ und „Nur Erwähnungen“.
 - **Einem Link in einer Mail oder einer Push-Benachrichtigung folgen
   liest ihn.**
 - **Ein neues To-do und die Personen, denen es gleich zugewiesen
-  wurde,** sind eine Zeile: „Ada hat es hinzugefügt und dir, Dan
-  zugewiesen.“, auch in Mails, Zusammenfassungen und
-  Push-Benachrichtigungen.
+  wurde,** sind eine Zeile, dort, wo das To-do hinzugefügt wurde: „Ada
+  hat es hinzugefügt und dir, Dan zugewiesen.“, auch in Mails,
+  Zusammenfassungen und Push-Benachrichtigungen. Wer gleich wieder
+  entfernt wurde, wird nicht genannt.
 - Einträge mit Lesezeichen und Benachrichtigungen bleiben in einem
   Abschnitt „Lesezeichen“, und Zeilen auf dem Start mit ungelesenen
   Benachrichtigungen sind markiert.

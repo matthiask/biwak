@@ -928,3 +928,47 @@ class CreatedAndAssignedTest(MailsBase):
         (message,) = [m for m in mail.outbox if m.to == [self.bob.email]]
         self.assertIn("  Ada Example added it and took it on.\n", message.body)
         self.assertNotIn("Ada Example added it. ", message.body)
+
+    def test_at_the_creations_place(self):
+        """The one line sits where the to-do was added, in a mail per change
+        and in the digest (decided 2026-12-13 by the user, verification
+        round 28)"""
+        dan = person("Dan")
+        todo = self.create(assignees=[self.bob])
+        self.act(lambda: ops.update_todo(todo, actor=self.ada, title="Newer"))
+        self.act(lambda: ops.assign(todo, [dan], actor=self.ada))
+        body = self.body()
+        self.assertLess(
+            body.index("Ada Example added it and assigned you, Dan Example."),
+            body.index("Ada Example changed it."),
+        )
+        self.bob.mail_delivery = MailDelivery.DIGEST
+        self.bob.save()
+        other = self.create(assignees=[self.bob])
+        self.act(lambda: ops.update_todo(other, actor=self.ada, title="Other"))
+        self.act(lambda: ops.assign(other, [dan], actor=self.ada))
+        self.send(timezone.localtime() + dt.timedelta(days=1, hours=1))
+        (message,) = [m for m in mail.outbox if m.to == [self.bob.email]]
+        self.assertIn(
+            "Ada Example added it and assigned you, Dan Example. Ada Example"
+            " changed it.",
+            " ".join(message.body.split()),
+        )
+
+    def test_taken_off_again(self):
+        """Those taken off again within the minute aren't named (decided
+        2026-12-13 by the user, verification round 28)"""
+        dan = person("Dan")
+        todo = self.create(assignees=[self.bob, dan])
+        self.act(lambda: ops.unassign(todo, [dan], actor=self.ada))
+        body = self.body()
+        self.assertIn("Ada Example added it and assigned you.", body)
+        self.assertNotIn("Dan", body)
+
+    def test_nobody_left(self):
+        dan = person("Dan")
+        todo = self.create(notes=f"Ask {mentions.syntax(self.bob)}", assignees=[dan])
+        self.act(lambda: ops.unassign(todo, [dan], actor=self.ada))
+        body = self.body()
+        self.assertIn("Ada Example added it (and mentioned you).", body)
+        self.assertNotIn("assigned", body)

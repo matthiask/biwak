@@ -299,9 +299,13 @@ def unread_count(user):
     return unread_counts(user)[1]
 
 
-def prepare(notifications, user):
+def prepare(notifications, user, *, partners=None):
     """What the entries show: the excerpts, the list a to-do moved to,
-    whether the person was mentioned"""
+    whether the person was mentioned. A to-do's creation says the one line
+    of it and the assignments made with it, which are left out of the
+    entry (``by_item()``); with ``partners`` (``prepare_joined()``) each of
+    the ``notifications`` says it, the partners being the person's
+    notifications of the rest."""
     from biwak.activity.mails import (
         adding_mentions,
         describe,
@@ -313,7 +317,26 @@ def prepare(notifications, user):
     events = [n.event for n in notifications]
     feed.add_excerpts(events)
     feed.add_target_lists(events, user)
-    joined = join_creations(notifications)
+    # Assigned as it was created: one line in place of the creation and
+    # every assignment made with it, at the creation's place (decided
+    # 2026-12-13 by the user, UI review and verification rounds 27 and 28)
+    if partners is None:
+        saying = {
+            created.pk: group
+            for created, group in join_creations(notifications).items()
+        }
+    else:
+        saying = {
+            n.pk: group
+            for group in join_creations([*notifications, *partners]).values()
+            for n in group
+        }
+    hidden = (
+        set()
+        if partners is not None
+        else {n.pk for group in saying.values() for n in group[1:]}
+    )
+    lines = {}
     for notification in notifications:
         event = notification.event
         # An assignment's line says it itself ("and mentioned you"); to-dos
@@ -328,23 +351,29 @@ def prepare(notifications, user):
             and event.action != Action.ASSIGNED
         )
         notification.shows_mentioned = notification.mentioned
-        # The mails' wording; a reaction (never mailed) with what it says
-        notification.line = (
-            _("%(actor)s reacted %(content)s")
-            % {"actor": event.actor_name, "content": event.data.get("content", "")}
-            if event.action == Action.REACTED
-            else describe(event, user)
-        )
-        # Assigned as it was created: one line in place of the creation and
-        # every assignment made with it, the others left out of the entry
-        # (``by_item()``; decided 2026-12-13 by the user, UI review and
-        # verification round 27)
-        if group := joined.get(notification):
-            notification.line = joined_line(group, user)
-            notification.with_creation = group[:-1]
+        if group := saying.get(notification.pk):
+            if id(group) not in lines:
+                lines[id(group)] = joined_line(group, user)
+            notification.line = lines[id(group)]
+            if partners is None:
+                notification.with_creation = group[1:]
             # Mentioned in the to-do or by an assignment: still said, with
             # the one line
             notification.shows_mentioned = mentions_in(group, user)
+        elif notification.pk in hidden:
+            # Said by the creation's line, never shown
+            notification.line = ""
+        else:
+            # The mails' wording; a reaction (never mailed) with what it says
+            notification.line = (
+                _("%(actor)s reacted %(content)s")
+                % {
+                    "actor": event.actor_name,
+                    "content": event.data.get("content", ""),
+                }
+                if event.action == Action.REACTED
+                else describe(event, user)
+            )
         # A link to where it applies (its address shows on hovering, it
         # opens in a new tab); following it posts to ``read_url`` in the
         # background, which reads the item's notifications
@@ -360,28 +389,21 @@ def prepare_joined(notifications, user):
     it (``mails.join_creations()``) from the person's notifications of
     them, also those not among ``notifications`` (decided 2026-12-13 by
     the user, verification round 27)"""
-    from biwak.activity.mails import join_creations, joined_line, mentions_in
-
-    prepare(notifications, user)
     near = models.Q()
     for notification in notifications:
         event = notification.event
         if event.action in {Action.CREATED, Action.ASSIGNED} and event.actor_id:
             near |= models.Q(event__item=event.item_id, event__actor=event.actor_id)
-    if not near:
-        return notifications
-    asked = {n.pk: n for n in notifications}
-    partners = list(
-        notifications_for(user)
-        .filter(near, event__action__in=[Action.CREATED, Action.ASSIGNED])
-        .exclude(pk__in=asked)
+    partners = (
+        list(
+            notifications_for(user)
+            .filter(near, event__action__in=[Action.CREATED, Action.ASSIGNED])
+            .exclude(pk__in=[n.pk for n in notifications])
+        )
+        if near
+        else []
     )
-    for group in join_creations([*notifications, *partners]).values():
-        shown = [asked[n.pk] for n in group if n.pk in asked]
-        for notification in shown:
-            notification.line = joined_line(group, user)
-            notification.shows_mentioned = mentions_in(group, user)
-    return notifications
+    return prepare(notifications, user, partners=partners)
 
 
 def unread_by_item(user, item_ids):

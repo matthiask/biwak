@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Biwak\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-13 16:49+0100\n"
+"POT-Creation-Date: 2026-12-13 20:27+0100\n"
 "PO-Revision-Date: 2026-11-22 14:00+0100\n"
 "Last-Translator: Biwak\n"
 "Language-Team: German\n"
@@ -1480,6 +1480,16 @@ msgstr "%(actor)s hat es jemandem zugewiesen."
 
 #: biwak/activity/mails.py
 #, python-format
+msgid "%(actor)s added it (and mentioned you)."
+msgstr "%(actor)s hat es hinzugefügt (und dich erwähnt)."
+
+#: biwak/activity/mails.py
+#, python-format
+msgid "%(actor)s added it."
+msgstr "%(actor)s hat es hinzugefügt."
+
+#: biwak/activity/mails.py
+#, python-format
 msgid "%(actor)s added it and took it on (and mentioned you)."
 msgstr "%(actor)s hat es hinzugefügt und übernommen (und dich erwähnt)."
 
@@ -1512,11 +1522,6 @@ msgstr "%(actor)s hat es hinzugefügt und jemandem zugewiesen."
 #, python-format
 msgid "%(actor)s answered."
 msgstr "%(actor)s hat geantwortet."
-
-#: biwak/activity/mails.py
-#, python-format
-msgid "%(actor)s added it."
-msgstr "%(actor)s hat es hinzugefügt."
 
 #: biwak/activity/mails.py
 #, python-format

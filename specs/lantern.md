@@ -72,7 +72,13 @@ verification round 2).
   creator's within the minute joins it, everybody named once in the
   assignment lines' way ("Dan added it and assigned you, Cleo.", not a
   line per assignment; `mails.join_creations()`, decided 2026-12-13 by
-  the user, verification round 27). "You were mentioned." follows it
+  the user, verification round 27). The line sits at the creation's
+  place, below what happened between the creation and a later
+  assignment; the joining stops at the first removal from the to-do
+  within the minute (what's assigned after it is its own line), and
+  people taken off again within the minute aren't named ("Dan added
+  it." when nobody's left; `feed.joined_with()`, as the feed, decided
+  2026-12-13 by the user, verification round 28). "You were mentioned." follows it
   when the to-do or one of the assignments mentions the person; the
   API's `mentioned` stays each notification's own, as `?mentions=true`
   finds them (decided the same day: joining is the menu's). An item with unread
