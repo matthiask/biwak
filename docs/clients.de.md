@@ -81,7 +81,8 @@ Mitarbeitende müssen nie raten:
   und die Laterne haben es nicht; wo To-dos unter ihrer Liste gruppiert
   sind, hat es die Überschrift der Liste);
 - ein **Reiter** „Kund:innen können das sehen.“ am rechten Fensterrand
-  auf der Seite eines solchen Eintrags, der beim Scrollen bleibt, und
+  auf der Seite eines solchen Eintrags (statt eines Abzeichens neben
+  seinem Titel), der beim Scrollen bleibt, und
   ein Banner über seinen Formularen in einem Dialog;
 - Mails zu solchen Einträgen sagen es in ihrer ersten Zeile;
 - der Filter „Für Kund:innen sichtbar“ in der Aktivität und auf der

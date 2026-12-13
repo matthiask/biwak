@@ -860,7 +860,10 @@ Like Basecamp's bright yellow:
   something visible to clients shows a slim tab at the window's right
   edge that stays while scrolling, "Clients can see this."
   (`items/_client_tab.html`, `.wb-client-tab`), instead of a banner
-  taking a line of the page. No banner above the comment form. Forms in
+  taking a line of the page. No banner above the comment form, and no
+  badge in the page's heading next to the tab (decided 2026-12-13 by the
+  user: the same state shown twice; rows keep theirs). The check-in's
+  answers by one person have the tab too. Forms in
   modals keep the banner (`items/_client_banner.html`): the dialog
   covers the page. Forms on pages of their own (without JavaScript, the
   edit pages of messages, files and check-ins) have the tab (decided

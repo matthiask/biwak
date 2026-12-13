@@ -22,7 +22,6 @@
         data-celebrate-title
       >{{ item|item_title }}</span>
       {% if todo.obsolete %}<span class="badge wb-tone-neutral">{% translate "Obsolete" %}</span>{% endif %}
-      {% client_badge item %}
       {% public_link_badge item %}
     </h1>
     <div class="wb-page-actions is-compact">

@@ -260,7 +260,8 @@ read as a verb, binning the project).
   by their list, the list's heading has it and its to-dos don't, sharing
   its visibility: decided 2026-11-28 by the user, "This could be
   calmer"), the tab at the
-  window's edge on pages (`items/_client_tab.html`), the banner
+  window's edge on pages (`items/_client_tab.html`; their headings have
+  no badge, decided 2026-12-13 by the user), the banner
   (`items/_client_banner.html`) only above forms in modals (`access.md`,
   "Making it obvious").
 - **Icons** with `{% icon %}`; a new one goes into

@@ -11,8 +11,7 @@
           class="wb-folder-icon"
           {% if folder.folder.color %}data-folder-color="{{ folder.folder.color }}"{% endif %}
         >{% icon "folder" %}</span>
-        {{ folder|item_title }}
-        {% client_badge folder %}{% else %}{% translate "Docs and files" %}{% endif %}
+        {{ folder|item_title }}{% else %}{% translate "Docs and files" %}{% endif %}
     </h1>
     <div class="wb-page-actions is-compact">
       {% if folder %}{% bookmark_button folder %}{% endif %}

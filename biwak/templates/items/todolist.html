@@ -7,7 +7,7 @@
 {% block content %}
   {% include "_breadcrumbs.html" with project=item.project %}
   <div class="wb-page-header" id="live-header" data-live>
-    <h1 class="wb-title">{{ item }} {% client_badge item %}</h1>
+    <h1 class="wb-title">{{ item }}</h1>
     <div class="wb-page-actions is-compact">
       {% bookmark_button item %}
       <div class="btn-group btn-group-sm" role="group" aria-label="{% translate 'View' %}">

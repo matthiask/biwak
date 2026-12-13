@@ -70,7 +70,8 @@ Staff never have to guess:
   the to-dos page; the feed and the lantern don't carry it; where to-dos
   are grouped under their list, the list's heading has it);
 - a **tab** "Clients can see this." at the window's right edge on the
-  page of such an item, staying while you scroll, and a banner above
+  page of such an item (instead of a badge next to its title), staying
+  while you scroll, and a banner above
   its forms in a dialog;
 - mails about such items say so in their first line;
 - the filter "Visible to clients" on the feed and the to-dos page.

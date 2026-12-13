@@ -52,7 +52,8 @@ class ClientMarkersTest(TestCase):
             creator=self.ada,
             visible=True,
         )
-        self.question = check_in_answers(self.project, [self.ada])[0].parent
+        self.answer = check_in_answers(self.project, [self.ada])[0]
+        self.question = self.answer.parent
         ops.set_visibility(self.question, visible=True, actor=self.ada)
 
     def get(self, user, url, **kwargs):
@@ -82,6 +83,8 @@ class ClientMarkersTest(TestCase):
             self.doc.get_absolute_url(),
             self.upload.get_absolute_url(),
             self.question.get_absolute_url(),
+            reverse("question_answer", args=[self.question.pk]),
+            reverse("question_person", args=[self.question.pk, self.ada.pk]),
         ]
 
     def test_staff_see_the_badge_the_tab_and_the_banner(self):
@@ -93,6 +96,14 @@ class ClientMarkersTest(TestCase):
                 self.assertIn(TAB, self.get(self.ada, url))
         url = reverse("item_notifications", args=[self.todolist.pk])
         self.assertIn(BANNER, self.get(self.ada, url, headers=MODAL))
+
+    def test_no_badge_in_the_heading_next_to_the_tab(self):
+        """The tab says it on the page (decided 2026-12-13 by the user)"""
+        for url in self.pages():
+            with self.subTest(url=url):
+                html = self.get(self.ada, url)
+                heading = html[html.index('class="wb-title') :].split("</div>", 1)[0]
+                self.assertNotIn(BADGE, heading)
 
     def test_clients_see_none_of_them(self):
         for url in self.rows() + self.pages():
