@@ -52,7 +52,9 @@ to-do, and moves a bit more in general.
    the to-do; the risks of verification round 28: shown twice for up to
    5 seconds). Reopened in place where its position was taken, it moves
    to the end of its group, where the server put it (decided 2026-12-13
-   by the user, verification round 28; `todos.md`). Reopening removes
+   by the user, verification round 28; `todos.md`), on the to-dos page
+   and Home too, which fetch themselves for it (decided 2026-12-13 by
+   the user, verification round 29). Reopening removes
    "All done.", also the server's (round 28: only the one the script
    added went). Live updates place the other rows around it, not by
    index. For its 5 seconds a completed row has no grip and can't be

@@ -130,6 +130,51 @@ function settle(form, row, done) {
   movable(row, !done)
 }
 
+// What names a row or a group's heading on pages without live updates
+// (no ids there): its to-do, its group
+const key = (el) =>
+  el.dataset.selectRow
+    ? `row:${el.dataset.selectRow}`
+    : el.dataset.group
+      ? `group:${el.dataset.group}`
+      : null
+
+// A page without live updates (the to-dos page, Home): its rows around the
+// reopened one in the order of the page fetched now; what isn't there (a
+// row completed a moment ago, staying) stays after the row before it
+async function placeAsServed(row) {
+  const pk = row.dataset.selectRow
+  if (!pk) return
+  let fresh
+  try {
+    const response = await fetch(location.href, { credentials: "same-origin" })
+    if (!response.ok || response.redirected) return
+    fresh = new DOMParser().parseFromString(await response.text(), "text/html")
+  } catch {
+    return
+  }
+  const there = fresh.querySelector(`[data-select-row="${CSS.escape(pk)}"]`)
+  const parent = row.parentElement
+  if (!there || !parent || !row.isConnected) return
+  const order = new Map(
+    [...there.parentElement.children]
+      .map((el, index) => [key(el), index])
+      .filter(([name]) => name),
+  )
+  const leading = []
+  const placed = []
+  for (const el of parent.children) {
+    if (order.has(key(el))) placed.push([el])
+    else (placed.at(-1) ?? leading).push(el)
+  }
+  placed.sort((a, b) => order.get(key(a[0])) - order.get(key(b[0])))
+  const wanted = [...leading, ...placed.flat()]
+  wanted.forEach((el, index) => {
+    if (parent.children[index] !== el)
+      parent.insertBefore(el, parent.children[index])
+  })
+}
+
 async function collapse(row) {
   // Taken over by its open row meanwhile (someone else reopened it)
   if (!row.isConnected) return
@@ -184,9 +229,15 @@ async function row(form, row) {
   delete form.dataset.busy
   // Its position was taken: the server put it at the end, and so does the
   // page, fetched by live.js (decided 2026-12-13 by the user, verification
-  // round 28)
-  if (response.headers.get("X-Biwak-Moved") === "end")
-    document.dispatchEvent(new CustomEvent("biwak:live-refresh"))
+  // round 28), or, without live updates (the to-dos page, Home), fetched
+  // here (decided 2026-12-13 by the user, verification round 29)
+  if (
+    response.headers.get("X-Biwak-Moved") === "end" &&
+    document.dispatchEvent(
+      new CustomEvent("biwak:live-refresh", { cancelable: true }),
+    )
+  )
+    placeAsServed(row)
   if (completing) row.wbCollapse = setTimeout(() => collapse(row), KEEP)
 }
 

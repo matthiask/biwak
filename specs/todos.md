@@ -187,7 +187,13 @@ groupings and "assigned by" 2026-11-21; filters on a list 2026-11-24).
   verification round 28: it stayed where it was, a drop next to it then
   going to the end): the row's script asks with `X-Biwak-In-Place`, the
   toggle answers 204, with `X-Biwak-Moved: end` when it went there, and
-  the page is fetched as for a live update (`biwak:live-refresh`).
+  the page is fetched as for a live update (`biwak:live-refresh`). Pages
+  without live updates (the to-dos page, Home) fetch themselves too and
+  put the rows around it in the order the server has them (decided
+  2026-12-13 by the user, verification round 29: it stayed there;
+  `placeAsServed()` in `frontend/celebrate.js`, keyed by
+  `data-select-row` and the groups' `data-group`, a row staying
+  completed kept after the one before it).
 - **Completed to-dos aren't dragged:** a row completed a moment ago has
   no grip and can't be selected for its 5 seconds (`celebrations.md`),
   and a drag of a completed one (a page from before) is refused like

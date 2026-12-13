@@ -1077,6 +1077,27 @@ class CompletionTest(E2ETestCase):
         expect(titles).to_have_text(["Print", "Pack", "Plan"])
         self.assertEqual(self.errors, [])
 
+    def test_reopened_on_the_to_dos_page_where_its_place_was_taken(self):
+        """The to-dos page has no live updates: it fetches itself and the
+        row goes to the end of its group too, the rows around it as the
+        server has them (decided 2026-12-13 by the user, verification round
+        29)"""
+        page = self.page
+        todolist = self.make_list("Launch", todos=["Plan", "Pack", "Print"])
+        self.goto(page, "/todos/?assignee=anybody&grouping=project")
+        row = page.locator(".wb-todo", has_text="Plan")
+        row.get_by_role("button", name="Complete").click()
+        self.done(row)
+        ops.move_todo(
+            Item.objects.get(title="Print"), todolist=todolist, index=0, actor=self.ada
+        )
+        with page.expect_response(lambda r: "/todos/?" in r.url):
+            row.get_by_role("button", name="Reopen").click()
+        self.done(row)
+        titles = page.locator(f'[data-list="{todolist.pk}"] .wb-todo .wb-todo-title')
+        expect(titles).to_have_text(["Print", "Pack", "Plan"])
+        self.assertEqual(self.errors, [])
+
     def test_reopened_from_the_completed_section_the_list_isnt_done(self):
         """The server's "All done." goes too (the risks of verification
         round 28: only the one the script added went)"""

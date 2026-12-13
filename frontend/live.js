@@ -405,9 +405,12 @@ body.live = {
 
 // A script's change the server answered differently (a to-do reopened at
 // the end, frontend/celebrate.js): the page fetched now, as for others'
-// changes, since one's own aren't announced
-document.addEventListener("biwak:live-refresh", () => {
-  if (path && watched) schedule()
+// changes, since one's own aren't announced. Taken (preventDefault) only
+// on pages with live updates; the others place the row themselves
+document.addEventListener("biwak:live-refresh", (event) => {
+  if (!(path && watched)) return
+  event.preventDefault()
+  schedule()
 })
 
 if (path && "WebSocket" in window) {
