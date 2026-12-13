@@ -938,7 +938,9 @@ item moved alone to another project got its row in the old one). **Links to
   one whether Basecamp says -1 or 5), in the installation's time zone
   (Basecamp's has none; confirmed 2026-11-21), `start_date` the first
   date. Imported **paused**, so Biwak doesn't start mailing people
-  unasked. Occurrences come from the
+  unasked; the pause is the import's own (`importing(noted=)`, "Biwak
+  paused …" at the creation's time; decided 2026-12-13 by the user,
+  verification round 29: it was in the Basecamp creator's name). Occurrences come from the
   answers' `group_on`, and count their answers' authors as asked
   (`Occurrence.asked`; decided 2026-11-28 by the user: they asked
   nobody; those imported before by `importer` 0005). A later run updates a changed question's title

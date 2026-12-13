@@ -5225,6 +5225,24 @@ class ScheduleTest(ImportCase):
         self.assertEqual(Occurrence.objects.count(), occurrences)
         self.assertEqual(mail.outbox, [])
 
+    def test_the_pause_is_the_imports_own(self):
+        """Not its Basecamp creator's (decided 2026-12-13 by the user,
+        verification round 29): "Biwak paused …" at the creation's time"""
+        self.run_import()
+        item = self.item("What did you cook today?", Kind.QUESTION)
+        event = Event.objects.get(item=item, action=Action.PAUSED)
+        self.assertEqual(
+            (event.actor, event.created_at, event.data["imported"]),
+            (None, item.created_at, "basecamp"),
+        )
+        self.client.force_login(self.ada)
+        feed = " ".join(self.client.get("/feed/").content.decode().split())
+        self.assertRegex(
+            feed,
+            r"Biwak</span> paused <a[^>]*>What did you cook today\?</a>"
+            r" <span[^>]*>\(Basecamp import\)",
+        )
+
 
 class CommandTest(ImportCase):
     def setUp(self):

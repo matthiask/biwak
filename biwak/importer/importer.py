@@ -5185,8 +5185,12 @@ class Importer(Resolver):
                     time_of_day=time_of_day,
                     visible=visible,
                 )
-                # Never asked again from here: Basecamp keeps asking
-                checkin_ops.pause(item, actor=creator)
+                # Never asked again from here: Basecamp keeps asking. The
+                # import's own doing, not the creator's (decided 2026-12-13
+                # by the user, verification round 29): "Biwak paused …", at
+                # the creation's time
+                with importing(noted="basecamp"):
+                    checkin_ops.pause(item, actor=None)
             return item
 
         def update(item):
