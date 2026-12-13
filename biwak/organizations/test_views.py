@@ -43,12 +43,25 @@ class PagesTest(TestCase):
                 with self.subTest(user=user, url=url):
                     self.assertEqual(self.client.get(url).status_code, 403)
 
+    def test_own_organization_first_without_a_badge(self):
+        """Decided 2026-12-13 by the user (UI review): no "Ours" badge, the
+        own organization comes first"""
+        organization("Alpine Agency", kind="external")
+        html = self.client.get("/organizations/").content.decode()
+        self.assertLess(html.index("Example Team"), html.index("Alpine Agency"))
+        self.assertLess(html.index("Alpine Agency"), html.index("Example Ltd"))
+        self.assertNotIn("Ours", html)
+        self.assertIn('<span class="badge wb-client-badge">Client</span>', html)
+        self.assertIn('<span class="badge wb-tone-neutral">External</span>', html)
+        html = self.client.get(self.own.get_absolute_url()).content.decode()
+        self.assertNotIn("Ours", html)
+        self.assertNotIn('class="badge', html.split("</h1>")[0].split("<h1")[1])
+
     def test_list_and_detail(self):
         response = self.client.get("/organizations/")
         self.assertContains(response, "Example Ltd")
         self.assertContains(response, "example.com")
         self.assertContains(response, "Cleo Example")
-        self.assertContains(response, "Ours")
         response = self.client.get(self.example.get_absolute_url())
         self.assertContains(response, "cleo@example.org")
         self.assertContains(

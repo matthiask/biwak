@@ -52,6 +52,25 @@ class PersonPageTest(TestCase):
         # The navigation has the People page: no link at the bottom
         self.assertNotContains(response, "All people")
 
+    def test_roles_without_a_badge_for_staff(self):
+        """The clients' badge stays; staff show nothing, admins and externals
+        their role as plain text (decided 2026-12-13 by the user, UI review)"""
+        for viewer in [self.ada, self.cleo]:
+            with self.subTest(viewer=viewer):
+                response = self.get(viewer, self.ada)
+                self.assertNotContains(response, ">staff</span>")
+                self.assertNotContains(response, "data-role")
+        response = self.get(self.ada, self.root)
+        self.assertContains(
+            response, '<span class="small text-body-secondary" data-role>admin</span>'
+        )
+        response = self.get(self.ada, self.pia)
+        self.assertContains(response, "data-role>external</span>")
+        response = self.get(self.cleo, self.dora)
+        self.assertContains(
+            response, '<span class="badge wb-client-badge">client</span>'
+        )
+
     def test_an_external_sees_the_people_of_their_projects_only(self):
         response = self.get(self.pia, self.cleo)
         self.assertContains(response, "Cleo Example")

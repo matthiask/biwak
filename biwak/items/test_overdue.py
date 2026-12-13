@@ -173,8 +173,9 @@ class TodoPageBadgeTest(Base):
 
 
 class EmptyFactsTest(Base):
-    """Without a due date or a repeat the facts say so in one phrase, the
-    label only for screen readers (decided 2026-11-27)"""
+    """Without a due date the facts say so in one phrase, the label only for
+    screen readers (decided 2026-11-27); without a repeat nothing (decided
+    2026-12-13 by the user, UI review)"""
 
     def facts(self, item):
         html = self.client.get(item.get_absolute_url()).content.decode()
@@ -184,8 +185,10 @@ class EmptyFactsTest(Base):
         facts = self.facts(self.todo(None))
         self.assertRegex(facts, r'<dt class="visually-hidden">Due on</dt>')
         self.assertIn("No due date", facts)
-        self.assertRegex(facts, r'<dt class="visually-hidden">Repeats</dt>')
-        self.assertIn("Doesn't repeat", facts)
+        # A to-do that doesn't repeat says nothing about it (decided
+        # 2026-12-13 by the user, UI review)
+        self.assertNotIn("Repeats", facts)
+        self.assertNotIn("Doesn't repeat", facts)
 
     def test_labels_shown_with_a_date(self):
         facts = self.facts(self.todo(self.today + DAY))

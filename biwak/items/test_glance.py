@@ -249,6 +249,20 @@ class ListCountsTest(Fixture):
         self.assertNotContains(response, "Internal")
         self.assertNotContains(response, "overdue")
 
+    def test_nothing_open_says_nothing(self):
+        """No "0 open" (decided 2026-12-13 by the user, UI review)"""
+        empty = ops.create_list(
+            project=self.project, title="Empty", creator=self.ada, visible=True
+        )
+        done = ops.create_todo(todolist=empty, title="done", creator=self.ada)
+        ops.complete(done, actor=self.ada)
+        for user in [self.ada, self.cleo]:
+            with self.subTest(user=user):
+                self.client.force_login(user)
+                response = self.client.get(f"/projects/{self.project.pk}/")
+                self.assertContains(response, "Empty")
+                self.assertNotContains(response, "0 open")
+
     def test_no_overdue_without_any(self):
         self.client.force_login(self.ada)
         self.assertNotContains(

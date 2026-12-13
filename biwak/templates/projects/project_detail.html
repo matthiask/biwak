@@ -171,9 +171,10 @@
               <span class="d-flex align-items-center gap-2">
                 <span class="wb-separated small">
                   <span class="d-flex flex-wrap justify-content-end text-end">
-                    <span
-                      class="text-body-secondary text-nowrap"
-                    >{% blocktranslate with count=list.open_count %}{{ count }} open{% endblocktranslate %}</span>
+                    {# Nothing open says nothing (decided 2026-12-13 by the user, UI review) #}
+                    {% if list.open_count %}<span
+                        class="text-body-secondary text-nowrap"
+                      >{% blocktranslate with count=list.open_count %}{{ count }} open{% endblocktranslate %}</span>{% endif %}
                     {% if list.overdue_count %}<span
                         class="text-danger text-nowrap"
                       >{% blocktranslate with count=list.overdue_count %}{{ count }} overdue{% endblocktranslate %}</span>{% endif %}

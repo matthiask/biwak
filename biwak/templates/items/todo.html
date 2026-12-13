@@ -15,8 +15,10 @@
         title="{% translate 'Click to edit' %}"
       {% endif %}
     >
-      {% if todo.obsolete %}<span class="text-body-secondary">{% icon "slash-circle" %}</span>
-      {% elif todo.is_completed %}<span class="text-body-secondary">{% icon "check-circle" %}</span>{% endif %}
+      {# Obsolete: the struck title and the badge, no icon (decided 2026-12-13) #}
+      {% if todo.is_completed and not todo.obsolete %}<span
+          class="text-body-secondary"
+        >{% icon "check-circle" %}</span>{% endif %}
       <span
         class="wb-todo-title{% if todo.obsolete %} text-decoration-line-through text-body-secondary{% endif %}"
         data-celebrate-title

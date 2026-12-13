@@ -333,10 +333,14 @@ audit log), delete only without people. Externals manage none
   then people
   without an organization (freelancers, individual clients). Headings
   link to the organization's page for own staff. The own organization
-  is marked "Your own organization" only for its people; clients and
-  externals see it by its name alone, here and on a project's people page
-  (decided 2026-11-22).
-- **Each person:** name, address, role (admin, staff, external, client),
+  has no mark, for everybody, here, on a project's people page and on
+  the organizations' pages, where it's first too (decided 2026-12-13 by
+  the user, UI review: "Your own organization" and "Ours" were badges
+  for the normal case; it replaces 2026-11-22's mark for its people).
+- **Each person:** name, address, role (admin, staff, external, client:
+  clients the clients' badge, admins and externals plain secondary
+  text, staff nothing, also on the person's page, `organizations/_role.html`;
+  decided 2026-12-13 by the user, UI review),
   their name linking to their page. Own staff get "Change
   organization" (the own organization for admins only) and links to the
   organizations. "Change organization" in a row (here and on an

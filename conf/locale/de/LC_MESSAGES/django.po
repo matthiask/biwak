@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Biwak\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-13 10:31+0100\n"
+"POT-Creation-Date: 2026-12-13 10:55+0100\n"
 "PO-Revision-Date: 2026-11-22 14:00+0100\n"
 "Last-Translator: Biwak\n"
 "Language-Team: German\n"
@@ -2110,7 +2110,7 @@ msgstr "Person"
 msgid "Everybody"
 msgstr "Alle"
 
-#: biwak/activity/views.py biwak/templates/teams/team_detail.html
+#: biwak/activity/views.py
 msgid "Team"
 msgstr "Team"
 
@@ -5012,10 +5012,6 @@ msgid "external"
 msgstr "extern"
 
 #: biwak/organizations/people.py
-msgid "Your own organization"
-msgstr "Eigene Organisation"
-
-#: biwak/organizations/people.py
 msgid "Without an organization"
 msgstr "Ohne Organisation"
 
@@ -6695,7 +6691,7 @@ msgstr "%(every)s am 29. %(month)s (oder am letzten Tag)"
 msgid "custom schedule (%(rule)s)"
 msgstr "eigener Zeitplan (%(rule)s)"
 
-#: biwak/schedules/forms.py biwak/templates/items/_todo_view.html
+#: biwak/schedules/forms.py
 msgid "Doesn't repeat"
 msgstr "Wiederholt sich nicht"
 
@@ -8940,10 +8936,6 @@ msgstr "Erneut senden"
 msgid "Withdraw…"
 msgstr "Zurückziehen…"
 
-#: biwak/templates/organizations/_kind_badge.html
-msgid "Ours"
-msgstr "Unsere"
-
 #: biwak/templates/organizations/deactivate.html
 #, python-format
 msgid "%(name)s has %(count)s open to-do."
@@ -9739,6 +9731,12 @@ msgstr "bearbeitet"
 #, python-format
 msgid "Color: %(color)s"
 msgstr "Farbe: %(color)s"
+
+#~ msgid "Your own organization"
+#~ msgstr "Eigene Organisation"
+
+#~ msgid "Ours"
+#~ msgstr "Unsere"
 
 #~ msgid "Only active people can be added."
 #~ msgstr "Nur aktive Personen können hinzugefügt werden."

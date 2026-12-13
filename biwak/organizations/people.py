@@ -146,14 +146,6 @@ def invitation_actions(user, viewer):
     )
 
 
-def own_label(viewer, organization):
-    """ "Your own organization" for its people; clients and externals see it
-    by its name alone (fixed 2026-11-22)"""
-    if viewer.organization_id == organization.pk:
-        return _("Your own organization")
-    return ""
-
-
 def groups_for(viewer):
     """The groups in the page's order, the active people only (decided
     2026-11-23 by the user), each with ``role``, ``show_email`` and
@@ -182,7 +174,7 @@ def grouped(people, viewer):
             without.people.append(user)
         elif org.is_own:
             if own is None:
-                own = Group(org, "own", own_label(viewer, org))
+                own = Group(org, "own", "")
             own.people.append(user)
         else:
             others.setdefault(org.pk, kind_group(org)).people.append(user)
@@ -213,7 +205,7 @@ def project_groups(project, rows, *, can_add, viewer):
             without.people.append(row)
         elif org.is_own:
             if own is None:
-                own = Group(org, "own", own_label(viewer, org))
+                own = Group(org, "own", "")
             own.people.append(row)
         else:
             groups = externals if org.is_external else clients

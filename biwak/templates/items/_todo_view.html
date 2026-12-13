@@ -40,18 +40,17 @@
             >{% translate "No due date" %}</span>{% endif %}
         </dd>
       </div>
-      <div class="wb-fact wb-edit-hit" data-edit-focus="recurrence_frequency">
-        <dt {% if not todo.recurrence %}class="visually-hidden"{% endif %}>{% translate "Repeats" %}</dt>
-        <dd>
-          {% if todo.recurrence %}
+      {# Only when it repeats: "Doesn't repeat" is the normal case (decided 2026-12-13 by the user, UI review) #}
+      {% if todo.recurrence %}
+        <div class="wb-fact wb-edit-hit" data-edit-focus="recurrence_frequency">
+          <dt>{% translate "Repeats" %}</dt>
+          <dd>
             {{ todo.recurrence_description|capfirst }}.
             {% if todo.recurrence_ends_on %}{% blocktranslate with day=todo.recurrence_ends_on|dateformat:"DATE_FORMAT" %}Until {{ day }}.{% endblocktranslate %}{% endif %}
             {% if todo.recurrence_count is not None %}{% blocktranslate count counter=todo.recurrence_count %}{{ counter }} more to come.{% plural %}{{ counter }} more to come.{% endblocktranslate %}{% endif %}
-          {% else %}
-            <span class="text-body-secondary">{% translate "Doesn't repeat" %}</span>
-          {% endif %}
-        </dd>
-      </div>
+          </dd>
+        </div>
+      {% endif %}
       <div class="wb-fact">
         <dt>{% translate "Created" %}</dt>
         <dd>

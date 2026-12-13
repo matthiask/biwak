@@ -174,6 +174,9 @@ class PagesTest(ObsoleteBase):
         self.assertContains(
             response, '<span class="badge wb-tone-neutral">Obsolete</span>'
         )
+        # The struck title and the badge, no icon too (decided 2026-12-13)
+        heading = response.text.split("<h1", 1)[1].split("</h1>", 1)[0]
+        self.assertNotIn("bi-", heading)
         self.assertContains(response, "marked this as obsolete")
         # The list's completed rows
         response = self.client.get(self.list.get_absolute_url())

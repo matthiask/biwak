@@ -360,8 +360,9 @@ gets a pointer here.
   same person cancel out as before; completed, reopened and marked
   obsolete leaves "marked as obsolete" (`timeline.cancelled()`).
   Reactions only go to completing, not to marking obsolete.
-- **Shown:** a `slash-circle` icon instead of the check on the page and
-  in the timeline; the timeline's "kept this open" with a
+- **Shown:** a `slash-circle` icon instead of the check in the timeline;
+  on the page the struck title and the badge alone, no icon (decided
+  2026-12-13 by the user, UI review: three signs for one state); the timeline's "kept this open" with a
   `clock-history` icon. "Obsolete." instead of "Completed." in mails.
 - The help's chapter is "Old to-dos" in `docs/todos*.md`.
 

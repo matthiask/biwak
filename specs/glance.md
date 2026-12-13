@@ -47,7 +47,9 @@ can't be ticked.
 ## Elsewhere
 
 - **Lists on the project page:** "12 open · 2 overdue" (danger color),
-  only to-dos the person sees, one query for all lists.
+  only to-dos the person sees, one query for all lists; nothing when
+  nothing is open, no "0 open" (decided 2026-12-13 by the user, UI
+  review).
 - **Feed entries** of comments and messages show the text as it is now,
   200 characters, two lines (`feed.add_excerpts()`, one query per kind
   for a page; `excerpt` on the API's feed events). A message's current

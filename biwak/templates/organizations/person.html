@@ -9,11 +9,7 @@
       <div>
         <h1 class="wb-title mb-1">{{ person }}</h1>
         <div>
-          {% if person.is_client %}
-            <span class="badge wb-client-badge">{{ person.role }}</span>
-          {% else %}
-            <span class="badge wb-tone-neutral">{{ person.role }}</span>
-          {% endif %}
+          {% include "organizations/_role.html" %}
           {% if person.show_left %}
             <span
               class="badge wb-tone-neutral"
