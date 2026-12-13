@@ -62,7 +62,9 @@ built (2026-11-23); in the lantern only, not mailed (2026-12-03).
   (opened by a smiling face, `emoji-smile`, "Add a reaction"; with a
   mouse shown, while there are no reactions yet, only when pointing at
   what it belongs to or with the keyboard's focus, a comment's in its top
-  row beside the "…"; decided 2026-12-13 by the user, UI review) and
+  row beside the "…"; decided 2026-12-13 by the user, UI review; a
+  comment's without a box, on touch screens too, there in its own row)
+  and
   others' pills only add; one's own reactions are marked in the picker.
   Removing goes through one's own pill, which first shows a trash icon
   ("mine" when others reacted the same); a click elsewhere or Escape

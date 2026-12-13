@@ -4307,12 +4307,21 @@ a.is-drop-target,
   .wb-thread-entry:has(> .wb-comment-menu) > .wb-reactions.is-empty {
     inset-inline-end: 3rem;
   }
+}
 
-  .wb-thread-entry > .wb-reactions.is-empty > .wb-reaction-add > summary {
-    --bs-btn-border-color: transparent;
-    --bs-btn-hover-border-color: transparent;
-    padding: 0 0.375rem;
-    line-height: 1.5;
+/* A comment's smile without reactions has no box, on touch screens too,
+   where it keeps its row, its icon under the text's first letter (decided
+   2026-12-13 by the user: the boxes on every comment looked heavy) */
+.wb-thread-entry > .wb-reactions.is-empty > .wb-reaction-add > summary {
+  --bs-btn-border-color: transparent;
+  --bs-btn-hover-border-color: transparent;
+  padding: 0 0.375rem;
+  line-height: 1.5;
+}
+
+@media (hover: none) {
+  .wb-thread-entry > .wb-reactions.is-empty {
+    margin-inline-start: -0.375rem;
   }
 }
 
