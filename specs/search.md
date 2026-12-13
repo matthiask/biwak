@@ -72,7 +72,9 @@ In `biwak/search/`.
     know them in its project (`known_to()`), which comes down to a
     member (clients only in what clients see) or own staff in an
     all-access project, the latter not for client searchers. The
-    palette asks the same for titles (the syntax in the title).
+    palette asks the same for titles (the syntax in the title, not
+    escaped: an escaped one is text; found 2026-12-13, verification
+    round 27, it matched when the description mentioned the person).
   Chosen over rewriting the labels on renames: that would change the
   stored texts (docs' live state, the audit log, the API's Markdown)
   and show new names to readers who may not know the person. Mentions

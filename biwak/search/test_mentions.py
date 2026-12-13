@@ -116,6 +116,28 @@ class MentionSearchTest(TestCase):
             [r["title"] for r in palette.jumps(self.cleo, "bob")], ["Ask @Bob"]
         )
 
+    def test_the_palette_not_by_an_escaped_title(self):
+        """An escaped mention in the title is text; the description's
+        mention doesn't make it one (found 2026-12-13, verification round
+        27)"""
+        bob = f"[@Bob](person:{self.bob.pk})"
+        ops.create_list(
+            project=self.camp,
+            title=f"Ask \\{bob}",
+            description=f"Ask {bob}",
+            creator=self.ada,
+        )
+        ops.create_list(
+            project=self.camp,
+            title=f"Two \\\\{bob}",
+            description=f"Ask {bob}",
+            creator=self.ada,
+        )
+        self.rename()
+        with reading_as(self.ada):
+            titles = [r["title"] for r in palette.jumps(self.ada, "robert")]
+        self.assertEqual(sorted(titles), ["Ask @Robert", "Two \\\\@Robert"])
+
     def test_someone_at_not_by_id(self):
         """Clients read a person without a name as "Someone at …": never
         found by the ID"""

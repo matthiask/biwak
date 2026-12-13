@@ -77,6 +77,9 @@ START, STOP = "", ""
 # in PostgreSQL's regular expressions, as the indexes have it
 # (``migrations/0002_texts_without_mention_syntax.py``)
 MENTION_SQL = r"\[@((?:[^][\n\\]|\\.)*)\]\(person:\d+\)"
+# Before a mention which isn't escaped: the start, or something else than a
+# backslash, and an even number of them (``mentions.matches()``)
+UNESCAPED_SQL = r"(?:^|[^\\])(?:\\\\)*"
 
 
 def vector(column):
@@ -135,18 +138,21 @@ def mentioning(user, ids, *, titles=False):
         shown |= own_staff("user__") & Q(item__project__is_all_access=True)
     found = Mention.objects.filter(user__in=ids).filter(shown)
     if titles:
+        # A mention of theirs, not escaped (an even number of backslashes
+        # before it): an escaped one is text (found 2026-12-13,
+        # verification round 27: it matched by the description's)
         found = (
             found
             .filter(comment=None)
             .annotate(
                 syntax=Concat(
-                    Value("](person:"),
+                    Value(UNESCAPED_SQL + MENTION_SQL.removesuffix(r"\d+\)")),
                     Cast("user_id", CharField()),
-                    Value(")"),
+                    Value(r"\)"),
                     output_field=CharField(),
                 )
             )
-            .filter(item__title__contains=F("syntax"))
+            .filter(item__title__regex=F("syntax"))
         )
     return found.values("item_id")
 
