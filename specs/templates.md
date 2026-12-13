@@ -151,7 +151,9 @@ rebuilds them by hand.
   the user, verification round 27). Those copied mentions don't count
   as known: a mention of the person typed into the copy later tells
   them (`Mention.copied`, decided 2026-12-13 by the user, verification
-  round 28; `notifications.md`). Assigning inside a
+  round 28; `notifications.md`), check-in questions' and folders'
+  titles too (decided 2026-12-13 by the user, verification round 28).
+  Assigning inside a
   template adds nobody as member; `add_member()` refuses templates
   ("Templates have no members."), `update_project()` refuses making one
   limited; joining, "Add someone" and "Invite by email" are 404.

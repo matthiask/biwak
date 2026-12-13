@@ -642,6 +642,47 @@ def copied(item, text, *, actor):
     )
 
 
+def carried(source, items):
+    """Items carrying ``source``'s title as theirs (check-in answers,
+    their question's; ``items``: ``(item, its text)``): the mentions of
+    the title stored for them silently, as ``copied()`` (decided
+    2026-12-13 by the user, verification round 28: search found them by
+    the labels only), those ``source`` has rows of (the title's typist
+    may know them) who see the item. Copied rows of people neither the
+    title nor the item's text mentions go (a renamed question): nobody
+    was told of them. A few queries for any number of items."""
+    if not items or source.project.is_template:
+        return
+    ids = set(
+        Mention.objects.filter(
+            item=source,
+            comment=None,
+            user__in=mentioned_ids(source.title, markdown=False),
+        ).values_list("user", flat=True)
+    )
+    texts = {item.pk: text for item, text in items}
+    gone = [
+        pk
+        for pk, item_id, user_id in Mention.objects
+        .filter(item__in=texts, comment=None, copied=True)
+        .exclude(user__in=ids)
+        .values_list("pk", "item", "user")
+        if user_id not in mentioned_ids(texts[item_id])
+    ]
+    if gone:
+        Mention.objects.filter(pk__in=gone).delete()
+    if not ids:
+        return
+    seeing = {}
+    rows = []
+    for item, _text in items:
+        key = (item.project_id, item.is_client_visible)
+        if key not in seeing:
+            seeing[key] = list(mentionable_people(item).filter(pk__in=ids))
+        rows += [Mention(item=item, user=user, copied=True) for user in seeing[key]]
+    Mention.objects.bulk_create(rows, ignore_conflicts=True)
+
+
 def _follow_text(told_event, ids, told_ids):
     """The event's ``mentioned`` after a save of the text mentioning
     ``ids``, ``told_ids`` newly (``update()``)"""

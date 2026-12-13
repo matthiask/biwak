@@ -891,10 +891,20 @@ def update_folder(item, *, actor, title=_UNCHANGED, color=_UNCHANGED):
         folder.save(update_fields=["color"])
     if title is _UNCHANGED or title == item.title:
         return item
+    previous = mentions.titled(item.title, "")
     item.title = title
     item.updated_at = _now()
     item.save(update_fields=["title", "updated_at"])
-    record(actor=actor, action=Action.EDITED, project=item.project, item=item)
+    event = record(actor=actor, action=Action.EDITED, project=item.project, item=item)
+    # As other items' titles (decided 2026-12-13 by the user, verification
+    # round 28)
+    mentions.update(
+        item,
+        mentions.titled(title, ""),
+        actor=actor,
+        event=event,
+        previous=previous,
+    )
     return item
 
 

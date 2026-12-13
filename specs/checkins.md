@@ -215,6 +215,20 @@ and answering, `mails.py`).
   `Answer(Detail)` with `content`, `occurrence` and `author` (one active
   answer per author and occurrence, checked by `answer()`; no constraint
   since 2026-11-29). Its title follows the question's.
+- **Mentions in titles** (decided 2026-12-13 by the user, verification
+  round 28: search found them by the stored labels only): a question's
+  title stores its `Mention` rows and tells those it newly mentions on
+  create and rename (`mentions.update()` with `titled(title, "")`), as
+  other items' titles; a template's copy stores them silently
+  (`mentions.copied()`). Answers carry the question's mentions silently,
+  as copied rows (`mentions.carried()`: the question's rows of people
+  who see the answer), following renames (a copied row of somebody the
+  title and the answer no longer mention goes); their own text's
+  mentions are saved with the title (`titled(question title, content)`),
+  so a mention of somebody the title mentions typed into an answer tells
+  them (copied mentions aren't known, `notifications.md`). Those made
+  before got their rows silently
+  (`activity/migrations/0038_title_mentions_stored.py`).
 - Audited: the tables people change (not `Occurrence`, not `next_at`).
 
 ## Asking

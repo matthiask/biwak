@@ -327,8 +327,11 @@ outside changed nothing but fields the batch changed (decided
   event=None)`, called by the operations saving texts: to-dos' titles and
   notes, messages, docs, files' descriptions, lists' titles and
   descriptions (`create_list()`, `update_list()`; decided 2026-12-02 by
-  the user, verification round 12: they told nobody), check-in answers,
-  comments; the API resolves `@Ada` in them as in the others): ignores people
+  the user, verification round 12: they told nobody), check-in
+  questions' and folders' titles (decided 2026-12-13 by the user,
+  verification round 28: they had no rows, search found them by the
+  labels only), check-in answers (with their question's title, whose
+  mentions they carry silently, `mentions.carried()`), comments; the API resolves `@Ada` in them as in the others): ignores people
   who can't see the item (a hand-typed mention of them stays plain text)
   and returns those **newly** mentioned into `event.data["mentioned"]`.
   Only mentions a save adds count (`previous`, decided 2026-11-21: a

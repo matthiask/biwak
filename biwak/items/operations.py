@@ -682,7 +682,10 @@ def create_folder(*, project, title, creator, parent=None, visible=False, color=
         visible=visible and parent is None,
     )
     Folder.objects.create(item=item, color=color)
-    created(item, creator)
+    event = created(item, creator)
+    # As other items' titles (decided 2026-12-13 by the user, verification
+    # round 28)
+    mentions.update(item, mentions.titled(title, ""), actor=creator, event=event)
     return item
 
 
@@ -4592,6 +4595,9 @@ def _copy_files(items, project, parent, actor):
             Folder.objects.create(
                 item=copy, color=item.folder.color, ordering=item.folder.ordering
             )
+            # Silently, as the other copies (decided 2026-12-13 by the
+            # user, verification round 28)
+            mentions.copied(copy, mentions.titled(copy.title, ""), actor=actor)
             _copy_files(_template_children(item.project, item), project, copy, actor)
         elif item.kind == Kind.DOC:
             _copy_doc(item, project, parent, actor)

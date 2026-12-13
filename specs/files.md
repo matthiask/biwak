@@ -377,7 +377,12 @@ one empty state, `core.md`).
 - **Modals:** "New folder" in the header (title, color, visible to
   clients for staff), "Edit folder…" in a folder's "More" menu (title and color;
   `library.folder_new`, `folder_edit`, `operations.update_folder()`;
-  renaming records `edited`, a color alone no event).
+  renaming records `edited`, a color alone no event). A folder's title
+  stores its mentions and tells those it newly mentions on create and
+  rename, as other items' titles; a template's copy stores them
+  silently (decided 2026-12-13 by the user, verification round 28:
+  search found them by the stored labels only; those made before got
+  their rows silently, `activity/migrations/0038_title_mentions_stored.py`).
 - **Colors** (decided 2026-11-21, as for projects,
   `project-colors.md`): `Folder.color`, a name of the palette or empty,
   chosen with `ColorSwatches` in both modals by whoever may rename. The
