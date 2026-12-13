@@ -2,15 +2,20 @@ import datetime as dt
 import os
 import shlex
 import subprocess
+import sys
 from pathlib import Path
 
+from django.conf import settings
+from django.contrib.contenttypes.models import ContentType
 from django.core.management import BaseCommand, CommandError
 
 from biwak.accounts.middleware import set_user_name
 from biwak.accounts.models import User
 from biwak.audit.models import IMPORT_USER_NAME
 from biwak.importer import client as api
-from biwak.importer.importer import Importer, ImportRefused
+from biwak.importer.importer import PROJECT, Importer, ImportRefused
+from biwak.importer.models import ImportedObject
+from biwak.projects.models import Project
 
 
 def make_client(account, token, *, cache_dir=None, answers_max_age=0, renew_token=None):
@@ -49,6 +54,58 @@ def token_from(command):
     return result.stdout.strip()
 
 
+def _connect(account, *, token_command, cache_dir, answers_max_age, user):
+    """The client, asked whose the token is, and the staff member the
+    import runs as"""
+    renew_token = token_command and (lambda: token_from(token_command))
+    token = os.environ.get("BASECAMP_TOKEN") or (renew_token and renew_token())
+    if not token:
+        raise CommandError(
+            "Set BASECAMP_TOKEN to an OAuth token, or give --token-command."
+        )
+    client = make_client(
+        account,
+        token,
+        cache_dir=cache_dir,
+        answers_max_age=answers_max_age * 3600,
+        renew_token=renew_token,
+    )
+    try:
+        profile = client.identify()
+    except api.Unauthorized as exc:
+        raise CommandError(_refused(token_command)) from exc
+    email = user or profile.get("email_address")
+    actor = User.objects.filter(email__iexact=email or "", is_active=True).first()
+    if actor is None or actor.is_client:
+        raise CommandError(
+            f"No active staff member {email!r} to run the import as: give"
+            " --user with the email address of a Biwak staff member."
+        )
+    return client, actor
+
+
+def run_project(args):
+    """Runs one project's import in its own process (``--imported``), its
+    progress and report going to this one's terminal; the exit status"""
+    return subprocess.run(args, check=False).returncode
+
+
+def imported_projects(listed):
+    """``(Basecamp ID, name)`` of the active Basecamp projects ``listed``
+    (``/projects.json``) imported before: a project's mapping, not
+    deleted, of a Biwak project which isn't a template (none are imported
+    while Basecamp and Biwak run in parallel), in the listing's order"""
+    mapped = set(
+        ImportedObject.objects.filter(
+            basecamp_type=PROJECT,
+            deleted_at=None,
+            content_type=ContentType.objects.get_for_model(Project),
+            object_id__in=Project.objects.filter(is_template=False).values("pk"),
+        ).values_list("basecamp_id", flat=True)
+    )
+    return [(rec["id"], rec["name"]) for rec in listed if rec["id"] in mapped]
+
+
 class Command(BaseCommand):
     help = (
         "Imports Basecamp 4 projects (specs/import-basecamp.md). The OAuth"
@@ -66,6 +123,15 @@ class Command(BaseCommand):
             default=[],
             type=int,
             help="A project's ID; repeat for several",
+        )
+        parser.add_argument(
+            "--imported",
+            action="store_true",
+            help=(
+                "Update every project imported before which is still active"
+                " in Basecamp, each in its own process; the run goes on after"
+                " a project that fails"
+            ),
         )
         parser.add_argument(
             "--templates",
@@ -165,46 +231,57 @@ class Command(BaseCommand):
         no_cache,
         answers_max_age,
         token_command,
+        imported,
         **options,
     ):
-        if not project and not templates:
-            raise CommandError("Give --project, --templates or both.")
-        renew_token = token_command and (lambda: token_from(token_command))
-        token = os.environ.get("BASECAMP_TOKEN") or (renew_token and renew_token())
-        if not token:
+        if imported and (project or templates):
             raise CommandError(
-                "Set BASECAMP_TOKEN to an OAuth token, or give --token-command."
+                "Give --imported alone, without --project or --templates."
             )
+        if not project and not templates and not imported:
+            raise CommandError("Give --project, --templates or both, or --imported.")
         if no_cache and cache_dir:
             raise CommandError("Give --cache-dir or --no-cache, not both.")
         if not no_cache:
             cache_dir = cache_dir or api.default_cache_dir()
-        client = make_client(
+        client, actor = _connect(
             account,
-            token,
+            token_command=token_command,
             cache_dir=None if no_cache else cache_dir,
-            answers_max_age=answers_max_age * 3600,
-            renew_token=renew_token,
+            answers_max_age=answers_max_age,
+            user=user,
         )
-        try:
-            profile = client.identify()
-        except api.Unauthorized as exc:
-            raise CommandError(_refused(token_command)) from exc
-        email = user or profile.get("email_address")
-        actor = User.objects.filter(email__iexact=email or "", is_active=True).first()
-        if actor is None or actor.is_client:
-            raise CommandError(
-                f"No active staff member {email!r} to run the import as: give"
-                " --user with the email address of a Biwak staff member."
-            )
-        set_user_name(IMPORT_USER_NAME)
-        since = since and dt.datetime.combine(since, dt.time(), tzinfo=dt.UTC)
-        # Progress on stderr while it runs (-v 0: none), the report at the end
 
+        # Progress on stderr while it runs (-v 0: none), the report at the end
         def progress(line):
             if options["verbosity"] > 0:
                 self.stderr.write(line)
                 self.stderr.flush()
+
+        if imported:
+            try:
+                listed = list(client.paginate("/projects.json", fresh=True))
+            except api.Unauthorized as exc:
+                raise CommandError(_refused(token_command)) from exc
+            self._run_imported(
+                imported_projects(listed),
+                progress,
+                account=account,
+                dry_run=dry_run,
+                since=since,
+                user=user,
+                archive=archive,
+                full=full,
+                include_disabled=include_disabled,
+                cache_dir=cache_dir,
+                no_cache=no_cache,
+                answers_max_age=answers_max_age,
+                token_command=token_command,
+                options=options,
+            )
+            return
+        set_user_name(IMPORT_USER_NAME)
+        since = since and dt.datetime.combine(since, dt.time(), tzinfo=dt.UTC)
 
         def waiting(seconds, why):
             progress(f"    waiting {seconds:.0f} s ({why})")
@@ -233,6 +310,93 @@ class Command(BaseCommand):
         except api.Unauthorized as exc:
             raise CommandError(_refused(token_command)) from exc
         self.stdout.write(importer.report.as_text())
+
+    def _run_imported(self, projects, progress, *, account, options, **passed):
+        """Each project in its own process (``manage.py import_basecamp
+        --project N`` with the options passed on), so memory stays bounded
+        and a project that fails doesn't stop the others (decided 2026-12-13
+        by the user). The token isn't put on a command line: the processes
+        inherit ``BASECAMP_TOKEN`` from the environment, or run
+        ``--token-command`` themselves."""
+        common = _passed_on(account=account, options=options, **passed)
+        failed = []
+        for number, (project_id, name) in enumerate(projects, 1):
+            progress(f"[{number}/{len(projects)}] {name} ({project_id})")
+            self.stdout.flush()
+            args = [
+                sys.executable,
+                str(Path(settings.BASE_DIR) / "manage.py"),
+                "import_basecamp",
+                "--project",
+                str(project_id),
+                *common,
+            ]
+            try:
+                status = run_project(args)
+            except OSError as exc:
+                status = str(exc)
+            if status != 0:
+                failed.append((project_id, name, status))
+                progress(f"    failed ({_status(status)})")
+        self.stdout.write(
+            f"{len(projects) - len(failed)} of {len(projects)} projects updated"
+            + (" (dry run)" if passed["dry_run"] else "")
+        )
+        if failed:
+            raise CommandError(
+                "Failed: "
+                + ", ".join(
+                    f"{name} ({project_id}, {_status(status)})"
+                    for project_id, name, status in failed
+                )
+                + ". A rerun continues where they stopped."
+            )
+
+
+def _status(status):
+    return f"exit status {status}" if isinstance(status, int) else status
+
+
+def _passed_on(
+    *,
+    account,
+    dry_run,
+    since,
+    user,
+    archive,
+    full,
+    include_disabled,
+    cache_dir,
+    no_cache,
+    answers_max_age,
+    token_command,
+    options,
+):
+    """The options ``--imported`` passes on to each project's process"""
+    args = ["--account", str(account)]
+    flags = {
+        "--dry-run": dry_run,
+        "--archive": archive,
+        "--full": full,
+        "--include-disabled": include_disabled,
+        "--no-cache": no_cache,
+        "--traceback": options.get("traceback"),
+        "--no-color": options.get("no_color"),
+        "--force-color": options.get("force_color"),
+    }
+    args += [flag for flag, given in flags.items() if given]
+    values = {
+        "--since": since and since.isoformat(),
+        "--user": user,
+        "--cache-dir": None if no_cache else cache_dir,
+        "--answers-max-age": answers_max_age,
+        "--token-command": token_command,
+        "--verbosity": options["verbosity"],
+    }
+    for option, value in values.items():
+        if value is not None:
+            args += [option, str(value)]
+    return args
 
 
 def _refused(token_command):

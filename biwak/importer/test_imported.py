@@ -1,0 +1,201 @@
+"""``import_basecamp --imported``: updating every project imported before
+which is still active in Basecamp, each in its own process
+(specs/import-basecamp.md, decided 2026-12-13 by the user)"""
+
+import io
+import sys
+from unittest import mock
+
+from django.contrib.contenttypes.models import ContentType
+from django.core.management import CommandError, call_command
+from django.test import TestCase
+
+from biwak.importer import support
+from biwak.importer.models import ImportedObject
+from biwak.projects.models import Project
+from biwak.test_utils import person, project
+
+
+COMMAND = "biwak.importer.management.commands.import_basecamp"
+
+
+def mapped(basecamp_id, target, basecamp_type="Project", **kwargs):
+    return ImportedObject.objects.create(
+        basecamp_id=basecamp_id,
+        basecamp_type=basecamp_type,
+        content_type=ContentType.objects.get_for_model(Project),
+        object_id=target.pk,
+        **kwargs,
+    )
+
+
+class ImportedTest(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.ada = person("Ada", is_admin=True)
+        mapped(101, project("Kitchen"))
+        mapped(102, project("Tents"))
+        # Archived in Basecamp: not listed
+        mapped(103, project("Old camp"))
+        # Its mapping deleted
+        mapped(104, project("Gone"), deleted_at="2026-12-01T09:00:00Z")
+        # A template, also when Basecamp listed its ID
+        template = project("Menu template")
+        Project.objects.filter(pk=template.pk).update(is_template=True)
+        mapped(105, template)
+        mapped(106, template, basecamp_type="Template")
+
+    def setUp(self):
+        self.client_ = support.FakeClient()
+        self.client_.data["/projects.json"] = [
+            {"id": 102, "name": "Tents"},
+            # Never imported
+            {"id": 200, "name": "Not yet"},
+            {"id": 101, "name": "Kitchen"},
+            {"id": 104, "name": "Gone"},
+            {"id": 105, "name": "Menu template"},
+            {"id": 106, "name": "Menu template"},
+        ]
+        self.err = io.StringIO()
+        self.out = io.StringIO()
+
+    def call(self, *args, statuses=None, env=None):
+        statuses = iter(statuses or [])
+        runs = []
+
+        def run_project(command):
+            runs.append(command)
+            return next(statuses, 0)
+
+        with (
+            mock.patch.dict("os.environ", env or {"BASECAMP_TOKEN": "secret"}),
+            mock.patch(f"{COMMAND}.make_client", return_value=self.client_),
+            mock.patch(f"{COMMAND}.run_project", side_effect=run_project),
+        ):
+            call_command(
+                "import_basecamp",
+                "--account",
+                "1000",
+                "--imported",
+                *args,
+                stdout=self.out,
+                stderr=self.err,
+            )
+        return runs
+
+    def projects(self, runs):
+        return [run[run.index("--project") + 1] for run in runs]
+
+    def test_imported_projects_still_active(self):
+        """Imported, not deleted, no template, listed as active (fresh), in
+        the listing's order; a process each of ``manage.py``"""
+        runs = self.call()
+        self.assertEqual(self.projects(runs), ["102", "101"])
+        self.assertIn("/projects.json", self.client_.fresh)
+        self.assertEqual(runs[0][0], sys.executable)
+        self.assertTrue(runs[0][1].endswith("manage.py"))
+        self.assertEqual(runs[0][2], "import_basecamp")
+        progress = self.err.getvalue()
+        self.assertIn("[1/2] Tents (102)", progress)
+        self.assertIn("[2/2] Kitchen (101)", progress)
+        self.assertIn("2 of 2 projects updated", self.out.getvalue())
+
+    def test_options_passed_on(self):
+        runs = self.call(
+            "--dry-run",
+            "--archive",
+            "--full",
+            "--include-disabled",
+            "--since",
+            "2026-11-01",
+            "--user",
+            "ada@example.org",
+            "--cache-dir",
+            "/srv/cache",
+            "--answers-max-age",
+            "0.5",
+            "--token-command",
+            "basecamp auth token",
+            "-v",
+            "2",
+            "--traceback",
+        )
+        args = runs[0][3:]
+        for flag in (
+            "--dry-run",
+            "--archive",
+            "--full",
+            "--include-disabled",
+            "--traceback",
+        ):
+            self.assertIn(flag, args)
+        for option, value in {
+            "--account": "1000",
+            "--since": "2026-11-01",
+            "--user": "ada@example.org",
+            "--cache-dir": "/srv/cache",
+            "--answers-max-age": "0.5",
+            "--token-command": "basecamp auth token",
+            "--verbosity": "2",
+        }.items():
+            self.assertEqual(args[args.index(option) + 1], value, option)
+        self.assertNotIn("--imported", args)
+        self.assertNotIn("--no-cache", args)
+        # The token stays in the environment, off the command lines
+        self.assertFalse(any("secret" in arg for run in runs for arg in run))
+
+    def test_no_cache_passed_on(self):
+        args = self.call("--no-cache")[0]
+        self.assertIn("--no-cache", args)
+        self.assertNotIn("--cache-dir", args)
+        self.assertNotIn("--dry-run", args)
+
+    def test_a_token_command_alone(self):
+        """Without ``BASECAMP_TOKEN`` the listing's token comes from the
+        command; each process runs it itself"""
+        runs = self.call(
+            "--token-command", "sh -c 'echo fresh'", env={"BASECAMP_TOKEN": ""}
+        )
+        self.assertEqual(len(runs), 2)
+        self.assertEqual(
+            runs[0][runs[0].index("--token-command") + 1], "sh -c 'echo fresh'"
+        )
+        self.assertNotIn("fresh", runs[0])
+
+    def test_a_failure_goes_on_and_is_reported(self):
+        with self.assertRaisesMessage(
+            CommandError, "Failed: Tents (102, exit status 1)"
+        ):
+            self.call(statuses=[1, 0])
+        self.assertIn("failed (exit status 1)", self.err.getvalue())
+        self.assertIn("[2/2] Kitchen (101)", self.err.getvalue())
+        self.assertIn("1 of 2 projects updated", self.out.getvalue())
+
+    def test_a_process_not_started(self):
+        def run_project(command):
+            raise FileNotFoundError("no python")
+
+        with (
+            mock.patch.dict("os.environ", {"BASECAMP_TOKEN": "secret"}),
+            mock.patch(f"{COMMAND}.make_client", return_value=self.client_),
+            mock.patch(f"{COMMAND}.run_project", side_effect=run_project),
+            self.assertRaisesMessage(CommandError, "Kitchen (101, no python)"),
+        ):
+            call_command(
+                "import_basecamp",
+                "--account",
+                "1000",
+                "--imported",
+                stdout=self.out,
+                stderr=self.err,
+            )
+
+    def test_not_with_project_or_templates(self):
+        for other in (["--project", "101"], ["--templates"]):
+            with self.assertRaisesMessage(CommandError, "--imported alone"):
+                self.call(*other)
+
+    def test_staff_needed_before_starting(self):
+        with self.assertRaisesMessage(CommandError, "No active staff member"):
+            self.call("--user", "nobody@example.com")
+        self.assertFalse(self.err.getvalue())
