@@ -81,7 +81,7 @@ und „Nur Erwähnungen“.
   liest ihn.**
 - **Ein neues To-do und die Personen, denen es gleich zugewiesen
   wurde,** sind eine Zeile: „Ada hat es hinzugefügt und dir, Dan
-  zugewiesen.“
+  zugewiesen.“, auch in Mails und Zusammenfassungen.
 - Einträge mit Lesezeichen und Benachrichtigungen bleiben in einem
   Abschnitt „Lesezeichen“, und Zeilen auf dem Start mit ungelesenen
   Benachrichtigungen sind markiert.

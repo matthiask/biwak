@@ -459,8 +459,26 @@ def _other(event, user, actor):
     return f"{actor} {event.get_action_display()}."
 
 
+def joined_lines(notifications, user):
+    """``(lines, left out)``: the one line of each creation and its
+    assignments (``join_creations()``) by the notification saying it, and
+    the IDs of the notifications it says too, as the lantern does (decided
+    2026-12-13 by the user, verification round 27)"""
+    joined = join_creations(notifications)
+    return (
+        {
+            newest.pk: joined_line(group, user, mentioned=True)
+            for newest, group in joined.items()
+        },
+        {n.pk for group in joined.values() for n in group[:-1]},
+    )
+
+
 def _entries(notifications, user):
-    """What happened, oldest first, comments with their text"""
+    """What happened, oldest first, comments with their text; a creation
+    and its assignments one line (``joined_lines()``)"""
+    lines, left_out = joined_lines(notifications, user)
+    notifications = [n for n in notifications if n.pk not in left_out]
     comment_ids = [
         n.event.data.get("comment")
         for n in notifications
@@ -481,7 +499,7 @@ def _entries(notifications, user):
             text = plain_text(comment.content, event.item)
         entries.append({
             "event": event,
-            "line": describe(event, user),
+            "line": lines.get(notification.pk) or describe(event, user),
             "comment": comment,
             "comment_text": text,
         })

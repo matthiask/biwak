@@ -880,3 +880,51 @@ class BackAndForthTest(MailsBase):
         self.assertIn("1 comment by Ada Example.", message.body)
         self.assertNotIn("completed", message.body)
         self.assertNotIn("reopened", message.body)
+
+
+class CreatedAndAssignedTest(MailsBase):
+    """A to-do and the assignments its creator made with it are the
+    lantern's one line in mails and digests too (decided 2026-12-13 by the
+    user, verification round 27)"""
+
+    def create(self, **kwargs):
+        subscribe(self.bob, self.shared)
+        self.act(
+            lambda: ops.create_todo(
+                todolist=self.shared, title="New", creator=self.ada, **kwargs
+            )
+        )
+        mail.outbox.clear()
+        return Item.objects.get(title="New")
+
+    def body(self):
+        self.send(timezone.now() + dt.timedelta(minutes=11))
+        (message,) = [m for m in mail.outbox if m.to == [self.bob.email]]
+        mail.outbox.clear()
+        return message.body
+
+    def test_a_mail_per_change(self):
+        dan = person("Dan")
+        todo = self.create(assignees=[self.bob])
+        self.act(lambda: ops.assign(todo, [dan], actor=self.ada))
+        body = self.body()
+        self.assertIn("Ada Example added it and assigned you, Dan Example.", body)
+        self.assertNotIn("Ada Example added it.", body)
+        self.assertNotIn("Ada Example assigned", body)
+
+    def test_mentioned(self):
+        dan = person("Dan")
+        self.create(notes=f"Ask {mentions.syntax(self.bob)}", assignees=[dan])
+        self.assertIn(
+            "Ada Example added it and assigned Dan Example (and mentioned you).",
+            self.body(),
+        )
+
+    def test_the_digest(self):
+        self.bob.mail_delivery = MailDelivery.DIGEST
+        self.bob.save()
+        self.create(assignees=[self.ada])
+        self.send(timezone.localtime() + dt.timedelta(days=1, hours=1))
+        (message,) = [m for m in mail.outbox if m.to == [self.bob.email]]
+        self.assertIn("  Ada Example added it and took it on.\n", message.body)
+        self.assertNotIn("Ada Example added it. ", message.body)
