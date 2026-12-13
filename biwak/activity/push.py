@@ -292,7 +292,7 @@ def content(user, notifications, *, batch=False):
     event = notification.event
     item = event.item
     line = notification.line
-    if notification.mentioned:
+    if notification.shows_mentioned:
         line = f"{line} {translation.gettext('You were mentioned.')}"
     return {
         "title": mentions.title(item.title, item),

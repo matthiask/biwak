@@ -68,7 +68,14 @@ verification round 2).
   assigned as it was created (the feed's minute) is one line, "Dan added
   it and assigned you." ("… and took it on." for themselves), not "Dan
   added it." and "Dan assigned you." (`mails.created_and_assigned()`,
-  decided 2026-12-13 by the user, UI review). An item with unread
+  decided 2026-12-13 by the user, UI review); every assignment of the
+  creator's within the minute joins it, everybody named once in the
+  assignment lines' way ("Dan added it and assigned you, Cleo.", not a
+  line per assignment; `mails.join_creations()`, decided 2026-12-13 by
+  the user, verification round 27). "You were mentioned." follows it
+  when the to-do or one of the assignments mentions the person; the
+  API's `mentioned` stays each notification's own, as `?mentions=true`
+  finds them (decided the same day: joining is the menu's). An item with unread
   notifications has a dot in the accent's fill before its title
   (`--wb-lantern-dot`, `.wb-lantern-unread`; red before, decided
   2026-12-13 by the user, UI review: red means overdue and danger only); read

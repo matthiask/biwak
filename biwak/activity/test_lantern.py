@@ -1716,6 +1716,61 @@ class CreatedAndAssignedTest(LanternTestCase):
         self.assertIn("Ada Example added it and took it on.", page)
         self.assertNotIn("Ada Example added it.", page)
 
+    def test_all_assignments_of_the_minute_join(self):
+        """Every assignment by the creator within the minute joins the one
+        line (decided 2026-12-13 by the user, verification round 27: two
+        rows "added it and assigned …")"""
+        dan = person("Dan")
+        subscribe(self.bob, self.shared)
+        todo = self.act(
+            lambda: ops.create_todo(
+                todolist=self.shared,
+                title="New",
+                creator=self.ada,
+                assignees=[self.bob],
+            )
+        )
+        self.act(lambda: ops.assign(todo, [dan], actor=self.ada))
+        page = self.lines(self.bob)
+        self.assertEqual(page.count("Ada Example added it and assigned"), 1)
+        self.assertIn("Ada Example added it and assigned you, Dan Example.", page)
+        self.assertNotIn("Ada Example assigned", page)
+        [(_item, entries)] = lantern.menu(self.bob)[1]
+        self.assertEqual(len(entries), 1)
+
+    def test_the_apis_mentioned_is_the_notifications_own(self):
+        """Joining is the menu's: the API's ``mentioned`` stays each
+        notification's, as ``?mentions=true`` finds them (decided
+        2026-12-13 by the user, verification round 27)"""
+        dan = person("Dan")
+        subscribe(self.bob, self.shared)
+        self.act(
+            lambda: ops.create_todo(
+                todolist=self.shared,
+                title="New",
+                notes=f"Ask {mentions.syntax(self.bob)}",
+                creator=self.ada,
+                assignees=[dan],
+            )
+        )
+        self.assertIn("You were mentioned.", self.lines(self.bob))
+        _token, secret = APIToken.create_for(user=self.bob, title="T", access="read")
+        for query, expected in [
+            ("", ["assigned", "created"]),
+            ("?mentions=true", ["created"]),
+        ]:
+            response = self.client.get(
+                f"/api/v1/lantern/{query}",
+                headers={"authorization": f"Bearer {secret}"},
+            )
+            with self.subTest(query=query):
+                results = response.json()["results"]
+                self.assertEqual([n["event"]["action"] for n in results], expected)
+                self.assertEqual(
+                    [n["mentioned"] for n in results],
+                    [action == "created" for action in expected],
+                )
+
     def test_taking_it_on_later(self):
         subscribe(self.bob, self.todo)
         self.act(lambda: ops.assign(self.todo, [self.ada], actor=self.ada))

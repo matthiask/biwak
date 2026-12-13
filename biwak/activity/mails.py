@@ -202,21 +202,80 @@ def _assignment(event, user, actor):
     return text % {"actor": actor, "people": people}
 
 
-def created_and_assigned(assigned, user):
-    """One line for a to-do and its assignment made with it (``feed.
-    WITH_CREATION``): "Dan added it and assigned you." (decided 2026-12-13
-    by the user, UI review: "Dan assigned you." and "Dan added it." for one
-    change)"""
-    actor = assigned.actor_name
-    if feed.is_self_assigned(assigned):
-        return _("%(actor)s added it and took it on.") % {"actor": actor}
-    people = _names(assigned.data.get("assignees", ()), user, assigned.item)
-    text = (
-        _("%(actor)s added it and assigned %(people)s.")
-        if people
-        else _("%(actor)s added it and assigned someone.")
-    )
+def created_and_assigned(assignments, user, *, mentioned=False):
+    """One line for a to-do and its assignments made with it (``feed.
+    WITH_CREATION``, oldest first): "Dan added it and assigned you." (decided
+    2026-12-13 by the user, UI review: "Dan assigned you." and "Dan added
+    it." for one change), everybody they assigned named once ("… assigned
+    you, Cleo.", decided 2026-12-13 by the user, verification round 27);
+    ``mentioned``: "(and mentioned you)", as an assignment's line says it"""
+    first = assignments[0]
+    actor = first.actor_name
+    ids = feed.joined_assignees(assignments)
+    if first.actor_id is not None and ids == [first.actor_id]:
+        text = (
+            _("%(actor)s added it and took it on (and mentioned you).")
+            if mentioned
+            else _("%(actor)s added it and took it on.")
+        )
+        return text % {"actor": actor}
+    people = _names(ids, user, first.item)
+    if mentioned:
+        text = (
+            _("%(actor)s added it and assigned %(people)s (and mentioned you).")
+            if people
+            else _("%(actor)s added it and assigned someone (and mentioned you).")
+        )
+    else:
+        text = (
+            _("%(actor)s added it and assigned %(people)s.")
+            if people
+            else _("%(actor)s added it and assigned someone.")
+        )
     return text % {"actor": actor, "people": people}
+
+
+def join_creations(notifications):
+    """The to-dos' creations among ``notifications`` with the assignments
+    their creator made with them (``feed.made_with()``), told as one line
+    (``created_and_assigned()``): ``{newest assignment: [creation,
+    assignments oldest first …]}``, the line at the newest assignment's
+    place, the others left out. The lantern, the mails, the digest and the
+    pushes say it so (decided 2026-12-13 by the user, verification round
+    27)."""
+    creations = {
+        (n.event.item_id, n.event.actor_id): n
+        for n in notifications
+        if n.event.action == Action.CREATED and n.event.actor_id is not None
+    }
+    joined = {}
+    for notification in sorted(
+        notifications, key=lambda n: (n.event.created_at, n.event.pk)
+    ):
+        event = notification.event
+        created = creations.get((event.item_id, event.actor_id))
+        if (
+            event.action == Action.ASSIGNED
+            and created is not None
+            and feed.made_with(event, created.event.created_at)
+        ):
+            joined.setdefault(created.pk, [created]).append(notification)
+    return {group[-1]: group for group in joined.values()}
+
+
+def joined_line(group, user, *, mentioned=False):
+    """The line of ``join_creations()``'s group; ``mentioned``: said when
+    one of its events mentions the person"""
+    return created_and_assigned(
+        [n.event for n in group[1:]],
+        user,
+        mentioned=mentioned and mentions_in(group, user),
+    )
+
+
+def mentions_in(group, user):
+    """Whether one of the notifications' events mentions the person"""
+    return any(user.pk in n.event.data.get("mentioned", ()) for n in group)
 
 
 def describe(event, user):
