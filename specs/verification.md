@@ -8,7 +8,7 @@ decided 2026-11-28 by the user).
 **Status:** spec written (2026-11-28); rounds 1, 2 and 3 run on
 2026-11-28; round 2's questions were answered and built the same day,
 round 3's too; rounds 4 and 5 and a second check of the risks run,
-decided and built on 2026-11-29; round 6 run, decided and built on 2026-11-29; round 7 run, decided and built on 2026-11-29; round 8 run, decided and built on 2026-11-29; round 9 run, decided and built on 2026-11-29; round 12 run, decided and built on 2026-12-02; round 13 run, decided and built on 2026-12-02, its and round 12's risks checked, decided and built the same day; round 14 run, decided and built on 2026-12-03, its risks checked, decided and built the same day; round 15 run, decided and built on 2026-12-04; rounds 16 and 17 and their risks run, decided and built the same day; round 18 run, decided and built on 2026-12-05; round 19 run, decided and built on 2026-12-07; round 20 run, decided and built on 2026-12-08; round 21 run, decided and built on 2026-12-08; round 22 run, decided and built on 2026-12-09; round 23 run, decided and built on 2026-12-09, its risks checked the same day, decided and built on 2026-12-10; round 24 run, decided and built on 2026-12-10; round 25 run, decided and built on 2026-12-11; round 26 run, decided and built on 2026-12-11; round 27 run, decided and built on 2026-12-13; round 28 run, decided and built on 2026-12-13. What's open now is under "Open now";
+decided and built on 2026-11-29; round 6 run, decided and built on 2026-11-29; round 7 run, decided and built on 2026-11-29; round 8 run, decided and built on 2026-11-29; round 9 run, decided and built on 2026-11-29; round 12 run, decided and built on 2026-12-02; round 13 run, decided and built on 2026-12-02, its and round 12's risks checked, decided and built the same day; round 14 run, decided and built on 2026-12-03, its risks checked, decided and built the same day; round 15 run, decided and built on 2026-12-04; rounds 16 and 17 and their risks run, decided and built the same day; round 18 run, decided and built on 2026-12-05; round 19 run, decided and built on 2026-12-07; round 20 run, decided and built on 2026-12-08; round 21 run, decided and built on 2026-12-08; round 22 run, decided and built on 2026-12-09; round 23 run, decided and built on 2026-12-09, its risks checked the same day, decided and built on 2026-12-10; round 24 run, decided and built on 2026-12-10; round 25 run, decided and built on 2026-12-11; round 26 run, decided and built on 2026-12-11; round 27 run, decided and built on 2026-12-13; round 28 run, decided and built on 2026-12-13; round 29 run on 2026-12-13. What's open now is under "Open now";
 the rounds below are the history (each open list says where it was
 settled).
 
@@ -5072,3 +5072,120 @@ accepted as the 30 read are; someone assigned as a to-do was created and
 taken off again within the minute gets no push (built:
 `push.taken_off_again()`, marked skipped). Deployed the same day
 (`0fcbdada`, rounds 27 and 28).
+
+### Round 29 (2026-12-13): round 28's fixes
+
+Four areas, an agent each, read-only in the `biwak-verify-*` worktrees
+at `52158e43` (`main`, deployed): the joined creation-and-assignment
+lines; to-dos over time (reopening, the completed row, drags, merges);
+mentions and search; check-ins over time and clients through the CLI.
+Every bug shown with a throwaway test by the agents (4 and 5 of the
+to-dos read in the scripts); the lines read again in this session.
+Held: `removals()`, `left_out` for removals by anyone, taken off and
+assigned again, assigning and unassigning in one edit, clients'
+filtering of joined lines; `reopen()`'s `to_end` and the 204 only in
+place, `movable()` on Home and the to-dos page, `data-staying` against
+fresh ids, the drag endpoints' `open_only`, the merge's `seeing`;
+`update()`'s known set for copies (typed again told, copies of copies),
+`carried()` on create, update and rename, copied rows never in
+`forget_mentions()`, 0038 on a new database; `PAUSED`/`RESUMED` silent
+and client-filtered, `resumed_at` from every entry point, answering a
+paused check-in everywhere, `X-Biwak-Client` and `warn_clients()` at
+every call site, the skills' `[clients]`.
+
+**To fix**
+
+1. Lantern page: to-dos created and assigned interleaved within the
+   minute still split a creation from its assignment across pages:
+   `_to_creations()` looks up creations only for the page's own rows,
+   not for the assignments it adds (`activity/lantern.py:831`).
+2. Lantern and mails: assigned and mentioned at the creation, taken off
+   within the minute, a person reads "assigned you (and mentioned you)":
+   the mention moves onto the assignment's notification
+   (`items/operations.py:1421-1444`), so there's no creation
+   notification to join (`activity/mails.py:262-297`). Expected "Ada
+   added it (and mentioned you)."
+3. Pushes: in that case the mention isn't pushed:
+   `taken_off_again()` drops the whole notification
+   (`activity/push.py:268-305`), mention included (since 52158e43).
+4. Project page: the 8 latest events are cut before joining
+   (`projects/views.py:830`, `with_assignments()` at 839): "Ada assigned
+   Bob" without its creation (round 27's risk).
+5. To-dos: a single to-do's move (the page's `todos/<pk>/move/`, "Move
+   to…", the API's `todos/{id}/move/`) moves a to-do completed while
+   waiting for the lock: `move_todo()` calls `move_todos()` without
+   `open_only` (`items/operations.py:2161-2164`); bf977ff6 covered the
+   drags only.
+6. To-dos: "All done." appears while a to-do reopened from the
+   completed section is open: `openRows()` counts only `.wb-todolist`
+   (`celebrate.js:41-44,152,167-172`), not `#live-completed` (read).
+7. Mentions: the next to-do of a repeating one gets no `Mention` rows
+   (`_create_next()`, `items/operations.py:1985-2070`): found by the
+   stored label only, and typing the person again tells nobody.
+8. Mentions: an answer keeps a typed mention row after the edit drops
+   it while the question's title still mentions the person; renaming
+   the question then leaves it (`carried()` deletes only `copied` rows,
+   `activity/mentions.py:664-673`).
+9. Check-ins API: questions' titles are stored as sent (`checkins/
+   api.py:229-249` and the PATCH): an address as a mention's label,
+   `@Bob` not resolved, unlike the form (`checkins/forms.py:117-131`)
+   and other titles' `mention_title()`.
+10. Import: every imported check-in shows "<Basecamp creator> paused
+    <question>" in the feed and on the project page
+    (`importer/importer.py:5190`, `pause()` in the creator's name since
+    674a484c; before "edited", misattributed as well).
+11. Check-ins: unarchiving a project or restoring a question makes an
+    occurrence asked before due again, weeks old (`due()` looks at
+    `resumed_at` only, `checkins/operations.py:1179-1218`).
+
+**Risks** (not shown): the API's lantern list joining though it never
+shows the line (a query); the timeline's minute from `item.created_at`,
+the feed's from the event (imported dates); a to-do moved to another
+project within the minute, its assignment there without the creation;
+a row reopened from the completed section while a live update replaces
+`#live-completed` gone until a reload (`live.js:281-282,329`); a staying
+row reopened after someone moved the to-do left in the old place;
+restoring an open to-do keeping a taken position; `data-staying=""` on
+rows without id; 0038 loading today's models (a database restored from
+before it, migrated later); `update_folder()`'s and `update_answer()`'s
+`previous` read before the lock; withdrawing an invitation counting
+copied mentions; a question mail's retry dropped by a pause and resume
+meanwhile (`_not_due()`); the question page's "Hasn't answered yet" for
+the occurrence before a pause; editing and pausing in one PATCH two
+events. Test databases migrated between 2582ccc8 and 7d844d69 stop on
+activity 0038's history: dropped and made again.
+
+**Questions**
+
+1. Import: the importer's pause recorded as the importer's own
+   ("Biwak paused …", as `importing(noted=…)`) or no line at all?
+   Recommended: the importer's own.
+2. Unarchiving a project or restoring a question: occurrences asked
+   before aren't due, as after resuming? Recommended: yes.
+3. A pause that skipped no scheduled date (paused and resumed on the
+   same day after the question went out): today's question stays due?
+   Recommended: yes (`resumed_at` only when a date was skipped).
+4. Someone subscribed only by an assignment taken back within the
+   minute gets no mail and no lantern entry either, as no push?
+   Recommended: yes.
+5. The menu joins an unread assignment with a creation already read;
+   the unread lantern page shows the assignment alone: accepted?
+   Recommended: yes.
+6. The next to-do of a repeating one gets its mentions as a copy's
+   (silent `copied` rows)? Recommended: yes.
+7. An answer's typed mention row that the edit dropped goes back to
+   `copied` while the title still mentions the person? Recommended: yes.
+8. The API resolves `@Ada` and makes labels safe in questions' and
+   folders' titles, as in lists'? Recommended: yes.
+9. The weekly-summary skill tells a client the post is visible to the
+   project's clients (not "internal")? Recommended: yes.
+10. The triage skill lists check-ins waiting for an answer under "act"?
+    Recommended: yes.
+11. Merging: a skip by unsubscribing of a person without mails counts as
+    waiting? Recommended: no, as their unread doesn't (round 22).
+12. Merging: a skipped, unread notification makes its adding wait at
+    every later merge, at any age: an age limit? Recommended: yes, the
+    limit yours.
+13. The to-dos page (no live updates): a to-do reopened where its
+    position was taken moves to the end there too (fetching the page)?
+    Recommended: yes.
