@@ -49,7 +49,11 @@ From the events (`biwak/activity/`, `notifications.md`);
   action filter work on the events as before: filtered by "assigned",
   the assignment shows alone. The project page's latest events do the
   same (decided 2026-12-13 by the user, UI review: "Ada assigned Ada to
-  …" under "Ada created …").
+  …" under "Ada created …"), its 8 lines cut after joining: it reads on
+  until 8 are left and down to the minute below the last, so no
+  assignment among them misses its creation (`feed.latest()`, decided
+  2026-12-13 by the user, verification round 29: cut before joining,
+  "Ada assigned Bob" stood alone and fewer lines were left).
 - **Taking it on** (decided 2026-12-13 by the user, UI review): an
   assignment of its actor alone reads "Ada took on Sitemap", merged
   "Ada took on 4 to-dos", the wording of "created … and took it on";

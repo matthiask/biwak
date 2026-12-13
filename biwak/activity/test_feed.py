@@ -345,6 +345,32 @@ class TakingItOnTest(FeedBase):
                 self.assertNotIn("assigned Ada to", text)
                 self.assertNotIn("assigned Bob to", text)
 
+    def test_the_project_pages_eight_lines_after_joining(self):
+        """The project page cuts its 8 latest lines after joining: no
+        assignment without its creation, and 8 lines of to-dos created and
+        assigned (decided 2026-12-13 by the user, verification round 29:
+        cut before, "Ada assigned Bob" alone)"""
+        ops.create_todo(
+            todolist=self.shared, title="Ship", creator=self.ada, assignees=[self.bob]
+        )
+        for n in range(7):
+            ops.add_comment(self.todo, author=self.ada, content=f"Note {n}")
+        self.client.force_login(self.ada)
+        events = self.client.get(self.project.get_absolute_url()).context["events"]
+        self.assertEqual(len(events), 8)
+        self.assertNotIn(Action.ASSIGNED, [e.action for e in events])
+        self.assertEqual(events[-1].action, Action.CREATED)
+        self.assertEqual(events[-1].assigned_with.events[0].action, Action.ASSIGNED)
+        for n in range(8):
+            ops.create_todo(
+                todolist=self.shared,
+                title=f"Pack {n}",
+                creator=self.ada,
+                assignees=[self.ada],
+            )
+        events = self.client.get(self.project.get_absolute_url()).context["events"]
+        self.assertEqual([e.action for e in events], [Action.CREATED] * 8)
+
 
 class ConversationTest(FeedBase):
     def comment(self, author, minutes, item=None, text="Hm"):

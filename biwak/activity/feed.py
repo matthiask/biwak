@@ -956,6 +956,52 @@ def with_assignments(events):
     return [event for event in events if event not in pairs]
 
 
+def _unjoined(events):
+    """The ``events`` without the assignments their creation may join
+    (``with_assignments()`` without the removals: it may join fewer)"""
+    created = {
+        (e.item_id, e.actor_id): e
+        for e in events
+        if e.action == Action.CREATED and e.item_id is not None
+    }
+    return [
+        event
+        for event in events
+        if not (
+            event.action == Action.ASSIGNED
+            and (creation := created.get((event.item_id, event.actor_id)))
+            and made_with(event, creation.created_at)
+        )
+    ]
+
+
+def latest(events, count):
+    """The latest of ``events`` (a queryset, newest first) for ``count``
+    lines after ``with_assignments()``: read on until that many are left
+    after joining, and down to ``WITH_CREATION`` below the last of them, so
+    that no assignment among them misses its creation (decided 2026-12-13
+    by the user, verification round 29: the project page cut its 8 before
+    joining, "Ada assigned Bob" without "Ada created …"). A query, more
+    only where joining left fewer lines or the minute reaches further."""
+    size = count * 2
+    loaded = list(events[:size])
+    more = len(loaded) == size
+    while more:
+        last = loaded[-1]
+        below = events.filter(cursors.older("created_at", last.created_at, last.pk))
+        lines = _unjoined(loaded)
+        if len(lines) >= count:
+            edge = lines[count - 1].created_at - WITH_CREATION
+            if last.created_at < edge:
+                break
+            loaded += below.filter(created_at__gte=edge)
+            break
+        batch = list(below[:size])
+        loaded += batch
+        more = len(batch) == size
+    return loaded
+
+
 def merge(events):
     """Entries from events newest first: comments on the same item become
     conversations (``conversations()``); consecutive events of the same
