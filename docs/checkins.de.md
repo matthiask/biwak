@@ -60,7 +60,10 @@ antwortest. Antwortest du nochmals, änderst du deine Antwort: Hast du
 geantwortet, heisst der Knopf auf der Seite „Antwort bearbeiten“. Eine
 pausierte Frage bietet oben kein „Antworten“ an, eine fortgesetzte erst
 wieder, wenn sie das nächste Mal gestellt wird: Was vor der Pause
-gefragt wurde, wartet nicht mehr auf eine Antwort. Spät antworten kannst
+gefragt wurde, wartet nicht mehr auf eine Antwort, sobald die Pause ein
+Datum übersprungen hat, an dem gefragt worden wäre. Ebenso, wenn eine
+Frage aus dem Papierkorb wiederhergestellt oder die Archivierung ihres
+Projekts aufgehoben wird. Spät antworten kannst
 du trotzdem, über den Link in der Mail. Mitarbeitende
 holen ihre Antwort aus dem Papierkorb zurück, indem sie nochmals antworten;
 zeigt das Kund:innen, was sie nicht sahen (Kommentare von der Zeit, als

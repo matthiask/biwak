@@ -142,8 +142,11 @@ class CheckinCLITest(test_cli.CLITest):
                 self.assertIn(
                     "How are you?", self.biwak("checkins", "due", user=user).output
                 )
+        # The pause skipped a date (decided 2026-12-13 by the user,
+        # verification round 29)
         with time_machine.travel(at("2027-03-30 10:00")):
             self.biwak("checkins", "pause", self.item.pk)
+        with time_machine.travel(at("2027-04-05 10:00")):
             self.biwak("checkins", "resume", self.item.pk)
         for user in [self.ada, cleo]:
             with self.subTest(user=user, resumed=True):

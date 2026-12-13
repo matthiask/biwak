@@ -2,6 +2,7 @@ import datetime as dt
 import json
 import re
 
+import time_machine
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
@@ -14,6 +15,7 @@ from biwak.checkins.support import CheckinTestCase, at, on_the_checkins_day
 from biwak.items import operations as item_ops
 from biwak.items.models import Item
 from biwak.organizations import activation
+from biwak.projects import operations as project_ops
 from biwak.projects.models import Membership
 from biwak.teams import operations as team_ops
 from biwak.test_utils import person, project, rule_post, tags
@@ -79,8 +81,8 @@ class PausingTest(ViewsTestCase):
         28)"""
         url = self.url("question", self.shared)
         form = f'href="{url}answer/?occurrence={self.occurrence.pk}"'
-        ops.pause(self.shared, actor=self.ada)
-        ops.resume(self.shared, actor=self.ada, now=at("2027-03-24 10:00"))
+        ops.pause(self.shared, actor=self.ada, now=at("2027-03-22 10:00"))
+        ops.resume(self.shared, actor=self.ada, now=at("2027-03-29 10:00"))
         self.assertEqual(
             [o.question.item_id for o in ops.due(self.ada)], [self.item.pk]
         )
@@ -100,12 +102,77 @@ class PausingTest(ViewsTestCase):
         )
         self.assertEqual(item.answer.occurrence, self.occurrence)
         # Asked again: due
-        self.run_at("2027-03-29 09:00")
+        self.run_at("2027-04-05 09:00")
         self.assertEqual(
             [o.question.item_id for o in ops.due(self.cleo)], [self.shared.pk]
         )
         self.assertContains(self.get(self.cleo, "/"), "Waiting for your answer")
         self.assertContains(self.get(self.cleo, url), ">Answer<")
+
+
+class ComingBackTest(ViewsTestCase):
+    """What was asked before a pause, the trash or the project's archive
+    isn't due when it skipped a scheduled date; when it skipped none, the
+    question asked stays due (decided 2026-12-13 by the user, verification
+    round 29)"""
+
+    def due(self):
+        return [o.question.item_id for o in ops.due(self.cleo)]
+
+    def test_a_pause_that_skipped_no_date_keeps_the_question_due(self):
+        ops.pause(self.shared, actor=self.ada, now=at("2027-03-22 10:00"))
+        ops.resume(self.shared, actor=self.ada, now=at("2027-03-24 10:00"))
+        self.assertEqual(self.due(), [self.shared.pk])
+        self.assertContains(self.get(self.cleo, "/"), "Waiting for your answer")
+
+    def test_a_schedule_edited_while_paused(self):
+        """A new time on the day asked skips no date; a new day does"""
+        ops.pause(self.shared, actor=self.ada, now=at("2027-03-22 10:00"))
+        ops.update_question(
+            self.shared, actor=self.ada, time_of_day=dt.time(14, 0),
+            now=at("2027-03-22 10:30"),
+        )  # fmt: skip
+        ops.resume(self.shared, actor=self.ada, now=at("2027-03-22 15:00"))
+        self.assertEqual(self.due(), [self.shared.pk])
+        ops.pause(self.shared, actor=self.ada, now=at("2027-03-22 16:00"))
+        ops.update_question(
+            self.shared, actor=self.ada, rule="FREQ=WEEKLY;BYDAY=TU",
+            now=at("2027-03-22 16:30"),
+        )  # fmt: skip
+        ops.resume(self.shared, actor=self.ada, now=at("2027-03-23 15:00"))
+        self.assertEqual(self.due(), [])
+
+    def test_restored_from_the_trash(self):
+        with time_machine.travel(at("2027-03-22 10:00")):
+            item_ops.trash(self.shared, actor=self.ada)
+        with time_machine.travel(at("2027-03-24 10:00")):
+            item_ops.restore(Item.objects.get(pk=self.shared.pk), actor=self.ada)
+        self.assertEqual(self.due(), [self.shared.pk])
+        with time_machine.travel(at("2027-03-24 11:00")):
+            item_ops.trash(Item.objects.get(pk=self.shared.pk), actor=self.ada)
+        self.run_at("2027-03-29 09:00")
+        with time_machine.travel(at("2027-03-29 10:00")):
+            item_ops.restore(Item.objects.get(pk=self.shared.pk), actor=self.ada)
+        self.assertEqual(self.due(), [])
+        # Asked again: due
+        self.run_at("2027-04-05 09:00")
+        self.assertEqual(self.due(), [self.shared.pk])
+
+    def test_its_project_unarchived(self):
+        with time_machine.travel(at("2027-03-22 10:00")):
+            project_ops.archive_project(self.project, actor=self.ada)
+        with time_machine.travel(at("2027-03-24 10:00")):
+            project_ops.unarchive_project(self.project, actor=self.ada)
+        self.assertEqual(self.due(), [self.shared.pk])
+        with time_machine.travel(at("2027-03-24 11:00")):
+            project_ops.archive_project(self.project, actor=self.ada)
+        self.run_at("2027-03-29 09:00")
+        with time_machine.travel(at("2027-03-29 10:00")):
+            project_ops.unarchive_project(self.project, actor=self.ada)
+        self.assertEqual(self.due(), [])
+        self.assertNotContains(self.get(self.cleo, "/"), "Waiting for your answer")
+        self.run_at("2027-04-05 09:00")
+        self.assertEqual(self.due(), [self.shared.pk])
 
 
 class PagesTest(ViewsTestCase):

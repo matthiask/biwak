@@ -2852,6 +2852,17 @@ def _restore(item, *, actor):
     Item.objects.filter(pk__in=descendants).update(
         status=Status.ACTIVE, trashed_at=None, updated_at=now
     )
+    if item.kind == Kind.QUESTION:
+        from biwak.checkins import operations as checkin_ops
+        from biwak.checkins.models import Question
+
+        # What was asked before isn't due, as after resuming (decided
+        # 2026-12-13 by the user, verification round 29)
+        checkin_ops.came_back(
+            Question.objects.select_for_update().filter(item=item),
+            since=item.trashed_at,
+            now=now,
+        )
     item.status = Status.ARCHIVED if item.archived_when_trashed else Status.ACTIVE
     item.trashed_at = None
     item.archived_when_trashed = False

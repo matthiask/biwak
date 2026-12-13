@@ -1512,7 +1512,20 @@ def merged_end(project):
 
 @transaction.atomic
 def unarchive_project(project, *, actor):
+    from biwak.checkins import operations as checkin_ops
+    from biwak.checkins.models import Question
+
     locks.lock_projects(project)
+    archived_at = Project.objects.values_list("archived_at", flat=True).get(
+        pk=project.pk
+    )
+    if archived_at is not None:
+        # What was asked before isn't due, as after resuming (decided
+        # 2026-12-13 by the user, verification round 29)
+        checkin_ops.came_back(
+            Question.objects.select_for_update().filter(item__project=project),
+            since=archived_at,
+        )
     project.archived_at = None
     project.save(update_fields=["archived_at"])
     record(actor=actor, action=Action.UNARCHIVED, project=project)
