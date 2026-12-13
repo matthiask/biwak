@@ -178,7 +178,11 @@ if (data && dialog) {
       badge: result.archived
         ? { text: data.texts.archived, className: "wb-tone-neutral" }
         : result.visible_to_clients
-          ? { text: data.texts.clients, className: "wb-client-badge" }
+          ? {
+              text: data.texts.clients,
+              className: "wb-client-badge",
+              icon: "eye",
+            }
           : null,
       due: result.due ?? null,
       color: result.color
@@ -255,6 +259,12 @@ if (data && dialog) {
         const badge = document.createElement("span")
         badge.className = `badge ${item.badge.className}`
         badge.textContent = item.badge.text
+        if (item.badge.icon) {
+          const icon = document.createElement("i")
+          icon.className = `bi bi-${item.badge.icon}`
+          icon.setAttribute("aria-hidden", "true")
+          badge.prepend(icon)
+        }
         row.append(badge)
       }
       // An open to-do that's overdue or due today (specs/todos.md, "The to-do's page")

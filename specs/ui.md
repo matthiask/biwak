@@ -263,7 +263,9 @@ read as a verb, binning the project).
   window's edge on pages (`items/_client_tab.html`; their headings have
   no badge, decided 2026-12-13 by the user), the banner
   (`items/_client_banner.html`) only above forms in modals (`access.md`,
-  "Making it obvious").
+  "Making it obvious"). Badge and banner a pale yellow tint with a dark
+  yellow border, the badge with the eye; the tab the bright yellow;
+  none of them for clients (decided 2026-12-13 by the user).
 - **Icons** with `{% icon %}`; a new one goes into
   `frontend/styles/icons.css` (`biwak/test_icons.py` checks).
 - **Colors are palette tokens** (`--wb-palette-*`, `--wb-accent-*`),

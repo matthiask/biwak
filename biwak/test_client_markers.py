@@ -90,7 +90,11 @@ class ClientMarkersTest(TestCase):
     def test_staff_see_the_badge_the_tab_and_the_banner(self):
         for url in self.rows():
             with self.subTest(url=url):
-                self.assertIn(BADGE, self.get(self.ada, url))
+                # With the tab's eye (decided 2026-12-13 by the user)
+                self.assertIn(
+                    f'{BADGE}><i class="bi bi-eye" aria-hidden="true"></i>Clients',
+                    self.get(self.ada, url),
+                )
         for url in self.pages():
             with self.subTest(url=url):
                 self.assertIn(TAB, self.get(self.ada, url))

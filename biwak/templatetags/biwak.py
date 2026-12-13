@@ -654,8 +654,9 @@ def client_badge(context, item):
     if not visible:
         return ""
     return format_html(
-        '<span class="badge wb-client-badge" title="{}">{}</span>',
+        '<span class="badge wb-client-badge" title="{}">{}{}</span>',
         gettext("Clients can see this"),
+        icon("eye"),
         gettext("Clients"),
     )
 

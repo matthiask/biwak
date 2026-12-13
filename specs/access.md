@@ -842,7 +842,16 @@ the user, verification round 2, `new_list_visible()`). Tests:
 
 ## Making it obvious
 
-Like Basecamp's bright yellow:
+Like Basecamp's bright yellow, quieter where it repeats (decided
+2026-12-13 by the user, after a review of the interface: the saturated
+pill on every row outshone "Overdue" and the titles on Home). The badge
+and the banner are a pale yellow tint with dark yellow ink and a thin
+dark yellow border, the badge with the tab's `eye` before "Clients"
+(`--wb-client-tint-*`, light `#574400` on `#fff5c2`, 8.6:1; dark
+`#ffe680` on `#342c06`, 11.2:1). The tab keeps the bright yellow
+(`--wb-client-bg`): it's the only marker on an item's page, small at the
+window's edge, and a pale tint would vanish against the stone page.
+Yellow stays the clients' alone, never a palette color.
 
 - **For staff only** (decided 2026-12-13 by the user): clients never see
   the badge, the tab or the banner; for them everything they see is

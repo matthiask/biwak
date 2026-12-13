@@ -75,15 +75,15 @@ intern, bis es gezeigt wird: lieber einmal zu wenig zeigen.
 
 Mitarbeitende müssen nie raten:
 
-- ein **Abzeichen „Kund:innen“** neben allem, was Kund:innen sehen
-  können, wo immer es aufgeführt ist (Listen, To-dos, Mitteilungen,
-  Dokumente, Dateien, Suchergebnisse und die To-do-Seite; die Aktivität
-  und die Laterne haben es nicht; wo To-dos unter ihrer Liste gruppiert
-  sind, hat es die Überschrift der Liste);
-- ein **Reiter** „Kund:innen können das sehen.“ am rechten Fensterrand
-  auf der Seite eines solchen Eintrags (statt eines Abzeichens neben
-  seinem Titel), der beim Scrollen bleibt, und
-  ein Banner über seinen Formularen in einem Dialog;
+- ein gelbes **Abzeichen „Kund:innen“** mit einem Auge neben allem,
+  was Kund:innen sehen können, wo immer es aufgeführt ist (Listen,
+  To-dos, Mitteilungen, Dokumente, Dateien, Suchergebnisse und die
+  To-do-Seite; die Aktivität und die Laterne haben es nicht; wo To-dos
+  unter ihrer Liste gruppiert sind, hat es die Überschrift der Liste);
+- ein gelber **Reiter** „Kund:innen können das sehen.“ am rechten
+  Fensterrand auf der Seite eines solchen Eintrags (statt eines
+  Abzeichens neben seinem Titel), der beim Scrollen bleibt, und ein
+  Banner über seinen Formularen in einem Dialog;
 - Mails zu solchen Einträgen sagen es in ihrer ersten Zeile;
 - der Filter „Für Kund:innen sichtbar“ in der Aktivität und auf der
   To-do-Seite.
