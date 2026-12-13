@@ -542,7 +542,10 @@ class PagesTest(RecurrenceTestCase):
         item = self.todo("", "2026-11-20")
         self.client.force_login(self.ada)
         url = item.get_absolute_url()
-        self.assertContains(self.client.get(url), "Repeat")
+        # The page shows a repeat only when there is one (decided 2026-12-13
+        # by the user, UI review); its edit form offers it
+        self.assertNotContains(self.client.get(url), "Repeats")
+        self.assertContains(self.client.get(f"{url}edit/"), "Repeat")
         data = {
             "form": "todo",
             "title": "Water",
