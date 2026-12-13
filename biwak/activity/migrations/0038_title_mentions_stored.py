@@ -10,6 +10,17 @@ from django.db import migrations
 
 
 def stored(apps, schema_editor):
+    # Asked of the model as it is at this migration: a new database has
+    # nothing to store, and today's models (below) may have columns it
+    # doesn't have yet
+    if not (
+        apps
+        .get_model("items", "Item")
+        .objects.filter(kind__in=["question", "folder"], title__contains="](person:")
+        .exists()
+    ):
+        return
+
     from biwak.activity import mentions
     from biwak.activity.models import Mention
     from biwak.items.models import Item, Kind
@@ -45,8 +56,10 @@ def stored(apps, schema_editor):
 class Migration(migrations.Migration):
     dependencies = [
         ("activity", "0037_mention_copied"),
-        ("checkins", "0011_tried_for"),
+        ("accounts", "0038_user_accent_lake"),
+        ("checkins", "0012_resumed_at"),
         ("items", "0038_doc_titles_with_mentions"),
+        ("projects", "0008_merged_at"),
     ]
 
     operations = [migrations.RunPython(stored, migrations.RunPython.noop)]

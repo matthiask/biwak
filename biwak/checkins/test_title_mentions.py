@@ -3,6 +3,8 @@ titles do, and answers, which carry their question's title, get them
 silently (decided 2026-12-13 by the user, verification round 28): search
 finds them by the current names their pages show"""
 
+from django.apps import apps
+
 from biwak.activity.models import Action, Event, Mention
 from biwak.checkins import operations as ops
 from biwak.checkins.models import Occurrence
@@ -116,7 +118,7 @@ class TitleMentionsTest(CheckinTestCase):
             project=self.project, title=f"For {mention(self.zed)}", creator=self.ada
         )
         Mention.objects.all().delete()
-        migration.stored(None, None)
+        migration.stored(apps, None)
         self.assertEqual(self.rows(self.item), {self.bob.pk: False})
         self.assertEqual(self.rows(answer), {self.bob.pk: True})
         self.assertEqual(self.rows(folder), {self.zed.pk: False})
