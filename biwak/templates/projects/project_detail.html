@@ -97,7 +97,7 @@
     </div>{% endif %}
   {% if project.is_template %}
     <div class="alert alert-info" data-template-note>
-      {% translate "A template: new projects start as a copy of what's in it, client visibility included. Nothing in it tells anybody." %}
+      {% translate "A template: new projects start as a copy of it. Changes to a template notify nobody." %}
       <a href="{% url 'templates' %}">{% translate "All templates" %}</a>
     </div>
   {% endif %}

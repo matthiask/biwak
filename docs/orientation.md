@@ -109,7 +109,7 @@ New projects can start from a template, a project kept for that
   with groups and to-dos, check-ins, messages, folders, docs and files.
   Templates have no members, all staff see them, and their check-ins
   are never asked.
-- **Nothing in a template tells anybody:** no notifications, no mails,
+- **Changes to a template notify nobody:** no notifications, no mails,
   no mentions. Templates stay out of the projects page, Home, the
   activity across projects, your to-dos, the calendar link and search.
 - **"New project from this…"** on a template's card or page (or "From

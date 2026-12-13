@@ -87,7 +87,7 @@ class OrganizationForm(Confirming):
 
     name = forms.CharField(label=gettext_lazy("Name"), max_length=200)
     kind = forms.TypedChoiceField(
-        label=gettext_lazy("Kind"),
+        label=gettext_lazy("Type"),
         choices=[
             (Kind.CLIENT, gettext_lazy("Client: only clients")),
             (

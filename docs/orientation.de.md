@@ -124,7 +124,7 @@ nie Vorlagen).
   Listen mit Gruppen und To-dos, Check-ins, Mitteilungen, Ordner,
   Dokumente und Dateien. Vorlagen haben keine Mitglieder, alle
   Mitarbeitenden sehen sie, und ihre Check-ins werden nie gefragt.
-- **Nichts in einer Vorlage benachrichtigt jemanden:** keine
+- **Änderungen an einer Vorlage benachrichtigen niemanden:** keine
   Benachrichtigungen, keine Mails, keine Erwähnungen. Vorlagen bleiben
   aus der Projektseite, dem Start, der projektübergreifenden Aktivität,
   deinen To-dos, dem Kalenderlink und der Suche draussen.

@@ -9,12 +9,7 @@
     template "New project from this…"; `archived` lists the archived ones.
   {% endcomment %}
   <div class="wb-page-header">
-    <div>
-      <h1>{% if archived %}{% translate "Archived templates" %}{% else %}{% translate "Templates" %}{% endif %}</h1>
-      <p class="text-body-secondary mb-0">
-        {% translate "New projects start as a copy of a template. Nothing in a template tells anybody." %}
-      </p>
-    </div>
+    <h1>{% if archived %}{% translate "Archived templates" %}{% else %}{% translate "Templates" %}{% endif %}</h1>
     <div class="wb-page-actions">
       {% if archived %}
         <a href="{% url 'templates' %}" class="btn btn-sm btn-quiet">{% translate "Active templates" %}</a>

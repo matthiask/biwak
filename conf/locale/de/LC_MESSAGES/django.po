@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Biwak\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-13 10:06+0100\n"
+"POT-Creation-Date: 2026-12-13 10:09+0100\n"
 "PO-Revision-Date: 2026-11-22 14:00+0100\n"
 "Last-Translator: Biwak\n"
 "Language-Team: German\n"
@@ -2093,7 +2093,7 @@ msgstr "es"
 msgid "this"
 msgstr "dies"
 
-#: biwak/activity/views.py biwak/organizations/views.py biwak/search/views.py
+#: biwak/activity/views.py biwak/search/views.py
 msgid "Kind"
 msgstr "Art"
 
@@ -4762,10 +4762,6 @@ msgid "Inviting an address of these domains suggests the organization."
 msgstr "Wer eine Adresse dieser Domains einlädt, bekommt die Organisation vorgeschlagen."
 
 #: biwak/organizations/models.py
-msgid "A client organization has only clients, an external one only staff, who see only the projects they're members of; your own organization's staff see all-access projects."
-msgstr "Zu einer Organisation von Kund:innen gehören nur Kund:innen, zu einer externen nur Mitarbeitende, die nur die Projekte sehen, in denen sie Mitglied sind; die Mitarbeitenden der eigenen Organisation sehen Projekte für alle."
-
-#: biwak/organizations/models.py
 msgid "sign-in"
 msgstr "Anmeldung"
 
@@ -5153,6 +5149,10 @@ msgstr "Zurücksetzen"
 #: biwak/templates/files/upload_form.html
 msgid "Name"
 msgstr "Name"
+
+#: biwak/organizations/views.py
+msgid "Type"
+msgstr "Typ"
 
 #: biwak/organizations/views.py
 msgid "Client: only clients"
@@ -6834,12 +6834,8 @@ msgid "Members"
 msgstr "Mitglieder"
 
 #: biwak/teams/views.py
-msgid "Anyone, staff, externals and clients. Picking the team picks its members; changing the team later doesn't change earlier picks."
-msgstr "Alle: Mitarbeitende, Externe und Kund:innen. Wer das Team wählt, wählt seine Mitglieder; spätere Änderungen am Team ändern frühere Auswahlen nicht."
-
-#: biwak/teams/views.py
-msgid "Staff find teams among the people when assigning, adding subscribers and mentioning. Clients never see them."
-msgstr "Mitarbeitende finden Teams unter den Personen, wenn sie zuweisen, Abonnent:innen hinzufügen oder erwähnen. Kund:innen sehen sie nie."
+msgid "Anyone: staff, externals and clients."
+msgstr "Alle: Mitarbeitende, Externe und Kund:innen."
 
 #: biwak/teams/views.py
 msgid "Add team"
@@ -8968,6 +8964,10 @@ msgstr "Erneut senden"
 msgid "Withdraw…"
 msgstr "Zurückziehen…"
 
+#: biwak/templates/organizations/_kind_badge.html
+msgid "Ours"
+msgstr "Unsere"
+
 #: biwak/templates/organizations/deactivate.html
 #, python-format
 msgid "%(name)s has %(count)s open to-do."
@@ -8992,11 +8992,6 @@ msgid "Organizations"
 msgstr "Organisationen"
 
 #: biwak/templates/organizations/organization_detail.html
-#: biwak/templates/organizations/organization_list.html
-msgid "Ours"
-msgstr "Unsere"
-
-#: biwak/templates/organizations/organization_detail.html
 msgid "Sign-in…"
 msgstr "Anmeldung…"
 
@@ -9007,18 +9002,6 @@ msgstr "Mail-Domains:"
 #: biwak/templates/organizations/organization_detail.html
 msgid "No email domains."
 msgstr "Keine Mail-Domains."
-
-#: biwak/templates/organizations/organization_detail.html
-msgid "Its staff see all-access projects. Only admins move people in or out."
-msgstr "Die Mitarbeitenden dieser Organisation sehen offene Projekte. Nur Admins verschieben Personen hinein oder hinaus."
-
-#: biwak/templates/organizations/organization_detail.html
-msgid "An external organization: only staff belong to it, and they only see the projects they're members of."
-msgstr "Eine externe Organisation: Zu ihr gehören nur Mitarbeitende, und sie sehen nur die Projekte, in denen sie Mitglied sind."
-
-#: biwak/templates/organizations/organization_detail.html
-msgid "A client organization: only clients belong to it."
-msgstr "Eine Organisation von Kund:innen: Zu ihr gehören nur Kund:innen."
 
 #: biwak/templates/organizations/organization_detail.html
 msgid "Sign-in: codes and passkeys."
@@ -9041,10 +9024,6 @@ msgstr "Ein zweiter Faktor ist nötig: ein Passkey, der Identity-Provider oder e
 #: biwak/templates/organizations/organization_detail.html
 msgid "External"
 msgstr "Extern"
-
-#: biwak/templates/organizations/organization_list.html
-msgid "The organizations people belong to: clients' companies, which have only clients, your own and those of externals, which have only staff. Staff of other organizations only see the projects they're members of."
-msgstr "Die Organisationen, zu denen Personen gehören: die Firmen der Kund:innen, zu denen nur Kund:innen gehören, die eigene und die der Externen, zu denen nur Mitarbeitende gehören. Mitarbeitende anderer Organisationen sehen nur die Projekte, in denen sie Mitglied sind."
 
 #: biwak/templates/organizations/organization_list.html
 #, python-format
@@ -9477,8 +9456,8 @@ msgid "Deleted items"
 msgstr "Gelöschte Einträge"
 
 #: biwak/templates/projects/project_detail.html
-msgid "A template: new projects start as a copy of what's in it, client visibility included. Nothing in it tells anybody."
-msgstr "Eine Vorlage: Neue Projekte beginnen als Kopie davon, samt Sichtbarkeit für Kund:innen. Was darin geschieht, meldet niemandem etwas."
+msgid "A template: new projects start as a copy of it. Changes to a template notify nobody."
+msgstr "Eine Vorlage: Neue Projekte beginnen als Kopie davon. Änderungen an einer Vorlage benachrichtigen niemanden."
 
 #: biwak/templates/projects/project_detail.html
 msgid "All templates"
@@ -9580,10 +9559,6 @@ msgstr "Als Kund:innen. Ohne gewählte Organisation die der Domain der Adresse."
 #: biwak/templates/projects/templates.html
 msgid "Archived templates"
 msgstr "Archivierte Vorlagen"
-
-#: biwak/templates/projects/templates.html
-msgid "New projects start as a copy of a template. Nothing in a template tells anybody."
-msgstr "Neue Projekte beginnen als Kopie einer Vorlage. Was in einer Vorlage geschieht, meldet niemandem etwas."
 
 #: biwak/templates/projects/templates.html
 msgid "Active templates"
@@ -9759,12 +9734,12 @@ msgid "Teams"
 msgstr "Teams"
 
 #: biwak/templates/teams/_teams.html
-msgid "No teams yet. A team picks several people at once when assigning, adding subscribers or mentioning."
-msgstr "Noch keine Teams. Ein Team wählt beim Zuweisen, beim Hinzufügen von Abonnent:innen oder beim Erwähnen mehrere Personen auf einmal."
+msgid "Pick a team to assign, subscribe or mention its members at once; clients don't see teams."
+msgstr "Wähle ein Team, um seine Mitglieder auf einmal zuzuweisen, abonnieren zu lassen oder zu erwähnen; Kund:innen sehen keine Teams."
 
-#: biwak/templates/teams/team_detail.html
-msgid "Picking the team when assigning, adding subscribers or mentioning picks its members who can be there. Changing the team later doesn't change earlier picks. Clients never see teams."
-msgstr "Wer beim Zuweisen, beim Hinzufügen von Abonnent:innen oder beim Erwähnen das Team wählt, wählt dessen Mitglieder, die dort sein können. Spätere Änderungen am Team ändern frühere Auswahlen nicht. Kund:innen sehen nie Teams."
+#: biwak/templates/teams/_teams.html
+msgid "No teams yet."
+msgstr "Noch keine Teams."
 
 #: biwak/templatetags/biwak.py
 msgid "Clients can see this"

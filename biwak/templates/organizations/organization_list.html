@@ -8,9 +8,6 @@
     <a href="{% url 'organization_create' %}" data-modal class="btn btn-sm btn-primary">{% icon "plus-lg" %}<span
       >{% translate "New organization" %}</span></a>
   </div>
-  <p class="text-body-secondary">
-    {% translate "The organizations people belong to: clients' companies, which have only clients, your own and those of externals, which have only staff. Staff of other organizations only see the projects they're members of." %}
-  </p>
   <div class="list-group">
     {% for organization in organizations %}
       <a
@@ -20,14 +17,7 @@
         data-kb-open
       >
         {{ organization }}
-        {# The kind as a badge, clients' in the clients' color (decided 2026-11-30) #}
-        {% if organization.is_own %}
-          <span class="badge wb-tone-neutral">{% translate "Ours" %}</span>
-        {% elif organization.is_external %}
-          <span class="badge wb-tone-neutral">{{ organization.get_kind_display|capfirst }}</span>
-        {% else %}
-          <span class="badge wb-client-badge">{{ organization.get_kind_display|capfirst }}</span>
-        {% endif %}
+        {% include "organizations/_kind_badge.html" %}
         <div class="small text-body-secondary">
           {% blocktranslate count counter=organization.people_count %}{{ counter }} person{% plural %}{{ counter }} people{% endblocktranslate %}
           {% if organization.people_count %}:
