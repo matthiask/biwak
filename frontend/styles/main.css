@@ -1294,11 +1294,25 @@ body:has(.wb-client-tab) .wb-board-frame {
   background: var(--wb-head-tint, var(--wb-neutral-bg));
 }
 
+/* A group's heading among a list's to-dos on the to-dos page: as in the
+   list, on its color's tint with the name in its ink (decided 2026-12-13
+   by the user: small and grey, groups were barely seen) */
+.wb-due-group {
+  margin: 0.5rem -0.5rem 0.25rem;
+  padding: 0.25rem 0.5rem;
+  border-radius: var(--bs-border-radius-sm);
+  background: var(--wb-head-tint, var(--wb-neutral-bg));
+  color: var(--wb-head-ink, var(--wb-neutral-ink));
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
 .wb-group-title .wb-group-name {
   color: var(--wb-head-ink, var(--wb-neutral-ink));
 }
 
 .wb-group-title .wb-project-dot,
+.wb-due-group .wb-project-dot,
 .wb-project-head .wb-project-dot,
 .wb-project-header h1 .wb-project-dot {
   position: absolute;

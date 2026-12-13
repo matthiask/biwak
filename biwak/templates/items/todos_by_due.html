@@ -66,8 +66,12 @@
               {% client_badge todolist %}
             </h3>
             {% for group, todos in groups %}
-              {% if group %}<h4 class="small text-body-secondary mt-2 mb-1" data-group="{{ group.pk }}">
-                  {{ group }}
+              {% if group %}<h4
+                  class="wb-due-group"
+                  data-group="{{ group.pk }}"
+                  {% if group.color %}data-group-color="{{ group.color }}"{% endif %}
+                >
+                  {% project_dot group %}{{ group }}
                 </h4>{% endif %}
               {% for todo in todos %}{% include "items/_due_row.html" with in_project=True %}{% endfor %}
             {% endfor %}

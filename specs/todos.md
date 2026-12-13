@@ -472,7 +472,10 @@ see, `/projects/<pk>/todos/` per project; "To-dos" in the top bar.
 - **Group by** (`?grouping=`, decided 2026-11-21):
   - **project** (the default): projects by name with their color, lists
     and groups in their own order, to-dos outside groups first, empty
-    ones left out; on a project's page by list and group;
+    ones left out; on a project's page by list and group; a group's
+    heading as in the list, on its color's tint (neutral without one)
+    with its name in the ink (decided 2026-12-13 by the user: small and
+    grey, groups were barely seen);
   - **due date:** overdue, today, this week (until Sunday, in the
     installation's time zone), next week (Monday to Sunday), one section
     per month ("December", "January 2027"), no date
