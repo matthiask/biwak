@@ -7,6 +7,7 @@ from biwak_cli.core import (
     also_option,
     attach_option,
     cli,
+    client_marker,
     clients,
     console,
     echo_comments,
@@ -86,7 +87,7 @@ def messages(ctx, project, limit, order, as_json):
 
 
 def show_message(data):
-    marker = " [clients]" if data["visible_to_clients"] else ""
+    marker = client_marker(data)
     pinned = " (pinned)" if data["pinned"] else ""
     echo_linked(f"#{data['id']} ", link(data["title"], data.get("url")), pinned, marker)
     category = data["category"]

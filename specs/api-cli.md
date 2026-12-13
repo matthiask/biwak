@@ -174,7 +174,11 @@ A Python package in `cli/` (`biwak_cli`), the command is `biwak`:
   `__init__.py`), registered on `core.py`'s `cli`; what several areas
   share is in `core.py` (split by area like Workbench's `wb`, decided
   2026-11-23). Human-readable output by default, `--json` for scripts and agents, `[clients]`
-  marking what clients can see.
+  marking what clients can see, for staff only (decided 2026-12-13 by
+  the user, verification round 27: a client's CLI leaves it out, as the
+  pages do; `--json` keeps `visible_to_clients`). The API's answers to
+  the CLI say whether the person is a client (`X-Biwak-Client: 1` or
+  `0`, `biwak/cli_version.py`), which `core.clients()` follows.
 - Lists with cursor pagination are read page by page (`paginate()` in
   `cli/biwak_cli/core.py`): complete, or up to `--limit` where a command
   has one; `--json` prints the list. `biwak messages --project` too

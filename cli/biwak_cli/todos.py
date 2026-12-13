@@ -9,6 +9,7 @@ from biwak_cli.core import (
     add_value,
     attach_option,
     cli,
+    client_marker,
     clients,
     console,
     echo_comments,
@@ -74,7 +75,7 @@ def list_create(project, title, description, visible, as_json):
     )
     if as_json:
         return echo_json(data)
-    shown = " [clients]" if data["visible_to_clients"] else ""
+    shown = client_marker(data)
     click.echo(f"Created #{data['id']} {data['title']}: {data['url']}{shown}")
     return None
 
@@ -228,7 +229,7 @@ def list_copy(list_id, project, title, shift, no_dates, visible, confirm, as_jso
     )
     if as_json:
         return echo_json(data)
-    shown = " [clients]" if data["visible_to_clients"] else ""
+    shown = client_marker(data)
     click.echo(f"Copied to #{data['id']} {data['title']}: {data['url']}{shown}")
     return None
 
@@ -484,7 +485,7 @@ def show_reactions(reactions):
 
 
 def show_todo(data):
-    marker = " [clients]" if data["visible_to_clients"] else ""
+    marker = client_marker(data)
     done = (
         " (obsolete)"
         if data.get("obsolete")
@@ -603,7 +604,7 @@ def list_add_from_text(list_id, file, preview, as_json):
     if data["problem"]:
         terminate(data["problem"])
     lst = request("GET", f"lists/{list_id}/")
-    marker = " [clients]" if lst["visible_to_clients"] else ""
+    marker = client_marker(lst)
     for group in data["groups"]:
         if group["title"] is not None:
             state = "new" if group["new"] else "existing"
@@ -974,8 +975,8 @@ def comments(ctx, item_id, as_json):
     data = paginate(f"items/{item_id}/comments/")
     if as_json:
         return echo_json(data)
-    if data and data[0]["visible_to_clients"]:
-        click.echo("[clients]")
+    if data and clients(data[0]):
+        click.echo(clients(data[0]))
     echo_comments(data, show_reactions)
     return None
 

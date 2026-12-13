@@ -66,6 +66,7 @@ class CLITest(TestCase):
             patcher.start()
             self.addCleanup(patcher.stop)
         biwak_cli.core._check_version.cache_clear()
+        biwak_cli.core._client = False
         self.ada = person("Ada")
         self.project = project(members=[self.ada])
         self.list = ops.create_list(
@@ -1470,3 +1471,54 @@ class CLIExpiredLoginTest(CLITest):
         self.assertEqual(result.exit_code, 0, result.output)
         self.assertNotIn("Marked", result.output)
         self.assertIn(f"#{done.pk} Tent was completed already.", result.output)
+
+
+class CLIClientMarkersTest(CLITest):
+    """Clients' CLI doesn't mark what they see "[clients]": everything they
+    see is visible to them; ``--json`` keeps ``visible_to_clients``
+    (decided 2026-12-13 by the user, verification round 27)"""
+
+    def setUp(self):
+        super().setUp()
+        self.cleo = person("Cleo", client=True)
+        Membership.objects.create(project=self.project, user=self.cleo)
+        self.todo = ops.create_todo(
+            todolist=self.list, title="Order the tent", creator=self.ada
+        )
+        ops.add_comment(self.todo, author=self.ada, content="Which one?")
+        self.message = ops.create_message(
+            project=self.project,
+            title="Kick-off",
+            content="Monday",
+            creator=self.ada,
+            visible=True,
+        )
+
+    def outputs(self, user):
+        return [
+            self.biwak(*args, user=user).output
+            for args in [
+                ("lists", "--project", self.project.pk),
+                ("todos", "show", self.todo.pk),
+                ("comments", "--item", self.todo.pk),
+                ("messages", "show", self.message.pk),
+                ("subscriptions", "--item", self.todo.pk),
+            ]
+        ]
+
+    def test_staff_see_the_marker(self):
+        for output in self.outputs(self.ada):
+            with self.subTest(output=output):
+                self.assertIn("[clients]", output)
+                self.assertNotIn("Error", output)
+
+    def test_clients_dont(self):
+        for output in self.outputs(self.cleo):
+            with self.subTest(output=output):
+                self.assertNotIn("[clients]", output)
+        data = json.loads(
+            self.biwak("todos", "show", self.todo.pk, "--json", user=self.cleo).stdout
+        )
+        self.assertTrue(data["visible_to_clients"])
+        # Staff after a client in the same process see it again
+        self.assertIn("[clients]", self.biwak("todos", "show", self.todo.pk).output)

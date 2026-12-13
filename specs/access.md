@@ -859,8 +859,10 @@ Yellow stays the clients' alone, never a palette color.
   viewer from the context, the tab and the banner check
   `request.user.is_client`; the palette's results send
   `visible_to_clients` false to clients; live updates fetch the page
-  through its view, so they follow). The API and the CLI keep
-  `visible_to_clients` (`biwak/test_client_markers.py`). Mails to
+  through its view, so they follow). The API and the CLI's `--json`
+  keep `visible_to_clients` (`biwak/test_client_markers.py`); a
+  client's CLI doesn't print `[clients]` (decided 2026-12-13 by the
+  user, verification round 27, `api-cli.md`). Mails to
   clients don't start with "Clients can see this." either (the
   templates' `to_client`, `build_mail()`; decided 2026-12-13 by the
   user), staff's still do; nor are their digests' to-dos and short

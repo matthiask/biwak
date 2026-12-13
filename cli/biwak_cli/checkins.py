@@ -7,6 +7,7 @@ from biwak_cli.core import (
     add,
     attach_option,
     cli,
+    client_marker,
     clients,
     console,
     echo_json,
@@ -95,7 +96,7 @@ def checkin_show(question_id, limit, as_json):
         occurrences = paginate(path, limit=more)
     if as_json:
         return echo_json(data | {"occurrences": occurrences})
-    marker = " [clients]" if data["visible_to_clients"] else ""
+    marker = client_marker(data)
     echo_linked(f"#{data['id']} ", link(data["title"], data.get("url")), marker)
     for label, value in [
         ("Asked", f"{data['schedule_description']}, {data['time_of_day'][:5]}"),

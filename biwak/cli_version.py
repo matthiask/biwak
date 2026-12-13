@@ -46,7 +46,8 @@ def _parse(version):
 
 def cli_version_middleware(get_response):
     """Reject CLIs which are too old, tell outdated ones about the latest
-    version; name the installation's time zone"""
+    version; name the installation's time zone and whether the person is a
+    client"""
 
     def middleware(request):
         if not (version := request.headers.get(HEADER)):
@@ -65,6 +66,12 @@ def cli_version_middleware(get_response):
         # The CLI shows the API's timestamps in it (decided 2026-11-28 by
         # the user, verification round 2)
         response["X-Biwak-Time-Zone"] = settings.TIME_ZONE
+        # Clients' CLI doesn't mark what they see "[clients]" (decided
+        # 2026-12-13 by the user, verification round 27): everything they
+        # see is visible to them. The token's authentication sets the user.
+        user = getattr(request, "user", None)
+        if user is not None and user.is_authenticated:
+            response["X-Biwak-Client"] = "1" if user.is_client else "0"
         return response
 
     return middleware

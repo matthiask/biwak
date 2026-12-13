@@ -12,6 +12,7 @@ from biwak_cli.core import (
     also_option,
     attach_option,
     cli,
+    client_marker,
     clients,
     console,
     download,
@@ -116,7 +117,7 @@ def folder_move(item, folder, show_to_clients, as_json):
     )
     if as_json:
         return echo_json(data)
-    click.echo(f"Moved #{item}.{' [clients]' if data['visible_to_clients'] else ''}")
+    click.echo(f"Moved #{item}.{client_marker(data)}")
     return None
 
 
@@ -152,7 +153,7 @@ def items_move(item, project, confirm, as_json):
     )
     if as_json:
         return echo_json(data)
-    shown = " [clients]" if data["visible_to_clients"] else ""
+    shown = client_marker(data)
     click.echo(f"Moved #{item} to project {data['project_id']}.{shown}")
     return None
 
@@ -190,7 +191,7 @@ def items_restore(item, show_to_clients, as_json):
     )
     if as_json:
         return echo_json(data)
-    shown = " [clients]" if data["visible_to_clients"] else ""
+    shown = client_marker(data)
     click.echo(f"Restored #{data['id']} {data['title']}.{shown}")
     return None
 
@@ -422,7 +423,7 @@ def files_move(item_ids, project, folder, show_to_clients, as_json):
     if as_json:
         return echo_json(data)
     for item in data:
-        marker = " [clients]" if item["visible_to_clients"] else ""
+        marker = client_marker(item)
         click.echo(f"Moved #{item['id']} {item['title']}.{marker}")
     return None
 
@@ -496,7 +497,7 @@ def doc_show(doc_id, comments, version, as_json):
         data["comments"] = paginate(f"items/{doc_id}/comments/")
     if as_json:
         return echo_json(data)
-    marker = " [clients]" if data["visible_to_clients"] else ""
+    marker = client_marker(data)
     echo_linked(f"#{data['id']} ", link(data["title"], data.get("url")), marker)
     if data["read_only"]:
         click.echo("Read-only.")
@@ -621,7 +622,7 @@ def docs_restore_version(doc_id, version_id, as_json):
     data = request("POST", f"docs/{doc_id}/versions/{version_id}/restore/")
     if as_json:
         return echo_json(data)
-    shown = " [clients]" if data["visible_to_clients"] else ""
+    shown = client_marker(data)
     click.echo(f"Restored version #{version_id} of #{doc_id} {data['title']}.{shown}")
     return None
 

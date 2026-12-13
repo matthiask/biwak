@@ -5,6 +5,7 @@ import click
 from biwak_cli.core import (
     actor,
     cli,
+    client_marker,
     clients,
     console,
     echo_json,
@@ -23,7 +24,7 @@ from biwak_cli.core import (
 
 
 def show_subscribers(data):
-    marker = " [clients]" if data["visible_to_clients"] else ""
+    marker = client_marker(data)
     click.echo(f"Subscribers of #{data['item_id']}{marker}:")
     t = table("ID", "Name", "Added by")
     for row in data["subscribers"]:

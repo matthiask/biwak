@@ -103,7 +103,9 @@ biwak settings --language de
 The numbers are the IDs in the pages' addresses. Every command takes
 `--json`. Times are in the time zone of your Biwak, as on the pages.
 Items visible to clients are marked **[clients]**: check that
-before you write anything a client could read. Writes through the CLI
+before you write anything a client could read. Clients don't see the
+marker: everything they see is visible to them (`--json` still says
+`visible_to_clients`). Writes through the CLI
 and the API do what the pages do: they record the same events and send
 the same notifications.
 

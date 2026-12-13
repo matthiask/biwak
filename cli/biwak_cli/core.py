@@ -253,6 +253,7 @@ def peek(path):
     itself. An expired token is renewed as ``request()`` does (found
     2026-11-29, verification round 9: the 401 read as a refusal)."""
     response = _renewing("GET", path)
+    _remember_client(response.headers.get("x-biwak-client"))
     return response.json() if response.ok else None
 
 
@@ -267,6 +268,7 @@ def request(method, path, *, options=None, fields=None, **kwargs):
     calls them something else; decided 2026-11-28 by the user,
     verification round 3)."""
     response = _renewing(method, path, **kwargs)
+    _remember_client(response.headers.get("x-biwak-client"))
     _check_version(
         response.headers.get("x-biwak-cli-latest"),
         response.headers.get("x-biwak-cli-upgrade"),
@@ -386,8 +388,8 @@ def echo_json(data):
 def cli():
     """Biwak from the command line: projects, lists and to-dos
 
-    Items visible to clients are marked [clients]. Every command takes
-    --json for scripts and agents."""
+    Items visible to clients are marked [clients] for staff. Every command
+    takes --json for scripts and agents."""
 
 
 # Shared by the commands -----------------------------------------------------
@@ -410,9 +412,28 @@ def echo_linked(*parts):
 json_option = click.option("--json", "as_json", is_flag=True, help="Output JSON.")
 
 
+# Whether the person is a client, as the API's last answer said
+# (``X-Biwak-Client``)
+_client = False
+
+
+def _remember_client(value):
+    global _client  # noqa: PLW0603
+    if value is not None:
+        _client = value == "1"
+
+
 def clients(item):
-    """The marker on everything clients can see (specs/access.md)"""
-    return "[clients]" if item.get("visible_to_clients") else ""
+    """The marker on everything clients can see (specs/access.md), not for
+    clients: everything they see is visible to them (decided 2026-12-13 by
+    the user, verification round 27); ``--json`` keeps
+    ``visible_to_clients``"""
+    return "[clients]" if item.get("visible_to_clients") and not _client else ""
+
+
+def client_marker(item):
+    """``clients()`` after a space, for the end of a line"""
+    return f" {shown}" if (shown := clients(item)) else ""
 
 
 def actor(event):
