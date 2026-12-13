@@ -171,7 +171,9 @@ by editing built 2026-12-02.
   already), so `notify(only=)` tells them. Mentions on items clients
   don't see never tell them (they aren't mentions), and every other
   event internal at the time still never tells clients (`access.md`).
-- **Pages:** the author's "…" menu on each comment (`items/_comment_menu.html`):
+- **Pages:** the author's "…" menu on each comment (`items/_comment_menu.html`;
+  with a mouse shown while pointing at the comment, decided 2026-12-13 by
+  the user, UI review):
   "Edit comment…" (modal with the Markdown field and attachments,
   `comment_edit`) and "Delete comment…" (`comment_delete`). The palette
   offers "Edit my latest comment…" on the item's page. Posting, editing

@@ -59,7 +59,10 @@ built (2026-11-23); in the lantern only, not mailed (2026-12-03).
 - **Who:** anyone who can see the item, staff and clients. Only one's
   own reactions are removed.
 - **Adding and removing are explicit** (decided 2026-11-21): the picker
-  (opened by a smiling face, `emoji-smile`, "Add a reaction") and
+  (opened by a smiling face, `emoji-smile`, "Add a reaction"; with a
+  mouse shown, while there are no reactions yet, only when pointing at
+  what it belongs to or with the keyboard's focus, a comment's in its top
+  row beside the "…"; decided 2026-12-13 by the user, UI review) and
   others' pills only add; one's own reactions are marked in the picker.
   Removing goes through one's own pill, which first shows a trash icon
   ("mine" when others reacted the same); a click elsewhere or Escape

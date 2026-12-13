@@ -4141,6 +4141,54 @@ a.is-drop-target,
 .wb-comment-menu > summary {
   padding: 0 0.375rem;
   line-height: 1.5;
+  --bs-btn-border-color: transparent;
+  --bs-btn-hover-border-color: transparent;
+}
+
+/* With a mouse, the "Add a reaction" button without reactions yet and a
+   comment's "…" show while pointing at what they belong to (their parent:
+   the comment, the answer, the item's column) or holding the focus;
+   always on touch screens (decided 2026-12-13 by the user, UI review) */
+@media (hover: hover) {
+  .wb-reactions.is-empty,
+  .wb-comment-menu {
+    opacity: 0;
+    transition: opacity 0.15s ease-out;
+  }
+
+  /* Not the item's own while pointing at one of its comments */
+  :hover:not(:has(.wb-thread:hover)) > .wb-reactions.is-empty,
+  .wb-reactions.is-empty:focus-within,
+  .wb-reactions.is-empty:has([open]),
+  :hover > .wb-comment-menu,
+  .wb-comment-menu:focus-within,
+  .wb-comment-menu[open] {
+    opacity: 1;
+  }
+
+  /* A comment's smile without reactions in its top row, beside the "…",
+     instead of a row of its own */
+  .wb-thread-entry {
+    position: relative;
+  }
+
+  .wb-thread-entry > .wb-reactions.is-empty {
+    position: absolute;
+    top: 0.5rem;
+    inset-inline-end: 0;
+    margin: 0;
+  }
+
+  .wb-thread-entry:has(> .wb-comment-menu) > .wb-reactions.is-empty {
+    inset-inline-end: 2rem;
+  }
+
+  .wb-thread-entry > .wb-reactions.is-empty > .wb-reaction-add > summary {
+    --bs-btn-border-color: transparent;
+    --bs-btn-hover-border-color: transparent;
+    padding: 0 0.375rem;
+    line-height: 1.5;
+  }
 }
 
 .wb-edited {

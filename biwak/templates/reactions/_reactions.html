@@ -1,7 +1,7 @@
 {% load biwak i18n %}
 {% if not hidden %}
   <div
-    class="wb-reactions"
+    class="wb-reactions{% if not reactions and not error %} is-empty{% endif %}"
     id="{{ dom_id }}"
     data-live
     hx-target:inherited="this"
