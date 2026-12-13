@@ -10,7 +10,7 @@
 {% include "mails/_digest_item.txt" %}{% endfor %}{% endif %}{% for group in projects %}
 ## {{ group.project }}
 {% for item in group.items %}
-{% if item.short %}- {{ item.title }}{% if item.is_client_visible %} [{% translate "Visible to clients" %}]{% endif %}
+{% if item.short %}- {{ item.title }}{% if item.is_client_visible and not to_client %} [{% translate "Visible to clients" %}]{% endif %}
   {{ item.line }}
   {{ item.url }}
 {% else %}{% include "mails/_digest_item.txt" %}{% endif %}{% endfor %}{% endfor %}

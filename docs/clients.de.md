@@ -84,12 +84,13 @@ Mitarbeitende müssen nie raten:
   Fensterrand auf der Seite eines solchen Eintrags (statt eines
   Abzeichens neben seinem Titel), der beim Scrollen bleibt, und ein
   Banner über seinen Formularen in einem Dialog;
-- Mails zu solchen Einträgen sagen es in ihrer ersten Zeile;
+- Mails zu solchen Einträgen sagen es in ihrer ersten Zeile, die
+  tägliche Zusammenfassung neben ihren Titeln;
 - der Filter „Für Kund:innen sichtbar“ in der Aktivität und auf der
   To-do-Seite.
 
 Kund:innen sehen weder das Abzeichen noch den Reiter, das Banner oder
-die erste Zeile der Mails: Für sie ist alles, was sie sehen, für sie
+die Hinweise in Mails: Für sie ist alles, was sie sehen, für sie
 sichtbar.
 
 ## Was Kund:innen tun können

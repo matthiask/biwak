@@ -148,11 +148,15 @@ class TodoSectionsTest(DigestBase):
         self.send(f"{MONDAY} 07:00")
         (message,) = [m for m in mail.outbox if m.to == [self.cleo.email]]
         self.assertIn("- For Cleo (Website)", message.body)
+        # Everything a client sees is visible to them: no marker on the
+        # to-dos nor on the short entries (decided 2026-12-13 by the user,
+        # verification round 27)
         self.assertIn(
-            "- Asked (Website) [Visible to clients]\n  Overdue · 20 Nov · Bob Example\n",
+            "- Asked (Website)\n  Overdue · 20 Nov · Bob Example\n",
             message.body,
         )
-        for text in ["Secret", "Hidden", "Dan"]:
+        self.assertIn("- Order the tent\n", message.body)
+        for text in ["Secret", "Hidden", "Dan", "Visible to clients"]:
             self.assertNotIn(text, message.body)
             self.assertNotIn(text, message.alternatives[0][0])
 

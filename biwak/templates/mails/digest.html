@@ -29,7 +29,7 @@
       {% for item in group.items %}
         {% if item.short %}
           <p style="margin: 8px 0">
-            <a href="{{ item.url }}">{{ item.title }}</a>{% if item.is_client_visible %}
+            <a href="{{ item.url }}">{{ item.title }}</a>{% if item.is_client_visible and not to_client %}
               <span
                 style="background: #ffe14d; color: #222; padding: 0 4px; font-size: 13px; font-weight: 600"
               >{% translate "Visible to clients" %}</span>{% endif %}<br>

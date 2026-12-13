@@ -73,11 +73,12 @@ Staff never have to guess:
 - a yellow **tab** "Clients can see this." at the window's right edge on
   the page of such an item (instead of a badge next to its title),
   staying while you scroll, and a banner above its forms in a dialog;
-- mails about such items say so in their first line;
+- mails about such items say so in their first line, the daily digest
+  next to their titles;
 - the filter "Visible to clients" on the feed and the to-dos page.
 
-Clients don't see the badge, the tab, the banner or the mails' first
-line: for them, everything they see is visible to them.
+Clients don't see the badge, the tab, the banner or the mails'
+markers: for them, everything they see is visible to them.
 
 ## What clients can do
 

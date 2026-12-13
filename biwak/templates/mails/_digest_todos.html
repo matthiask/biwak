@@ -5,7 +5,7 @@
     <li style="margin: 4px 0">
       <a href="{{ todo.url }}">{{ todo.title }}</a>
       <span style="color: #666">· {{ todo.project }}{% if lists %}
-          / {{ todo.list }}{% endif %}</span>{% if todo.is_client_visible %}
+          / {{ todo.list }}{% endif %}</span>{% if todo.is_client_visible and not to_client %}
         <span
           style="background: #ffe14d; color: #222; padding: 0 4px; font-size: 13px; font-weight: 600"
         >{% translate "Visible to clients" %}</span>{% endif %}<br>
