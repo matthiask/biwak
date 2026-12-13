@@ -148,8 +148,16 @@ async function row(form, row) {
   clearTimeout(row.wbCollapse)
   const completing = form.dataset.celebrate === "complete"
   const check = form.querySelector(".wb-check")
-  const list = row.closest(".wb-todolist")
-  const lastOfList = completing && list && openRows(list, row).length === 0
+  // Rows reopened in the completed section are open too, as the server
+  // counts them (verification round 29: "All done." with one of them open)
+  const place = document.getElementById("live-completed")
+  const list =
+    row.closest(".wb-todolist") ??
+    (place?.contains(row) ? document.querySelector(".wb-todolist") : null)
+  const lastOfList =
+    completing &&
+    list &&
+    [list, place].every((rows) => !rows || openRows(rows, row).length === 0)
   // What the form says now, before it's turned around
   const body = new FormData(form)
   settle(form, row, completing)
@@ -163,7 +171,6 @@ async function row(form, row) {
     form.submit()
     return
   }
-  const place = document.getElementById("live-completed")
   if (lastOfList && place && !place.querySelector(".wb-all-done")) {
     const note = document.createElement("p")
     note.className = "text-body-secondary wb-all-done is-new"

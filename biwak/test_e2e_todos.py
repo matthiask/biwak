@@ -1091,6 +1091,29 @@ class CompletionTest(E2ETestCase):
         expect(page.locator(".wb-all-done")).to_have_count(0)
         self.assertEqual(self.errors, [])
 
+    def test_a_to_do_reopened_from_the_completed_section_counts_as_open(self):
+        """Completing the list's last open row with it open says nothing, as
+        the server doesn't (verification round 29: "All done." appeared);
+        completed again there, the last open one, the list says it"""
+        page = self.page
+        self.open_list(page)
+        ops.complete(Item.objects.get(title="Pack"), actor=self.ada)
+        page.reload()
+        reopened = page.locator(".wb-completed .wb-todo", has_text="Pack")
+        reopened.get_by_role("button", name="Reopen").click()
+        self.done(reopened)
+        row = page.locator("[data-todos] .wb-todo", has_text="Plan")
+        row.get_by_role("button", name="Complete").click()
+        self.done(row)
+        expect(page.locator(".wb-all-done")).to_have_count(0)
+        reopened.get_by_role("button", name="Complete").click()
+        self.done(reopened)
+        expect(page.locator(".wb-all-done")).to_have_text("All done.")
+        # As the server says
+        page.reload()
+        expect(page.locator(".wb-all-done")).to_have_text("All done.")
+        self.assertEqual(self.errors, [])
+
     def test_the_to_do_page_fills_the_check(self):
         page = self.page
         self.make_list("Launch", todos=["Plan"])

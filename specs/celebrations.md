@@ -66,7 +66,9 @@ to-do, and moves a bit more in general.
    whose rows all collapsed stays until the page is loaded again. On the
    to-do's own page the icon pops and the page follows the redirect.
 2. **The last open to-do of a list:** "All done." when the whole list
-   is done. No burst of dots (cut, decided 2026-12-13 by the user, UI
+   is done: no open row in the list nor in the completed section (one
+   reopened there is open, as the server counts it; verification round
+   29: it said "All done." with one of them open). No burst of dots (cut, decided 2026-12-13 by the user, UI
    review: decoration; the row collapses like any other).
 3. **Reactions:** a new pill scales in (`is-new`), a growing count bumps
    (`is-bumped`, to 1.15, decided 2026-12-13 by the user, UI review:
