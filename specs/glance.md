@@ -54,4 +54,12 @@ can't be ticked.
   200 characters, two lines (`feed.add_excerpts()`, one query per kind
   for a page; `excerpt` on the API's feed events). A message's current
   text goes with every event of it (decided 2026-11-20: the simplest
-  rule); deleted comments and trashed messages show none.
+  rule) except reactions, which repeated it under each one, three times
+  on a page (decided 2026-12-13 by the user, UI review; the lantern too);
+  deleted comments and trashed messages show none.
+- **The message board's rows** (and the project page's messages): the
+  author and when it was posted, the comment count, the checklist
+  signal, the excerpt. In "Latest update" order a row whose latest
+  comment is newer than its posting shows that instead of the posting:
+  "Cleo commented 2 hours ago", her avatar (decided 2026-12-13 by the
+  user, UI review: both lines crowded the row; `files.md`).

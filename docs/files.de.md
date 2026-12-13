@@ -8,8 +8,8 @@ einzelnes To-do betreffen. Angeheftete Mitteilungen stehen oben, dann
 der Rest, jede mit Kategorie, Autor:in, Datum und Anzahl Kommentare.
 
 - **Reihenfolge:** „Letzte Aktivität“ (der Standard: Ein neuer Kommentar
-  holt eine Mitteilung nach oben, und ihre Zeile sagt, wer zuletzt
-  kommentiert hat und wann; Bearbeiten zählt nicht) oder „Neueste
+  holt eine Mitteilung nach oben, und ihre Zeile sagt statt der
+  Autor:in, wer zuletzt kommentiert hat und wann; Bearbeiten zählt nicht) oder „Neueste
   Mitteilungen“, von Mitarbeitenden in den Mitteilungen für alle gewählt,
   und die Seite des Projekts folgt.
 - **Neue Mitteilung:** Titel, Text (Markdown), eine Kategorie, wenn du

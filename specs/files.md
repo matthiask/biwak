@@ -319,8 +319,11 @@ with an "All messages" link (`queries.front_messages()`).
   follows `next` with all its parameters (CLI 0.101.4).
 - **Who commented last** (decided 2026-11-22): in "Latest update" order
   a row (board and project page) whose latest comment is newer than its
-  posting adds "Last comment 2 hours ago · Bob" (the `ago` filter's one
-  unit, the short name as plain text: the row is one link). In German
+  posting says "Bob commented 2 hours ago" with Bob's avatar, in place of
+  the author and the posting's time (decided 2026-12-13 by the user, UI
+  review: it added "Last comment 2 hours ago · Bob" to them, crowding the
+  row; `glance.md`; the moment's one unit, the short name as plain text:
+  the row is one link). In German
   the order is "Letzte Aktivität", so nobody thinks edits count.
 - A message: title, Markdown, optional category, comments, attachments,
   the visibility switch. Categories (`MessageCategory(name, emoji,
