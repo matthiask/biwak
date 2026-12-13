@@ -10,7 +10,7 @@ from biwak.accounts.models import APIToken
 from biwak.activity.models import Event
 from biwak.checkins import operations as ops
 from biwak.checkins.models import Mode, Occurrence, Question, QuestionMail
-from biwak.checkins.support import CheckinTestCase, on_the_checkins_day
+from biwak.checkins.support import CheckinTestCase, at, on_the_checkins_day
 from biwak.items import operations as item_ops
 from biwak.items.models import Item
 from biwak.organizations import activation
@@ -40,6 +40,72 @@ class ViewsTestCase(CheckinTestCase):
 
     def url(self, name, item=None, *args):
         return reverse(name, args=[item.pk if item else self.item.pk, *args])
+
+
+class PausingTest(ViewsTestCase):
+    """Pausing and resuming tell nobody, as moving and archiving don't; the
+    feed says it (decided 2026-12-13 by the user, verification round 28)"""
+
+    def feed(self, user):
+        content = self.get(user, reverse("feed")).content.decode()
+        return " ".join(re.sub(r"<[^>]+>", "", content).split())
+
+    def test_pausing_and_resuming_tell_nobody(self):
+        from biwak.activity.models import Action, Notification
+        from biwak.activity.operations import subscribe
+
+        for user in [self.bob, self.cleo]:
+            subscribe(user, self.shared)
+        with self.captureOnCommitCallbacks(execute=True):
+            ops.pause(self.shared, actor=self.ada)
+        with self.captureOnCommitCallbacks(execute=True):
+            ops.resume(self.shared, actor=self.ada)
+        events = Event.objects.filter(item=self.shared).order_by("pk")
+        self.assertEqual(
+            [e.action for e in events if e.action != Action.CREATED],
+            [Action.PAUSED, Action.RESUMED],
+        )
+        self.assertFalse(Notification.objects.filter(event__in=events).exists())
+        for user in [self.ada, self.bob, self.cleo]:
+            with self.subTest(user=user):
+                feed = self.feed(user)
+                self.assertIn("paused Shared question", feed)
+                self.assertIn("resumed Shared question", feed)
+                self.assertNotIn("edited Shared question", feed)
+
+    def test_whats_asked_before_the_pause_isnt_due_after_resuming(self):
+        """Home, the project page, the question's header; answering it is
+        still allowed (decided 2026-12-13 by the user, verification round
+        28)"""
+        url = self.url("question", self.shared)
+        form = f'href="{url}answer/?occurrence={self.occurrence.pk}"'
+        ops.pause(self.shared, actor=self.ada)
+        ops.resume(self.shared, actor=self.ada, now=at("2027-03-24 10:00"))
+        self.assertEqual(
+            [o.question.item_id for o in ops.due(self.ada)], [self.item.pk]
+        )
+        self.assertEqual(ops.due(self.cleo), [])
+        for page in ["/", self.project.get_absolute_url()]:
+            with self.subTest(page=page):
+                response = self.get(self.cleo, page)
+                self.assertNotContains(response, "Waiting for your answer")
+        for user in [self.ada, self.cleo]:
+            with self.subTest(user=user):
+                response = self.get(user, url)
+                self.assertNotContains(response, form)
+                self.assertNotContains(response, ">Answer<")
+        # Answered late through the mail's link
+        item = ops.answer(
+            self.shared, user=self.cleo, content="Late", occurrence=self.occurrence
+        )
+        self.assertEqual(item.answer.occurrence, self.occurrence)
+        # Asked again: due
+        self.run_at("2027-03-29 09:00")
+        self.assertEqual(
+            [o.question.item_id for o in ops.due(self.cleo)], [self.shared.pk]
+        )
+        self.assertContains(self.get(self.cleo, "/"), "Waiting for your answer")
+        self.assertContains(self.get(self.cleo, url), ">Answer<")
 
 
 class PagesTest(ViewsTestCase):

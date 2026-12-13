@@ -316,7 +316,12 @@ class DueTest(AnswerTestCase):
     def test_not_while_paused_trashed_or_in_archived_projects(self):
         ops.pause(self.item, actor=self.ada)
         self.assertEqual(self.due(self.ada), [])
-        ops.resume(self.item, actor=self.ada)
+        # What was asked before the pause isn't due after resuming, only
+        # what's asked after it (decided 2026-12-13 by the user,
+        # verification round 28)
+        ops.resume(self.item, actor=self.ada, now=at("2027-03-30 10:00"))
+        self.assertEqual(self.due(self.ada), [])
+        self.run_at("2027-04-05 09:00")
         self.assertEqual(self.due(self.ada), [self.item.pk])
         item_ops.trash(Item.objects.get(pk=self.item.pk), actor=self.ada)
         self.assertEqual(self.due(self.ada), [])

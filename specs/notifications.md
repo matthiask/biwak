@@ -28,7 +28,9 @@ anything into another project; the feed and the history say it
 (`notify.SILENT`). **Except into another group of its list** (a
 board's column, decided 2026-11-26, `notify.column_move()`) **and into
 another list, to its watchers** (decided 2026-11-28,
-`notify.moved_in()`): "Watching a list" below.
+`notify.moved_in()`): "Watching a list" below. **Pausing and resuming
+a check-in tell nobody** either (decided 2026-12-13 by the user,
+verification round 28, `checkins.md`): the feed says it.
 
 **Edits merge:** an `edited` event by the same person on the same item
 within 10 minutes of their last one updates that event's time instead of

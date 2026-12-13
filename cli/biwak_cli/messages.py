@@ -22,6 +22,7 @@ from biwak_cli.core import (
     table,
     terminate,
     visible_option,
+    warn_clients,
     when,
     with_attachments,
 )
@@ -137,8 +138,6 @@ def message_post(project, title, text, category, also, visible, attach, as_json)
     @Ada or @ada@example.org in TITLE mentions them, as in the text."""
     if text is None:
         text = click.get_text_stream("stdin").read()
-    if visible:
-        click.secho("Clients can see this message.", fg="yellow", err=True)
     data = request(
         "POST",
         f"projects/{project}/messages/",
@@ -151,6 +150,7 @@ def message_post(project, title, text, category, also, visible, attach, as_json)
         },
         options=VISIBLE,
     )
+    warn_clients(visible, "Clients can see this message.")
     if as_json:
         return echo_json(data)
     click.echo(f"Posted #{data['id']}: {data['url']}")

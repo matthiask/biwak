@@ -27,7 +27,8 @@ check-in":
   notified, not the question's subscribers.
 
 "Pause" stops the asking and "Resume" starts it again; dates missed
-while paused aren't asked afterwards. Questions that were paused (for
+while paused aren't asked afterwards. Pausing and resuming notify
+nobody; the activity shows them. Questions that were paused (for
 example after an import) can be resumed together on the project's
 check-ins page with "Resume all paused".
 
@@ -47,7 +48,9 @@ or not ("Answer" on the question's page). Open the link, write your answer (Mark
 mentions and attachments) and "Save the answer". When the mail says
 "Reply to this mail to answer.", replying to it answers too. Answering again changes your answer: once you
 answered, the page's button says "Edit answer". A paused question offers
-no "Answer" at the top. Staff bring their answer back
+no "Answer" at the top, and neither does a resumed one until it's asked
+again: what was asked before the pause isn't waiting for an answer any
+more. You can still answer it late, through the mail's link. Staff bring their answer back
 from the trash by answering again; when that shows clients what they
 didn't see (comments made while the question was internal), the form
 says so first and a reply by mail isn't posted. Clients whose answer is

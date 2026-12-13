@@ -1810,6 +1810,16 @@ msgctxt "action"
 msgid "merged"
 msgstr "zusammengeführt"
 
+#: biwak/activity/models.py
+msgctxt "action"
+msgid "paused"
+msgstr "pausiert"
+
+#: biwak/activity/models.py
+msgctxt "action"
+msgid "resumed"
+msgstr "fortgesetzt"
+
 #: biwak/activity/models.py biwak/bookmarks/models.py biwak/files/models.py
 #: biwak/forwarding/views.py biwak/items/across.py biwak/items/assigning.py
 #: biwak/items/by_due.py biwak/items/models.py biwak/projects/merging.py
@@ -2441,6 +2451,10 @@ msgstr "Uhrzeit"
 #: biwak/checkins/models.py
 msgid "paused at"
 msgstr "pausiert am"
+
+#: biwak/checkins/models.py
+msgid "resumed at"
+msgstr "fortgesetzt am"
 
 #: biwak/checkins/models.py
 msgid "asked next at"
@@ -7726,6 +7740,16 @@ msgstr "hat %(subject)s in den Papierkorb gelegt"
 #, python-format
 msgid "restored %(subject)s"
 msgstr "hat %(subject)s wiederhergestellt"
+
+#: biwak/templates/activity/_event.html
+#, python-format
+msgid "paused %(subject)s"
+msgstr "hat %(subject)s pausiert"
+
+#: biwak/templates/activity/_event.html
+#, python-format
+msgid "resumed %(subject)s"
+msgstr "hat %(subject)s fortgesetzt"
 
 #: biwak/templates/activity/_event.html
 #, python-format

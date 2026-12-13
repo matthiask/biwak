@@ -378,6 +378,10 @@ def question(request, pk):
             "latest": latest,
             "missing": item.project.people_known_to(user, missing),
             "can_answer": ops.can_answer(user, item),
+            # The header's "Answer", not for the latest asked before the
+            # question was resumed (decided 2026-12-13 by the user,
+            # verification round 28)
+            "offer_latest": latest is not None and question.is_due(latest),
             # The header's button changes the person's answer to the latest
             # (decided 2026-12-13 by the user, verification round 27)
             "answered_latest": latest is not None

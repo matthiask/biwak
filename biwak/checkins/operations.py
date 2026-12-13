@@ -12,7 +12,7 @@ import logging
 
 from dateutil.relativedelta import relativedelta
 from django.db import transaction
-from django.db.models import Exists, OuterRef, Q
+from django.db.models import Exists, F, OuterRef, Q
 from django.utils import timezone
 from django.utils.translation import gettext
 
@@ -389,7 +389,9 @@ def pause(item, *, actor):
     question.paused_at = timezone.now()
     question.next_at = None
     question.save(update_fields=["paused_at", "next_at"])
-    record(actor=actor, action=Action.EDITED, project=item.project, item=item)
+    # Tells nobody (``notify.SILENT``), the feed says it (decided 2026-12-13
+    # by the user, verification round 28)
+    record(actor=actor, action=Action.PAUSED, project=item.project, item=item)
 
 
 @transaction.atomic
@@ -400,10 +402,14 @@ def resume(item, *, actor, now=None):
     question = Question.objects.select_for_update().get(item=item)
     if question.paused_at is None:
         return
+    now = now or timezone.now()
     question.paused_at = None
-    question.next_at = schedule.next_fire_of(question, after=now or timezone.now())
-    question.save(update_fields=["paused_at", "next_at"])
-    record(actor=actor, action=Action.EDITED, project=item.project, item=item)
+    # What was asked before the pause isn't due any more (decided
+    # 2026-12-13 by the user, verification round 28)
+    question.resumed_at = now
+    question.next_at = schedule.next_fire_of(question, after=now)
+    question.save(update_fields=["paused_at", "resumed_at", "next_at"])
+    record(actor=actor, action=Action.RESUMED, project=item.project, item=item)
 
 
 @transaction.atomic
@@ -605,7 +611,11 @@ def _ask(question, date, now):
             return None
         occurrence.imported = False
         occurrence.summarized_at = None
-        occurrence.save(update_fields=["imported", "summarized_at"])
+        # Asked by Biwak now: due although the question was resumed after
+        # Basecamp asked (``due()``, decided 2026-12-13 by the user,
+        # verification round 28)
+        occurrence.asked_at = now
+        occurrence.save(update_fields=["imported", "summarized_at", "asked_at"])
         asked = set(occurrence.asked.values_list("pk", flat=True))
         # Who answered it in Biwak meanwhile is asked without a mail
         # (found 2026-11-29, verification round 7: they were mailed;
@@ -1170,7 +1180,9 @@ def due(user, *, project=None):
     """The latest occurrences of questions the person was asked and
     hasn't answered, newest first: "due". Not imported ones (decided
     2026-11-29 by the user, verification round 6: Basecamp's last one,
-    months old, was due after "Resume" with its answer trashed)."""
+    months old, was due after "Resume" with its answer trashed), nor those
+    asked before the question was last resumed (decided 2026-12-13 by the
+    user, verification round 28)."""
     visible = Item.objects.visible_to(user).filter(
         kind=Kind.QUESTION,
         status=Status.ACTIVE,
@@ -1197,6 +1209,10 @@ def due(user, *, project=None):
             ),
         )
         .filter(has_newer=False, answered=False)
+        .filter(
+            Q(question__resumed_at__isnull=True)
+            | Q(asked_at__gte=F("question__resumed_at"))
+        )
         .select_related("question__item__project")
         .order_by("-asked_at", "-pk")
     )

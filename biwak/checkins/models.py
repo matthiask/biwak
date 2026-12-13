@@ -32,6 +32,9 @@ class Question(Detail):
         verbose_name=_("people"),
     )
     paused_at = models.DateTimeField(_("paused at"), null=True, blank=True)
+    # What was asked before isn't due any more (decided 2026-12-13 by the
+    # user, verification round 28, ``operations.due()``)
+    resumed_at = models.DateTimeField(_("resumed at"), null=True, blank=True)
     # When the question is asked next: derived from the rule and the time
     # of day whenever one of them changes, or after asking;
     # empty while paused (``biwak.checkins.schedule``)
@@ -51,6 +54,11 @@ class Question(Detail):
     @property
     def is_paused(self):
         return self.paused_at is not None
+
+    def is_due(self, occurrence):
+        """Whether the occurrence may be due: asked since the question was
+        last resumed, as ``operations.due()`` decides"""
+        return self.resumed_at is None or occurrence.asked_at >= self.resumed_at
 
     @property
     def next_local(self):

@@ -20,6 +20,8 @@ from biwak import api_conventions, cli_version
 from biwak.accounts.models import APIToken
 from biwak.activity.models import Action, Event, LevelOverride
 from biwak.activity.operations import subscribe
+from biwak.checkins import operations as checkin_ops
+from biwak.checkins.support import MONDAY_9, at, on_the_checkins_day
 from biwak.files.models import Attachment
 from biwak.items import operations as ops
 from biwak.items.models import Comment, Item, Kind, Status as ItemStatus, Todo, TodoList
@@ -1050,7 +1052,6 @@ class CLIRefusalsNameOptionsTest(CLITest):
         ]:  # fmt: skip
             with self.subTest(args=args[:2]):
                 output = self.refused(*args)
-                # Messages and docs say first that clients will see them
                 self.assertTrue(
                     output.endswith(f"400: {reason} Leave out {option}.\n"), output
                 )
@@ -1522,3 +1523,82 @@ class CLIClientMarkersTest(CLITest):
         self.assertTrue(data["visible_to_clients"])
         # Staff after a client in the same process see it again
         self.assertIn("[clients]", self.biwak("todos", "show", self.todo.pk).output)
+
+
+@on_the_checkins_day
+class CLIClientWarningsTest(CLITest):
+    """A client's CLI doesn't warn "Clients can see this …": everything they
+    see is visible to them; staff's still does (found 2026-12-13,
+    verification round 28)"""
+
+    def setUp(self):
+        super().setUp()
+        self.cleo = person("Cleo", client=True)
+        self.bob = person("Bob")
+        for user in [self.bob, self.cleo]:
+            Membership.objects.create(project=self.project, user=user)
+        self.todo = ops.create_todo(
+            todolist=self.list, title="Order the tent", creator=self.ada
+        )
+        self.question = checkin_ops.create_question(
+            project=self.project,
+            title="How are you?",
+            creator=self.ada,
+            people=[self.ada, self.cleo],
+            visible=True,
+            now=at("2027-03-19 12:00"),
+            **MONDAY_9,
+        )
+        checkin_ops.ask_due(now=at("2027-03-22 09:00"))
+
+    def warnings(self, user):
+        """The warnings of commands clients may use too"""
+        commands = [
+            ("todos", "comment", self.todo.pk, "Which one?"),
+            ("checkins", "answer", self.question.pk, "Fine"),
+            ("messages", "create", self.project.pk, "News", "Hi", "--visible"),
+            ("subscriptions", "add", self.todo.pk, "--people", self.bob.pk),
+        ]
+        warnings = []
+        for args in commands:
+            result = self.biwak(*args, user=user)
+            self.assertEqual(result.exit_code, 0, result.output)
+            warnings += [
+                line for line in result.stderr.splitlines() if "Clients can see" in line
+            ]
+        return warnings
+
+    def test_staff_are_warned(self):
+        self.assertEqual(
+            self.warnings(self.ada),
+            [
+                "Clients can see this comment.",
+                "Clients can see this answer.",
+                "Clients can see this message.",
+                "Clients can see this.",
+            ],
+        )
+
+    def test_clients_arent(self):
+        self.assertEqual(self.warnings(self.cleo), [])
+        # Staff after a client in the same process are warned again
+        result = self.biwak("todos", "comment", self.todo.pk, "Fine")
+        self.assertIn("Clients can see this comment.", result.stderr)
+
+    def test_staff_only_commands(self):
+        """Docs and files: staff are warned after it's done, a client's
+        refusal says no more"""
+        result = self.biwak(
+            "docs", "create", self.project.pk, "Notes", "Hi", "--visible"
+        )
+        self.assertIn("Clients can see this doc.", result.stderr)
+        result = self.biwak("files", "upload", self.project.pk, __file__, "--visible")
+        self.assertIn("Clients can see this file.", result.stderr)
+        for args in [
+            ("docs", "create", self.project.pk, "Notes", "Hi", "--visible"),
+            ("files", "upload", self.project.pk, __file__, "--visible"),
+        ]:
+            with self.subTest(args=args[:2]):
+                result = self.biwak(*args, user=self.cleo)
+                self.assertNotEqual(result.exit_code, 0)
+                self.assertNotIn("Clients can see", result.output)

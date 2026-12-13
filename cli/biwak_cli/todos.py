@@ -24,6 +24,7 @@ from biwak_cli.core import (
     request,
     table,
     terminate,
+    warn_clients,
     when,
     with_attachments,
 )
@@ -891,8 +892,7 @@ def todo_comment(todo_id, text, attach, as_json):
     if text is None:
         text = click.get_text_stream("stdin").read()
     item = request("GET", f"todos/{todo_id}/")
-    if item["visible_to_clients"]:
-        click.secho("Clients can see this comment.", fg="yellow", err=True)
+    warn_clients(item["visible_to_clients"], "Clients can see this comment.")
     text = with_attachments(item["project_id"], text, attach)
     data = request("POST", f"items/{todo_id}/comments/", json={"content": text})
     if as_json:

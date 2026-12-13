@@ -431,6 +431,14 @@ def clients(item):
     return "[clients]" if item.get("visible_to_clients") and not _client else ""
 
 
+def warn_clients(visible, text):
+    """Warns staff on stderr that clients can see what they change; not
+    clients (found 2026-12-13, verification round 28): call it after a
+    request, which says whether the person is a client"""
+    if visible and not _client:
+        click.secho(text, fg="yellow", err=True)
+
+
 def client_marker(item):
     """``clients()`` after a space, for the end of a line"""
     return f" {shown}" if (shown := clients(item)) else ""

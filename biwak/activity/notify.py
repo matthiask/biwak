@@ -49,6 +49,10 @@ SILENT = {
     # Merging projects and lists (specs/merging-projects.md,
     # specs/merging-lists.md): the feeds say it
     Action.MERGED,
+    # Pausing and resuming a check-in (decided 2026-12-13 by the user,
+    # verification round 28: "Ada changed it."): the feed says it
+    Action.PAUSED,
+    Action.RESUMED,
 }
 
 # Told in the lantern only, never mailed or pushed: reactions (decided

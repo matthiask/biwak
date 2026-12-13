@@ -178,7 +178,11 @@ A Python package in `cli/` (`biwak_cli`), the command is `biwak`:
   the user, verification round 27: a client's CLI leaves it out, as the
   pages do; `--json` keeps `visible_to_clients`). The API's answers to
   the CLI say whether the person is a client (`X-Biwak-Client: 1` or
-  `0`, `biwak/cli_version.py`), which `core.clients()` follows.
+  `0`, `biwak/cli_version.py`), which `core.clients()` follows. Nor does
+  a client's CLI warn "Clients can see this …" on stderr (decided
+  2026-12-13 by the user, verification round 28): `core.warn_clients()`
+  after a request, so the header is known; `--visible`'s warnings come
+  after the response (a refusal says nothing more).
 - Lists with cursor pagination are read page by page (`paginate()` in
   `cli/biwak_cli/core.py`): complete, or up to `--limit` where a command
   has one; `--json` prints the list. `biwak messages --project` too

@@ -16,6 +16,7 @@ from biwak_cli.core import (
     request,
     table,
     terminate,
+    warn_clients,
     when,
 )
 
@@ -91,8 +92,7 @@ def subscriptions_add(item, people, notify, note, as_json):
     )
     if as_json:
         return echo_json(data)
-    if data["visible_to_clients"]:
-        click.secho("Clients can see this.", fg="yellow", err=True)
+    warn_clients(data["visible_to_clients"], "Clients can see this.")
     click.echo(f"Subscribed {len(ids)} to #{item}{' and told them' if notify else ''}.")
     show_subscribers(data)
     return None
