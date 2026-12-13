@@ -129,7 +129,18 @@ read as a verb, binning the project).
   with many projects gets hard to parse visually"). A to-do
   list's groups are cards, in the list as on the board (decided
   2026-11-23, the user: "the to do list view doesn't use any cards at
-  all"; `todos.md`).
+  all"; `todos.md`). **An item's comments are one surface**, not a card
+  each (decided 2026-12-13 by the user, UI review: cards alternating
+  with unboxed timeline lines): one card under the item's with a
+  divider between the comments, like the lantern's entries, the
+  timeline's lines quiet rows inside it, consecutive ones without a
+  divider (`items/_comments.html`, `.wb-thread`; hidden while empty, a
+  live update adds to it); on every page with comments (to-dos,
+  messages, docs, files). A check-in answer's comments were already
+  inside its card, below a divider. **No card inside a card** (decided
+  2026-12-13 by the user, UI review): what sits in a card (the add-to-do
+  form in a group) has no border or shadow of its own; spacing sets it
+  apart.
 - **Page width:** pages keep the container's width, except a list's
   board (decided 2026-11-23 by the user: "the project board should use
   the full width of the browser window, at least when the columns do

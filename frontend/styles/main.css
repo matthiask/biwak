@@ -4074,6 +4074,41 @@ a.is-drop-target,
   outline-offset: 2px;
 }
 
+/* An item's comments and its timeline's lines on one surface with dividers
+   between them, like the lantern's entries (items/_comments.html; decided
+   2026-12-13 by the user, UI review: a card per comment); the lines quiet
+   rows, consecutive ones without a divider */
+.wb-thread {
+  margin-bottom: 0.5rem;
+  padding: 0 1rem;
+  background: var(--wb-surface);
+  border: 1px solid var(--wb-surface-border);
+  border-radius: var(--bs-border-radius);
+  box-shadow: var(--wb-shadow);
+}
+
+.wb-thread:not(:has(> *)) {
+  display: none;
+}
+
+.wb-thread-entry {
+  padding-block: 0.75rem;
+}
+
+.wb-thread > .wb-timeline-line {
+  margin: 0;
+  padding-block: 0.5rem;
+}
+
+.wb-thread > * + * {
+  border-top: 1px solid var(--wb-field-border);
+}
+
+.wb-thread > .wb-timeline-line + .wb-timeline-line {
+  border-top: 0;
+  padding-top: 0;
+}
+
 /* A comment's "…" menu, for its author (items/_comment_menu.html): in the
    top-right corner of the comment, beside its author and date; "edited"
    after the date and "Deleted comment" in place of the text, quiet
