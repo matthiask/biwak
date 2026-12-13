@@ -49,6 +49,17 @@ def app(user):
     return secret
 
 
+# The authenticator apps' clock stands still in the tests: a code made at
+# the end of a 30-second window was refused at the start of the next, and
+# the tests failed now and then (test_two_tabs_at_once in CI, 2026-12-13).
+# Started on import: every module making codes imports code_for() from here,
+# also in the processes of a parallel run.
+TOTP_NOW = 1_800_000_001
+patch(
+    "allauth.mfa.totp.internal.auth.time", SimpleNamespace(time=lambda: TOTP_NOW)
+).start()
+
+
 def code_for(secret):
     counter = next(iter(yield_hotp_counters_from_time()))
     return format_hotp_value(hotp_value(secret, counter))
