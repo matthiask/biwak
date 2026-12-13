@@ -52,6 +52,29 @@ feedback rounds (`ui-feedback.md`).
 - **Showing more without crowding:** small signals on many rows, short
   excerpts on few, full content on demand (`glance.md`).
 
+## Copy
+
+Decided 2026-12-13 by the user (a UI review: help texts and modal
+intros read like spec excerpts): **say what the person needs to act,
+never how the app works.** Plain short sentences; no mechanism, edge
+cases or design reasoning (those stay in the specs).
+
+- **Keep facts people decide by:** what can be undone and for how long,
+  who will be told, counts in confirmations.
+- **A modal's intro** stays only if it says what happens that the title
+  and the button don't, or whether it can be undone; otherwise none.
+- **A help text** doesn't repeat its control's label; none is better
+  than one that does.
+- **A concept is explained once,** where it's managed (teams on the
+  teams list, organization kinds in the form's choices), not on every
+  page showing it.
+- **No permanent status text:** say something when it's worth acting
+  on (connecting, offline), nothing while all is well.
+- **One name per thing,** the same on every page and in the help ("Only
+  what concerns me", "sign in", "Symbol"); badges with `capfirst`.
+- **The help** (`docs/`) says what people do; the rules are in the
+  specs.
+
 ## Menus
 
 Decided 2026-11-29 by the user (GitHub issue #7: the project's and the
