@@ -147,7 +147,9 @@ verification round 2).
   edge is looked up and the page ends below it, with what came in
   between (`lantern._to_creations()`, decided 2026-12-13 by the user,
   verification round 28: "assigned you." on one page, "added it." on
-  the next). The menu's cuts stay: its 30 read ones (`MENU_READ`) and
+  the next), and so are the creations the assignments among what it
+  added join, to-dos added and assigned interleaved (found 2026-12-13,
+  verification round 29: only the page's own rows were looked up). The menu's cuts stay: its 30 read ones (`MENU_READ`) and
   its 100 unread ones may still split them (both accepted by the user
   the same day).
 - **Bookmarking** (decided 2026-11-21; "Bookmark", not "Pin", which
