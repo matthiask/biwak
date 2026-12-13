@@ -212,7 +212,26 @@ class OrderingTest(TestCase):
         a.refresh_from_db()
         self.assertEqual(a.todo.completed_by, self.ada)
         ops.reopen(a, actor=self.ada)
-        self.assertEqual(self.order(None), ["b", "a"])
+        # Back where it was (decided 2026-12-13 by the user, verification
+        # round 27: at the end, others and a reload saw it moved)
+        self.assertEqual(self.order(None), ["a", "b"])
+
+    def test_reopening_where_its_place_is_taken(self):
+        """At the end of its group, as before"""
+        c = ops.create_todo(todolist=self.list, title="c", creator=self.ada)
+        a = self.todos["a"]
+        ops.complete(a, actor=self.ada)
+        ops.move_todo(c, todolist=self.list, index=0, actor=self.ada)
+        self.assertEqual(self.order(None), ["c", "b"])
+        ops.reopen(a, actor=self.ada)
+        self.assertEqual(self.order(None), ["c", "b", "a"])
+
+    def test_reopening_when_its_group_is_gone(self):
+        h1 = self.todos["h1"]
+        ops.complete(h1, actor=self.ada)
+        ops.delete_group(self.high)
+        ops.reopen(h1, actor=self.ada)
+        self.assertEqual(self.order(None), ["a", "b", "h2", "h1"])
 
 
 class VisibilityTest(TestCase):

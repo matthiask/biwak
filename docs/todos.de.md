@@ -124,7 +124,12 @@ dasselbe.
 
 Hake die Checkbox in einer Zeile an, um es zu erledigen
 (<kbd>Shift</kbd>+<kbd>x</kbd> in der aktuellen Zeile), oder öffne das
-To-do und drücke „Erledigen“. „Wieder öffnen“ macht es rückgängig. Alle,
+To-do und drücke „Erledigen“. „Wieder öffnen“ macht es rückgängig. Eine
+erledigte Zeile bleibt 5 Sekunden abgehakt stehen (verschieben oder
+auswählen lässt sie sich dann nicht), ein Fehlklick ist mit derselben
+Checkbox rückgängig gemacht; ein wieder geöffnetes To-do kommt
+an seinen alten Platz in der Liste zurück (ans Ende seiner Gruppe, wenn
+der Platz besetzt ist). Alle,
 die ein To-do sehen, können es erledigen, und es ist dann für alle
 Zugewiesenen erledigt.
 

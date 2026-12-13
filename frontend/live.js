@@ -320,12 +320,13 @@ function updateChildren(current, fresh) {
     )
       child.remove()
   }
-  wanted.forEach((freshChild, index) => {
+  let previous = null
+  for (const freshChild of wanted) {
     let node = document.getElementById(freshChild.id)
     if (node && node.parentElement !== current) {
       // Moved here from another list (a to-do into another group); not
       // one completed or reopened here (frontend/celebrate.js)
-      if (editing(node) || node.classList.contains("is-toggled")) return
+      if (editing(node) || node.classList.contains("is-toggled")) continue
       node.remove()
       node = null
     }
@@ -338,13 +339,25 @@ function updateChildren(current, fresh) {
       // One effect: the highlight, no slide-in (decided 2026-12-13 by the
       // user, UI review)
       mark(node)
-      current.insertBefore(node, current.children[index] || null)
+      current.insertBefore(node, next(current, previous, ids))
       settle(node)
-      return
+      previous = node
+      continue
     }
-    if (current.children[index] !== node)
-      current.insertBefore(node, current.children[index] || null)
-  })
+    const at = next(current, previous, ids)
+    if (at !== node) current.insertBefore(node, at)
+    previous = node
+  }
+}
+
+// Where the next child goes: after ``previous`` (or first), past children
+// the fresh list doesn't have which stay (one being edited, a to-do's row
+// completed or reopened here, frontend/celebrate.js), so that they don't
+// shift the others (verification round 27: placed by index, they did)
+function next(current, previous, ids) {
+  let el = previous ? previous.nextElementSibling : current.firstElementChild
+  while (el && !ids.has(el.id)) el = el.nextElementSibling
+  return el
 }
 
 function wait(current, fresh) {

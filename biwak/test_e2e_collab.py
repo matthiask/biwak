@@ -677,6 +677,59 @@ class LiveTest(E2ETestCase):
         expect(rows.first).to_contain_text("Order the tent")
         self.assertFalse(self.errors)
 
+    def test_a_row_completed_here_and_others_changes(self):
+        """Once the server answered, live updates take a row completed or
+        reopened here over again (decided 2026-12-13 by the user,
+        verification round 27): the completed one stays its 5 seconds
+        without being the to-do's row twice, others' rows keep their order
+        around it, and reopened in place it's the one row again"""
+        for title in ["Pack the stove", "Buy pegs"]:
+            ops.create_todo(todolist=self.todolist, title=title, creator=self.ada)
+        ada = self.login(self.ada)
+        ada.clock.install()
+        self.open(self.ada, self.todolist, page=ada)
+        stove = Item.objects.get(title="Pack the stove")
+        kept = ada.locator("[data-todos] .wb-todo", has_text="Pack the stove")
+        kept.get_by_role("button", name="Complete").click()
+        expect(kept.locator("form[data-busy]")).to_have_count(0)
+        # The clock held, so the row doesn't collapse meanwhile
+        ada.clock.pause_at(ada.evaluate("Date.now()") + 100)
+        ops.complete(Item.objects.get(title="Buy pegs"), actor=self.bob)
+        # Fetched again as after being offline (``schedule()``)
+        ada.evaluate("document.body.live.socket.close()")
+        ada.clock.run_for(1100)
+        expect(ada.locator("body")).to_have_attribute("data-live-state", "connected")
+        ada.clock.run_for(400)
+        expect(ada.locator("#completed")).to_contain_text("Buy pegs")
+        expect(ada.locator(f"#todo-{stove.pk}")).to_have_count(1)
+        expect(ada.locator("#completed")).to_contain_text("Pack the stove")
+        self.assertEqual(
+            ada.locator("#todos-none .wb-todo .wb-todo-title").all_inner_texts(),
+            ["Order the tent", "Pack the stove"],
+        )
+        # Reopened in place: the to-do's one row, open, where it was
+        kept.get_by_role("button", name="Reopen").click()
+        expect(kept.locator("form[data-busy]")).to_have_count(0)
+        expect(ada.locator(f"#todo-{stove.pk}")).to_have_count(1)
+        expect(ada.locator(f"#todos-none #todo-{stove.pk}")).to_have_count(1)
+        self.assertFalse(Item.objects.get(title="Pack the stove").todo.is_completed)
+        self.assertFalse(self.errors)
+
+    def test_a_row_reopened_from_the_completed_section_moves_up(self):
+        """Not left in the completed section, gone with its next update
+        (verification round 27): among the open ones"""
+        ops.complete(self.todo, actor=self.ada)
+        ada = self.open(self.ada, self.todolist, page=self.page)
+        row = ada.locator(f"#todo-{self.todo.pk}")
+        row.get_by_role("button", name="Reopen").click()
+        expect(row.locator("form[data-busy]")).to_have_count(0)
+        ops.create_todo(todolist=self.todolist, title="Pack", creator=self.bob)
+        ada.evaluate("document.body.live.socket.close()")
+        expect(ada.locator("#todos-none .wb-todo", has_text="Pack")).to_have_count(1)
+        expect(row).to_have_count(1)
+        expect(ada.locator(f"#todos-none #todo-{self.todo.pk}")).to_have_count(1)
+        self.assertFalse(self.errors)
+
     def test_a_form_being_edited_isnt_replaced(self):
         ada = self.open(self.ada, self.todo, page=self.page)
         bob = self.open(self.bob, self.todo)

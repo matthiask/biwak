@@ -775,7 +775,14 @@ def todos_move(request, pk):
     target = item_for(request, pk, Kind.LIST)
     # A repeated ID counts once, as in the API
     ids = list(dict.fromkeys(_number(value) for value in request.POST.getlist("todos")))
-    todos = todos_to_move(request, target, ids)
+    try:
+        todos = todos_to_move(request, target, ids)
+    except BadRequest as exc:
+        # A completed one (a row completed a moment ago, a page from
+        # before) answers like other refused drags (decided 2026-12-13 by
+        # the user, verification round 27: a bare 400 reloaded without a
+        # word)
+        return refused_drag(request, exc)
     group = None
     if group_id := request.POST.get("group"):
         group = get_object_or_404(Group, pk=_number(group_id), todolist=target.todolist)

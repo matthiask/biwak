@@ -2,14 +2,21 @@
 // check pops and the title is struck through. A row stays where it is,
 // checked and struck through, for a few seconds, its check reopening it in
 // place, then collapses; the page isn't loaded again (decided 2026-12-13 by
-// the user, UI review: it collapsed at once and the page reloaded). A row
-// reopened stays as it is until the page is loaded again. When the last open to-do of a
-// list is done, the list says "All done.". CSS does the moving
+// the user, UI review: it collapsed at once and the page reloaded). Live
+// updates leave a row alone while its request is on the way (is-toggled);
+// once the server answered, a reopened row is a row as any other, and a
+// completed one is no live region any more (no id: the completed section
+// may bring its own row) until it collapses (decided 2026-12-13 by the
+// user, verification round 27). A completed row has no grip and can't be
+// selected. When the last open to-do of a list is done, the list says
+// "All done.". CSS does the moving
 // (frontend/styles/main.css), this only toggles classes. On the to-do's
 // own page the page follows the answer once the animation is there; with
 // reduced motion only rows are handled, without animations.
 
 import { csrfToken } from "./http.js"
+import { hooks, update } from "./select-rows.js"
+import { leaving } from "./shortcuts.js"
 
 const reduced = matchMedia("(prefers-reduced-motion: reduce)")
 // Animations that don't run (a hidden tab, a row not shown) end anyway
@@ -54,8 +61,48 @@ function follow(url) {
   else location.assign(url)
 }
 
+// A completed row can't be dragged (todos.js drags [data-todo] by its
+// grip, hidden without it, main.css) or selected (select-rows.js), and
+// drags place by the open rows only (verification round 27: a row
+// completed a moment ago counted as a neighbour, and dragging it was
+// refused)
+function movable(row, on) {
+  row.wbTodo ??= row.dataset.todo
+  if (on) {
+    row.dataset.todo = row.wbTodo
+    row.dataset.selectRow = row.wbTodo
+    return
+  }
+  if (row.classList.contains("is-selected")) {
+    hooks.deselect?.(row)
+    row.classList.remove("is-selected")
+    update()
+  }
+  delete row.dataset.todo
+  delete row.dataset.selectRow
+}
+
+// Answered: live updates take the row over again (live.js leaves one with
+// is-toggled alone). A completed one stays until it collapses, without its
+// id, so the completed section's row of it is the only one with it, and
+// live updates neither remove nor replace it; reopened in place, it's the
+// to-do's row again
+function answered(row, done) {
+  row.classList.remove("is-toggled")
+  if (done) {
+    row.wbId ??= row.id
+    row.removeAttribute("id")
+    row.removeAttribute("data-live")
+  } else if (row.wbId) {
+    document.getElementById(row.wbId)?.remove()
+    row.id = row.wbId
+    row.dataset.live = ""
+    delete row.wbId
+  }
+}
+
 // The row in its new state, the form toggling back (live.js leaves a row
-// with is-toggled alone until the page is loaded again)
+// with is-toggled alone until the server answered)
 function settle(form, row, done) {
   const button = form.querySelector(".wb-check")
   form.dataset.celebrate = done ? "reopen" : "complete"
@@ -72,15 +119,18 @@ function settle(form, row, done) {
       "text-body-secondary",
     )
   row.classList.add("is-toggled")
+  movable(row, !done)
 }
 
 async function collapse(row) {
   if (reduced.matches) {
+    leaving(row)
     row.remove()
     return
   }
   row.classList.add("is-completing")
   await ended(row, "wb-collapse")
+  leaving(row)
   row.remove()
 }
 
@@ -110,6 +160,7 @@ async function row(form, row) {
     place.prepend(note)
   }
   if (!completing) place?.querySelector(".wb-all-done.is-new")?.remove()
+  answered(row, completing)
   delete form.dataset.busy
   if (completing) row.wbCollapse = setTimeout(() => collapse(row), KEEP)
 }
@@ -167,7 +218,8 @@ document.addEventListener("submit", (event) => {
   const el = form.closest(".wb-todo")
   if (!el && reduced.matches) return
   event.preventDefault()
-  if (form.dataset.busy) return
+  // Collapsing already (Shift+x on it): it's gone in a moment
+  if (form.dataset.busy || el?.classList.contains("is-completing")) return
   form.dataset.busy = "1"
   if (el) row(form, el)
   else page(form)

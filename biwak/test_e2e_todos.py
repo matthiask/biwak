@@ -966,6 +966,78 @@ class CompletionTest(E2ETestCase):
         self.done(row)
         self.assertEqual(Item.objects.get(title="Plan").todo.is_completed, False)
 
+    def test_a_row_completed_a_moment_ago_isnt_dragged_or_selected(self):
+        """No grip and no selection for its 5 seconds (decided 2026-12-13
+        by the user, verification round 27: dragging it was refused with a
+        reload); reopened, it has them again"""
+        page = self.page
+        self.open_list(page)
+        row = page.locator(".wb-todo", has_text="Plan")
+        handle = row.locator("[data-handle]")
+        expect(handle).to_be_visible()
+        page.keyboard.press("j")
+        page.keyboard.press("Shift+x")
+        self.done(row)
+        expect(handle).to_be_hidden()
+        expect(row).not_to_have_attribute("data-todo", re.compile("."))
+        page.keyboard.press("x")
+        expect(page.locator(".wb-todo.is-selected")).to_have_count(0)
+        page.keyboard.press("Shift+x")
+        self.done(row)
+        expect(handle).to_be_visible()
+        page.keyboard.press("x")
+        expect(row).to_have_class(re.compile(r"\bis-selected\b"))
+        self.assertEqual(self.errors, [])
+
+    def test_dragging_next_to_a_row_completed_a_moment_ago(self):
+        """Placed by the open row shown next to it (verification round 27:
+        the completed one counted as the neighbour, one off)"""
+        page = self.page
+        todolist = self.open_list(page, todos=["Plan", "Pack", "Pitch", "Print"])
+        self.wait_for_sortables(page)
+        row = page.locator(".wb-todo", has_text="Pack")
+        row.get_by_role("button", name="Complete").click()
+        self.done(row)
+        with page.expect_response("**/todos/move/"):
+            page.locator("[data-todo]", has_text="Print").locator(
+                "[data-handle]"
+            ).drag_to(
+                page.locator("[data-todo]", has_text="Pitch"),
+                target_position={"x": 40, "y": 3},
+            )
+        self.assertEqual(
+            [title for title, _group in self.order(todolist) if title != "Pack"],
+            ["Plan", "Print", "Pitch"],
+        )
+        self.assertTrue(page.evaluate("window.notReloaded"))
+        self.assertEqual(self.errors, [])
+
+    def test_shift_x_while_it_collapses_does_nothing(self):
+        """It's gone a moment later: not reopened on a row going away; the
+        next row is the current one then"""
+        page = self.page
+        self.open_list(page)
+        page.keyboard.press("j")
+        page.keyboard.press("Shift+x")
+        row = page.locator(".wb-todo", has_text="Plan")
+        self.done(row)
+        page.clock.run_for(5000)
+        # Held collapsing (the animation's end is the browser's, not the
+        # clock's), then submitted as Shift+x does
+        row.evaluate(
+            """el => {
+              el.getAnimations().forEach((a) => a.pause())
+              el.querySelector("[data-kb-complete]").requestSubmit()
+            }"""
+        )
+        expect(row).to_have_class(re.compile(r"\bis-completing\b"))
+        expect(row.locator(".wb-check.is-done")).to_have_count(1)
+        page.clock.run_for(2500)
+        expect(row).to_have_count(0)
+        self.assertTrue(Item.objects.get(title="Plan").todo.is_completed)
+        expect(page.locator(".wb-todo.wb-kb-current")).to_contain_text("Pack")
+        self.assertEqual(self.errors, [])
+
     def test_reopening_a_completed_one_keeps_it_where_it_is(self):
         page = self.page
         todolist = self.make_list("Launch", todos=["Plan"])

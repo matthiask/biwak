@@ -30,14 +30,30 @@ to-do, and moves a bit more in general.
    to-do rows (decided 2026-12-13 by the user, UI review: the row
    collapsed at once and the page reloaded, a mis-click was gone and the
    list jumped). Counts, the next occurrence of a repeating to-do and the
-   completed section show once the page is loaded again. A row reopened
-   (from the completed section) stays where it is, no longer struck
-   through, until then. `celebrate.js` takes over the submit
+   completed section show once the page is loaded again (or a live
+   update brings them). A row reopened (from the completed section)
+   stays where it is, no longer struck through, until then; the to-do is
+   back where it was in its list (`todos.md`). `celebrate.js` takes over the submit
    (`data-celebrate="complete|reopen"`, so Shift+x is covered) and turns
    the form around; a failed request submits the form normally. Live
    updates leave a row with `is-toggled` alone (not replaced, removed or
-   moved to another list). On the to-do's own page the icon pops and the
-   page follows the redirect.
+   moved to another list) only until the server answered (decided
+   2026-12-13 by the user, verification round 27: until the page was
+   loaded again, so a row reopened from the completed section vanished
+   with the next update, others' changes to it were lost and the same
+   `#todo-N` was on the page twice). Then a reopened row is the to-do's
+   row as any other (live updates move it among the open ones); a
+   completed one stays its 5 seconds as a row of its own, without the
+   to-do's id, so the completed section's row is the to-do's and live
+   updates neither remove nor replace the one staying; reopened in place,
+   it's the to-do's row again (one coming with an update meanwhile is
+   taken out). Live updates place the other rows around it, not by
+   index. For its 5 seconds a completed row has no grip and can't be
+   selected (`todos.md`, "Completed to-dos aren't dragged"); Shift+x on a
+   row collapsing does nothing, and the keyboard's current row moves to
+   the next one when it goes. On pages without live updates, a heading
+   whose rows all collapsed stays until the page is loaded again. On the
+   to-do's own page the icon pops and the page follows the redirect.
 2. **The last open to-do of a list:** "All done." when the whole list
    is done. No burst of dots (cut, decided 2026-12-13 by the user, UI
    review: decoration; the row collapses like any other).
