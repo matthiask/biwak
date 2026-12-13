@@ -973,6 +973,41 @@ class CreatedAndAssignedTest(MailsBase):
         self.assertIn("Ada Example added it (and mentioned you).", body)
         self.assertNotIn("assigned", body)
 
+    def test_taken_off_again_and_mentioned(self):
+        """Told only by the assignment taken back within the minute: the
+        mention is mailed, the assignment isn't (decided 2026-12-13 by the
+        user, verification round 29)"""
+        self.act(
+            lambda: ops.create_todo(
+                todolist=self.shared,
+                title="New",
+                notes=f"Ask {mentions.syntax(self.bob)}",
+                creator=self.ada,
+                assignees=[self.bob],
+            )
+        )
+        todo = Item.objects.get(title="New")
+        self.act(lambda: ops.unassign(todo, [self.bob], actor=self.ada))
+        body = self.body()
+        self.assertIn("Ada Example added it (and mentioned you).", body)
+        self.assertNotIn("assigned", body)
+
+    def test_taken_off_again_not_mentioned(self):
+        """Told only by the assignment taken back within the minute: no mail
+        (decided 2026-12-13 by the user, verification round 29)"""
+        self.act(
+            lambda: ops.create_todo(
+                todolist=self.shared,
+                title="New",
+                creator=self.ada,
+                assignees=[self.bob],
+            )
+        )
+        todo = Item.objects.get(title="New")
+        self.act(lambda: ops.unassign(todo, [self.bob], actor=self.ada))
+        self.send(timezone.now() + dt.timedelta(minutes=11))
+        self.assertEqual([m for m in mail.outbox if m.to == [self.bob.email]], [])
+
     def test_in_the_assignees_order(self):
         """Named in the order they were assigned, not by the people's IDs"""
         dan = person("Dan")

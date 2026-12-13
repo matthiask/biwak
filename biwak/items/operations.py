@@ -28,7 +28,13 @@ from biwak import schedules
 from biwak.accounts.models import Color, User, own_staff
 from biwak.activity import mentions
 from biwak.activity.models import Action, Event, LevelOverride, Subscription
-from biwak.activity.notify import forget_left, notify_people, watchers, who_can_see
+from biwak.activity.notify import (
+    forget_left,
+    forget_taken_off,
+    notify_people,
+    watchers,
+    who_can_see,
+)
 from biwak.activity.operations import (
     bring_back,
     is_importing,
@@ -1581,6 +1587,9 @@ def unassign(item, users, *, actor, incidental=False):
         assignees=[u.pk for u in removed],
         **({"incidental": True} if incidental else {}),
     )
+    # Taken off again within the creation's minute: not told of the
+    # assignment (decided 2026-12-13 by the user, verification round 29)
+    forget_taken_off(item, {u.pk for u in removed})
     return removed
 
 
