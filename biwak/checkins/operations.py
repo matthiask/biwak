@@ -186,8 +186,11 @@ def create_question(
     )
     question.next_at = schedule.next_fire_of(question, after=now or timezone.now())
     question.save(update_fields=["next_at"])
-    items_ops.created(item, creator)
+    event = items_ops.created(item, creator)
     set_people(item, people, actor=creator, event=False)
+    # Its title's mentions, as other items' titles (decided 2026-12-13 by
+    # the user, verification round 28)
+    mentions.update(item, mentions.titled(title, ""), actor=creator, event=event)
     # Its subscribers, who hear about the answers, are a list of their own;
     # at first the people asked and the creator (proposed 2026-11-21,
     # specs/checkins.md)
@@ -237,6 +240,9 @@ def copy_question(item, project, *, actor, now=None):
         question.next_at = schedule.next_fire_of(question, after=now)
         question.save(update_fields=["next_at"])
     question.people.set(people)
+    # Its title's mentions stored silently, as copies' (decided
+    # 2026-12-13 by the user, verification round 28)
+    mentions.copied(copy, mentions.titled(copy.title, ""), actor=actor)
     subscribe(actor, copy)
     # Deactivated people stay in the list, as on the template, but aren't
     # asked (``_recipients()``); subscribed as if they were active (decided
@@ -315,6 +321,7 @@ def update_question(
     if starts_on is not _UNCHANGED:
         check_starts_on(starts_on, was=question.starts_on, now=now)
     changed = []
+    title_was = item.title
     if title is not _UNCHANGED and title != item.title:
         item.title = title
         item.updated_at = timezone.now()
@@ -344,11 +351,32 @@ def update_question(
     if fields:
         question.save(update_fields=fields)
     if changed:
-        record(actor=actor, action=Action.EDITED, project=item.project, item=item)
+        event = record(
+            actor=actor, action=Action.EDITED, project=item.project, item=item
+        )
+        if "title" in changed:
+            _title_mentions(item, title_was, actor=actor, event=event)
         read_by_acting(actor, item)
     if people is not _UNCHANGED:
         set_people(item, people, actor=actor)
     return item
+
+
+def _title_mentions(item, was, *, actor, event):
+    """The renamed question's mentions, as other items' titles', and its
+    answers' copied ones (``mentions.carried()``; decided 2026-12-13 by
+    the user, verification round 28)"""
+    mentions.update(
+        item,
+        mentions.titled(item.title, ""),
+        actor=actor,
+        event=event,
+        previous=mentions.titled(was, ""),
+    )
+    answers = Item.objects.filter(parent=item, kind=Kind.ANSWER).select_related(
+        "answer"
+    )
+    mentions.carried(item, [(answer, answer.answer.content) for answer in answers])
 
 
 @transaction.atomic
@@ -1035,7 +1063,16 @@ def create_answer(question_item, user, content, occurrence):
         item=item, content=content, occurrence=occurrence, author=user
     )
     event = items_ops.created(item, user)
-    mentions.update(item, content, actor=user, event=event)
+    # The question's title silently, the answer's mentions as its own
+    # (decided 2026-12-13 by the user, verification round 28)
+    mentions.carried(question_item, [(item, "")])
+    mentions.update(
+        item,
+        mentions.titled(item.title, content),
+        actor=user,
+        event=event,
+        previous=mentions.titled(item.title, ""),
+    )
     return item
 
 
@@ -1058,7 +1095,13 @@ def update_answer(answer, content, *, actor, base=None):
     item.updated_at = timezone.now()
     item.save(update_fields=["updated_at"])
     event = record(actor=actor, action=Action.EDITED, project=item.project, item=item)
-    mentions.update(item, content, actor=actor, event=event, previous=previous)
+    mentions.update(
+        item,
+        mentions.titled(item.title, content),
+        actor=actor,
+        event=event,
+        previous=mentions.titled(item.title, previous),
+    )
     read_by_acting(actor, item)
 
 

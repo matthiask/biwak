@@ -327,8 +327,11 @@ outside changed nothing but fields the batch changed (decided
   event=None)`, called by the operations saving texts: to-dos' titles and
   notes, messages, docs, files' descriptions, lists' titles and
   descriptions (`create_list()`, `update_list()`; decided 2026-12-02 by
-  the user, verification round 12: they told nobody), check-in answers,
-  comments; the API resolves `@Ada` in them as in the others): ignores people
+  the user, verification round 12: they told nobody), check-in
+  questions' and folders' titles (decided 2026-12-13 by the user,
+  verification round 28: they had no rows, search found them by the
+  labels only), check-in answers (with their question's title, whose
+  mentions they carry silently, `mentions.carried()`), comments; the API resolves `@Ada` in them as in the others): ignores people
   who can't see the item (a hand-typed mention of them stays plain text)
   and returns those **newly** mentioned into `event.data["mentioned"]`.
   Only mentions a save adds count (`previous`, decided 2026-11-21: a
@@ -343,6 +346,20 @@ outside changed nothing but fields the batch changed (decided
   (`live.merge()`). A mention typed next to a copy in code is new: the
   syntax is there more often than before (decided 2026-12-09 by the
   user: the copy in code kept it from telling).
+  **Copied mentions aren't known** (decided 2026-12-13 by the user,
+  verification round 28, not as recommended): copies (`copy_list()`,
+  what a new project gets of its template) store their mentions
+  silently as `copied` rows (`Mention.copied`, `mentions.copied()`);
+  `update()` doesn't count them, nor the same mentions in `previous`,
+  as known, only the syntax's count does: an edit typing a mention of
+  a person whose mention there was only copied (the syntax there more
+  often than before) tells them as a new mention, and their row is
+  told from then on (`copied` off, its time the edit's). An edit not
+  typing it tells nobody; originals keep their behaviour (a mention
+  typed again where the person is mentioned already is silent). A
+  copied mention without a row (the copier may not know the person, or
+  they didn't see the copy then) counts as known, as a rejected one in
+  an original.
 - **A new mention** notifies and subscribes the person (`explicit=True`)
   on every level (decided 2026-11-22: a mention is someone deliberately
   asking for you). A mention doesn't come back after

@@ -145,7 +145,9 @@ nie Vorlagen).
   Personen bleiben: Wer das neue Projekt nicht sehen würde, wird
   Mitglied. Wer aus dem eigenen Team in eine externe Organisation
   wechselt (auch wenn eine andere Organisation die eigene wird), wird
-  von den To-dos und Check-ins der Vorlagen genommen. Spätere Änderungen an der Vorlage ändern kein Projekt, das
+  von den To-dos und Check-ins der Vorlagen genommen. Erwähnungen in den
+  Kopien benachrichtigen niemanden; erwähnst du jemanden in einer
+  nochmals, schon. Spätere Änderungen an der Vorlage ändern kein Projekt, das
   daraus entstanden ist.
 - **Eine Liste aus einer Vorlage:** „Neue Liste“ bietet „Aus einer
   Vorlage…“ an: Wähle eine Liste irgendeiner Vorlage, gib ihr einen
