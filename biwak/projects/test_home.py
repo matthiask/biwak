@@ -422,6 +422,12 @@ class ProjectsTest(HomeTestCase):
         self.assertEqual(projects.count("wb-home-project"), 2)
         self.assertEqual(projects.count("Limited: members only"), 1)
         self.assertEqual(projects.count('title="Has client members"'), 1)
+        # Not for clients who left, as ``client_members()`` (decided
+        # 2026-12-13 by the user, verification round 27)
+        self.cleo.left_at = dt.date(2026, 11, 1)
+        self.cleo.save()
+        projects = self.section(self.ada, "projects")
+        self.assertNotIn("Has client members", projects)
 
     def test_counts_of_my_to_dos_are_on_the_cards(self):
         bookmark_ops.add_bookmark(self.ada, project=self.project)

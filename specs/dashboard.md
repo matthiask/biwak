@@ -59,7 +59,9 @@ one (5–7).
    My own actions show too (context I contributed to). Clients
    by the feed's rules. Taken from the newest 50 events.
 5. **Projects:** my bookmarked projects as rows of one list, the name
-   (with the lock and the clients' eye), "Not a member" for one I bookmarked
+   (with the lock and the clients' eye, which leaves out clients who
+   left, as the projects page's badge, decided 2026-12-13 by the user,
+   verification round 27), "Not a member" for one I bookmarked
    without joining, and my open and overdue to-dos,
    not the projects page's cards (decided 2026-12-13 by the user, UI
    review: variant B of three); without bookmarks the

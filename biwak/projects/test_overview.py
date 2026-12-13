@@ -575,6 +575,14 @@ class CardsTest(OverviewTestCase):
         _, response = self.names(self.ada)
         self.assertNotContains(response, "wb-client-badge")
 
+    def test_no_clients_badge_when_the_clients_left(self):
+        """Clients who left see nothing: as ``client_members()`` (decided
+        2026-12-13 by the user, verification round 27)"""
+        User.objects.filter(pk=self.cleo.pk).update(left_at=dt.date(2026, 11, 1))
+        _, response = self.names(self.ada)
+        self.assertContains(response, "Website")
+        self.assertNotContains(response, "wb-client-badge")
+
     def test_lock_for_limited(self):
         project("Secret", members=[self.ada], all_access=False)
         _, response = self.names(self.ada)

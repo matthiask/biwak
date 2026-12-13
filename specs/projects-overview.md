@@ -132,7 +132,9 @@ link; all confirmed by the user 2026-11-22). The bookmarks page's cards
   description; not the next due to-do, "doesn't seem appropriate here"),
   prefetched in one query (`overview.with_members()`); everybody who may
   open the project may know its members;
-- a "Clients" badge if the project has client members (staff only);
+- a "Clients" badge if the project has client members (staff only),
+  not counting clients who left, as `client_members()` (decided
+  2026-12-13 by the user, verification round 27);
 - the last activity ("3 hours ago") from the column matching the person;
 - open to-dos assigned to the person and the overdue ones among them
   (danger color), each only when not zero, counted with

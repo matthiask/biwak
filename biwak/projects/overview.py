@@ -130,7 +130,8 @@ def overview(user, order=None):
     """Active projects the person is a member of or bookmarked (decided
     2026-11-29 by the user: the others are to discover, ``discover()``)
     with ``is_bookmarked``, ``activity`` (the time matching the person),
-    ``has_clients`` (staff only; always false for clients) and the person's
+    ``has_clients`` (staff only, clients who left not counted; always false
+    for clients) and the person's
     ``open_count`` and ``overdue_count`` of to-dos, which are zero when
     there are none."""
     order = order or ProjectOrder.ACTIVITY
@@ -140,7 +141,11 @@ def overview(user, order=None):
     else:
         projects = projects.annotate(
             has_clients=Exists(
-                Membership.objects.filter(project=OuterRef("pk"), user__is_client=True)
+                # Not clients who left, as ``client_members()`` (decided
+                # 2026-12-13 by the user, verification round 27)
+                Membership.objects.filter(
+                    project=OuterRef("pk"), user__is_client=True, user__left_at=None
+                )
             )
         )
     if order == ProjectOrder.NAME:
