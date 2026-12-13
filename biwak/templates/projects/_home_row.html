@@ -20,6 +20,9 @@
           class="visually-hidden"
         >{% translate "Has client members" %}</span></span>{% endif %}</span>
   <span class="small text-nowrap">
+    {% if project.user_is_member is False %}<span
+        class="text-body-secondary"
+      >{% translate "Not a member" %}</span>{% endif %}
     {% if project.open_count %}<span
       >{% blocktranslate count n=project.open_count %}{{ n }} open{% plural %}{{ n }} open{% endblocktranslate %}</span>{% endif %}
     {% if project.overdue_count %}<span
