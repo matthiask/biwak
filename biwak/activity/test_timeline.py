@@ -17,7 +17,7 @@ def region(response):
     reactions to completing it)"""
     html = response.content.decode()
     lines = re.findall(
-        r'<div class="wb-timeline-line".*?(?=</div>|<div\s+class="wb-reactions")',
+        r'<div class="wb-timeline-line".*?(?=</div>|<div\s+class="wb-reactions\b)',
         html,
         flags=re.DOTALL,
     )
