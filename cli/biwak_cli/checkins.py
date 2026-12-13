@@ -20,6 +20,7 @@ from biwak_cli.core import (
     request,
     table,
     terminate,
+    warn_clients,
     when,
     with_attachments,
 )
@@ -143,8 +144,7 @@ def checkin_answer(
     if text is None:
         text = click.get_text_stream("stdin").read()
     question = request("GET", f"checkins/{question_id}/")
-    if question["visible_to_clients"]:
-        click.secho("Clients can see this answer.", fg="yellow", err=True)
+    warn_clients(question["visible_to_clients"], "Clients can see this answer.")
     text = with_attachments(question["project_id"], text, attach)
     data = request(
         "POST",

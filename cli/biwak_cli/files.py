@@ -28,6 +28,7 @@ from biwak_cli.core import (
     table,
     terminate,
     visible_option,
+    warn_clients,
     when,
     with_attachments,
 )
@@ -357,8 +358,6 @@ def folder_order(project, ordering, folder_id, as_json):
 @json_option
 def file_upload(project, path, parent, description, also, visible, as_json):
     """Upload the file at PATH to PROJECT's root or a folder"""
-    if visible:
-        click.secho("Clients can see this file.", fg="yellow", err=True)
     with click.open_file(path, "rb") as file:
         data = request(
             "POST",
@@ -372,6 +371,7 @@ def file_upload(project, path, parent, description, also, visible, as_json):
             },
             options=VISIBLE,
         )
+    warn_clients(visible, "Clients can see this file.")
     if as_json:
         return echo_json(data)
     click.echo(f"Uploaded #{data['id']} {data['name']}: {data['url']}")
@@ -529,8 +529,6 @@ def doc_new(project, title, text, parent, also, visible, attach, as_json):
     @Ada or @ada@example.org in TITLE mentions them, as in the text."""
     if text is None:
         text = click.get_text_stream("stdin").read()
-    if visible:
-        click.secho("Clients can see this doc.", fg="yellow", err=True)
     data = request(
         "POST",
         f"projects/{project}/docs/",
@@ -543,6 +541,7 @@ def doc_new(project, title, text, parent, also, visible, attach, as_json):
         },
         options=VISIBLE,
     )
+    warn_clients(visible, "Clients can see this doc.")
     if as_json:
         return echo_json(data)
     click.echo(f"Created #{data['id']}: {data['url']}")
@@ -567,8 +566,7 @@ def doc_edit(doc_id, new_version, as_json):
     doc = request("GET", f"docs/{doc_id}/")
     if doc["read_only"]:
         raise click.ClickException("The doc is read-only.")
-    if doc["visible_to_clients"]:
-        click.secho("Clients can see this doc.", fg="yellow", err=True)
+    warn_clients(doc["visible_to_clients"], "Clients can see this doc.")
     text = click.edit(doc["content"], extension=".md")
     unchanged = text is None or text == doc["content"]
     if unchanged and not new_version:
