@@ -794,7 +794,8 @@ class LiveTest(E2ETestCase):
         self.assertFalse(self.errors)
 
     def test_unread_and_read_items_and_one_divider(self):
-        """Unread items have a red dot and bold text, read ones are quiet,
+        """Unread items have a dot in the accent (not red: red is overdue)
+        and bold text, read ones are quiet,
         and one line (not two) separates the groups (specs/lantern.md, "The lantern")"""
         from biwak.activity import lantern
 
@@ -818,6 +819,11 @@ class LiveTest(E2ETestCase):
         def style(locator, prop):
             return locator.evaluate(f"el => getComputedStyle(el).{prop}")
 
+        # Lake's fill, the default accent
+        self.assertEqual(
+            style(unread.locator(".wb-lantern-unread"), "backgroundColor"),
+            "rgb(34, 109, 195)",
+        )
         # Quiet: not bold, and not the unread items' color
         title = read.locator(".wb-lantern-title")
         self.assertLess(int(style(title, "fontWeight")), 600)

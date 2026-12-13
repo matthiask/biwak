@@ -64,13 +64,15 @@ verification round 2).
 - **An entry:** the item's title, kind icon and project (no client badge:
   calmer, and the item's page shows it, decided 2026-11-21); what
   happened, in the mails' words (`mails.describe()`), with the excerpt
-  where there is one; when. An item with unread notifications has a red
-  dot before its title (`--wb-lantern-dot`, `.wb-lantern-unread`); read
+  where there is one; when. An item with unread notifications has a
+  dot in the accent's fill before its title (`--wb-lantern-dot`,
+  `.wb-lantern-unread`; red before, decided 2026-12-13 by the user, UI
+  review: red means overdue and danger only); read
   ones are quiet (secondary color, not bold), in the menu and on the
   page.
 - **The count is the number of items** with unread notifications, not
   of notifications (decided 2026-11-21: the menu groups by item): the
-  button shows a small red dot without a number, the number is in its
+  button shows a small dot in the accent's fill without a number, the number is in its
   tooltip and screen-reader text and `/lantern/count/`
   (`unread_count()`; `unread_counts()` gives both, counted in the
   database since 2026-11-28: only what needs the order of events, the
@@ -133,7 +135,7 @@ verification round 2).
 - **The favicon** (decided 2026-11-21): with `User.lantern_in_favicon`
   (on by default, in the settings' notifications section) the tab's icon
   shows a dot while something is unread, updated live, drawn on a
-  canvas.
+  canvas in the same color.
 - **Visibility:** listing applies the mails' rules
   (`notifications_for()`, `wanted()`, `mails._deliverable()`): only items
   the person sees now, for clients only events of the time clients saw

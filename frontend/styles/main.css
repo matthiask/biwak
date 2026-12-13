@@ -2680,10 +2680,12 @@ button.wb-signal:hover {
   --bs-btn-padding-x: 6px;
 }
 
-/* Unread notifications: a small red dot on the lantern, the same as on the
-   tab's icon (frontend/lantern.js); no number (decided 2026-11-21) */
+/* Unread notifications: a small dot in the accent's fill on the lantern,
+   the same as on the tab's icon (frontend/lantern.js); no number (decided
+   2026-11-21). Not red: red means overdue and danger (decided 2026-12-13
+   by the user, UI review) */
 :root {
-  --wb-lantern-dot: #e03131;
+  --wb-lantern-dot: var(--wb-accent-fill);
 }
 
 /* On the button's corner, outside the torch's light, ringed in the bar's
@@ -2750,7 +2752,7 @@ button.wb-signal:hover {
 }
 
 /* Read items are quiet: the secondary color, not bold. Unread ones are
-   bold, with a red dot before the title, the lantern button's red. */
+   bold, with a dot before the title, the lantern button's. */
 .wb-lantern-title {
   text-decoration: none;
   color: var(--bs-secondary-color);
