@@ -216,8 +216,7 @@ up for what's under the cursor, and pressing one again takes it off.
   text. Pasted or dropped files are attached.
 - **Markdown** (the last button) shows the text's source, Markdown, for
   what the editor doesn't show, such as pasting a piece of Markdown;
-  click it again to go back. Texts are stored as Markdown, and a text
-  you didn't change is saved exactly as it was.
+  click it again to go back.
 
 ## People
 

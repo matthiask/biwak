@@ -248,9 +248,7 @@ es wieder weg.
   angehängt.
 - **Markdown** (der letzte Knopf) zeigt die Quelle des Texts, Markdown,
   für das, was der Editor nicht zeigt, etwa um ein Stück Markdown
-  einzufügen; ein zweiter Klick geht zurück. Texte werden als Markdown
-  gespeichert, und ein Text, den du nicht geändert hast, wird genau so
-  gespeichert, wie er war.
+  einzufügen; ein zweiter Klick geht zurück.
 
 ## Personen
 
