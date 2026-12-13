@@ -129,7 +129,13 @@ source, the event in its history says where it went.
   verification round 28, replacing round 27's "only while the list is
   hidden from the person at the merge", which lost one skipped while
   hidden and shown or restored before the merge, and counted a client
-  removed from the project, telling the target's watchers). The target
+  removed from the project, telling the target's watchers). Of a person
+  who gets mails only, as the unread one (decided 2026-12-13 by the
+  user, verification round 29: a skip by unsubscribing of a person
+  without mails waited; an address still bouncing at the merge is
+  without mails too), and only for 7 days from the adding, at every
+  merge (`mails.WAITING_FOR`; decided 2026-12-13 by the user,
+  verification round 29: it made the adding wait at any age). The target
   counts too so that a client's adding in an internal list merged into
   one they see still comes back (round 25; chosen on the way). A mail that
   failed and waits for its retry counts as unmailed and waiting

@@ -52,7 +52,9 @@ to-do, and moves a bit more in general.
    the to-do; the risks of verification round 28: shown twice for up to
    5 seconds). Reopened in place where its position was taken, it moves
    to the end of its group, where the server put it (decided 2026-12-13
-   by the user, verification round 28; `todos.md`). Reopening removes
+   by the user, verification round 28; `todos.md`), on the to-dos page
+   and Home too, which fetch themselves for it (decided 2026-12-13 by
+   the user, verification round 29). Reopening removes
    "All done.", also the server's (round 28: only the one the script
    added went). Live updates place the other rows around it, not by
    index. For its 5 seconds a completed row has no grip and can't be
@@ -66,7 +68,9 @@ to-do, and moves a bit more in general.
    whose rows all collapsed stays until the page is loaded again. On the
    to-do's own page the icon pops and the page follows the redirect.
 2. **The last open to-do of a list:** "All done." when the whole list
-   is done. No burst of dots (cut, decided 2026-12-13 by the user, UI
+   is done: no open row in the list nor in the completed section (one
+   reopened there is open, as the server counts it; verification round
+   29: it said "All done." with one of them open). No burst of dots (cut, decided 2026-12-13 by the user, UI
    review: decoration; the row collapses like any other).
 3. **Reactions:** a new pill scales in (`is-new`), a growing count bumps
    (`is-bumped`, to 1.15, decided 2026-12-13 by the user, UI review:

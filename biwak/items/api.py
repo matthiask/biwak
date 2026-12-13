@@ -1375,6 +1375,7 @@ def todo_move(request, todo_id: int, data: TodoMoveIn):
                 group=group,
                 index=data.index,
                 actor=request.user,
+                open_only=True,
             )
     except ValueError as exc:
         # Into an archived list or project (ops.refuse_closed())

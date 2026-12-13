@@ -653,6 +653,7 @@ def todo_move(request, pk):
             group=group,
             index=_index(request.POST.get("index")),
             actor=request.user,
+            open_only=True,
         )
     except ValueError as exc:
         # Into an archived list or project (ops.refuse_closed()), changed
@@ -725,6 +726,7 @@ def todo_move_to(request, pk):
                     group=group,
                     index=_index(form.cleaned_data["index"]),
                     actor=request.user,
+                    open_only=True,
                 )
             except ValueError as exc:
                 # Into an archived list or project (ops.refuse_closed())

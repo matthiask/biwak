@@ -187,7 +187,13 @@ groupings and "assigned by" 2026-11-21; filters on a list 2026-11-24).
   verification round 28: it stayed where it was, a drop next to it then
   going to the end): the row's script asks with `X-Biwak-In-Place`, the
   toggle answers 204, with `X-Biwak-Moved: end` when it went there, and
-  the page is fetched as for a live update (`biwak:live-refresh`).
+  the page is fetched as for a live update (`biwak:live-refresh`). Pages
+  without live updates (the to-dos page, Home) fetch themselves too and
+  put the rows around it in the order the server has them (decided
+  2026-12-13 by the user, verification round 29: it stayed there;
+  `placeAsServed()` in `frontend/celebrate.js`, keyed by
+  `data-select-row` and the groups' `data-group`, a row staying
+  completed kept after the one before it).
 - **Completed to-dos aren't dragged:** a row completed a moment ago has
   no grip and can't be selected for its 5 seconds (`celebrations.md`),
   and a drag of a completed one (a page from before) is refused like
@@ -197,7 +203,9 @@ groupings and "assigned by" 2026-11-21; filters on a list 2026-11-24).
   Also one completed while the drag waited for the lock: read again
   under it, refused the same way (`move_todos(open_only=True)` from the
   page's and the API's drags; the risks of verification round 28: it was
-  moved). Dropped next to a row completed a moment ago, a to-do is placed by the
+  moved), and by the single moves too (the page's `todos/<pk>/move/`,
+  "Move to…", the API's `todos/{id}/move/`: `move_todo(open_only=True)`;
+  verification round 29: they moved it). Dropped next to a row completed a moment ago, a to-do is placed by the
   open row shown next to it (`frontend/todos.js` counts only rows with
   `data-todo`; round 27: the completed one was taken as the neighbour,
   one off).

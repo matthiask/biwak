@@ -886,6 +886,64 @@ class MergedTest(AddedTodosBase, TestCase):
         self.assertEqual(event.item, self.target)
         self.assertIn("Ada Example added 2 to-dos.", self.mailed()[self.bob.email])
 
+    def test_skipped_by_unsubscribing_of_a_person_without_mails(self):
+        """Isn't waiting, as their unread isn't (decided 2026-12-13 by the
+        user, verification round 29: it made the merge tell the target's
+        watchers days later)"""
+        dan = person("Dan")
+        dan.mail_delivery = MailDelivery.NONE
+        dan.save()
+        self.project.memberships.create(user=dan)
+        subscribe(dan, self.list)
+        subscribe(self.bob, self.target)
+        event = self.add("- One\n- Two\n")
+        with self.captureOnCommitCallbacks(execute=True):
+            unsubscribe(dan, self.list)
+        self.assertTrue(Notification.objects.get(user=dan).skipped)
+        Event.objects.filter(pk=event.pk).update(
+            created_at=timezone.now() - dt.timedelta(days=2)
+        )
+        self.merge()
+        event.refresh_from_db()
+        self.assertEqual(event.item, self.list)
+        self.assertEqual(self.mailed(), {})
+
+    def test_skipped_and_unread_waits_for_7_days(self):
+        """From the adding, at every merge (decided 2026-12-13 by the user,
+        verification round 29: it waited at any age)"""
+        subscribe(self.cleo, self.list)
+        subscribe(self.bob, self.target)
+        event = self.add("- One\n- Two\n")
+        with self.captureOnCommitCallbacks(execute=True):
+            ops.set_visibility(self.list, visible=False, actor=self.ada)
+        self.assertEqual(self.mailed(), {})
+        self.assertTrue(Notification.objects.get(user=self.cleo).skipped)
+        with self.captureOnCommitCallbacks(execute=True):
+            ops.set_visibility(
+                Item.objects.get(pk=self.list.pk), visible=True, actor=self.ada
+            )
+        later = ops.create_list(
+            project=self.project, title="Later", creator=self.ada, visible=True
+        )
+        subscribe(self.bob, later)
+        Event.objects.filter(pk=event.pk).update(
+            created_at=timezone.now() - dt.timedelta(days=6)
+        )
+        self.list.refresh_from_db()
+        self.merge()
+        event.refresh_from_db()
+        self.assertEqual(event.item, self.target)
+        self.assertIn(self.bob.email, self.mailed())
+        Event.objects.filter(pk=event.pk).update(
+            created_at=timezone.now() - dt.timedelta(days=8)
+        )
+        with self.captureOnCommitCallbacks(execute=True):
+            ops.merge_list(
+                Item.objects.get(pk=self.target.pk), into=later, actor=self.ada
+            )
+        event.refresh_from_db()
+        self.assertEqual(event.item, self.target)
+
     def test_skipped_while_hidden_and_shown_again_before_the_merge(self):
         """Hidden from a client for now and shown again before the merge:
         still waiting, back unread with the to-dos (found 2026-12-13,
