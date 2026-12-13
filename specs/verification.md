@@ -5066,3 +5066,9 @@ keep the old "due" until paused and resumed again (no backfill);
 question and folder title fields offer no `@`; answers' copied rows on a
 question moved to another project not checked; "Assign…" joined in the
 digest only; a creation and assignment across the digest's midnight.
+
+**Decided** (2026-12-13, the user): the menu's cut of 100 unread is
+accepted as the 30 read are; someone assigned as a to-do was created and
+taken off again within the minute gets no push (built:
+`push.taken_off_again()`, marked skipped). Deployed the same day
+(`0fcbdada`, rounds 27 and 28).

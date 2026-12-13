@@ -148,7 +148,8 @@ verification round 2).
   between (`lantern._to_creations()`, decided 2026-12-13 by the user,
   verification round 28: "assigned you." on one page, "added it." on
   the next). The menu's cuts stay: its 30 read ones (`MENU_READ`) and
-  its 100 unread ones may still split them (accepted the same day).
+  its 100 unread ones may still split them (both accepted by the user
+  the same day).
 - **Bookmarking** (decided 2026-11-21; "Bookmark", not "Pin", which
   stays the board's): an entry's item can be bookmarked (the existing
   bookmarks, `lantern.bookmark()`, `unbookmark()`); bookmarked items with

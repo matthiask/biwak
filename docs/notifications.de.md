@@ -83,7 +83,8 @@ und „Nur Erwähnungen“.
   wurde,** sind eine Zeile, dort, wo das To-do hinzugefügt wurde: „Ada
   hat es hinzugefügt und dir, Dan zugewiesen.“, auch in Mails,
   Zusammenfassungen und Push-Benachrichtigungen. Wer gleich wieder
-  entfernt wurde, wird nicht genannt.
+  entfernt wurde, wird nicht genannt und bekommt keine
+  Push-Benachrichtigung.
 - Einträge mit Lesezeichen und Benachrichtigungen bleiben in einem
   Abschnitt „Lesezeichen“, und Zeilen auf dem Start mit ungelesenen
   Benachrichtigungen sind markiert.

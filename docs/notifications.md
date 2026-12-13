@@ -75,7 +75,7 @@ latest read ones. The page "All notifications" has the whole list, with
 - **A new to-do and the people its creator assigned right away** are
   one line where the to-do was added: "Ada added it and assigned you,
   Dan.", in mails, digests and push notifications too. Someone taken
-  off again right away isn't named.
+  off again right away isn't named and gets no push notification.
 - Bookmarked items with notifications stay in a "Bookmarked" section,
   and rows on Home with unread notifications are marked.
 - Settings has an option for a dot on the browser tab's icon.

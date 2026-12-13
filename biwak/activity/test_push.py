@@ -19,7 +19,7 @@ from pywebpush import WebPushException
 
 from biwak.accounts.models import PushSubscription
 from biwak.activity import lantern, mentions, push, reading
-from biwak.activity.models import Notification
+from biwak.activity.models import Action, Notification
 from biwak.activity.operations import subscribe
 from biwak.activity.test_mails import MailsBase
 from biwak.activity.test_quiet_hours import at
@@ -199,6 +199,34 @@ class WhatPushesTest(PushBase):
             payload["body"],
             "Ada Example added it and assigned you, Dan Example.\nWebsite",
         )
+
+    def test_taken_off_again_within_the_minute_isnt_pushed(self):
+        """Assigned as it was created and taken off again within the
+        minute: no push about it (decided 2026-12-13 by the user,
+        verification round 28)"""
+        dan = person("Dan")
+        subscribe(self.bob, self.shared)
+        self.act(
+            lambda: ops.create_todo(
+                todolist=self.shared,
+                title="Poles",
+                creator=self.ada,
+                assignees=[self.bob],
+            )
+        )
+        poles = Item.objects.get(title="Poles")
+        self.act(lambda: ops.assign(poles, [dan], actor=self.ada))
+        self.act(lambda: ops.unassign(poles, [self.bob], actor=self.ada))
+        self.assertEqual(push.send_due(self.later()), 0)
+        self.assertEqual(self.pushed(), [])
+        # Not later either, and it doesn't count as pushed
+        self.assertEqual(push.send_due(self.later(40)), 0)
+        (told,) = Notification.objects.filter(
+            user=self.bob,
+            event__action=Action.ASSIGNED,
+            event__data__assignees__contains=[self.bob.pk],
+        )
+        self.assertTrue(told.push_skipped)
 
     def test_the_todos_of_one_assign_are_one_push(self):
         other = ops.create_todo(todolist=self.shared, title="Pegs", creator=self.ada)

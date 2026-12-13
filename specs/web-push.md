@@ -338,7 +338,11 @@ In this order, each step with its tests:
   (`lantern.prepare_joined()`, decided 2026-12-13 by the user,
   verification round 27), without those taken off again within the
   minute (the lantern's rule, decided 2026-12-13 by the user,
-  verification round 28).
+  verification round 28). Someone assigned as the to-do was created and
+  taken off again within the minute gets no push about it, marked
+  skipped (`push.taken_off_again()`, decided 2026-12-13 by the user,
+  verification round 28: it said "Ada added it."); assigned again after
+  that, the new assignment is pushed.
 - **Wording** (confirmed 2026-11-22): the heading "Push notifications",
   "When you're mentioned or assigned, also while Biwak isn't open; not
   in your quiet hours or while you're away.", "Notifications are blocked
