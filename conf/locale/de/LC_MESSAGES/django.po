@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Biwak\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-13 11:16+0100\n"
+"POT-Creation-Date: 2026-12-13 11:56+0100\n"
 "PO-Revision-Date: 2026-11-22 14:00+0100\n"
 "Last-Translator: Biwak\n"
 "Language-Team: German\n"
@@ -7941,10 +7941,6 @@ msgstr "Hauptnavigation"
 msgid "Search or jump to…"
 msgstr "Suchen oder springen zu…"
 
-#: biwak/templates/base.html biwak/templates/projects/home.html
-msgid "Ctrl+K"
-msgstr "Ctrl+K"
-
 #: biwak/templates/base.html
 msgid "unread"
 msgstr "ungelesen"
@@ -9364,6 +9360,10 @@ msgstr "Alle Lesezeichen"
 #: biwak/templates/projects/home.html
 msgid "Useful"
 msgstr "Nützliches"
+
+#: biwak/templates/projects/home.html
+msgid "Ctrl+K"
+msgstr "Ctrl+K"
 
 #: biwak/templates/projects/home.html
 msgid "Keyboard shortcuts:"

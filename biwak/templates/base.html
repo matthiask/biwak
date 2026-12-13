@@ -88,18 +88,21 @@
               >{% translate "Bookmarks" %}</a>
             </li>
           </ul>
-          {# Opens the palette (frontend/palette.js); the search page without JavaScript #}
-          <a
-            class="btn btn-sm btn-quiet wb-nav-search"
-            href="{% url 'search' %}"
-            data-palette-open
-            title="{% translate 'Search or jump to…' %}"
-          >
-            {% icon "search" %}
-            <span class="visually-hidden">{% translate "Search or jump to…" %}</span>
-            <kbd class="wb-nav-search-hint d-none d-sm-inline" data-shortcut-hint>{% translate "Ctrl+K" %}</kbd>
-          </a>
           <div class="wb-nav-user d-flex align-items-center gap-2 ms-2">
+            {% comment %}
+              Opens the palette (frontend/palette.js); the search page without
+              JavaScript. With the controls on the right on every screen, no
+              shortcut beside it (decided 2026-12-13 by the user)
+            {% endcomment %}
+            <a
+              class="btn btn-sm btn-quiet"
+              href="{% url 'search' %}"
+              data-palette-open
+              title="{% translate 'Search or jump to…' %}"
+            >
+              {% icon "search" %}
+              <span class="visually-hidden">{% translate "Search or jump to…" %}</span>
+            </a>
             {% include "_theme_toggle.html" %}
             <details
               class="dropdown wb-menu"

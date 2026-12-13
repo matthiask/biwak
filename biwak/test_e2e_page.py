@@ -258,29 +258,23 @@ class MenuPlacementTest(E2ETestCase):
 
 
 class NavSearchTest(E2ETestCase):
-    def check(self, page, *, hint_visible):
+    def check(self, page):
         self.goto(page, self.project)
-        button = page.locator("[data-palette-open]")
+        button = page.locator(".wb-navbar [data-palette-open]")
         expect(button).to_be_visible()
         expect(button).to_have_accessible_name(re.compile(r"^Search or jump to…"))
-        self.assertEqual(page.locator(".wb-nav-search-hint").is_visible(), hint_visible)
+        # Without the shortcut beside it (decided 2026-12-13 by the user)
+        expect(button.locator("kbd")).to_have_count(0)
         button.click()
         expect(page.locator("dialog.wb-dialog[open]")).to_be_visible()
         page.keyboard.press("Escape")
         expect(button).to_be_focused()
 
-    def test_the_magnifier_with_the_hint_on_a_desktop_only(self):
+    def test_the_magnifier(self):
         with self.subTest("desktop"):
-            page = self.page
-            self.check(page, hint_visible=True)
-            # The browser's platform: "⌘K" on a Mac (palette.js)
-            mac = page.evaluate("() => /Mac/.test(navigator.platform)")
-            expect(page.locator(".wb-nav-search-hint")).to_have_text(
-                "⌘K" if mac else "Ctrl+K"
-            )
+            self.check(self.page)
         with self.subTest("phone"):
-            page = self.login(self.ada, viewport={"width": 360, "height": 740})
-            self.check(page, hint_visible=False)
+            self.check(self.login(self.ada, viewport={"width": 360, "height": 740}))
 
     def test_a_modifier_click_is_the_link_to_the_search_page(self):
         page = self.page

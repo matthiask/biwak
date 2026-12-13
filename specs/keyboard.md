@@ -17,8 +17,10 @@ with it.
   setting). Inside a Markdown field Ctrl+K inserts a link (`editor.md`);
   Escape and then Ctrl+K reaches the palette.
 - **The navigation's search** is a quiet magnifier button opening the
-  palette, with "Ctrl+K" ("⌘K" on Macs) beside it on wide screens, no
-  field-like box (decided after trying it); without JavaScript a link
+  palette, no field-like box (decided after trying it), on the right
+  with the other controls on every screen and without the shortcut
+  beside it (decided 2026-12-13 by the user; Home's "Useful" and the
+  palette name it); without JavaScript a link
   to the search page. The palette's "Search for '…'" leads to the
   search page, which has its own field and filters.
 
