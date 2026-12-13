@@ -267,16 +267,10 @@ people who left included); people who don't fit its kind and people you
 may not move (into your own organization, unless you're an admin) are
 left out, and the form says why.
 
-**Marks:** everybody has a mark next to their name: their photo, or a
-small drawing (an ibex, a tent, a fox, …) in white on their color.
-Everybody gets a drawing when their account is created, one few people
-of their organization have. Choose yours in Settings, "Profile image":
-under **Drawn**, a click on a drawing saves it; under **Photo**, upload
-a JPEG, PNG or WebP image instead (at most 5 MB; PNG and WebP images at
-most 50 megapixels).
-The photo is shown while you have
-one, "Remove" brings the drawing back. The color comes with your
-account and can't be chosen.
+**Profile images:** everybody has a photo or a symbol (an ibex, a tent,
+a fox, …) next to their name. Choose yours in Settings, "Profile image":
+under **Symbol**, click one; under **Photo**, upload a JPEG, PNG or WebP
+image (at most 5 MB). "Remove" brings the symbol back.
 
 **Away:** somebody out of office has a small moon on their mark;
 hovering over it says until when, with their note ("Away until 3 Dec:

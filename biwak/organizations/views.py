@@ -514,8 +514,8 @@ class SignInForm(Form):
         widget=forms.RadioSelect,
         help_text=gettext_lazy(
             "Google Workspace: sign-ins count for the organization's email"
-            " domains (Google's hd). Microsoft Entra ID: for its tenant and"
-            " addresses of its domains."
+            " domains. Microsoft Entra ID: for its tenant and addresses of its"
+            " domains."
         ),
     )
     tenant_id = forms.CharField(

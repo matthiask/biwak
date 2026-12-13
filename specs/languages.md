@@ -46,7 +46,7 @@ a third language is a catalog, nothing else.
 | lantern | Laterne |
 | feed, activity | Aktivität |
 | bookmark | Lesezeichen |
-| profile image, drawn mark, photo | Profilbild, Zeichnung, Foto (decided 2026-11-23) |
+| profile image, symbol (the drawn mark), photo | Profilbild, Symbol, Foto (decided 2026-11-23; "symbol" since 2026-12-13, decided by the user: "drawn" named how it's made) |
 | trash | Papierkorb |
 | archive, archived | archivieren, archiviert |
 | public link | öffentlicher Link |

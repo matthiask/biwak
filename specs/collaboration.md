@@ -206,8 +206,8 @@ for or removes somebody else.
   means it; decided 2026-11-29, after verification round 6: the
   serializer kept the current text's line break at the end). The
   version's page warns the person restoring when somebody else has
-  typing not saved yet ("Bob is typing: what isn't saved yet is kept in
-  the version before the restored one."), naming only who may still
+  typing not saved yet ("Bob is editing. Their latest changes stay in
+  the previous version.", shortened 2026-12-13 by the user), naming only who may still
   change the doc (`live.may_write()`): the typing of those who can't is
   dropped, not kept (found 2026-11-29, verification round 6: they were
   named). A read-only doc's version page has no restore button (found

@@ -305,17 +305,11 @@ ehemalige Personen eingeschlossen); wer nicht zu ihrer Art passt und
 wen du nicht verschieben darfst (in die eigene Organisation, ausser du
 bist Admin), fehlt in der Liste, und das Formular sagt, warum.
 
-**Profilbilder:** Alle haben ein Profilbild neben ihrem Namen: ihr Foto
-oder eine kleine Zeichnung (ein Steinbock, ein Zelt, ein Fuchs, …) in
-Weiss auf ihrer Farbe. Alle bekommen beim Erstellen ihres Kontos eine
-Zeichnung, die wenige Personen ihrer Organisation haben. Wähle deine in
-den Einstellungen unter „Profilbild“: Unter **Gezeichnet** speichert ein
-Klick auf eine Zeichnung sie; unter **Foto** lädst du stattdessen ein
-JPEG-, PNG- oder WebP-Bild hoch (höchstens 5 MB; PNG- und WebP-Bilder
-höchstens 50 Megapixel). Das
-Foto wird gezeigt, solange du eins
-hast, „Entfernen“ bringt die Zeichnung zurück. Die Farbe gehört zu
-deinem Konto und lässt sich nicht wählen.
+**Profilbilder:** Alle haben ein Foto oder ein Symbol (ein Steinbock,
+ein Zelt, ein Fuchs, …) neben ihrem Namen. Wähle deins in den
+Einstellungen unter „Profilbild“: Unter **Symbol** klickst du eines an;
+unter **Foto** lädst du ein JPEG-, PNG- oder WebP-Bild hoch (höchstens
+5 MB). „Entfernen“ bringt das Symbol zurück.
 
 **Abwesend:** Wer abwesend ist, hat einen kleinen Mond auf dem
 Profilbild; mit der Maus darüber steht, bis wann, mit der Notiz

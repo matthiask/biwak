@@ -257,7 +257,7 @@ def doc_tell(request, pk):
             ),
         )
         return redirect(item)
-    intro = _("Nobody has heard of this doc yet. You're asked once.")
+    intro = None
     if (
         not request.user.is_client
         and item.parent_id is None
@@ -265,12 +265,11 @@ def doc_tell(request, pk):
         and item.project.offers_client_switch()
     ):
         # Clients come in after it (decided 2026-11-23, specs/files.md)
-        how = _(
+        intro = _(
             "Clients can’t see it yet: to tell them, choose “Show to"
             " clients…” in “More” on its page, then add them with"
             " “Subscribers…”."
         )
-        intro = f"{intro} {how}"
     return form_response(
         request,
         form,
@@ -353,13 +352,12 @@ def _typing(viewer, item):
         return None
     if len(typists) > 1:
         return _(
-            "Several people are typing: what isn't saved yet is kept in the"
-            " version before the restored one."
+            "Several people are editing. Their latest changes stay in the"
+            " previous version."
         )
     name = editing.name_for(viewer, item.project, typists[0]) or _("Someone")
     return _(
-        "%(name)s is typing: what isn't saved yet is kept in the version"
-        " before the restored one."
+        "%(name)s is editing. Their latest changes stay in the previous version."
     ) % {"name": name}
 
 

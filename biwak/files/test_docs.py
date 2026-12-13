@@ -1123,31 +1123,30 @@ class VersionsTest(Fixture, TestCase):
         round 6)"""
         self.client.force_login(self.ada)
         url = self.url("doc_version", self.shared, self.versions[-1].pk)
-        self.assertNotContains(self.client.get(url), "isn't saved yet")
+        self.assertNotContains(self.client.get(url), "is editing")
         live.prepare(self.shared.pk)
         typed = ytext.edit(live.load(self.shared.pk), "Three, typed")
         live.append(self.shared.pk, typed, self.ada)
         # Her own typing she knows about
-        self.assertNotContains(self.client.get(url), "isn't saved yet")
+        self.assertNotContains(self.client.get(url), "is editing")
         live.append(self.shared.pk, typed, self.bob)
         response = self.client.get(url)
         self.assertEqual(
             response.context["typing"],
-            "Bob is typing: what isn't saved yet is kept in the version before"
-            " the restored one.",
+            "Bob is editing. Their latest changes stay in the previous version.",
         )
-        self.assertContains(response, "Bob is typing")
+        self.assertContains(response, "Bob is editing")
         # Cleo's typing is dropped: she can't change Ada's doc (found
         # 2026-11-29, verification round 6: she was named)
         live.append(self.shared.pk, typed, self.cleo)
-        self.assertContains(self.client.get(url), "Bob is typing")
+        self.assertContains(self.client.get(url), "Bob is editing")
         dora = person("Dora")
         self.project.memberships.create(user=dora)
         live.append(self.shared.pk, typed, dora)
-        self.assertContains(self.client.get(url), "Several people are typing")
+        self.assertContains(self.client.get(url), "Several people are editing")
         # Not where nothing can be restored
         latest = self.url("doc_version", self.shared, self.versions[0].pk)
-        self.assertNotContains(self.client.get(latest), "saved yet")
+        self.assertNotContains(self.client.get(latest), "is editing")
 
     def test_restoring_a_read_only_doc_is_refused(self):
         operations.set_read_only(self.shared, read_only=True, actor=self.ada)

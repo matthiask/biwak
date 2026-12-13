@@ -154,7 +154,7 @@ class SettingsTest(TestCase):
                 self.client.force_login(user)
                 response = self.client.get(reverse("settings"))
                 html = response.content.decode()
-                self.assertContains(response, "Drawn")
+                self.assertContains(response, "Symbol")
                 self.assertContains(response, "Photo")
                 buttons = re.findall(
                     r'<button\s+type="submit"\s+name="mark".*?>', html, re.DOTALL
@@ -180,7 +180,7 @@ class SettingsTest(TestCase):
         cleo.refresh_from_db()
         self.assertEqual(cleo.mark, "owl")
         response = self.client.get(reverse("settings"))
-        self.assertContains(response, "Your mark has been saved.")
+        self.assertContains(response, "Your symbol has been saved.")
         self.assertRegex(
             response.content.decode(), r'value="owl"[^>]*aria-pressed="true"'
         )

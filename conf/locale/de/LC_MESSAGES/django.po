@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Biwak\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-13 10:09+0100\n"
+"POT-Creation-Date: 2026-12-13 10:11+0100\n"
 "PO-Revision-Date: 2026-11-22 14:00+0100\n"
 "Last-Translator: Biwak\n"
 "Language-Team: German\n"
@@ -1025,8 +1025,8 @@ msgid "Your appearance settings have been saved."
 msgstr "Deine Einstellungen zur Darstellung wurden gespeichert."
 
 #: biwak/accounts/views.py
-msgid "Your mark has been saved."
-msgstr "Deine Zeichnung wurde gespeichert."
+msgid "Your symbol has been saved."
+msgstr "Dein Symbol wurde gespeichert."
 
 #: biwak/accounts/views.py
 msgid "Please choose an image."
@@ -1055,8 +1055,8 @@ msgid "Remove the profile image of %(name)s?"
 msgstr "Profilbild von %(name)s entfernen?"
 
 #: biwak/accounts/views.py
-msgid "The drawn mark is shown instead."
-msgstr "Stattdessen wird die Zeichnung angezeigt."
+msgid "The symbol is shown instead."
+msgstr "Stattdessen wird das Symbol angezeigt."
 
 #: biwak/accounts/views.py biwak/items/operations.py biwak/projects/views.py
 #: biwak/templates/accounts/settings.html
@@ -2779,10 +2779,6 @@ msgid "Not told, they can’t see it anymore: %(people)s."
 msgstr "Nicht benachrichtigt, sie sehen es nicht mehr: %(people)s."
 
 #: biwak/files/docs.py
-msgid "Nobody has heard of this doc yet. You're asked once."
-msgstr "Noch niemand hat von diesem Dokument erfahren. Du wirst einmal gefragt."
-
-#: biwak/files/docs.py
 msgid "Clients can’t see it yet: to tell them, choose “Show to clients…” in “More” on its page, then add them with “Subscribers…”."
 msgstr "Kund:innen sehen es noch nicht: Um sie zu benachrichtigen, wähle auf seiner Seite unter „Mehr“ „Kund:innen zeigen…“ und füge sie dann mit „Abonnent:innen…“ hinzu."
 
@@ -2795,13 +2791,13 @@ msgid "Tell them too"
 msgstr "Auch benachrichtigen"
 
 #: biwak/files/docs.py
-msgid "Several people are typing: what isn't saved yet is kept in the version before the restored one."
-msgstr "Mehrere Personen tippen gerade: Was noch nicht gespeichert ist, bleibt in der Version vor der wiederhergestellten."
+msgid "Several people are editing. Their latest changes stay in the previous version."
+msgstr "Mehrere Personen bearbeiten es gerade. Die letzten Änderungen bleiben in der vorherigen Version."
 
 #: biwak/files/docs.py
 #, python-format
-msgid "%(name)s is typing: what isn't saved yet is kept in the version before the restored one."
-msgstr "%(name)s tippt gerade: Was noch nicht gespeichert ist, bleibt in der Version vor der wiederhergestellten."
+msgid "%(name)s is editing. Their latest changes stay in the previous version."
+msgstr "%(name)s bearbeitet es gerade. Die letzten Änderungen bleiben in der vorherigen Version."
 
 #: biwak/files/library.py biwak/items/models.py biwak/items/views.py
 #: biwak/projects/models.py
@@ -5259,8 +5255,8 @@ msgid "Identity provider"
 msgstr "Identitätsanbieter"
 
 #: biwak/organizations/views.py
-msgid "Google Workspace: sign-ins count for the organization's email domains (Google's hd). Microsoft Entra ID: for its tenant and addresses of its domains."
-msgstr "Google Workspace: Anmeldungen gelten für die Mail-Domains der Organisation (Googles hd). Microsoft Entra ID: für ihren Tenant und Adressen ihrer Domains."
+msgid "Google Workspace: sign-ins count for the organization's email domains. Microsoft Entra ID: for its tenant and addresses of its domains."
+msgstr "Google Workspace: Anmeldungen gelten für die Mail-Domains der Organisation. Microsoft Entra ID: für ihren Tenant und Adressen ihrer Domains."
 
 #: biwak/organizations/views.py
 msgid "The Directory (tenant) ID in the Microsoft Entra admin center."
@@ -5878,8 +5874,8 @@ msgid "Kept %(name)s's name."
 msgstr "Name von %(name)s behalten."
 
 #: biwak/projects/invitations.py
-msgid "New people get a mail naming the projects and log in with a code sent to their address; people who have an account are added. Adding someone subscribes them to nothing that exists already."
-msgstr "Neue Personen erhalten eine Mail mit den Projekten und melden sich mit einem Code an, der an ihre Adresse geschickt wird; Personen mit einem Konto werden hinzugefügt. Wer hinzugefügt wird, abonniert nichts, was schon existiert."
+msgid "New people get an invitation mail; people with an account are added right away."
+msgstr "Neue Personen bekommen eine Einladung per Mail; Personen mit einem Konto werden gleich hinzugefügt."
 
 #: biwak/projects/invitations.py
 msgid "Invite"
@@ -7024,7 +7020,7 @@ msgid "The biwak command line interface"
 msgstr "Die Kommandozeile biwak"
 
 #: biwak/templates/accounts/api_tokens.html
-msgid "Install it with uv, then log in through the browser:"
+msgid "Install it with uv, then sign in through the browser:"
 msgstr "Installiere sie mit uv und melde dich dann über den Browser an:"
 
 #: biwak/templates/accounts/api_tokens.html
@@ -7048,7 +7044,7 @@ msgid "Calendar"
 msgstr "Kalender"
 
 #: biwak/templates/accounts/calendar.html
-msgid "Your open to-dos with a due date as a calendar feed (iCal): add the link to your calendar app as a subscription. It shows what you can see in Biwak and doesn't need a login, so keep it to yourself."
+msgid "Your open to-dos with a due date as a calendar feed (iCal): add the link to your calendar app as a subscription. It shows what you can see in Biwak and doesn't need you to sign in, so keep it to yourself."
 msgstr "Deine offenen To-dos mit Fälligkeit als Kalender-Abo (iCal): Füge den Link in deiner Kalender-App als Abonnement hinzu. Er zeigt, was du in Biwak sehen kannst, und braucht keine Anmeldung, also behalte ihn für dich."
 
 #: biwak/templates/accounts/calendar.html
@@ -7148,8 +7144,8 @@ msgid "Appearance"
 msgstr "Darstellung"
 
 #: biwak/templates/accounts/settings.html
-msgid "For the navigation, buttons, links and the focus ring. The clients' amber stays reserved for what clients see."
-msgstr "Für die Navigation, Buttons, Links und den Fokusrahmen. Das Bernstein der Kund:innen bleibt dem vorbehalten, was Kund:innen sehen."
+msgid "For the navigation, buttons, links and the focus ring."
+msgstr "Für die Navigation, Buttons, Links und den Fokusrahmen."
 
 #: biwak/templates/accounts/settings.html
 msgid "Profile"
@@ -7160,20 +7156,20 @@ msgid "Profile image"
 msgstr "Profilbild"
 
 #: biwak/templates/accounts/settings.html
-msgid "Drawn"
-msgstr "Gezeichnet"
+msgid "Symbol"
+msgstr "Symbol"
 
 #: biwak/templates/accounts/settings.html
-msgid "In white on your color, chosen for you. A photo is shown instead while you have one."
-msgstr "In Weiss auf deiner Farbe, die für dich gewählt ist. Solange du ein Foto hast, wird stattdessen das Foto angezeigt."
+msgid "Shown when there's no photo."
+msgstr "Wird angezeigt, wenn es kein Foto gibt."
 
 #: biwak/templates/accounts/settings.html
 msgid "Photo"
 msgstr "Foto"
 
 #: biwak/templates/accounts/settings.html
-msgid "Cut to a square in the middle. Remove it to show your drawn mark again."
-msgstr "Wird in der Mitte quadratisch zugeschnitten. Entfernst du es, wird wieder deine Zeichnung angezeigt."
+msgid "Cut to a square in the middle."
+msgstr "In der Mitte quadratisch zugeschnitten."
 
 #: biwak/templates/accounts/settings.html
 msgid "For the pages and the mails. Automatic follows your browser; mails are in English then, or in the language you were invited in."
@@ -7807,8 +7803,8 @@ msgid "(none)"
 msgstr "(keine)"
 
 #: biwak/templates/activity/history.html
-msgid "Nothing recorded yet."
-msgstr "Noch nichts aufgezeichnet."
+msgid "No changes yet."
+msgstr "Noch keine Änderungen."
 
 #: biwak/templates/activity/lantern.html
 msgid "Mentions only"
@@ -8901,8 +8897,8 @@ msgid "%(actor)s added you to these projects:"
 msgstr "%(actor)s hat dich zu diesen Projekten hinzugefügt:"
 
 #: biwak/templates/mails/added.html biwak/templates/mails/added.txt
-msgid "You're subscribed to nothing that exists already; new things tell you as you chose for the project."
-msgstr "Du abonnierst nichts, was es schon gibt; über Neues hörst du so, wie du es für das Projekt gewählt hast."
+msgid "You'll hear about what's new from now on."
+msgstr "Von jetzt an hörst du von Neuem."
 
 #: biwak/templates/mails/digest.html biwak/templates/mails/digest.txt
 msgid "Needs you today"
@@ -9371,7 +9367,7 @@ msgid "%(actor)s invited you to the project “%(project)s” on Biwak."
 msgstr "%(actor)s hat dich zum Projekt „%(project)s“ auf Biwak eingeladen."
 
 #: biwak/templates/projects/invitation.txt
-msgid "Open it here and log in with your email address; you'll get a code by mail:"
+msgid "Open it here and sign in with your email address; you'll get a code by mail:"
 msgstr "Öffne es hier und melde dich mit deiner Mail-Adresse an; du bekommst einen Code per Mail:"
 
 #: biwak/templates/projects/invitation.txt
@@ -9384,11 +9380,11 @@ msgid "Your projects:"
 msgstr "Deine Projekte:"
 
 #: biwak/templates/projects/invitation.txt
-msgid "Log in here with your email address; you'll get a code by mail:"
+msgid "Sign in here with your email address; you'll get a code by mail:"
 msgstr "Melde dich hier mit deiner Mail-Adresse an; du bekommst einen Code per Mail:"
 
 #: biwak/templates/projects/invitation.txt
-msgid "There's no password. After logging in you can add a passkey to log in without a code."
+msgid "There's no password. After signing in you can add a passkey to sign in without a code."
 msgstr "Es gibt kein Passwort. Nach der Anmeldung kannst du einen Passkey hinzufügen, um dich ohne Code anzumelden."
 
 #: biwak/templates/projects/invite.html
@@ -9589,10 +9585,6 @@ msgstr "Wiederherstellen…"
 #: biwak/templates/projects/trash.html
 msgid "The trash is empty."
 msgstr "Der Papierkorb ist leer."
-
-#: biwak/templates/public_links/list.html
-msgid "What people without an account can read right now, the soonest expiry first."
-msgstr "Was Personen ohne Konto gerade lesen können, was am frühesten abläuft zuerst."
 
 #: biwak/templates/public_links/list.html
 #, python-format

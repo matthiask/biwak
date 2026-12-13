@@ -284,9 +284,8 @@ def invite_people(request, project=None):
         form,
         title=_("Invite people"),
         intro=_(
-            "New people get a mail naming the projects and log in with a code"
-            " sent to their address; people who have an account are added."
-            " Adding someone subscribes them to nothing that exists already."
+            "New people get an invitation mail; people with an account are"
+            " added right away."
         ),
         project=project,
         cancel_url=reverse("project_people", args=[project.pk])
