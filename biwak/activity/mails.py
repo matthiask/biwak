@@ -179,6 +179,14 @@ def _assignment(event, user, actor):
             if people
             else _("%(actor)s removed someone.")
         )
+    elif feed.is_self_assigned(event):
+        # "Dan took it on.", not "Dan assigned Dan." (decided 2026-12-13 by
+        # the user, UI review)
+        text = (
+            _("%(actor)s took it on (and mentioned you).")
+            if user.pk in data.get("mentioned", ())
+            else _("%(actor)s took it on.")
+        )
     elif user.pk in data.get("mentioned", ()):
         text = (
             _("%(actor)s assigned %(people)s (and mentioned you).")
@@ -191,6 +199,23 @@ def _assignment(event, user, actor):
             if people
             else _("%(actor)s assigned someone.")
         )
+    return text % {"actor": actor, "people": people}
+
+
+def created_and_assigned(assigned, user):
+    """One line for a to-do and its assignment made with it (``feed.
+    WITH_CREATION``): "Dan added it and assigned you." (decided 2026-12-13
+    by the user, UI review: "Dan assigned you." and "Dan added it." for one
+    change)"""
+    actor = assigned.actor_name
+    if feed.is_self_assigned(assigned):
+        return _("%(actor)s added it and took it on.") % {"actor": actor}
+    people = _names(assigned.data.get("assignees", ()), user, assigned.item)
+    text = (
+        _("%(actor)s added it and assigned %(people)s.")
+        if people
+        else _("%(actor)s added it and assigned someone.")
+    )
     return text % {"actor": actor, "people": people}
 
 

@@ -37,7 +37,19 @@ From the events (`biwak/activity/`, `notifications.md`);
   it to Bob, Cleo" (`feed.with_assignments()`). Merged, it's one of the
   created ones ("Ada created 5 to-dos"). The person filter and the
   action filter work on the events as before: filtered by "assigned",
-  the assignment shows alone.
+  the assignment shows alone. The project page's latest events do the
+  same (decided 2026-12-13 by the user, UI review: "Ada assigned Ada to
+  …" under "Ada created …").
+- **Taking it on** (decided 2026-12-13 by the user, UI review): an
+  assignment of its actor alone reads "Ada took on Sitemap", merged
+  "Ada took on 4 to-dos", the wording of "created … and took it on";
+  the mails and the lantern "Ada took it on." It stays in the feed: it
+  tells the others who's doing it. Home's "assign me" source leaves out
+  my own assigning (`dashboard.md`).
+- **A merged entry's rows** (decided 2026-12-13 by the user, UI review)
+  don't repeat its actor, and show their time only where it differs
+  from the entry's (to the minute shown); a conversation's comments
+  their time the same way.
 - **Conversations, nothing collapses** (decided 2026-11-21): comments
   on the same item, by anyone, on the same day (in `TIME_ZONE`; decided
   2026-12-08 by the user, comparing with Basecamp: a comment hours before

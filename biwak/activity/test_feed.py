@@ -16,6 +16,7 @@ from biwak.activity import feed
 from biwak.activity.mails import describe
 from biwak.activity.models import Action, Event
 from biwak.activity.operations import importing, record
+from biwak.formats import format_date
 from biwak.items import operations as ops
 from biwak.items.models import Item
 from biwak.projects.operations import archive_project
@@ -219,9 +220,76 @@ class CreatedAndAssignedTest(FeedBase):
         )
         self.client.force_login(self.ada)
         text = page_text(self.client.get("/feed/"))
-        self.assertIn("Ada created Pack and took it on", text)
-        self.assertIn("Ada created Ship and assigned it to Bob", text)
+        # The merged entry's rows without the actor (decided 2026-12-13)
+        self.assertIn("Ada created 2 to-dos in Shared", text)
+        self.assertIn("created Pack and took it on", text)
+        self.assertIn("created Ship and assigned it to Bob", text)
         self.assertNotIn("assigned Bob to", text)
+
+
+class TakingItOnTest(FeedBase):
+    """Assigning oneself reads "took on", one wording with "created … and
+    took it on"; the project page puts a creation and its assignment in one
+    line; a merged entry's rows don't repeat the actor (decided 2026-12-13
+    by the user, UI review)"""
+
+    def test_alone_and_merged(self):
+        todos = self.todos(self.shared, 3)
+        with time_machine.travel(NOW, tick=False):
+            for todo in todos:
+                ops.assign(todo, [self.ada], actor=self.ada)
+        time = format_date(timezone.localtime(NOW), "TIME_FORMAT")
+        for user in [self.ada, self.cleo]:
+            with self.subTest(user=user):
+                self.client.force_login(user)
+                text = page_text(self.client.get("/feed/"))
+                self.assertIn(f"Ada took on 3 to-dos in Shared · {time}", text)
+                self.assertIn("took on Todo 0", text)
+                self.assertNotIn("assigned Ada to", text)
+                # The rows don't repeat Ada, nor the entry's time
+                self.assertEqual(text.count("Ada took on"), 1)
+                self.assertEqual(text.count(time), 1)
+
+    def test_a_row_at_another_time_has_it(self):
+        todos = self.todos(self.shared, 2)
+        with time_machine.travel(NOW, tick=False):
+            ops.assign(todos[0], [self.ada], actor=self.ada)
+        with time_machine.travel(NOW + dt.timedelta(minutes=5), tick=False):
+            ops.assign(todos[1], [self.ada], actor=self.ada)
+        self.client.force_login(self.ada)
+        text = page_text(self.client.get("/feed/"))
+        self.assertEqual(
+            text.count(format_date(timezone.localtime(NOW), "TIME_FORMAT")), 1
+        )
+
+    def test_with_others_it_assigns(self):
+        ops.assign(self.todo, [self.ada, self.bob], actor=self.ada)
+        self.client.force_login(self.cleo)
+        text = page_text(self.client.get("/feed/"))
+        self.assertIn("Ada assigned Ada , Bob to Open point", text)
+
+    def test_another_persons_wording_stays(self):
+        ops.assign(self.todo, [self.bob], actor=self.ada)
+        self.client.force_login(self.bob)
+        self.assertIn(
+            "Ada assigned Bob to Open point", page_text(self.client.get("/feed/"))
+        )
+
+    def test_the_project_page(self):
+        ops.create_todo(
+            todolist=self.shared, title="Pack", creator=self.ada, assignees=[self.ada]
+        )
+        ops.create_todo(
+            todolist=self.shared, title="Ship", creator=self.ada, assignees=[self.bob]
+        )
+        for user in [self.ada, self.cleo]:
+            with self.subTest(user=user):
+                self.client.force_login(user)
+                text = page_text(self.client.get(self.project.get_absolute_url()))
+                self.assertIn("Ada created Pack and took it on", text)
+                self.assertIn("Ada created Ship and assigned it to Bob", text)
+                self.assertNotIn("assigned Ada to", text)
+                self.assertNotIn("assigned Bob to", text)
 
 
 class ConversationTest(FeedBase):

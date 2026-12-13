@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Biwak\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-13 10:55+0100\n"
+"POT-Creation-Date: 2026-12-13 11:05+0100\n"
 "PO-Revision-Date: 2026-11-22 14:00+0100\n"
 "Last-Translator: Biwak\n"
 "Language-Team: German\n"
@@ -1443,6 +1443,16 @@ msgstr "%(actor)s hat jemanden entfernt."
 
 #: biwak/activity/mails.py
 #, python-format
+msgid "%(actor)s took it on (and mentioned you)."
+msgstr "%(actor)s hat es übernommen (und dich erwähnt)."
+
+#: biwak/activity/mails.py
+#, python-format
+msgid "%(actor)s took it on."
+msgstr "%(actor)s hat es übernommen."
+
+#: biwak/activity/mails.py
+#, python-format
 msgid "%(actor)s assigned %(people)s (and mentioned you)."
 msgstr "%(actor)s hat es %(people)s zugewiesen (und dich erwähnt)."
 
@@ -1460,6 +1470,21 @@ msgstr "%(actor)s hat es %(people)s zugewiesen."
 #, python-format
 msgid "%(actor)s assigned someone."
 msgstr "%(actor)s hat es jemandem zugewiesen."
+
+#: biwak/activity/mails.py
+#, python-format
+msgid "%(actor)s added it and took it on."
+msgstr "%(actor)s hat es hinzugefügt und übernommen."
+
+#: biwak/activity/mails.py
+#, python-format
+msgid "%(actor)s added it and assigned %(people)s."
+msgstr "%(actor)s hat es hinzugefügt und %(people)s zugewiesen."
+
+#: biwak/activity/mails.py
+#, python-format
+msgid "%(actor)s added it and assigned someone."
+msgstr "%(actor)s hat es hinzugefügt und jemandem zugewiesen."
 
 #: biwak/activity/mails.py
 #, python-format
@@ -2074,6 +2099,11 @@ msgstr "hat %(it)s bearbeitet"
 #: biwak/activity/timeline.py
 msgid "uploaded a new version"
 msgstr "hat eine neue Version hochgeladen"
+
+#: biwak/activity/timeline.py
+#, python-format
+msgid "took %(it)s on"
+msgstr "hat %(it)s übernommen"
 
 #: biwak/activity/timeline.py
 #, python-format
@@ -7470,8 +7500,18 @@ msgstr "hat %(subject)s wieder geöffnet"
 
 #: biwak/templates/activity/_event.html
 #, python-format
+msgid "took on %(what)s"
+msgstr "hat %(what)s übernommen"
+
+#: biwak/templates/activity/_event.html
+#, python-format
 msgid "assigned %(what)s"
 msgstr "hat %(what)s zugewiesen"
+
+#: biwak/templates/activity/_event.html
+#, python-format
+msgid "took on %(subject)s"
+msgstr "hat %(subject)s übernommen"
 
 #: biwak/templates/activity/_event.html
 #, python-format
@@ -8118,8 +8158,8 @@ msgstr "Angeheftet"
 
 #: biwak/templates/files/_message_row.html
 #, python-format
-msgid "Last comment %(when)s · %(commenter)s"
-msgstr "Letzter Kommentar %(when)s · %(commenter)s"
+msgid "%(commenter)s commented %(when)s"
+msgstr "%(commenter)s hat %(when)s kommentiert"
 
 #: biwak/templates/files/_message_row.html
 #, python-format
@@ -9731,6 +9771,10 @@ msgstr "bearbeitet"
 #, python-format
 msgid "Color: %(color)s"
 msgstr "Farbe: %(color)s"
+
+#, python-format
+#~ msgid "Last comment %(when)s · %(commenter)s"
+#~ msgstr "Letzter Kommentar %(when)s · %(commenter)s"
 
 #~ msgid "Your own organization"
 #~ msgstr "Eigene Organisation"

@@ -12,8 +12,15 @@ lines.
 
 - Under the heading "Comments" ("Activity" is the feed): comments and
   **event lines** in one list, oldest first. An event line is one quiet
-  line between the cards: an icon, who, what, when ("Ada moved this to
-  Done and completed it · 2 hours ago").
+  line between the cards: who (their avatar), what, when ("Ada moved this
+  to Done and completed it · 2 hours ago"); a line without a person
+  (Biwak's jobs, the import) has the change's icon instead (decided
+  2026-12-13 by the user, UI review: an icon and an avatar were two
+  leading glyphs).
+- **Taking it on** (decided 2026-12-13 by the user, UI review): a
+  person assigning themselves alone reads "Ada took this on", not "Ada
+  assigned Ada"; the creator taking it on as they created it (the feed's
+  minute, `feed.WITH_CREATION`) has no line, the facts say it.
 - **Which changes** (decided 2026-11-21): completed and reopened, moved
   (list and group), assigned and unassigned, the due date, the title,
   trashed and restored. Not: the creation (the header says it), comments'

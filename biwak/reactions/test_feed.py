@@ -57,6 +57,33 @@ class FeedTest(TestCase):
         self.assertContains(response, "Thanks!")
         self.assertContains(response, "Order the tent")
 
+    def test_no_excerpt_under_reactions(self):
+        """A message's text once, with its posting, not under every reaction
+        to it (decided 2026-12-13 by the user, UI review); the lantern too"""
+        from biwak.activity import lantern
+
+        message = ops.create_message(
+            project=self.project,
+            title="News",
+            creator=self.ada,
+            content="The tent is here",
+            visible=True,
+        )
+        with self.captureOnCommitCallbacks(execute=True):
+            operations.toggle_reaction(self.bob, "👍", item=message)
+            operations.toggle_reaction(self.cleo, "🎉", item=message)
+        for user in [self.ada, self.cleo]:
+            with self.subTest(user=user):
+                self.client.force_login(user)
+                response = self.client.get("/feed/")
+                self.assertContains(response, "The tent is here", count=1)
+                self.assertContains(response, "reacted to")
+        self.client.force_login(self.ada)
+        response = self.client.get("/lantern/")
+        self.assertContains(response, "reacted 👍")
+        self.assertNotContains(response, "The tent is here")
+        self.assertTrue(lantern.notifications_for(self.ada).exists())
+
     def test_comment_reaction_in_the_feed(self):
         comment = ops.add_comment(self.tent, author=self.ada, content="Hi")
         operations.toggle_reaction(self.bob, "🔥", comment=comment)

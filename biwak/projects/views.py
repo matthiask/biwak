@@ -824,6 +824,10 @@ def project_detail(request, pk):
         .select_related("actor", "project", "item__answer")[:20]
     )
     feed.attach(events, request.user)
+    # A to-do created and assigned is one line, as in the activity (decided
+    # 2026-12-13 by the user, UI review: "Ada assigned Ada to …" below
+    # "Ada created …")
+    events = feed.with_assignments(events)
     return render(
         request,
         "projects/project_detail.html",

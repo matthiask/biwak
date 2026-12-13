@@ -484,15 +484,23 @@ def phrases(events):
     said = []
     effects_ = combine(events)
     people = {True: [], False: []}
+    whom = {True: set(), False: set()}
     for effect in effects_:
         if isinstance(effect.key, tuple):
             people[effect.value].append(effect.make)
+            whom[effect.value].add(effect.key[1])
+    actor = events[0].actor_id if events else None
     placed = set()
     for effect in effects_:
         if isinstance(effect.key, tuple):
             if effect.value in placed:
                 continue
             placed.add(effect.value)
+            if effect.value and actor is not None and whom[True] == {actor}:
+                # Its actor alone: "took this on" (decided 2026-12-13 by the
+                # user, UI review: "Ada assigned Ada")
+                said.append(lambda it: escape(_("took %(it)s on") % {"it": it}))
+                continue
             verb = _("assigned %(people)s") if effect.value else _("removed %(people)s")
             names = list(dict.fromkeys(people[effect.value]))
             said.append(
@@ -568,17 +576,30 @@ class Line:
         return last if last.action == Action.COMPLETED else None
 
 
+def _with_creation(event):
+    """The creator taking the to-do on as they created it: the facts say
+    "Created … by Ada" and who it's assigned to (decided 2026-12-13 by the
+    user, UI review: "Ada assigned Ada" first on every to-do they made)"""
+    item = event.item
+    return (
+        feed.is_self_assigned(event)
+        and event.actor_id == item.creator_id
+        and event.created_at - item.created_at <= feed.WITH_CREATION
+    )
+
+
 def relevant(events, user, comments=()):
     """The events the timeline tells: not edits of anything but the title
     and the due date of to-dos; edits of the title and the text of other
     items only after their first comment (decided 2026-11-23: before it,
     nobody can have referred to the old text; the writing of a new doc
-    isn't told either)"""
+    isn't told either); not the creator taking it on as they created it"""
     first = min((c.created_at for c in comments), default=None)
     return [
         event
         for event in events
-        if not (event.action == Action.EDITED and not _edit_fields(event))
+        if not _with_creation(event)
+        and not (event.action == Action.EDITED and not _edit_fields(event))
         and not (
             event.action == Action.EDITED
             and not _is_todo(event)

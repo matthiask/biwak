@@ -1673,3 +1673,52 @@ class BackAndForthTest(LanternTestCase):
         lantern.read(self.bob)
         self.assertFalse(lantern.unread(self.bob, item=self.todo))
         self.assertEqual(lantern.unread_count(self.bob), 0)
+
+
+class CreatedAndAssignedTest(LanternTestCase):
+    """A to-do assigned as it was created is one line, not "Ada added it."
+    and "Ada assigned …" (decided 2026-12-13 by the user, UI review)"""
+
+    def lines(self, user):
+        self.client.force_login(user)
+        html = self.client.get(reverse("lantern")).content.decode()
+        return " ".join(html.split())
+
+    def test_assigned_to_you(self):
+        subscribe(self.bob, self.shared)
+        subscribe(self.cleo, self.shared)
+        self.act(
+            lambda: ops.create_todo(
+                todolist=self.shared,
+                title="New",
+                creator=self.ada,
+                assignees=[self.bob],
+            )
+        )
+        for user, whom in [(self.bob, "you"), (self.cleo, "Bob Example")]:
+            with self.subTest(user=user):
+                page = self.lines(user)
+                self.assertIn(f"Ada Example added it and assigned {whom}.", page)
+                self.assertNotIn("Ada Example added it.", page)
+                self.assertNotIn("Ada Example assigned", page)
+
+    def test_taking_it_on(self):
+        subscribe(self.bob, self.shared)
+        self.act(
+            lambda: ops.create_todo(
+                todolist=self.shared,
+                title="New",
+                creator=self.ada,
+                assignees=[self.ada],
+            )
+        )
+        page = self.lines(self.bob)
+        self.assertIn("Ada Example added it and took it on.", page)
+        self.assertNotIn("Ada Example added it.", page)
+
+    def test_taking_it_on_later(self):
+        subscribe(self.bob, self.todo)
+        self.act(lambda: ops.assign(self.todo, [self.ada], actor=self.ada))
+        page = self.lines(self.bob)
+        self.assertIn("Ada Example took it on.", page)
+        self.assertNotIn("assigned Ada", page)
