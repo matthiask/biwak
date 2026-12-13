@@ -409,7 +409,12 @@ class Batch:
             )
             self.title = _("To-dos")
             self.url = reverse("todos")
-            self.line = assigned_line(event.actor_name, len(self.files), you=you)
+            self.line = assigned_line(
+                event.actor_name,
+                len(self.files),
+                you=you,
+                took_on=all(feed.is_self_assigned(n.event) for n in entries),
+            )
             self.subject = self.line.removesuffix(".")
             return
         if event.action == Action.MOVED:
@@ -460,10 +465,18 @@ def batch_line(actor, count, where):
     ) % {"actor": actor, "count": count, "where": where}
 
 
-def assigned_line(actor, count, *, you):
+def assigned_line(actor, count, *, you, took_on=False):
     """ "Ada assigned you 23 to-dos.", or for those told who weren't
-    assigned (subscribed to the to-dos) "Ada assigned people to 23 to-dos." """
-    if you:
+    assigned (subscribed to the to-dos) "Ada assigned people to 23 to-dos.";
+    ``took_on``: she assigned only herself, "Ada took on 23 to-dos." (as
+    the feed, decided 2026-12-13 by the user, verification round 27)"""
+    if took_on:
+        text = ngettext(
+            "%(actor)s took on a to-do.",
+            "%(actor)s took on %(count)s to-dos.",
+            count,
+        )
+    elif you:
         text = ngettext(
             "%(actor)s assigned you a to-do.",
             "%(actor)s assigned you %(count)s to-dos.",

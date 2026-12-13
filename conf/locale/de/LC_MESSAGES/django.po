@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Biwak\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-13 16:42+0100\n"
+"POT-Creation-Date: 2026-12-13 16:43+0100\n"
 "PO-Revision-Date: 2026-11-22 14:00+0100\n"
 "Last-Translator: Biwak\n"
 "Language-Team: German\n"
@@ -1372,6 +1372,13 @@ msgid "%(actor)s uploaded a file to %(where)s."
 msgid_plural "%(actor)s uploaded %(count)s files to %(where)s."
 msgstr[0] "%(actor)s hat eine Datei in %(where)s hochgeladen."
 msgstr[1] "%(actor)s hat %(count)s Dateien in %(where)s hochgeladen."
+
+#: biwak/activity/lantern.py
+#, python-format
+msgid "%(actor)s took on a to-do."
+msgid_plural "%(actor)s took on %(count)s to-dos."
+msgstr[0] "%(actor)s hat ein To-do übernommen."
+msgstr[1] "%(actor)s hat %(count)s To-dos übernommen."
 
 #: biwak/activity/lantern.py
 #, python-format

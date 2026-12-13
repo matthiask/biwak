@@ -82,7 +82,9 @@ somebody leaves and their to-dos go to someone else:
 - **Assign…** in the bar at the bottom: choose the people and whether
   they come "Instead of the current assignees"; without it they're
   added. Each new assignee gets one notification for all of them ("Ada
-  assigned you 23 to-dos"). Taking somebody off is done per to-do.
+  assigned you 23 to-dos"); assigning only yourself, those following
+  the to-dos read "Ada took on 23 to-dos". Taking somebody off is done
+  per to-do.
 - **Move…** moves them to a list or one of its groups. Staff can choose
   another project, or "New list". Before to-dos become visible to
   clients it asks first, saying what clients will see; into another

@@ -94,8 +94,9 @@ zum Beispiel wenn jemand geht und die To-dos an jemand anderen gehen:
 - **Zuweisen…** in der Leiste unten: Wähle die Personen und ob sie
   „Statt der bisherigen Zugewiesenen“ kommen; sonst kommen sie dazu.
   Jede neu zugewiesene Person bekommt eine Benachrichtigung für alle
-  („Ada hat dir 23 To-dos zugewiesen“). Jemanden entfernen geht pro
-  To-do.
+  („Ada hat dir 23 To-dos zugewiesen“); weist du nur dir selbst zu,
+  lesen die, die den To-dos folgen, „Ada hat 23 To-dos übernommen“.
+  Jemanden entfernen geht pro To-do.
 - **Verschieben…** verschiebt sie in eine Liste oder eine ihrer
   Gruppen. Mitarbeitende können ein anderes Projekt wählen oder „Neue
   Liste“. Bevor To-dos für Kund:innen sichtbar werden, fragt es zuerst

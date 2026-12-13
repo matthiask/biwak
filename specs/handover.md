@@ -104,7 +104,11 @@ list's page (list and board).
   `chain()`, like uploads (two "Assign…" of one person within
   `MERGE_AFTER` are one entry and one mail). The entry and the mail:
   "Ada assigned you 23 to-dos." (to subscribers who weren't assigned:
-  "Ada assigned people to 23 to-dos."), each to-do linked, the title
+  "Ada assigned people to 23 to-dos."; of herself alone "Ada took on 23
+  to-dos.", in the entry and the mail and its subject, as the feed
+  (decided 2026-12-13 by the user, verification round 27; pushes go to
+  the people assigned only, never about their own "Assign…"), each to-do
+  linked, the title
   "To-dos" linking `/todos/`; the mail's subject "[Biwak] Ada assigned
   you 23 to-dos" (the project's name when they're all in one).
   Subscribers of a to-do hear of the assignment as with one to-do;

@@ -148,6 +148,20 @@ class AssignTodosTest(TestCase):
         for item in todos:
             self.assertIn(item.get_absolute_url(), to_bob[0].body)
 
+    def test_taking_several_on(self):
+        """ "Assign…" of oneself reads "took on", as the feed (decided
+        2026-12-13 by the user, verification round 27)"""
+        for todo in [self.copy, self.photos]:
+            subscribe(self.bob, todo)
+        self.assign([self.copy, self.photos], [self.ada])
+        _marks, [(batch, _entries)], _read, _more = lantern.menu(self.bob)
+        self.assertEqual(batch.line, "Ada Example took on 2 to-dos.")
+        self.send()
+        (to_bob,) = [m for m in mail.outbox if m.to == [self.bob.email]]
+        self.assertEqual(to_bob.subject, "[Website] Ada Example took on 2 to-dos")
+        self.assertIn("Ada Example took on 2 to-dos.", to_bob.body)
+        self.assertNotIn("assigned people", to_bob.body)
+
     def test_one_entry_in_the_digest(self):
         """Across projects, like the lantern and the mail (decided
         2026-11-28): one entry, for the assignee and for a subscriber"""
