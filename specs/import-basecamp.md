@@ -8,6 +8,8 @@ only gives the token owner's). Dropped (decided 2026-11-23):
 `--lazy-files` (fetching old attachments when first opened: nothing to
 fetch once the Basecamp account is cancelled) and the import as a job in
 the cluster (the cache and `--archive` make running it locally enough).
+`--imported` (updating every imported project still active in Basecamp)
+2026-12-13.
 
 ## Running it
 
@@ -16,8 +18,8 @@ to Markdown, `importer.py`, `images.py`, `models.py` `ImportedObject`,
 `support.py` recorded shapes with made-up data and a fake client for
 the tests.
 
-`BASECAMP_TOKEN=... ./manage.py import_basecamp --account ID --project ID
-[--project ID ...] [--templates] [--dry-run] [--since YYYY-MM-DD] [--full]
+`BASECAMP_TOKEN=... ./manage.py import_basecamp --account ID {--project ID
+[--project ID ...] [--templates] | --imported} [--dry-run] [--since YYYY-MM-DD] [--full]
 [--include-disabled] [--user EMAIL] [--archive] [--cache-dir DIR | --no-cache]
 [--answers-max-age HOURS] [--token-command CMD]`.
 Always dry-run first: counts per kind, people to create, problems, what
@@ -34,6 +36,24 @@ have (new, so the run creates it first, or deleted in Biwak, so the run
 skips the recording) isn't followed in the dry run (found 2026-11-29 in
 verification round 8: the dry run crashed).
 
+- **`--imported`** (decided 2026-12-13 by the user) updates every
+  project imported before whose Basecamp project is still active: a
+  project's mapping, not deleted, of a Biwak project that isn't a
+  template (no templates are imported while Basecamp and Biwak run in
+  parallel; their mappings are "Template", and a Biwak template is left
+  out too), and listed in `/projects.json` (asked fresh, all pages), in
+  that listing's order. Not with `--project` or `--templates`. Each
+  project runs in its own process (`manage.py import_basecamp --project
+  N`, `run_project()`), so memory stays bounded, with "[2/14] Name (ID)"
+  before it; the options are passed on (`--dry-run`, `--archive`,
+  `--since`, `--full`, `--include-disabled`, `--user`, the cache's,
+  `--answers-max-age`, `--token-command`, `--verbosity`, `--traceback`).
+  The token never goes on a command line: the processes inherit
+  `BASECAMP_TOKEN`, or run `--token-command` themselves. The token and
+  the person running it are checked once before the first project. A
+  project that fails (exit status not 0) is noted and the run goes on;
+  the end says how many were updated, and the command fails naming the
+  ones that failed, so a rerun of those continues where they stopped.
 - The token must be an administrator's: only they get the people's
   addresses (others get them redacted; the importer reports it and
   creates placeholder people `basecamp-ID@import.invalid`).
@@ -439,6 +459,9 @@ project. Waiting for Basecamp's account export to confirm the plan.
   in `import_basecamp` (e.g. `--all-active --archived-since DATE`)
   walking `/projects.json` and `?status=archived`. The API has no
   archiving date, so the cutoff would be the project's `updated_at`.
+  Built so far: `--imported` (2026-12-13, "Running it"), updating the
+  active projects imported before, each in its own process; projects
+  not imported yet still need `--project`.
 - **Runtime:** about two requests per recording (comments,
   subscribers) at 50 per 10 seconds: hours for a big account. Reruns
   update, so an interrupted run is simply started again.
@@ -595,9 +618,11 @@ project. Waiting for Basecamp's account export to confirm the plan.
 The projects: the active and archived ones from Basecamp's project list
 (`basecamp projects list`, `/projects.json?status=archived`), excluded
 and sample projects skipped by the importer. Hours of runtime, memory
-mostly one downloaded file (up to 100 MB): one process per project (a
-shell loop over the IDs, so memory stays bounded and one failure doesn't
-stop the rest; a rerun skips what's done). For now it runs locally
+mostly one downloaded file (up to 100 MB): one process per project (so
+memory stays bounded and one failure doesn't stop the rest; a rerun
+skips what's done). For the projects imported before that's
+`--imported` (2026-12-13, "Running it"); the first import of the others
+is still a shell loop over the IDs. For now it runs locally
 against production (`fl manage-remote biwak-feinheit-app
 ~/projects/sites/biwak "import_basecamp …"`, in the argocd repository),
 so the download cache survives pod restarts; the checkout must match the
