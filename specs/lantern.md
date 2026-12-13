@@ -17,7 +17,7 @@ and pages that update while they're open.
   out of it; a mail or digest with nothing left isn't sent.
 - **Live** on item pages (to-dos, messages, docs, files, check-in
   questions), lists and the board, reactions included. Not the feed or
-  the project page. What's new slides in quietly; nothing moves what
+  the project page. What's new is highlighted quietly; nothing moves what
   you're reading or typing in.
 - **Browser notifications** (Web Push): mentions and assignments only,
   `web-push.md` (built 2026-11-22).
@@ -344,8 +344,10 @@ socket per tab: the editor's); its lantern count is fetched on load.
   trashed, or you can’t see it anymore.", with a link back); on lists
   and the board to-dos added, completed, reopened, renamed, moved,
   reordered, trashed, and reactions on rows.
-- **Not disturbing:** new things slide in with a short highlight
-  (`.wb-live-new`); the scroll stays; a region with focus in a field, a
+- **Not disturbing:** new things get a short highlight
+  (`.wb-live-new`, fading from the accent's tint; one effect, no
+  slide-in, and not the clients' yellow: decided 2026-12-13 by the user,
+  UI review); the scroll stays; a region with focus in a field, a
   changed field, an open `<details>` or an open peek waits with "Changed
   meanwhile: shown once you save or close this." and takes over once
   left; several changes within 300 ms are fetched once.

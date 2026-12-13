@@ -346,7 +346,11 @@ read as a verb, binning the project).
 ## Motion
 
 - **Short and quiet** (`celebrations.md`): 150 to 600 ms, never
-  blocking, nothing on page load, CSS first, one celebration per action.
+  blocking, nothing on page load, CSS first, one celebration per action,
+  one effect per change (decided 2026-12-13 by the user, UI review: no
+  burst of dots, no slide-in beside the highlight, scaling to 1.15 at
+  most). Group headings in the palette are in normal case, not
+  capitals.
 - **`prefers-reduced-motion: reduce` turns every animation off;** the
   scripts then don't intercept at all.
 - **A save that failed shakes** what was changed, side to side for 0.4 s

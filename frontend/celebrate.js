@@ -1,7 +1,6 @@
 // Completing a to-do, a little celebrated (specs/celebrations.md): the
 // check pops, the title is struck through, the row fades and collapses;
-// the last open to-do of a list bursts into dots and the list says
-// "All done.". CSS does the moving (frontend/styles/main.css), this only
+// when the last open to-do of a list is done, the list says "All done.". CSS does the moving (frontend/styles/main.css), this only
 // toggles classes. The request goes out at once and the page follows when
 // both the answer and the animation are there (the server never waits for
 // the animation). With reduced motion nothing here runs: the form is
@@ -56,16 +55,11 @@ async function row(form, row) {
   const completing = form.dataset.celebrate === "complete"
   const check = form.querySelector(".wb-check")
   const list = row.closest(".wb-todolist")
-  const last = completing && openRows(row.parentElement, row).length === 0
   const lastOfList = completing && list && openRows(list, row).length === 0
   row.classList.add(completing ? "is-completing" : "is-reopening")
   if (!completing) check.classList.remove("is-done")
   if (completing) {
     check.classList.add("is-done", "is-popping")
-    if (last) {
-      check.classList.add("is-bursting")
-      row.classList.add("is-last")
-    }
     row.querySelector(".wb-todo-title")?.classList.add("is-striking")
   }
   const request = send(form)

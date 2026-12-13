@@ -1382,8 +1382,8 @@ html:not(.js) .wb-handle {
 
 /* Completing a to-do (frontend/celebrate.js, specs/celebrations.md): the
    check pops, the title is struck through, then the row fades and
-   collapses; the last open one of a list bursts into dots. The icon is
-   always in the check, shown when it's done. */
+   collapses, all within 0.6 s. The icon is always in the check, shown when
+   it's done. */
 .wb-check:not(.is-done) > .bi {
   display: none;
 }
@@ -1443,89 +1443,15 @@ html:not(.js) .wb-handle {
   }
 }
 
+/* After the strike (0.25 s) and a breath: 0.6 s in all (specs/ui.md) */
 .wb-todo.is-completing {
   pointer-events: none;
-  animation: wb-collapse 0.3s ease-in 0.45s forwards;
-}
-
-.wb-todo.is-completing.is-last {
-  animation-delay: 0.8s;
+  animation: wb-collapse 0.3s ease-in 0.3s forwards;
 }
 
 .wb-todo.is-reopening {
   pointer-events: none;
   animation: wb-fade-out 0.2s ease-out forwards;
-}
-
-/* The burst: a dozen dots from the check, six on each pseudo-element, in
-   two accent colors */
-@keyframes wb-burst-before {
-  from {
-    box-shadow:
-      0 0 0 var(--bs-primary),
-      0 0 0 var(--bs-primary),
-      0 0 0 var(--bs-primary),
-      0 0 0 var(--bs-primary),
-      0 0 0 var(--bs-primary),
-      0 0 0 var(--bs-primary);
-    opacity: 1;
-  }
-
-  to {
-    box-shadow:
-      0 -1.5rem 0 var(--bs-primary),
-      1.3rem -0.75rem 0 var(--bs-primary),
-      1.3rem 0.75rem 0 var(--bs-primary),
-      0 1.5rem 0 var(--bs-primary),
-      -1.3rem 0.75rem 0 var(--bs-primary),
-      -1.3rem -0.75rem 0 var(--bs-primary);
-    opacity: 0;
-  }
-}
-
-@keyframes wb-burst-after {
-  from {
-    box-shadow:
-      0 0 0 var(--wb-accent-text-hover),
-      0 0 0 var(--wb-accent-text-hover),
-      0 0 0 var(--wb-accent-text-hover),
-      0 0 0 var(--wb-accent-text-hover),
-      0 0 0 var(--wb-accent-text-hover),
-      0 0 0 var(--wb-accent-text-hover);
-    opacity: 1;
-  }
-
-  to {
-    box-shadow:
-      0.75rem -1.3rem 0 var(--wb-accent-text-hover),
-      1.5rem 0 0 var(--wb-accent-text-hover),
-      0.75rem 1.3rem 0 var(--wb-accent-text-hover),
-      -0.75rem 1.3rem 0 var(--wb-accent-text-hover),
-      -1.5rem 0 0 var(--wb-accent-text-hover),
-      -0.75rem -1.3rem 0 var(--wb-accent-text-hover);
-    opacity: 0;
-  }
-}
-
-.wb-check.is-bursting::before,
-.wb-check.is-bursting::after {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: 0.3rem;
-  height: 0.3rem;
-  margin: -0.15rem 0 0 -0.15rem;
-  pointer-events: none;
-  content: "";
-  border-radius: 50%;
-}
-
-.wb-check.is-bursting::before {
-  animation: wb-burst-before 0.7s ease-out 0.05s both;
-}
-
-.wb-check.is-bursting::after {
-  animation: wb-burst-after 0.7s ease-out 0.05s both;
 }
 
 @keyframes wb-fade-in {
@@ -1544,8 +1470,6 @@ html:not(.js) .wb-handle {
   .wb-todo-title.is-striking,
   .wb-todo.is-completing,
   .wb-todo.is-reopening,
-  .wb-check.is-bursting::before,
-  .wb-check.is-bursting::after,
   .wb-all-done.is-new {
     animation: none;
   }
@@ -2467,7 +2391,6 @@ button.wb-signal:hover {
   color: var(--bs-secondary-color);
   font-size: 0.75rem;
   font-weight: 600;
-  text-transform: uppercase;
 }
 
 .wb-palette-option {
@@ -2851,10 +2774,12 @@ button.wb-signal:hover {
   content: "";
 }
 
-/* Live updates (specs/lantern.md): what's new slides in, quietly marked */
+/* Live updates (specs/lantern.md): what's new is quietly marked, fading
+   from the accent's tint (yellow is the clients'; decided 2026-12-13 by the
+   user, UI review) */
 @keyframes wb-live-new {
   from {
-    background-color: var(--wb-client-bg);
+    background-color: var(--wb-accent-tint-bg);
   }
   to {
     background-color: transparent;
@@ -2977,10 +2902,6 @@ body:has(.wb-modal[open]) {
   }
 }
 
-.wb-live-enter {
-  animation: wb-slide-in 0.25s ease-out;
-}
-
 /* A reaction that wasn't there pops in, a count that grew bumps
    (frontend/reactions.js) */
 @keyframes wb-pop-in {
@@ -2992,7 +2913,7 @@ body:has(.wb-modal[open]) {
 
 @keyframes wb-bump {
   50% {
-    transform: scale(1.5);
+    transform: scale(1.15);
   }
 }
 
@@ -3014,7 +2935,7 @@ body:has(.wb-modal[open]) {
   }
 
   40% {
-    transform: scale(1.5);
+    transform: scale(1.15);
   }
 
   100% {
@@ -3040,7 +2961,6 @@ body:has(.wb-modal[open]) {
   .wb-modal[open]::backdrop,
   .wb-menu[open] > .dropdown-menu,
   .wb-reaction-add[open] > .wb-reaction-picker,
-  .wb-live-enter,
   .wb-reactions > form.is-new,
   .wb-reaction-count.is-bumped,
   .wb-lantern-dot.is-pulsing,
@@ -3978,7 +3898,7 @@ a.is-drop-target,
     position: relative;
   }
 
-  button.wb-check:not(.is-bursting)::before,
+  button.wb-check::before,
   .wb-signal::before {
     position: absolute;
     inset: 0 -0.25rem;
@@ -3990,7 +3910,7 @@ a.is-drop-target,
     bottom: -0.25rem;
   }
 
-  button.wb-check:not(.is-bursting)::before {
+  button.wb-check::before {
     inset: -0.5rem;
   }
 

@@ -267,16 +267,6 @@ function mark(node) {
   node.classList.add("wb-live-new")
 }
 
-// A row that wasn't there slides in, beside the highlight (the class goes
-// when it's done, a row moved later doesn't slide again)
-function enter(node) {
-  if (quiet) return
-  node.classList.add("wb-live-enter")
-  node.addEventListener("animationend", (event) => {
-    if (event.target === node) node.classList.remove("wb-live-enter")
-  })
-}
-
 function settle(node) {
   window.htmx?.process(node)
   document.dispatchEvent(new CustomEvent("biwak:live", { detail: node }))
@@ -344,8 +334,9 @@ function updateChildren(current, fresh) {
     } else {
       remember(freshChild)
       node = adopt(freshChild)
+      // One effect: the highlight, no slide-in (decided 2026-12-13 by the
+      // user, UI review)
       mark(node)
-      enter(node)
       current.insertBefore(node, current.children[index] || null)
       settle(node)
       return
