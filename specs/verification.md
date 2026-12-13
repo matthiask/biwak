@@ -4845,3 +4845,23 @@ message row.
     Recommended: yes.
 16. The API and CLI get a shown title (mentions as names) for search
     results? Recommended: yes, the CLI printing it.
+
+**Decided** (2026-12-13, the user): all of a minute's assignments join
+the creation's one line ("added it and assigned you and Dan"), not only
+the first (1, to fix 2); "Assign…" of oneself reads "took on 2 to-dos"
+in the lantern, push and mail subject (2); mails and digests (3), pushes
+and bookmarked items (4) say the lantern's one line; the API's
+`mentioned` stays the notification's own (5); unassigning oneself reads
+"gave it up" in the timeline (6); a repeating to-do reopened within the
+5 seconds keeps the next one, as "One series" decided (7, no change); a
+row completed or reopened here stops being skipped by live updates once
+the server answered, the completed row still staying 5 seconds (8);
+copies and projects from templates get their `Mention` rows silently,
+nobody told (9); a merge counts only the hidden-for-now skip as waiting,
+not unsubscribing or a bouncing address (10); the clients' eye leaves
+out clients who left (11); a client's CLI hides `[clients]` outside
+`--json` (12); the check-in page says "Edit answer" once answered and
+offers no "Answer" while paused (13); a project with check-ins isn't
+empty (14); feed subjects show their titles' mentions with current names
+(15); the API's search results get a shown title, which the CLI prints
+(16).
