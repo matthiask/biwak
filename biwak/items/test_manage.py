@@ -190,6 +190,45 @@ class ManageTest(TestCase):
             ["Completed to-dos can't be moved."],
         )
 
+    def test_a_drag_of_a_to_do_completed_meanwhile_is_refused(self):
+        """Completed after the request's check, before the locks: refused
+        too, by the page and the API (the risks of verification round 28)"""
+        from biwak.items import api, views
+
+        _token, secret = APIToken.create_for(user=self.ada, title="T", access="write")
+        self.client.force_login(self.ada)
+        for module, url, data, kwargs in [
+            (
+                views,
+                f"/lists/{self.shared.pk}/todos/move/",
+                {"todos": [self.todo.pk]},
+                {},
+            ),
+            (
+                api,
+                f"/api/v1/lists/{self.shared.pk}/todos/move/",
+                {"todo_ids": [self.todo.pk]},
+                {
+                    "content_type": "application/json",
+                    "headers": {"authorization": f"Bearer {secret}"},
+                },
+            ),
+        ]:
+            with self.subTest(url=url):
+                original = module.todos_to_move
+
+                def checked(*args, original=original):
+                    todos = original(*args)
+                    ops.complete(Item.objects.get(pk=self.todo.pk), actor=self.ada)
+                    return todos
+
+                with mock.patch.object(module, "todos_to_move", checked):
+                    response = self.client.post(url, data, **kwargs)
+                self.assertContains(
+                    response, "Completed to-dos can't be moved.", status_code=400
+                )
+                ops.reopen(Item.objects.get(pk=self.todo.pk), actor=self.ada)
+
     def test_completed_todos_dont_move_one_by_one(self):
         """The API's todos/{id}/move/ like the page's "Move to…"
         (verification round 1, consistent); the bulk move takes them on

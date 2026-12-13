@@ -189,7 +189,10 @@ groupings and "assigned by" 2026-11-21; filters on a list 2026-11-24).
   other refused drags, the page loaded again with the reason as a
   message (`refused_drag()`; decided 2026-12-13 by the user,
   verification round 27: a bare 400, the page reloaded without a word).
-  Dropped next to a row completed a moment ago, a to-do is placed by the
+  Also one completed while the drag waited for the lock: read again
+  under it, refused the same way (`move_todos(open_only=True)` from the
+  page's and the API's drags; the risks of verification round 28: it was
+  moved). Dropped next to a row completed a moment ago, a to-do is placed by the
   open row shown next to it (`frontend/todos.js` counts only rows with
   `data-todo`; round 27: the completed one was taken as the neighbour,
   one off).

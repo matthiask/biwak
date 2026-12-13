@@ -1410,6 +1410,7 @@ def todos_move(request, list_id: int, data: MoveManyIn):
                 group=group,
                 index=data.index,
                 actor=request.user,
+                open_only=True,
             )
     except ValueError as exc:
         raise refusal(exc) from exc

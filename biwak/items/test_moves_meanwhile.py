@@ -126,6 +126,32 @@ class MoveTodosToRaceTest(TransactionTestCase):
         self.assertEqual((todo.parent_id, todo.project_id), (here.pk, first.pk))
 
 
+class DragCompletedMeanwhileRaceTest(TransactionTestCase):
+    def test_a_drag_waiting_for_the_lock_of_a_to_do_being_completed(self):
+        """Refused as the request's own check refuses a completed one (the
+        risks of verification round 28: read again under the lock without
+        its completion, it was moved)"""
+        ada = person("Ada")
+        here = ops.create_list(
+            project=project("First", members=[ada]), title="Here", creator=ada
+        )
+        one = ops.create_todo(todolist=here, title="One", creator=ada)
+        ops.create_todo(todolist=here, title="Two", creator=ada)
+        stale = fresh(one)
+        race = Race(
+            lambda: ops.complete(fresh(one), actor=ada),
+            lambda: ops.move_todos(
+                [stale], todolist=fresh(here), actor=ada, open_only=True
+            ),
+        )
+        self.assertNotIn("first", race.errors)
+        self.assertEqual(
+            repr(race.errors["second"]),
+            repr(ValueError("Completed to-dos can't be moved.")),
+        )
+        self.assertEqual(fresh(one).position, 1)
+
+
 class StaleTodosTest(TestCase):
     """To-dos given as read before somebody else moved them"""
 

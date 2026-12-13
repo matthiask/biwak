@@ -2251,13 +2251,16 @@ def refuse_shown(was, now, *, actor=None, restoring=False):
         raise ShownMeanwhile(restoring=restoring)
 
 
-def _read_again(items, locked, target):
+def _read_again(items, locked, target, *, open_only=False):
     """The to-dos as they are now, read again under their lists' locks
     (``locked``, from ``lock_lists()``; a list one of them is in now and
     which isn't locked yet is locked too): their list, group and project
     taken over, ``MovedMeanwhile`` for one in another list than the
     instance says, or, leaving its list for the list ``target``, shown,
-    hidden meanwhile; ``Gone`` for one trashed meanwhile. The import takes
+    hidden meanwhile; ``Gone`` for one trashed meanwhile; ``open_only``
+    (drags, which have no grip on completed ones): ``ValueError`` for one
+    completed meanwhile (the risks of verification round 28: a drag
+    waiting for the lock of a completion moved it). The import takes
     all of it over instead:
     it brings the source's to-dos wherever they are (``refuse_closed()``)."""
     pks = [item.pk for item in items]
@@ -2271,11 +2274,14 @@ def _read_again(items, locked, target):
                 "is_client_visible",
                 "status",
                 "todo__group_id",
+                "todo__completed_at",
             )
         }
         if not (missing := {row["parent_id"] for row in rows.values()} - set(locked)):
             break
         locked.update(lock_lists(*missing))
+    if open_only and any(row["todo__completed_at"] for row in rows.values()):
+        raise ValueError(gettext("Completed to-dos can't be moved."))
     for item in items:
         row = rows[item.pk]
         if (
@@ -2349,6 +2355,7 @@ def move_todos(
     after=None,
     before=None,
     actor,
+    open_only=False,
     _from=None,
 ):
     """Moves to-dos together (dragging several at once) into a list's group
@@ -2362,7 +2369,8 @@ def move_todos(
     twice and for to-dos coming into an archived list or one in an
     archived project (``refuse_closed()``; reordering there stays). The events of more than one share a ``batch``
     (specs/handover.md). Into another project: ``move_todos_to()``, which
-    passes ``_from``, the projects they come from by to-do."""
+    passes ``_from``, the projects they come from by to-do. ``open_only``
+    (drags): refused for one completed meanwhile (``_read_again()``)."""
     if not items:
         return
     if len({i.pk for i in items}) != len(items):
@@ -2374,7 +2382,7 @@ def move_todos(
     # of a to-do staff had just moved into an internal list brought it
     # back into a visible one)
     locked = lock_lists(todolist.pk, *(i.parent_id for i in items))
-    _read_again(items, locked, todolist.pk)
+    _read_again(items, locked, todolist.pk, open_only=open_only)
     _refuse_unseen_by_client(items, actor)
     _refuse_target_shown(items, todolist, locked, actor=actor)
     _refuse_target_moved(todolist, locked)

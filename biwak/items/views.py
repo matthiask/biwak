@@ -800,6 +800,7 @@ def todos_move(request, pk):
             group=group,
             index=_index(request.POST.get("index")),
             actor=request.user,
+            open_only=True,
             **neighbours,
         )
     except ValueError as exc:
