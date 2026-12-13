@@ -334,6 +334,15 @@ function updateChildren(current, fresh) {
       update(node, freshChild)
       node = document.getElementById(freshChild.id)
     } else {
+      // Completed here a moment ago and staying without its id
+      // (frontend/celebrate.js), reopened by someone else: this row takes
+      // its place, not shown twice (the risks of verification round 28)
+      const staying = document.querySelector(
+        `[data-staying="${CSS.escape(freshChild.id)}"]`,
+      )
+      // Being reopened here: it's the to-do's row once the server answered
+      if (staying?.classList.contains("is-toggled")) continue
+      staying?.remove()
       remember(freshChild)
       node = adopt(freshChild)
       // One effect: the highlight, no slide-in (decided 2026-12-13 by the
@@ -393,6 +402,13 @@ body.live = {
     return socket
   },
 }
+
+// A script's change the server answered differently (a to-do reopened at
+// the end, frontend/celebrate.js): the page fetched now, as for others'
+// changes, since one's own aren't announced
+document.addEventListener("biwak:live-refresh", () => {
+  if (path && watched) schedule()
+})
 
 if (path && "WebSocket" in window) {
   for (const type of ["focusout", "reset", "toggle", "change"]) {

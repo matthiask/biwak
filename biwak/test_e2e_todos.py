@@ -1056,6 +1056,41 @@ class CompletionTest(E2ETestCase):
         page.clock.run_for(10000)
         expect(row.get_by_role("button", name="Complete")).to_be_visible()
 
+    def test_reopened_where_its_place_was_taken_it_goes_to_the_end(self):
+        """The server put it at the end, and so does its own tab (decided
+        2026-12-13 by the user, verification round 28: it stayed where it
+        was, a drop next to it went to the end)"""
+        page = self.page
+        todolist = self.make_list("Launch", todos=["Plan", "Pack", "Print"])
+        self.goto(page, todolist)
+        row = page.locator(".wb-todo", has_text="Plan")
+        row.get_by_role("button", name="Complete").click()
+        self.done(row)
+        # Its place taken meanwhile, by Ada elsewhere (not announced to her
+        # own pages)
+        ops.move_todo(
+            Item.objects.get(title="Print"), todolist=todolist, index=0, actor=self.ada
+        )
+        row.get_by_role("button", name="Reopen").click()
+        self.done(row)
+        titles = page.locator("#todos-none .wb-todo .wb-todo-title")
+        expect(titles).to_have_text(["Print", "Pack", "Plan"])
+        self.assertEqual(self.errors, [])
+
+    def test_reopened_from_the_completed_section_the_list_isnt_done(self):
+        """The server's "All done." goes too (the risks of verification
+        round 28: only the one the script added went)"""
+        page = self.page
+        todolist = self.make_list("Launch", todos=["Plan"])
+        ops.complete(Item.objects.get(title="Plan"), actor=self.ada)
+        self.goto(page, todolist)
+        expect(page.locator(".wb-all-done")).to_have_text("All done.")
+        row = page.locator(".wb-completed .wb-todo", has_text="Plan")
+        row.get_by_role("button", name="Reopen").click()
+        self.done(row)
+        expect(page.locator(".wb-all-done")).to_have_count(0)
+        self.assertEqual(self.errors, [])
+
     def test_the_to_do_page_fills_the_check(self):
         page = self.page
         self.make_list("Launch", todos=["Plan"])

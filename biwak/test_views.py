@@ -173,6 +173,30 @@ class ViewsTest(TestCase):
                     self.client.get(page), '<input type="hidden" name="done" value="1">'
                 )
 
+    def test_toggling_in_place_says_where_a_reopened_one_went(self):
+        """The row's script (frontend/celebrate.js) gets no page, only
+        whether the reopened to-do went to the end, its position taken:
+        its own tab moves it there too (decided 2026-12-13 by the user,
+        verification round 28)"""
+        self.client.force_login(self.ada)
+        url = f"/todos/{self.todo.pk}/toggle/"
+        in_place = {"headers": {"X-Biwak-In-Place": "1"}}
+        response = self.client.post(url, {"done": "1"}, **in_place)
+        self.assertEqual(response.status_code, 204)
+        self.assertNotIn("X-Biwak-Moved", response.headers)
+        response = self.client.post(url, {"done": "0"}, **in_place)
+        self.assertEqual(response.status_code, 204)
+        self.assertNotIn("X-Biwak-Moved", response.headers)
+        # Its place taken meanwhile: at the end
+        other = ops.create_todo(todolist=self.shared, title="Other", creator=self.ada)
+        ops.complete(self.todo, actor=self.ada)
+        ops.move_todo(other, todolist=self.shared, index=0, actor=self.ada)
+        response = self.client.post(url, {"done": "0"}, **in_place)
+        self.assertEqual(response.headers["X-Biwak-Moved"], "end")
+        # Without the header, the page as before
+        ops.complete(self.todo, actor=self.ada)
+        self.assertEqual(self.client.post(url, {"done": "0"}).status_code, 302)
+
     def test_todo_detail_and_comments(self):
         self.client.force_login(self.ada)
         url = self.todo.get_absolute_url()

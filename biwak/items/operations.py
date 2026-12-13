@@ -2125,13 +2125,16 @@ def reopen(item, *, actor):
     Open again, it loses the
     assignees who can't open it any more (``unassign_hidden()``: removed
     from the project, clients after it went internal; decided 2026-12-02
-    by the user), as hiding and moving do for open to-dos."""
+    by the user), as hiding and moving do for open to-dos. True when it
+    went to the end (the row's script moves it there too, decided
+    2026-12-13 by the user, verification round 28)."""
     todo = _locked_todo(item, actor)
     if not todo.is_completed:
-        return
+        return False
     siblings = _todos_in(item.parent_id, todo.group_id)
     item.position = todo.item.position
-    if siblings.filter(position=item.position).exists():
+    to_end = siblings.filter(position=item.position).exists()
+    if to_end:
         item.position = _next_position(siblings)
         item.save(update_fields=["position"])
     todo.completed_at = None
@@ -2141,6 +2144,7 @@ def reopen(item, *, actor):
     record(actor=actor, action=Action.REOPENED, project=item.project, item=item)
     unassign_hidden([item.pk], actor=actor)
     read_by_acting(actor, item)
+    return to_end
 
 
 def _renumber(items):

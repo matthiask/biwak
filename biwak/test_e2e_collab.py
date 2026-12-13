@@ -730,6 +730,33 @@ class LiveTest(E2ETestCase):
         expect(ada.locator(f"#todos-none #todo-{self.todo.pk}")).to_have_count(1)
         self.assertFalse(self.errors)
 
+    def test_someone_else_reopening_a_row_completed_here(self):
+        """Their open row takes the place of the one staying here, not
+        shown twice for the 5 seconds (the risks of verification round
+        28)"""
+        ada = self.login(self.ada)
+        ada.clock.install()
+        self.open(self.ada, self.todolist, page=ada)
+        row = ada.locator("#todos-none .wb-todo", has_text="Order the tent")
+        row.get_by_role("button", name="Complete").click()
+        expect(row.locator("form[data-busy]")).to_have_count(0)
+        # The clock held, so the row doesn't collapse meanwhile (seconds)
+        ada.clock.pause_at(ada.evaluate("Date.now()") / 1000 + 0.1)
+        ops.reopen(Item.objects.get(pk=self.todo.pk), actor=self.bob)
+        fresh = ada.locator(f"#todos-none #todo-{self.todo.pk}")
+        for _ in range(30):
+            ada.clock.run_for(100)
+            if fresh.count():
+                break
+            ada.wait_for_timeout(100)
+        expect(fresh).to_have_count(1)
+        expect(row).to_have_count(1)
+        expect(row.get_by_role("button", name="Complete")).to_be_visible()
+        # Its collapse doesn't take the new row along
+        ada.clock.run_for(8000)
+        expect(row).to_have_count(1)
+        self.assertFalse(self.errors)
+
     def test_a_form_being_edited_isnt_replaced(self):
         ada = self.open(self.ada, self.todo, page=self.page)
         bob = self.open(self.bob, self.todo)

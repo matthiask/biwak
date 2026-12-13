@@ -47,7 +47,14 @@ to-do, and moves a bit more in general.
    to-do's id, so the completed section's row is the to-do's and live
    updates neither remove nor replace the one staying; reopened in place,
    it's the to-do's row again (one coming with an update meanwhile is
-   taken out). Live updates place the other rows around it, not by
+   taken out). Reopened by someone else meanwhile, their open row coming
+   with an update takes the staying one's place (`data-staying` names
+   the to-do; the risks of verification round 28: shown twice for up to
+   5 seconds). Reopened in place where its position was taken, it moves
+   to the end of its group, where the server put it (decided 2026-12-13
+   by the user, verification round 28; `todos.md`). Reopening removes
+   "All done.", also the server's (round 28: only the one the script
+   added went). Live updates place the other rows around it, not by
    index. For its 5 seconds a completed row has no grip and can't be
    selected (`todos.md`, "Completed to-dos aren't dragged"); reopened in
    place, it gets back what it had, each attribute its own value (found

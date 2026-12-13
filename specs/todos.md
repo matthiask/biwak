@@ -182,7 +182,12 @@ groupings and "assigned by" 2026-11-21; filters on a list 2026-11-24).
   its group's open to-dos; from the completed section as in place. When
   an open to-do of its group has that position now (renumbered by a
   move since, its group removed and its to-dos ungrouped) it goes at the
-  end of its group, as before.
+  end of its group, as before; reopened in place, its own tab moves it
+  there too once the server answered (decided 2026-12-13 by the user,
+  verification round 28: it stayed where it was, a drop next to it then
+  going to the end): the row's script asks with `X-Biwak-In-Place`, the
+  toggle answers 204, with `X-Biwak-Moved: end` when it went there, and
+  the page is fetched as for a live update (`biwak:live-refresh`).
 - **Completed to-dos aren't dragged:** a row completed a moment ago has
   no grip and can't be selected for its 5 seconds (`celebrations.md`),
   and a drag of a completed one (a page from before) is refused like

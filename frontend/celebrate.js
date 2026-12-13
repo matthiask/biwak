@@ -44,15 +44,15 @@ function openRows(container, except) {
   )
 }
 
-async function send(form, body = new FormData(form)) {
+async function send(form, body = new FormData(form), headers = {}) {
   const response = await fetch(form.action, {
     method: "POST",
     body,
     credentials: "same-origin",
-    headers: { "X-CSRFToken": csrfToken() },
+    headers: { "X-CSRFToken": csrfToken(), ...headers },
   })
   if (!response.ok) throw new Error(String(response.status))
-  return response.url
+  return response
 }
 
 // The page after the action: where the form's redirect led
@@ -90,18 +90,21 @@ function movable(row, on) {
 // Answered: live updates take the row over again (live.js leaves one with
 // is-toggled alone). A completed one stays until it collapses, without its
 // id, so the completed section's row of it is the only one with it, and
-// live updates neither remove nor replace it; reopened in place, it's the
-// to-do's row again
+// live updates neither remove nor replace it (data-staying names it: an
+// open row of it coming live takes its place, live.js); reopened in
+// place, it's the to-do's row again
 function answered(row, done) {
   row.classList.remove("is-toggled")
   if (done) {
     row.wbId ??= row.id
+    row.dataset.staying = row.wbId
     row.removeAttribute("id")
     row.removeAttribute("data-live")
   } else if (row.wbId) {
     document.getElementById(row.wbId)?.remove()
     row.id = row.wbId
     row.dataset.live = ""
+    delete row.dataset.staying
     delete row.wbId
   }
 }
@@ -128,6 +131,8 @@ function settle(form, row, done) {
 }
 
 async function collapse(row) {
+  // Taken over by its open row meanwhile (someone else reopened it)
+  if (!row.isConnected) return
   if (reduced.matches) {
     leaving(row)
     row.remove()
@@ -149,8 +154,9 @@ async function row(form, row) {
   const body = new FormData(form)
   settle(form, row, completing)
   check.classList.toggle("is-popping", completing)
+  let response
   try {
-    await send(form, body)
+    response = await send(form, body, { "X-Biwak-In-Place": "1" })
   } catch {
     // Offline or refused: the normal way, with the page's answer
     settle(form, row, !completing)
@@ -164,9 +170,16 @@ async function row(form, row) {
     note.textContent = list.dataset.allDone
     place.prepend(note)
   }
-  if (!completing) place?.querySelector(".wb-all-done.is-new")?.remove()
+  // Reopened: the list isn't done anymore, whoever said so (verification
+  // round 28: the server's "All done." stayed)
+  if (!completing) place?.querySelector(".wb-all-done")?.remove()
   answered(row, completing)
   delete form.dataset.busy
+  // Its position was taken: the server put it at the end, and so does the
+  // page, fetched by live.js (decided 2026-12-13 by the user, verification
+  // round 28)
+  if (response.headers.get("X-Biwak-Moved") === "end")
+    document.dispatchEvent(new CustomEvent("biwak:live-refresh"))
   if (completing) row.wbCollapse = setTimeout(() => collapse(row), KEEP)
 }
 
@@ -204,9 +217,9 @@ async function page(form) {
       )
     }
   }
-  let url
+  let response
   try {
-    ;[url] = await Promise.all([
+    ;[response] = await Promise.all([
       send(form),
       Promise.all(animations).then(() => completing && pause(HOLD)),
     ])
@@ -214,7 +227,7 @@ async function page(form) {
     form.submit()
     return
   }
-  follow(url)
+  follow(response.url)
 }
 
 document.addEventListener("submit", (event) => {

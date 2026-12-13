@@ -820,16 +820,26 @@ def refused_drag(request, exc):
 def todo_toggle(request, pk):
     """Completes (``done=1``) or reopens (``done=0``) a to-do: what the
     button said, so a page from before someone else's change doesn't undo
-    it; already so, nothing happens"""
+    it; already so, nothing happens. A row's script toggling in place
+    (``X-Biwak-In-Place``, frontend/celebrate.js) gets no page, a 204 and
+    ``X-Biwak-Moved: end`` when the reopened to-do went to the end, its
+    position taken (decided 2026-12-13 by the user, verification round 28:
+    its own tab moves it there too)."""
     item = item_for(request, pk, Kind.TODO)
     done = request.POST.get("done")
     if done not in {"0", "1"}:
         return HttpResponse(status=400)
+    to_end = False
     if done == "1":
         # Done already, nothing happens; an obsolete one becomes done
         ops.complete(item, actor=request.user)
     elif done == "0" and item.todo.is_completed:
-        ops.reopen(item, actor=request.user)
+        to_end = ops.reopen(item, actor=request.user)
+    if request.headers.get("X-Biwak-In-Place"):
+        response = HttpResponse(status=204)
+        if to_end:
+            response["X-Biwak-Moved"] = "end"
+        return response
     return redirect(next_url(request) or item.parent)
 
 
