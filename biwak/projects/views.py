@@ -881,6 +881,9 @@ def project_detail(request, pk):
                 or front_messages
                 or front_files
                 or any(root_counts.values())
+                # Nor with check-ins (decided 2026-12-13 by the user,
+                # verification round 27)
+                or items.filter(kind=Kind.QUESTION).exists()
             ),
             "events": events,
         },

@@ -21,8 +21,9 @@ Everything else builds on this. See `SPEC.md` for the model overview.
   without events; the lists' rows have no icon each (the section says
   they're to-do lists; docs and files keep theirs by kind); messages
   stay below the lists. **An empty project** (no lists, archived ones
-  included, no messages, docs, files or folders the person sees; a
-  template too) shows one empty state, "No to-do lists, messages, docs
+  included, no messages, docs, files, folders or check-ins the person
+  sees, check-ins since 2026-12-13, decided by the user, verification
+  round 27; a template too) shows one empty state, "No to-do lists, messages, docs
   or files yet.", with "New list" (who may create lists, not in an
   archived project) and "New message" (anybody, clients too, not in an
   archived project), instead of a "No … yet" per section, the counts of

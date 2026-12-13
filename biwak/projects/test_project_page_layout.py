@@ -2,11 +2,13 @@
 2026-12-13 by the user, UI review): one empty state, a short activity, the
 lists' rows without an icon each"""
 
+import datetime as dt
 import re
 
 from django.test import TestCase
 from django.utils import timezone
 
+from biwak.checkins import operations as checkin_ops
 from biwak.items import operations as ops
 from biwak.test_utils import person, project, tags
 
@@ -81,6 +83,20 @@ class EmptyProjectTest(Base):
         # The counters only with something to count
         self.assertNotIn("0 folders", html)
         self.assertIn("All activity", html)
+
+    def test_check_ins_end_it(self):
+        """A project with check-ins isn't empty (decided 2026-12-13 by the
+        user, verification round 27); an internal one only for staff"""
+        checkin_ops.create_question(
+            project=self.project,
+            title="What are you working on?",
+            creator=self.ada,
+            rule="FREQ=WEEKLY;BYDAY=MO",
+            starts_on=timezone.localdate(),
+            time_of_day=dt.time(9),
+        )
+        self.assertNotIn("data-empty-project", self.html(self.ada))
+        self.assertIn("data-empty-project", self.html(self.cleo))
 
 
 class ActivityTest(Base):
