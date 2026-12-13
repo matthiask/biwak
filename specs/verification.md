@@ -4904,3 +4904,8 @@ reload; the feed still says "removed Ada from …" where the timeline says
 their titles (older than this round); the agent skills biwak-triage and
 biwak-weekly-summary mark "[clients]" also for a client (question); the
 new browser tests ran first in CI.
+
+**Decided** (2026-12-13, the user): several assignees in the joined line
+stay joined with ", " ("assigned you, Dan"); the agent skills
+biwak-triage and biwak-weekly-summary leave out "[clients]" when the
+user is a client (`is_client` from `biwak me --json`), CLI 0.102.6.

@@ -17,7 +17,7 @@ anything read. It marks entries read only when the user asks.
 
 ## 1. Read
 
-Who the user is (their `id`), and today's date:
+Who the user is (their `id`, and `is_client`), and today's date:
 
     biwak me --json
 
@@ -69,13 +69,14 @@ one line: "3 comments by Ada and Bob"), in three groups:
 
 Each line with its link (the item's `url`), the project, what happened
 and who did it, and the due date for to-dos. Mark what clients can see
-with "[clients]". Don't guess what a comment wants: quote the excerpt
+with "[clients]", unless the user is a client (`is_client`): for them
+everything they see is visible to them. Don't guess what a comment wants: quote the excerpt
 when it's unclear whether it's a question to the user.
 
 Keep it short: a line per item, the act group first. Offer to open an
 item, reply or do something about one; writing anything follows the
 user's instructions (clients see what's marked "[clients]": say so and
-let the user confirm before writing there).
+let the user confirm before writing there; not for a client).
 
 ## 3. Mark read, when asked
 

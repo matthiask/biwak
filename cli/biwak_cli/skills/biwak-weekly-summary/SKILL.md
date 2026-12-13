@@ -69,7 +69,9 @@ Short, in the user's language, each line with its link (the item's
 - **Questions:** open questions in comments nobody answered yet.
 
 Leave out the noise: reactions, moves, edits, completing and reopening
-the same to-do. Mark what clients can see with "[clients]".
+the same to-do. Mark what clients can see with "[clients]", unless the
+user is a client (`is_client` from `biwak me --json`): for them
+everything they see is visible to them.
 
 ## 3. Post, only when asked
 
