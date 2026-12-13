@@ -544,7 +544,7 @@ class CardsTest(OverviewTestCase):
         project("Secret", members=[self.ada], all_access=False)
         names, response = self.names(admin)
         self.assertNotIn("Secret", names)
-        self.assertContains(response, "not a member of")
+        self.assertContains(response, "All projects, including ones you can join")
 
     def test_the_whole_card_is_the_link(self):
         # Decided 2026-11-22: the name's link covers the card, the bookmark
