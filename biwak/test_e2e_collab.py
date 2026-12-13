@@ -544,7 +544,7 @@ class LiveTest(E2ETestCase):
         ada = self.open(self.ada, self.todo, page=self.page)
         bob = self.open(self.bob, self.todo)
         self.comment(bob, "Ordered!")
-        comment = ada.locator("#live-comments .card", has_text="Ordered!")
+        comment = ada.locator("#live-comments .wb-thread-entry", has_text="Ordered!")
         expect(comment).to_have_count(1)
         expect(comment).to_have_class(re.compile("wb-live-new"))
         # A reaction, on the to-do
