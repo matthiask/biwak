@@ -1,0 +1,29 @@
+{% load biwak i18n %}
+{% comment %}
+  A project on Home: a row of one list, not a card (decided 2026-12-13 by
+  the user, UI review: variant B), with my open and overdue to-dos;
+  `project` annotated by `overview()`. Bookmarking is on its page and the
+  projects page.
+{% endcomment %}
+<a
+  href="{{ project.get_absolute_url }}"
+  class="list-group-item list-group-item-action wb-home-project"
+  {% if project.color %}data-project-color="{{ project.color }}"{% endif %}
+>
+  <span class="text-truncate">{% project_dot project %}{{ project }}{% if not project.is_all_access %}<span
+        class="text-body-secondary ms-1"
+        title="{% translate 'Limited: members only' %}"
+      >{% icon "lock" %}</span>{% endif %}{% if project.has_clients %}<span
+        class="wb-client-mark ms-1"
+        title="{% translate 'Has client members' %}"
+      >{% icon "eye" %}<span
+          class="visually-hidden"
+        >{% translate "Has client members" %}</span></span>{% endif %}</span>
+  <span class="small text-nowrap">
+    {% if project.open_count %}<span
+      >{% blocktranslate count n=project.open_count %}{{ n }} open{% plural %}{{ n }} open{% endblocktranslate %}</span>{% endif %}
+    {% if project.overdue_count %}<span
+        class="text-danger ms-2"
+      >{% blocktranslate count n=project.overdue_count %}{{ n }} overdue{% plural %}{{ n }} overdue{% endblocktranslate %}</span>{% endif %}
+  </span>
+</a>

@@ -61,8 +61,8 @@
       <section class="mb-4" data-home="projects">
         <h2 class="h5">{% translate "Projects" %}</h2>
         {% if projects %}
-          <div class="d-flex flex-column gap-3 mb-2">
-            {% for project in projects %}{% include "projects/_card.html" %}{% endfor %}
+          <div class="list-group mb-2">
+            {% for project in projects %}{% include "projects/_home_row.html" %}{% endfor %}
           </div>
           {% if bookmark_hint %}<p class="small text-body-secondary">
               {% translate "Bookmark projects to keep them here." %}
@@ -89,33 +89,33 @@
           <a href="{% url 'bookmarks' %}">{% translate "All bookmarks" %}</a>
         </section>
       {% endif %}
-
-      <section class="mb-4" data-home="links">
-        <h2 class="h5">{% translate "Useful" %}</h2>
-        <ul class="list-unstyled mb-0">
-          {% if not request.user.is_client %}
-            <li>
-              <a href="{% url 'todos' %}?assigned_by=me&amp;grouping=due">{% translate "To-dos I assigned" %}</a>
-            </li>
-          {% endif %}
-          {# For keyboards: not on phones (the bar has the search) #}
-          <li class="wb-keyboard-only">
-            <a href="{% url 'search' %}" data-palette-open>{% translate "Search" %}</a>
-            <kbd data-shortcut-hint>{% translate "Ctrl+K" %}</kbd>
-          </li>
-          <li class="wb-keyboard-only">
-            <a href="#wb-shortcuts" data-shortcuts-open hidden>{% translate "Keyboard shortcuts" %}</a>
-            <span class="text-body-secondary" data-shortcuts-hint>{% translate "Keyboard shortcuts:" %}</span>
-            <kbd>?</kbd>
-          </li>
-          <li><a href="{% url 'calendar_link' %}">{% translate "Subscribe to your to-dos in a calendar" %}</a></li>
-          <li><a href="{% url 'settings_notifications' %}">{% translate "Notification settings" %}</a></li>
-          {% if not request.user.is_client %}
-            <li><a href="{% url 'api_tokens' %}">{% translate "API tokens and the CLI" %}</a></li>
-          {% endif %}
-          <li><a href="{% url 'help' %}">{% translate "Help" %}</a></li>
-        </ul>
-      </section>
     </div>
   </div>
+  {% comment %}
+    Useful links as one quiet line at the page's foot, each only for who
+    can use it (decided 2026-12-13 by the user, UI review: variant B, not a
+    box of its own). "To-dos I assigned" only without "Waiting on others",
+    which links there; the search is the bar's.
+  {% endcomment %}
+  <section class="wb-home-links" data-home="links">
+    <h2 class="visually-hidden">{% translate "Useful" %}</h2>
+    <ul class="list-unstyled small mb-0">
+      {% if not request.user.is_client and not waiting and not waiting_later %}
+        <li>
+          <a href="{% url 'todos' %}?assigned_by=me&amp;grouping=due">{% translate "To-dos I assigned" %}</a>
+        </li>
+      {% endif %}
+      <li><a href="{% url 'calendar_link' %}">{% translate "Subscribe to your to-dos in a calendar" %}</a></li>
+      <li><a href="{% url 'settings_notifications' %}">{% translate "Notification settings" %}</a></li>
+      {% if not request.user.is_client %}
+        <li><a href="{% url 'api_tokens' %}">{% translate "API tokens and the CLI" %}</a></li>
+      {% endif %}
+      {# For keyboards: not on phones #}
+      <li class="wb-keyboard-only">
+        <a href="#wb-shortcuts" data-shortcuts-open hidden>{% translate "Keyboard shortcuts" %}</a>
+        <span data-shortcuts-hint>{% translate "Keyboard shortcuts:" %} <kbd>?</kbd></span>
+      </li>
+      <li><a href="{% url 'help' %}">{% translate "Help" %}</a></li>
+    </ul>
+  </section>
 {% endblock content %}

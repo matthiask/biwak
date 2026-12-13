@@ -19,8 +19,8 @@ with it.
 - **The navigation's search** is a quiet magnifier button opening the
   palette, no field-like box (decided after trying it), on the right
   with the other controls on every screen and without the shortcut
-  beside it (decided 2026-12-13 by the user; Home's "Useful" and the
-  palette name it); without JavaScript a link
+  beside it (decided 2026-12-13 by the user; the palette and the help
+  name it); without JavaScript a link
   to the search page. The palette's "Search for '…'" leads to the
   search page, which has its own field and filters.
 

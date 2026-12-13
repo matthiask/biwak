@@ -21,9 +21,10 @@ The brand ("Biwak") on the left leads to Home. It shows what needs you:
   that haven't started yet under "Starting later");
 - recent updates in your bookmarked projects and wherever you were
   mentioned or assigned;
-- your bookmarked projects and items;
-- links to things you may need: search, the keyboard shortcuts, your
-  calendar link, the notification settings and this help.
+- your bookmarked projects, each with your open and overdue to-dos, and
+  your bookmarked items;
+- at the foot, links to things you may need: your calendar link, the
+  notification settings, the keyboard shortcuts and this help.
 
 A section with nothing in it is left out. Rows with unread
 notifications are marked; opening one reads that item, not the others

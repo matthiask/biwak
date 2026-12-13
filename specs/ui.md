@@ -421,7 +421,7 @@ read as a verb, binning the project).
   only; checkboxes grow a little (and stay centered on their label's
   first line, 0.625rem from it, everywhere: decided 2026-11-29, GitHub
   issue #8, the larger ones sat low and touched their labels); the tiles' "…" is 36 px. What needs a
-  keyboard (Home's "Search Ctrl+K", "Keyboard shortcuts") is not shown
+  keyboard (Home's "Keyboard shortcuts") is not shown
   on phones (`.wb-keyboard-only`).
 - **Rows people move through with j/k** (to-dos, messages, feed
   entries, search results) carry `data-kb-row`, `data-kb-open` and, for

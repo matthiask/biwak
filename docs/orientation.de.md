@@ -22,9 +22,10 @@ Der Name („Biwak“) links führt zum Start. Dort steht, was dich braucht:
   andere“; die noch nicht begonnenen unter „Beginnt später“);
 - neue Aktivität in deinen Projekten mit Lesezeichen und überall, wo du
   erwähnt oder zugewiesen wurdest;
-- deine Projekte und Einträge mit Lesezeichen;
-- Links zu dem, was du brauchen könntest: Suche, Tastenkürzel, dein
-  Kalenderlink, die Benachrichtigungseinstellungen und diese Hilfe.
+- deine Projekte mit Lesezeichen, jedes mit deinen offenen und
+  überfälligen To-dos, und deine Einträge mit Lesezeichen;
+- ganz unten Links zu dem, was du brauchen könntest: dein Kalenderlink,
+  die Benachrichtigungseinstellungen, die Tastenkürzel und diese Hilfe.
 
 Ein Abschnitt ohne Inhalt fehlt. Zeilen mit ungelesenen
 Benachrichtigungen sind markiert; öffnest du eine, liest das diesen

@@ -411,6 +411,18 @@ class ProjectsTest(HomeTestCase):
         self.assertNotContains(response, "Bookmark projects to keep them here.")
         self.assertContains(response, 'href="/projects/"')
 
+    def test_rows_with_the_lock_and_the_clients_eye(self):
+        # Rows, not the projects page's cards (decided 2026-12-13 by the
+        # user, UI review)
+        limited = project("Limited", members=[self.ada], all_access=False)
+        bookmark_ops.add_bookmark(self.ada, project=self.project)
+        bookmark_ops.add_bookmark(self.ada, project=limited)
+        projects = self.section(self.ada, "projects")
+        self.assertNotIn("wb-project-card", projects)
+        self.assertEqual(projects.count("wb-home-project"), 2)
+        self.assertEqual(projects.count("Limited: members only"), 1)
+        self.assertEqual(projects.count('title="Has client members"'), 1)
+
     def test_counts_of_my_to_dos_are_on_the_cards(self):
         bookmark_ops.add_bookmark(self.ada, project=self.project)
         self.todo("A", days=-1, assignees=[self.ada])
@@ -505,12 +517,22 @@ class LinksTest(HomeTestCase):
         self.assertNotIn("New project", links)
         for text in [
             "To-dos I assigned",
-            "Search",
             "Subscribe to your to-dos in a calendar",
             "Notification settings",
             "API tokens and the CLI",
         ]:
             self.assertIn(text, links)
+
+    def test_to_dos_i_assigned_once(self):
+        # "Waiting on others" links there already (decided 2026-12-13 by
+        # the user, UI review)
+        self.todo("Theirs", days=1, assignees=[self.bob], creator=self.ada)
+        self.assertNotIn("To-dos I assigned", self.section(self.ada, "links"))
+        self.assertIn("All to-dos I assigned", self.section(self.ada, "waiting"))
+
+    def test_no_search(self):
+        # The bar has it
+        self.assertNotIn("data-palette-open", self.section(self.ada, "links"))
 
     def test_clients(self):
         links = self.section(self.cleo, "links")

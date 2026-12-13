@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Biwak\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-13 11:56+0100\n"
+"POT-Creation-Date: 2026-12-13 13:07+0100\n"
 "PO-Revision-Date: 2026-11-22 14:00+0100\n"
 "Last-Translator: Biwak\n"
 "Language-Team: German\n"
@@ -5429,7 +5429,7 @@ msgid "Settings"
 msgstr "Einstellungen"
 
 #: biwak/palette/actions.py biwak/search/views.py
-#: biwak/templates/projects/home.html biwak/templates/search/search.html
+#: biwak/templates/search/search.html
 msgid "Search"
 msgstr "Suche"
 
@@ -9191,7 +9191,7 @@ msgstr "Die Tastenkürzel anzeigen"
 msgid "Close dialogs and menus, clear the current row or the selection"
 msgstr "Dialoge und Menüs schliessen, die aktuelle Zeile oder die Auswahl aufheben"
 
-#: biwak/templates/projects/_card.html
+#: biwak/templates/projects/_card.html biwak/templates/projects/_home_row.html
 #: biwak/templates/projects/_project_row.html biwak/templates/projects/all.html
 #: biwak/templates/projects/project_detail.html
 msgid "Limited: members only"
@@ -9201,18 +9201,18 @@ msgstr "Eingeschränkt: nur Mitglieder"
 msgid "Not a member"
 msgstr "Nicht Mitglied"
 
-#: biwak/templates/projects/_card.html
+#: biwak/templates/projects/_card.html biwak/templates/projects/_home_row.html
 msgid "Has client members"
 msgstr "Hat Kund:innen als Mitglieder"
 
-#: biwak/templates/projects/_card.html
+#: biwak/templates/projects/_card.html biwak/templates/projects/_home_row.html
 #, python-format
 msgid "%(n)s open"
 msgid_plural "%(n)s open"
 msgstr[0] "%(n)s offen"
 msgstr[1] "%(n)s offen"
 
-#: biwak/templates/projects/_card.html
+#: biwak/templates/projects/_card.html biwak/templates/projects/_home_row.html
 #, python-format
 msgid "%(n)s overdue"
 msgid_plural "%(n)s overdue"
@@ -9362,14 +9362,6 @@ msgid "Useful"
 msgstr "Nützliches"
 
 #: biwak/templates/projects/home.html
-msgid "Ctrl+K"
-msgstr "Ctrl+K"
-
-#: biwak/templates/projects/home.html
-msgid "Keyboard shortcuts:"
-msgstr "Tastenkürzel:"
-
-#: biwak/templates/projects/home.html
 msgid "Subscribe to your to-dos in a calendar"
 msgstr "Deine To-dos in einem Kalender abonnieren"
 
@@ -9380,6 +9372,10 @@ msgstr "Einstellungen für Benachrichtigungen"
 #: biwak/templates/projects/home.html
 msgid "API tokens and the CLI"
 msgstr "API-Tokens und die CLI"
+
+#: biwak/templates/projects/home.html
+msgid "Keyboard shortcuts:"
+msgstr "Tastenkürzel:"
 
 #: biwak/templates/projects/invitation.txt
 #, python-format
@@ -9767,6 +9763,9 @@ msgstr "bearbeitet"
 #, python-format
 msgid "Color: %(color)s"
 msgstr "Farbe: %(color)s"
+
+#~ msgid "Ctrl+K"
+#~ msgstr "Ctrl+K"
 
 #~ msgid "Your own organization"
 #~ msgstr "Eigene Organisation"

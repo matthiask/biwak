@@ -58,16 +58,22 @@ one (5–7).
    review: "Ada assigned 4 to-dos" of my own taking them on was noise).
    My own actions show too (context I contributed to). Clients
    by the feed's rules. Taken from the newest 50 events.
-5. **Projects:** my bookmarked projects as cards; without bookmarks the
+5. **Projects:** my bookmarked projects as rows of one list, the name
+   (with the lock and the clients' eye) and my open and overdue to-dos,
+   not the projects page's cards (decided 2026-12-13 by the user, UI
+   review: variant B of three); without bookmarks the
    6 most recently active I'm a member of, with "Bookmark projects to
    keep them here."; nobody in a project: "You're not in a project
    yet." with "New project" for those who may. Clients get Home too,
    also with a single project.
 6. **Bookmarks:** up to 5 bookmarked items, newest first.
-7. **Useful links**, each only for who can use it: to-dos I assigned
-   (staff), search (Ctrl+K), keyboard shortcuts (opens the `?` dialog,
-   `data-shortcuts-open`), help, the calendar subscription, notification
-   settings, API tokens and the CLI (staff). No "New project" here
+7. **Useful links**, one quiet line at the page's foot below both columns
+   (decided 2026-12-13 by the user, UI review: variant B, not a box of its
+   own), each only for who can use it: to-dos I assigned (staff, only
+   without "Waiting on others", which links there), the calendar
+   subscription, notification settings, API tokens and the CLI (staff),
+   keyboard shortcuts (opens the `?` dialog, `data-shortcuts-open`;
+   keyboards only), help. No search: the bar has it. No "New project" here
    (decided 2026-11-21: people should check the existing projects
    first).
 
