@@ -209,16 +209,17 @@ Decided with the user 2026-11-22. **Status:** built (2026-11-22).
   name stays the `title` and `alt`.
 - **No color choice** (decided 2026-11-22: deriving it from the accent
   color would give everybody the default's).
-- **The settings,** "Profile image" at the top of Appearance: **Drawn**,
-  the grid of all marks with one's own selected, a click chooses
+- **The settings,** "Profile image" at the top of Appearance: **Symbol**
+  ("Drawn" until 2026-12-13, decided by the user: the copy names the
+  thing, not how it's made; hint "Shown when there's no photo."), the grid of all marks with one's own selected, a click chooses
   (saved at once, like the other choices there); **Photo**, uploading
   as now. A photo is shown instead of the mark; "Remove" brings the mark
   back. Confirmed by the user 2026-11-22: each drawing is a submit button
   (`settings_mark`, `/accounts/settings/mark/`, no script), on the
   person's own color, the chosen one ringed (`aria-pressed`), named
   for screen readers (`MARKS`' names, translated); saving says "Your
-  mark has been saved." and comes back to the section. German: the
-  drawn mark is "Zeichnung", "Drawn"/"Photo" "Gezeichnet"/"Foto".
+  symbol has been saved." and comes back to the section. German:
+  "Symbol"/"Foto".
 - **Drawing:** like the icons (`frontend/styles/icons.css`), white
   through a CSS mask on the circle, one class per mark
   (`wb-mark-ibex`), so `{% avatar %}`, `frontend/avatar.js` (the live

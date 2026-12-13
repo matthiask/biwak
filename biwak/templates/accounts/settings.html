@@ -48,7 +48,7 @@
             {% endfor %}
           </div>
           <div class="form-text">
-            {% translate "For the navigation, buttons, links and the focus ring. The clients' amber stays reserved for what clients see." %}
+            {% translate "For the navigation, buttons, links and the focus ring." %}
           </div>
         </fieldset>
         <button type="submit" class="btn btn-primary" data-save-button>{% translate "Save" %}</button>
@@ -75,7 +75,7 @@
         {% avatar request.user "lg" %}
         <div class="wb-profile-image-choices">
           {# A click on a drawing saves it (specs/people.md) #}
-          <h4 class="h6 fw-normal mb-2">{% translate "Drawn" %}</h4>
+          <h4 class="h6 fw-normal mb-2">{% translate "Symbol" %}</h4>
           <form method="post" action="{% url 'settings_mark' %}" class="wb-mark-choices">
             {% csrf_token %}
             {% for value, label in marks %}
@@ -97,7 +97,7 @@
             {% endfor %}
           </form>
           <div class="form-text mb-3">
-            {% translate "In white on your color, chosen for you. A photo is shown instead while you have one." %}
+            {% translate "Shown when there's no photo." %}
           </div>
           <h4 class="h6 fw-normal mb-2">{% translate "Photo" %}</h4>
           <div class="d-flex flex-wrap align-items-center gap-2">
@@ -129,7 +129,7 @@
           </div>
           <div class="form-text">
             {{ image_help }}
-            {% translate "Cut to a square in the middle. Remove it to show your drawn mark again." %}
+            {% translate "Cut to a square in the middle." %}
           </div>
         </div>
       </div>

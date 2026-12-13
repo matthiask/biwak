@@ -377,8 +377,7 @@ class AwayForm(Form):
         label=gettext_lazy("Away until"),
         widget=DateInput(),
         help_text=gettext_lazy(
-            "The last day away. Nothing is mailed meanwhile; the day after,"
-            " one mail says what happened."
+            "The last day away. The day after, one mail sums up what happened."
         ),
     )
     away_note = forms.CharField(
@@ -502,7 +501,7 @@ def settings_mark(request):
     if mark not in MARKS:
         return HttpResponseBadRequest("Unknown mark.")
     operations.set_preferences(request.user, mark=mark)
-    messages.success(request, _("Your mark has been saved."))
+    messages.success(request, _("Your symbol has been saved."))
     return redirect(reverse("settings") + "#profile-image")
 
 
@@ -555,7 +554,7 @@ def person_image_remove(request, pk):
         title=_("Remove the profile image?")
         if own
         else _("Remove the profile image of %(name)s?") % {"name": person},
-        intro=_("The drawn mark is shown instead."),
+        intro=_("The symbol is shown instead."),
         cancel_url=back,
         submit_label=_("Remove"),
         destructive=True,

@@ -58,8 +58,7 @@ and public links all work much as you know them.
 - **Checklists in any text.** Notes, comments, messages and docs can
   have checklists (`- [ ]`), ticked right on the page and counted on
   the to-do's row.
-- **Texts are stored as Markdown**, so they come out of the API and the
-  CLI as plain text. The editor looks the same as any other.
+- **The API and CLI return texts as Markdown.**
 - **Adding to-dos from text** puts everything into the list you drop it
   on: headings become groups, not new lists.
 - **Links to Basecamp** in texts lead to the imported to-do, list

@@ -1,0 +1,9 @@
+{% load i18n %}
+{# The kind as a badge, clients' in the clients' color (decided 2026-11-30) #}
+{% if organization.is_own %}
+  <span class="badge wb-tone-neutral">{% translate "Ours" %}</span>
+{% elif organization.is_external %}
+  <span class="badge wb-tone-neutral">{{ organization.get_kind_display|capfirst }}</span>
+{% else %}
+  <span class="badge wb-client-badge">{{ organization.get_kind_display|capfirst }}</span>
+{% endif %}

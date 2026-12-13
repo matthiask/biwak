@@ -186,7 +186,9 @@ class MembersTest(TestCase):
         self.assertContains(
             response, "won&#x27;t see the project or hear about it any more"
         )
-        self.assertContains(response, "lose Cleo Example as assignee")
+        self.assertContains(
+            response, "Cleo Example is unassigned from its open to-dos."
+        )
         self.assertTrue(self.project.is_member(self.cleo))
         response = self.client.get(url, headers={"HX-Modal": "true"})
         self.assertNotContains(response, "<html")

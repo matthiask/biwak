@@ -62,8 +62,7 @@ sie kennst.
 - **Checklisten in jedem Text.** Notizen, Kommentare, Mitteilungen und
   Dokumente können Checklisten haben (`- [ ]`), direkt auf der Seite
   abgehakt und auf der Zeile des To-dos gezählt.
-- **Texte werden als Markdown gespeichert**, so kommen sie aus der API
-  und der CLI als einfacher Text. Der Editor sieht aus wie jeder andere.
+- **API und CLI geben Texte als Markdown zurück.**
 - **To-dos aus Text hinzufügen** legt alles in die Liste, auf die du ihn
   ziehst: Überschriften werden Gruppen, nicht neue Listen.
 - **Links auf Basecamp** in Texten führen zum importierten To-do, zur

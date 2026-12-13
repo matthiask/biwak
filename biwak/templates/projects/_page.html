@@ -123,8 +123,7 @@
   {% endif %}
   {% if all_projects %}
     <p class="text-body-secondary small">
-      <a href="{% url 'all_projects' %}">{% translate "All projects" %}</a>:
-      {% translate "every project, also the limited ones you're not a member of (to join them), with what's left to do." %}
+      <a href="{% url 'all_projects' %}">{% translate "All projects, including ones you can join" %}</a>
     </p>
   {% endif %}
 </div>

@@ -251,7 +251,7 @@ dev = [
 
 [[package]]
 name = "biwak-cli"
-version = "0.102.2"
+version = "0.102.3"
 source = { editable = "cli" }
 dependencies = [
     { name = "click" },

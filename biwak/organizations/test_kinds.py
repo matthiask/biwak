@@ -178,7 +178,9 @@ class PagesTest(KindsTestCase):
             response, '<span class="badge wb-client-badge">Client</span>'
         )
         response = self.client.get(agency.get_absolute_url())
-        self.assertContains(response, "An external organization: only staff")
+        self.assertContains(
+            response, '<span class="badge wb-tone-neutral">External</span>'
+        )
 
     def test_change_the_kind(self):
         self.client.force_login(self.ada)

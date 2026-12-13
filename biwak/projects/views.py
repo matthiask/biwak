@@ -10,7 +10,7 @@ from django.utils.translation import gettext_lazy as _
 from django.views.decorators.http import require_POST
 
 from biwak import schedules
-from biwak.accounts.models import Color, User, own_staff
+from biwak.accounts.models import Color, NotificationLevel, User, own_staff
 from biwak.activity import feed
 from biwak.activity.models import Action, Event
 from biwak.files import queries as file_queries
@@ -219,11 +219,7 @@ class NewProjectForm(ProjectForm):
         # One for all the rows (GitHub issue #5), and the people ticked
         # (decided 2026-11-29 by the user, verification round 10)
         self.fields["message"] = message_field()
-        self.fields["message"].help_text = _(
-            "Optional, plain text: in the mails to everybody you add or invite"
-            " here, quoted with your name. For example to say why you're adding"
-            " them."
-        )
+        self.fields["message"].help_text = _("Included in the mail they get.")
 
     def is_valid(self):
         valid = super().is_valid()
@@ -421,9 +417,11 @@ def project_join(request, pk):
     return redirect(next_url(request) or project)
 
 
+# The same names as the levels in the settings (decided 2026-12-13 by the
+# user: one name per thing)
 NOTIFY_LABELS = {
-    project_ops.NOTIFY_TAGGED: _("Only when tagged"),
-    project_ops.NOTIFY_DEFAULT: _("Everything new"),
+    project_ops.NOTIFY_TAGGED: NotificationLevel.CONCERNS_ME.label,
+    project_ops.NOTIFY_DEFAULT: NotificationLevel.EVERYTHING.label,
 }
 
 
@@ -438,10 +436,7 @@ def message_field():
         widget=forms.Textarea(
             attrs={"rows": 3, "data-toolbar": False, "data-mentions": False}
         ),
-        help_text=_(
-            "Optional, plain text: in the mail to everybody in the rows, quoted"
-            " with your name. For example to say why you're inviting them."
-        ),
+        help_text=_("Included in their invitation mail."),
     )
 
 
@@ -452,10 +447,7 @@ def notify_field():
         choices=list(NOTIFY_LABELS.items()),
         initial=project_ops.NOTIFY_TAGGED,
         widget=forms.RadioSelect,
-        help_text=_(
-            "Everything new: every new message, doc or file tells the person"
-            " and subscribes them to its comments."
-        ),
+        help_text=_("Everything: they hear about every new message, doc and file."),
     )
 
 
@@ -629,7 +621,7 @@ def member_remove(request, pk, user_pk):
             if keeps_access
             else _("You won't see it any more.")
         )
-        intro += " " + _("Open to-dos in it assigned to you lose you as assignee.")
+        intro += " " + _("You're unassigned from its open to-dos.")
     else:
         name = str(user)
         title = _("Remove %(name)s from %(project)s?") % {
@@ -641,9 +633,9 @@ def member_remove(request, pk, user_pk):
             if keeps_access
             else _("%(name)s won't see the project or hear about it any more.")
         ) % {"name": name}
-        intro += " " + _(
-            "Open to-dos in it assigned to %(name)s lose %(name)s as assignee."
-        ) % {"name": name}
+        intro += " " + _("%(name)s is unassigned from its open to-dos.") % {
+            "name": name
+        }
     return form_response(
         request,
         None,

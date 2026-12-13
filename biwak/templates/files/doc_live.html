@@ -38,9 +38,8 @@
     data-collab-history="{{ history }}"
     {% if item.is_draft %}data-collab-draft="{% url 'doc_edit' item.pk %}"{% endif %}
     data-collab-connecting="{% translate 'Connecting…' %}"
-    data-collab-connected="{% translate 'Changes are saved as you type.' %}"
     data-collab-offline="{% translate 'Offline. Your changes are kept and merged when the connection is back.' %}"
-    data-collab-watching="{% translate 'You are watching. You can’t change this doc.' %}"
+    data-collab-watching="{% translate 'Read only: you can’t change this doc.' %}"
     data-collab-gone="{% translate 'You can’t see this doc anymore.' %}"
     data-collab-here="{% translate 'Also here:' %}"
     data-collab-title="{% translate 'Title' %}"

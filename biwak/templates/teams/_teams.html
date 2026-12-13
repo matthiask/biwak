@@ -14,6 +14,9 @@
       >{% translate "New team" %}</a>
     {% endif %}
   </div>
+  <p class="text-body-secondary">
+    {% translate "Pick a team to assign, subscribe or mention its members at once; clients don't see teams." %}
+  </p>
   <div class="list-group">
     {% for team, members in teams %}
       <div class="list-group-item d-flex align-items-center gap-2" data-kb-row>
@@ -29,7 +32,7 @@
       </div>
     {% empty %}
       <div class="list-group-item text-body-secondary">
-        {% translate "No teams yet. A team picks several people at once when assigning, adding subscribers or mentioning." %}
+        {% translate "No teams yet." %}
       </div>
     {% endfor %}
   </div>

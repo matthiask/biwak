@@ -37,7 +37,7 @@ class TitleLengthTest(TestCase):
             {"form": "todo", "title": typed, "notes": ""},
         )
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "mentions counted as written out")
+        self.assertContains(response, "Mentions count with the full name.")
         self.todo.refresh_from_db()
         self.assertEqual(self.todo.title, "Order the tent")
 
@@ -57,7 +57,7 @@ class TitleLengthTest(TestCase):
                 )
                 self.assertEqual(response.status_code, 400)
                 self.assertIn(
-                    "mentions counted as written out", response.json()["detail"]
+                    "Mentions count with the full name.", response.json()["detail"]
                 )
         self.todo.refresh_from_db()
         self.assertEqual(self.todo.title, "Order the tent")

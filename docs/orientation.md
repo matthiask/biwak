@@ -109,7 +109,7 @@ New projects can start from a template, a project kept for that
   with groups and to-dos, check-ins, messages, folders, docs and files.
   Templates have no members, all staff see them, and their check-ins
   are never asked.
-- **Nothing in a template tells anybody:** no notifications, no mails,
+- **Changes to a template notify nobody:** no notifications, no mails,
   no mentions. Templates stay out of the projects page, Home, the
   activity across projects, your to-dos, the calendar link and search.
 - **"New project from this…"** on a template's card or page (or "From
@@ -216,8 +216,7 @@ up for what's under the cursor, and pressing one again takes it off.
   text. Pasted or dropped files are attached.
 - **Markdown** (the last button) shows the text's source, Markdown, for
   what the editor doesn't show, such as pasting a piece of Markdown;
-  click it again to go back. Texts are stored as Markdown, and a text
-  you didn't change is saved exactly as it was.
+  click it again to go back.
 
 ## People
 
@@ -267,16 +266,10 @@ people who left included); people who don't fit its kind and people you
 may not move (into your own organization, unless you're an admin) are
 left out, and the form says why.
 
-**Marks:** everybody has a mark next to their name: their photo, or a
-small drawing (an ibex, a tent, a fox, …) in white on their color.
-Everybody gets a drawing when their account is created, one few people
-of their organization have. Choose yours in Settings, "Profile image":
-under **Drawn**, a click on a drawing saves it; under **Photo**, upload
-a JPEG, PNG or WebP image instead (at most 5 MB; PNG and WebP images at
-most 50 megapixels).
-The photo is shown while you have
-one, "Remove" brings the drawing back. The color comes with your
-account and can't be chosen.
+**Profile images:** everybody has a photo or a symbol (an ibex, a tent,
+a fox, …) next to their name. Choose yours in Settings, "Profile image":
+under **Symbol**, click one; under **Photo**, upload a JPEG, PNG or WebP
+image (at most 5 MB). "Remove" brings the symbol back.
 
 **Away:** somebody out of office has a small moon on their mark;
 hovering over it says until when, with their note ("Away until 3 Dec:
@@ -290,7 +283,7 @@ they may know. Setting yourself away: [Notifications](notifications.md).
 **Inviting people:** "Invite people" on the People page, or "Invite by
 email" on a project's people page (with that project chosen), opens one
 form for several people at once. Choose the projects, whether they are
-notified "Only when tagged" (the default) or about "Everything new", and fill a row per person:
+notified about "Only what concerns me" (the default) or "Everything", and fill a row per person:
 address, name (required), organization (left empty:
 the one of the address's domain) and staff or client. Staff invited by
 somebody who isn't an admin are externals, in an external organization

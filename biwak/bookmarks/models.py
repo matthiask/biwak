@@ -117,7 +117,6 @@ class Link(models.Model):
     visible_to_clients = models.BooleanField(
         _("visible to clients"),
         default=False,
-        help_text=_("Internal unless you switch it."),
     )
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,

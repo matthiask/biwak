@@ -195,8 +195,9 @@ outside changed nothing but fields the batch changed (decided
   texts, `BootstrapMixin._clean_fields()`: found 2026-12-09,
   verification round 22, a title's label was stored as typed, backticks
   and addresses; a field the neutral name makes longer than its
-  `max_length` is the form's error, "Too long: at most 500 characters,
-  mentions counted as written out.", decided 2026-12-09 by the user,
+  `max_length` is the form's error, "Too long: at most 500 characters.
+  Mentions count with the full name." (until 2026-12-13 "mentions counted
+  as written out", decided 2026-12-09 by the user,
   verification round 23: a 500), and labels stored before lost them in a migration
   (`items/migrations/0033_mention_labels_cleaned.py`: labels only, not
   in code; decided 2026-12-08 by the user, verification round 20:
@@ -587,7 +588,9 @@ Whoever adds or invites someone chooses "Only when tagged" ("only what
 concerns me", the default since 2026-11-22) or "Everything new"
 ("everything", called "Notified by default" and "Notified of everything
 new" before; shortened 2026-11-23 for phones, with the help under the
-choice explaining "Everything new" instead of the default), stored as the person's `LevelOverride` for the project
+choice explaining "Everything new" instead of the default; since
+2026-12-13, decided by the user, the choice uses the levels' own names,
+"Only what concerns me" and "Everything": one name per thing), stored as the person's `LevelOverride` for the project
 (`add_member()`, `invite()`, `set_notify_choice()`,
 `notify_choice()` in `biwak/projects/operations.py`); adding someone
 again doesn't change it. The project's people page shows it under

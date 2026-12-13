@@ -142,7 +142,7 @@ def too_long(limit):
     forms, the API; decided 2026-12-09 by the user, verification round
     23: the length named was the stored one, not what was typed)"""
     return gettext(
-        "Too long: at most %(limit)d characters, mentions counted as written out."
+        "Too long: at most %(limit)d characters. Mentions count with the full name."
     ) % {"limit": limit}
 
 

@@ -124,7 +124,7 @@ nie Vorlagen).
   Listen mit Gruppen und To-dos, Check-ins, Mitteilungen, Ordner,
   Dokumente und Dateien. Vorlagen haben keine Mitglieder, alle
   Mitarbeitenden sehen sie, und ihre Check-ins werden nie gefragt.
-- **Nichts in einer Vorlage benachrichtigt jemanden:** keine
+- **Änderungen an einer Vorlage benachrichtigen niemanden:** keine
   Benachrichtigungen, keine Mails, keine Erwähnungen. Vorlagen bleiben
   aus der Projektseite, dem Start, der projektübergreifenden Aktivität,
   deinen To-dos, dem Kalenderlink und der Suche draussen.
@@ -248,9 +248,7 @@ es wieder weg.
   angehängt.
 - **Markdown** (der letzte Knopf) zeigt die Quelle des Texts, Markdown,
   für das, was der Editor nicht zeigt, etwa um ein Stück Markdown
-  einzufügen; ein zweiter Klick geht zurück. Texte werden als Markdown
-  gespeichert, und ein Text, den du nicht geändert hast, wird genau so
-  gespeichert, wie er war.
+  einzufügen; ein zweiter Klick geht zurück.
 
 ## Personen
 
@@ -305,17 +303,11 @@ ehemalige Personen eingeschlossen); wer nicht zu ihrer Art passt und
 wen du nicht verschieben darfst (in die eigene Organisation, ausser du
 bist Admin), fehlt in der Liste, und das Formular sagt, warum.
 
-**Profilbilder:** Alle haben ein Profilbild neben ihrem Namen: ihr Foto
-oder eine kleine Zeichnung (ein Steinbock, ein Zelt, ein Fuchs, …) in
-Weiss auf ihrer Farbe. Alle bekommen beim Erstellen ihres Kontos eine
-Zeichnung, die wenige Personen ihrer Organisation haben. Wähle deine in
-den Einstellungen unter „Profilbild“: Unter **Gezeichnet** speichert ein
-Klick auf eine Zeichnung sie; unter **Foto** lädst du stattdessen ein
-JPEG-, PNG- oder WebP-Bild hoch (höchstens 5 MB; PNG- und WebP-Bilder
-höchstens 50 Megapixel). Das
-Foto wird gezeigt, solange du eins
-hast, „Entfernen“ bringt die Zeichnung zurück. Die Farbe gehört zu
-deinem Konto und lässt sich nicht wählen.
+**Profilbilder:** Alle haben ein Foto oder ein Symbol (ein Steinbock,
+ein Zelt, ein Fuchs, …) neben ihrem Namen. Wähle deins in den
+Einstellungen unter „Profilbild“: Unter **Symbol** klickst du eines an;
+unter **Foto** lädst du ein JPEG-, PNG- oder WebP-Bild hoch (höchstens
+5 MB). „Entfernen“ bringt das Symbol zurück.
 
 **Abwesend:** Wer abwesend ist, hat einen kleinen Mond auf dem
 Profilbild; mit der Maus darüber steht, bis wann, mit der Notiz
@@ -333,8 +325,8 @@ die sie kennen dürfen. Dich selbst abwesend melden:
 **Personen einladen:** „Personen einladen“ auf der Seite Personen oder
 „Per Mail einladen“ auf der Personenseite eines Projekts (mit diesem
 Projekt gewählt) öffnet ein Formular für mehrere Personen auf einmal.
-Wähle die Projekte, ob sie „Nur wenn markiert“ (der Standard) oder über
-„Alles Neue“ benachrichtigt werden, und fülle eine Zeile pro Person aus: Adresse, Name
+Wähle die Projekte, ob sie über „Nur was mich betrifft“ (der Standard) oder
+„Alles“ benachrichtigt werden, und fülle eine Zeile pro Person aus: Adresse, Name
 (nötig), Organisation (leer: die der Domain der
 Adresse) und Mitarbeitende oder Kund:in. Mitarbeitende, eingeladen von
 jemandem, der kein Admin ist, sind Externe, in einer externen

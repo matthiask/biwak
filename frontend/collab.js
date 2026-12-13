@@ -81,10 +81,12 @@ function setUp(container) {
     // "Attach files" too: a file chosen before the editor takes typing
     // would be dropped
     if (attach) attach.hidden = !editable()
+    // Nothing while all is well (decided 2026-12-13 by the user: a
+    // permanent "saved as you type" was noise)
     let text = texts.collabConnecting
     if (gone) text = texts.collabGone
     else if (synced && !mayType) text = texts.collabWatching
-    else if (synced && provider.wsconnected) text = texts.collabConnected
+    else if (synced && provider.wsconnected) text = ""
     else if (synced) text = texts.collabOffline
     status.textContent = text
     report("collab", gone || provider.wsconnected)

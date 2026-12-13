@@ -190,11 +190,6 @@ class Organization(models.Model):
         max_length=20,
         choices=Kind,
         default=Kind.CLIENT,
-        help_text=_(
-            "A client organization has only clients, an external one only"
-            " staff, who see only the projects they're members of; your own"
-            " organization's staff see all-access projects."
-        ),
     )
     # Single sign-on (specs/sso.md): admins only
     signin = models.CharField(

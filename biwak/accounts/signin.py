@@ -505,10 +505,9 @@ def _activate_app(request):
         form,
         title=_("Set up an authenticator app"),
         intro=_(
-            "Scan the QR code with an authenticator app on your phone, then"
-            " enter the code it shows. From then on, signing in by code or"
-            " through Google or Microsoft asks for the app's code too; a"
-            " passkey stays enough alone."
+            "Scan the QR code with an authenticator app, then enter the code it"
+            " shows. Signing in by code, Google or Microsoft asks for it from"
+            " then on."
         ),
         cancel_url=reverse("settings") + "#sign-in",
         submit_label=_("Turn on"),

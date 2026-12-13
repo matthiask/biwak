@@ -284,9 +284,8 @@ def invite_people(request, project=None):
         form,
         title=_("Invite people"),
         intro=_(
-            "New people get a mail naming the projects and log in with a code"
-            " sent to their address; people who have an account are added."
-            " Adding someone subscribes them to nothing that exists already."
+            "New people get an invitation mail; people with an account are"
+            " added right away."
         ),
         project=project,
         cancel_url=reverse("project_people", args=[project.pk])
@@ -445,15 +444,10 @@ def invitation_withdraw(request, pk):
         return redirect(back(request, user))
     names = withdrawn_projects(withdrawn, actor=request.user)
     if withdrawn.deleted:
-        intro = _(
-            "%(name)s is removed from %(projects)s and the account is deleted:"
-            " nothing else refers to it."
-        )
+        intro = _("%(name)s is removed from %(projects)s and the account is deleted.")
     else:
         intro = _(
-            "%(name)s is removed from %(projects)s and the account is"
-            " deactivated: it stays, since something else refers to it"
-            " (comments, assignments)."
+            "%(name)s is removed from %(projects)s and the account is deactivated."
         )
     return form_response(
         request,

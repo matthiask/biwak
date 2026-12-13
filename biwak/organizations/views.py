@@ -87,7 +87,7 @@ class OrganizationForm(Confirming):
 
     name = forms.CharField(label=gettext_lazy("Name"), max_length=200)
     kind = forms.TypedChoiceField(
-        label=gettext_lazy("Kind"),
+        label=gettext_lazy("Type"),
         choices=[
             (Kind.CLIENT, gettext_lazy("Client: only clients")),
             (
@@ -334,7 +334,6 @@ def organization_edit(request, pk):
         request,
         form,
         title=_("Edit %(organization)s") % {"organization": org},
-        intro=_("A new name is shown everywhere, for everybody."),
         cancel_url=org.get_absolute_url(),
         destructive=plan is not None,
         template="organizations/organization_form.html",
@@ -431,7 +430,6 @@ def organization_delete(request, pk):
         request,
         None,
         title=_("Delete %(organization)s?") % {"organization": org},
-        intro=_("Nobody belongs to it."),
         cancel_url=org.get_absolute_url(),
         submit_label=_("Delete"),
         destructive=True,
@@ -514,8 +512,8 @@ class SignInForm(Form):
         widget=forms.RadioSelect,
         help_text=gettext_lazy(
             "Google Workspace: sign-ins count for the organization's email"
-            " domains (Google's hd). Microsoft Entra ID: for its tenant and"
-            " addresses of its domains."
+            " domains. Microsoft Entra ID: for its tenant and addresses of its"
+            " domains."
         ),
     )
     tenant_id = forms.CharField(
@@ -620,9 +618,8 @@ def organization_signin(request, pk):
         form,
         title=_("Sign-in of %(organization)s") % {"organization": org},
         intro=_(
-            "Single sign-on required: its people sign in only through the"
-            " identity provider, their passkeys are removed, sessions last 24"
-            " hours and API tokens three days after the day they were created."
+            "Single sign-on required: passkeys are removed, sessions last 24"
+            " hours and API tokens three days."
         ),
         help_page="sign-in",
         cancel_url=org.get_absolute_url(),

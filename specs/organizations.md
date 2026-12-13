@@ -257,9 +257,11 @@ audit log), delete only without people. Externals manage none
 - **Pages** (`/organizations/`, own staff only; linked from the People
   page, a project's people page and the palette's "Go to
   organizations"): the list with people and domains, an organization's
-  page with its people and its kind, and modals to create, edit (name,
-  kind: "Client organization: only clients" or "External organization:
-  only staff, …", not for the own one; and domains), merge (only into
+  page with its people and its kind (the list's badge; what the kinds
+  mean is said only in the form's choices, decided 2026-12-13 by the
+  user), and modals to create, edit (name, "Type": "Client: only
+  clients" or "External: only staff, …", not for the own one; and
+  domains), merge (only into
   one of the same kind or the own one) ("Merge…": people and domains move, the other one is deleted),
   delete and move a person ("Change organization",
   `/people/ID/organization/`, shown only where allowed). Moving decides
@@ -446,8 +448,7 @@ audit log), delete only without people. Externals manage none
   email" and "Organizations" in the page header (all quiet, icons only on
   phones). **Each row has its actions in it** (decided 2026-11-22, the
   user: the "…" menu and its modals took too many clicks): the choice of
-  `notifications.md` as a small select ("Only when tagged", "Everything
-  new") where `can_change_notify_choice()` allows it, saving
+  `notifications.md` as a small select ("Only what concerns me", "Everything") where `can_change_notify_choice()` allows it, saving
   itself on change (`frontend/save-on-change.js`,
   `[data-save-on-change]`, posting to `member_notify`; a Save button
   without JavaScript), and for own staff "Remove", which asks first in
@@ -462,12 +463,12 @@ audit log), delete only without people. Externals manage none
   through `form_response(form=None)` like the trash, POST removes; a page
   without JavaScript): "Remove Bob Example from Website?", saying
   whether Bob still sees the project (own staff in an all-access one) or
-  doesn't any more and stops hearing about it, and that Bob's open
-  to-dos in it lose Bob as assignee; for oneself "Remove yourself from
+  doesn't any more and stops hearing about it, and that Bob is
+  unassigned from its open to-dos; for oneself "Remove yourself from
   …?", then the projects page. Only own staff (`can_manage_members()`)
   remove people, anybody including themselves; clients and externals
   can't leave (403 on the page and in the API): notifications cover
-  dropping a project or not hearing about it ("Only when tagged", "No
+  dropping a project or not hearing about it ("Only what concerns me", "No
   mails", unsubscribing), and letting clients and externals leave let
   them get around the organization's decisions about who works on a
   project.
