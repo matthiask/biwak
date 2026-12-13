@@ -805,6 +805,12 @@ def list_new(request, pk):
     )
 
 
+# The project page's latest activity: a few, so that it doesn't outweigh the
+# lists beside it; "All activity" for more (decided 2026-12-13 by the user,
+# UI review: twenty ran about 1500 pixels)
+FRONT_EVENTS = 8
+
+
 def project_detail(request, pk):
     project = project_for(request, pk)
     items = Item.objects.visible_to(request.user).filter(project=project)
@@ -821,9 +827,12 @@ def project_detail(request, pk):
         .visible_to(request.user)
         .filter(project=project)
         .exclude(action=Action.REACTED)
-        .select_related("actor", "project", "item__answer")[:20]
+        .select_related("actor", "project", "item__answer")[:FRONT_EVENTS]
     )
     feed.attach(events, request.user)
+    front_messages = file_queries.front_messages(project, request.user)
+    front_files = file_queries.front_files(project, request.user)
+    root_counts = file_queries.root_counts(project, request.user)
     return render(
         request,
         "projects/project_detail.html",
@@ -857,9 +866,18 @@ def project_detail(request, pk):
                 can_add=False,
                 viewer=request.user,
             ),
-            "front_messages": file_queries.front_messages(project, request.user),
-            "front_files": file_queries.front_files(project, request.user),
-            "root_counts": file_queries.root_counts(project, request.user),
+            "front_messages": front_messages,
+            "front_files": front_files,
+            "root_counts": root_counts,
+            # One empty state instead of the sections' (decided 2026-12-13
+            # by the user, UI review)
+            "is_empty": not (
+                lists
+                or archived_count
+                or front_messages
+                or front_files
+                or any(root_counts.values())
+            ),
             "events": events,
         },
     )

@@ -337,7 +337,9 @@ with an "All messages" link (`queries.front_messages()`).
 `/projects/<pk>/files/` (the project's "Docs and files") and
 `/folders/<pk>/`, with breadcrumbs. The project page lists the five
 latest changed docs and files at any depth (`queries.front_files()`) and
-the counts of the top level's folders, docs and files.
+the counts of the top level's folders, docs and files, when there are
+any (decided 2026-12-13 by the user, UI review; an empty project shows
+one empty state, `core.md`).
 
 - **Tiles** (decided 2026-11-21: a grid, not a list in a card,
   `files/_tiles.html`, `.wb-tiles`): an icon by kind or file type, an

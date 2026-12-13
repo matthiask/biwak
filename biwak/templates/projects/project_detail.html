@@ -22,11 +22,17 @@
         </div>{% endif %}
     </div>
     <div class="wb-page-actions is-compact">
+      {% comment %}
+        The page's one link to all to-dos besides the lists' heading, on
+        phones too (decided 2026-12-13 by the user, UI review: the line
+        under "To-do lists" said it again)
+      {% endcomment %}
       <a
-        class="btn btn-sm btn-quiet wb-phone-hide"
+        class="btn btn-sm btn-quiet"
         href="{% url 'project_todos' project.pk %}"
+        title="{% translate 'All to-dos' %}"
         data-restore-filters
-      >{% icon "calendar-event" %}<span>{% translate "All to-dos" %}</span></a>
+      >{% icon "calendar-event" %}<span class="wb-label">{% translate "All to-dos" %}</span></a>
       <a
         class="btn btn-sm btn-quiet wb-phone-hide"
         href="{% url 'project_checkins' project.pk %}"
@@ -45,10 +51,7 @@
           {% icon "chevron-down" %}
         </summary>
         <div class="dropdown-menu dropdown-menu-end">
-          {% comment %}
-            What the header doesn't show on phones; not "All to-dos", which the
-            page links to twice (decided 2026-11-29, GitHub issue #10)
-          {% endcomment %}
+          {# What the header doesn't show on phones; "All to-dos" it shows #}
           <a
             class="dropdown-item wb-phone-only"
             href="{% url 'project_checkins' project.pk %}"
@@ -119,134 +122,155 @@
   <div class="row g-4">
     <div class="col-lg-8">
       {% checkins_due project %}
-      <h2 class="h5 d-flex justify-content-between align-items-center">
-        <a
-          class="text-reset text-decoration-none"
-          href="{% url 'project_todos' project.pk %}"
-        >{% translate "To-do lists" %}</a>
-        {% if can_create_lists %}<a
-            class="btn btn-sm btn-quiet"
-            href="{% url 'list_new' project.pk %}"
-            data-modal
-          >{% icon "plus-lg" %}<span>{% translate "New list" %}</span></a>{% endif %}
-      </h2>
-      <p class="small text-body-secondary mb-2">
-        {% translate "All to-dos:" %}
-        <a href="{% url 'project_todos' project.pk %}">{% translate "by list" %}</a>
-        ·
-        <a href="{% url 'project_todos' project.pk %}?grouping=due">{% translate "by due date" %}</a>
-      </p>
-      {% if lists and not project.archived_at %}{% include "items/_drop_text.html" %}{% endif %}
-      <div
-        class="list-group mb-3"
-        {% if can_manage %}
-          data-sortable-field="lists"
-          data-sortable-order="{% url 'list_order' project.pk %}"
-        {% endif %}
-      >
-        {% for list in lists %}
-          <div
-            class="list-group-item list-group-item-action d-flex justify-content-between align-items-center"
-            data-sortable-item="{{ list.pk }}"
-            {% if not project.archived_at %}data-drop-text="{% url 'list_from_text' list.pk %}"{% endif %}
-          >
-            {% comment %}
-              A long title wraps under itself, not under the handle and the icon;
-              each count stays in one piece, "overdue" moving to a line of its own
-              on phones, without the dot between them (.wb-separated)
-            {% endcomment %}
-            <a
-              class="d-flex flex-grow-1 justify-content-between align-items-center gap-2 text-reset text-decoration-none"
-              href="{{ list.get_absolute_url }}"
-            >
-              <span class="d-flex align-items-baseline gap-1 wb-break">
-                {% if can_manage %}<span
-                    class="wb-handle"
-                    data-sortable-handle
-                    title="{% translate 'Drag to move' %}"
-                  >{% icon "grip-vertical" %}</span>{% endif %}
-                {% icon "list-check" %}
-                <span>{{ list }}</span>
-              </span>
-              <span class="d-flex align-items-center gap-2">
-                <span class="wb-separated small">
-                  <span class="d-flex flex-wrap justify-content-end text-end">
-                    <span
-                      class="text-body-secondary text-nowrap"
-                    >{% blocktranslate with count=list.open_count %}{{ count }} open{% endblocktranslate %}</span>
-                    {% if list.overdue_count %}<span
-                        class="text-danger text-nowrap"
-                      >{% blocktranslate with count=list.overdue_count %}{{ count }} overdue{% endblocktranslate %}</span>{% endif %}
-                  </span>
-                </span>
-                {% client_badge list %}
-              </span>
-            </a>
+      {% if is_empty %}
+        {% comment %}
+          One empty state instead of a "No … yet" per section, counters
+          and links to nothing, with what the person may start with
+          (decided 2026-12-13 by the user, UI review)
+        {% endcomment %}
+        <div class="card mb-3" data-empty-project>
+          <div class="card-body">
+            <p class="mb-2">{% translate "No to-do lists, messages, docs or files yet." %}</p>
+            {% if can_create_lists or not project.archived_at %}
+              <div class="wb-page-actions">
+                {% if can_create_lists %}<a
+                    class="btn btn-sm btn-quiet"
+                    href="{% url 'list_new' project.pk %}"
+                    data-modal
+                  >{% icon "plus-lg" %}<span>{% translate "New list" %}</span></a>{% endif %}
+                {% if not project.archived_at %}<a
+                    class="btn btn-sm btn-quiet"
+                    href="{% url 'message_new' project.pk %}"
+                  >{% icon "plus-lg" %}<span>{% translate "New message" %}</span></a>{% endif %}
+              </div>
+            {% endif %}
           </div>
-        {% empty %}
-          <div class="list-group-item text-body-secondary">{% translate "No lists yet." %}</div>
-        {% endfor %}
-      </div>
-      {% if archived_count %}
-        <p class="small">
+        </div>
+      {% else %}
+        <h2 class="h5 d-flex justify-content-between align-items-center">
           <a
-            href="{% url 'project_todos' project.pk %}?archived=1#archived-lists"
-          >{% blocktranslate count counter=archived_count %}{{ counter }} archived list{% plural %}{{ counter }} archived lists{% endblocktranslate %}</a>
-        </p>
-      {% endif %}
-      <h2 class="h5 d-flex justify-content-between align-items-center mt-4">
-        <a
-          class="text-reset text-decoration-none"
-          href="{% url 'project_messages' project.pk %}"
-        >{% translate "Messages" %}</a>
-        {% if not project.archived_at %}
-          <a class="btn btn-sm btn-quiet" href="{% url 'message_new' project.pk %}">{% icon "plus-lg" %}<span
-            >{% translate "New message" %}</span></a>
+            class="text-reset text-decoration-none"
+            href="{% url 'project_todos' project.pk %}"
+          >{% translate "To-do lists" %}</a>
+          {% if can_create_lists %}<a
+              class="btn btn-sm btn-quiet"
+              href="{% url 'list_new' project.pk %}"
+              data-modal
+            >{% icon "plus-lg" %}<span>{% translate "New list" %}</span></a>{% endif %}
+        </h2>
+        {% if lists and not project.archived_at %}{% include "items/_drop_text.html" %}{% endif %}
+        <div
+          class="list-group mb-3"
+          {% if can_manage %}
+            data-sortable-field="lists"
+            data-sortable-order="{% url 'list_order' project.pk %}"
+          {% endif %}
+        >
+          {% for list in lists %}
+            <div
+              class="list-group-item list-group-item-action d-flex justify-content-between align-items-center"
+              data-sortable-item="{{ list.pk }}"
+              {% if not project.archived_at %}data-drop-text="{% url 'list_from_text' list.pk %}"{% endif %}
+            >
+              {% comment %}
+                A long title wraps under itself, not under the handle and the icon;
+                each count stays in one piece, "overdue" moving to a line of its own
+                on phones, without the dot between them (.wb-separated)
+              {% endcomment %}
+              <a
+                class="d-flex flex-grow-1 justify-content-between align-items-center gap-2 text-reset text-decoration-none"
+                href="{{ list.get_absolute_url }}"
+              >
+                <span class="d-flex align-items-baseline gap-1 wb-break">
+                  {% if can_manage %}<span
+                      class="wb-handle"
+                      data-sortable-handle
+                      title="{% translate 'Drag to move' %}"
+                    >{% icon "grip-vertical" %}</span>{% endif %}
+                  <span>{{ list }}</span>
+                </span>
+                <span class="d-flex align-items-center gap-2">
+                  <span class="wb-separated small">
+                    <span class="d-flex flex-wrap justify-content-end text-end">
+                      <span
+                        class="text-body-secondary text-nowrap"
+                      >{% blocktranslate with count=list.open_count %}{{ count }} open{% endblocktranslate %}</span>
+                      {% if list.overdue_count %}<span
+                          class="text-danger text-nowrap"
+                        >{% blocktranslate with count=list.overdue_count %}{{ count }} overdue{% endblocktranslate %}</span>{% endif %}
+                    </span>
+                  </span>
+                  {% client_badge list %}
+                </span>
+              </a>
+            </div>
+          {% empty %}
+            <div class="list-group-item text-body-secondary">{% translate "No lists yet." %}</div>
+          {% endfor %}
+        </div>
+        {% if archived_count %}
+          <p class="small">
+            <a
+              href="{% url 'project_todos' project.pk %}?archived=1#archived-lists"
+            >{% blocktranslate count counter=archived_count %}{{ counter }} archived list{% plural %}{{ counter }} archived lists{% endblocktranslate %}</a>
+          </p>
         {% endif %}
-      </h2>
-      <div class="list-group mb-3">
-        {% for item in front_messages %}
-          {% include "files/_message_row.html" with can_pin=False order=project.messages_order %}
-        {% empty %}
-          <div class="list-group-item text-body-secondary">{% translate "No messages yet." %}</div>
-        {% endfor %}
-      </div>
-      {# The board, like the docs and files' counts below (decided 2026-11-21) #}
-      {% if front_messages %}
-        <p class="small">
-          <a href="{% url 'project_messages' project.pk %}">{% translate "All messages" %}</a>
-        </p>
-      {% endif %}
-      <h2 class="h5 mt-4">
-        <a
-          class="text-reset text-decoration-none"
-          href="{% url 'project_files' project.pk %}"
-        >{% translate "Docs and files" %}</a>
-      </h2>
-      <div class="list-group mb-2">
-        {% for item in front_files %}
+        <h2 class="h5 d-flex justify-content-between align-items-center mt-4">
           <a
-            class="list-group-item list-group-item-action"
-            href="{{ item.get_absolute_url }}"
-          >
-            {% if item.kind == "doc" %}{% icon "file-earmark-text" %}{% else %}{% icon "file-earmark" %}{% endif %}
-            <span class="fw-semibold">{{ item|item_title }}</span>
-            {% client_badge item %}
-            <span class="small text-body-secondary">· {% short_name item.creator %} ·
-              {{ item.updated_at|moment }}</span>
-            {% include "items/_checklist_signal.html" with done=item.checklist_done total=item.checklist_total %}
-          </a>
-        {% empty %}
-          <div class="list-group-item text-body-secondary">{% translate "No docs or files yet." %}</div>
-        {% endfor %}
-      </div>
-      <p class="small">
-        <a
-          href="{% url 'project_files' project.pk %}"
-        >{% blocktranslate count counter=root_counts.folders %}{{ counter }} folder{% plural %}{{ counter }} folders{% endblocktranslate %},
-          {% blocktranslate count counter=root_counts.docs %}{{ counter }} doc{% plural %}{{ counter }} docs{% endblocktranslate %},
-          {% blocktranslate count counter=root_counts.files %}{{ counter }} file{% plural %}{{ counter }} files{% endblocktranslate %}</a>
-      </p>
+            class="text-reset text-decoration-none"
+            href="{% url 'project_messages' project.pk %}"
+          >{% translate "Messages" %}</a>
+          {% if not project.archived_at %}
+            <a class="btn btn-sm btn-quiet" href="{% url 'message_new' project.pk %}">{% icon "plus-lg" %}<span
+              >{% translate "New message" %}</span></a>
+          {% endif %}
+        </h2>
+        <div class="list-group mb-3">
+          {% for item in front_messages %}
+            {% include "files/_message_row.html" with can_pin=False order=project.messages_order %}
+          {% empty %}
+            <div class="list-group-item text-body-secondary">{% translate "No messages yet." %}</div>
+          {% endfor %}
+        </div>
+        {# The board, like the docs and files' counts below (decided 2026-11-21) #}
+        {% if front_messages %}
+          <p class="small">
+            <a href="{% url 'project_messages' project.pk %}">{% translate "All messages" %}</a>
+          </p>
+        {% endif %}
+        <h2 class="h5 mt-4">
+          <a
+            class="text-reset text-decoration-none"
+            href="{% url 'project_files' project.pk %}"
+          >{% translate "Docs and files" %}</a>
+        </h2>
+        <div class="list-group mb-2">
+          {% for item in front_files %}
+            <a
+              class="list-group-item list-group-item-action"
+              href="{{ item.get_absolute_url }}"
+            >
+              {% if item.kind == "doc" %}{% icon "file-earmark-text" %}{% else %}{% icon "file-earmark" %}{% endif %}
+              <span class="fw-semibold">{{ item|item_title }}</span>
+              {% client_badge item %}
+              <span class="small text-body-secondary">· {% short_name item.creator %} ·
+                {{ item.updated_at|moment }}</span>
+              {% include "items/_checklist_signal.html" with done=item.checklist_done total=item.checklist_total %}
+            </a>
+          {% empty %}
+            <div class="list-group-item text-body-secondary">{% translate "No docs or files yet." %}</div>
+          {% endfor %}
+        </div>
+        {% if root_counts.folders or root_counts.docs or root_counts.files %}
+          <p class="small">
+            <a
+              href="{% url 'project_files' project.pk %}"
+            >{% blocktranslate count counter=root_counts.folders %}{{ counter }} folder{% plural %}{{ counter }} folders{% endblocktranslate %},
+              {% blocktranslate count counter=root_counts.docs %}{{ counter }} doc{% plural %}{{ counter }} docs{% endblocktranslate %},
+              {% blocktranslate count counter=root_counts.files %}{{ counter }} file{% plural %}{{ counter }} files{% endblocktranslate %}</a>
+          </p>
+        {% endif %}
+      {% endif %}
       {% show_links project %}
     </div>
     <div class="col-lg-4">
@@ -261,14 +285,17 @@
         </h2>
         {% include "projects/_member_avatars.html" %}
       {% endif %}
-      <h2 class="h5">
-        <a
-          class="text-reset text-decoration-none"
-          href="{% url 'project_feed' project.pk %}"
-        >{% translate "Activity" %}</a>
-      </h2>
-      {% include "activity/_events.html" %}
-      <p class="small"><a href="{% url 'project_feed' project.pk %}">{% translate "All activity" %}</a></p>
+      {% if events %}
+        {# The latest few, not outweighing the lists (decided 2026-12-13 by the user, UI review) #}
+        <h2 class="h5">
+          <a
+            class="text-reset text-decoration-none"
+            href="{% url 'project_feed' project.pk %}"
+          >{% translate "Activity" %}</a>
+        </h2>
+        {% include "activity/_events.html" %}
+        <p class="small"><a href="{% url 'project_feed' project.pk %}">{% translate "All activity" %}</a></p>
+      {% endif %}
     </div>
   </div>
 {% endblock content %}

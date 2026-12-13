@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Biwak\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-13 10:31+0100\n"
+"POT-Creation-Date: 2026-12-13 10:58+0100\n"
 "PO-Revision-Date: 2026-11-22 14:00+0100\n"
 "Last-Translator: Biwak\n"
 "Language-Team: German\n"
@@ -9459,20 +9459,12 @@ msgid "Archived %(when)s. Everything stays readable."
 msgstr "Archiviert %(when)s. Alles bleibt lesbar."
 
 #: biwak/templates/projects/project_detail.html
+msgid "No to-do lists, messages, docs or files yet."
+msgstr "Noch keine To-do-Listen, Mitteilungen, Dokumente oder Dateien."
+
+#: biwak/templates/projects/project_detail.html
 msgid "To-do lists"
 msgstr "To-do-Listen"
-
-#: biwak/templates/projects/project_detail.html
-msgid "All to-dos:"
-msgstr "Alle To-dos:"
-
-#: biwak/templates/projects/project_detail.html
-msgid "by list"
-msgstr "nach Liste"
-
-#: biwak/templates/projects/project_detail.html
-msgid "by due date"
-msgstr "nach Fälligkeit"
 
 #: biwak/templates/projects/project_detail.html
 #, python-format
@@ -9739,6 +9731,15 @@ msgstr "bearbeitet"
 #, python-format
 msgid "Color: %(color)s"
 msgstr "Farbe: %(color)s"
+
+#~ msgid "All to-dos:"
+#~ msgstr "Alle To-dos:"
+
+#~ msgid "by list"
+#~ msgstr "nach Liste"
+
+#~ msgid "by due date"
+#~ msgstr "nach Fälligkeit"
 
 #~ msgid "Only active people can be added."
 #~ msgstr "Nur aktive Personen können hinzugefügt werden."

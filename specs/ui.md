@@ -154,7 +154,9 @@ read as a verb, binning the project).
   heights): page headers show icons only (`.wb-label` hidden, the label
   as `title`) and what isn't needed often moves into "More"
   (`.wb-phone-hide`, `.wb-phone-only`); on lists the bookmark, Edit and
-  List/Board stay, on to-dos Complete, Edit and the bookmark. Every
+  List/Board stay, on to-dos Complete, Edit and the bookmark, on
+  projects "All to-dos" and the bookmark (decided 2026-12-13 by the
+  user, UI review). Every
   item's page does this (`wb-page-actions is-compact`, `.wb-label` and a
   `title` on every button with an icon; 2026-11-22). Grids go to one
   column.

@@ -14,7 +14,21 @@ Everything else builds on this. See `SPEC.md` for the model overview.
   project".
 - A project has one message board, one root folder and any number of
   lists. Project page: the lists, the latest messages, docs and files,
-  links, and the project's activity.
+  links, and the project's latest activity. **The project page's
+  layout** (decided 2026-12-13 by the user, UI review): the activity
+  beside the lists shows the latest 8 events, then "All activity" (20
+  ran about 1500 pixels and outweighed the lists), and nothing of it
+  without events; the lists' rows have no icon each (the section says
+  they're to-do lists; docs and files keep theirs by kind); messages
+  stay below the lists. **An empty project** (no lists, archived ones
+  included, no messages, docs, files or folders the person sees; a
+  template too) shows one empty state, "No to-do lists, messages, docs
+  or files yet.", with "New list" (who may create lists, not in an
+  archived project) and "New message" (anybody, clients too, not in an
+  archived project), instead of a "No … yet" per section, the counts of
+  folders, docs and files and the activity's "Nothing yet."; the
+  folders, docs and files' counts show only when there's something to
+  count.
 - Archiving a project hides it from lists and the feed across projects
   (web and API); everything stays readable, including the project's own
   activity (`archiving.md`).

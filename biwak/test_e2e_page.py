@@ -784,10 +784,8 @@ class FiltersTest(E2ETestCase):
     def test_the_projects_all_todos_button_restores_the_filters(self):
         page = self.page
         todos = f"/projects/{self.project.pk}/todos/"
-        # The page's own links keep their query, and the page remembers it
-        self.goto(page, self.project)
-        page.get_by_role("link", name="by due date").click()
-        page.wait_for_url("**/todos/?grouping=due")
+        # The to-dos page remembers its query
+        self.goto(page, todos + "?grouping=due")
         # The header's button restores what the page remembered
         self.goto(page, self.project)
         button = page.locator(".wb-page-actions a.btn", has_text="All to-dos")
@@ -795,11 +793,11 @@ class FiltersTest(E2ETestCase):
         button.click()
         page.wait_for_url("**grouping=due*")
         expect(page.locator("#id_grouping")).to_have_value("due")
-        # Not by the link next to the heading
+        # Not the lists' heading, which keeps its own (none)
         self.goto(page, self.project)
-        expect(page.get_by_role("link", name="by list")).to_have_attribute(
-            "href", todos
-        )
+        expect(
+            page.get_by_role("link", name="To-do lists", exact=True)
+        ).to_have_attribute("href", todos)
         self.assertEqual(self.errors, [])
 
     def test_assigned_by_is_remembered_and_the_palette_opens_it_exactly(self):
