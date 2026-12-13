@@ -28,8 +28,8 @@ um eine Person zu erwähnen.
   Überschrift („Neue Gruppe“); die To-dos ausserhalb von Gruppen kommen
   zuerst. Das „…“ neben dem Namen einer Gruppe bearbeitet sie (ihren
   Namen und eine Farbe), verschiebt sie nach oben oder unten oder
-  entfernt sie; beim Entfernen bleiben ihre To-dos. Eine Farbe zeigt
-  sich als kleines Quadrat vor dem Namen. In einer langen Gruppe bleibt
+  entfernt sie; beim Entfernen bleiben ihre To-dos. Eine Farbe färbt die
+  Überschrift der Gruppe. In einer langen Gruppe bleibt
   die Überschrift beim Scrollen oben im Fenster. Ziehe eine Gruppe an
   ihrem Griff, um sie mit ihren To-dos zu verschieben.
 - **Reihenfolge:** Ziehe ein To-do an seinem Griff, um es innerhalb der

@@ -110,8 +110,9 @@ class ColorPickerTest(E2ETestCase):
 
 
 class ProjectColorTest(E2ETestCase):
-    """Project colors (specs/project-colors.md): the card's stripe, the dot
-    and the header's line are drawn, with the project's name beside them, and
+    """Project colors (specs/project-colors.md): the card's head in the
+    color's tint (decided 2026-12-13 by the user, UI review), the dot and the
+    header's line are drawn, with the project's name beside them, and
     nothing runs off the screen, on a phone and on a desktop"""
 
     SIZES = {
@@ -144,30 +145,42 @@ class ProjectColorTest(E2ETestCase):
                 expect(cards).to_have_count(2)
                 lake = page.locator(".wb-project-card", has_text="Website")
                 berry = page.locator(".wb-project-card", has_text="Wiki")
-                # The dot and the name, in text
-                expect(lake.locator(".wb-project-dot")).to_be_visible()
+                # The color's name for screen readers
                 expect(lake.locator(".wb-project-dot .visually-hidden")).to_have_text(
                     "Color: Lake"
                 )
                 expect(berry.locator(".wb-project-dot .visually-hidden")).to_have_text(
                     "Color: Berry"
                 )
-                stripes = page.evaluate(
+                # The head in the color's tint, the name in its ink
+                heads = page.evaluate(
                     """() => [...document.querySelectorAll(".wb-project-card")].map(
-                        (el) => [
-                            getComputedStyle(el).borderInlineStartColor,
-                            getComputedStyle(el).borderInlineStartWidth,
-                            getComputedStyle(el.querySelector(".wb-project-dot"))
-                                .backgroundColor,
-                        ]
+                        (card) => {
+                            const probe = document.createElement("span")
+                            const color = card.dataset.projectColor
+                            probe.style.color = `var(--wb-palette-${color}-tint-bg)`
+                            probe.style.backgroundColor =
+                                `var(--wb-palette-${color}-tint-ink)`
+                            document.body.append(probe)
+                            const want = getComputedStyle(probe)
+                            const head = card.querySelector(".wb-project-head")
+                            const link = head.querySelector(".wb-card-link")
+                            const found = [
+                                getComputedStyle(head).backgroundColor,
+                                getComputedStyle(link).color,
+                                want.color,
+                                want.backgroundColor,
+                            ]
+                            probe.remove()
+                            return found
+                        }
                     )"""
                 )
-                self.assertEqual(len(stripes), 2)
-                for stripe, width, dot in stripes:
-                    self.assertEqual(stripe, dot)
-                    self.assertNotEqual(stripe, "rgba(0, 0, 0, 0)")
-                    self.assertGreaterEqual(float(width.removesuffix("px")), 3)
-                self.assertNotEqual(stripes[0][0], stripes[1][0])
+                self.assertEqual(len(heads), 2)
+                for tint, ink, want_tint, want_ink in heads:
+                    self.assertEqual(tint, want_tint)
+                    self.assertEqual(ink, want_ink)
+                self.assertNotEqual(heads[0][0], heads[1][0])
 
                 # The project's header: the dot and the line
                 page.goto(f"{self.live_server_url}{self.project.get_absolute_url()}")

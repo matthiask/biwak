@@ -37,9 +37,9 @@ A project is the place where the work on one thing happens: to-do
 lists, messages, docs and files, check-ins, members.
 
 - **Projects** in the bar lists the projects you're a member of, and
-  those you bookmarked, as cards, with
-  your open and overdue to-dos (not those starting later, like "My
-  to-dos") and the last activity; click anywhere on
+  those you bookmarked, as cards, the name on the project's color, with
+  its members, your open and overdue to-dos (not those starting later,
+  like "My to-dos") and the last activity; click anywhere on
   a card to open the project. Bookmarked
   projects (the bookmark icon on a card) come first. "Activity" and
   "A–Z" switch the order; your choice is remembered.

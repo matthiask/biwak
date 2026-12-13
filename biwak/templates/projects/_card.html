@@ -1,32 +1,45 @@
 {% load biwak i18n %}
 {% comment %}
-  A project's card (the projects page and Home): `project` annotated by
-  `overview()`. The name's link covers the whole card (`wb-card-link`,
-  decided 2026-11-22); the bookmark button sits above it.
+  A project's card (the projects page and the bookmarks page): `project`
+  annotated by `overview()` or `discover()`. The name in a head of the
+  project color's tint, the description, the members' marks and the counts
+  below (decided 2026-12-13 by the user, UI review). The name's link covers
+  the whole card (`wb-card-link`, decided 2026-11-22); the bookmark button
+  sits above it.
 {% endcomment %}
 <div>
   <div class="card wb-project-card" {% if project.color %}data-project-color="{{ project.color }}"{% endif %}>
-    <div class="card-body">
-      <div class="d-flex justify-content-between align-items-start gap-2">
-        <h2 class="h6 mb-0 text-truncate">
-          <a
-            href="{{ project.get_absolute_url }}"
-            class="text-decoration-none wb-card-link"
-          >{% project_dot project %}{{ project }}</a>
-          {% if not project.is_all_access %}<span
-              class="text-body-secondary ms-1"
-              title="{% translate 'Limited: members only' %}"
-            >{% icon "lock" %}</span>{% endif %}
-        </h2>
-        <div class="d-flex align-items-center gap-1 wb-above-card-link">
-          {% include "bookmarks/_bookmark_button.html" with target=project is_bookmarked=project.is_bookmarked card=True %}
-        </div>
+    <div class="wb-project-head">
+      <h2 class="h6 mb-0 text-truncate">
+        <a
+          href="{{ project.get_absolute_url }}"
+          class="text-decoration-none wb-card-link"
+        >{% project_dot project %}{{ project }}</a>
+        {% if not project.is_all_access %}<span
+            class="text-body-secondary ms-1"
+            title="{% translate 'Limited: members only' %}"
+          >{% icon "lock" %}</span>{% endif %}
+      </h2>
+      <div class="d-flex align-items-center gap-1 wb-above-card-link">
+        {% include "bookmarks/_bookmark_button.html" with target=project is_bookmarked=project.is_bookmarked card=True %}
       </div>
+    </div>
+    <div class="card-body d-flex flex-column gap-2">
       {% if project.description_first_line %}
-        <p class="small text-body-secondary text-truncate mb-1">
+        <p class="small text-body-secondary text-truncate mb-0">
           {{ project.description_first_line|excerpt:160 }}
         </p>
       {% endif %}
+      {% comment %}
+        The members' marks, up to 8 and how many more: everybody who may open
+        the project may know its members (Project.people_known_to())
+      {% endcomment %}
+      {% with members=project.card_members %}{% if members %}<div class="wb-project-members">
+            {% for membership in members|slice:":8" %}{% avatar membership.user %}{% endfor %}
+            {% if members|length > 8 %}<span
+                class="small text-body-secondary ms-1"
+              >+{{ members|length|add:"-8" }}</span>{% endif %}
+          </div>{% endif %}{% endwith %}
       <div class="small d-flex flex-wrap align-items-center gap-2">
         {% if project.user_is_member is False %}
           <span class="text-body-secondary">{% translate "Not a member" %}</span>

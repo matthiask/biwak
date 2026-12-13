@@ -39,7 +39,8 @@ In einem Projekt passiert die Arbeit an einer Sache: To-do-Listen,
 Mitteilungen, Dokumente und Dateien, Check-ins, Mitglieder.
 
 - **Projekte** in der Leiste zeigt die Projekte, in denen du Mitglied
-  bist, und die mit Lesezeichen als Karten, mit deinen offenen und überfälligen To-dos (ohne die,
+  bist, und die mit Lesezeichen als Karten, den Namen auf der Farbe des
+  Projekts, mit seinen Mitgliedern, deinen offenen und überfälligen To-dos (ohne die,
   die später beginnen, wie bei „Meine To-dos“) und der
   letzten Aktivität; ein Klick irgendwo auf eine Karte öffnet das
   Projekt. Projekte mit Lesezeichen (das Lesezeichen-Symbol auf einer

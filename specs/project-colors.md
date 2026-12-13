@@ -22,8 +22,11 @@ A color per project, so projects are told apart at a glance.
 - **Suggested** for new projects (`suggested_color()`): the first color
   no active project has, else the least used; preselected in the form,
   used by the API when `color` is left out. Archiving frees a color.
-- **Shown** always with the name, never as the only signal: a stripe on
-  the project's card, a 3px line under the project page's header, and
+- **Shown** always with the name, never as the only signal: the
+  project's card has its name in a head of the color's tint (decided
+  2026-12-13 by the user, UI review, instead of a stripe on the side; as
+  a group's heading and a folder's tile), a 3px line under the project
+  page's header, and
   `{% project_dot %}` (a small rounded square, not a round dot, which
   reads as "unread", decided 2026-11-21; contrast 3:1 checked) before
   the name in the archived list, the feed across projects, search, the

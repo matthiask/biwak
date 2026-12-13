@@ -458,6 +458,47 @@ class CardsTest(OverviewTestCase):
         Event.objects.all().delete()
         Project.objects.update(last_activity_at=None, last_client_activity_at=None)
 
+    def card(self, user):
+        self.client.force_login(user)
+        content = self.client.get(reverse("projects")).content.decode()
+        return content.split("wb-project-card", 1)[1].split("</h2>", 1)[0]
+
+    def members(self, user):
+        self.client.force_login(user)
+        content = self.client.get(reverse("projects")).content.decode()
+        found = content.split('class="wb-project-members"', 1)
+        return found[1].split("</div>", 1)[0] if len(found) > 1 else ""
+
+    def test_the_members_marks_by_name_for_staff_and_clients(self):
+        # So a card has a body without a description (decided 2026-12-13
+        # by the user, UI review); clients may know a project's members
+        dora = person("Dora")
+        Membership.objects.create(project=self.project, user=dora)
+        for user in (self.ada, self.cleo):
+            marks = self.members(user)
+            names = ["Ada Example", "Cleo Example", "Dora Example"]
+            positions = [marks.index(f'aria-label="{name}"') for name in names]
+            self.assertEqual(positions, sorted(positions), user)
+
+    def test_not_who_was_deactivated_and_more_than_eight_counted(self):
+        gone = person("Gone")
+        gone.is_active = False
+        gone.save()
+        Membership.objects.create(project=self.project, user=gone)
+        self.assertNotIn("Gone", self.members(self.ada))
+        for n in range(8):
+            Membership.objects.create(project=self.project, user=person(f"P{n}"))
+        marks = self.members(self.ada)
+        self.assertEqual(marks.count("wb-avatar-sm"), 8)
+        self.assertIn("+2", marks)
+
+    def test_the_color_in_the_head(self):
+        Project.objects.filter(pk=self.project.pk).update(color="forest")
+        head = self.card(self.ada)
+        self.assertIn('data-project-color="forest"', head)
+        self.assertIn('class="wb-project-head"', head)
+        self.assertIn("Color: Forest", head)
+
     def test_card_content(self):
         with at("2026-11-20 08:00"):
             ops.create_todo(

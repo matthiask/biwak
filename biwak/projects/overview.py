@@ -4,7 +4,7 @@ fixed number of queries however many projects there are; and the ones to
 discover."""
 
 from django.db import models
-from django.db.models import Count, Exists, F, OuterRef, Q
+from django.db.models import Count, Exists, F, OuterRef, Prefetch, Q
 from django.db.models.functions import Lower
 from django.utils.translation import gettext_lazy as _
 
@@ -22,6 +22,22 @@ class ProjectOrder(models.TextChoices):
 def activity_column(user):
     """Clients see and sort by the time of what they see; staff by all"""
     return "last_client_activity_at" if user.is_client else "last_activity_at"
+
+
+def with_members(projects):
+    """``card_members``: the active members' memberships with their people,
+    by name, for the cards' marks (decided 2026-12-13 by the user, UI
+    review)"""
+    return projects.prefetch_related(
+        Prefetch(
+            "memberships",
+            queryset=Membership.objects
+            .filter(user__is_active=True)
+            .select_related("user")
+            .order_by(Lower("user__full_name"), "user__email"),
+            to_attr="card_members",
+        )
+    )
 
 
 def _annotated(user, projects):
@@ -71,7 +87,7 @@ def discover(user, *, archived=False):
     everything they open."""
     if not user.sees_all_access:
         return Project.objects.none()
-    return (
+    return with_members(
         (_archived(user) if archived else _active(user))
         .filter(user_is_member=False, is_bookmarked=False)
         .order_by(Lower("name"), "pk")
@@ -134,7 +150,7 @@ def overview(user, order=None):
         projects = projects.order_by(
             "-is_bookmarked", F("activity").desc(nulls_last=True), Lower("name"), "pk"
         )
-    projects = list(projects)
+    projects = list(with_members(projects))
     counts = {
         row["project_id"]: row
         for row in due

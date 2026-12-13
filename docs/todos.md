@@ -23,8 +23,8 @@ Type `@` in the title or the description to mention a person.
 - **Groups** are cards inside a list, each with its name as the heading
   ("New group"); the to-dos outside groups come first. The "…" next to
   a group's name edits it (its name and a color), moves it up or down
-  or removes it; removing it keeps its to-dos. A color shows as a small
-  square before the name. In a long group the heading stays at the top
+  or removes it; removing it keeps its to-dos. A color tints the group's
+  heading. In a long group the heading stays at the top
   of the window while you scroll. Drag a group by its grip to move it
   with its to-dos.
 - **Order:** drag a to-do by its grip to move it within the list or

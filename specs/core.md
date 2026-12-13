@@ -226,12 +226,14 @@ by editing built 2026-12-02.
   suggested. Set by whoever may change the group (`can_change()` on the
   list: clients in lists they created) with `ColorSwatches` in "New
   group" and "Edit the group" (the group's modal, title and color,
-  `group_edit`). Shown as a small square in the palette's fill before
-  the group's name (the project's square, `{% project_dot %}`, with the
-  color's name for screen readers) and the name in its text tone, in the
-  list and on the board (`data-group-color`, also updated live); clients
-  see it. No stripe at the top of the card (decided 2026-12-13 by the
-  user, UI review: it scrolled away on a long group). **In the list a
+  `group_edit`). Shown as the group's heading in a head of the color's
+  tint across the card's top, the name in the tint's ink, neutral grey
+  without a color, in the list and on the board (decided 2026-12-13 by
+  the user, UI review: one rule with the project cards and the folders'
+  tiles, "the color tints the head of its container"; it was a small
+  square before the name); the square, `{% project_dot %}`, stays for
+  screen readers with the color's name (`data-group-color`, also updated
+  live); clients see it. **In the list a
   group's heading sticks** to the top of the window while its to-dos
   scroll by (with or without a color), so its name and color stay in
   view; on the board it doesn't (the columns scroll inside their frame,
