@@ -155,11 +155,12 @@ class NamesTest(ReviewTestCase):
             project=self.camp, user__in=[self.bob, self.paul]
         ).delete()
         ids = [self.bob.pk, self.paul.pk, self.ada.pk]
-        self.assertEqual(_names(ids, self.pia, self.todo), "Ada Example, Bob Example")
+        # In the order given, as assigned (verification round 28)
+        self.assertEqual(_names(ids, self.pia, self.todo), "Bob Example, Ada Example")
         self.assertEqual(_names(ids, self.cleo, self.todo), "Ada Example")
         self.assertEqual(
             _names(ids, self.root, self.todo),
-            "Ada Example, Bob Example, Paul Example",
+            "Bob Example, Paul Example, Ada Example",
         )
 
     def test_the_feed_names_whom_the_reader_may_know(self):

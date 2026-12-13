@@ -657,8 +657,9 @@ class QueriesTest(ImportCase):
         # ``announce.lantern_lost()``, verification round 24; 1,708 after
         # adding members and showing items note who has them unread, to
         # ping their tabs when they come back, ``announce.lantern_found()``,
-        # verification round 25)
-        self.assertLessEqual(len(queries.captured_queries), 1708)
+        # verification round 25; 1,717 after check-in questions' and
+        # folders' titles store their mentions, verification round 28)
+        self.assertLessEqual(len(queries.captured_queries), 1717)
 
     def test_an_interrupted_run_leaves_the_activity_as_far_as_it_got(self):
         def fail(path):

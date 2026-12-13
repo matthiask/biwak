@@ -743,12 +743,13 @@ class LiveTest(E2ETestCase):
         # The clock held, so the row doesn't collapse meanwhile (seconds)
         ada.clock.pause_at(ada.evaluate("Date.now()") / 1000 + 0.1)
         ops.reopen(Item.objects.get(pk=self.todo.pk), actor=self.bob)
+        # Fetched again as after being offline (``schedule()``), as in
+        # test_a_row_completed_here_and_others_changes
+        ada.evaluate("document.body.live.socket.close()")
+        ada.clock.run_for(1100)
+        expect(ada.locator("body")).to_have_attribute("data-live-state", "connected")
+        ada.clock.run_for(400)
         fresh = ada.locator(f"#todos-none #todo-{self.todo.pk}")
-        for _ in range(30):
-            ada.clock.run_for(100)
-            if fresh.count():
-                break
-            ada.wait_for_timeout(100)
         expect(fresh).to_have_count(1)
         expect(row).to_have_count(1)
         expect(row.get_by_role("button", name="Complete")).to_be_visible()
