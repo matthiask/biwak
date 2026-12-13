@@ -1,10 +1,13 @@
 // Completing a to-do, a little celebrated (specs/celebrations.md): the
-// check pops, the title is struck through, the row fades and collapses;
-// when the last open to-do of a list is done, the list says "All done.". CSS does the moving (frontend/styles/main.css), this only
-// toggles classes. The request goes out at once and the page follows when
-// both the answer and the animation are there (the server never waits for
-// the animation). With reduced motion nothing here runs: the form is
-// submitted as it is.
+// check pops and the title is struck through. A row stays where it is,
+// checked and struck through, for a few seconds, its check reopening it in
+// place, then collapses; the page isn't loaded again (decided 2026-12-13 by
+// the user, UI review: it collapsed at once and the page reloaded). A row
+// reopened stays as it is until the page is loaded again. When the last open to-do of a
+// list is done, the list says "All done.". CSS does the moving
+// (frontend/styles/main.css), this only toggles classes. On the to-do's
+// own page the page follows the answer once the animation is there; with
+// reduced motion only rows are handled, without animations.
 
 import { csrfToken } from "./http.js"
 
@@ -34,10 +37,10 @@ function openRows(container, except) {
   )
 }
 
-async function send(form) {
+async function send(form, body = new FormData(form)) {
   const response = await fetch(form.action, {
     method: "POST",
-    body: new FormData(form),
+    body,
     credentials: "same-origin",
     headers: { "X-CSRFToken": csrfToken() },
   })
@@ -51,39 +54,68 @@ function follow(url) {
   else location.assign(url)
 }
 
+// The row in its new state, the form toggling back (live.js leaves a row
+// with is-toggled alone until the page is loaded again)
+function settle(form, row, done) {
+  const button = form.querySelector(".wb-check")
+  form.dataset.celebrate = done ? "reopen" : "complete"
+  form.querySelector("[name=done]").value = done ? "0" : "1"
+  button.title = done
+    ? button.dataset.titleReopen
+    : button.dataset.titleComplete
+  button.classList.toggle("is-done", done)
+  const title = row.querySelector(".wb-todo-title")
+  title?.classList.toggle("is-striking", done)
+  if (!done)
+    title?.classList.remove(
+      "text-decoration-line-through",
+      "text-body-secondary",
+    )
+  row.classList.add("is-toggled")
+}
+
+async function collapse(row) {
+  if (reduced.matches) {
+    row.remove()
+    return
+  }
+  row.classList.add("is-completing")
+  await ended(row, "wb-collapse")
+  row.remove()
+}
+
 async function row(form, row) {
+  clearTimeout(row.wbCollapse)
   const completing = form.dataset.celebrate === "complete"
   const check = form.querySelector(".wb-check")
   const list = row.closest(".wb-todolist")
   const lastOfList = completing && list && openRows(list, row).length === 0
-  row.classList.add(completing ? "is-completing" : "is-reopening")
-  if (!completing) check.classList.remove("is-done")
-  if (completing) {
-    check.classList.add("is-done", "is-popping")
-    row.querySelector(".wb-todo-title")?.classList.add("is-striking")
-  }
-  const request = send(form)
-  const finished = ended(row, completing ? "wb-collapse" : "wb-fade-out")
-  let url
+  // What the form says now, before it's turned around
+  const body = new FormData(form)
+  settle(form, row, completing)
+  check.classList.toggle("is-popping", completing)
   try {
-    ;[url] = await Promise.all([request, finished])
+    await send(form, body)
   } catch {
     // Offline or refused: the normal way, with the page's answer
+    settle(form, row, !completing)
     form.submit()
     return
   }
-  row.remove()
-  if (lastOfList) {
-    const place = document.getElementById("live-completed")
-    if (place && !place.querySelector(".wb-all-done")) {
-      const note = document.createElement("p")
-      note.className = "text-body-secondary wb-all-done is-new"
-      note.textContent = list.dataset.allDone
-      place.prepend(note)
-    }
+  const place = document.getElementById("live-completed")
+  if (lastOfList && place && !place.querySelector(".wb-all-done")) {
+    const note = document.createElement("p")
+    note.className = "text-body-secondary wb-all-done is-new"
+    note.textContent = list.dataset.allDone
+    place.prepend(note)
   }
-  follow(url)
+  if (!completing) place?.querySelector(".wb-all-done.is-new")?.remove()
+  delete form.dataset.busy
+  if (completing) row.wbCollapse = setTimeout(() => collapse(row), KEEP)
 }
+
+// How long a completed row stays, checked, before it collapses
+const KEEP = 5000
 
 // Shows the end state a moment before the page follows
 const HOLD = 400
@@ -131,11 +163,12 @@ async function page(form) {
 
 document.addEventListener("submit", (event) => {
   const form = event.target
-  if (!form.matches?.("[data-celebrate]") || reduced.matches) return
+  if (!form.matches?.("[data-celebrate]")) return
+  const el = form.closest(".wb-todo")
+  if (!el && reduced.matches) return
   event.preventDefault()
   if (form.dataset.busy) return
   form.dataset.busy = "1"
-  const el = form.closest(".wb-todo")
   if (el) row(form, el)
   else page(form)
 })

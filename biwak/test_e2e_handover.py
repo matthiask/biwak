@@ -94,8 +94,8 @@ class SelectingTodosTest(E2ETestCase):
         expect(bar).to_contain_text("2 selected")
         # x didn't complete anything; Shift+x does
         self.assertFalse(self.todo("One").todo.is_completed)
-        with page.expect_navigation():
-            page.keyboard.press("Shift+x")
+        page.keyboard.press("Shift+x")
+        expect(self.row(page, "Two").locator("form[data-busy]")).to_have_count(0)
         self.assertTrue(self.todo("Two").todo.is_completed)
         self.assertEqual(self.errors, [])
 

@@ -869,75 +869,120 @@ class CompletedListTest(E2ETestCase):
         # A loaded one reopens like the others
         row = rows.filter(has_text="Done 0")
         row.get_by_role("button", name="Reopen").click()
-        expect(page.locator("[data-todos] .wb-todo", has_text="Done 0")).to_have_count(
-            1
-        )
+        # In place, until the page is loaded again (specs/celebrations.md)
+        expect(row.get_by_role("button", name="Complete")).to_be_visible()
+        expect(row.locator("form[data-busy]")).to_have_count(0)
+        self.assertFalse(Item.objects.get(title="Done 0").todo.is_completed)
         self.assertFalse(self.errors)
 
 
 class CompletionTest(E2ETestCase):
-    """Completing a to-do (specs/celebrations.md): classes the script sets
-    for the animation, the row gone after it, nothing waiting on it with
-    reduced motion"""
+    """Completing a to-do (specs/celebrations.md): the row stays where it
+    is, checked and struck through, for 5 seconds, its check reopening it
+    in place, then collapses; the page isn't loaded again (decided
+    2026-12-13 by the user, UI review). The clock is Playwright's, so the
+    tests don't wait the seconds."""
 
-    def test_the_row_animates_and_is_gone_after_it(self):
+    def open_list(self, page, todos=("Plan", "Pack")):
+        todolist = self.make_list("Launch", todos=todos)
+        page.clock.install()
+        self.goto(page, todolist)
+        page.evaluate("window.notReloaded = true")
+        return todolist
+
+    def done(self, row):
+        """The answer is there: the form isn't busy anymore"""
+        expect(row.locator("form[data-busy]")).to_have_count(0)
+
+    def test_the_row_stays_checked_then_collapses(self):
         page = self.page
-        self.make_list("Launch", todos=["Plan", "Pack"])
-        self.goto(page, Item.objects.get(title="Launch"))
+        self.open_list(page)
         row = page.locator(".wb-todo", has_text="Plan")
         row.get_by_role("button", name="Complete").click()
-        expect(row).to_have_class(re.compile(r"\bis-completing\b"))
         expect(row.locator(".wb-check")).to_have_class(
             re.compile(r"\bis-done\b.*\bis-popping\b")
         )
         expect(row.locator(".wb-todo-title")).to_have_class(
             re.compile(r"\bis-striking\b")
         )
-        # Done on the server, gone from the list once the animation ended
-        expect(page.locator("[data-todos] .wb-todo", has_text="Plan")).to_have_count(0)
-        expect(page.locator("[data-todos] .wb-todo", has_text="Pack")).to_have_count(1)
+        expect(row.get_by_role("button", name="Reopen")).to_be_visible()
+        self.done(row)
         self.assertEqual(Item.objects.get(title="Plan").todo.is_completed, True)
+        page.clock.run_for(4000)
+        expect(row).to_be_visible()
+        page.clock.run_for(1500)
+        expect(row).to_have_count(0)
+        expect(page.locator("[data-todos] .wb-todo", has_text="Pack")).to_have_count(1)
         self.assertEqual(page.locator(".wb-all-done").count(), 0)
+        self.assertTrue(page.evaluate("window.notReloaded"))
+        self.assertEqual(self.errors, [])
+
+    def test_its_check_reopens_it_in_place(self):
+        page = self.page
+        self.open_list(page)
+        row = page.locator(".wb-todo", has_text="Plan")
+        row.get_by_role("button", name="Complete").click()
+        self.done(row)
+        page.clock.run_for(2000)
+        row.get_by_role("button", name="Reopen").click()
+        expect(row.locator(".wb-check")).not_to_have_class(re.compile(r"is-done"))
+        expect(row.locator(".wb-todo-title")).not_to_have_class(
+            re.compile(r"is-striking")
+        )
+        self.done(row)
+        self.assertEqual(Item.objects.get(title="Plan").todo.is_completed, False)
+        # It doesn't collapse anymore
+        page.clock.run_for(10000)
+        expect(row.get_by_role("button", name="Complete")).to_be_visible()
+        self.assertTrue(page.evaluate("window.notReloaded"))
         self.assertEqual(self.errors, [])
 
     def test_the_last_open_to_do_and_the_list_says_so(self):
         """No burst of dots (decided 2026-12-13 by the user, UI review), the
         list says it's done"""
         page = self.page
-        self.make_list("Launch", todos=["Plan"])
-        self.goto(page, Item.objects.get(title="Launch"))
+        self.open_list(page, todos=["Plan"])
         row = page.locator(".wb-todo", has_text="Plan")
         row.get_by_role("button", name="Complete").click()
-        expect(row.locator(".wb-check")).to_have_class(re.compile(r"\bis-popping\b"))
         expect(page.locator(".wb-all-done")).to_have_text("All done.")
-        # The page after the reload says it as well
-        expect(page.locator("[data-todos] .wb-todo")).to_have_count(0)
-        expect(page.locator(".wb-all-done")).to_have_text("All done.")
-        self.assertEqual(page.locator(".wb-all-done.is-new").count(), 0)
+        # Reopened: the list isn't done anymore
+        self.done(row)
+        row.get_by_role("button", name="Reopen").click()
+        expect(page.locator(".wb-all-done")).to_have_count(0)
         self.assertEqual(self.errors, [])
 
-    def test_the_keyboard_completes_with_the_animation(self):
+    def test_the_keyboard_completes_in_place(self):
         page = self.page
-        self.make_list("Launch", todos=["Plan", "Pack"])
-        self.goto(page, Item.objects.get(title="Launch"))
+        self.open_list(page)
         page.keyboard.press("j")
         page.keyboard.press("Shift+x")
-        expect(page.locator(".wb-todo.is-completing")).to_have_count(1)
-        expect(page.locator("[data-todos] .wb-todo")).to_have_count(1)
+        row = page.locator(".wb-todo", has_text="Plan")
+        expect(row.locator(".wb-check.is-done")).to_have_count(1)
+        self.done(row)
         self.assertEqual(Item.objects.get(title="Plan").todo.is_completed, True)
+        # Again: reopened
+        page.keyboard.press("Shift+x")
+        expect(row.locator(".wb-check.is-done")).to_have_count(0)
+        self.done(row)
+        self.assertEqual(Item.objects.get(title="Plan").todo.is_completed, False)
 
-    def test_reopening_only_fades(self):
+    def test_reopening_a_completed_one_keeps_it_where_it_is(self):
         page = self.page
         todolist = self.make_list("Launch", todos=["Plan"])
         ops.complete(Item.objects.get(title="Plan"), actor=self.ada)
+        page.clock.install()
         self.goto(page, todolist)
         # Shown at once, no collapsible to open (decided 2026-11-23)
         row = page.locator(".wb-completed .wb-todo", has_text="Plan")
         row.get_by_role("button", name="Reopen").click()
-        expect(row).to_have_class(re.compile(r"\bis-reopening\b"))
         expect(row.locator(".wb-check")).not_to_have_class(re.compile(r"is-popping"))
-        expect(page.locator("[data-todos] .wb-todo", has_text="Plan")).to_have_count(1)
+        expect(row.locator(".wb-todo-title")).not_to_have_class(
+            re.compile(r"line-through")
+        )
+        self.done(row)
         self.assertEqual(Item.objects.get(title="Plan").todo.is_completed, False)
+        page.clock.run_for(10000)
+        expect(row.get_by_role("button", name="Complete")).to_be_visible()
 
     def test_the_to_do_page_fills_the_check(self):
         page = self.page
@@ -956,16 +1001,17 @@ class CompletionTest(E2ETestCase):
         expect(page.get_by_role("button", name="Complete", exact=True)).to_be_visible()
         self.assertEqual(Item.objects.get(title="Plan").todo.is_completed, False)
 
-    def test_with_reduced_motion_nothing_waits(self):
+    def test_with_reduced_motion_the_same_without_moving(self):
         page = self.login(self.ada, reduced_motion="reduce")
-        self.make_list("Launch", todos=["Plan"])
-        self.goto(page, Item.objects.get(title="Launch"))
-        page.locator(".wb-todo", has_text="Plan").get_by_role(
-            "button", name="Complete"
-        ).click()
-        # The animations alone take 0.6 s, the page's reload after them
-        expect(page.locator(".wb-all-done")).to_have_text("All done.", timeout=700)
+        self.open_list(page, todos=["Plan"])
+        row = page.locator(".wb-todo", has_text="Plan")
+        row.get_by_role("button", name="Complete").click()
+        expect(row.locator(".wb-check.is-done")).to_have_count(1)
+        self.done(row)
         self.assertEqual(Item.objects.get(title="Plan").todo.is_completed, True)
+        page.clock.run_for(5500)
+        expect(row).to_have_count(0)
+        self.assertTrue(page.evaluate("window.notReloaded"))
 
 
 class RuleWidgetTest(E2ETestCase):

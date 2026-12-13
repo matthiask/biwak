@@ -22,6 +22,8 @@
     type="submit"
     class="wb-check{% if todo.todo.is_completed %} is-done{% endif %}"
     title="{% if todo.todo.is_completed %}{% translate 'Reopen' %}{% else %}{% translate 'Complete' %}{% endif %}"
+    data-title-complete="{% translate 'Complete' %}"
+    data-title-reopen="{% translate 'Reopen' %}"
   >
     {# Always there: the script fills the check before the page follows #}
     {% icon "check-lg" %}

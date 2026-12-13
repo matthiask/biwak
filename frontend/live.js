@@ -278,8 +278,8 @@ function update(current, fresh) {
     updateChildren(current, fresh)
     return
   }
-  // Completed here a moment ago, its animation (frontend/celebrate.js) ends it
-  if (current.classList.contains("is-completing")) return
+  // Completed or reopened here (frontend/celebrate.js): it stays as it is
+  if (current.classList.contains("is-toggled")) return
   if (unchanged(fresh) || normalized(current) === normalized(fresh)) return
   if (editing(current)) {
     wait(current, fresh)
@@ -316,15 +316,16 @@ function updateChildren(current, fresh) {
       child.id &&
       !ids.has(child.id) &&
       !editing(child) &&
-      !child.classList.contains("is-completing")
+      !child.classList.contains("is-toggled")
     )
       child.remove()
   }
   wanted.forEach((freshChild, index) => {
     let node = document.getElementById(freshChild.id)
     if (node && node.parentElement !== current) {
-      // Moved here from another list (a to-do into another group)
-      if (editing(node)) return
+      // Moved here from another list (a to-do into another group); not
+      // one completed or reopened here (frontend/celebrate.js)
+      if (editing(node) || node.classList.contains("is-toggled")) return
       node.remove()
       node = null
     }

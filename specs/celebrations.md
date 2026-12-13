@@ -11,7 +11,8 @@ to-do, and moves a bit more in general.
   action is done on the server, the animation only follows it. Nothing
   animates on page load.
 - **`prefers-reduced-motion: reduce` turns everything off;** the scripts
-  then don't intercept at all.
+  then don't intercept, except a to-do row's check, which behaves the
+  same without moving (below).
 - **CSS first;** JavaScript only adds or removes a class. No animation
   library, no canvas. Colors from the palette tokens.
 - **One celebration per action.** Not: confetti over the page, streaks
@@ -22,17 +23,21 @@ to-do, and moves a bit more in general.
 `frontend/celebrate.js`, `reactions.js`, `lantern.js`, keyframes in
 `main.css`.
 
-1. **Completing a to-do:** the check pops in the accent color, the
-   title strikes through, the row fades and collapses, within 0.6 s
-   (the collapse starts 0.3 s after the click; decided 2026-12-13 by the
-   user, UI review: it waited 0.45 s); on the to-do's
-   page the icon pops. `celebrate.js` takes over the submit
-   (`data-celebrate="complete|reopen"`, so Shift+x is covered): the
-   request goes out at once, and when it and the animation are done the page
-   follows the redirect, so counts, recurrences and the completed
-   section come from the server; a failed request submits the form
-   normally. Live updates leave a row with `is-completing` alone.
-   Reopening just fades back.
+1. **Completing a to-do:** the check pops in the accent color and the
+   title strikes through. A row then stays where it is, checked and
+   struck through, for 5 seconds, its check reopening it in place, and
+   collapses after them; the page isn't loaded again, on every page with
+   to-do rows (decided 2026-12-13 by the user, UI review: the row
+   collapsed at once and the page reloaded, a mis-click was gone and the
+   list jumped). Counts, the next occurrence of a repeating to-do and the
+   completed section show once the page is loaded again. A row reopened
+   (from the completed section) stays where it is, no longer struck
+   through, until then. `celebrate.js` takes over the submit
+   (`data-celebrate="complete|reopen"`, so Shift+x is covered) and turns
+   the form around; a failed request submits the form normally. Live
+   updates leave a row with `is-toggled` alone (not replaced, removed or
+   moved to another list). On the to-do's own page the icon pops and the
+   page follows the redirect.
 2. **The last open to-do of a list:** "All done." when the whole list
    is done. No burst of dots (cut, decided 2026-12-13 by the user, UI
    review: decoration; the row collapses like any other).

@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Biwak\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-13 13:07+0100\n"
+"POT-Creation-Date: 2026-12-13 13:45+0100\n"
 "PO-Revision-Date: 2026-11-22 14:00+0100\n"
 "Last-Translator: Biwak\n"
 "Language-Team: German\n"
@@ -9197,7 +9197,7 @@ msgstr "Dialoge und Menüs schliessen, die aktuelle Zeile oder die Auswahl aufhe
 msgid "Limited: members only"
 msgstr "Eingeschränkt: nur Mitglieder"
 
-#: biwak/templates/projects/_card.html
+#: biwak/templates/projects/_card.html biwak/templates/projects/_home_row.html
 msgid "Not a member"
 msgstr "Nicht Mitglied"
 

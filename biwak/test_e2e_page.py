@@ -502,9 +502,11 @@ class KeyboardTest(E2ETestCase):
         page.keyboard.press("j")
         page.keyboard.press("j")
         expect(current).to_contain_text("Two")
-        # The check fills at once, the page follows the animation
-        with page.expect_navigation():
-            page.keyboard.press("Shift+x")
+        # The check fills, the row stays a moment (specs/celebrations.md)
+        page.keyboard.press("Shift+x")
+        two = page.locator(".wb-todo", has_text="Two")
+        expect(two.locator(".wb-check.is-done")).to_have_count(1)
+        expect(two.locator("form[data-busy]")).to_have_count(0)
         self.assertEqual(Item.objects.get(title="Two").todo.is_completed, True)
         self.assertEqual(Item.objects.get(title="One").todo.is_completed, False)
         # o opens it
@@ -877,7 +879,9 @@ class HomeTest(E2ETestCase):
         row = page.locator(".wb-todo", has_text="Plan")
         expect(row).to_be_visible()
         row.get_by_role("button", name="Complete").click()
-        expect(row).to_have_count(0)
+        # Checked in place, gone after a moment (specs/celebrations.md)
+        expect(row.get_by_role("button", name="Reopen")).to_be_visible()
+        expect(row).to_have_count(0, timeout=8000)
         self.assertEqual(page.url, f"{self.live_server_url}/")
         expect(page.locator("[data-home=due]")).to_contain_text("Pack")
         self.assertEqual(Item.objects.get(title="Plan").todo.is_completed, True)

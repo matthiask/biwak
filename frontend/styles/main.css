@@ -1518,21 +1518,11 @@ html:not(.js) .wb-handle {
   }
 }
 
-@keyframes wb-fade-out {
-  to {
-    opacity: 0;
-  }
-}
-
-/* After the strike (0.25 s) and a breath: 0.6 s in all (specs/ui.md) */
+/* A completed row collapses after it stayed a few seconds
+   (frontend/celebrate.js) */
 .wb-todo.is-completing {
   pointer-events: none;
-  animation: wb-collapse 0.3s ease-in 0.3s forwards;
-}
-
-.wb-todo.is-reopening {
-  pointer-events: none;
-  animation: wb-fade-out 0.2s ease-out forwards;
+  animation: wb-collapse 0.3s ease-in forwards;
 }
 
 @keyframes wb-fade-in {
@@ -1550,7 +1540,6 @@ html:not(.js) .wb-handle {
   .bi.is-popping,
   .wb-todo-title.is-striking,
   .wb-todo.is-completing,
-  .wb-todo.is-reopening,
   .wb-all-done.is-new {
     animation: none;
   }
