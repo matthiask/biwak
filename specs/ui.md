@@ -307,6 +307,15 @@ read as a verb, binning the project).
   borders `#6b6c74`, ink `#e4e5e8`; no violet, nothing warm.
   `biwak/accounts/test_palette.py` checks text AA and the fields'
   borders 3:1 on page and cards.
+- **Two shadows, a few radii** (decided 2026-12-13 by the user, UI
+  review): `--wb-shadow` for resting cards, `--wb-shadow-float` for all
+  that floats (menus, the reaction picker, the people picker's and the
+  combobox's lists, the editor's link field and table bar, dialogs, the
+  palette, the modal, the connection and refusal banners, the selection
+  bar, the client tab, the skip link), neutral black, stronger in dark
+  mode. Radii are `--bs-border-radius`, `-sm`, `-lg`, `-pill` or 50%;
+  the project color's small square (`0.15em`, it scales with the text)
+  and the project page's thin line stay as they are.
 - **Colors are palette tokens** (`--wb-palette-*`, `--wb-accent-*`),
   never hard-coded violet; the clients' amber stays out of the palette
   (`keyboard.md`, "The palette of colors").

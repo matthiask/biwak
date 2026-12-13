@@ -21,7 +21,11 @@
   /* Stronger than the cards' borders, 3:1 on the page and on cards */
   --wb-field-border: #868c96;
   --wb-surface-border: #e2e5e9;
+  /* Two shadows (decided 2026-12-13 by the user, UI review): resting
+     cards, and what floats above the page (menus, dialogs, pickers, the
+     palette, banners) */
   --wb-shadow: 0 1px 2px rgb(0 0 0 / 0.05);
+  --wb-shadow-float: 0 0.5rem 1.5rem rgb(0 0 0 / 0.12);
   /* Behind dialogs */
   --wb-backdrop: rgb(15 17 20 / 0.45);
 }
@@ -59,6 +63,7 @@ body {
   --wb-field-border: #6b6c74;
   --wb-surface-border: #2f2f34;
   --wb-shadow: none;
+  --wb-shadow-float: 0 0.5rem 1.5rem rgb(0 0 0 / 0.5);
   /* Dimming a dark page needs more */
   --wb-backdrop: rgb(0 0 0 / 0.7);
 }
@@ -434,7 +439,7 @@ body {
   border-radius: var(--bs-border-radius);
   background: var(--wb-surface);
   color: var(--bs-body-color);
-  box-shadow: 0 0.125rem 0.5rem rgb(0 0 0 / 0.2);
+  box-shadow: var(--wb-shadow-float);
   transform: translateY(-200%);
 }
 
@@ -449,6 +454,7 @@ body {
 .dropdown-menu {
   --bs-dropdown-bg: var(--wb-surface);
   --bs-dropdown-link-active-bg: var(--wb-accent-fill);
+  box-shadow: var(--wb-shadow-float);
 }
 
 .list-group {
@@ -475,7 +481,7 @@ body {
   gap: 0.4rem;
   padding: 0.25rem 0.6rem 0.25rem 0.4rem;
   border: 1px solid var(--wb-field-border);
-  border-radius: 2rem;
+  border-radius: var(--bs-border-radius-pill);
   cursor: pointer;
 }
 
@@ -1032,7 +1038,7 @@ h3,
   font-size: 0.8125rem;
   font-weight: 600;
   white-space: nowrap;
-  box-shadow: 0 0.125rem 0.5rem rgb(0 0 0 / 0.15);
+  box-shadow: var(--wb-shadow-float);
 }
 
 /* Below the bar, which takes two rows on small screens */
@@ -1303,7 +1309,7 @@ html:not(.js) .wb-handle {
   align-items: center;
   justify-content: center;
   border: 1.5px solid var(--bs-secondary-color);
-  border-radius: 0.25rem;
+  border-radius: var(--bs-border-radius-sm);
   background: var(--wb-field-bg);
   color: var(--bs-body-color);
   padding: 0;
@@ -1744,7 +1750,7 @@ html:not(.js) .wb-handle {
   display: inline-block;
   padding: 0.125rem 0.5rem;
   border: 1px solid var(--wb-field-border);
-  border-radius: 1rem;
+  border-radius: var(--bs-border-radius-pill);
   font-size: 0.8rem;
   cursor: pointer;
 }
@@ -1873,7 +1879,7 @@ html:not(.js) .wb-handle {
   top: -1.15em;
   left: -1px;
   padding-inline: 0.2rem;
-  border-radius: 0.2rem;
+  border-radius: var(--bs-border-radius-sm);
   color: #fff;
   font-size: 0.75rem;
   font-style: normal;
@@ -1910,7 +1916,7 @@ img.wb-attachment-image {
   min-width: 14rem;
   max-width: min(28rem, 100%);
   margin-top: 0.25rem;
-  box-shadow: 0 4px 12px rgba(16, 24, 40, 0.12);
+  box-shadow: var(--wb-shadow-float);
 }
 
 .wb-mentions .list-group-item {
@@ -2033,7 +2039,7 @@ button.wb-signal:hover {
   line-height: 1;
   background: var(--wb-surface);
   border: 1px solid var(--bs-border-color);
-  border-radius: 1rem;
+  border-radius: var(--bs-border-radius-pill);
 }
 
 .wb-reaction.is-words {
@@ -2050,7 +2056,7 @@ button.wb-signal:hover {
   display: inline-flex;
   align-items: center;
   border: 1px solid var(--bs-primary);
-  border-radius: 1rem;
+  border-radius: var(--bs-border-radius-pill);
   background: var(--wb-primary-bg);
 }
 
@@ -2095,6 +2101,7 @@ button.wb-signal:hover {
 .wb-reaction-picker {
   position: absolute;
   z-index: 10;
+  box-shadow: var(--wb-shadow-float);
   width: max-content;
   max-width: 80vw;
 }
@@ -2308,7 +2315,7 @@ button.wb-signal:hover {
   display: inline-flex;
   padding: 0.2rem;
   border: 2px solid transparent;
-  border-radius: 0.4rem;
+  border-radius: var(--bs-border-radius);
   cursor: pointer;
 }
 
@@ -2333,7 +2340,7 @@ button.wb-signal:hover {
   width: 1.5rem;
   height: 1.5rem;
   margin: 0;
-  border-radius: 0.25rem;
+  border-radius: var(--bs-border-radius-sm);
 }
 
 /* None: an empty square, struck through */
@@ -2418,8 +2425,8 @@ button.wb-signal:hover {
   color: var(--bs-body-color);
   background: var(--wb-surface);
   border: 1px solid var(--wb-surface-border);
-  border-radius: var(--bs-border-radius-lg, 0.75rem);
-  box-shadow: 0 1rem 3rem rgba(0, 0, 0, 0.3);
+  border-radius: var(--bs-border-radius-lg);
+  box-shadow: var(--wb-shadow-float);
 }
 
 .wb-dialog::backdrop {
@@ -2611,7 +2618,7 @@ button.wb-signal:hover {
   position: absolute;
   z-index: 20;
   width: min(24rem, 100%);
-  box-shadow: 0 4px 12px rgba(16, 24, 40, 0.12);
+  box-shadow: var(--wb-shadow-float);
 }
 
 /* The bar of the table the cursor is in (frontend/editor/tables.js):
@@ -2627,7 +2634,7 @@ button.wb-signal:hover {
   background: var(--wb-surface);
   border: 1px solid var(--wb-surface-border);
   border-radius: var(--bs-border-radius);
-  box-shadow: 0 4px 12px rgba(16, 24, 40, 0.12);
+  box-shadow: var(--wb-shadow-float);
 }
 
 .wb-table-bar .btn[aria-pressed="true"] {
@@ -2856,7 +2863,7 @@ button.wb-signal:hover {
   background: var(--wb-surface);
   border: 1px solid var(--wb-surface-border);
   border-radius: var(--bs-border-radius-lg);
-  box-shadow: var(--bs-box-shadow-lg);
+  box-shadow: var(--wb-shadow-float);
 }
 
 /* Forms with long texts (a project's or list's description) get more
@@ -3040,7 +3047,7 @@ body:has(.wb-modal[open]) {
   background: var(--bs-warning-bg-subtle);
   border: 1px solid var(--bs-warning-border-subtle);
   border-radius: var(--bs-border-radius);
-  box-shadow: 0 0.5rem 1.5rem rgba(0, 0, 0, 0.18);
+  box-shadow: var(--wb-shadow-float);
   translate: -50% 0;
 }
 
@@ -3071,7 +3078,7 @@ body:has(.wb-selection-bar:not([hidden])) .wb-connection {
   width: max-content;
   max-width: calc(100vw - 2rem);
   margin: 0;
-  box-shadow: 0 0.5rem 1.5rem rgba(0, 0, 0, 0.18);
+  box-shadow: var(--wb-shadow-float);
   translate: -50% 0;
   cursor: pointer;
 }
@@ -3110,7 +3117,7 @@ body:has(.wb-selection-bar:not([hidden])) .wb-refusal {
   align-items: center;
   gap: 0.25rem;
   padding: 0.0625rem 0.25rem 0.0625rem 0.5rem;
-  border-radius: 1rem;
+  border-radius: var(--bs-border-radius-pill);
   background: var(--bs-primary);
   color: #fff;
   font-size: 0.8rem;
@@ -3847,7 +3854,7 @@ a.is-drop-target,
   border: 1px solid var(--wb-surface-border);
   border-radius: var(--bs-border-radius);
   background: var(--wb-surface);
-  box-shadow: 0 0.5rem 1.5rem rgba(0, 0, 0, 0.18);
+  box-shadow: var(--wb-shadow-float);
   translate: -50% 0;
 }
 
