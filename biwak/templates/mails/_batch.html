@@ -1,6 +1,6 @@
 {% load i18n %}
 {% comment %}Files uploaded together (activity.mails._batch): the line, the files, the folder.{% endcomment %}
-{% if is_client_visible %}
+{% if is_client_visible and not to_client %}
   <p style="background: #ffe14d; color: #222; padding: 6px 10px; font-weight: 600">
     {% translate "Clients can see this." %}
   </p>

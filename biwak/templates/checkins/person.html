@@ -4,7 +4,8 @@
 
 {% block content %}
   {% include "_breadcrumbs.html" with project=item.project parent=item %}
-  <h1 class="wb-title">{{ person.display_name }} {% client_badge item %}</h1>
+  <h1 class="wb-title">{{ person.display_name }}</h1>
+  {% include "items/_client_tab.html" %}
   {% for answer in answers %}
     <div class="card mb-2" id="answer-{{ answer.pk }}">
       <div class="card-body">

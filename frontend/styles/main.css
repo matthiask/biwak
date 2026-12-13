@@ -1003,28 +1003,44 @@ h3,
   text-decoration: none;
 }
 
-/* Visible to clients (specs/access.md): bright yellow, impossible to miss */
+/* Visible to clients (specs/access.md): the clients' yellow, never another
+   palette color. Bright for the tab at the window's edge; a pale tint with
+   a dark yellow border for the badge and the banner, so that they don't
+   outshine "Overdue", the titles or the dialog's Save (decided 2026-12-13
+   by the user). Text on the tint: 8.6:1 light, 11.2:1 dark (AA) */
 :root,
 [data-bs-theme="light"] {
   --wb-client-bg: #ffe14d;
   --wb-client-ink: #3d3000;
+  --wb-client-tint-bg: #fff5c2;
+  --wb-client-tint-ink: #574400;
+  --wb-client-tint-border: #d9b400;
 }
 
 [data-bs-theme="dark"] {
   --wb-client-bg: #ffd60a;
   --wb-client-ink: #1f1800;
+  --wb-client-tint-bg: #342c06;
+  --wb-client-tint-ink: #ffe680;
+  --wb-client-tint-border: #8f7400;
 }
 
+/* The border inset, so that the badge stays as tall as the others */
 .wb-client-badge {
-  background: var(--wb-client-bg);
-  color: var(--wb-client-ink);
+  background: var(--wb-client-tint-bg);
+  color: var(--wb-client-tint-ink);
+  box-shadow: inset 0 0 0 1px var(--wb-client-tint-border);
   font-weight: 600;
+}
+
+.wb-client-badge .bi {
+  margin-inline-end: 0.25em;
 }
 
 .wb-client-banner {
-  background: var(--wb-client-bg);
-  color: var(--wb-client-ink);
-  font-weight: 600;
+  background: var(--wb-client-tint-bg);
+  color: var(--wb-client-tint-ink);
+  border: 1px solid var(--wb-client-tint-border);
   padding: 0.5rem 0.875rem;
   border-radius: var(--bs-border-radius);
   margin-bottom: 1rem;

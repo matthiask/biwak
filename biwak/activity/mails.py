@@ -639,12 +639,18 @@ def build_mail(user, *, subject, template, context, from_name="Biwak", headers=N
     """A mail to the person, plain text and HTML (``template`` plus ``.txt``
     and ``.html``), from ``"from_name" <DEFAULT_FROM_EMAIL>``, with a
     ``Message-ID`` (unless ``headers`` bring one) and ``Auto-Submitted``.
-    The templates' ``can_reply`` says whether it has a ``Reply-To``."""
+    The templates' ``can_reply`` says whether it has a ``Reply-To``,
+    ``to_client`` whether it goes to a client, who isn't told "Clients can
+    see this." (decided 2026-12-13 by the user: everything a client sees
+    is visible to them)."""
     headers = {
         "Message-ID": make_msgid(domain=host()),
         "Auto-Submitted": "auto-generated",
     } | (headers or {})
-    context = context | {"can_reply": "Reply-To" in headers}
+    context = context | {
+        "can_reply": "Reply-To" in headers,
+        "to_client": user.is_client,
+    }
     message = EmailMultiAlternatives(
         subject,
         render_to_string(f"{template}.txt", context),

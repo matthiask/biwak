@@ -9,7 +9,9 @@ people, ``people_visible_to()`` (the members rule: clients only learn about
 the members of their projects). Titles are shown as the pages show them
 (``Item.shown_title``): mentions with the current name for those who may
 know the person, else the label (found 2026-12-11, verification round 26);
-a query or two per hit with a mention."""
+a query or two per hit with a mention. ``visible_to_clients`` is the
+clients' badge, which clients never see (decided 2026-12-13 by the user,
+specs/access.md, "Making it obvious")."""
 
 from django.db.models import BooleanField, Case, Q, When
 from django.db.models.functions import Lower
@@ -118,7 +120,7 @@ def jumps(user, terms):
             "context": item.project.name,
             **color_of(item.project),
             "archived": item.out_of_the_way,
-            "visible_to_clients": item.is_client_visible,
+            "visible_to_clients": item.is_client_visible and not user.is_client,
         })
     people = people_visible_to(user).filter(is_active=True)
     for word in words:
@@ -204,7 +206,7 @@ def bookmarks(user):
                 "context": item.project.name,
                 **color_of(item.project),
                 "archived": item.project.archived_at is not None,
-                "visible_to_clients": item.is_client_visible,
+                "visible_to_clients": item.is_client_visible and not user.is_client,
                 "due": due_label(item),
             })
         else:

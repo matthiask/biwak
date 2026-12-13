@@ -633,18 +633,30 @@ def icon(name):
     return format_html('<i class="bi bi-{}" aria-hidden="true"></i>', name)
 
 
-@register.simple_tag
-def client_badge(item):
-    """The bright badge on everything visible to clients (specs/access.md):
-    items, and links, which have a flag of their own"""
+def shows_client_markers(user):
+    """Whether ``user`` sees the clients' badge, tab and banner: not
+    clients, for whom everything they see is visible to them (decided
+    2026-12-13 by the user, specs/access.md, "Making it obvious")"""
+    return not getattr(user, "is_client", False)
+
+
+@register.simple_tag(takes_context=True)
+def client_badge(context, item):
+    """The clients' yellow badge on everything visible to clients
+    (specs/access.md): items, and links, which have a flag of their own.
+    Not for clients"""
+    request = context.get("request")
+    if not shows_client_markers(getattr(request, "user", None)):
+        return ""
     visible = getattr(item, "is_client_visible", None)
     if visible is None:
         visible = item.visible_to_clients
     if not visible:
         return ""
     return format_html(
-        '<span class="badge wb-client-badge" title="{}">{}</span>',
+        '<span class="badge wb-client-badge" title="{}">{}{}</span>',
         gettext("Clients can see this"),
+        icon("eye"),
         gettext("Clients"),
     )
 

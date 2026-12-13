@@ -89,8 +89,9 @@ class MoreMenuTest(TestCase):
                 self.assertNotIn(reverse("switch", args=[item.pk]), html)
                 self.assertNotIn(reverse("item_history", args=[item.pk]), html)
                 self.assertNotIn("Hide from clients", html)
-                # The tab stays
-                self.assertIn("Clients can see this.", html)
+                # Nor the tab: for clients everything is visible to them
+                # (decided 2026-12-13 by the user)
+                self.assertNotIn("Clients can see this.", html)
 
     def test_creating_visible_stays(self):
         self.client.force_login(self.ada)

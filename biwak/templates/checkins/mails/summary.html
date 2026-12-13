@@ -6,7 +6,7 @@
     <title>{{ title }}</title>
   </head>
   <body style="font-family: system-ui, sans-serif; font-size: 15px; line-height: 1.5; color: #222">
-    {% if item.is_client_visible %}
+    {% if item.is_client_visible and not to_client %}
       <p style="background: #ffe14d; color: #222; padding: 6px 10px; font-weight: 600">
         {% translate "Clients can see this." %}
       </p>

@@ -103,6 +103,21 @@ class MailsTest(MailsBase):
         # Nothing twice
         self.assertEqual(self.send(now + dt.timedelta(minutes=20)), 0)
 
+    def test_clients_arent_told_clients_can_see_it(self):
+        """Everything a client sees is visible to them: their mails don't
+        start with "Clients can see this." (decided 2026-12-13 by the user),
+        staff's still do"""
+        subscribe(self.cleo, self.todo)
+        self.act(lambda: ops.add_comment(self.todo, author=self.ada, content="One"))
+        self.send(timezone.now() + dt.timedelta(minutes=11))
+        to_cleo = next(m for m in mail.outbox if m.to == [self.cleo.email])
+        to_bob = next(m for m in mail.outbox if m.to == [self.bob.email])
+        self.assertNotIn("Clients can see this", to_cleo.body)
+        self.assertNotIn("Clients can see this", to_cleo.alternatives[0].content)
+        self.assertIn("One", to_cleo.body)
+        self.assertTrue(to_bob.body.startswith("Clients can see this."))
+        self.assertIn("Clients can see this", to_bob.alternatives[0].content)
+
     def test_newest_change_delays(self):
         self.act(lambda: ops.add_comment(self.todo, author=self.ada, content="One"))
         Notification.objects.update(created_at=timezone.now() - dt.timedelta(minutes=5))

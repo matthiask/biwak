@@ -842,8 +842,28 @@ the user, verification round 2, `new_list_visible()`). Tests:
 
 ## Making it obvious
 
-Like Basecamp's bright yellow:
+Like Basecamp's bright yellow, quieter where it repeats (decided
+2026-12-13 by the user, after a review of the interface: the saturated
+pill on every row outshone "Overdue" and the titles on Home). The badge
+and the banner are a pale yellow tint with dark yellow ink and a thin
+dark yellow border, the badge with the tab's `eye` before "Clients"
+(`--wb-client-tint-*`, light `#574400` on `#fff5c2`, 8.6:1; dark
+`#ffe680` on `#342c06`, 11.2:1). The tab keeps the bright yellow
+(`--wb-client-bg`): it's the only marker on an item's page, small at the
+window's edge, and a pale tint would vanish against the stone page.
+Yellow stays the clients' alone, never a palette color.
 
+- **For staff only** (decided 2026-12-13 by the user): clients never see
+  the badge, the tab or the banner; for them everything they see is
+  visible to them, so the markers say nothing (`client_badge` takes the
+  viewer from the context, the tab and the banner check
+  `request.user.is_client`; the palette's results send
+  `visible_to_clients` false to clients; live updates fetch the page
+  through its view, so they follow). The API and the CLI keep
+  `visible_to_clients` (`biwak/test_client_markers.py`). Mails to
+  clients don't start with "Clients can see this." either (the
+  templates' `to_client`, `build_mail()`; decided 2026-12-13 by the
+  user), staff's still do.
 - A badge on everything visible to clients wherever it's listed (lists,
   to-dos, messages, docs, files, search results, the to-dos by date); not
   in the feed and the lantern (`feed.md`).
@@ -851,7 +871,10 @@ Like Basecamp's bright yellow:
   something visible to clients shows a slim tab at the window's right
   edge that stays while scrolling, "Clients can see this."
   (`items/_client_tab.html`, `.wb-client-tab`), instead of a banner
-  taking a line of the page. No banner above the comment form. Forms in
+  taking a line of the page. No banner above the comment form, and no
+  badge in the page's heading next to the tab (decided 2026-12-13 by the
+  user: the same state shown twice; rows keep theirs). The check-in's
+  answers by one person have the tab too. Forms in
   modals keep the banner (`items/_client_banner.html`): the dialog
   covers the page. Forms on pages of their own (without JavaScript, the
   edit pages of messages, files and check-ins) have the tab (decided

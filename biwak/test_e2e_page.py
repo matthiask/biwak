@@ -436,7 +436,7 @@ class KeyboardTest(E2ETestCase):
         self.assertTrue(page.evaluate("!!document.activeElement.closest('main')"))
 
     def test_the_clients_badge_is_the_pages_badge(self):
-        """Yellow "Clients" like everywhere on the pages"""
+        """Yellow "Clients" with the eye like everywhere on the pages"""
         self.make_list("Launch plan for the hut with a rather long title", visible=True)
         page = self.page
         self.goto(page, self.project)
@@ -446,6 +446,7 @@ class KeyboardTest(E2ETestCase):
         badge = option.locator(".badge")
         expect(badge).to_have_text("Clients")
         expect(badge).to_have_class(re.compile(r"\bwb-client-badge\b"))
+        expect(badge.locator(".bi-eye")).to_have_count(1)
 
     def test_search_is_an_entry(self):
         page = self.page
