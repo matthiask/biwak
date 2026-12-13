@@ -80,7 +80,7 @@
   {% else %}
     {% for key, label, todos in sections %}
       <section class="mb-4" id="due-{{ key }}" data-section="{{ key }}">
-        <h2 class="h6{% if key == 'overdue' %} text-danger{% endif %}">{{ label }}</h2>
+        <h2 class="h6 wb-subheading{% if key == 'overdue' %} text-danger{% endif %}">{{ label }}</h2>
         <div class="card card-body py-2">
           {% for todo in todos %}{% include "items/_due_row.html" with section=key %}{% endfor %}
         </div>

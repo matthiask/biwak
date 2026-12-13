@@ -117,6 +117,13 @@ read as a verb, binning the project).
 ## Layout
 
 - **Page headers:** all actions in one row at the `btn-sm` height.
+- **The type scale** (decided 2026-12-13 by the user, UI review, of
+  three variants: "clearer scale"; a compact one was too cramped, a
+  roomier one wasteful): the page's title (`h1`) leads at 1.75rem,
+  sections (`.h5`) are quieter at 1.05rem, and the sections by date under
+  them (Home's Overdue, Today, Next week, the to-dos by due date, the
+  activity's days: `.wb-subheading`) small in the secondary color,
+  Overdue in danger ink. Rows keep their spacing.
 - **One primary button:** the button creating what a page is about is
   primary when it's the page's one such action (new project, message,
   check-in); elsewhere it's quiet (`btn-quiet`). The chosen part of a

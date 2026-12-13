@@ -1,6 +1,6 @@
 {% load biwak i18n %}
 {% for day, label, entries in days %}
-  <h2 class="h6 mt-4 text-body-secondary">
+  <h2 class="h6 wb-subheading mt-4">
     {% if label %}{{ label }} · {% endif %}{{ day|dateformat:"WEEKDAY_DATE_FORMAT" }}
   </h2>
   <ul class="list-unstyled">

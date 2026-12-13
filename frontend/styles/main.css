@@ -577,10 +577,28 @@ a {
   column-gap: 0.5rem;
 }
 
+/* The type scale (decided 2026-12-13 by the user, UI review: the page's
+   title leads, sections are quieter, the date sections smaller still) */
 h1,
 .h1 {
-  font-size: 1.5rem;
-  font-weight: 600;
+  font-size: 1.75rem;
+  font-weight: 650;
+  letter-spacing: -0.015em;
+}
+
+.h5 {
+  font-size: 1.05rem;
+}
+
+/* The sections by date under a heading (Home, the to-dos by due date, the
+   activity's days): small, the secondary color, Overdue in danger ink */
+.wb-subheading {
+  font-size: 0.75rem;
+  letter-spacing: 0.02em;
+}
+
+.wb-subheading:not(.text-danger) {
+  color: var(--bs-secondary-color);
 }
 h2,
 .h2 {
