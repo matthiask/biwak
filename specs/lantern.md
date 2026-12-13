@@ -72,7 +72,9 @@ verification round 2).
   creator's within the minute joins it, everybody named once in the
   assignment lines' way ("Dan added it and assigned you, Cleo.", not a
   line per assignment; `mails.join_creations()`, decided 2026-12-13 by
-  the user, verification round 27). The line sits at the creation's
+  the user, verification round 27), in the order they were assigned, as
+  every assignment line in the lantern and the mails (`mails._names()`;
+  by the people's IDs before, found 2026-12-13, verification round 28). The line sits at the creation's
   place, below what happened between the creation and a later
   assignment; the joining stops at the first removal from the to-do
   within the minute (what's assigned after it is its own line), and

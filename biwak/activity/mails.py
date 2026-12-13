@@ -143,8 +143,12 @@ def _attachment_urls(text, item, keys):
 
 def _names(ids, user, item):
     """The people the reader may know (clients and externals: members,
-    specs/access.md)"""
-    people = item.project.people_known_to(user, User.objects.filter(pk__in=ids))
+    specs/access.md), in the order of ``ids``"""
+    order = {pk: n for n, pk in enumerate(ids)}
+    people = sorted(
+        item.project.people_known_to(user, User.objects.filter(pk__in=ids)),
+        key=lambda person: order[person.pk],
+    )
     return ", ".join(_("you") if person == user else str(person) for person in people)
 
 

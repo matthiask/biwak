@@ -972,3 +972,11 @@ class CreatedAndAssignedTest(MailsBase):
         body = self.body()
         self.assertIn("Ada Example added it (and mentioned you).", body)
         self.assertNotIn("assigned", body)
+
+    def test_in_the_assignees_order(self):
+        """Named in the order they were assigned, not by the people's IDs"""
+        dan = person("Dan")
+        self.create(assignees=[dan, self.bob])
+        self.assertIn(
+            "Ada Example added it and assigned Dan Example, you.", self.body()
+        )
