@@ -1,10 +1,14 @@
 """The question before deactivating says what's left to hand over, only in
 projects the person asking can open (specs/handover.md)"""
 
+from urllib.parse import urlencode
+
 from django.test import TestCase
+from django.urls import reverse
 from django.utils import timezone
 
 from biwak.items import operations as ops
+from biwak.items.models import Item, Kind
 from biwak.organizations import activation
 from biwak.test_utils import assert_modal, person, project
 
@@ -45,6 +49,35 @@ class WhatIsLeftTest(TestCase):
         left = activation.what_is_left(self.gil, viewer=self.gil)
         self.assertEqual(left.open_todos, 3)
         self.assertEqual(left.only_staff_in, [self.secret, self.website])
+
+    def test_handed_over_afterwards(self):
+        """The question says "Their to-dos can be handed over afterwards
+        too.": deactivated, their open to-dos are still found by the
+        question's link and reassigned like any others"""
+        self.client.force_login(self.root)
+        self.client.post(f"/people/{self.gil.pk}/deactivate/")
+        self.gil.refresh_from_db()
+        self.assertFalse(self.gil.is_active)
+        response = self.client.get(f"/todos/?assignee={self.gil.pk}")
+        self.assertContains(response, "Open in Website")
+        self.assertContains(response, "Open in Shop")
+        todos = list(
+            Item.objects.filter(
+                kind=Kind.TODO,
+                todo__assignees=self.gil,
+                todo__completed_at=None,
+                project__in=[self.website, self.shop],
+            )
+        )
+        self.assertEqual(len(todos), 2)
+        query = urlencode([("items", todo.pk) for todo in todos])
+        response = self.client.post(
+            f"{reverse('todos_assign')}?{query}",
+            {"people": [self.ada.pk], "replace": "on"},
+        )
+        self.assertEqual(response.status_code, 302)
+        for todo in todos:
+            self.assertEqual(list(todo.todo.assignees.all()), [self.ada])
 
     def test_clients_are_not_staff(self):
         left = activation.what_is_left(self.cleo, viewer=self.root)
