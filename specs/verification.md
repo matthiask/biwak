@@ -8,7 +8,7 @@ decided 2026-11-28 by the user).
 **Status:** spec written (2026-11-28); rounds 1, 2 and 3 run on
 2026-11-28; round 2's questions were answered and built the same day,
 round 3's too; rounds 4 and 5 and a second check of the risks run,
-decided and built on 2026-11-29; round 6 run, decided and built on 2026-11-29; round 7 run, decided and built on 2026-11-29; round 8 run, decided and built on 2026-11-29; round 9 run, decided and built on 2026-11-29; round 12 run, decided and built on 2026-12-02; round 13 run, decided and built on 2026-12-02, its and round 12's risks checked, decided and built the same day; round 14 run, decided and built on 2026-12-03, its risks checked, decided and built the same day; round 15 run, decided and built on 2026-12-04; rounds 16 and 17 and their risks run, decided and built the same day; round 18 run, decided and built on 2026-12-05; round 19 run, decided and built on 2026-12-07; round 20 run, decided and built on 2026-12-08; round 21 run, decided and built on 2026-12-08; round 22 run, decided and built on 2026-12-09; round 23 run, decided and built on 2026-12-09, its risks checked the same day, decided and built on 2026-12-10; round 24 run, decided and built on 2026-12-10; round 25 run, decided and built on 2026-12-11; round 26 run, decided and built on 2026-12-11; round 27 run, decided and built on 2026-12-13; round 28 run, decided and built on 2026-12-13; round 29 run on 2026-12-13. What's open now is under "Open now";
+decided and built on 2026-11-29; round 6 run, decided and built on 2026-11-29; round 7 run, decided and built on 2026-11-29; round 8 run, decided and built on 2026-11-29; round 9 run, decided and built on 2026-11-29; round 12 run, decided and built on 2026-12-02; round 13 run, decided and built on 2026-12-02, its and round 12's risks checked, decided and built the same day; round 14 run, decided and built on 2026-12-03, its risks checked, decided and built the same day; round 15 run, decided and built on 2026-12-04; rounds 16 and 17 and their risks run, decided and built the same day; round 18 run, decided and built on 2026-12-05; round 19 run, decided and built on 2026-12-07; round 20 run, decided and built on 2026-12-08; round 21 run, decided and built on 2026-12-08; round 22 run, decided and built on 2026-12-09; round 23 run, decided and built on 2026-12-09, its risks checked the same day, decided and built on 2026-12-10; round 24 run, decided and built on 2026-12-10; round 25 run, decided and built on 2026-12-11; round 26 run, decided and built on 2026-12-11; round 27 run, decided and built on 2026-12-13; round 28 run, decided and built on 2026-12-13; round 29 run, decided and built on 2026-12-13. What's open now is under "Open now";
 the rounds below are the history (each open list says where it was
 settled).
 
@@ -5227,8 +5227,18 @@ person who gets mails at the merge (as round 22's unread ones) and only
 for `mails.WAITING_FOR` (7 days) from the adding; decision 13, the
 to-dos page and Home fetch the page and place the rows in the server's
 order (`placeAsServed()`; `biwak:live-refresh` cancelable); decisions 9
-and 10, the skills, CLI 0.102.9. To fix 2–4 and decision 4 are being
-built on `fix46-lantern`.
+and 10, the skills, CLI 0.102.9; 4, `feed.latest()` reads on until
+the project page has 8 lines after joining; 2 and 3 with decision 4,
+`notify.forget_taken_off()` on unassigning within the creation's
+minute marks the joined assignment `taken_off`, deletes its unmailed
+notifications and the creation's of those only the assignment told; a
+mention stays, "Ada added it (and mentioned you)." in the lantern,
+mails and pushes (`push.taken_off_again()` gone).
+
+**Left open after building:** someone assigned again after a removal
+within the minute and taken off a second time still reads "Ada
+assigned you." (an assignment after a removal is its own line, round
+28).
 
 **Decided** (2026-12-13, the user): a skip from an address still
 bouncing at the merge doesn't wait (chosen on the way, kept); the
