@@ -312,7 +312,14 @@ read as a verb, binning the project).
   activity feed's entries under their day's heading (the time of day),
   mails and the API (exact). The "Changed by … ago" of conflicts stays
   relative (`editing.ago()`).
-- **Overdue and today** are badges (`todos.md`, "The to-do's page").
+- **Overdue and today** are badges (`todos.md`, "The to-do's page"),
+  except under a heading saying the same (decided 2026-12-13 by the
+  user, UI review).
+- **A state is said once** (decided 2026-12-13 by the user, UI review):
+  no badge for what's normal (a staff member's role, your own
+  organization, a team on its own page, a to-do that doesn't repeat, a
+  list with nothing open), no badge repeating a heading, no excerpt
+  repeated under every reaction to a message.
 
 ## Motion
 

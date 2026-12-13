@@ -17,7 +17,7 @@
           <a href="{{ todo.parent.get_absolute_url }}" class="text-body-secondary">{{ todo.parent }}</a>
         {% endif %}
         {% if todo.todo.due_on %}{% if not in_project %}·{% endif %}
-          {% due_badge todo.todo "SHORT_WEEKDAY_DATE_FORMAT" %}{% endif %}
+          {% due_badge todo.todo "SHORT_WEEKDAY_DATE_FORMAT" heading=section %}{% endif %}
         {% if todo.todo.is_completed %}·
           {% blocktranslate with when=todo.todo.completed_at|moment:"on" %}completed {{ when }}{% endblocktranslate %}{% endif %}
       </span>

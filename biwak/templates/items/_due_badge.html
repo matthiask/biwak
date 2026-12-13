@@ -2,7 +2,8 @@
 {% comment %}
   A to-do's due date (the `due_badge` tag): overdue and open: a danger badge;
   due today and open: a quiet badge; else the date as text. With a start
-  date the range (specs/start-dates.md).
+  date the range (specs/start-dates.md). Under a heading saying the same
+  ("Overdue", "Today") the plain date: said once (decided 2026-12-13).
 {% endcomment %}
 {% if due_on %}
   {% if state == "overdue" %}<span
@@ -15,7 +16,7 @@
       title="{{ due_on|dateformat:'WEEKDAY_DATE_FORMAT' }}"
     >{% translate "Today" %}</span>{% elif not badge_only %}<span
       class="small text-body-secondary"
-      data-due="later"
+      data-due="{{ plain_state|default:'later' }}"
     >{% icon "calendar-event" %}
       {{ dates }}</span>{% endif %}
 {% endif %}
