@@ -210,10 +210,16 @@ by editing built 2026-12-02.
   suggested. Set by whoever may change the group (`can_change()` on the
   list: clients in lists they created) with `ColorSwatches` in "New
   group" and "Edit the group" (the group's modal, title and color,
-  `group_edit`). Shown as a stripe at the top of the group's card in
-  the palette's fill and the heading in its text tone, in the list and
-  on the board (`data-group-color`, also updated live), always next to
-  the name; clients see it. Not on to-do rows, Home, the to-dos page,
+  `group_edit`). Shown as a small square in the palette's fill before
+  the group's name (the project's square, `{% project_dot %}`, with the
+  color's name for screen readers) and the name in its text tone, in the
+  list and on the board (`data-group-color`, also updated live); clients
+  see it. No stripe at the top of the card (decided 2026-12-13 by the
+  user, UI review: it scrolled away on a long group). **In the list a
+  group's heading sticks** to the top of the window while its to-dos
+  scroll by (with or without a color), so its name and color stay in
+  view; on the board it doesn't (the columns scroll inside their frame,
+  which doesn't scroll vertically, so sticking does nothing there). Not on to-do rows, Home, the to-dos page,
   mails or the feed. A color alone records no event (groups have none).
   Copying lists and templates keeps it. API: `color` (a name or `""`)
   on `POST lists/{id}/groups/` and `PATCH groups/{id}/`, `color` and

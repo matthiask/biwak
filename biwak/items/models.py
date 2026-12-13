@@ -384,6 +384,11 @@ class Group(models.Model):
     def __str__(self):
         return self.title
 
+    @property
+    def color_label(self):
+        """The color's name, empty without a color (``{% project_dot %}``)"""
+        return self.get_color_display() if self.color else ""
+
 
 class Assignment(models.Model):
     """Somebody assigned to a to-do, and who assigned them

@@ -103,13 +103,13 @@
             {% endif %}
             {# Its heading shows it alone (?group=, specs/todos.md, "Filters on a list") #}
             {% if one_group %}
-              <span class="wb-group-name">{{ group }}</span>
+              <span class="wb-group-name">{% project_dot group %}{{ group }}</span>
             {% else %}
               <a
                 class="wb-group-name wb-group-link"
                 href="?{% if keep_query %}{{ keep_query }}&amp;{% endif %}group={{ group.pk }}"
                 title="{% translate 'Show only this group' %}"
-              >{{ group }}</a>
+              >{% project_dot group %}{{ group }}</a>
             {% endif %}
             {% if can_change %}
               <span class="wb-group-tools ms-auto">

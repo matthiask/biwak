@@ -71,7 +71,20 @@ class PagesTest(Base):
                         f"{self.shared.get_absolute_url()}?view={view}"
                     )
                     self.assertContains(response, 'data-group-color="glacier"')
-                    self.assertContains(response, "Later")
+                    # A square before the name, the name of the color for
+                    # screen readers (decided 2026-12-13, UI review)
+                    self.assertRegex(
+                        response.content.decode(),
+                        r'class="wb-project-dot" data-project-color="glacier"'
+                        r'[^>]*><span class="visually-hidden">Color: Glacier'
+                        r"</span></span>Later<",
+                    )
+
+    def test_no_square_without_a_color(self):
+        self.client.force_login(self.ada)
+        response = self.client.get(self.shared.get_absolute_url())
+        self.assertContains(response, ">Later</a>")
+        self.assertNotContains(response, "wb-project-dot")
 
     def test_the_modals_set_it(self):
         self.client.force_login(self.ada)

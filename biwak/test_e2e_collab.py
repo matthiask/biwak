@@ -619,7 +619,8 @@ class LiveTest(E2ETestCase):
         self.assertFalse(self.errors)
 
     def test_a_groups_color_appears(self):
-        """Its section's attribute, a list synced child by child"""
+        """Its section's attribute, a list synced child by child, and the
+        square before the name, in the heading replaced live"""
         page = self.open(self.ada, self.todolist, page=self.page)
         section = page.locator("section.wb-group[data-group-item]", has_text="Doing")
         expect(section).not_to_have_attribute("data-group-color", re.compile("."))
@@ -630,11 +631,15 @@ class LiveTest(E2ETestCase):
         with bob.expect_navigation():
             bob.get_by_role("button", name="Save").click()
         expect(section).to_have_attribute("data-group-color", "lake")
+        expect(section.locator(".wb-group-title .wb-project-dot")).to_have_attribute(
+            "data-project-color", "lake"
+        )
         self.goto(bob, f"/groups/{group.pk}/edit/")
         bob.get_by_label("None").check()
         with bob.expect_navigation():
             bob.get_by_role("button", name="Save").click()
         expect(section).not_to_have_attribute("data-group-color", re.compile("."))
+        expect(section.locator(".wb-project-dot")).to_have_count(0)
         self.assertFalse(self.errors)
 
     def test_a_completion_keeps_the_completed_loaded_with_show_more(self):

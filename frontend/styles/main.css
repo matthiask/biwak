@@ -1160,62 +1160,49 @@ body:has(.wb-client-tab) .wb-board-frame {
   padding: 0.5rem;
 }
 
-/* Group colors (specs/core.md, "Group colors"): a stripe at the top of the
-   group's card in the palette's fill and the heading in its text tone, in
-   the list and on the board; the name is always next to it */
+/* Group colors (specs/core.md, "Group colors"): a square in the palette's
+   fill before the group's name ({% project_dot %}) and the name in its text
+   tone, in the list and on the board; no stripe, which scrolled away on a
+   long group (decided 2026-12-13 by the user, UI review) */
 
 [data-group-color="heather"] {
-  --wb-group-fill: var(--wb-palette-heather-fill);
   --wb-group-text: var(--wb-palette-heather-text);
 }
 
 [data-group-color="lake"] {
-  --wb-group-fill: var(--wb-palette-lake-fill);
   --wb-group-text: var(--wb-palette-lake-text);
 }
 
 [data-group-color="forest"] {
-  --wb-group-fill: var(--wb-palette-forest-fill);
   --wb-group-text: var(--wb-palette-forest-text);
 }
 
 [data-group-color="glacier"] {
-  --wb-group-fill: var(--wb-palette-glacier-fill);
   --wb-group-text: var(--wb-palette-glacier-text);
 }
 
 [data-group-color="ember"] {
-  --wb-group-fill: var(--wb-palette-ember-fill);
   --wb-group-text: var(--wb-palette-ember-text);
 }
 
 [data-group-color="alpenglow"] {
-  --wb-group-fill: var(--wb-palette-alpenglow-fill);
   --wb-group-text: var(--wb-palette-alpenglow-text);
 }
 
 [data-group-color="moss"] {
-  --wb-group-fill: var(--wb-palette-moss-fill);
   --wb-group-text: var(--wb-palette-moss-text);
 }
 
 [data-group-color="slate"] {
-  --wb-group-fill: var(--wb-palette-slate-fill);
   --wb-group-text: var(--wb-palette-slate-text);
 }
 
 [data-group-color="bark"] {
-  --wb-group-fill: var(--wb-palette-bark-fill);
   --wb-group-text: var(--wb-palette-bark-text);
 }
 
 [data-group-color="berry"] {
-  --wb-group-fill: var(--wb-palette-berry-fill);
   --wb-group-text: var(--wb-palette-berry-text);
-}
-
-.wb-group[data-group-color] {
-  border-top: 0.25rem solid var(--wb-group-fill);
 }
 
 .wb-group[data-group-color] .wb-group-name {
@@ -1239,6 +1226,26 @@ body:has(.wb-client-tab) .wb-board-frame {
   align-items: center;
   gap: 0.25rem;
   margin-bottom: 0.25rem;
+}
+
+/* In the list a group's heading sticks to the top of the window while its
+   to-dos scroll by, on the card's background, so halfway down a long group
+   its name and color are still in view (decided 2026-12-13 by the user, UI
+   review). Not on the board: its columns scroll inside their frame, which
+   doesn't scroll vertically, so sticking does nothing there. */
+.wb-todolist:not(.is-board) .wb-group-title {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  margin: -0.5rem -0.75rem 0.25rem;
+  padding: 0.5rem 0.75rem 0.25rem;
+  border-radius: var(--bs-border-radius) var(--bs-border-radius) 0 0;
+  background: var(--wb-surface);
+}
+
+/* An open "…" menu stays above the next group's heading */
+.wb-todolist:not(.is-board) .wb-group-title:has(details[open]) {
+  z-index: 3;
 }
 
 .wb-todos {
