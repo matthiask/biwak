@@ -579,16 +579,33 @@ class Line:
         return last if last.action == Action.COMPLETED else None
 
 
-def _with_creation(event):
+def _with_creation(events):
     """The creator taking the to-do on as they created it: the facts say
     "Created … by Ada" and who it's assigned to (decided 2026-12-13 by the
-    user, UI review: "Ada assigned Ada" first on every to-do they made)"""
-    item = event.item
-    return (
-        feed.is_self_assigned(event)
-        and event.actor_id == item.creator_id
-        and event.created_at - item.created_at <= feed.WITH_CREATION
-    )
+    user, UI review: "Ada assigned Ada" first on every to-do they made).
+    Only that taking on: the creator's first assignment within
+    ``feed.WITH_CREATION``, of themselves alone, with no removal before it
+    and not given up again within the minute (decided 2026-12-13 by the
+    user, verification round 28: "Ada gave this up" alone). The IDs of
+    those events."""
+    hidden = set()
+    first = {}
+    for event in events:
+        item = event.item
+        if event.action not in {Action.ASSIGNED, Action.UNASSIGNED} or not (
+            dt.timedelta(0) <= event.created_at - item.created_at <= feed.WITH_CREATION
+        ):
+            continue
+        if event.action == Action.UNASSIGNED:
+            taken = first.get(item.pk)
+            if taken is not None and item.creator_id in event.data.get("assignees", ()):
+                hidden.discard(taken.pk)
+            first.setdefault(item.pk, event)
+        elif event.actor_id == item.creator_id and item.pk not in first:
+            first[item.pk] = event
+            if feed.is_self_assigned(event):
+                hidden.add(event.pk)
+    return hidden
 
 
 def relevant(events, user, comments=()):
@@ -598,10 +615,11 @@ def relevant(events, user, comments=()):
     nobody can have referred to the old text; the writing of a new doc
     isn't told either); not the creator taking it on as they created it"""
     first = min((c.created_at for c in comments), default=None)
+    with_creation = _with_creation(events)
     return [
         event
         for event in events
-        if not _with_creation(event)
+        if event.pk not in with_creation
         and not (event.action == Action.EDITED and not _edit_fields(event))
         and not (
             event.action == Action.EDITED

@@ -155,6 +155,25 @@ class LinesTest(TimelineBase):
                 (line,) = self.lines(user, other)
                 self.assertIn("Ada assigned Bob", line)
 
+    def test_only_the_taking_on_made_with_the_creation_says_nothing(self):
+        """Only the creator's first assignment within the minute, of
+        themselves, and not given up again within it (decided 2026-12-13
+        by the user, verification round 28: "Ada gave this up" alone)"""
+        given_up = ops.create_todo(
+            todolist=self.shared, title="Pack", creator=self.ada, assignees=[self.ada]
+        )
+        ops.unassign(given_up, [self.ada], actor=self.ada)
+        ops.assign(given_up, [self.ada], actor=self.ada)
+        later = ops.create_todo(
+            todolist=self.shared, title="Ship", creator=self.ada, assignees=[self.bob]
+        )
+        ops.assign(later, [self.ada], actor=self.ada)
+        (line,) = self.lines(self.ada, given_up)
+        self.assertTrue(line.startswith("Ada took this on"), line)
+        (line,) = self.lines(self.ada, later)
+        self.assertIn("Ada assigned Bob", line)
+        self.assertIn("Ada", line.split("assigned Bob", 1)[1])
+
     def test_one_glyph(self):
         """The avatar where a person acted, else the change's icon (decided
         2026-12-13 by the user, UI review)"""

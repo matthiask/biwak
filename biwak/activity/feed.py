@@ -771,7 +771,7 @@ def _edge(events, size):
             continue
         for newer, older in itertools.pairwise(entry.events):
             link(newer, older)
-    for assigned, created in _created_with(events).items():
+    for assigned, created in _created_with(events)[0].items():
         link(assigned, created)
     last = {}  # item ID and actor -> the older event of what may cancel
     for event in reversed(events):
@@ -815,22 +815,29 @@ WITH_CREATION = dt.timedelta(minutes=1)
 
 def _created_with(events):
     """``{assigned event: created event}`` for to-dos assigned by their
-    creator when they were created: each of their assignments within
-    ``WITH_CREATION`` of the creation (decided 2026-12-13 by the user,
-    verification round 27: all of them, not only the first)"""
+    creator when they were created (``joined_with()``, decided 2026-12-13
+    by the user, verification round 27: all of them, not only the first),
+    and ``{created event: people left out}``"""
     created = {
         (e.item_id, e.actor_id): e
         for e in events
         if e.action == Action.CREATED and e.item_id is not None
     }
-    pairs = {}
+    candidates = {}
     for event in events:
         if event.action != Action.ASSIGNED:
             continue
         creation = created.get((event.item_id, event.actor_id))
         if creation is not None and made_with(event, creation.created_at):
-            pairs[event] = creation
-    return pairs
+            candidates.setdefault(creation, []).append(event)
+    found = removals(candidates)
+    pairs, left_out = {}, {}
+    for creation, assignments in candidates.items():
+        joined, left_out[creation] = joined_with(
+            creation, assignments, found.get(creation.item_id, ())
+        )
+        pairs |= dict.fromkeys(joined, creation)
+    return pairs, left_out
 
 
 def made_with(assigned, created_at):
@@ -839,11 +846,68 @@ def made_with(assigned, created_at):
     return dt.timedelta(0) <= assigned.created_at - created_at <= WITH_CREATION
 
 
-def joined_assignees(assignments):
+def removals(creations):
+    """``{item ID: [unassigned events]}`` within ``WITH_CREATION`` of the
+    ``creations`` (events), oldest first, in one query. Taking somebody off
+    tells nobody (``notify.SILENT``): the notifications don't have them."""
+    within = Q()
+    for creation in creations:
+        within |= Q(
+            item=creation.item_id,
+            created_at__range=(
+                creation.created_at,
+                creation.created_at + WITH_CREATION,
+            ),
+        )
+    if not within:
+        return {}
+    found = {}
+    for event in (
+        Event.objects
+        .filter(within, action=Action.UNASSIGNED)
+        .only("pk", "item_id", "created_at", "data")
+        .order_by("created_at", "pk")
+    ):
+        found.setdefault(event.item_id, []).append(event)
+    return found
+
+
+def joined_with(creation, assignments, removals):
+    """``(joined, left out)``: the ``assignments`` (events of the to-do)
+    made with the ``creation`` (its creator's within ``WITH_CREATION``),
+    oldest first, up to the first removal from the to-do within the minute:
+    one assigned again after giving it up isn't hidden behind it in the
+    creation's line, which sits at the creation's place; and the IDs of
+    those the minute's ``removals`` took off again, which the line doesn't
+    name (decided 2026-12-13 by the user, verification round 28)"""
+    end = creation.created_at + WITH_CREATION
+    removals = [r for r in removals if creation.created_at <= r.created_at <= end]
+    first = min(((r.created_at, r.pk) for r in removals), default=None)
+    joined = sorted(
+        (
+            a
+            for a in assignments
+            if a.action == Action.ASSIGNED
+            and a.item_id == creation.item_id
+            and a.actor_id == creation.actor_id
+            and made_with(a, creation.created_at)
+            and (first is None or (a.created_at, a.pk) < first)
+        ),
+        key=lambda a: (a.created_at, a.pk),
+    )
+    return joined, {pk for r in removals for pk in r.data.get("assignees", ())}
+
+
+def joined_assignees(assignments, left_out=()):
     """The IDs of the people the assignments assigned, each once, in their
-    order"""
+    order, without those ``left_out``"""
     return list(
-        dict.fromkeys(pk for e in assignments for pk in e.data.get("assignees", ()))
+        dict.fromkeys(
+            pk
+            for e in assignments
+            for pk in e.data.get("assignees", ())
+            if pk not in left_out
+        )
     )
 
 
@@ -851,14 +915,18 @@ def joined_assignees(assignments):
 class Assigned:
     """The assignments made with a creation, oldest first, as one: "created
     Pack and assigned it to Bob, Dan", "… and took it on" when they assigned
-    only their actor"""
+    only their actor; not naming those ``left_out`` (taken off again within
+    the minute)"""
 
     events: list
+    left_out: set = dataclasses.field(default_factory=set)
 
     @property
     def is_self_assigned(self):
         actor = self.events[0].actor_id
-        return actor is not None and joined_assignees(self.events) == [actor]
+        return actor is not None and joined_assignees(self.events, self.left_out) == [
+            actor
+        ]
 
     @property
     def assignee_links(self):
@@ -866,22 +934,25 @@ class Assigned:
         links = {}
         for event in self.events:
             links |= getattr(event, "assignee_links", {})
-        return links
+        return {pk: link for pk, link in links.items() if pk not in self.left_out}
 
 
 def with_assignments(events):
     """Events without the assignments made with a creation, which the
     created event carries as ``assigned_with`` (``Assigned``): "created
-    Pack and assigned it to Bob" is one line (decided 2026-11-27)"""
-    pairs = _created_with(events)
+    Pack and assigned it to Bob" is one line (decided 2026-11-27). Nobody
+    left to name (all taken off again within the minute): "created Pack"."""
+    pairs, left_out = _created_with(events)
     joined = {}
     for assigned, created in pairs.items():
         assigned.is_self_assigned = is_self_assigned(assigned)
         joined.setdefault(created, []).append(assigned)
     for created, assignments in joined.items():
-        created.assigned_with = Assigned(
-            sorted(assignments, key=lambda e: (e.created_at, e.pk))
-        )
+        if joined_assignees(assignments, left_out[created]):
+            created.assigned_with = Assigned(
+                sorted(assignments, key=lambda e: (e.created_at, e.pk)),
+                left_out[created],
+            )
     return [event for event in events if event not in pairs]
 
 
