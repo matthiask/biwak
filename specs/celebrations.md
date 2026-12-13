@@ -49,7 +49,11 @@ to-do, and moves a bit more in general.
    it's the to-do's row again (one coming with an update meanwhile is
    taken out). Live updates place the other rows around it, not by
    index. For its 5 seconds a completed row has no grip and can't be
-   selected (`todos.md`, "Completed to-dos aren't dragged"); Shift+x on a
+   selected (`todos.md`, "Completed to-dos aren't dragged"); reopened in
+   place, it gets back what it had, each attribute its own value (found
+   2026-12-13, verification round 28: the rows of the to-dos page and
+   Home, which have no `data-todo`, got `data-select-row="undefined"`
+   and the selection bar answered 404); Shift+x on a
    row collapsing does nothing, and the keyboard's current row moves to
    the next one when it goes. On pages without live updates, a heading
    whose rows all collapsed stays until the page is loaded again. On the

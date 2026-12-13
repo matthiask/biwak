@@ -65,12 +65,17 @@ function follow(url) {
 // grip, hidden without it, main.css) or selected (select-rows.js), and
 // drags place by the open rows only (verification round 27: a row
 // completed a moment ago counted as a neighbour, and dragging it was
-// refused)
+// refused). Reopened, each attribute gets its own value back: the rows of
+// the to-dos page and Home have no data-todo (verification round 28: their
+// data-select-row became "undefined")
 function movable(row, on) {
-  row.wbTodo ??= row.dataset.todo
+  row.wbMovable ??= {
+    todo: row.dataset.todo,
+    selectRow: row.dataset.selectRow,
+  }
   if (on) {
-    row.dataset.todo = row.wbTodo
-    row.dataset.selectRow = row.wbTodo
+    for (const [key, value] of Object.entries(row.wbMovable))
+      if (value !== undefined) row.dataset[key] = value
     return
   }
   if (row.classList.contains("is-selected")) {

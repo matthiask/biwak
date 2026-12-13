@@ -887,6 +887,29 @@ class HomeTest(E2ETestCase):
         self.assertEqual(Item.objects.get(title="Plan").todo.is_completed, True)
         self.assertEqual(self.errors, [])
 
+    def test_reopened_in_place_it_can_be_selected_again(self):
+        """Completed then reopened in place, the row has its own
+        data-select-row again and no data-todo, which Home's rows never
+        had (found 2026-12-13, verification round 28: "undefined", the
+        selection bar answered 404)"""
+        page = self.page
+        todolist = self.make_list("Launch", todos=["Plan"])
+        plan = Item.objects.get(parent=todolist)
+        ops.update_todo(plan, actor=self.ada, due_on=schedules.today())
+        ops.assign(plan, [self.ada], actor=self.ada)
+        page.clock.install()
+        self.goto(page, "/")
+        row = page.locator(".wb-todo", has_text="Plan")
+        row.get_by_role("button", name="Complete").click()
+        expect(row.locator("form[data-busy]")).to_have_count(0)
+        expect(row).not_to_have_attribute("data-select-row", re.compile("."))
+        row.get_by_role("button", name="Reopen").click()
+        expect(row.locator("form[data-busy]")).to_have_count(0)
+        expect(row.get_by_role("button", name="Complete")).to_be_visible()
+        expect(row).to_have_attribute("data-select-row", str(plan.pk))
+        self.assertIsNone(row.get_attribute("data-todo"))
+        self.assertEqual(self.errors, [])
+
     def test_the_shortcuts_link_opens_the_help(self):
         page = self.page
         self.goto(page, "/")
