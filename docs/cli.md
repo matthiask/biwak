@@ -149,13 +149,14 @@ biwak skills install
 biwak skills
 ```
 
-- **biwak-triage:** what needs you: the unread entries of the lantern
-  and the to-dos due within 7 days, grouped into act, wait and keep an
-  eye on. It marks entries read only when you ask.
+- **biwak-triage:** what needs you: the unread entries of the lantern,
+  the to-dos due within 7 days and the check-ins waiting for your
+  answer, grouped into act, wait and keep an eye on. It marks entries read only when you ask.
 - **biwak-from-mail:** a mail (pasted or an `.eml` file) into a to-do
   or a message, with its attachments.
 - **biwak-weekly-summary:** a project's last 7 days; posted as an
-  internal message only when you ask.
+  internal message only when you ask (by a client, visible to the
+  project's clients).
 - **biwak-handover:** someone's open to-dos when they leave or are
   away, handed over project by project.
 

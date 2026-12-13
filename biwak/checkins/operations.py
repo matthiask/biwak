@@ -380,13 +380,13 @@ def _title_mentions(item, was, *, actor, event):
 
 
 @transaction.atomic
-def pause(item, *, actor):
+def pause(item, *, actor, now=None):
     """A paused question isn't asked"""
     lock_projects_of(item)
     question = Question.objects.select_for_update().get(item=item)
     if question.paused_at is not None:
         return
-    question.paused_at = timezone.now()
+    question.paused_at = now or timezone.now()
     question.next_at = None
     question.save(update_fields=["paused_at", "next_at"])
     # Tells nobody (``notify.SILENT``), the feed says it (decided 2026-12-13
@@ -403,13 +403,43 @@ def resume(item, *, actor, now=None):
     if question.paused_at is None:
         return
     now = now or timezone.now()
-    question.paused_at = None
     # What was asked before the pause isn't due any more (decided
-    # 2026-12-13 by the user, verification round 28)
-    question.resumed_at = now
+    # 2026-12-13 by the user, verification round 28), when it skipped a
+    # date (round 29)
+    if skipped(question, since=question.paused_at, now=now):
+        question.resumed_at = now
+    question.paused_at = None
     question.next_at = schedule.next_fire_of(question, after=now)
     question.save(update_fields=["paused_at", "resumed_at", "next_at"])
     record(actor=actor, action=Action.RESUMED, project=item.project, item=item)
+
+
+def skipped(question, *, since, now):
+    """Whether the question's schedule, as it is now, had a date between
+    ``since`` and ``now`` which wasn't asked: a pause (or the trash, or
+    its project's archive) which skipped none keeps the question asked
+    before due (decided 2026-12-13 by the user, verification round 29). A
+    schedule edited meanwhile counts as edited: a new time on the day
+    asked skips nothing, a new day does."""
+    first = schedule.next_fire_of(question, after=since)
+    if first is None or first > now:
+        return False
+    latest = schedule.latest_due(question, first=first, now=now)
+    return (
+        latest is not None and not question.occurrences.filter(date=latest[0]).exists()
+    )
+
+
+def came_back(questions, *, since, now=None):
+    """Questions back from the trash or out of their project's archive
+    since ``since``: what was asked before isn't due when a date was
+    skipped meanwhile, as after resuming (decided 2026-12-13 by the user,
+    verification round 29)"""
+    now = now or timezone.now()
+    for question in questions:
+        if skipped(question, since=since, now=now):
+            question.resumed_at = now
+            question.save(update_fields=["resumed_at"])
 
 
 @transaction.atomic

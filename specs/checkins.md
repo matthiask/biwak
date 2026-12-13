@@ -274,7 +274,17 @@ Traps the tests cover (`schedule.py`):
   since (Home, the project page, `me/checkins/due/`, `biwak checkins
   due`, a question mail's retry), and the page's "Answer" at the top
   isn't there for an older latest (`Question.is_due()`) until the next
-  asking. An imported occurrence Biwak takes over is asked then
+  asking. **Only when the pause skipped a date** (decided 2026-12-13 by
+  the user, verification round 29: paused and resumed on the day it was
+  asked, today's question stays due): `skipped()`, a date of the
+  schedule as it is at resuming between the pause and now that wasn't
+  asked (a new time on the day asked skips nothing, a new day does).
+  **The same after the trash and the archive** (decided 2026-12-13 by
+  the user, verification round 29: an occurrence weeks old was due
+  again): restoring a question (`_restore()`, from the item's or the
+  project's trash alike) and unarchiving its project set `resumed_at`
+  when a date was skipped since `trashed_at` or `archived_at`
+  (`came_back()`). An imported occurrence Biwak takes over is asked then
   (`asked_at`). **A paused question can still be answered** (decided
   2026-12-13 by the user, verification round 28, no change: answering
   late is fine): through the mail's link, the older occurrences' own

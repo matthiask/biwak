@@ -314,14 +314,14 @@ class DueTest(AnswerTestCase):
         self.assertEqual(self.due(dora), [])
 
     def test_not_while_paused_trashed_or_in_archived_projects(self):
-        ops.pause(self.item, actor=self.ada)
+        ops.pause(self.item, actor=self.ada, now=at("2027-03-29 10:00"))
         self.assertEqual(self.due(self.ada), [])
         # What was asked before the pause isn't due after resuming, only
         # what's asked after it (decided 2026-12-13 by the user,
-        # verification round 28)
-        ops.resume(self.item, actor=self.ada, now=at("2027-03-30 10:00"))
+        # verification round 28), when the pause skipped a date (round 29)
+        ops.resume(self.item, actor=self.ada, now=at("2027-04-05 10:00"))
         self.assertEqual(self.due(self.ada), [])
-        self.run_at("2027-04-05 09:00")
+        self.run_at("2027-04-12 09:00")
         self.assertEqual(self.due(self.ada), [self.item.pk])
         item_ops.trash(Item.objects.get(pk=self.item.pk), actor=self.ada)
         self.assertEqual(self.due(self.ada), [])

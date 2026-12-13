@@ -50,7 +50,9 @@ mentions and attachments) and "Save the answer". When the mail says
 answered, the page's button says "Edit answer". A paused question offers
 no "Answer" at the top, and neither does a resumed one until it's asked
 again: what was asked before the pause isn't waiting for an answer any
-more. You can still answer it late, through the mail's link. Staff bring their answer back
+more, once the pause skipped a date it would have been asked on. The
+same after restoring a question from the trash or unarchiving its
+project. You can still answer it late, through the mail's link. Staff bring their answer back
 from the trash by answering again; when that shows clients what they
 didn't see (comments made while the question was internal), the form
 says so first and a reply by mail isn't posted. Clients whose answer is

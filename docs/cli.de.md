@@ -157,13 +157,14 @@ biwak skills
 ```
 
 - **biwak-triage:** was dich braucht: die ungelesenen Einträge der
-  Laterne und die To-dos, die in den nächsten 7 Tagen fällig sind,
-  gruppiert in handeln, warten und im Auge behalten. Als gelesen
+  Laterne, die To-dos, die in den nächsten 7 Tagen fällig sind, und die
+  Check-ins, die auf deine Antwort warten, gruppiert in handeln, warten und im Auge behalten. Als gelesen
   markiert es nur, wenn du darum bittest.
 - **biwak-from-mail:** eine Mail (eingefügt oder als `.eml`-Datei) als
   To-do oder Mitteilung, mit ihren Anhängen.
 - **biwak-weekly-summary:** die letzten 7 Tage eines Projekts; als
-  interne Mitteilung gepostet nur, wenn du darum bittest.
+  interne Mitteilung gepostet nur, wenn du darum bittest (von
+  Kund:innen: sichtbar für die Kund:innen des Projekts).
 - **biwak-handover:** die offenen To-dos von jemandem, der geht oder
   abwesend ist, Projekt für Projekt übergeben.
 
