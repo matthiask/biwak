@@ -83,6 +83,24 @@ class MentionSearchTest(TestCase):
             hit = hits([self.message], "robert")[self.message.pk]
         self.assertEqual(hit.text, "Sunny, says @Robert")
 
+    def test_a_comments_excerpt_by_the_current_name(self):
+        """The comment is picked as it's read (found 2026-12-13,
+        verification round 27: by its syntax, no excerpt)"""
+        self.rename()
+        self.assertEqual(self.found(self.ada, "robert"), self.everybody)
+        with reading_as(self.ada):
+            hit = hits([self.todo], "robert")[self.todo.pk]
+        self.assertTrue(hit.in_comment)
+        self.assertEqual(hit.text, "Thanks @Robert")
+        self.assertIn("<mark>Robert</mark>", hit.excerpt_html)
+
+    def test_a_comment_matching_only_the_syntax_isnt_picked(self):
+        """The older comment has "person" in its syntax only"""
+        ops.add_comment(self.todo, author=self.ada, content="Ask a person")
+        with reading_as(self.ada):
+            hit = hits([self.todo], "person")[self.todo.pk]
+        self.assertEqual(hit.text, "Ask a person")
+
     def test_a_member_by_name_for_clients(self):
         add_member(self.camp, self.bob, actor=self.ada)
         self.rename()

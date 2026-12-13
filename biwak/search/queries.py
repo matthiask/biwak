@@ -128,6 +128,11 @@ def mentioning(user, ids, *, titles=False):
     (``mentions.known_to()``). That is: a member, clients only in what
     they see; own staff in all-access projects, not for clients, who know
     the members. ``titles``: only those in the items' titles."""
+    return _mentions(user, ids, titles=titles).values("item_id")
+
+
+def _mentions(user, ids, *, titles=False):
+    """The ``Mention`` rows of ``mentioning()``"""
     member = Exists(
         Membership.objects.filter(
             project=OuterRef("item__project"), user=OuterRef("user")
@@ -154,7 +159,7 @@ def mentioning(user, ids, *, titles=False):
             )
             .filter(item__title__regex=F("syntax"))
         )
-    return found.values("item_id")
+    return found
 
 
 class Matches(Func):
@@ -329,14 +334,16 @@ def as_text(text, item=None):
 def hits(items, terms):
     """``{item ID: Hit}`` for the items of a page of results: the title and
     an excerpt of the text, or of the first comment if only a comment has
-    the words (none if only the title has them). Two queries per kind at
-    most, the items are the person's, so nothing else is checked here."""
-    from biwak.activity.mentions import title as mentions_title
+    the words as the reader (``reader()``, the searcher) reads it (none if
+    only the title has them). Two queries per kind at most, the items are
+    the person's, so nothing else is checked here."""
+    from biwak.activity.mentions import reader, title as mentions_title
 
     words = prefixes(terms)
     items = list(items)
     if not words or not items:
         return {}
+    user = reader()
     # Each text marks the words it has
     text = " | ".join(words)
     query = tsquery(text)
@@ -346,11 +353,23 @@ def hits(items, terms):
         if ids:
             texts |= dict(model.objects.filter(pk__in=ids).values_list("pk", column))
     ids = [item.pk for item in items]
+    # As the reader reads them, as ``matching_ids()`` found them: mentions
+    # by their labels or the current names (found 2026-12-13, verification
+    # round 27: picked by the syntax)
+    matching = Q(Matches(shown_vector("content"), query))
+    if user is not None:
+        people = {pk for found in named(user, words).values() for pk in found}
+        if people:
+            matching |= Q(
+                pk__in=_mentions(user, people)
+                .filter(item__in=ids, comment__isnull=False)
+                .values("comment_id")
+            )
     comments = {}
     for item_id, content in (
         Comment.objects
         .filter(item__in=ids)
-        .filter(Matches(vector("content"), query))
+        .filter(matching)
         .order_by("-created_at", "-pk")
         .values_list("item_id", "content")
     ):

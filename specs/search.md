@@ -91,7 +91,11 @@ In `biwak/search/`.
   the reader reads them, with the item: a query or two per text with a
   mention, so the current name a result was found by is marked;
   following the decision of 2026-12-11, verification round 26, above). The item's text if it has the words, else the first
-  matching comment ("Comment:"), none if only the title has them.
+  matching comment ("Comment:"), none if only the title has them. The
+  comment matching as the reader reads it, as it was found: its label
+  or a current name through its `Mention` rows, never the syntax (found
+  2026-12-13, verification round 27: picked by the syntax, an item found
+  by a renamed person's name got no excerpt).
 - **Results:** kind icon, title, project with its color, the excerpt,
   the client badge, the date, the checklist count.
 - **Page:** `/search/?q=` with project, kind, "only mine" and "Include
