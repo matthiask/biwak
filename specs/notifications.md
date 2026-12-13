@@ -350,7 +350,8 @@ outside changed nothing but fields the batch changed (decided
   user: the copy in code kept it from telling).
   **Copied mentions aren't known** (decided 2026-12-13 by the user,
   verification round 28, not as recommended): copies (`copy_list()`,
-  what a new project gets of its template) store their mentions
+  what a new project gets of its template, the next to-do of a repeating
+  one: decided 2026-12-13 by the user, verification round 29) store their mentions
   silently as `copied` rows (`Mention.copied`, `mentions.copied()`);
   `update()` doesn't count them, nor the same mentions in `previous`,
   as known, only the syntax's count does: an edit typing a mention of
