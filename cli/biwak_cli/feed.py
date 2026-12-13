@@ -108,7 +108,8 @@ def search(terms, project, kind, mine, archived, limit, as_json):
         t.add_row(
             str(result["id"]),
             result["kind"],
-            link(result["title"], result.get("url")),
+            # As the pages show it (stored from servers without it)
+            link(result.get("shown_title", result["title"]), result.get("url")),
             result["project_name"] + (" (archived)" if result["archived"] else ""),
             found,
             clients(result),

@@ -12,6 +12,9 @@ router = Router(tags=["search"])
 
 
 class ResultOut(ItemOut):
+    # The title as plain text, its mentions as "@" and the name you read
+    # (``title`` is stored, with their syntax)
+    shown_title: str
     project_name: str
     project_archived: bool
     # The project, the list or the list it is in is archived
@@ -31,6 +34,7 @@ def result_out(item):
         "project_name": item.project.name,
         "project_archived": item.project.archived_at is not None,
         "archived": queries.is_archived(item),
+        "shown_title": hit.shown_title,
         "title_html": hit.title,
         "excerpt": hit.text,
         "excerpt_html": hit.excerpt_html,

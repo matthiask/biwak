@@ -269,13 +269,17 @@ def search(
 class Hit:
     """What the person sees of a result: the title and the excerpt with the
     matched words marked (``<mark>``), escaped HTML; ``text`` is the excerpt
-    without markup; ``in_comment`` if it's from a comment"""
+    without markup; ``in_comment`` if it's from a comment; ``shown_title``
+    the title as plain text, its mentions as the reader reads them"""
 
-    def __init__(self, title="", text="", excerpt_html="", *, in_comment=False):
+    def __init__(
+        self, title="", text="", excerpt_html="", *, in_comment=False, shown_title=""
+    ):
         self.title = title
         self.text = text
         self.excerpt_html = excerpt_html
         self.in_comment = in_comment
+        self.shown_title = shown_title
 
 
 def clip(marked, chars=EXCERPT_CHARS):
@@ -403,5 +407,6 @@ def hits(items, terms):
             text=to_text(excerpt),
             excerpt_html=to_html(excerpt),
             in_comment=in_comment,
+            shown_title=sources[index],
         )
     return result
