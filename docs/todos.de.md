@@ -181,7 +181,8 @@ Dokumenten, Dateien und Check-in-Antworten.
 
 Zwischen den Kommentaren sagen unauffällige Zeilen, was mit dem To-do
 passiert ist, mit wer es wann getan hat: erledigt und wieder geöffnet,
-verschoben, Personen zugewiesen oder entfernt, ein neuer Titel oder eine
+verschoben, Personen zugewiesen oder entfernt („Ada hat dies übernommen“
+und „Ada hat dies abgegeben“ für sich selbst), ein neuer Titel oder eine
 neue Fälligkeit, in den Papierkorb gelegt und wiederhergestellt.
 Änderungen an den Notizen stehen nicht da; Mitarbeitende finden sie im
 Verlauf, im Menü „Mehr“ des To-dos.

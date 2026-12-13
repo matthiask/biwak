@@ -157,7 +157,8 @@ for comments on messages, docs, files and check-in answers.
 
 Between the comments, quiet lines say what happened to the to-do, with
 who did it and when: completed and reopened, moved, people assigned or
-removed, a new title or due date, trashed and restored. Edits of the
+removed ("Ada took this on" and "Ada gave this up" for herself), a new
+title or due date, trashed and restored. Edits of the
 notes aren't listed; staff find them in the History, in the to-do's
 "More" menu.
 

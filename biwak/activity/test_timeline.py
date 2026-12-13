@@ -127,6 +127,20 @@ class LinesTest(TimelineBase):
                 (line,) = self.lines(user)
                 self.assertTrue(line.startswith("Ada took this on"), line)
 
+    def test_giving_it_up(self):
+        """ "Ada gave this up", not "Ada removed Ada" (decided 2026-12-13 by
+        the user, verification round 27)"""
+        Item.objects.filter(pk=self.todo.pk).update(
+            created_at=timezone.now() - dt.timedelta(hours=2)
+        )
+        ops.assign(self.todo, [self.ada], actor=self.ada)
+        self.age(Action.ASSIGNED, 60)
+        ops.unassign(self.todo, [self.ada], actor=self.ada)
+        for user in [self.ada, self.cleo]:
+            with self.subTest(user=user):
+                _first, second = self.lines(user)
+                self.assertTrue(second.startswith("Ada gave this up"), second)
+
     def test_taking_it_on_as_it_was_created_says_nothing(self):
         """The facts say who created it and who's assigned"""
         todo = ops.create_todo(

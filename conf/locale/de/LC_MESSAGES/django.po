@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Biwak\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-13 16:43+0100\n"
+"POT-Creation-Date: 2026-12-13 16:49+0100\n"
 "PO-Revision-Date: 2026-11-22 14:00+0100\n"
 "Last-Translator: Biwak\n"
 "Language-Team: German\n"
@@ -2126,6 +2126,11 @@ msgstr "hat eine neue Version hochgeladen"
 #, python-format
 msgid "took %(it)s on"
 msgstr "hat %(it)s übernommen"
+
+#: biwak/activity/timeline.py
+#, python-format
+msgid "gave %(it)s up"
+msgstr "hat %(it)s abgegeben"
 
 #: biwak/activity/timeline.py
 #, python-format
