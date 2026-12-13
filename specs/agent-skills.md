@@ -64,7 +64,11 @@ Copied from Governance (`~/projects/sites/governance/cli/gov/skills/`,
   moving, assigning), check whether clients can see where it goes
   (`visible_to_clients` in the JSON) and say so; anything clients would
   see is confirmed by the user first. The default for new things is
-  internal.
+  internal. Not for a user who is a client (`is_client` from `biwak me
+  --json`): everything they see is visible to them, so the skills leave
+  out "[clients]" and whether clients can see something (decided
+  2026-12-13 by the user, verification rounds 27 and 28: triage, the
+  weekly summary, from-mail).
 - **Read first, then propose, then write:** show what would change and
   write only after the user agrees; bulk changes go through the bulk
   commands (one event, one notification, `handover.md`).

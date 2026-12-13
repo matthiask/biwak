@@ -85,7 +85,9 @@ report). Show the user:
   (`biwak lists create <project> <title> --json`), created only after the
   user agreed. If the target is visible to clients, say
   so plainly ("clients will see this to-do and its attachments") and
-  create it only after the user confirmed that.
+  create it only after the user confirmed that. Not when the user is a
+  client (`is_client` from `biwak me --json`): everything they see and
+  create is visible to them, so leave this point out.
 
 Write titles and texts in the user's language (the one they speak with
 you, or `language` from `biwak me --json`); quotes from the mail stay as
@@ -106,4 +108,5 @@ Attachments are appended to the to-do's notes or the message's text, as
 replying by mail does. A message for clients gets `--visible`, only
 after the user confirmed it.
 
-Show the result with its link (`url`) and whether clients can see it.
+Show the result with its link (`url`) and whether clients can see it
+(not for a client).
