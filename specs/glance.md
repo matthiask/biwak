@@ -47,9 +47,19 @@ can't be ticked.
 ## Elsewhere
 
 - **Lists on the project page:** "12 open · 2 overdue" (danger color),
-  only to-dos the person sees, one query for all lists.
+  only to-dos the person sees, one query for all lists; nothing when
+  nothing is open, no "0 open" (decided 2026-12-13 by the user, UI
+  review).
 - **Feed entries** of comments and messages show the text as it is now,
   200 characters, two lines (`feed.add_excerpts()`, one query per kind
   for a page; `excerpt` on the API's feed events). A message's current
   text goes with every event of it (decided 2026-11-20: the simplest
-  rule); deleted comments and trashed messages show none.
+  rule) except reactions, which repeated it under each one, three times
+  on a page (decided 2026-12-13 by the user, UI review; the lantern too);
+  deleted comments and trashed messages show none.
+- **The message board's rows** (and the project page's messages): the
+  author and when it was posted, the comment count, the checklist
+  signal, the excerpt. In "Latest update" order a row whose latest
+  comment is newer than its posting shows that instead of the posting:
+  "Cleo commented 2 hours ago", her avatar (decided 2026-12-13 by the
+  user, UI review: both lines crowded the row; `files.md`).

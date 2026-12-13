@@ -13,7 +13,7 @@
         {% for key, label, todos in sections %}
           <div class="mb-3" data-section="{{ key }}">
             <h3 class="h6{% if key == 'overdue' %} text-danger{% endif %}">{{ label }}</h3>
-            {% for todo in todos %}{% include "items/_due_row.html" with keep_page=True %}{% endfor %}
+            {% for todo in todos %}{% include "items/_due_row.html" with keep_page=True section=key %}{% endfor %}
           </div>
         {% empty %}
           <p class="text-body-secondary mb-2">{% translate "Nothing due this week." %}</p>
@@ -38,7 +38,7 @@
           {% for key, label, todos in waiting %}
             <div class="mb-3" data-section="{{ key }}">
               <h3 class="h6{% if key == 'overdue' %} text-danger{% endif %}">{{ label }}</h3>
-              {% for todo in todos %}{% include "items/_due_row.html" with keep_page=True %}{% endfor %}
+              {% for todo in todos %}{% include "items/_due_row.html" with keep_page=True section=key %}{% endfor %}
             </div>
           {% endfor %}
           {% if waiting_later %}<div class="mb-3">

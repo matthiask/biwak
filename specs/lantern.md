@@ -64,10 +64,14 @@ verification round 2).
 - **An entry:** the item's title, kind icon and project (no client badge:
   calmer, and the item's page shows it, decided 2026-11-21); what
   happened, in the mails' words (`mails.describe()`), with the excerpt
-  where there is one; when. An item with unread notifications has a
-  dot in the accent's fill before its title (`--wb-lantern-dot`,
-  `.wb-lantern-unread`; red before, decided 2026-12-13 by the user, UI
-  review: red means overdue and danger only); read
+  where there is one (not on reactions: `glance.md`); when. A to-do
+  assigned as it was created (the feed's minute) is one line, "Dan added
+  it and assigned you." ("… and took it on." for themselves), not "Dan
+  added it." and "Dan assigned you." (`mails.created_and_assigned()`,
+  decided 2026-12-13 by the user, UI review). An item with unread
+  notifications has a dot in the accent's fill before its title
+  (`--wb-lantern-dot`, `.wb-lantern-unread`; red before, decided
+  2026-12-13 by the user, UI review: red means overdue and danger only); read
   ones are quiet (secondary color, not bold), in the menu and on the
   page.
 - **The count is the number of items** with unread notifications, not

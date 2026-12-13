@@ -54,7 +54,9 @@ one (5–7).
    (`activity/_entries.html`, conversations included) of the last 7
    days from two sources (decided 2026-11-21): everything in my
    bookmarked projects, and events that mention or assign me in any
-   project. My own actions show too (context I contributed to). Clients
+   project, assigned by somebody else (decided 2026-12-13 by the user, UI
+   review: "Ada assigned 4 to-dos" of my own taking them on was noise).
+   My own actions show too (context I contributed to). Clients
    by the feed's rules. Taken from the newest 50 events.
 5. **Projects:** my bookmarked projects as cards; without bookmarks the
    6 most recently active I'm a member of, with "Bookmark projects to

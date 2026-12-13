@@ -1,9 +1,12 @@
 {% load biwak i18n %}
 {# One event, or a merged entry: pass `what` ("5 to-dos") and `where` (the list or project) with its latest event. Later parts add their actions here. #}
 {# `own_excerpt`: the caller shows the excerpt itself, after the time (activity/_excerpt.html) #}
+{# `no_actor`: a merged entry's rows, whose actor is the entry's (decided 2026-12-13) #}
 {# Whole sentences after the actor, the subject a placeholder: a translation orders the words (specs/languages.md) #}
-{% if event.actor %}{% avatar event.actor %}{% endif %}
-<span class="fw-semibold">{% person_link event.actor %}</span>
+{% if not no_actor %}
+  {% if event.actor %}{% avatar event.actor %}{% endif %}
+  <span class="fw-semibold">{% person_link event.actor %}</span>
+{% endif %}
 {% capture as subject %}{% include "activity/_subject.html" %}{% endcapture %}
 {% capture as names %}{{ event.assignee_links.values|join:", " }}{% endcapture %}
 {% if event.action == "created" and not event.item %}
@@ -54,8 +57,13 @@
 {% elif event.action == "reopened" %}
   {% blocktranslate %}reopened {{ subject }}{% endblocktranslate %}
 {% elif event.action == "assigned" %}
-  {% if what %}
+  {# Its actor alone: "took it on", as with its creation (decided 2026-12-13 by the user, UI review) #}
+  {% if what and took_on %}
+    {% blocktranslate %}took on {{ what }}{% endblocktranslate %}
+  {% elif what %}
     {% blocktranslate %}assigned {{ what }}{% endblocktranslate %}
+  {% elif event.is_self_assigned %}
+    {% blocktranslate %}took on {{ subject }}{% endblocktranslate %}
   {% elif names %}
     {% blocktranslate %}assigned {{ names }} to {{ subject }}{% endblocktranslate %}
   {% else %}

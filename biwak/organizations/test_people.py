@@ -77,9 +77,19 @@ class PeoplePageTest(TestCase):
             response, 'title="Change the organization of Cleo Example"', count=1
         )
         self.assertNotContains(response, ">Change organization</a>")
-        # Roles
-        for word in ["admin", "staff", "external", "client"]:
-            self.assertContains(response, f">{word}</span>")
+        # Roles: the clients' badge, admins and externals as plain text,
+        # nothing for staff, the normal case (decided 2026-12-13 by the user,
+        # UI review)
+        self.assertContains(
+            response, '<span class="badge wb-client-badge">client</span>'
+        )
+        for word in ["admin", "external"]:
+            self.assertContains(
+                response,
+                f'<span class="small text-body-secondary" data-role>{word}</span>',
+            )
+        self.assertNotContains(response, ">staff</span>")
+        self.assertNotContains(response, '<span class="badge wb-tone-neutral">admin')
 
     def test_every_filter_groups_by_organization(self):
         """Inactive, people who left and invited too (decided 2026-11-28,
@@ -183,11 +193,11 @@ class PeoplePageTest(TestCase):
         self.assertNotContains(response, "ada@example.org")
         self.assertNotContains(response, "/organization/")
 
-    def test_your_own_organization_only_for_its_people(self):
-        """Clients and externals see the own organization by its name, not as
-        "Your own organization" (fixed 2026-11-22)"""
-        self.assertContains(self.page(self.ada), "Your own organization")
-        for viewer in [self.cleo, self.pia]:
+    def test_no_badge_for_the_own_organization(self):
+        """The own organization comes first by its name alone, for everybody
+        (decided 2026-12-13 by the user, UI review: "Your own organization"
+        was a badge for the normal case)"""
+        for viewer in [self.ada, self.cleo, self.pia]:
             with self.subTest(viewer=viewer):
                 response = self.page(viewer)
                 self.assertContains(response, "Example Team")

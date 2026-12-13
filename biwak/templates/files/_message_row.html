@@ -10,12 +10,20 @@
       {{ item|item_title }}
       {% client_badge item %}
     </div>
+    {% comment %}
+      In "Latest update" order, after a comment, the last activity alone:
+      who commented when, not the posting too (decided 2026-12-13 by the
+      user, UI review: the row was crowded)
+    {% endcomment %}
     <div class="small text-body-secondary">
-      {% avatar item.creator %}
-      {% short_name item.creator %} · {{ item.created_at|moment }}
-      {% if order == "latest" and item.message.last_commenter and item.message.last_activity_at > item.created_at %}·
+      {% if order == "latest" and item.message.last_commenter and item.message.last_activity_at > item.created_at %}
+        {% avatar item.message.last_commenter %}
         {% short_name item.message.last_commenter as commenter %}
-        {% blocktranslate with when=item.message.last_activity_at|moment %}Last comment {{ when }} · {{ commenter }}{% endblocktranslate %}{% endif %}
+        {% blocktranslate with when=item.message.last_activity_at|moment:"on" %}{{ commenter }} commented {{ when }}{% endblocktranslate %}
+      {% else %}
+        {% avatar item.creator %}
+        {% short_name item.creator %} · {{ item.created_at|moment }}
+      {% endif %}
       {% if item.comment_count %}·
         {% blocktranslate count counter=item.comment_count %}{{ counter }} comment{% plural %}{{ counter }} comments{% endblocktranslate %}{% endif %}
       {% include "items/_checklist_signal.html" with done=item.message.checklist_done total=item.message.checklist_total %}

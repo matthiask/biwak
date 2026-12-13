@@ -12,6 +12,7 @@ its mail goes, a notification isn't mailed (``mails.send_mails()``).
 """
 
 import copy
+import datetime as dt
 
 from django.db import models, transaction
 from django.urls import reverse
@@ -302,11 +303,16 @@ def unread_count(user):
 def prepare(notifications, user):
     """What the entries show: the excerpts, the list a to-do moved to,
     whether the person was mentioned"""
-    from biwak.activity.mails import adding_mentions, describe
+    from biwak.activity.mails import adding_mentions, created_and_assigned, describe
 
     events = [n.event for n in notifications]
     feed.add_excerpts(events)
     feed.add_target_lists(events, user)
+    creations = {
+        (n.event.item_id, n.event.actor_id): n
+        for n in notifications
+        if n.event.action == Action.CREATED and n.event.actor_id is not None
+    }
     for notification in notifications:
         event = notification.event
         # An assignment's line says it itself ("and mentioned you"); to-dos
@@ -325,6 +331,21 @@ def prepare(notifications, user):
             if event.action == Action.REACTED
             else describe(event, user)
         )
+        # Assigned as it was created: one line in place of both, the
+        # creation's left out of the entry (``by_item()``; decided
+        # 2026-12-13 by the user, UI review)
+        created = creations.get((event.item_id, event.actor_id))
+        if (
+            event.action == Action.ASSIGNED
+            and created is not None
+            and dt.timedelta(0)
+            <= event.created_at - created.event.created_at
+            <= feed.WITH_CREATION
+        ):
+            notification.line = created_and_assigned(event, user)
+            notification.with_creation = created
+            # Mentioned in the to-do: still said, with the one line
+            notification.mentioned = user.pk in created.event.data.get("mentioned", ())
         # A link to where it applies (its address shows on hovering, it
         # opens in a new tab); following it posts to ``read_url`` in the
         # background, which reads the item's notifications
@@ -501,10 +522,13 @@ def by_item(notifications, *, batches=True):
         if kind == "batch":
             result.append((Batch(entries), entries[:1]))
             continue
+        joined = {
+            n.with_creation.pk for n in entries if getattr(n, "with_creation", None)
+        }
         item = entries[0].event.item
         item.kind_icon = KIND_ICONS[item.kind]
         item.has_unread = any(n.read_at is None for n in entries)
-        result.append((item, entries))
+        result.append((item, [n for n in entries if n.pk not in joined]))
     return result
 
 

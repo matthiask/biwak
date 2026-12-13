@@ -69,7 +69,9 @@ def recent_events(user):
     events = feed.feed_events(user, since=timezone.now() - WINDOW).filter(
         Q(project__in=bookmarked)
         | Q(data__mentioned__contains=me)
-        | Q(action=Action.ASSIGNED, data__assignees__contains=me)
+        # Assigned by somebody else: assigning oneself is no news (decided
+        # 2026-12-13 by the user, UI review)
+        | (Q(action=Action.ASSIGNED, data__assignees__contains=me) & ~Q(actor=user))
     )
     found = list(events[:UPDATES_EVENTS])
     feed.attach(found, user)

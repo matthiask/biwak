@@ -343,6 +343,8 @@ def attach(events, user):
             for pk in _people_of(event)
             if pk in names
         }
+        # "took it on" (decided 2026-12-13 by the user, UI review)
+        event.is_self_assigned = is_self_assigned(event)
         if event.action == Action.EDITED and "people_was" in event.data:
             added, removed = _people_changed(event)
             event.people_added = [
@@ -354,6 +356,16 @@ def attach(events, user):
     add_member_names(events, user)
     add_excerpts(events)
     add_target_lists(events, user)
+
+
+def is_self_assigned(event):
+    """An assignment of its actor alone: "Ada took it on", not "Ada assigned
+    Ada to …" (decided 2026-12-13 by the user, UI review)"""
+    return (
+        event.action == Action.ASSIGNED
+        and event.actor_id is not None
+        and event.data.get("assignees") == [event.actor_id]
+    )
 
 
 def add_member_names(events, user):
@@ -391,7 +403,8 @@ def add_excerpts(events):
     """``event.excerpt`` (specs/glance.md): the text as it is now, for
     events of comments (the comment's) and for every other event of a
     message (the message's: created, edited, archived and so on; decided
-    2026-11-20), two queries at most for all events;
+    2026-11-20; not reactions, which would repeat it under every one: decided
+    2026-12-13 by the user, UI review), two queries at most for all events;
     empty if the comment is gone, "Deleted comment" once deleted (decided
     2026-12-02, verification round 12; pushes show it too). The events
     are the viewer's, so the items are
@@ -576,7 +589,11 @@ def add_projects(events, user):
 
 
 def _is_message_text(event):
-    return event.item is not None and event.item.kind == Kind.MESSAGE
+    return (
+        event.item is not None
+        and event.item.kind == Kind.MESSAGE
+        and event.action != Action.REACTED
+    )
 
 
 def _noun(kind, count):
@@ -626,6 +643,11 @@ class Entry:
         kinds = {e.item.kind if e.item else None for e in self.events}
         kind = kinds.pop() if len(kinds) == 1 else None
         return _noun(kind, self.count) % {"count": self.count}
+
+    @property
+    def took_on(self):
+        """Assignments of their actor alone: "Ada took on 4 to-dos" """
+        return all(is_self_assigned(e) for e in self.events)
 
     @property
     def contents(self):
@@ -819,9 +841,7 @@ def with_assignments(events):
     it to Bob" is one line (decided 2026-11-27)"""
     pairs = _created_with(events)
     for assigned, created in pairs.items():
-        assigned.is_self_assigned = assigned.data.get("assignees") == [
-            assigned.actor_id
-        ]
+        assigned.is_self_assigned = is_self_assigned(assigned)
         created.assigned_with = assigned
     return [event for event in events if event not in pairs]
 

@@ -702,7 +702,7 @@ def join_marker(context, project):
 
 
 @register.inclusion_tag("items/_due_badge.html")
-def due_badge(todo, date_format="MONTH_DAY_FORMAT", *, badge_only=False):
+def due_badge(todo, date_format="MONTH_DAY_FORMAT", *, badge_only=False, heading=""):
     """A to-do's due date (``todo``: the item's ``Todo`` detail), as a
     danger badge when it's open and past due, as a quiet "Today" badge on
     the day, else as plain text; nothing without a date. ``badge_only``:
@@ -710,16 +710,21 @@ def due_badge(todo, date_format="MONTH_DAY_FORMAT", *, badge_only=False):
     text (next to the date, on the to-do's page). One place for
     lists, the board, "my to-dos" and the to-do's page (specs/todos.md, "The
     to-do's page"). With a start date the range, "3–7 Dec"
-    (specs/start-dates.md)."""
+    (specs/start-dates.md). ``heading``: the key of the section the row is
+    under ("overdue", "today"): a row under a heading saying the same shows
+    the plain date, the heading says it once (decided 2026-12-13 by the
+    user, UI review)."""
     from biwak.formats import format_range
     from biwak.items import due
 
+    state = due.badge_state(todo)
     return {
         "due_on": todo.due_on,
         "dates": todo.due_on and format_range(todo.starts_on, todo.due_on, date_format),
         "short_dates": todo.due_on
         and format_range(todo.starts_on, todo.due_on, "MONTH_DAY_FORMAT"),
-        "state": due.badge_state(todo),
+        "state": "" if state and state == heading else state,
+        "plain_state": state,
         "date_format": date_format,
         "badge_only": badge_only,
     }

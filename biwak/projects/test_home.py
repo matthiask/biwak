@@ -324,6 +324,25 @@ class UpdatesTest(HomeTestCase):
         self.todo("My own job")
         self.assertIn("My own job", self.titles(self.ada))
 
+    def test_not_my_own_assigning_elsewhere(self):
+        """Taking to-dos on myself outside my bookmarked projects is no news
+        to me (decided 2026-12-13 by the user, UI review); somebody else
+        assigning me is"""
+        other = project("Other", members=[self.ada, self.bob])
+        other_list = ops.create_list(project=other, title="L", creator=self.ada)
+        mine = ops.create_todo(todolist=other_list, title="Mine", creator=self.ada)
+        ops.create_todo(
+            todolist=other_list, title="Own job", creator=self.ada, assignees=[self.ada]
+        )
+        ops.assign(mine, [self.ada], actor=self.ada)
+        given = ops.create_todo(todolist=other_list, title="Given", creator=self.bob)
+        ops.assign(given, [self.ada], actor=self.bob)
+        found = self.titles(self.ada)
+        self.assertNotIn("Mine", found)
+        self.assertNotIn("Own job", found)
+        self.assertIn("Given", found)
+        self.assertNotIn("assigned Ada", self.section(self.ada, "updates"))
+
     def test_only_the_last_week(self):
         self.todo("Old job", assignees=[self.bob])
         Event.objects.update(created_at=timezone.now() - dt.timedelta(days=8))

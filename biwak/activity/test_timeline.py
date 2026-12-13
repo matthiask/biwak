@@ -115,6 +115,48 @@ class LinesTest(TimelineBase):
         self.assertIn("assigned Bob and Ada", first.replace("  ", " "))
         self.assertIn("removed Bob", second)
 
+    def test_taking_it_on(self):
+        """ "Ada took this on", not "Ada assigned Ada" (decided 2026-12-13 by
+        the user, UI review)"""
+        Item.objects.filter(pk=self.todo.pk).update(
+            created_at=timezone.now() - dt.timedelta(hours=2)
+        )
+        ops.assign(self.todo, [self.ada], actor=self.ada)
+        for user in [self.ada, self.cleo]:
+            with self.subTest(user=user):
+                (line,) = self.lines(user)
+                self.assertTrue(line.startswith("Ada took this on"), line)
+
+    def test_taking_it_on_as_it_was_created_says_nothing(self):
+        """The facts say who created it and who's assigned"""
+        todo = ops.create_todo(
+            todolist=self.shared, title="Pack", creator=self.ada, assignees=[self.ada]
+        )
+        other = ops.create_todo(
+            todolist=self.shared, title="Ship", creator=self.ada, assignees=[self.bob]
+        )
+        for user in [self.ada, self.cleo]:
+            with self.subTest(user=user):
+                self.assertEqual(self.lines(user, todo), [])
+                (line,) = self.lines(user, other)
+                self.assertIn("Ada assigned Bob", line)
+
+    def test_one_glyph(self):
+        """The avatar where a person acted, else the change's icon (decided
+        2026-12-13 by the user, UI review)"""
+        ops.complete(self.todo, actor=self.ada)
+        self.client.force_login(self.ada)
+        html = self.client.get(self.todo.get_absolute_url()).content.decode()
+        line = html.split('<div class="wb-timeline-line"', 1)[1].split("<div>", 1)[0]
+        self.assertIn("wb-avatar", line)
+        self.assertNotIn("wb-timeline-icon", line)
+        ops.reopen(self.todo, actor=self.ada)
+        ops.mark_obsolete(self.todo, actor=None)
+        html = self.client.get(self.todo.get_absolute_url()).content.decode()
+        line = html.split('<div class="wb-timeline-line"')[-1].split("<div>", 1)[0]
+        self.assertIn("wb-timeline-icon", line)
+        self.assertNotIn("wb-avatar", line)
+
     def test_title_and_due_date(self):
         ops.update_todo(
             self.todo,
@@ -280,7 +322,8 @@ class CancellingTest(TimelineBase):
         ops.assign(self.todo, [self.bob, self.ada], actor=self.ada)
         ops.unassign(self.todo, [self.bob], actor=self.ada)
         (line,) = self.lines()
-        self.assertIn("assigned Ada", line)
+        # Herself alone in the end: she took it on (decided 2026-12-13)
+        self.assertIn("Ada took this on", line)
         self.assertNotIn("Bob", line)
         ops.unassign(self.todo, [self.ada], actor=self.ada)
         self.assertEqual(self.lines(), [])

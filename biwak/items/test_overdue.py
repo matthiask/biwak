@@ -173,8 +173,9 @@ class TodoPageBadgeTest(Base):
 
 
 class EmptyFactsTest(Base):
-    """Without a due date or a repeat the facts say so in one phrase, the
-    label only for screen readers (decided 2026-11-27)"""
+    """Without a due date the facts say so in one phrase, the label only for
+    screen readers (decided 2026-11-27); without a repeat nothing (decided
+    2026-12-13 by the user, UI review)"""
 
     def facts(self, item):
         html = self.client.get(item.get_absolute_url()).content.decode()
@@ -184,10 +185,55 @@ class EmptyFactsTest(Base):
         facts = self.facts(self.todo(None))
         self.assertRegex(facts, r'<dt class="visually-hidden">Due on</dt>')
         self.assertIn("No due date", facts)
-        self.assertRegex(facts, r'<dt class="visually-hidden">Repeats</dt>')
-        self.assertIn("Doesn't repeat", facts)
+        # A to-do that doesn't repeat says nothing about it (decided
+        # 2026-12-13 by the user, UI review)
+        self.assertNotIn("Repeats", facts)
+        self.assertNotIn("Doesn't repeat", facts)
 
     def test_labels_shown_with_a_date(self):
         facts = self.facts(self.todo(self.today + DAY))
         self.assertRegex(facts, r"<dt\s*>Due on</dt>")
         self.assertNotIn("No due date", facts)
+
+
+class UnderHeadingTest(Base):
+    """Under an "Overdue" or "Today" heading (Home, the to-dos by due date)
+    rows show the plain date: the heading says it once (decided 2026-12-13
+    by the user, UI review); elsewhere the badge stays"""
+
+    def section(self, url, key):
+        html = self.client.get(url).content.decode()
+        start = html.index(f'data-section="{key}"')
+        return html[start : html.index("</section>", start)]
+
+    def assert_plain(self, section, state, day):
+        self.assertIn(f'data-due="{state}"', section)
+        self.assertNotIn("badge wb-tone", section)
+        self.assertNotIn("Overdue ·", section)
+        self.assertIn("bi-calendar-event", section)
+        self.assertIn(day, section)
+
+    def test_overdue_and_today_on_the_todos_page_by_due_date(self):
+        overdue = self.todo(self.today - DAY)
+        today = self.todo(self.today)
+        ops.assign(overdue, [self.ada], actor=self.ada)
+        ops.assign(today, [self.ada], actor=self.ada)
+        url = reverse("todos") + "?grouping=due"
+        self.assert_plain(self.section(url, "overdue"), "overdue", "Thu, 19 Nov")
+        self.assert_plain(self.section(url, "today"), "today", "Fri, 20 Nov")
+
+    def test_home(self):
+        ops.assign(self.todo(self.today - DAY), [self.ada], actor=self.ada)
+        ops.assign(self.todo(self.today), [self.ada], actor=self.ada)
+        html = self.client.get(reverse("dashboard")).content.decode()
+        start = html.index('data-section="overdue"')
+        overdue = html[start : html.index('data-section="today"')]
+        self.assert_plain(overdue, "overdue", "19 Nov")
+        start = html.index('data-section="today"')
+        today = html[start : html.index("</section>", start)]
+        self.assert_plain(today, "today", "20 Nov")
+
+    def test_the_badge_stays_by_project(self):
+        ops.assign(self.todo(self.today - DAY), [self.ada], actor=self.ada)
+        html = self.client.get(reverse("todos")).content.decode()
+        self.assertIn("Overdue · 19 Nov", html)

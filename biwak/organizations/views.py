@@ -5,7 +5,7 @@ from django import forms
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
-from django.db.models import Count, Prefetch
+from django.db.models import Case, Count, Prefetch, When
 from django.db.models.functions import Lower
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -41,7 +41,8 @@ def organization_list(request):
     organizations = (
         Organization.objects
         .annotate(people_count=Count("people"))
-        .order_by(Lower("name"))
+        # The own organization first, without a badge (decided 2026-12-13)
+        .order_by(Case(When(kind=Kind.OWN, then=0), default=1), Lower("name"))
         .prefetch_related(
             Prefetch("people", queryset=User.objects.order_by("full_name", "email"))
         )

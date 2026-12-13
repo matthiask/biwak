@@ -704,10 +704,17 @@ class OrderTest(Fixture, TestCase):
         response = self.client.get(self.url(), {"order": "latest"})
         self.assertEqual(self.titles(response)[0], "Old but discussed")
 
+    def row(self, response, title):
+        """The text of the message's row"""
+        html = response.content.decode()
+        start = html.rindex("list-group-item", 0, html.index(title))
+        return " ".join(strip_tags(html[start : html.index("</a>", start)]).split())
+
     def test_rows_say_who_commented_last_in_that_order(self):
-        """ "Last comment 2 hours ago · Cleo" (decided 2026-11-22), on the
-        board and the project page; not by newest posts, not without
-        comments"""
+        """ "Cleo commented 2 hours ago" (decided 2026-11-22), in place of
+        the author and the posting (decided 2026-12-13 by the user, UI
+        review: the row was crowded), on the board and the project page;
+        not by newest posts, not without comments"""
         comment = self.old.comments.get()
         Comment.objects.filter(pk=comment.pk).update(
             created_at=timezone.now() - dt.timedelta(hours=2)
@@ -715,21 +722,24 @@ class OrderTest(Fixture, TestCase):
         ops.refresh_message_activity(self.old)
         self.old.message.refresh_from_db()
         self.assertEqual(self.old.message.last_commenter, self.cleo)
-        line = "Last comment 2\xa0hours ago · Cleo"  # timesince's space
+        line = "Cleo commented 2 hours ago · 1 comment"
         for user in [self.ada, self.cleo]:
             self.client.force_login(user)
             for url in [self.url(), self.project.get_absolute_url()]:
-                response = self.client.get(url)
-                self.assertEqual(strip_tags(response.content.decode()).count(line), 1)
-                self.assertNotContains(response, "Last comment 1 day")
+                with self.subTest(user=user, url=url):
+                    row = self.row(self.client.get(url), "Old but discussed")
+                    self.assertIn(line, row)
+                    self.assertNotIn("3 days ago", row)
             response = self.client.get(self.url(), {"order": "newest"})
-            self.assertNotContains(response, "Last comment")
+            row = self.row(response, "Old but discussed")
+            self.assertNotIn("commented", row)
+            self.assertIn("Ada · 3 days ago · 1 comment", row)
         operations.set_messages_order(self.project, "newest", actor=self.ada)
         self.assertNotContains(
-            self.client.get(self.project.get_absolute_url()), "Last comment"
+            self.client.get(self.project.get_absolute_url()), "commented 2"
         )
         response = self.client.get(self.url(), {"order": "latest"})
-        self.assertIn(line, strip_tags(response.content.decode()))
+        self.assertIn(line, self.row(response, "Old but discussed"))
 
     def test_pinned_stay_on_top(self):
         operations.pin_message(self.secret, actor=self.ada)

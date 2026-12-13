@@ -58,7 +58,8 @@ Named "team" because "group" is a list's heading (`core.md`).
   the People page ("Active" only, `teams/_teams.html`), each team
   with its members; "New team" for own staff (also in the palette). A
   team's page (`/teams/<id>/`, `teams/team_detail.html`, for staff)
-  lists its members; own staff get Edit (name and the people picker offering everybody,
+  lists its members (its heading the name alone, no "Team" badge:
+  decided 2026-12-13 by the user, UI review); own staff get Edit (name and the people picker offering everybody,
   inactive people too) and Delete (a question), also in the palette.
 - **Externals see teams with only the members they may know**
   (`known_people()`, as on the People page), everywhere: pages, picker,

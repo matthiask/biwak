@@ -187,6 +187,8 @@ class PagesTest(TestCase):
         self.assertContains(response, "Dora Example")
         self.assertContains(response, reverse("team_edit", args=[self.team.pk]))
         self.assertEqual(page_labels(response), ["Edit", "Delete"])
+        # No "Team" badge in the heading (decided 2026-12-13 by the user)
+        self.assertContains(response, '<h1 class="wb-title">Design team</h1>')
 
     def test_create_in_a_modal(self):
         self.client.force_login(self.ada)
