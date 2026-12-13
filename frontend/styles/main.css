@@ -657,6 +657,21 @@ h3,
   --bs-btn-active-bg: var(--bs-secondary-bg);
 }
 
+/* The chosen part of a switch (a list's view, the board's order, the people
+   page's filter): the accent's tint, not a primary button (decided
+   2026-12-13 by the user, UI review; specs/ui.md, "One primary button") */
+.btn-quiet:is([aria-current="page"], [aria-pressed="true"]) {
+  --bs-btn-color: var(--wb-primary-ink);
+  --bs-btn-bg: var(--wb-primary-bg);
+  --bs-btn-border-color: var(--wb-primary-bg);
+  --bs-btn-hover-color: var(--wb-primary-ink);
+  --bs-btn-hover-bg: var(--wb-primary-bg);
+  --bs-btn-hover-border-color: var(--wb-primary-bg);
+  --bs-btn-active-color: var(--wb-primary-ink);
+  --bs-btn-active-bg: var(--wb-primary-bg);
+  --bs-btn-active-border-color: var(--wb-primary-bg);
+}
+
 /* An action repeated on every row (organizations/_change_organization.html):
    an icon without a border, quiet until hovered or focused; the label is
    its title and aria-label (specs/organizations.md, decided 2026-11-23) */

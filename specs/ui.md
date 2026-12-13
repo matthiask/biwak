@@ -119,7 +119,11 @@ read as a verb, binning the project).
 - **Page headers:** all actions in one row at the `btn-sm` height.
 - **One primary button:** the button creating what a page is about is
   primary when it's the page's one such action (new project, message,
-  check-in); elsewhere it's quiet (`btn-quiet`).
+  check-in); elsewhere it's quiet (`btn-quiet`). The chosen part of a
+  switch (a list's List/Board, the message board's order, the people
+  page's filter) is a quiet button in the accent's tint with
+  `aria-current="page"` or `aria-pressed="true"`, never primary (decided
+  2026-12-13 by the user, UI review).
 - **Cards** (2026-11-21: pages looked unstructured): an item's page
   shows its content in one card (the to-do's facts and notes, the doc's
   and the message's text, a check-in answer, `todos.md`, `files.md`); collections are cards or tiles in a
