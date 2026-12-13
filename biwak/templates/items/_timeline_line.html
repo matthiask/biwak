@@ -1,24 +1,31 @@
 {% load biwak i18n reactions %}
 <div class="wb-timeline-line" id="event-{{ line.pk }}" data-live>
-  <span class="wb-timeline-icon">
-    {% with kind=line.kind %}
-      {% if kind == "completed" %}{% icon "check-circle" %}
-      {% elif kind == "marked_obsolete" %}{% icon "slash-circle" %}
-      {% elif kind == "kept" %}{% icon "clock-history" %}
-      {% elif kind == "reopened" or kind == "restored" %}{% icon "arrow-counterclockwise" %}
-      {% elif kind == "moved" %}{% icon "arrow-right" %}
-      {% elif kind == "assigned" %}{% icon "person-plus" %}
-      {% elif kind == "unassigned" %}{% icon "person-dash" %}
-      {% elif kind == "due" %}{% icon "calendar-event" %}
-      {% elif kind == "title" or kind == "edited" %}{% icon "pencil" %}
-      {% elif kind == "file" %}{% icon "file-earmark-arrow-up" %}
-      {% elif kind == "shown" %}{% icon "eye" %}
-      {% elif kind == "hidden" %}{% icon "eye-slash" %}
-      {% elif kind == "trashed" %}{% icon "trash" %}
-      {% endif %}
-    {% endwith %}
-  </span>
-  {% if line.actor %}{% avatar line.actor %}{% endif %}
+  {% comment %}
+    One glyph: who did it, else (Biwak's jobs, the import) what happened
+    (decided 2026-12-13 by the user, UI review: an icon and an avatar)
+  {% endcomment %}
+  {% if line.actor %}
+    {% avatar line.actor %}
+  {% else %}
+    <span class="wb-timeline-icon">
+      {% with kind=line.kind %}
+        {% if kind == "completed" %}{% icon "check-circle" %}
+        {% elif kind == "marked_obsolete" %}{% icon "slash-circle" %}
+        {% elif kind == "kept" %}{% icon "clock-history" %}
+        {% elif kind == "reopened" or kind == "restored" %}{% icon "arrow-counterclockwise" %}
+        {% elif kind == "moved" %}{% icon "arrow-right" %}
+        {% elif kind == "assigned" %}{% icon "person-plus" %}
+        {% elif kind == "unassigned" %}{% icon "person-dash" %}
+        {% elif kind == "due" %}{% icon "calendar-event" %}
+        {% elif kind == "title" or kind == "edited" %}{% icon "pencil" %}
+        {% elif kind == "file" %}{% icon "file-earmark-arrow-up" %}
+        {% elif kind == "shown" %}{% icon "eye" %}
+        {% elif kind == "hidden" %}{% icon "eye-slash" %}
+        {% elif kind == "trashed" %}{% icon "trash" %}
+        {% endif %}
+      {% endwith %}
+    </span>
+  {% endif %}
   <div>
     <strong>{% person_link line.actor %}</strong>
     {{ line.text }}
