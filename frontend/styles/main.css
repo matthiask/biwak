@@ -497,12 +497,12 @@ body {
   background: var(--wb-accent-fill);
 }
 
-.wb-swatch[data-swatch="heather"] {
-  background: var(--wb-palette-heather-fill);
-}
-
 .wb-swatch[data-swatch="lake"] {
   background: var(--wb-palette-lake-fill);
+}
+
+.wb-swatch[data-swatch="heather"] {
+  background: var(--wb-palette-heather-fill);
 }
 
 .wb-swatch[data-swatch="forest"] {

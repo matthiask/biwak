@@ -9,9 +9,9 @@ def heather_to_lake(apps, schema_editor):
 
 
 class Migration(migrations.Migration):
-    """Lake is the default accent color instead of Heather, also for
-    everybody who had Heather; they can choose it again in the settings
-    (decided 2026-12-13 by the user, UI review, specs/keyboard.md)"""
+    """Lake is the default accent color instead of Heather, and first,
+    also for everybody who had Heather; they can choose it again in the
+    settings (decided 2026-12-13 by the user, UI review, specs/keyboard.md)"""
 
     dependencies = [
         ("accounts", "0037_user_sign_in_reset_at"),
@@ -23,8 +23,8 @@ class Migration(migrations.Migration):
             name="accent",
             field=models.CharField(
                 choices=[
-                    ("heather", "Heather"),
                     ("lake", "Lake"),
+                    ("heather", "Heather"),
                     ("forest", "Forest"),
                     ("glacier", "Glacier"),
                     ("ember", "Ember"),

@@ -158,7 +158,11 @@ guesses, to be tweaked.
   was the default before): new people get it, and a migration gave it to
   everybody who had Heather (`accounts` 0038), as a stored Heather can't
   tell a choice from the default; Heather stays to choose in the settings.
-  The stylesheet's `:root` falls back to Lake as well.
+  The stylesheet's `:root` falls back to Lake as well. The default comes
+  first where the accents are listed (`ACCENT_NAMES`, the settings'
+  swatches, the API's choices; decided 2026-12-13 by the user); the
+  palette's order above, which the project, folder and group colors
+  follow, stays as it is: they have no default.
 - The clients' amber is not in the palette, so the client badge and
   banner always stand out.
 - Tokens in `frontend/styles/main.css`: `--wb-palette-<name>-<shade>`

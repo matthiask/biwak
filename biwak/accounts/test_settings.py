@@ -9,7 +9,7 @@ from allauth.usersessions.models import UserSession
 from django.contrib.sessions.backends.db import SessionStore
 from django.test import Client, TestCase, override_settings
 
-from biwak.accounts.models import PALETTE, Accent, APIToken, Theme
+from biwak.accounts.models import PALETTE, Accent, APIToken, Theme, User
 from biwak.test_utils import person
 
 
@@ -39,6 +39,15 @@ class PreferencesTest(TestCase):
         self.ada.refresh_from_db()
         self.cleo.refresh_from_db()
         self.assertEqual((self.ada.accent, self.cleo.accent), ("lake", "ember"))
+
+    def test_the_default_comes_first(self):
+        """In the settings' choice too (decided 2026-12-13 by the user)"""
+        self.assertEqual(Accent.values[0], User._meta.get_field("accent").default)
+        self.client.force_login(self.ada)
+        content = self.client.get("/accounts/settings/").content.decode()
+        self.assertLess(
+            content.index('data-swatch="lake"'), content.index('data-swatch="heather"')
+        )
 
     def test_the_accent_colors_are_in_the_palette_without_amber(self):
         self.assertTrue(set(Accent.values) <= set(PALETTE))
