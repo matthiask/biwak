@@ -83,6 +83,24 @@ class MentionSearchTest(TestCase):
             hit = hits([self.message], "robert")[self.message.pk]
         self.assertEqual(hit.text, "Sunny, says @Robert")
 
+    def test_a_comments_excerpt_by_the_current_name(self):
+        """The comment is picked as it's read (found 2026-12-13,
+        verification round 27: by its syntax, no excerpt)"""
+        self.rename()
+        self.assertEqual(self.found(self.ada, "robert"), self.everybody)
+        with reading_as(self.ada):
+            hit = hits([self.todo], "robert")[self.todo.pk]
+        self.assertTrue(hit.in_comment)
+        self.assertEqual(hit.text, "Thanks @Robert")
+        self.assertIn("<mark>Robert</mark>", hit.excerpt_html)
+
+    def test_a_comment_matching_only_the_syntax_isnt_picked(self):
+        """The older comment has "person" in its syntax only"""
+        ops.add_comment(self.todo, author=self.ada, content="Ask a person")
+        with reading_as(self.ada):
+            hit = hits([self.todo], "person")[self.todo.pk]
+        self.assertEqual(hit.text, "Ask a person")
+
     def test_a_member_by_name_for_clients(self):
         add_member(self.camp, self.bob, actor=self.ada)
         self.rename()
@@ -116,6 +134,28 @@ class MentionSearchTest(TestCase):
             [r["title"] for r in palette.jumps(self.cleo, "bob")], ["Ask @Bob"]
         )
 
+    def test_the_palette_not_by_an_escaped_title(self):
+        """An escaped mention in the title is text; the description's
+        mention doesn't make it one (found 2026-12-13, verification round
+        27)"""
+        bob = f"[@Bob](person:{self.bob.pk})"
+        ops.create_list(
+            project=self.camp,
+            title=f"Ask \\{bob}",
+            description=f"Ask {bob}",
+            creator=self.ada,
+        )
+        ops.create_list(
+            project=self.camp,
+            title=f"Two \\\\{bob}",
+            description=f"Ask {bob}",
+            creator=self.ada,
+        )
+        self.rename()
+        with reading_as(self.ada):
+            titles = [r["title"] for r in palette.jumps(self.ada, "robert")]
+        self.assertEqual(sorted(titles), ["Ask @Robert", "Two \\\\@Robert"])
+
     def test_someone_at_not_by_id(self):
         """Clients read a person without a name as "Someone at …": never
         found by the ID"""
@@ -129,6 +169,15 @@ class MentionSearchTest(TestCase):
         )
         self.assertEqual(self.found(self.cleo, str(self.eve.pk)), set())
         self.assertEqual(self.found(self.cleo, "someone shop"), {message})
+
+    def test_a_copy_by_the_current_name(self):
+        """Copies store their mentions (decided 2026-12-13 by the user,
+        verification round 27: found by the stored label only)"""
+        copy = ops.copy_list(
+            self.list, project=self.camp, title="Shelter", actor=self.ada, visible=True
+        )
+        self.rename()
+        self.assertIn(copy, self.found(self.ada, "robert tents"))
 
 
 class IndexExpressionTest(TestCase):

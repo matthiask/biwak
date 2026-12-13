@@ -151,7 +151,12 @@ From the events (`biwak/activity/`, `notifications.md`);
   which does.
 - **Rendering** per action in one template (`activity/_event.html`) with
   the event's `data` (title at the time, assignees, where it moved);
-  later parts add their actions there.
+  later parts add their actions there. The subject is the title at the
+  time with its mentions as the reader reads them in its item (the
+  current name for those who may know the person, else the label;
+  `activity/_subject.html`, `title_for`), as the moves' lines (decided
+  2026-12-13 by the user, verification round 27); without its item the
+  labels.
 
 Decisions (2026-11-20 unless dated):
 

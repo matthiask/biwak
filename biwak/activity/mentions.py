@@ -600,6 +600,28 @@ def update(item, text, *, comment=None, actor, event=None, previous="", credit=N
     return newly
 
 
+def copied(item, text, *, actor):
+    """Stores who a copy's ``text`` (``titled()``) mentions, as
+    ``update()`` would for the one copying (``actor``): those who see the
+    copy and whom ``actor`` may know. Silently: nobody subscribed or told
+    (decided 2026-12-11 by the user, verification round 25: copied
+    mentions aren't told), only so that search finds the copy by the
+    current names its page shows (decided 2026-12-13 by the user,
+    verification round 27). Those stored already (``update()`` of what
+    the copy adds) stay as they are. Nothing in a template."""
+    if item.project.is_template:
+        return
+    ids = mentioned_ids(text)
+    if not ids:
+        return
+    people = mentionable_people(item).filter(pk__in=ids)
+    if not is_importing():
+        people = known_to(people, item.project, actor)
+    Mention.objects.bulk_create(
+        [Mention(item=item, user=user) for user in people], ignore_conflicts=True
+    )
+
+
 def _follow_text(told_event, ids, told_ids):
     """The event's ``mentioned`` after a save of the text mentioning
     ``ids``, ``told_ids`` newly (``update()``)"""

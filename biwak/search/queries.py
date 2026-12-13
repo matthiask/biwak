@@ -77,6 +77,9 @@ START, STOP = "", ""
 # in PostgreSQL's regular expressions, as the indexes have it
 # (``migrations/0002_texts_without_mention_syntax.py``)
 MENTION_SQL = r"\[@((?:[^][\n\\]|\\.)*)\]\(person:\d+\)"
+# Before a mention which isn't escaped: the start, or something else than a
+# backslash, and an even number of them (``mentions.matches()``)
+UNESCAPED_SQL = r"(?:^|[^\\])(?:\\\\)*"
 
 
 def vector(column):
@@ -125,6 +128,11 @@ def mentioning(user, ids, *, titles=False):
     (``mentions.known_to()``). That is: a member, clients only in what
     they see; own staff in all-access projects, not for clients, who know
     the members. ``titles``: only those in the items' titles."""
+    return _mentions(user, ids, titles=titles).values("item_id")
+
+
+def _mentions(user, ids, *, titles=False):
+    """The ``Mention`` rows of ``mentioning()``"""
     member = Exists(
         Membership.objects.filter(
             project=OuterRef("item__project"), user=OuterRef("user")
@@ -135,20 +143,23 @@ def mentioning(user, ids, *, titles=False):
         shown |= own_staff("user__") & Q(item__project__is_all_access=True)
     found = Mention.objects.filter(user__in=ids).filter(shown)
     if titles:
+        # A mention of theirs, not escaped (an even number of backslashes
+        # before it): an escaped one is text (found 2026-12-13,
+        # verification round 27: it matched by the description's)
         found = (
             found
             .filter(comment=None)
             .annotate(
                 syntax=Concat(
-                    Value("](person:"),
+                    Value(UNESCAPED_SQL + MENTION_SQL.removesuffix(r"\d+\)")),
                     Cast("user_id", CharField()),
-                    Value(")"),
+                    Value(r"\)"),
                     output_field=CharField(),
                 )
             )
-            .filter(item__title__contains=F("syntax"))
+            .filter(item__title__regex=F("syntax"))
         )
-    return found.values("item_id")
+    return found
 
 
 class Matches(Func):
@@ -258,13 +269,17 @@ def search(
 class Hit:
     """What the person sees of a result: the title and the excerpt with the
     matched words marked (``<mark>``), escaped HTML; ``text`` is the excerpt
-    without markup; ``in_comment`` if it's from a comment"""
+    without markup; ``in_comment`` if it's from a comment; ``shown_title``
+    the title as plain text, its mentions as the reader reads them"""
 
-    def __init__(self, title="", text="", excerpt_html="", *, in_comment=False):
+    def __init__(
+        self, title="", text="", excerpt_html="", *, in_comment=False, shown_title=""
+    ):
         self.title = title
         self.text = text
         self.excerpt_html = excerpt_html
         self.in_comment = in_comment
+        self.shown_title = shown_title
 
 
 def clip(marked, chars=EXCERPT_CHARS):
@@ -323,14 +338,16 @@ def as_text(text, item=None):
 def hits(items, terms):
     """``{item ID: Hit}`` for the items of a page of results: the title and
     an excerpt of the text, or of the first comment if only a comment has
-    the words (none if only the title has them). Two queries per kind at
-    most, the items are the person's, so nothing else is checked here."""
-    from biwak.activity.mentions import title as mentions_title
+    the words as the reader (``reader()``, the searcher) reads it (none if
+    only the title has them). Two queries per kind at most, the items are
+    the person's, so nothing else is checked here."""
+    from biwak.activity.mentions import reader, title as mentions_title
 
     words = prefixes(terms)
     items = list(items)
     if not words or not items:
         return {}
+    user = reader()
     # Each text marks the words it has
     text = " | ".join(words)
     query = tsquery(text)
@@ -340,11 +357,23 @@ def hits(items, terms):
         if ids:
             texts |= dict(model.objects.filter(pk__in=ids).values_list("pk", column))
     ids = [item.pk for item in items]
+    # As the reader reads them, as ``matching_ids()`` found them: mentions
+    # by their labels or the current names (found 2026-12-13, verification
+    # round 27: picked by the syntax)
+    matching = Q(Matches(shown_vector("content"), query))
+    if user is not None:
+        people = {pk for found in named(user, words).values() for pk in found}
+        if people:
+            matching |= Q(
+                pk__in=_mentions(user, people)
+                .filter(item__in=ids, comment__isnull=False)
+                .values("comment_id")
+            )
     comments = {}
     for item_id, content in (
         Comment.objects
         .filter(item__in=ids)
-        .filter(Matches(vector("content"), query))
+        .filter(matching)
         .order_by("-created_at", "-pk")
         .values_list("item_id", "content")
     ):
@@ -378,5 +407,6 @@ def hits(items, terms):
             text=to_text(excerpt),
             excerpt_html=to_html(excerpt),
             in_comment=in_comment,
+            shown_title=sources[index],
         )
     return result

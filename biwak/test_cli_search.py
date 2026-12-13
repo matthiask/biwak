@@ -4,7 +4,7 @@ import json
 
 from biwak import test_cli
 from biwak.items import operations as ops
-from biwak.projects.operations import archive_project
+from biwak.projects.operations import add_member, archive_project
 from biwak.test_utils import person, project
 
 
@@ -67,6 +67,28 @@ class SearchCLITest(test_cli.CLITest):
         self.assertEqual(len(data), 5)
         self.assertEqual([r["archived"] for r in data].count(True), 3)
         self.assertEqual(self.biwak("search", "pegs", "--project", 999999).exit_code, 1)
+
+    def test_titles_as_shown(self):
+        """Mentions as the reader reads them (decided 2026-12-13 by the
+        user, verification round 27): ``title`` stays as stored"""
+        bob = person("Bob")
+        cleo = person("Cleo", client=True)
+        add_member(self.project, cleo, actor=self.ada)
+        stored = f"Ask [@Bob](person:{bob.pk}) about pegs"
+        ops.create_todo(todolist=self.list, title=stored, creator=self.ada)
+        bob.full_name = "Robert Example"
+        bob.save()
+        output = self.biwak("search", "pegs").output
+        self.assertIn("Ask @Robert about pegs", output)
+        self.assertNotIn("person:", output)
+        (result,) = json.loads(self.biwak("search", "pegs", "--json").stdout)
+        self.assertEqual(result["title"], stored)
+        self.assertEqual(result["shown_title"], "Ask @Robert about pegs")
+        # A client reads the label of somebody who isn't a member
+        output = self.biwak("search", "pegs", user=cleo).output
+        self.assertIn("Ask @Bob about pegs", output)
+        (result,) = json.loads(self.biwak("search", "pegs", "--json", user=cleo).stdout)
+        self.assertEqual(result["shown_title"], "Ask @Bob about pegs")
 
     def test_comments_are_marked(self):
         self.seed()

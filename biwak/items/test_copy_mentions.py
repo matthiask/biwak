@@ -48,9 +48,11 @@ class CopyListTest(Fixture, TestCase):
             actor=self.ada,
         )
         self.assertEqual(self.told(copy), [self.zed.pk])
+        # Both stored, the copied one silently (decided 2026-12-13 by the
+        # user, verification round 27)
         self.assertEqual(
-            list(Mention.objects.filter(item=copy).values_list("user", flat=True)),
-            [self.zed.pk],
+            set(Mention.objects.filter(item=copy).values_list("user", flat=True)),
+            {self.bob.pk, self.zed.pk},
         )
 
     def test_only_who_sees_the_copy(self):
@@ -182,3 +184,100 @@ class CopyAPITest(Fixture, TestCase):
         self.assertEqual(response.status_code, 201, response.content)
         copy = Item.objects.get(pk=response.json()["id"])
         self.assertEqual(self.told(copy), [])
+
+
+class CopiedMentionsStoredTest(Fixture, TestCase):
+    """Copies get the mentions of what they copy stored silently, so that
+    search finds them by the current names their pages show; nobody told
+    (decided 2026-12-13 by the user, verification round 27)"""
+
+    def mentioned(self, item):
+        return set(
+            Mention.objects.filter(item=item, comment=None).values_list(
+                "user", flat=True
+            )
+        )
+
+    def test_a_copied_list(self):
+        source = ops.create_list(
+            project=self.pitch,
+            title=f"Plan with {mention(self.bob)}",
+            description=f"Ask {mention(self.zed)}",
+            creator=self.ada,
+        )
+        todo = ops.create_todo(
+            todolist=source,
+            title=f"Call {mention(self.bob)}",
+            notes=f"Then {mention(self.zed)}",
+            creator=self.ada,
+        )
+        copy = ops.copy_list(
+            source, project=self.pitch, title=source.title, actor=self.ada
+        )
+        (copied,) = copy.children.all()
+        self.assertNotEqual(copied, todo)
+        self.assertEqual(self.mentioned(copy), {self.bob.pk, self.zed.pk})
+        self.assertEqual(self.mentioned(copied), {self.bob.pk, self.zed.pk})
+        # Nobody told
+        self.assertEqual(self.told(copy), [])
+
+    def test_only_who_sees_the_copy(self):
+        source = ops.create_list(
+            project=self.website,
+            title="Shop",
+            description=f"Ask {mention(self.dan)}",
+            creator=self.ada,
+            visible=True,
+        )
+        self.assertEqual(self.mentioned(source), {self.dan.pk})
+        internal = ops.copy_list(
+            source, project=self.website, title="Shop", actor=self.ada
+        )
+        self.assertEqual(self.mentioned(internal), set())
+
+    def test_a_project_from_a_template(self):
+        from biwak.projects import operations as project_ops
+
+        template = project_ops.create_template(name="Web project", actor=self.ada)
+        bob, zed = mention(self.bob), mention(self.zed)
+        source = ops.create_list(
+            project=template,
+            title=f"Plan with {bob}",
+            description=f"Ask {zed}",
+            creator=self.ada,
+        )
+        ops.create_todo(
+            todolist=source, title=f"Call {bob}", notes=zed, creator=self.ada
+        )
+        ops.create_message(
+            project=template, title=f"Hello {bob}", content=zed, creator=self.ada
+        )
+        ops.create_doc(
+            project=template, title=f"Brief {bob}", content=zed, creator=self.ada
+        )
+        folder = ops.create_folder(project=template, title="Design", creator=self.ada)
+        from django.core.files.base import ContentFile
+
+        ops.create_upload(
+            project=template,
+            file=ContentFile(b"logo", name="logo.svg"),
+            title=f"Logo {bob}",
+            description=zed,
+            creator=self.ada,
+            parent=folder,
+        )
+        self.assertFalse(Mention.objects.filter(item__project=template).exists())
+        new = project_ops.create_from_template(
+            template, actor=self.ada, name="Shop", members=[self.bob, self.zed]
+        )
+        items = Item.objects.filter(project=new).exclude(kind=Kind.FOLDER)
+        self.assertEqual(
+            {item.kind for item in items},
+            {Kind.LIST, Kind.TODO, Kind.MESSAGE, Kind.DOC, Kind.FILE},
+        )
+        for item in items:
+            with self.subTest(kind=item.kind):
+                self.assertEqual(self.mentioned(item), {self.bob.pk, self.zed.pk})
+        self.assertFalse(
+            Event.objects.filter(project=new, data__has_key="mentioned").exists()
+        )

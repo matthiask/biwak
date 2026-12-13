@@ -72,13 +72,18 @@ In `biwak/search/`.
     know them in its project (`known_to()`), which comes down to a
     member (clients only in what clients see) or own staff in an
     all-access project, the latter not for client searchers. The
-    palette asks the same for titles (the syntax in the title).
+    palette asks the same for titles (the syntax in the title, not
+    escaped: an escaped one is text; found 2026-12-13, verification
+    round 27, it matched when the description mentioned the person).
   Chosen over rewriting the labels on renames: that would change the
   stored texts (docs' live state, the audit log, the API's Markdown)
   and show new names to readers who may not know the person. Mentions
   without a `Mention` row (typed by hand for somebody the typist may not
   know, or who couldn't see the item then) are found by their label
-  only. The old label keeps matching for readers who see the current
+  only. Copies (lists with their to-dos, and what a new project gets of
+  its template) store their mentions silently (`mentions.copied()`,
+  nobody told), so they aren't among those (decided 2026-12-13 by the
+  user, verification round 27). The old label keeps matching for readers who see the current
   name (left open, see the status line).
 - **Excerpts:** `ts_headline` for the page's results in one query,
   with private-use characters as markers, then escaped, `<mark>` the
@@ -86,7 +91,11 @@ In `biwak/search/`.
   the reader reads them, with the item: a query or two per text with a
   mention, so the current name a result was found by is marked;
   following the decision of 2026-12-11, verification round 26, above). The item's text if it has the words, else the first
-  matching comment ("Comment:"), none if only the title has them.
+  matching comment ("Comment:"), none if only the title has them. The
+  comment matching as the reader reads it, as it was found: its label
+  or a current name through its `Mention` rows, never the syntax (found
+  2026-12-13, verification round 27: picked by the syntax, an item found
+  by a renamed person's name got no excerpt).
 - **Results:** kind icon, title, project with its color, the excerpt,
   the client badge, the date, the checklist count.
 - **Page:** `/search/?q=` with project, kind, "only mine" and "Include
@@ -94,7 +103,12 @@ In `biwak/search/`.
   the API). Reached through the palette (`keyboard.md`).
 - **API and CLI:** `GET /api/v1/search/?q=` with the same filters
   (`excerpt`, `excerpt_html`, `title_html`, `in_comment`,
-  `project_name` on top of `ItemOut`); `biwak search TERMS… [--project]
-  [--kind] [--mine] [--archived] [--limit]`, marking `[clients]`.
+  `project_name` and `shown_title` on top of `ItemOut`); `biwak search
+  TERMS… [--project] [--kind] [--mine] [--archived] [--limit]`, marking
+  `[clients]`. `shown_title` is the title as plain text with its
+  mentions as the reader reads them (`@` and the current name, or the
+  label), which the CLI prints; `title` stays as stored, with the
+  syntax (decided 2026-12-13 by the user, verification round 27; CLI
+  0.102.4).
 - The palette's jumps (`keyboard.md`) are separate: archived projects
   last and marked, archived lists listed like active ones.

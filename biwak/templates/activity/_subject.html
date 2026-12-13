@@ -6,4 +6,4 @@
         class="wb-lantern-unread"
         role="img"
         aria-label="{% translate 'Unread' %}"
-      ></span>{% endif %}{{ event.data.title|title_text }}</a>{% else %}{{ event.data.title|title_text }}{% endif %}
+      ></span>{% endif %}{{ event.data.title|title_for:event.item }}</a>{% else %}{{ event.data.title|title_text }}{% endif %}

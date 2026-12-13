@@ -143,7 +143,12 @@ rebuilds them by hand.
   "New project/list from a template".
 - **Quiet:** `notify()` tells nobody about events of templates (so no
   lantern, mails or digests), `mentions.update()` stores no mentions
-  there, `notify_people()` subscribes nobody. Assigning inside a
+  there, `notify_people()` subscribes nobody. What a new project gets
+  of a template stores the mentions of its titles and texts silently
+  (`mentions.copied()`: who sees the item there and whom the one
+  creating the project may know, nobody told or subscribed), so search
+  finds it by the current names its pages show (decided 2026-12-13 by
+  the user, verification round 27). Assigning inside a
   template adds nobody as member; `add_member()` refuses templates
   ("Templates have no members."), `update_project()` refuses making one
   limited; joining, "Add someone" and "Invite by email" are 404.
