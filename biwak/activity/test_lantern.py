@@ -1871,6 +1871,39 @@ class CreatedAndAssignedTest(LanternTestCase):
         )
         self.assertIsNone(cursor)
 
+    def test_interleaved_at_a_pages_edge(self):
+        """To-dos added and assigned interleaved: the creations the added
+        rows' assignments join are looked up too (decided 2026-12-13 by the
+        user, verification round 29: "Ada assigned you." split from its
+        creation on the next page)"""
+        subscribe(self.bob, self.shared)
+
+        def create(title):
+            return self.act(
+                lambda: ops.create_todo(
+                    todolist=self.shared, title=title, creator=self.ada
+                )
+            )
+
+        first = create("First")
+        second = create("Second")
+        self.act(lambda: ops.assign(first, [self.bob], actor=self.ada))
+        create("Third")
+        self.act(lambda: ops.assign(second, [self.bob], actor=self.ada))
+        groups, cursor = lantern.page(self.bob, size=1)
+        self.assertIsNone(cursor)
+        lines = {
+            item.title: [n.line for n in entries if n.line] for item, entries in groups
+        }
+        self.assertEqual(
+            lines,
+            {
+                "First": ["Ada Example added it and assigned you."],
+                "Second": ["Ada Example added it and assigned you."],
+                "Third": ["Ada Example added it."],
+            },
+        )
+
 
 class BookmarkedCreatedAndAssignedTest(LanternTestCase):
     def test_the_one_line(self):

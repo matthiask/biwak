@@ -821,9 +821,9 @@ def read_on(notifications, user, size, *, mentions=False):
     return rows[:size], len(rows) > size
 
 
-def _to_creations(rows, notifications, user, mentions):
-    """The ``notifications`` (newest first) below ``rows`` down to the
-    oldest creation an assignment among the rows may join
+def _to_creations(rows, last, notifications, user, mentions):
+    """The ``notifications`` (newest first) below ``last`` down to the
+    oldest creation an assignment among ``rows`` may join
     (``mails.join_creations()``): a page doesn't split the one line of a
     creation and its assignments (decided 2026-12-13 by the user,
     verification round 28). The menu's cuts stay."""
@@ -838,7 +838,6 @@ def _to_creations(rows, notifications, user, mentions):
             )
     if not near:
         return []
-    last = rows[-1]
     beyond = notifications.filter(cursors.older("created_at", last.created_at, last.pk))
     creation = (
         beyond
@@ -872,10 +871,16 @@ def page(user, *, unread=None, mentions=False, before=None, size=50):
     # A cursor only when one is left below them: "Older" never leads to an
     # empty page (decided 2026-12-08, verification round 21)
     rows, more = read_on(notifications, user, size, mentions=mentions)
-    if more and (extra := _to_creations(rows, notifications, user, mentions)):
-        # Ends below the creations its assignments joined (decided
-        # 2026-12-13 by the user, verification round 28)
-        rows += extra
+    # Ends below the creations its assignments joined, and those the rows
+    # added for them joined, to-dos added and assigned interleaved (decided
+    # 2026-12-13 by the user, verification rounds 28 and 29)
+    added, extended = rows, False
+    while more and (
+        added := _to_creations(added, rows[-1], notifications, user, mentions)
+    ):
+        rows += added
+        extended = True
+    if extended:
         _rows, more = read_on(
             notifications.filter(
                 cursors.older("created_at", rows[-1].created_at, rows[-1].pk)
