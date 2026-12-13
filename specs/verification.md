@@ -8,7 +8,7 @@ decided 2026-11-28 by the user).
 **Status:** spec written (2026-11-28); rounds 1, 2 and 3 run on
 2026-11-28; round 2's questions were answered and built the same day,
 round 3's too; rounds 4 and 5 and a second check of the risks run,
-decided and built on 2026-11-29; round 6 run, decided and built on 2026-11-29; round 7 run, decided and built on 2026-11-29; round 8 run, decided and built on 2026-11-29; round 9 run, decided and built on 2026-11-29; round 12 run, decided and built on 2026-12-02; round 13 run, decided and built on 2026-12-02, its and round 12's risks checked, decided and built the same day; round 14 run, decided and built on 2026-12-03, its risks checked, decided and built the same day; round 15 run, decided and built on 2026-12-04; rounds 16 and 17 and their risks run, decided and built the same day; round 18 run, decided and built on 2026-12-05; round 19 run, decided and built on 2026-12-07; round 20 run, decided and built on 2026-12-08; round 21 run, decided and built on 2026-12-08; round 22 run, decided and built on 2026-12-09; round 23 run, decided and built on 2026-12-09, its risks checked the same day, decided and built on 2026-12-10; round 24 run, decided and built on 2026-12-10; round 25 run, decided and built on 2026-12-11; round 26 run, decided and built on 2026-12-11; round 27 run on 2026-12-13. What's open now is under "Open now";
+decided and built on 2026-11-29; round 6 run, decided and built on 2026-11-29; round 7 run, decided and built on 2026-11-29; round 8 run, decided and built on 2026-11-29; round 9 run, decided and built on 2026-11-29; round 12 run, decided and built on 2026-12-02; round 13 run, decided and built on 2026-12-02, its and round 12's risks checked, decided and built the same day; round 14 run, decided and built on 2026-12-03, its risks checked, decided and built the same day; round 15 run, decided and built on 2026-12-04; rounds 16 and 17 and their risks run, decided and built the same day; round 18 run, decided and built on 2026-12-05; round 19 run, decided and built on 2026-12-07; round 20 run, decided and built on 2026-12-08; round 21 run, decided and built on 2026-12-08; round 22 run, decided and built on 2026-12-09; round 23 run, decided and built on 2026-12-09, its risks checked the same day, decided and built on 2026-12-10; round 24 run, decided and built on 2026-12-10; round 25 run, decided and built on 2026-12-11; round 26 run, decided and built on 2026-12-11; round 27 run, decided and built on 2026-12-13. What's open now is under "Open now";
 the rounds below are the history (each open list says where it was
 settled).
 
@@ -4865,3 +4865,42 @@ offers no "Answer" while paused (13); a project with check-ins isn't
 empty (14); feed subjects show their titles' mentions with current names
 (15); the API's search results get a shown title, which the CLI prints
 (16).
+
+Built (2026-12-13, `fix44-lantern`, `fix44-todos`, `fix44-search`,
+`fix44-clients`): to fix 1, a client's digest without the clients'
+marker (`to_client`); 2 with decision 1, the creation and every
+assignment of its minute one line on the newest assignment
+(`mails.join_creations()`; the feed's `_created_with()` joins all of
+them too), the assignees joined with ", " as other assignment lines
+("assigned you, Dan"; chosen on the way); 3, `assigned_line(took_on=)`
+in the lantern's batch and the batch mail (self-assignments are never
+pushed: the push part is moot); 4, `mentioned` the notification's own,
+the menu's mention from `shows_mentioned`; decisions 3 and 4 through
+`mails.joined_lines()` and `lantern.prepare_joined()` (joined only for
+whoever got the creation's notification); decision 6, "gave this up" in
+the timeline; 5, `hits()` picks the comment as the searcher reads it; 6
+with decision 9, `mentions.copied()` for copied lists, to-dos, messages,
+docs, files and projects from templates; 7, titles matched for unescaped
+mentions only; decision 15, feed subjects through `title_for`; decision
+16, the search API's `shown_title`, printed by `biwak search`; 8,
+`reopen()` keeps the stored position, the end only when it's taken; 9
+and 10, the row completed a moment ago loses `data-todo` (no grip, not
+selectable, drags place by the open rows), a refused drag answers with
+`refused_drag()`; decision 8, `is-toggled` ends with the server's
+answer, the staying row without `id` and `data-live`, `updateChildren()`
+placing rows after their predecessor (the round's live-update risks);
+11 with decision 10, only a source list hidden at the merge makes a
+skipped notification wait; decisions 11–14, the clients' eye without
+clients who left, a client's CLI without `[clients]` (`X-Biwak-Client`
+on the API's answers), "Edit answer" and none while paused, check-ins
+making a project not empty. CLI 0.102.5.
+
+**Left open after building:** pages without live updates keep a heading
+whose rows all collapsed until a reload; a row reopened from the
+completed section stays there for its own tab until another change or a
+reload; the feed still says "removed Ada from …" where the timeline says
+"gave this up"; a paused check-in's older occurrences still offer
+"Answer"; check-in questions and folders store no `Mention` rows for
+their titles (older than this round); the agent skills biwak-triage and
+biwak-weekly-summary mark "[clients]" also for a client (question); the
+new browser tests ran first in CI.
