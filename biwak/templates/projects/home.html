@@ -6,14 +6,21 @@
   <div class="wb-page-header">
     <h1 class="wb-title">{% translate "Home" %}</h1>
   </div>
+  {% comment %}
+    Three levels (decided 2026-12-13 by the user): sections with a rule
+    under their heading, the groups by date (and the activity's days) as
+    small semibold headings, the rows in cards as on the to-dos page
+  {% endcomment %}
   <div class="wb-home">
     <div class="wb-home-main">
       <section class="mb-4" data-home="due">
-        <h2 class="h5">{% translate "Due" %}</h2>
+        <h2 class="h5 wb-section-title">{% translate "Due" %}</h2>
         {% for key, label, todos in sections %}
           <div class="mb-3" data-section="{{ key }}">
             <h3 class="h6 wb-subheading{% if key == 'overdue' %} text-danger{% endif %}">{{ label }}</h3>
-            {% for todo in todos %}{% include "items/_due_row.html" with keep_page=True section=key %}{% endfor %}
+            <div class="card card-body py-2">
+              {% for todo in todos %}{% include "items/_due_row.html" with keep_page=True section=key %}{% endfor %}
+            </div>
           </div>
         {% empty %}
           <p class="text-body-secondary mb-2">{% translate "Nothing due this week." %}</p>
@@ -34,11 +41,13 @@
 
       {% if waiting or waiting_later %}
         <section class="mb-4" data-home="waiting">
-          <h2 class="h5">{% translate "Waiting on others" %}</h2>
+          <h2 class="h5 wb-section-title">{% translate "Waiting on others" %}</h2>
           {% for key, label, todos in waiting %}
             <div class="mb-3" data-section="{{ key }}">
               <h3 class="h6 wb-subheading{% if key == 'overdue' %} text-danger{% endif %}">{{ label }}</h3>
-              {% for todo in todos %}{% include "items/_due_row.html" with keep_page=True section=key %}{% endfor %}
+              <div class="card card-body py-2">
+                {% for todo in todos %}{% include "items/_due_row.html" with keep_page=True section=key %}{% endfor %}
+              </div>
             </div>
           {% endfor %}
           {% if waiting_later %}<div class="mb-3">
@@ -50,7 +59,7 @@
 
       {% if days %}
         <section class="mb-4" data-home="updates">
-          <h2 class="h5">{% translate "Recent updates" %}</h2>
+          <h2 class="h5 wb-section-title">{% translate "Recent updates" %}</h2>
           {% include "activity/_entries.html" %}
           <a href="{% url 'feed' %}">{% translate "All activity" %}</a>
         </section>
@@ -59,7 +68,7 @@
 
     <div class="wb-home-side">
       <section class="mb-4" data-home="projects">
-        <h2 class="h5">{% translate "Projects" %}</h2>
+        <h2 class="h5 wb-section-title">{% translate "Projects" %}</h2>
         {% if projects %}
           <div class="list-group mb-2">
             {% for project in projects %}{% include "projects/_home_row.html" %}{% endfor %}
@@ -80,7 +89,7 @@
 
       {% if bookmarks %}
         <section class="mb-4" data-home="bookmarks">
-          <h2 class="h5">{% translate "Bookmarks" %}</h2>
+          <h2 class="h5 wb-section-title">{% translate "Bookmarks" %}</h2>
           <div class="list-group mb-2">
             {% for bookmark in bookmarks %}
               {% include "bookmarks/_item_row.html" with item=bookmark.item with_project=True %}

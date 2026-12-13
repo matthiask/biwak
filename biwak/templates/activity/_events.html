@@ -1,9 +1,12 @@
 {% load biwak i18n %}
 <ul class="list-unstyled">
   {% for event in events %}
-    <li class="mb-2 wb-event" data-kb-row>
-      {% include "activity/_event.html" %}
-      <div class="small text-body-secondary">{{ event.created_at|moment }}</div>
+    <li class="mb-2 wb-event wb-event-row" data-kb-row>
+      {% if event.actor %}{% avatar event.actor %}{% else %}<span></span>{% endif %}
+      <div>
+        {% include "activity/_event.html" %}
+        <div class="small text-body-secondary">{{ event.created_at|moment }}</div>
+      </div>
     </li>
   {% empty %}
     <li class="text-body-secondary">{% translate "Nothing yet." %}</li>

@@ -58,7 +58,7 @@ class WithoutActorTest(MailsBase):
     def test_feed_and_timeline(self):
         self.client.force_login(self.bob)
         for url, name in [
-            ("/feed/", '<span class="fw-semibold">Biwak</span>'),
+            ("/feed/", '<span class="wb-event-actor">Biwak</span>'),
             (self.todo.get_absolute_url(), "<strong>Biwak</strong>"),
         ]:
             with self.subTest(url=url):

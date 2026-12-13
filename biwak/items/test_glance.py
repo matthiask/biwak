@@ -356,7 +356,8 @@ class FeedExcerptsTest(Fixture):
         self.assertIn("Conversation on", html)
         self.assertNotIn("<details>", html)
         for text in ["A long comment about it", "Second comment", "Third comment"]:
-            self.assertEqual(html.count(f'wb-excerpt">{text}'), 1)
+            # A conversation's comments: "Name – text" (decided 2026-12-13)
+            self.assertEqual(html.count(f'wb-feed-comment-text">{text}'), 1)
 
     def test_mentions_show_current_names(self):
         ops.add_comment(self.todo, author=self.ada, content=mentions.syntax(self.ada))
@@ -364,13 +365,15 @@ class FeedExcerptsTest(Fixture):
         self.ada.save()
         self.client.force_login(self.ada)
         self.assertContains(
-            self.client.get("/feed/"), '<div class="wb-excerpt">@Addy</div>'
+            self.client.get("/feed/"),
+            '<span class="wb-feed-comment-text">@Addy</span>',
         )
 
     def test_long_comments_are_cut(self):
         ops.add_comment(self.todo, author=self.ada, content="word " * 100)
         self.client.force_login(self.ada)
-        self.assertContains(self.client.get("/feed/"), "word…</div>")
+        # In a conversation (with the comment of setUp)
+        self.assertContains(self.client.get("/feed/"), "word…</span>")
 
     def test_api(self):
         _token, secret = APIToken.create_for(user=self.cleo, title="T", access="read")

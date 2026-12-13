@@ -18,9 +18,9 @@ From the events (`biwak/activity/`, `notifications.md`);
 - **Grouped by day** (in `TIME_ZONE`), newest first. Consecutive events
   by the same person with the same action in the same list or project
   merge into one entry ("Ada completed 5 to-dos in Website relaunch",
-  "items" for mixed kinds), the single items indented below it, a little
-  room between them so their marks don't touch (`.wb-event-entries`,
-  decided 2026-11-22; conversations' comments too). "Within
+  "items" for mixed kinds), the single items below it at the entry's
+  edge, a little room between them so their marks don't touch
+  (`.wb-feed-rows`, decided 2026-11-22; conversations' comments too). "Within
   an hour" means each event at most an hour after the next older one of
   the entry (chains merge), never across midnight. A page ends between
   entries (decided 2026-11-22): after 50 events or later, looking ahead up to another 50 for
@@ -133,6 +133,32 @@ From the events (`biwak/activity/`, `notifications.md`);
   its end: seen in what it read, or, past four reads of conversations,
   with one more query asking the next page whether it has any. A page
   whose conversations take all that's left is the last one.
+- **How it looks** (decided 2026-12-13 by the user, comparing with
+  Basecamp's "Latest Activity": build it and iterate, not loud;
+  `activity/_entries.html`, `.wb-feed-*`), on the feed, Home and a
+  person's page:
+  - Fixed columns: a gutter with the entry's time and a small icon of
+    what happened (`activity/_action_icon.html`: created, completed,
+    commented, edited, assigned, moved …), the actor's avatar (2rem),
+    then the body. A conversation's mark is the comment icon on the
+    quiet fill (it has no one actor), its gutter the time alone.
+  - The body in a fixed order: the project (small, muted, its color's
+    dot; not in a project's activity), the line "Ada completed Pack"
+    as one unit (medium weight, the title linked), then the excerpt, a
+    merged entry's rows or a conversation's comments, all at the body's
+    left edge.
+  - A readable measure: the body at most about 70ch, the day's rule as
+    wide.
+  - A conversation's comments compact: "Name 14:46 – text" (the time
+    where it differs from the entry's), two lines at most.
+  - Days: the date in the section-by-date heading's weight
+    (`.wb-subheading`) with a hairline after it; more room between
+    entries than within one.
+  - Phones: the gutter moves to the end of the project's line (of the
+    line itself in a project's activity), the body under the line's
+    start; nothing scrolls sideways.
+  The project page's latest events (`activity/_events.html`) keep their
+  variant: the small avatar beside the line and its time below.
 - **Filters** as query parameters: kind of item, person (a combobox),
   team (staff only, what its members did: `teams.md`, "Filtering by a
   team", decided 2026-12-02), action, visible to clients.

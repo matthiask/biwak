@@ -297,7 +297,9 @@ class TakingItOnTest(FeedBase):
             with self.subTest(user=user):
                 self.client.force_login(user)
                 text = page_text(self.client.get("/feed/"))
-                self.assertIn(f"Ada took on 3 to-dos in Shared · {time}", text)
+                # The time in the gutter, before the line (decided 2026-12-13)
+                self.assertIn("Ada took on 3 to-dos in Shared", text)
+                self.assertLess(text.index(time), text.index("Ada took on"))
                 self.assertIn("took on Todo 0", text)
                 self.assertNotIn("assigned Ada to", text)
                 # The rows don't repeat Ada, nor the entry's time
@@ -901,7 +903,7 @@ class FeedViewsTest(FeedBase):
         self.client.force_login(self.ada)
         response = self.client.get("/feed/")
         self.assertContains(response, "Older")
-        seen = response.text.count('<li class="mb-2 wb-event" data-kb-row>')
+        seen = response.text.count('<li class="wb-event wb-feed-entry" data-kb-row>')
         older = response.context["older"]
         self.assertIn("before=", older)
         response = self.client.get(older)
