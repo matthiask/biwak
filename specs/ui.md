@@ -143,7 +143,9 @@ read as a verb, binning the project).
   all"; `todos.md`). **An item's comments are one surface**, not a card
   each (decided 2026-12-13 by the user, UI review: cards alternating
   with unboxed timeline lines): one card under the item's with a
-  divider between the comments, like the lantern's entries, the
+  divider between the comments, like the lantern's entries (the card's
+  hairline across its whole width, decided 2026-12-13 by the user: the
+  fields' darker border, inset, didn't look nice), the
   timeline's lines quiet rows inside it, consecutive ones without a
   divider (`items/_comments.html`, `.wb-thread`; hidden while empty, a
   live update adds to it); on every page with comments (to-dos,

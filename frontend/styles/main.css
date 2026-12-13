@@ -4216,10 +4216,12 @@ a.is-drop-target,
 /* An item's comments and its timeline's lines on one surface with dividers
    between them, like the lantern's entries (items/_comments.html; decided
    2026-12-13 by the user, UI review: a card per comment); the lines quiet
-   rows, consecutive ones without a divider */
+   rows, consecutive ones without a divider. The dividers are the card's
+   hairline across its whole width, as a list's rows (decided 2026-12-13
+   by the user: the fields' darker border, inset, didn't look nice) */
 .wb-thread {
   margin-bottom: 0.5rem;
-  padding: 0 1rem;
+  padding: 0;
   background: var(--wb-surface);
   border: 1px solid var(--wb-surface-border);
   border-radius: var(--bs-border-radius);
@@ -4228,6 +4230,10 @@ a.is-drop-target,
 
 .wb-thread:not(:has(> *)) {
   display: none;
+}
+
+.wb-thread > * {
+  padding-inline: 1rem;
 }
 
 .wb-thread-entry {
@@ -4240,7 +4246,7 @@ a.is-drop-target,
 }
 
 .wb-thread > * + * {
-  border-top: 1px solid var(--wb-field-border);
+  border-top: 1px solid var(--wb-surface-border);
 }
 
 .wb-thread > .wb-timeline-line + .wb-timeline-line {
@@ -4294,12 +4300,12 @@ a.is-drop-target,
   .wb-thread-entry > .wb-reactions.is-empty {
     position: absolute;
     top: 0.5rem;
-    inset-inline-end: 0;
+    inset-inline-end: 1rem;
     margin: 0;
   }
 
   .wb-thread-entry:has(> .wb-comment-menu) > .wb-reactions.is-empty {
-    inset-inline-end: 2rem;
+    inset-inline-end: 3rem;
   }
 
   .wb-thread-entry > .wb-reactions.is-empty > .wb-reaction-add > summary {
