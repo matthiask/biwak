@@ -95,7 +95,13 @@ class SelectingTodosTest(E2ETestCase):
         # x didn't complete anything; Shift+x does
         self.assertFalse(self.todo("One").todo.is_completed)
         page.keyboard.press("Shift+x")
-        expect(self.row(page, "Two").locator("form[data-busy]")).to_have_count(0)
+        # Answered: the row stays a moment, no longer selectable
+        # (frontend/celebrate.js), its form no longer busy
+        expect(
+            page.locator(".wb-todo:not([data-select-row])", has_text="Two").locator(
+                "form:not([data-busy])"
+            )
+        ).to_have_count(1)
         self.assertTrue(self.todo("Two").todo.is_completed)
         self.assertEqual(self.errors, [])
 

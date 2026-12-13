@@ -692,8 +692,8 @@ class LiveTest(E2ETestCase):
         kept = ada.locator("[data-todos] .wb-todo", has_text="Pack the stove")
         kept.get_by_role("button", name="Complete").click()
         expect(kept.locator("form[data-busy]")).to_have_count(0)
-        # The clock held, so the row doesn't collapse meanwhile
-        ada.clock.pause_at(ada.evaluate("Date.now()") + 100)
+        # The clock held, so the row doesn't collapse meanwhile (seconds)
+        ada.clock.pause_at(ada.evaluate("Date.now()") / 1000 + 0.1)
         ops.complete(Item.objects.get(title="Buy pegs"), actor=self.bob)
         # Fetched again as after being offline (``schedule()``)
         ada.evaluate("document.body.live.socket.close()")
