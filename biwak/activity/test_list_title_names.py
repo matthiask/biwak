@@ -78,3 +78,14 @@ class ListTitleNamesTest(TestCase):
         self.rename()
         self.assertIn("merged Old @Robert into Ask @Robert", self.feed(self.ada))
         self.assertIn("merged Old @Bob into Ask @Bob", self.feed(self.cleo))
+
+    def test_the_subjects(self):
+        """The feed's subjects: the title at the time, its mentions with
+        the current names (decided 2026-12-13 by the user, verification
+        round 27)"""
+        self.rename()
+        self.assertIn("created Ask @Robert", self.feed(self.ada))
+        self.assertIn("created Ask @Bob", self.feed(self.cleo))
+        # The title at the time
+        ops.update_list(self.target, title="Tents", actor=self.ada)
+        self.assertIn("created Ask @Robert", self.feed(self.ada))
