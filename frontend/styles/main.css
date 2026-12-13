@@ -1299,7 +1299,8 @@ body:has(.wb-client-tab) .wb-board-frame {
 }
 
 .wb-group-title .wb-project-dot,
-.wb-project-head .wb-project-dot {
+.wb-project-head .wb-project-dot,
+.wb-project-header h1 .wb-project-dot {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -2433,7 +2434,8 @@ button.wb-signal:hover {
 
 /* The heads' quiet buttons (bookmark, "…") on the tint, without a box */
 .wb-project-head .btn-quiet,
-.wb-group-title .btn-quiet {
+.wb-group-title .btn-quiet,
+.wb-project-header .btn-quiet {
   --bs-btn-bg: transparent;
   --bs-btn-border-color: transparent;
   --bs-btn-hover-bg: rgb(0 0 0 / 0.06);
@@ -2442,7 +2444,8 @@ button.wb-signal:hover {
 }
 
 [data-bs-theme="dark"] .wb-project-head .btn-quiet,
-[data-bs-theme="dark"] .wb-group-title .btn-quiet {
+[data-bs-theme="dark"] .wb-group-title .btn-quiet,
+[data-bs-theme="dark"] .wb-project-header .btn-quiet {
   --bs-btn-hover-bg: rgb(255 255 255 / 0.08);
 }
 
@@ -2453,11 +2456,22 @@ button.wb-signal:hover {
   gap: 0.25rem;
 }
 
-.wb-project-line {
-  height: 0.1875rem;
-  margin: -0.75rem 0 1.25rem;
-  border-radius: 0.1875rem;
-  background: var(--wb-project-color);
+/* The project page's header on the color's tint, neutral without one, the
+   name in the tint's ink (decided 2026-12-13 by the user, UI review: as
+   its card's head, instead of a line below) */
+.wb-project-header {
+  margin-bottom: 1.5rem;
+  padding: 1rem 1.25rem;
+  border-radius: var(--bs-border-radius-lg);
+  background: var(--wb-head-tint, var(--wb-neutral-bg));
+}
+
+.wb-project-header h1 {
+  color: var(--wb-head-ink, var(--wb-neutral-ink));
+}
+
+.wb-project-header .wb-description > :last-child {
+  margin-bottom: 0;
 }
 
 .min-w-0 {

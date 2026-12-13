@@ -164,12 +164,19 @@ class ColorPagesTest(TestCase):
         # Only Camp's card and its dot
         self.assertEqual(html.count("data-project-color="), 2)
 
-    def test_the_project_header_has_the_line_and_the_dot(self):
+    def test_the_project_header_has_the_tint_and_the_dot(self):
+        # The header on the color's tint (decided 2026-12-13 by the user, UI
+        # review), the dot for screen readers
         for user in [self.ada, self.cleo]:
             self.client.force_login(user)
             html = self.client.get(self.camp.get_absolute_url()).content.decode()
-            for cls in ["wb-project-line", "wb-project-dot"]:
-                self.assertTrue(tags(html, cls=cls, data_project_color="forest"))
+            self.assertTrue(
+                tags(html, cls="wb-project-header", data_project_color="forest")
+            )
+            self.assertTrue(
+                tags(html, cls="wb-project-dot", data_project_color="forest")
+            )
+            self.assertNotIn("wb-project-line", html)
 
     def test_the_archived_list_has_the_dot(self):
         project_ops.archive_project(self.camp, actor=self.ada)

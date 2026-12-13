@@ -4,7 +4,11 @@
 
 {% block content %}
   {% join_marker project %}
-  <div class="wb-page-header">
+  {# On the project color's tint, as its card's head (decided 2026-12-13 by the user, UI review) #}
+  <div
+    class="wb-page-header wb-project-header"
+    {% if project.color %}data-project-color="{{ project.color }}"{% endif %}
+  >
     <div>
       <h1 class="wb-title">
         {# One piece: a long name wraps after the dot, not below it #}
@@ -96,8 +100,6 @@
       </details>
     </div>
   </div>
-  {% if project.color %}<div class="wb-project-line" data-project-color="{{ project.color }}" aria-hidden="true">
-    </div>{% endif %}
   {% if project.is_template %}
     <div class="alert alert-info" data-template-note>
       {% translate "A template: new projects start as a copy of it. Changes to a template notify nobody." %}

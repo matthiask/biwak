@@ -170,6 +170,7 @@ class ProjectColorTest(E2ETestCase):
                                 getComputedStyle(link).color,
                                 want.color,
                                 want.backgroundColor,
+                                color,
                             ]
                             probe.remove()
                             return found
@@ -177,17 +178,18 @@ class ProjectColorTest(E2ETestCase):
                     )"""
                 )
                 self.assertEqual(len(heads), 2)
-                for tint, ink, want_tint, want_ink in heads:
+                for tint, ink, want_tint, want_ink, _color in heads:
                     self.assertEqual(tint, want_tint)
                     self.assertEqual(ink, want_ink)
                 self.assertNotEqual(heads[0][0], heads[1][0])
 
-                # The project's header: the dot and the line
+                # The project's header on the tint, the name in its ink
                 page.goto(f"{self.live_server_url}{self.project.get_absolute_url()}")
-                expect(page.locator("h1 .wb-project-dot")).to_be_visible()
                 expect(page.locator("h1")).to_contain_text("Website")
-                line = page.locator(".wb-project-line")
-                expect(line).to_be_visible()
+                lake_head = next(h for h in heads if h[4] == "lake")
+                header = page.locator(".wb-project-header")
+                expect(header).to_have_css("background-color", lake_head[2])
+                expect(page.locator("h1")).to_have_css("color", lake_head[3])
 
                 # The feed: every project's dot, beside its name
                 page.goto(f"{self.live_server_url}{reverse('feed')}")

@@ -25,8 +25,10 @@ A color per project, so projects are told apart at a glance.
 - **Shown** always with the name, never as the only signal: the
   project's card has its name in a head of the color's tint (decided
   2026-12-13 by the user, UI review, instead of a stripe on the side; as
-  a group's heading and a folder's tile), a 3px line under the project
-  page's header, and
+  a group's heading and a folder's tile), the project page's header on
+  the same tint, the name in its ink (decided 2026-12-13 by the user, UI
+  review, variant A of two, instead of a 3px line under it; neutral
+  without a color), and
   `{% project_dot %}` (a small rounded square, not a round dot, which
   reads as "unread", decided 2026-11-21; contrast 3:1 checked) before
   the name in the archived list, the feed across projects, search, the
