@@ -775,7 +775,11 @@ large).
   round 27), in a mail per change and in digests alike, at the
   creation's place, without those taken off again within the minute
   (the lantern's rule, decided 2026-12-13 by the user, verification
-  round 28). Clients aren't told where an item
+  round 28). Those taken off again within the minute get no mail about
+  the assignment, nor about the creation when only the assignment's
+  subscription told them; mentioned by the to-do, "Ada added it (and
+  mentioned you)." (`notify.forget_taken_off()`, decided 2026-12-13 by
+  the user, verification round 29, `lantern.md`). Clients aren't told where an item
   moved (notifications of moves from before moving became silent): the
   name may be internal.
 - **Headers:** `From: "Ada Lovelace (Biwak)" <DEFAULT_FROM_EMAIL>`;

@@ -24,8 +24,8 @@ from django.utils import timezone, translation
 
 from biwak.accounts.languages import language_for
 from biwak.accounts.models import PushSubscription, User
-from biwak.activity import feed, mails, mentions
-from biwak.activity.models import Action, Event, Notification
+from biwak.activity import mails, mentions
+from biwak.activity.models import Action, Notification
 from biwak.activity.reading import read_url
 from biwak.api_conventions import absolute
 
@@ -182,10 +182,7 @@ def _push(user, pks, kind, now, key):
         return 0
     # Still for them in particular: a mention of to-dos added from text
     # judged now (``wanted()``)
-    # Nor an assignment taken back within the creation's minute
     deliverable = [n for n in mails._deliverable(claimed, user) if wanted(n)]
-    gone = taken_off_again(deliverable, user)
-    deliverable = [n for n in deliverable if n.pk not in gone]
     if undelivered := {n.pk for n in claimed} - {n.pk for n in deliverable}:
         # Not pushed, so it doesn't count as pushed (``notify._seen_pushes()``)
         Notification.objects.filter(pk__in=undelivered, pushed_at=now).update(
@@ -263,46 +260,6 @@ def _claim(pks, now):
     )
     Notification.objects.filter(pk__in=[n.pk for n in claimed]).update(pushed_at=now)
     return claimed
-
-
-def taken_off_again(notifications, user):
-    """The IDs of ``notifications`` assigning ``user`` a to-do as its
-    creator made it (``feed.made_with()``) whom they took off again within
-    the minute (``feed.joined_with()``): not pushed, the joined line
-    doesn't name them (decided 2026-12-13 by the user, verification round
-    28). Two queries, only with such assignments."""
-    assigned = [
-        n
-        for n in notifications
-        if n.event.action == Action.ASSIGNED
-        and user.pk in n.event.data.get("assignees", ())
-    ]
-    if not assigned:
-        return set()
-    creations = {
-        e.item_id: e
-        for e in Event.objects.filter(
-            item__in={n.event.item_id for n in assigned}, action=Action.CREATED
-        ).only("pk", "item_id", "actor_id", "created_at")
-    }
-    made = [
-        (n, creation)
-        for n in assigned
-        if (creation := creations.get(n.event.item_id)) is not None
-        and creation.actor_id == n.event.actor_id
-        and feed.made_with(n.event, creation.created_at)
-    ]
-    if not made:
-        return set()
-    found = feed.removals([creation for _n, creation in made])
-    gone = set()
-    for n, creation in made:
-        joined, left_out = feed.joined_with(
-            creation, [n.event], found.get(creation.item_id, ())
-        )
-        if joined and user.pk in left_out:
-            gone.add(n.pk)
-    return gone
 
 
 def content(user, notifications, *, batch=False):

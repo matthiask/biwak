@@ -137,6 +137,9 @@ def event_out(event, user):
     # Whom a removed mention no longer tells: ``notify()``'s bookkeeping,
     # for nobody (found 2026-12-02, verification round 13)
     data.pop("unmentioned", None)
+    # Who was taken off again within the creation's minute:
+    # ``notify.forget_taken_off()``'s, for nobody
+    data.pop("taken_off", None)
     # The lists a merge carried an adding from and when: ``told_anyway()``'s; the
     # to-dos it didn't carry: ``mails.added_count()``'s
     data.pop("carried_from", None)

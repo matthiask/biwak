@@ -80,7 +80,16 @@ verification round 2).
   within the minute (what's assigned after it is its own line), and
   people taken off again within the minute aren't named ("Dan added
   it." when nobody's left; `feed.joined_with()`, as the feed, decided
-  2026-12-13 by the user, verification round 28). "You were mentioned." follows it
+  2026-12-13 by the user, verification round 28). Somebody taken off
+  again within the minute isn't told of the assignment at all: the
+  assignment's and, when only the assignment's subscription told them of
+  it (not its list's subscribers, not mentioned), the creation's
+  notification go as they're taken off (`notify.forget_taken_off()`; the
+  subscription stays, as a removed mention's); mentioned by the to-do,
+  the assignment's notification stays and says "Dan added it (and
+  mentioned you)." (decided 2026-12-13 by the user, verification round
+  29: it read "Dan assigned you (and mentioned you).", and those told
+  only by the assignment kept "Dan added it."). "You were mentioned." follows it
   when the to-do or one of the assignments mentions the person; the
   API's `mentioned` stays each notification's own, as `?mentions=true`
   finds them (decided the same day: joining is the menu's). An item with unread

@@ -347,6 +347,11 @@ def candidates(event):
     ids -= unmentioned
     if event.action == Action.ASSIGNED:
         ids |= set(event.data.get("assignees", ()))
+        # Taken off again within the creation's minute: told only of a
+        # mention (``forget_taken_off()``)
+        ids -= set(event.data.get("taken_off", ())) - set(
+            event.data.get("mentioned", ())
+        )
     else:
         # Assigned and mentioned by the same change: the assignment tells
         # them (``items.operations.assign()``)
@@ -798,6 +803,76 @@ def forget_mentions(item, removed, *, comment=None, events=(), only=None):
                 set(event.data.get("unmentioned", ())) | unmentioned
             )
         event.save(update_fields=["data"])
+        live.lantern_changed(deleted, item=item, visible=event.is_client_visible)
+
+
+def forget_taken_off(item, removed):
+    """``removed`` (IDs) were taken off the to-do within the minute of its
+    creation (``feed.WITH_CREATION``): the assignments made with the
+    creation (``feed.joined_with()``) that assigned them say so
+    (``taken_off``), and they're told of those only where they mention
+    them, "Ada added it (and mentioned you)." (``mails._assignment()``);
+    else their unmailed notifications of them go, and of the creation too
+    when only the assignment's subscription told them of it (not its
+    list's subscribers, not mentioned; decided 2026-12-13 by the user,
+    verification round 29: no mail, no lantern entry, no push). The
+    subscription stays, as a removed mention's (``forget_mentions()``). A
+    query after a creation's minute, a few within it."""
+    from biwak.activity import feed
+
+    creation = (
+        Event.objects
+        .filter(item=item, action=Action.CREATED)
+        .order_by("created_at", "pk")
+        .first()
+    )
+    if creation is None or timezone.now() - creation.created_at > feed.WITH_CREATION:
+        return
+    assignments = Event.objects.filter(
+        item=item,
+        action=Action.ASSIGNED,
+        actor=creation.actor_id,
+        created_at__range=(
+            creation.created_at,
+            creation.created_at + feed.WITH_CREATION,
+        ),
+    ).select_for_update()
+    joined, _left_out = feed.joined_with(
+        creation,
+        list(assignments.order_by("pk")),
+        feed.removals([creation]).get(item.pk, ()),
+    )
+    gone = {}
+    for event in joined:
+        people = set(event.data.get("assignees", ())) & set(removed)
+        if not people:
+            continue
+        event.data["taken_off"] = sorted(set(event.data.get("taken_off", ())) | people)
+        event.save(update_fields=["data"])
+        gone[event] = people - set(event.data.get("mentioned", ()))
+    untold = set().union(*gone.values()) if gone else set()
+    if untold:
+        # Told of the creation otherwise: its list's subscribers, mentioned
+        untold -= set(creation.data.get("mentioned", ()))
+        if item.parent_id:
+            untold -= set(
+                Subscription.objects.filter(
+                    item=item.parent_id, user__in=untold
+                ).values_list("user", flat=True)
+            )
+        gone[creation] = untold
+    for event, people in gone.items():
+        if not people:
+            continue
+        # Not mailed: unsent, or marked sent without a mail (as
+        # ``forget_mentions()``)
+        unmailed = Notification.objects.filter(
+            Q(sent_at=None) | Q(skipped=True) | Q(mail__given_up_at__isnull=False),
+            event=event,
+            user__in=people,
+        )
+        deleted = set(unmailed.values_list("user", flat=True))
+        unmailed.delete()
         live.lantern_changed(deleted, item=item, visible=event.is_client_visible)
 
 

@@ -182,6 +182,16 @@ def _assignment(event, user, actor):
     withdrawn invitation's): "someone", like the history (found
     2026-11-28)"""
     data = event.data
+    if event.action == Action.ASSIGNED and user.pk in data.get("taken_off", ()):
+        # Made with the creation and taken off again within the minute,
+        # told of the mention alone: "Ada added it (and mentioned you)."
+        # (decided 2026-12-13 by the user, verification round 29)
+        return created_and_assigned(
+            [event],
+            user,
+            mentioned=user.pk in data.get("mentioned", ()),
+            left_out=data["taken_off"],
+        )
     people = _names(data.get("assignees", ()), user, event.item)
     if event.action == Action.UNASSIGNED:
         text = (

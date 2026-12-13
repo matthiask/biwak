@@ -1766,6 +1766,51 @@ class CreatedAndAssignedTest(LanternTestCase):
             ],
         )
 
+    def test_taken_off_again_and_mentioned(self):
+        """Told only by an assignment made with the creation and taken back
+        within the minute: the mention stays, the assignment goes (decided
+        2026-12-13 by the user, verification round 29: "assigned you (and
+        mentioned you)")"""
+        todo = self.act(
+            lambda: ops.create_todo(
+                todolist=self.shared,
+                title="New",
+                notes=f"Ask {mentions.syntax(self.bob)}",
+                creator=self.ada,
+                assignees=[self.bob],
+            )
+        )
+        self.act(lambda: ops.unassign(todo, [self.bob], actor=self.ada))
+        page = self.lines(self.bob)
+        self.assertIn("Ada Example added it (and mentioned you).", page)
+        self.assertNotIn("assigned you", page)
+        # The API: the bookkeeping is for nobody
+        _token, secret = APIToken.create_for(user=self.bob, title="T", access="read")
+        (result,) = self.client.get(
+            "/api/v1/lantern/", headers={"authorization": f"Bearer {secret}"}
+        ).json()["results"]
+        self.assertNotIn("taken_off", result["event"]["data"])
+
+    def test_taken_off_again_not_mentioned(self):
+        """Told only by an assignment made with the creation and taken back
+        within the minute: no lantern entry (decided 2026-12-13 by the user,
+        verification round 29), the count too"""
+        dan = person("Dan")
+        todo = self.act(
+            lambda: ops.create_todo(
+                todolist=self.shared,
+                title="New",
+                creator=self.ada,
+                assignees=[self.bob, dan],
+            )
+        )
+        self.assertEqual(lantern.unread_count(self.bob), 1)
+        self.act(lambda: ops.unassign(todo, [self.bob], actor=self.ada))
+        self.assertEqual(lantern.unread_count(self.bob), 0)
+        self.assertEqual(lantern.page(self.bob), ([], None))
+        # Dan is still told
+        self.assertIn("Ada Example added it and assigned you.", self.lines(dan))
+
     def test_all_assignments_of_the_minute_join(self):
         """Every assignment by the creator within the minute joins the one
         line (decided 2026-12-13 by the user, verification round 27: two

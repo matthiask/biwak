@@ -822,12 +822,15 @@ def project_detail(request, pk):
     counts = glance.list_counts(request.user, lists, schedules.today())
     for todolist in lists:
         todolist.open_count, todolist.overdue_count = counts.get(todolist.pk, (0, 0))
-    events = list(
+    # Cut after joining: an assignment with its creation (decided 2026-12-13
+    # by the user, verification round 29)
+    events = feed.latest(
         Event.objects
         .visible_to(request.user)
         .filter(project=project)
         .exclude(action=Action.REACTED)
-        .select_related("actor", "project", "item__answer")[:FRONT_EVENTS]
+        .select_related("actor", "project", "item__answer"),
+        FRONT_EVENTS,
     )
     feed.attach(events, request.user)
     front_messages = file_queries.front_messages(project, request.user)
@@ -836,7 +839,7 @@ def project_detail(request, pk):
     # A to-do created and assigned is one line, as in the activity (decided
     # 2026-12-13 by the user, UI review: "Ada assigned Ada to …" below
     # "Ada created …")
-    events = feed.with_assignments(events)
+    events = feed.with_assignments(events)[:FRONT_EVENTS]
     return render(
         request,
         "projects/project_detail.html",
