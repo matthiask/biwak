@@ -4,12 +4,18 @@
 
 {% block content %}
   {# The user documentation from docs/ (biwak/help.py) #}
-  {# All chapters, the current one marked #}
-  <nav class="wb-help-chapters" aria-label="{% translate 'Chapters of the help' %}">
-    {% for chapter in chapters %}
-      <a href="{{ chapter.url }}" {% if chapter.current %}aria-current="page"{% endif %}>{{ chapter.title }}</a>
-    {% endfor %}
-  </nav>
+  {% comment %}
+    All chapters, the current one marked; not on the start page, whose own
+    list of the chapters is the index (decided 2026-12-13 by the user, UI
+    review: the chapters twice)
+  {% endcomment %}
+  {% if chapters %}
+    <nav class="wb-help-chapters" aria-label="{% translate 'Chapters of the help' %}">
+      {% for chapter in chapters %}
+        <a href="{{ chapter.url }}" {% if chapter.current %}aria-current="page"{% endif %}>{{ chapter.title }}</a>
+      {% endfor %}
+    </nav>
+  {% endif %}
   <div class="wb-page-header">
     <h1 class="wb-title" {% if english_only %}lang="en"{% endif %}>{{ title }}</h1>
   </div>
@@ -18,16 +24,15 @@
       {% translate "This page of the help is in English for now." %}
     </p>
   {% endif %}
-  <article class="card">
-    <div class="card-body wb-markdown wb-help">
-      {% if english_only %}<div lang="en">{{ html }}</div>{% else %}{{ html }}{% endif %}
-      {% if shortcuts %}
-        {# The one list of shortcuts, also in the "?" dialog (palette/_shortcuts.html) #}
-        <h2>{% translate "All shortcuts" %}</h2>
-        <dl class="wb-shortcuts" id="shortcuts">
-          {% include "palette/_shortcuts.html" %}
-        </dl>
-      {% endif %}
-    </div>
+  {# The text on the page, not in a card (decided 2026-12-13 by the user, UI review) #}
+  <article class="wb-markdown wb-help">
+    {% if english_only %}<div lang="en">{{ html }}</div>{% else %}{{ html }}{% endif %}
+    {% if shortcuts %}
+      {# The one list of shortcuts, also in the "?" dialog (palette/_shortcuts.html) #}
+      <h2>{% translate "All shortcuts" %}</h2>
+      <dl class="wb-shortcuts" id="shortcuts">
+        {% include "palette/_shortcuts.html" %}
+      </dl>
+    {% endif %}
   </article>
 {% endblock content %}

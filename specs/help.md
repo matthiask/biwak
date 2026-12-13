@@ -11,7 +11,10 @@ User documentation as pages in the app, like Governance's.
 
 - **`/help/`** and **`/help/<page>/`**: Markdown files in `docs/`
   (`README.md` the start page), rendered with `markdown-it-py`, the
-  chapters as a navigation above each page. The files link each other
+  chapters as a navigation above each chapter; the start page has its
+  own list of them with what each is about, so not the navigation too,
+  and the text sits on the page, not in a card (decided 2026-12-13 by the
+  user, UI review: the chapters twice, a card around the text). The files link each other
   relatively (`todos.md`), which works on GitHub and on the pages. HTML
   like `<kbd>` is fine: the docs come from the repository.
 - **German and English** (decided 2026-11-22: German help pages): a

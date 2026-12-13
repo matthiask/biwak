@@ -19,7 +19,9 @@ def hrefs(response):
 def article(response):
     """What the page's own text links to, without the bar around it"""
     content = response.content.decode()
-    return content.split('<article class="card">', 1)[1].split("</article>", 1)[0]
+    return content.split('<article class="wb-markdown wb-help">', 1)[1].split(
+        "</article>", 1
+    )[0]
 
 
 def url(page):
@@ -85,6 +87,19 @@ class HelpTest(TestCase):
         self.assertContains(
             response, '<a href="/help/todos/" aria-current="page">To-dos</a>'
         )
+
+    def test_one_index_on_the_start_page_and_no_card(self):
+        """The start page's own list of the chapters, not the bar above it
+        too; the text on the page, not in a card (decided 2026-12-13 by the
+        user, UI review)"""
+        self.client.force_login(self.ada)
+        response = self.client.get("/help/")
+        self.assertNotContains(response, "wb-help-chapters")
+        self.assertEqual(article(response).count('href="/help/todos/"'), 1)
+        for page in PAGES["en"]:
+            with self.subTest(page=page):
+                html = self.client.get(url(page)).content.decode()
+                self.assertNotIn('class="card"', html.split("<main", 1)[1])
 
     def test_html_in_the_docs_works(self):
         self.client.force_login(self.ada)
