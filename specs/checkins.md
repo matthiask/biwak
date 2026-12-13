@@ -426,7 +426,11 @@ Traps the tests cover (`schedule.py`):
   occurrence** (decided 2026-12-13 by the user, UI review: two for the
   latest): the header's primary one answers the latest; older and
   imported occurrences not answered yet have their own next to their
-  date, the latest not. **Subscribers the same as the people asked**
+  date, the latest not. The header's says **"Edit answer"** once the
+  person answered the latest (the form shows their answer), and isn't
+  there while the question is paused (decided 2026-12-13 by the user,
+  verification round 27; the older occurrences keep theirs and the
+  answers their "Edit"). **Subscribers the same as the people asked**
   (decided 2026-12-13 by the user, UI review: the same names one list
   above the other): the subscribers card says "The same as the people
   asked." instead of the names, keeping its buttons; any difference

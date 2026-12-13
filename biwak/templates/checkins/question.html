@@ -13,11 +13,12 @@
     </h1>
     <div class="wb-page-actions is-compact">
       {% bookmark_button item %}
-      {% if can_answer and latest %}
+      {# Nothing to answer while paused, "Edit answer" once answered (decided 2026-12-13 by the user, verification round 27) #}
+      {% if can_answer and latest and not is_paused %}
         <a
           class="btn btn-sm btn-primary"
           href="{% url 'question_answer' item.pk %}?occurrence={{ latest.pk }}"
-        >{% translate "Answer" %}</a>
+        >{% if answered_latest %}{% translate "Edit answer" %}{% else %}{% translate "Answer" %}{% endif %}</a>
       {% endif %}
       {% if can_manage %}
         <a

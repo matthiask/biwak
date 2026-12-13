@@ -378,6 +378,10 @@ def question(request, pk):
             "latest": latest,
             "missing": item.project.people_known_to(user, missing),
             "can_answer": ops.can_answer(user, item),
+            # The header's button changes the person's answer to the latest
+            # (decided 2026-12-13 by the user, verification round 27)
+            "answered_latest": latest is not None
+            and ops.active_answer(latest, user) is not None,
             "answered": {
                 o.pk
                 for o in occurrences

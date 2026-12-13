@@ -55,6 +55,30 @@ class PagesTest(ViewsTestCase):
         self.assertContains(response, f"{url}answer/?occurrence={second.pk}", count=1)
         self.assertContains(response, latest, count=1)
 
+    def test_the_header_says_edit_answer_once_answered(self):
+        """And offers nothing to answer while paused (decided 2026-12-13 by
+        the user, verification round 27)"""
+        url = self.url("question", self.shared)
+        # The answers' own "Edit" add ``&answer=``
+        form = f'href="{url}answer/?occurrence={self.occurrence.pk}"'
+        for user in [self.ada, self.cleo]:
+            with self.subTest(user=user):
+                response = self.get(user, url)
+                self.assertContains(response, form, count=1)
+                self.assertContains(response, ">Answer<")
+                self.assertNotContains(response, "Edit answer")
+                ops.answer(self.shared, user=user, content="Fine")
+                response = self.get(user, url)
+                self.assertContains(response, form, count=1)
+                self.assertContains(response, ">Edit answer<")
+                self.assertNotContains(response, ">Answer<")
+        ops.pause(self.shared, actor=self.ada)
+        for user in [self.ada, self.cleo, self.bob]:
+            with self.subTest(user=user, paused=True):
+                response = self.get(user, url)
+                self.assertNotContains(response, form)
+                self.assertNotContains(response, ">Answer<")
+
     def test_subscribers_the_same_as_the_people_asked_are_listed_once(self):
         """(decided 2026-12-13 by the user, UI review)"""
         from biwak.activity import operations as activity_ops

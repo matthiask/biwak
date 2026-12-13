@@ -45,7 +45,9 @@ the answer form, and links to the question at the top and below ("Open
 this check-in question"). Anybody who can see the question may answer too, asked
 or not ("Answer" on the question's page). Open the link, write your answer (Markdown, with
 mentions and attachments) and "Save the answer". When the mail says
-"Reply to this mail to answer.", replying to it answers too. Answering again changes your answer. Staff bring their answer back
+"Reply to this mail to answer.", replying to it answers too. Answering again changes your answer: once you
+answered, the page's button says "Edit answer". A paused question offers
+no "Answer" at the top. Staff bring their answer back
 from the trash by answering again; when that shows clients what they
 didn't see (comments made while the question was internal), the form
 says so first and a reply by mail isn't posted. Clients whose answer is
