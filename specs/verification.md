@@ -8,7 +8,7 @@ decided 2026-11-28 by the user).
 **Status:** spec written (2026-11-28); rounds 1, 2 and 3 run on
 2026-11-28; round 2's questions were answered and built the same day,
 round 3's too; rounds 4 and 5 and a second check of the risks run,
-decided and built on 2026-11-29; round 6 run, decided and built on 2026-11-29; round 7 run, decided and built on 2026-11-29; round 8 run, decided and built on 2026-11-29; round 9 run, decided and built on 2026-11-29; round 12 run, decided and built on 2026-12-02; round 13 run, decided and built on 2026-12-02, its and round 12's risks checked, decided and built the same day; round 14 run, decided and built on 2026-12-03, its risks checked, decided and built the same day; round 15 run, decided and built on 2026-12-04; rounds 16 and 17 and their risks run, decided and built the same day; round 18 run, decided and built on 2026-12-05; round 19 run, decided and built on 2026-12-07; round 20 run, decided and built on 2026-12-08; round 21 run, decided and built on 2026-12-08; round 22 run, decided and built on 2026-12-09; round 23 run, decided and built on 2026-12-09, its risks checked the same day, decided and built on 2026-12-10; round 24 run, decided and built on 2026-12-10; round 25 run, decided and built on 2026-12-11; round 26 run, decided and built on 2026-12-11; round 27 run, decided and built on 2026-12-13; round 28 run on 2026-12-13. What's open now is under "Open now";
+decided and built on 2026-11-29; round 6 run, decided and built on 2026-11-29; round 7 run, decided and built on 2026-11-29; round 8 run, decided and built on 2026-11-29; round 9 run, decided and built on 2026-11-29; round 12 run, decided and built on 2026-12-02; round 13 run, decided and built on 2026-12-02, its and round 12's risks checked, decided and built the same day; round 14 run, decided and built on 2026-12-03, its risks checked, decided and built the same day; round 15 run, decided and built on 2026-12-04; rounds 16 and 17 and their risks run, decided and built the same day; round 18 run, decided and built on 2026-12-05; round 19 run, decided and built on 2026-12-07; round 20 run, decided and built on 2026-12-08; round 21 run, decided and built on 2026-12-08; round 22 run, decided and built on 2026-12-09; round 23 run, decided and built on 2026-12-09, its risks checked the same day, decided and built on 2026-12-10; round 24 run, decided and built on 2026-12-10; round 25 run, decided and built on 2026-12-11; round 26 run, decided and built on 2026-12-11; round 27 run, decided and built on 2026-12-13; round 28 run, decided and built on 2026-12-13. What's open now is under "Open now";
 the rounds below are the history (each open list says where it was
 settled).
 
@@ -5026,3 +5026,43 @@ its own tab too (10); a mention typed into a copy of a person whose
 mention was only copied tells them: copied mentions don't count as
 known (11, not as recommended); questions', folders' and answers' titles
 get `Mention` rows, silent for answers' copied titles (12).
+
+Built (2026-12-13, `fix45-lantern`, `fix45-todos`, `fix45-mentions`,
+`fix45-checkins`): to fix 1–4 with decisions 1–4, `feed.joined_with()`
+for the feed, lantern, mails, digests and pushes: joining stops at the
+first removal within the creation's minute (`feed.removals()`, one
+query), nobody taken off again is named ("Ada added it." when nobody is
+left), the line at the creation's place; the timeline hides only the
+creator's first self-assignment of the minute, before any removal and
+not given up again; the lantern page looks up a creation beyond its
+edge (`_to_creations()`), the menu's cuts (30 read, 100 unread) stay;
+lines built once (24/26/28 queries), names in the order assigned; to fix
+5 with decision 5, a skipped, unread notification waits when its person
+sees the source or the target now (the target kept for round 25's
+decision 7; chosen on the way); 6, `movable()` restores each attribute's
+own value; decision 10, a reopen in place answers 204 with
+`X-Biwak-Moved: end` and the tab fetches the page as for a live update;
+the risks: a staying row replaced by someone else's reopened one
+(`data-staying`), reopening clears any "All done.", the page's drag and
+the API's move refuse a to-do completed while waiting for the lock;
+decision 11, `Mention.copied`, a typed mention of a person whose only
+mention was copied tells them and makes the row known; decision 12,
+questions' and folders' titles store and tell mentions as other titles
+do, answers carry the question's silently (`mentions.carried()`), a
+backfill (activity 0038) for titles with mentions; to fix 7, a client's
+CLI prints no "Clients can see this …", `--visible`'s warning after the
+answer (`core.warn_clients()`); decision 6, `Action.PAUSED` and
+`RESUMED`, silent, in the feed; decision 7, `Question.resumed_at`,
+`due()` only since then; decision 9, the biwak-from-mail skill. CLI
+0.102.8.
+
+**Left open after building:** someone else's reopened row replacing my
+staying one drops the keyboard's current mark; a completion during a
+live update missing from the completed section until the next one;
+someone assigned and taken off within the minute still gets the
+assignment's push ("Ada added it."); the menu's cut of 100 unread
+(written as accepted, to confirm); questions resumed before this change
+keep the old "due" until paused and resumed again (no backfill);
+question and folder title fields offer no `@`; answers' copied rows on a
+question moved to another project not checked; "Assign…" joined in the
+digest only; a creation and assignment across the digest's midnight.
