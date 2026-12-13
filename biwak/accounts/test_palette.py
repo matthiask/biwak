@@ -146,6 +146,21 @@ class PaletteContrastTest(SimpleTestCase):
                     mode, "page", "secondary text", over(alpha, body, page), page, 4.5
                 )
 
+    def test_the_fields_borders_stand_out(self):
+        """3:1 on the page, the cards and the fields' own background (decided
+        2026-12-13 by the user, UI review)"""
+        for mode in ["light", "dark"]:
+            text = _page_text(mode)
+
+            def token(name, text=text):
+                return _rgb(
+                    re.search(rf"--{name}:\s*(#[0-9a-f]{{3,6}})", text).group(1)
+                )
+
+            border = token("wb-field-border")
+            for background in [*page_colors(mode), token("wb-field-bg")]:
+                self.check(mode, "fields", "border", border, background, 3)
+
     def test_contrast(self):
         for mode in ["light", "dark"]:
             for name, shade in tokens(mode).items():

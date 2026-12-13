@@ -455,7 +455,7 @@ class ManifestTest(TestCase):
         for needle in [
             '<link rel="manifest" href="/manifest.webmanifest">',
             'name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)"',
-            'name="theme-color" content="#1a1a1d" media="(prefers-color-scheme: dark)"',
+            'name="theme-color" content="#1c1c1f" media="(prefers-color-scheme: dark)"',
             'rel="apple-touch-icon"',
             "apple-touch-icon.png",
             'name="apple-mobile-web-app-capable" content="yes"',

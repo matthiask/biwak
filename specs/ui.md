@@ -291,22 +291,28 @@ read as a verb, binning the project).
   none of them for clients (decided 2026-12-13 by the user).
 - **Icons** with `{% icon %}`; a new one goes into
   `frontend/styles/icons.css` (`biwak/test_icons.py` checks).
-- **A neutral bar, a flat page** (decided 2026-12-13 by the user, UI
-  review: the bar in the accent with an amber rule under it, and a page
-  tinted with the accent, were decoration): the navigation bar is the
-  cards' surface (white in light mode, `#1a1a1d` in dark) with a border
+- **A neutral bar** (decided 2026-12-13 by the user, UI review: the
+  bar in the accent with an amber rule under it was decoration): the navigation bar is the
+  cards' surface (white in light mode, `#1c1c1f` in dark) with a border
   below, its links the secondary text, the active one the body color
   with a 2px underline in the accent's fill; the accent is for that
-  marker, links, primary buttons and selections. The page is a flat
-  stone, `#efeeea` in light (a little cooler than the warm `#eeebe4`
-  before, which the accent tinted), `#0f0f11` in dark, and dark mode's
-  surfaces and borders are neutral greys, not violet ones.
+  marker, links, primary buttons and selections.
+- **Cool neutrals** (decided 2026-12-13 by the user, UI review: the warm
+  stone `#eeebe4` came from Basecamp, tinted with the accent): the page
+  is one token, `--bs-body-bg`, a light cool grey `#f3f4f6` with white
+  cards; ink `#1f2328`, the secondary text the ink at 68%, borders
+  `#e2e5e9`, fields' borders `#868c96` (3:1 on page and cards), neutral
+  shadows. Dark: the page a neutral near-black `#111113`, cards a step
+  lighter `#1c1c1f`, fields `#151518`, borders `#2f2f34`, fields'
+  borders `#6b6c74`, ink `#e4e5e8`; no violet, nothing warm.
+  `biwak/accounts/test_palette.py` checks text AA and the fields'
+  borders 3:1 on page and cards.
 - **Colors are palette tokens** (`--wb-palette-*`, `--wb-accent-*`),
   never hard-coded violet; the clients' amber stays out of the palette
   (`keyboard.md`, "The palette of colors").
 - **Danger ink** (`--wb-danger-ink`, also `.text-danger` and invalid
-  fields) instead of Bootstrap's red, which is below AA on the stone
-  page (2026-11-22).
+  fields) instead of Bootstrap's red, which is below AA on the page
+  (2026-11-22).
 - **Dark mode** (2026-11-22): fields a little darker than cards, not
   black (`--wb-field-bg`); dialogs dim the page more
   (`--wb-backdrop`).

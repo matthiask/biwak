@@ -174,7 +174,7 @@ guesses, to be tweaked.
 - **Contrast:** `biwak/accounts/test_palette.py` checks WCAG AA (4.5
   for text, 3 for controls) over all ten and the tones, on the page and
   on the cards' surface (which the navigation bar is too).
-- **The page background** is a flat neutral, untinted: `#efeeea` in
-  light, `#0f0f11` in dark (decided 2026-12-13 by the user, UI review;
-  it took a hint of the accent before, `ui.md`, "A neutral bar, a flat
-  page").
+- **The page background** is a flat cool neutral, untinted: `#f3f4f6`
+  in light, `#111113` in dark (decided 2026-12-13 by the user, UI
+  review; it was a warm stone with a hint of the accent before, `ui.md`,
+  "Cool neutrals").

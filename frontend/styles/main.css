@@ -7,21 +7,23 @@
     "Inter Variable", system-ui, -apple-system, "Segoe UI", sans-serif;
   --bs-body-font-size: 0.9rem;
   --bs-body-line-height: 1.55;
-  /* A flat stone, untinted (decided 2026-12-13 by the user, UI review) */
-  --bs-body-bg: #efeeea;
-  --bs-body-color: #22251f;
-  --bs-border-color: #e2ddd2;
-  --bs-secondary-color: rgba(34, 37, 31, 0.68);
+  /* A quiet cool grey, untinted by the accent, the cards white (decided
+     2026-12-13 by the user, UI review: not the warm stone from Basecamp).
+     The one token to tweak the page's background. */
+  --bs-body-bg: #f3f4f6;
+  --bs-body-color: #1f2328;
+  --bs-border-color: #e2e5e9;
+  --bs-secondary-color: rgba(31, 35, 40, 0.68);
   --bs-border-radius: 0.5rem;
   --wb-surface: #fff;
   /* Fields on the page's background */
   --wb-field-bg: #fff;
-  /* Stronger than the cards' borders: fields sit on the stone page too */
-  --wb-field-border: #c9c1b1;
-  --wb-surface-border: #e2ddd2;
-  --wb-shadow: 0 1px 2px rgba(40, 32, 16, 0.05);
+  /* Stronger than the cards' borders, 3:1 on the page and on cards */
+  --wb-field-border: #868c96;
+  --wb-surface-border: #e2e5e9;
+  --wb-shadow: 0 1px 2px rgb(0 0 0 / 0.05);
   /* Behind dialogs */
-  --wb-backdrop: rgb(20 16 30 / 0.45);
+  --wb-backdrop: rgb(15 17 20 / 0.45);
 }
 
 /* A word longer than its line (a file name, an address) breaks instead of
@@ -44,16 +46,18 @@ body {
 }
 
 [data-bs-theme="dark"] {
-  /* Neutral greys, not violet (decided 2026-12-13 by the user, UI review) */
-  --bs-body-bg: #0f0f11;
-  --bs-body-color: #e2e3dc;
-  --bs-border-color: #2e2e33;
-  --bs-secondary-color: rgba(226, 227, 220, 0.62);
-  --wb-surface: #1a1a1d;
+  /* A neutral near-black, not violet nor warm, the cards a step lighter
+     (decided 2026-12-13 by the user, UI review) */
+  --bs-body-bg: #111113;
+  --bs-body-color: #e4e5e8;
+  --bs-border-color: #2f2f34;
+  --bs-secondary-color: rgba(228, 229, 232, 0.62);
+  --wb-surface: #1c1c1f;
   /* A little darker than the cards, not black (decided 2026-11-22) */
-  --wb-field-bg: #131316;
-  --wb-field-border: #46464d;
-  --wb-surface-border: #2e2e33;
+  --wb-field-bg: #151518;
+  /* 3:1 on the page, the cards and the fields */
+  --wb-field-border: #6b6c74;
+  --wb-surface-border: #2f2f34;
   --wb-shadow: none;
   /* Dimming a dark page needs more */
   --wb-backdrop: rgb(0 0 0 / 0.7);
@@ -788,7 +792,7 @@ h3,
   margin-top: 0.125rem;
 }
 
-/* Fields stand out on cards and on the stone page alike */
+/* Fields stand out on cards and on the page alike */
 :is(.form-select, .form-control) {
   background-color: var(--wb-field-bg);
   border-color: var(--wb-field-border);
@@ -900,8 +904,8 @@ h3,
    it), for states (paused, current, archived, waiting) */
 :root,
 [data-bs-theme="light"] {
-  --wb-neutral-bg: #ebe7df;
-  --wb-neutral-ink: #514c42;
+  --wb-neutral-bg: #eceef1;
+  --wb-neutral-ink: #4a505a;
   --wb-success-bg: #dcf3e9;
   --wb-success-ink: #0f6e4b;
   --wb-warning-bg: #fbefd2;
@@ -911,8 +915,8 @@ h3,
 }
 
 [data-bs-theme="dark"] {
-  --wb-neutral-bg: #2a2830;
-  --wb-neutral-ink: #c9cbc2;
+  --wb-neutral-bg: #2a2a2f;
+  --wb-neutral-ink: #c8cad0;
   --wb-success-bg: #0f3326;
   --wb-success-ink: #6fd6a8;
   --wb-warning-bg: #3a2c0c;
