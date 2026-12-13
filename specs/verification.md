@@ -8,7 +8,7 @@ decided 2026-11-28 by the user).
 **Status:** spec written (2026-11-28); rounds 1, 2 and 3 run on
 2026-11-28; round 2's questions were answered and built the same day,
 round 3's too; rounds 4 and 5 and a second check of the risks run,
-decided and built on 2026-11-29; round 6 run, decided and built on 2026-11-29; round 7 run, decided and built on 2026-11-29; round 8 run, decided and built on 2026-11-29; round 9 run, decided and built on 2026-11-29; round 12 run, decided and built on 2026-12-02; round 13 run, decided and built on 2026-12-02, its and round 12's risks checked, decided and built the same day; round 14 run, decided and built on 2026-12-03, its risks checked, decided and built the same day; round 15 run, decided and built on 2026-12-04; rounds 16 and 17 and their risks run, decided and built the same day; round 18 run, decided and built on 2026-12-05; round 19 run, decided and built on 2026-12-07; round 20 run, decided and built on 2026-12-08; round 21 run, decided and built on 2026-12-08; round 22 run, decided and built on 2026-12-09; round 23 run, decided and built on 2026-12-09, its risks checked the same day, decided and built on 2026-12-10; round 24 run, decided and built on 2026-12-10; round 25 run, decided and built on 2026-12-11; round 26 run, decided and built on 2026-12-11. What's open now is under "Open now";
+decided and built on 2026-11-29; round 6 run, decided and built on 2026-11-29; round 7 run, decided and built on 2026-11-29; round 8 run, decided and built on 2026-11-29; round 9 run, decided and built on 2026-11-29; round 12 run, decided and built on 2026-12-02; round 13 run, decided and built on 2026-12-02, its and round 12's risks checked, decided and built the same day; round 14 run, decided and built on 2026-12-03, its risks checked, decided and built the same day; round 15 run, decided and built on 2026-12-04; rounds 16 and 17 and their risks run, decided and built the same day; round 18 run, decided and built on 2026-12-05; round 19 run, decided and built on 2026-12-07; round 20 run, decided and built on 2026-12-08; round 21 run, decided and built on 2026-12-08; round 22 run, decided and built on 2026-12-09; round 23 run, decided and built on 2026-12-09, its risks checked the same day, decided and built on 2026-12-10; round 24 run, decided and built on 2026-12-10; round 25 run, decided and built on 2026-12-11; round 26 run, decided and built on 2026-12-11; round 27 run on 2026-12-13. What's open now is under "Open now";
 the rounds below are the history (each open list says where it was
 settled).
 
@@ -4739,3 +4739,109 @@ search queries in the test database take seconds of PostgreSQL JIT
 searchers who read the current name (`search.md`); the tests turn
 PostgreSQL's JIT off (`settings.py`, `-c jit=off` when `TESTING`):
 `biwak.search.test_search` went from four minutes to one.
+
+### Round 27 (2026-12-13): round 26's fixes and the UI review
+
+Four areas, an agent each, read-only in the `biwak-verify-*` worktrees
+at `bbbea71d` (`main`, deployed): reading from mail and the lantern;
+to-dos over time (added to-dos, merges, the completed row staying 5
+seconds); search and titles with mentions; what the UI review of
+2026-12-13 changed in behaviour. Every bug shown with a throwaway test by
+the agents; the lines read again in this session. Held: the `?read=`
+redirect, batch tokens, HEAD and the API reading nothing, `next` kept
+through sign-in, two-factor setup and single sign-on; the passkey rename
+page's 404; merged created-and-assigned rows never pairing what a client
+can't see, reading and "Mark as unread" on the whole item;
+`_lock_addings()`, the importer trashing through `forget_left()`,
+`_tell_carried()` under the event's lock, chained merges, `copy_title()`;
+search never leaking a current name a client reads as a label, all eight
+indexes used, the feed's and mails' move lines; Home's counts through
+`visible_to`, "Not a member", the clients' badge, tab and banner gone
+for clients (palette, feed filter, card), staff mails still saying
+"Clients can see this.", the Heather migration, the manifest's hash.
+
+**To fix**
+
+1. Digests: a client's digest still marks to-do rows and short entries
+   "[Visible to clients]" (text and HTML; `mails/_digest_todos.txt:2`,
+   `_digest_todos.html:8`, `mails/digest.txt:13`, `digest.html:32`;
+   `digest.py:47`, `mails.py:867`), against 758eac0c/50ae0dd2.
+2. Lantern: every assignment within the minute pairs with the creation
+   (`lantern.py:311,337-347`, not popped as `feed._created_with()`
+   does): two rows "added it and assigned …".
+3. Lantern, batch mail and push: assigning oneself several to-dos with
+   "Assign…" says "assigned people to 2 to-dos" (`lantern.py:405-414`,
+   `assigned_line()`), not "took on" (feed.md, 2026-12-13).
+4. API: `mentioned` true on a paired assignment that doesn't mention the
+   person (`lantern.py:347`), an entry `?mentions=true` leaves out.
+5. Search: an item found by a comment's mention of a renamed person gets
+   no excerpt; the comment is picked by its raw syntax
+   (`search/queries.py:344-352`), also preferring an old comment matching
+   only the syntax.
+6. Search, palette: copies (lists, messages, docs, files, projects from
+   templates) have no `Mention` rows (`items/operations.py:3466-3472,
+   4480-4546`), found by the stored label only, though their pages show
+   the current name (see question 9).
+7. Palette: an escaped mention in a title (`\[@Bob](person:N)`) matches
+   by `item__title__contains` when the description mentions the person
+   (`search/queries.py:137-150`). Rare, API only.
+8. To-dos: reopening "in place" puts the to-do at the end of its group
+   (`items/operations.py:2128`): others and a reload see it moved.
+9. To-dos: dragging next to a row completed a moment ago counts it as
+   the neighbour (`todos.js:45-62`, `_index_among()`): one off.
+10. To-dos: the row completed a moment ago can be dragged and selected
+    for 5 seconds; moving it is a `BadRequest` (`items/views.py:763`)
+    and reloads the page without a word.
+11. Merging lists: one person who unsubscribed (or whose address bounces)
+    makes the merge tell the target's watchers about an old adding:
+    any `SKIPPED_UNREAD` counts as waiting (`items/operations.py:
+    4194-4204`); round 25's decision 7 meant a list hidden for now.
+
+**Risks** (not shown): the completed row's JavaScript against live
+updates: a row reopened from the completed section gone until the next
+update (`live.js:281-282,324-328`), toggled rows reordered by index
+(`live.js:345-346`), others' changes in the 5 seconds lost until the
+next update, the same `#todo-N` twice after a refresh, Shift+x during
+the collapse (`celebrate.js:87-88,164-173`), emptied headings left on
+pages without live updates, the keyboard's current row lost; the lantern
+page's creation on the next page or past `MENU_READ`, the project page's
+8 events cut between a creation and its assignment, the timeline hiding
+a second self-assignment within the minute, `unread_counts()` counting
+the hidden creation; allauth's passkey remove page unlocked (a second
+mail during a reset); `client_badge` without a request treated as staff;
+neutral labels and address labels from before round 7 in the index; the
+palette's 20 cut by the stored title; a deleted last commenter on a
+message row.
+
+**Questions**
+
+1. Lantern: only the first assignment within the minute pairs with the
+   creation, as the feed? Recommended: yes.
+2. "Assign…" of oneself reads "took on 2 to-dos" in the lantern, push
+   and mail subject? Recommended: yes.
+3. Mails and digests say the lantern's one line ("added it and assigned
+   you") for a creation and its assignment? Recommended: yes.
+4. Pushes and bookmarked items in the lantern say the merged line too?
+   Recommended: yes.
+5. The API's `mentioned` stays the notification's own? Recommended: yes.
+6. The timeline's "Ada removed Ada": its own wording? Recommended: yes,
+   "dropped it" or similar (wording yours).
+7. A repeating to-do completed and reopened within the 5 seconds: take
+   the next one back? Recommended: yes.
+8. A reopened row stops being `is-toggled` once the server answered
+   (covers the live-update risks)? Recommended: yes.
+9. Copies get `Mention` rows silently (nobody told)? Recommended: yes.
+10. Merging: only the hidden-for-now skip counts as waiting?
+    Recommended: yes.
+11. The clients' eye on Home's rows and the projects page leaves out
+    clients who left, as `client_members()`
+    (`projects/overview.py:142-144`)? Recommended: yes.
+12. A client's CLI hides `[clients]` outside `--json`? Recommended: yes.
+13. Check-in page: "Edit answer" once answered; a paused check-in
+    offering no "Answer"? Recommended: yes to both.
+14. A project with only check-ins says "No to-do lists, messages, docs
+    or files yet.": mention check-ins? Recommended: yes.
+15. Feed subjects read with current names, as the move lines?
+    Recommended: yes.
+16. The API and CLI get a shown title (mentions as names) for search
+    results? Recommended: yes, the CLI printing it.
