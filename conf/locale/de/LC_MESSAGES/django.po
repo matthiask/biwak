@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Biwak\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-13 10:17+0100\n"
+"POT-Creation-Date: 2026-12-13 10:20+0100\n"
 "PO-Revision-Date: 2026-11-22 14:00+0100\n"
 "Last-Translator: Biwak\n"
 "Language-Team: German\n"
@@ -988,8 +988,8 @@ msgid "Away until"
 msgstr "Abwesend bis"
 
 #: biwak/accounts/views.py
-msgid "The last day away. Nothing is mailed meanwhile; the day after, one mail says what happened."
-msgstr "Der letzte Tag der Abwesenheit. Bis dahin wird nichts gemailt; am Tag danach sagt eine Mail, was passiert ist."
+msgid "The last day away. The day after, one mail sums up what happened."
+msgstr "Der letzte Tag der Abwesenheit. Am Tag danach fasst eine Mail zusammen, was passiert ist."
 
 #: biwak/accounts/views.py biwak/activity/views.py
 msgid "Note"
@@ -2300,10 +2300,6 @@ msgstr "Art"
 #: biwak/bookmarks/models.py biwak/items/models.py
 msgid "position"
 msgstr "Position"
-
-#: biwak/bookmarks/models.py biwak/bookmarks/views.py
-msgid "Internal unless you switch it."
-msgstr "Intern, ausser du schaltest es um."
 
 #: biwak/bookmarks/models.py biwak/items/models.py biwak/public_links/models.py
 msgid "created by"
@@ -3674,8 +3670,8 @@ msgid "Due date…"
 msgstr "Fälligkeit…"
 
 #: biwak/items/by_due.py biwak/palette/actions.py biwak/search/views.py
-#: biwak/templates/base.html biwak/templates/projects/_page.html
-#: biwak/templates/projects/all.html biwak/templates/projects/home.html
+#: biwak/templates/base.html biwak/templates/projects/all.html
+#: biwak/templates/projects/home.html
 msgid "All projects"
 msgstr "Alle Projekte"
 
@@ -4461,8 +4457,8 @@ msgid "Keep untouched to-dos for a year"
 msgstr "Unberührte To-dos ein Jahr behalten"
 
 #: biwak/items/views.py
-msgid "Untouched to-dos are marked as obsolete after 90 days, after a warning; for a backlog or ideas, after a year."
-msgstr "Unberührte To-dos werden nach 90 Tagen als hinfällig markiert, nach einer Warnung; für einen Backlog oder Ideen nach einem Jahr."
+msgid "Otherwise they're marked as obsolete after 90 days."
+msgstr "Sonst werden sie nach 90 Tagen als hinfällig markiert."
 
 #: biwak/items/views.py biwak/templates/items/_new_group.html
 msgid "New group"
@@ -6210,8 +6206,8 @@ msgid "You're a member anyway."
 msgstr "Du bist sowieso Mitglied."
 
 #: biwak/projects/views.py
-msgid "Optional, plain text: in the mails to everybody you add or invite here, quoted with your name. For example to say why you're adding them."
-msgstr "Optional, reiner Text: in den Mails an alle, die du hier hinzufügst oder einlädst, zitiert mit deinem Namen. Zum Beispiel, um zu sagen, warum du sie hinzufügst."
+msgid "Included in the mail they get."
+msgstr "Steht in der Mail, die sie bekommen."
 
 #: biwak/projects/views.py
 msgid "By the address's domain"
@@ -6241,8 +6237,8 @@ msgid "Personal message"
 msgstr "Persönliche Notiz"
 
 #: biwak/projects/views.py
-msgid "Optional, plain text: in the mail to everybody in the rows, quoted with your name. For example to say why you're inviting them."
-msgstr "Optional, reiner Text: in der Mail an alle in den Zeilen, zitiert mit deinem Namen. Zum Beispiel, um zu sagen, warum du sie einlädst."
+msgid "Included in their invitation mail."
+msgstr "Steht in ihrer Einladungsmail."
 
 #: biwak/projects/views.py biwak/templates/accounts/settings.html
 msgid "Notifications"
@@ -8961,8 +8957,8 @@ msgid "%(name)s is the only active staff member of:"
 msgstr "%(name)s ist die einzige aktive mitarbeitende Person in:"
 
 #: biwak/templates/organizations/deactivate.html
-msgid "Deactivating doesn't wait for the handover."
-msgstr "Das Deaktivieren wartet nicht auf die Übergabe."
+msgid "Their to-dos can be handed over afterwards too."
+msgstr "Die To-dos der Person lassen sich auch danach noch übergeben."
 
 #: biwak/templates/organizations/organization_detail.html
 #: biwak/templates/organizations/organization_list.html
@@ -9253,8 +9249,8 @@ msgid "No projects yet."
 msgstr "Noch keine Projekte."
 
 #: biwak/templates/projects/_page.html
-msgid "every project, also the limited ones you're not a member of (to join them), with what's left to do."
-msgstr "jedes Projekt, auch die eingeschränkten, in denen du nicht Mitglied bist (um beizutreten), mit dem, was noch zu tun ist."
+msgid "All projects, including ones you can join"
+msgstr "Alle Projekte, auch die, denen du beitreten kannst"
 
 #: biwak/templates/projects/_people_groups.html
 #, python-format

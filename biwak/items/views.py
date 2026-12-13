@@ -515,10 +515,7 @@ class GroupForm(Form):
     keep_for_a_year = forms.BooleanField(
         label=_("Keep untouched to-dos for a year"),
         required=False,
-        help_text=_(
-            "Untouched to-dos are marked as obsolete after 90 days, after a"
-            " warning; for a backlog or ideas, after a year."
-        ),
+        help_text=_("Otherwise they're marked as obsolete after 90 days."),
     )
 
     def __init__(self, *args, user, **kwargs):

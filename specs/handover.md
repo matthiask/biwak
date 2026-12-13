@@ -319,7 +319,9 @@ whoever deactivates:
 - **Nothing about projects one can't open** (decided 2026-11-22: no
   facts without a reason; even a project's title may say too much). The
   admins find those in "All projects" below.
-- Below them: "Deactivating doesn't wait for the handover."; nothing
+- Below them: "Their to-dos can be handed over afterwards too." (until
+  2026-12-13 "Deactivating doesn't wait for the handover.", decided by
+  the user: say what the person can do); nothing
   shows when nothing is left.
 
 It never blocks deactivating: people leave whether or not the handover

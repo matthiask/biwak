@@ -219,11 +219,7 @@ class NewProjectForm(ProjectForm):
         # One for all the rows (GitHub issue #5), and the people ticked
         # (decided 2026-11-29 by the user, verification round 10)
         self.fields["message"] = message_field()
-        self.fields["message"].help_text = _(
-            "Optional, plain text: in the mails to everybody you add or invite"
-            " here, quoted with your name. For example to say why you're adding"
-            " them."
-        )
+        self.fields["message"].help_text = _("Included in the mail they get.")
 
     def is_valid(self):
         valid = super().is_valid()
@@ -440,10 +436,7 @@ def message_field():
         widget=forms.Textarea(
             attrs={"rows": 3, "data-toolbar": False, "data-mentions": False}
         ),
-        help_text=_(
-            "Optional, plain text: in the mail to everybody in the rows, quoted"
-            " with your name. For example to say why you're inviting them."
-        ),
+        help_text=_("Included in their invitation mail."),
     )
 
 

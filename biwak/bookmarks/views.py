@@ -97,7 +97,6 @@ class LinkForm(Form):
     visible_to_clients = forms.BooleanField(
         label=_("Visible to clients"),
         required=False,
-        help_text=_("Internal unless you switch it."),
     )
 
 

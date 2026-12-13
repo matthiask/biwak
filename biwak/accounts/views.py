@@ -377,8 +377,7 @@ class AwayForm(Form):
         label=gettext_lazy("Away until"),
         widget=DateInput(),
         help_text=gettext_lazy(
-            "The last day away. Nothing is mailed meanwhile; the day after,"
-            " one mail says what happened."
+            "The last day away. The day after, one mail sums up what happened."
         ),
     )
     away_note = forms.CharField(
