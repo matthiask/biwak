@@ -35,7 +35,8 @@ der Rest, jede mit Kategorie, Autor:in, Datum und Anzahl Kommentare.
 **Dokumente & Dateien** auf der Seite des Projekts öffnet den obersten
 Ordner des Projekts. Sein Inhalt erscheint als Kacheln: zuerst Ordner,
 dann Dokumente und Dateien, in der Reihenfolge des Ordners; Bilder
-zeigen eine Vorschau, Dateien ihre Grösse, Dokumente mit einer
+zeigen eine grosse Vorschau, alles andere ein kleines Symbol neben dem
+Namen; Dateien zeigen ihre Grösse, Dokumente mit einer
 Checkliste, wie viel erledigt ist, Ordner, was sie direkt enthalten („2
 Ordner · 3 Dateien“). In einem Ordner führt die erste Kachel, „..“, zum
 Ordner darüber (oder zur obersten Ebene des Projekts); der Pfad über dem

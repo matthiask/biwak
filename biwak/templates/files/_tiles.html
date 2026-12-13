@@ -10,6 +10,9 @@
   can be selected (Ctrl- and Shift-click) and dragged; `data-tiles-move`
   moves them, the bar below acts on the selection (specs/files.md, "Moving and
   selecting"). Each tile but ".." has its "…" menu (files/_tile_menu.html).
+  Only an image's tile shows a big preview; the others are compact, a small
+  icon beside the name (`is-compact`, decided 2026-12-13 by the user, UI
+  review: big grey placeholders with a generic icon).
 {% endcomment %}
 <ul
   class="wb-tiles"
@@ -21,7 +24,7 @@
   {% if folder %}
     <li>
       <a
-        class="wb-tile wb-tile-up"
+        class="wb-tile wb-tile-up is-compact"
         href="{{ up_url }}"
         data-kb-row
         data-kb-open
@@ -36,7 +39,7 @@
   {% for row in rows %}
     <li>
       <a
-        class="wb-tile wb-tile-{{ row.kind }}"
+        class="wb-tile wb-tile-{{ row.kind }}{% if not row.version.is_image %} is-compact{% endif %}"
         {% if row.kind == "folder" and row.folder.color %}data-folder-color="{{ row.folder.color }}"{% endif %}
         href="{{ row.get_absolute_url }}"
         data-kb-row

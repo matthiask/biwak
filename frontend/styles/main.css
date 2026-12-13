@@ -3839,6 +3839,35 @@ main:has([data-hide-title]) [data-edit-open] {
   }
 }
 
+/* Tiles without a preview (folders, "..", docs, files other than images):
+   a small icon beside the name instead of a big grey placeholder, as short
+   as their contents (decided 2026-12-13 by the user, UI review); room for
+   the "…" menu laid over them */
+.wb-tiles > li:has(> .wb-tile.is-compact) {
+  align-self: start;
+}
+
+.wb-tile.is-compact {
+  flex-direction: row;
+  align-items: center;
+  gap: 0.75rem;
+  padding-inline-end: 2.75rem;
+}
+
+.wb-tile.is-compact .wb-tile-visual {
+  flex: none;
+  width: 2.5rem;
+  height: 2.5rem;
+  aspect-ratio: auto;
+  margin: 0;
+  font-size: 1.25rem;
+}
+
+.wb-tiles > li:has(> .wb-tile.is-compact) > .wb-tile-menu {
+  top: 50%;
+  transform: translateY(-50%);
+}
+
 /* Selecting and dragging tiles (specs/files.md, "Moving and selecting",
    frontend/files.js) */
 .wb-tile.is-selected {

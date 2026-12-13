@@ -33,6 +33,7 @@ from biwak.test_utils import (
     organization,
     person,
     project,
+    tags,
 )
 
 
@@ -171,8 +172,12 @@ class LibraryTest(Fixture, TestCase):
         )
         response = self.get(self.ada, self.root())
         self.assertNotContains(response, "wb-tile-up")
-        self.assertContains(response, 'class="wb-tile wb-tile-folder"', count=2)
-        self.assertContains(response, 'class="wb-tile wb-tile-file"', count=2)
+        self.assertContains(
+            response, 'class="wb-tile wb-tile-folder is-compact"', count=2
+        )
+        self.assertContains(
+            response, 'class="wb-tile wb-tile-file is-compact"', count=2
+        )
         response = self.get(self.cleo, self.public.get_absolute_url())
         self.assertEqual(response.context["up_url"], self.root())
         self.assertContains(response, "wb-tile-up")
@@ -526,6 +531,35 @@ class LibraryTest(Fixture, TestCase):
             ).status_code,
             404,
         )
+
+
+class CompactTilesTest(Fixture, TestCase):
+    def test_only_images_have_big_tiles(self):
+        """The others a small icon beside the name (decided 2026-12-13 by
+        the user, UI review: big grey placeholders with a generic icon)"""
+        image = Fixture.upload(self, "tent.png", content=png(), visible=True)
+        ops.create_doc(
+            project=self.project, title="Brief", creator=self.ada, visible=True
+        )
+        for user in [self.ada, self.cleo]:
+            with self.subTest(user=user):
+                page = self.get(
+                    user, reverse("project_files", args=[self.project.pk])
+                ).content.decode()
+                (tile,) = tags(page, cls="wb-tile", data_tile=str(image.pk))
+                self.assertNotIn("is-compact", tile["class"])
+                self.assertEqual(
+                    {t["class"] for t in tags(page, cls="wb-tile")},
+                    {
+                        "wb-tile wb-tile-file",
+                        "wb-tile wb-tile-folder is-compact",
+                        "wb-tile wb-tile-doc is-compact",
+                        "wb-tile wb-tile-file is-compact",
+                    },
+                )
+        page = self.get(self.cleo, self.public.get_absolute_url()).content.decode()
+        self.assertEqual(len(tags(page, cls="wb-tile-up")), 1)
+        self.assertIn("is-compact", tags(page, cls="wb-tile-up")[0]["class"])
 
 
 class TileMenuTest(Fixture, TestCase):
