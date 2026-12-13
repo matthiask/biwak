@@ -1770,14 +1770,17 @@ html:not(.js) .wb-handle {
   cursor: pointer;
 }
 
+/* Checked: the accent's tint like .wb-tone-accent, not a solid fill
+   (decided 2026-12-13 by the user, UI review), its border in the fill so the
+   state doesn't rest on the pale tint alone */
 .wb-chip input:checked + span {
-  background: var(--bs-primary);
-  border-color: var(--bs-primary);
-  color: #fff;
+  background: var(--wb-accent-tint-bg);
+  border-color: var(--wb-accent-fill);
+  color: var(--wb-accent-tint-ink);
 }
 
 .wb-chip input:focus-visible + span {
-  outline: 2px solid var(--bs-primary);
+  outline: 2px solid var(--wb-accent-ring);
   outline-offset: 1px;
 }
 
@@ -3133,8 +3136,10 @@ body:has(.wb-selection-bar:not([hidden])) .wb-refusal {
   gap: 0.25rem;
   padding: 0.0625rem 0.25rem 0.0625rem 0.5rem;
   border-radius: var(--bs-border-radius-pill);
-  background: var(--bs-primary);
-  color: #fff;
+  /* The accent's tint like .wb-tone-accent, not a solid fill (decided
+     2026-12-13 by the user, UI review) */
+  background: var(--wb-accent-tint-bg);
+  color: var(--wb-accent-tint-ink);
   font-size: 0.8rem;
 }
 
@@ -3173,7 +3178,7 @@ html.js .wb-nojs {
 
 .wb-pill-remove:hover,
 .wb-pill-remove:focus-visible {
-  background: rgb(255 255 255 / 0.25);
+  background: color-mix(in srgb, currentColor 15%, transparent);
 }
 
 .wb-picker-input {
