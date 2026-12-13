@@ -821,6 +821,44 @@ def read_on(notifications, user, size, *, mentions=False):
     return rows[:size], len(rows) > size
 
 
+def _to_creations(rows, notifications, user, mentions):
+    """The ``notifications`` (newest first) below ``rows`` down to the
+    oldest creation an assignment among the rows may join
+    (``mails.join_creations()``): a page doesn't split the one line of a
+    creation and its assignments (decided 2026-12-13 by the user,
+    verification round 28). The menu's cuts stay."""
+    near = models.Q()
+    for notification in rows:
+        event = notification.event
+        if event.action == Action.ASSIGNED and event.actor_id:
+            near |= models.Q(
+                event__item=event.item_id,
+                event__actor=event.actor_id,
+                event__created_at__gte=event.created_at - feed.WITH_CREATION,
+            )
+    if not near:
+        return []
+    last = rows[-1]
+    beyond = notifications.filter(cursors.older("created_at", last.created_at, last.pk))
+    creation = (
+        beyond
+        .filter(near, event__action=Action.CREATED)
+        .order_by("created_at", "pk")
+        .first()
+    )
+    if creation is None:
+        return []
+    return wanted(
+        list(
+            beyond.exclude(
+                cursors.older("created_at", creation.created_at, creation.pk)
+            )
+        ),
+        user,
+        mentions=mentions,
+    )
+
+
 def page(user, *, unread=None, mentions=False, before=None, size=50):
     """A page of the lantern page: ``(groups, cursor of the next page)``;
     ``before`` the cursor of this page. The bookmarked items aren't in
@@ -834,6 +872,18 @@ def page(user, *, unread=None, mentions=False, before=None, size=50):
     # A cursor only when one is left below them: "Older" never leads to an
     # empty page (decided 2026-12-08, verification round 21)
     rows, more = read_on(notifications, user, size, mentions=mentions)
+    if more and (extra := _to_creations(rows, notifications, user, mentions)):
+        # Ends below the creations its assignments joined (decided
+        # 2026-12-13 by the user, verification round 28)
+        rows += extra
+        _rows, more = read_on(
+            notifications.filter(
+                cursors.older("created_at", rows[-1].created_at, rows[-1].pk)
+            ),
+            user,
+            0,
+            mentions=mentions,
+        )
     cursor = cursors.encode(rows[-1].created_at, rows[-1].pk) if more else None
     # Grouped as the menu, unread and read apart, in one list by each
     # entry's newest notification (decided 2026-12-11 by the user,

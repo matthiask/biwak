@@ -1828,6 +1828,49 @@ class CreatedAndAssignedTest(LanternTestCase):
         self.assertIn("Ada Example took it on.", page)
         self.assertNotIn("assigned Ada", page)
 
+    def test_a_pages_edge(self):
+        """The page looks up the creation beyond its edge and ends below it,
+        with what happened in between (decided 2026-12-13 by the user,
+        verification round 28: "assigned you." on one page, "added it." on
+        the next)"""
+        dan = person("Dan")
+        subscribe(self.bob, self.shared)
+        todo = self.act(
+            lambda: ops.create_todo(
+                todolist=self.shared,
+                title="New",
+                creator=self.ada,
+                assignees=[self.bob],
+            )
+        )
+        self.comment(self.todo)
+        self.act(lambda: ops.assign(todo, [dan], actor=self.ada))
+        groups, cursor = lantern.page(self.bob, size=1)
+        self.assertIsNone(cursor)
+        self.assertEqual(
+            [[n.line for n in entries] for _item, entries in groups],
+            [
+                ["Ada Example commented:"],
+                ["Ada Example added it and assigned you, Dan Example."],
+            ],
+        )
+        # Something older still on the next page
+        Notification.objects.filter(user=self.bob).update(
+            created_at=timezone.now() + dt.timedelta(minutes=5)
+        )
+        older = self.comment(self.todo)
+        Notification.objects.filter(event__data__comment=older.pk).update(
+            created_at=timezone.now()
+        )
+        groups, cursor = lantern.page(self.bob, size=1)
+        self.assertEqual(len(groups), 2)
+        more, cursor = lantern.page(self.bob, size=1, before=cursor)
+        self.assertEqual(
+            [[n.line for n in entries] for _item, entries in more],
+            [["Ada Example commented:"]],
+        )
+        self.assertIsNone(cursor)
+
 
 class BookmarkedCreatedAndAssignedTest(LanternTestCase):
     def test_the_one_line(self):
