@@ -4147,7 +4147,9 @@ def _carry_additions(source, target, merged, *, at):
     (found 2026-12-09, verification round 22: one read in the lantern, or
     of a person without mails, was taken for waiting days later), or
     marked sent without a mail and unread (decided 2026-12-11 by the
-    user, verification round 25). A mail
+    user, verification round 25) while the list is hidden from them now,
+    not by unsubscribing or a bounce (decided 2026-12-13 by the user,
+    verification round 27). A mail
     failed and waiting for its retry isn't mailed: the adding is carried,
     the mail built again for the target (``outbox.sending.build_again()``;
     decided 2026-12-09 by the user, verification round 22: the retry was
@@ -4167,6 +4169,20 @@ def _carry_additions(source, target, merged, *, at):
     from biwak.outbox.sending import build_again
 
     recent = timezone.now() - MERGE_AFTER
+    # Those the source is hidden from now (``Notification.skipped`` says
+    # no why): theirs skipped and unread are waiting for the list to be
+    # shown again
+    skipped = User.objects.filter(
+        is_active=True,
+        pk__in=Notification.objects.filter(
+            **SKIPPED_UNREAD, event__item=source, event__action=Action.ADDED_TODOS
+        ).values("user"),
+    )
+    hidden_from = [
+        user.pk
+        for user in skipped
+        if not Item.objects.visible_to(user).filter(pk=source.pk).exists()
+    ]
     # Locked: ``notify.forget_mentions()`` of a to-do of it in another
     # project (whose lock this doesn't hold) changes its ``data`` too (the
     # risks of verification round 24: written back as read before)
@@ -4190,17 +4206,21 @@ def _carry_additions(source, target, merged, *, at):
             .exclude(pk__in=retrying.values("pk"))
             .exists()
         )
-        # Or marked sent without a mail and unread (``skipped``: its list
-        # hidden from them for now), which comes back unread with the
+        # Or marked sent without a mail and unread because its list is
+        # hidden from them for now, which comes back unread with the
         # to-dos (decided 2026-12-11 by the user, verification round 25:
-        # it stayed with the trashed source)
+        # it stayed with the trashed source). Not skipped by unsubscribing
+        # or an address that bounced: whether the list is hidden from them
+        # now tells them apart (decided 2026-12-13 by the user,
+        # verification round 27: any skip made the merge tell the target's
+        # watchers about an old adding)
         waiting = notifications.filter(
             Q(
                 Q(**MAILABLE),
                 ~Q(user__mail_delivery=MailDelivery.NONE),
                 user__mail_undeliverable_at=None,
             )
-            | Q(**SKIPPED_UNREAD),
+            | Q(**SKIPPED_UNREAD, user__in=hidden_from),
             user__is_active=True,
         )
         # Emptied (``notify.forget_emptied()``): its notifications were

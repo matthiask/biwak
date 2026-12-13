@@ -15,7 +15,7 @@ from biwak.activity import lantern, push
 from biwak.activity.mails import added_count, send_mails
 from biwak.activity.mentions import syntax
 from biwak.activity.models import Action, Event, Notification, Subscription
-from biwak.activity.operations import subscribe
+from biwak.activity.operations import subscribe, unsubscribe
 from biwak.items import operations as ops
 from biwak.items.models import Item
 from biwak.items.test_from_text import Fixture
@@ -855,6 +855,35 @@ class MergedTest(AddedTodosBase, TestCase):
             notification.pk,
             [n.pk for n in lantern.notifications_for(self.cleo, unread=True)],
         )
+        self.assertEqual(self.mailed(), {})
+
+    def test_skipped_by_unsubscribing_or_a_bounce_isnt_waiting(self):
+        """Only the skip of a list hidden from them for now counts as
+        waiting, not one by unsubscribing or an address that bounced
+        (decided 2026-12-13 by the user, verification round 27: one such
+        person made the merge tell the target's watchers about an old
+        adding)"""
+        dan, erin = person("Dan"), person("Erin")
+        for user in [dan, erin]:
+            self.project.memberships.create(user=user)
+            subscribe(user, self.list)
+        subscribe(self.bob, self.target)
+        erin.mail_undeliverable_at = timezone.now()
+        erin.save()
+        event = self.add("- One\n- Two\n")
+        with self.captureOnCommitCallbacks(execute=True):
+            unsubscribe(dan, self.list)
+        erin.mail_undeliverable_at = None
+        erin.save()
+        self.assertEqual(
+            Notification.objects.filter(event=event, skipped=True).count(), 2
+        )
+        Event.objects.filter(pk=event.pk).update(
+            created_at=timezone.now() - dt.timedelta(hours=1)
+        )
+        self.merge()
+        event.refresh_from_db()
+        self.assertEqual(event.item, self.list)
         self.assertEqual(self.mailed(), {})
 
     def test_counts_only_the_to_dos_that_came_with_the_merge(self):

@@ -121,7 +121,12 @@ source, the event in its history says where it went.
   sent without a mail while unread (`skipped`: the list hidden from a
   client for now), which comes back unread with the to-dos (decided
   2026-12-11 by the user, verification round 25: it stayed with the
-  trashed source when nobody else waited). A mail that
+  trashed source when nobody else waited). Only that skip: the
+  notification doesn't say why it was skipped, so it counts while the
+  list is hidden from the person at the merge, not one skipped by
+  unsubscribing or an address that bounced (decided 2026-12-13 by the
+  user, verification round 27: one such person made the merge tell the
+  target's watchers about an old adding). A mail that
   failed and waits for its retry counts as unmailed and waiting
   (decided 2026-12-09 by the user, verification round 22: the retry
   was dropped with the trashed source, nobody was told): the adding is
