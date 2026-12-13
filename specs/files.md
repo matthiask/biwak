@@ -652,7 +652,8 @@ the content in a card (`card`, `card-body`, like the to-do's page, its
   asked. An internal doc at the top level in a project with clients
   (staff asked) adds "Clients can’t see it yet: to tell them, choose
   “Show to clients…” in “More” on its page, then add them with
-  “Subscribers…”." to the intro (decided 2026-11-23 with the user,
+  “Subscribers…”." as the intro, which has nothing else since
+  2026-12-13 (decided by the user, `ui.md`, "Copy") (decided 2026-11-23 with the user,
   instead of a switch in the dialog or a form before writing: the doc
   exists from its first text, and telling waits for "Done" so the mail
   carries what was written).
