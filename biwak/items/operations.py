@@ -4182,7 +4182,11 @@ def _carry_additions(source, target, merged, *, at):
     marked sent without a mail and unread (decided 2026-12-11 by the
     user, verification round 25) of someone who sees the list or the
     target now, whatever the skip's reason (decided 2026-12-13 by the
-    user, verification round 28). A mail
+    user, verification round 28), of a person who gets mails, as their
+    unread (decided 2026-12-13 by the user, verification round 29: a skip
+    by unsubscribing of a person without mails waited), for
+    ``WAITING_FOR`` after the adding (decided 2026-12-13 by the user,
+    verification round 29: at any age). A mail
     failed and waiting for its retry isn't mailed: the adding is carried,
     the mail built again for the target (``outbox.sending.build_again()``;
     decided 2026-12-09 by the user, verification round 22: the retry was
@@ -4197,11 +4201,20 @@ def _carry_additions(source, target, merged, *, at):
     it before the carry (decided 2026-12-11 by the user, verification
     round 26)."""
     from biwak.accounts.models import MailDelivery
-    from biwak.activity.mails import MAILABLE, MERGE_AFTER, SKIPPED_UNREAD
+    from biwak.activity.mails import (
+        MAILABLE,
+        MERGE_AFTER,
+        SKIPPED_UNREAD,
+        WAITING_FOR,
+    )
     from biwak.activity.models import Notification
     from biwak.outbox.sending import build_again
 
-    recent = timezone.now() - MERGE_AFTER
+    now = timezone.now()
+    recent = now - MERGE_AFTER
+    gets_mails = Q(
+        ~Q(user__mail_delivery=MailDelivery.NONE), user__mail_undeliverable_at=None
+    )
     # Skipped and unread (``Notification.skipped`` says no why: the list
     # hidden or trashed for now, unsubscribing, a bounce): waiting for
     # whoever sees the list now, or the target, where it comes back with
@@ -4210,7 +4223,11 @@ def _carry_additions(source, target, merged, *, at):
     skipped = User.objects.filter(
         is_active=True,
         pk__in=Notification.objects.filter(
-            **SKIPPED_UNREAD, event__item=source, event__action=Action.ADDED_TODOS
+            gets_mails,
+            **SKIPPED_UNREAD,
+            event__item=source,
+            event__action=Action.ADDED_TODOS,
+            event__created_at__gte=now - WAITING_FOR,
         ).values("user"),
     )
     seeing = [
@@ -4248,13 +4265,16 @@ def _carry_additions(source, target, merged, *, at):
         # verification round 28: round 27's "hidden at the merge" lost one
         # skipped while hidden and shown again before, and counted a
         # client who left)
+        # Of a person who gets mails (round 22), a skipped one for
+        # ``WAITING_FOR`` after the adding (decided 2026-12-13 by the user,
+        # verification round 29)
         waiting = notifications.filter(
-            Q(
-                Q(**MAILABLE),
-                ~Q(user__mail_delivery=MailDelivery.NONE),
-                user__mail_undeliverable_at=None,
-            )
-            | Q(**SKIPPED_UNREAD, user__in=seeing),
+            Q(**MAILABLE)
+            | Q(
+                **SKIPPED_UNREAD,
+                user__in=seeing if event.created_at >= now - WAITING_FOR else [],
+            ),
+            gets_mails,
             user__is_active=True,
         )
         # Emptied (``notify.forget_emptied()``): its notifications were

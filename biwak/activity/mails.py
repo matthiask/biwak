@@ -47,6 +47,11 @@ MERGE_AFTER = dt.timedelta(minutes=10)
 # latest this long after its oldest waiting change (decided 2026-11-28 by
 # the user, verification round 2: it waited without an upper bound)
 WAIT_AT_MOST = dt.timedelta(minutes=30)
+# A notification marked sent without a mail and still unread makes a merge
+# carry its adding (``items.operations._carry_additions()``) only this long
+# after the adding, at every merge (decided 2026-12-13 by the user,
+# verification round 29: it waited at any age)
+WAITING_FOR = dt.timedelta(days=7)
 # Files of a batch still going up (``more`` on the newest one's event):
 # its mail waits for them, but no longer than this after the newest
 # arrived (the rest failed, or the tab was closed)
