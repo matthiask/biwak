@@ -1760,13 +1760,12 @@ html:not(.js) .wb-handle {
   display: none;
 }
 
+/* Inside the group's card: no border or shadow of its own, spacing sets it
+   apart (specs/ui.md, "Cards": no card inside a card, decided 2026-12-13 by
+   the user, UI review) */
 .wb-add-todo-form {
   max-width: 36rem;
-  padding: 0.75rem;
-  background: var(--wb-surface);
-  border: 1px solid var(--wb-field-border);
-  border-radius: var(--bs-border-radius);
-  box-shadow: var(--wb-shadow);
+  padding-block: 0.5rem 0.25rem;
 }
 
 .wb-add-todo-meta {
