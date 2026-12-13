@@ -32,6 +32,8 @@ Mitarbeitende öffnen **Check-ins** auf der Seite des Projekts und wählen
 
 „Pausieren“ hält das Fragen an, und „Fortsetzen“ beginnt es wieder;
 Daten, die während der Pause verpasst wurden, werden nicht nachgeholt.
+Pausieren und Fortsetzen benachrichtigen niemanden; die Aktivität zeigt
+sie.
 Pausierte Fragen (zum Beispiel nach einem Import) lassen sich auf der
 Check-in-Seite des Projekts zusammen fortsetzen mit „Alle pausierten
 fortsetzen“.

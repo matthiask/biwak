@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Biwak\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-13 16:49+0100\n"
+"POT-Creation-Date: 2026-12-13 20:22+0100\n"
 "PO-Revision-Date: 2026-11-22 14:00+0100\n"
 "Last-Translator: Biwak\n"
 "Language-Team: German\n"
@@ -1804,6 +1804,16 @@ msgstr "To-dos hinzugefügt"
 msgctxt "action"
 msgid "merged"
 msgstr "zusammengeführt"
+
+#: biwak/activity/models.py
+msgctxt "action"
+msgid "paused"
+msgstr "pausiert"
+
+#: biwak/activity/models.py
+msgctxt "action"
+msgid "resumed"
+msgstr "fortgesetzt"
 
 #: biwak/activity/models.py biwak/bookmarks/models.py biwak/files/models.py
 #: biwak/forwarding/views.py biwak/items/across.py biwak/items/assigning.py
@@ -7717,6 +7727,16 @@ msgstr "hat %(subject)s in den Papierkorb gelegt"
 #, python-format
 msgid "restored %(subject)s"
 msgstr "hat %(subject)s wiederhergestellt"
+
+#: biwak/templates/activity/_event.html
+#, python-format
+msgid "paused %(subject)s"
+msgstr "hat %(subject)s pausiert"
+
+#: biwak/templates/activity/_event.html
+#, python-format
+msgid "resumed %(subject)s"
+msgstr "hat %(subject)s fortgesetzt"
 
 #: biwak/templates/activity/_event.html
 #, python-format

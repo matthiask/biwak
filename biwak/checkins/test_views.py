@@ -42,6 +42,38 @@ class ViewsTestCase(CheckinTestCase):
         return reverse(name, args=[item.pk if item else self.item.pk, *args])
 
 
+class PausingTest(ViewsTestCase):
+    """Pausing and resuming tell nobody, as moving and archiving don't; the
+    feed says it (decided 2026-12-13 by the user, verification round 28)"""
+
+    def feed(self, user):
+        content = self.get(user, reverse("feed")).content.decode()
+        return " ".join(re.sub(r"<[^>]+>", "", content).split())
+
+    def test_pausing_and_resuming_tell_nobody(self):
+        from biwak.activity.models import Action, Notification
+        from biwak.activity.operations import subscribe
+
+        for user in [self.bob, self.cleo]:
+            subscribe(user, self.shared)
+        with self.captureOnCommitCallbacks(execute=True):
+            ops.pause(self.shared, actor=self.ada)
+        with self.captureOnCommitCallbacks(execute=True):
+            ops.resume(self.shared, actor=self.ada)
+        events = Event.objects.filter(item=self.shared).order_by("pk")
+        self.assertEqual(
+            [e.action for e in events if e.action != Action.CREATED],
+            [Action.PAUSED, Action.RESUMED],
+        )
+        self.assertFalse(Notification.objects.filter(event__in=events).exists())
+        for user in [self.ada, self.bob, self.cleo]:
+            with self.subTest(user=user):
+                feed = self.feed(user)
+                self.assertIn("paused Shared question", feed)
+                self.assertIn("resumed Shared question", feed)
+                self.assertNotIn("edited Shared question", feed)
+
+
 class PagesTest(ViewsTestCase):
     def test_the_latest_is_answered_from_the_header_only(self):
         """One "Answer" for the latest, the header's; older ones keep their

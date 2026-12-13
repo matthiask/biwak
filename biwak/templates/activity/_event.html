@@ -182,6 +182,10 @@
   {% blocktranslate %}trashed {{ subject }}{% endblocktranslate %}
 {% elif event.action == "restored" %}
   {% blocktranslate %}restored {{ subject }}{% endblocktranslate %}
+{% elif event.action == "paused" %}
+  {% blocktranslate %}paused {{ subject }}{% endblocktranslate %}
+{% elif event.action == "resumed" %}
+  {% blocktranslate %}resumed {{ subject }}{% endblocktranslate %}
 {% elif event.action == "pinned" %}
   {% blocktranslate %}pinned {{ subject }}{% endblocktranslate %}
 {% elif event.action == "unpinned" %}

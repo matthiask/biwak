@@ -242,7 +242,11 @@ Traps the tests cover (`schedule.py`):
 - **After downtime** a question is asked once, for the latest date due,
   not for every missed date.
 - **Pausing** clears `next_at`; resuming counts from now, so missed
-  occurrences aren't asked. Paused, trashed, archived questions and
+  occurrences aren't asked. **Pausing and resuming tell nobody** (decided
+  2026-12-13 by the user, verification round 28: they were `edited`
+  events, "Ada changed it." to the subscribers): `paused` and `resumed`
+  events in `notify.SILENT`, as moving and archiving; the feed says
+  "Ada paused How are you?" and "resumed". Paused, trashed, archived questions and
   those of archived projects aren't asked, decided on the question's
   item and project read again under their locks (2026-11-29,
   verification round 8: trashed or archived meanwhile, it was asked). A project's paused questions

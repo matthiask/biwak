@@ -27,7 +27,8 @@ check-in":
   notified, not the question's subscribers.
 
 "Pause" stops the asking and "Resume" starts it again; dates missed
-while paused aren't asked afterwards. Questions that were paused (for
+while paused aren't asked afterwards. Pausing and resuming notify
+nobody; the activity shows them. Questions that were paused (for
 example after an import) can be resumed together on the project's
 check-ins page with "Resume all paused".
 

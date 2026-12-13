@@ -361,7 +361,9 @@ def pause(item, *, actor):
     question.paused_at = timezone.now()
     question.next_at = None
     question.save(update_fields=["paused_at", "next_at"])
-    record(actor=actor, action=Action.EDITED, project=item.project, item=item)
+    # Tells nobody (``notify.SILENT``), the feed says it (decided 2026-12-13
+    # by the user, verification round 28)
+    record(actor=actor, action=Action.PAUSED, project=item.project, item=item)
 
 
 @transaction.atomic
@@ -375,7 +377,7 @@ def resume(item, *, actor, now=None):
     question.paused_at = None
     question.next_at = schedule.next_fire_of(question, after=now or timezone.now())
     question.save(update_fields=["paused_at", "next_at"])
-    record(actor=actor, action=Action.EDITED, project=item.project, item=item)
+    record(actor=actor, action=Action.RESUMED, project=item.project, item=item)
 
 
 @transaction.atomic
