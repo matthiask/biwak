@@ -20,9 +20,12 @@ from pywebpush import WebPushException
 from biwak.accounts.models import PushSubscription
 from biwak.activity import lantern, mentions, push, reading
 from biwak.activity.models import Notification
+from biwak.activity.operations import subscribe
 from biwak.activity.test_mails import MailsBase
 from biwak.activity.test_quiet_hours import at
 from biwak.items import operations as ops
+from biwak.items.models import Item
+from biwak.test_utils import person
 
 
 def _keys():
@@ -173,6 +176,29 @@ class WhatPushesTest(PushBase):
         ((_endpoint, payload),) = self.pushed()
         self.assertEqual(payload["title"], "Order the tent")
         self.assertEqual(payload["body"], "Ada Example assigned you.\nWebsite")
+
+    def test_assigned_as_it_was_created(self):
+        """The lantern's one line (decided 2026-12-13 by the user,
+        verification round 27), also with the creation not pushed"""
+        dan = person("Dan")
+        subscribe(self.bob, self.shared)
+        self.act(
+            lambda: ops.create_todo(
+                todolist=self.shared,
+                title="Poles",
+                creator=self.ada,
+                assignees=[self.bob],
+            )
+        )
+        poles = Item.objects.get(title="Poles")
+        self.act(lambda: ops.assign(poles, [dan], actor=self.ada))
+        push.send_due(self.later())
+        ((_endpoint, payload),) = self.pushed()
+        self.assertEqual(payload["title"], "Poles")
+        self.assertEqual(
+            payload["body"],
+            "Ada Example added it and assigned you, Dan Example.\nWebsite",
+        )
 
     def test_the_todos_of_one_assign_are_one_push(self):
         other = ops.create_todo(todolist=self.shared, title="Pegs", creator=self.ada)

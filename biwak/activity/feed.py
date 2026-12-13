@@ -815,34 +815,73 @@ WITH_CREATION = dt.timedelta(minutes=1)
 
 def _created_with(events):
     """``{assigned event: created event}`` for to-dos assigned by their
-    creator when they were created"""
+    creator when they were created: each of their assignments within
+    ``WITH_CREATION`` of the creation (decided 2026-12-13 by the user,
+    verification round 27: all of them, not only the first)"""
     created = {
         (e.item_id, e.actor_id): e
         for e in events
         if e.action == Action.CREATED and e.item_id is not None
     }
     pairs = {}
-    # Oldest first: the first assignment after the creation
-    for event in reversed(events):
+    for event in events:
         if event.action != Action.ASSIGNED:
             continue
-        creation = created.pop((event.item_id, event.actor_id), None)
-        if (
-            creation is not None
-            and event.created_at - creation.created_at <= WITH_CREATION
-        ):
+        creation = created.get((event.item_id, event.actor_id))
+        if creation is not None and made_with(event, creation.created_at):
             pairs[event] = creation
     return pairs
 
 
+def made_with(assigned, created_at):
+    """Whether the assignment was made with the creation at ``created_at``:
+    within ``WITH_CREATION`` after it"""
+    return dt.timedelta(0) <= assigned.created_at - created_at <= WITH_CREATION
+
+
+def joined_assignees(assignments):
+    """The IDs of the people the assignments assigned, each once, in their
+    order"""
+    return list(
+        dict.fromkeys(pk for e in assignments for pk in e.data.get("assignees", ()))
+    )
+
+
+@dataclasses.dataclass
+class Assigned:
+    """The assignments made with a creation, oldest first, as one: "created
+    Pack and assigned it to Bob, Dan", "… and took it on" when they assigned
+    only their actor"""
+
+    events: list
+
+    @property
+    def is_self_assigned(self):
+        actor = self.events[0].actor_id
+        return actor is not None and joined_assignees(self.events) == [actor]
+
+    @property
+    def assignee_links(self):
+        """The names linked (``attach()``), each once"""
+        links = {}
+        for event in self.events:
+            links |= getattr(event, "assignee_links", {})
+        return links
+
+
 def with_assignments(events):
     """Events without the assignments made with a creation, which the
-    created event carries as ``assigned_with``: "created Pack and assigned
-    it to Bob" is one line (decided 2026-11-27)"""
+    created event carries as ``assigned_with`` (``Assigned``): "created
+    Pack and assigned it to Bob" is one line (decided 2026-11-27)"""
     pairs = _created_with(events)
+    joined = {}
     for assigned, created in pairs.items():
         assigned.is_self_assigned = is_self_assigned(assigned)
-        created.assigned_with = assigned
+        joined.setdefault(created, []).append(assigned)
+    for created, assignments in joined.items():
+        created.assigned_with = Assigned(
+            sorted(assignments, key=lambda e: (e.created_at, e.pk))
+        )
     return [event for event in events if event not in pairs]
 
 

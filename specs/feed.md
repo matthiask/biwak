@@ -32,10 +32,12 @@ From the events (`biwak/activity/`, `notifications.md`);
   history; decided 2026-11-29 by the user, verification: the import
   reopening what the stale job marked obsolete showed neither).
 - **Created and assigned in one line** (decided 2026-11-27): a to-do
-  its creator assigns when creating it (the first assignment by the
-  same person within a minute) is one event in the feed, "Ada created
-  Pack and took it on" (the creator alone) or "Ada created Pack and assigned
-  it to Bob, Cleo" (`feed.with_assignments()`). Merged, it's one of the
+  its creator assigns when creating it (the assignments by the same
+  person within a minute, `WITH_CREATION`: all of them, decided
+  2026-12-13 by the user, verification round 27, the first only before)
+  is one event in the feed, "Ada created Pack and took it on" (the
+  creator alone) or "Ada created Pack and assigned it to Bob, Cleo"
+  (`feed.with_assignments()`, everybody they assigned named once). Merged, it's one of the
   created ones ("Ada created 5 to-dos"). The person filter and the
   action filter work on the events as before: filtered by "assigned",
   the assignment shows alone. The project page's latest events do the

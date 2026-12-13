@@ -106,9 +106,16 @@ def summary(notifications, user):
     comments aren't counted, as everywhere (decided 2026-12-02 by the
     user, verification round 13); with nothing else, "Deleted comment", as
     in a mail per change (``mails._entries()``)."""
-    from biwak.activity.mails import describe
+    from biwak.activity.mails import describe, joined_lines
 
-    events = sorted((n.event for n in notifications), key=lambda e: e.created_at)
+    # A creation and its assignments: one line (decided 2026-12-13 by the
+    # user, verification round 27)
+    joined, left_out = joined_lines(notifications, user)
+    lines_of = {n.event.pk: joined[n.pk] for n in notifications if n.pk in joined}
+    events = sorted(
+        (n.event for n in notifications if n.pk not in left_out),
+        key=lambda e: e.created_at,
+    )
     deleted = set(
         Comment.objects.filter(
             pk__in=[
@@ -124,7 +131,9 @@ def summary(notifications, user):
     ]
     comments = [e for e in events if e.action == Action.COMMENTED]
     lines = dict.fromkeys(
-        describe(e, user) for e in events if e.action != Action.COMMENTED
+        lines_of.get(e.pk) or describe(e, user)
+        for e in events
+        if e.action != Action.COMMENTED
     )
     parts = list(lines)
     if comments:

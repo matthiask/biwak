@@ -745,7 +745,12 @@ large).
   links to items (a mail per change, digests, a batch's to-dos and
   files) read the item when followed signed in (`?read=<token>`,
   decided 2026-12-11 by the user, `lantern.md`, "Reading"); settings
-  and unsubscribe links don't. Clients aren't told where an item
+  and unsubscribe links don't. A to-do and the assignments its creator
+  made with it (the feed's minute) are the lantern's one line, "Ada
+  added it and assigned you, Dan." ("… (and mentioned you)." when one
+  of them mentions the reader), not a line each
+  (`mails.joined_lines()`, decided 2026-12-13 by the user, verification
+  round 27), in a mail per change and in digests alike. Clients aren't told where an item
   moved (notifications of moves from before moving became silent): the
   name may be internal.
 - **Headers:** `From: "Ada Lovelace (Biwak)" <DEFAULT_FROM_EMAIL>`;
@@ -821,7 +826,8 @@ text and HTML, in `language_for(recipient)`.
    context).
 4. **The rest, one line per item**, by project: the item linked and
    what happened in the mails' words, each line once ("Ada changed it.
-   Ada completed it."), then "3 comments by Ada and Bob."
+   Ada completed it.", a creation and its assignments one line: "Ada
+   added it and assigned Bob."), then "3 comments by Ada and Bob."
    (`digest.summary()`; reactions are in the lantern only since
    2026-12-03, `reactions.md`; deleted comments aren't
    counted, as everywhere since round 12, and an item with nothing but

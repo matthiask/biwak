@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Biwak\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-13 16:40+0100\n"
+"POT-Creation-Date: 2026-12-13 16:49+0100\n"
 "PO-Revision-Date: 2026-11-22 14:00+0100\n"
 "Last-Translator: Biwak\n"
 "Language-Team: German\n"
@@ -1375,6 +1375,13 @@ msgstr[1] "%(actor)s hat %(count)s Dateien in %(where)s hochgeladen."
 
 #: biwak/activity/lantern.py
 #, python-format
+msgid "%(actor)s took on a to-do."
+msgid_plural "%(actor)s took on %(count)s to-dos."
+msgstr[0] "%(actor)s hat ein To-do übernommen."
+msgstr[1] "%(actor)s hat %(count)s To-dos übernommen."
+
+#: biwak/activity/lantern.py
+#, python-format
 msgid "%(actor)s assigned you a to-do."
 msgid_plural "%(actor)s assigned you %(count)s to-dos."
 msgstr[0] "%(actor)s hat dir ein To-do zugewiesen."
@@ -1473,8 +1480,23 @@ msgstr "%(actor)s hat es jemandem zugewiesen."
 
 #: biwak/activity/mails.py
 #, python-format
+msgid "%(actor)s added it and took it on (and mentioned you)."
+msgstr "%(actor)s hat es hinzugefügt und übernommen (und dich erwähnt)."
+
+#: biwak/activity/mails.py
+#, python-format
 msgid "%(actor)s added it and took it on."
 msgstr "%(actor)s hat es hinzugefügt und übernommen."
+
+#: biwak/activity/mails.py
+#, python-format
+msgid "%(actor)s added it and assigned %(people)s (and mentioned you)."
+msgstr "%(actor)s hat es hinzugefügt und %(people)s zugewiesen (und dich erwähnt)."
+
+#: biwak/activity/mails.py
+#, python-format
+msgid "%(actor)s added it and assigned someone (and mentioned you)."
+msgstr "%(actor)s hat es hinzugefügt und jemandem zugewiesen (und dich erwähnt)."
 
 #: biwak/activity/mails.py
 #, python-format
@@ -2104,6 +2126,11 @@ msgstr "hat eine neue Version hochgeladen"
 #, python-format
 msgid "took %(it)s on"
 msgstr "hat %(it)s übernommen"
+
+#: biwak/activity/timeline.py
+#, python-format
+msgid "gave %(it)s up"
+msgstr "hat %(it)s abgegeben"
 
 #: biwak/activity/timeline.py
 #, python-format

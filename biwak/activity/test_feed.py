@@ -189,7 +189,9 @@ class CreatedAndAssignedTest(FeedBase):
         )
         (entry,) = self.entries()
         self.assertEqual(entry.latest.action, Action.CREATED)
-        self.assertEqual(entry.latest.assigned_with.action, Action.ASSIGNED)
+        self.assertEqual(
+            [e.action for e in entry.latest.assigned_with.events], [Action.ASSIGNED]
+        )
 
     def test_several_merge_as_created(self):
         for n in range(3):
@@ -225,6 +227,33 @@ class CreatedAndAssignedTest(FeedBase):
         self.assertIn("created Pack and took it on", text)
         self.assertIn("created Ship and assigned it to Bob", text)
         self.assertNotIn("assigned Bob to", text)
+
+    def test_all_assignments_of_the_minute(self):
+        """Every assignment by the creator within the minute joins the
+        line, as in the lantern (decided 2026-12-13 by the user,
+        verification round 27)"""
+        todo = ops.create_todo(
+            todolist=self.shared, title="Pack", creator=self.ada, assignees=[self.ada]
+        )
+        ops.assign(todo, [self.bob], actor=self.ada)
+        (entry,) = self.entries()
+        self.assertEqual(entry.latest.action, Action.CREATED)
+        self.client.force_login(self.cleo)
+        text = page_text(self.client.get("/feed/"))
+        self.assertIn("Ada created Pack and assigned it to Ada , Bob", text)
+        self.assertNotIn("took", text)
+        self.assertNotIn("assigned Bob to", text)
+
+    def test_all_self_assignments_of_the_minute(self):
+        todo = ops.create_todo(
+            todolist=self.shared, title="Pack", creator=self.ada, assignees=[self.ada]
+        )
+        ops.unassign(todo, [self.ada], actor=self.ada)
+        ops.assign(todo, [self.ada], actor=self.ada)
+        self.client.force_login(self.cleo)
+        text = page_text(self.client.get("/feed/"))
+        self.assertIn("Ada created Pack and took it on", text)
+        self.assertNotIn("took on Pack", text)
 
 
 class TakingItOnTest(FeedBase):

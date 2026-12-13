@@ -20,7 +20,10 @@ lines.
 - **Taking it on** (decided 2026-12-13 by the user, UI review): a
   person assigning themselves alone reads "Ada took this on", not "Ada
   assigned Ada"; the creator taking it on as they created it (the feed's
-  minute, `feed.WITH_CREATION`) has no line, the facts say it.
+  minute, `feed.WITH_CREATION`) has no line, the facts say it. A
+  person removing themselves alone reads "Ada gave this up", not "Ada
+  removed Ada" (decided 2026-12-13 by the user, verification round 27;
+  only here: the feed keeps "removed Ada from …").
 - **Which changes** (decided 2026-11-21): completed and reopened, moved
   (list and group), assigned and unassigned, the due date, the title,
   trashed and restored. Not: the creation (the header says it), comments'

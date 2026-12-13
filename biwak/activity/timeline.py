@@ -496,10 +496,13 @@ def phrases(events):
             if effect.value in placed:
                 continue
             placed.add(effect.value)
-            if effect.value and actor is not None and whom[True] == {actor}:
+            if actor is not None and whom[effect.value] == {actor}:
                 # Its actor alone: "took this on" (decided 2026-12-13 by the
-                # user, UI review: "Ada assigned Ada")
-                said.append(lambda it: escape(_("took %(it)s on") % {"it": it}))
+                # user, UI review: "Ada assigned Ada"), "gave this up"
+                # (decided 2026-12-13 by the user, verification round 27:
+                # "Ada removed Ada")
+                text = _("took %(it)s on") if effect.value else _("gave %(it)s up")
+                said.append(lambda it, text=text: escape(text % {"it": it}))
                 continue
             verb = _("assigned %(people)s") if effect.value else _("removed %(people)s")
             names = list(dict.fromkeys(people[effect.value]))

@@ -68,7 +68,7 @@
           <a href="{{ notification.url }}" class="wb-lantern-link" data-lantern-read="{{ notification.read_url }}">
             {% if notification.event.actor %}{% avatar notification.event.actor %}{% endif %}
             {% if item.is_batch %}{{ item.line }}{% else %}{{ notification.line }}{% endif %}
-            {% if notification.mentioned %}<strong>{% translate "You were mentioned." %}</strong>{% endif %}
+            {% if notification.shows_mentioned %}<strong>{% translate "You were mentioned." %}</strong>{% endif %}
             {% if notification.event.excerpt %}<span
                 class="wb-excerpt"
               >{{ notification.event.excerpt }}</span>{% endif %}
