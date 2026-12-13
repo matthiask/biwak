@@ -14,7 +14,9 @@
     <title>{% block title %}Biwak{% endblock %}</title>
     {% include "_theme_script.html" %}
     <link rel="icon" href="{% static 'biwak/favicon.svg' %}" type="image/svg+xml">
-    <link rel="manifest" href="/manifest.webmanifest">
+    {# For what doesn't draw SVG or the manifest's icons (Firefox's "Add to Home screen") #}
+    <link rel="icon" href="{% static 'biwak/icon-192.png' %}" type="image/png" sizes="192x192">
+    <link rel="manifest" href="{% manifest_url %}">
     <meta name="theme-color" content="#1c589c" media="(prefers-color-scheme: light)">
     <meta name="theme-color" content="#1c3b5f" media="(prefers-color-scheme: dark)">
     <link rel="apple-touch-icon" href="{% static 'biwak/apple-touch-icon.png' %}">

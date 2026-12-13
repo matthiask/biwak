@@ -11,7 +11,7 @@ from django.shortcuts import redirect
 from django.templatetags.static import static
 from django.urls import include, path, re_path
 
-from biwak import help as help_pages
+from biwak import help as help_pages, pwa
 from biwak.accounts import signin
 from biwak.api import api
 from biwak.richtext import paste
@@ -28,27 +28,8 @@ def favicon(request):
 def manifest(request):
     """Makes Biwak installable as an app (specs/pwa.md); public, holds
     nothing secret"""
-    icon = lambda name, size, purpose: {  # noqa: E731
-        "src": static(f"biwak/{name}"),
-        "sizes": f"{size}x{size}",
-        "type": "image/png",
-        "purpose": purpose,
-    }
     response = JsonResponse(
-        {
-            "name": "Biwak",
-            "short_name": "Biwak",
-            "start_url": "/",
-            "scope": "/",
-            "display": "standalone",
-            "background_color": "#f3f4f6",
-            "theme_color": "#1c589c",
-            "icons": [
-                icon("icon-192.png", 192, "any"),
-                icon("icon-512.png", 512, "any"),
-                icon("icon-maskable-512.png", 512, "maskable"),
-            ],
-        },
+        pwa.manifest_data(),
         json_dumps_params={"indent": 2},
     )
     response["Content-Type"] = "application/manifest+json"

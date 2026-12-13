@@ -438,6 +438,7 @@ class ManifestTest(TestCase):
         data = response.json()
         self.assertEqual(data["name"], "Biwak")
         self.assertEqual(data["short_name"], "Biwak")
+        self.assertEqual(data["id"], "/")
         self.assertEqual(data["start_url"], "/")
         self.assertEqual(data["scope"], "/")
         self.assertEqual(data["display"], "standalone")
@@ -450,10 +451,35 @@ class ManifestTest(TestCase):
             name = icon["src"].removeprefix("/static/")
             self.assertTrue(finders.find(name), name)
 
+    def test_the_manifests_address_changes_with_its_content(self):
+        # Browsers read it again after a change instead of keeping an old
+        # copy (decided 2026-12-13 by the user)
+        from unittest.mock import patch
+
+        from biwak import pwa
+
+        pwa.manifest_url.cache_clear()
+        before = pwa.manifest_url()
+        self.assertEqual(self.client.get(before).json(), pwa.manifest_data())
+        changed = {**pwa.manifest_data(), "theme_color": "#000000"}
+        with patch.object(pwa, "manifest_data", return_value=changed):
+            pwa.manifest_url.cache_clear()
+            self.assertNotEqual(pwa.manifest_url(), before)
+        pwa.manifest_url.cache_clear()
+        self.assertEqual(pwa.manifest_url(), before)
+
+    def test_a_png_icon_beside_the_svg(self):
+        content = self.client.get("/accounts/login/code/").content.decode()
+        self.assertIn(
+            '<link rel="icon" href="/static/biwak/icon-192.png"'
+            ' type="image/png" sizes="192x192">',
+            content,
+        )
+
     def test_tags_in_base(self):
         content = self.client.get("/accounts/login/code/").content.decode()
         for needle in [
-            '<link rel="manifest" href="/manifest.webmanifest">',
+            '<link rel="manifest" href="/manifest.webmanifest?v=',
             'name="theme-color" content="#1c589c" media="(prefers-color-scheme: light)"',
             'name="theme-color" content="#1c3b5f" media="(prefers-color-scheme: dark)"',
             'rel="apple-touch-icon"',

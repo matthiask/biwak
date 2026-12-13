@@ -188,6 +188,14 @@ def checklist_markdown(context, text, item, comment=None, *, without_title=False
 
 
 @register.simple_tag
+def manifest_url():
+    """The web app manifest's address, versioned by its content (``pwa.py``)"""
+    from biwak import pwa
+
+    return pwa.manifest_url()
+
+
+@register.simple_tag
 def mention_names(text, item=None):
     """The editors' names for mentions with stale labels, as JSON for
     ``data-mention-names`` (``mentions.editor_names()``)"""
