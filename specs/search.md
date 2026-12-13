@@ -78,7 +78,10 @@ In `biwak/search/`.
   and show new names to readers who may not know the person. Mentions
   without a `Mention` row (typed by hand for somebody the typist may not
   know, or who couldn't see the item then) are found by their label
-  only. The old label keeps matching for readers who see the current
+  only. Copies (lists with their to-dos, and what a new project gets of
+  its template) store their mentions silently (`mentions.copied()`,
+  nobody told), so they aren't among those (decided 2026-12-13 by the
+  user, verification round 27). The old label keeps matching for readers who see the current
   name (left open, see the status line).
 - **Excerpts:** `ts_headline` for the page's results in one query,
   with private-use characters as markers, then escaped, `<mark>` the

@@ -23,7 +23,11 @@ Templates copy lists the same way (`templates.md`).
   mention shows as a name, not syntax. A mention the list's own title
   didn't have is told as in a new list's title, to the people who see
   the copy in its project; the copied ones aren't told (copying a
-  template tells nobody again), nor the description's. The `@` list is
+  template tells nobody again), nor the description's. All of them are
+  stored all the same, the title's, the description's and the to-dos'
+  (`mentions.copied()`), silently: search finds the copy by the current
+  names its page shows (decided 2026-12-13 by the user, verification
+  round 27: found by the stored labels only). The `@` list is
   the list's (the people who see it): the target project is chosen in
   the same form and the list doesn't follow it, so who is told decides
   by who sees the copy. "From a template…" knows its project: its `@`

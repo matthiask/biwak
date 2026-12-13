@@ -3373,11 +3373,8 @@ def copy_list(
         creator=actor,
         visible=visible,
     )
-    TodoList.objects.create(
-        item=copy,
-        description=_copy_attachments(source.description, item, copy, actor=actor),
-        view=source.view,
-    )
+    description = _copy_attachments(source.description, item, copy, actor=actor)
+    TodoList.objects.create(item=copy, description=description, view=source.view)
     groups = {
         group.pk: Group.objects.create(
             todolist=copy.todolist,
@@ -3427,10 +3424,11 @@ def copy_list(
             # A start date needs a due date (start-dates.md); the series
             # counts from the first one given
             due_on = starts_on = anchor = None
+        notes = _copy_attachments(todo.notes, todo_item, new, actor=actor)
         Todo.objects.create(
             item=new,
             group=group,
-            notes=_copy_attachments(todo.notes, todo_item, new, actor=actor),
+            notes=notes,
             due_on=due_on,
             starts_on=starts_on,
             recurrence=todo.recurrence,
@@ -3438,6 +3436,7 @@ def copy_list(
             recurrence_count=todo.recurrence_count,
             recurrence_anchor=anchor,
         )
+        mentions.copied(new, mentions.titled(new.title, notes), actor=actor)
         # Who assigned them stays (decided 2026-11-29 by the user,
         # verification round 4)
         assigners = {
@@ -3470,6 +3469,9 @@ def copy_list(
             event=event,
             previous=mentions.titled(locked.title, ""),
         )
+    # The copied ones stored silently (decided 2026-12-13 by the user,
+    # verification round 27: search found copies by the labels only)
+    mentions.copied(copy, mentions.titled(copy.title, description), actor=actor)
     return copy
 
 
@@ -4486,13 +4488,15 @@ def _copy_message(item, project, actor):
         creator=actor,
         visible=item.visible_to_clients,
     )
+    content = _copy_attachments(message.content, item, copy, actor=actor)
     Message.objects.create(
         item=copy,
-        content=_copy_attachments(message.content, item, copy, actor=actor),
+        content=content,
         category=message.category,
         pinned_at=copy.created_at if message.pinned_at else None,
         last_activity_at=copy.created_at,
     )
+    mentions.copied(copy, mentions.titled(copy.title, content), actor=actor)
     subscribe(actor, copy)
 
 
@@ -4510,6 +4514,7 @@ def _copy_doc(item, project, parent, actor):
     DocVersion.objects.create(
         doc_id=copy.pk, title=copy.title, content=content, created_by=actor
     )
+    mentions.copied(copy, mentions.titled(copy.title, content), actor=actor)
     subscribe(actor, copy)
 
 
@@ -4530,6 +4535,7 @@ def _copy_upload(item, project, parent, actor):
         item=copy,
         description=_copy_attachments(item.upload.description, item, copy, actor=actor),
     )
+    mentions.copied(copy, mentions.titled(copy.title, upload.description), actor=actor)
     new = FileVersion(
         upload=upload,
         name=version.name,

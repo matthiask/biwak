@@ -130,6 +130,15 @@ class MentionSearchTest(TestCase):
         self.assertEqual(self.found(self.cleo, str(self.eve.pk)), set())
         self.assertEqual(self.found(self.cleo, "someone shop"), {message})
 
+    def test_a_copy_by_the_current_name(self):
+        """Copies store their mentions (decided 2026-12-13 by the user,
+        verification round 27: found by the stored label only)"""
+        copy = ops.copy_list(
+            self.list, project=self.camp, title="Shelter", actor=self.ada, visible=True
+        )
+        self.rename()
+        self.assertIn(copy, self.found(self.ada, "robert tents"))
+
 
 class IndexExpressionTest(TestCase):
     def test_the_migration_has_the_same_pattern(self):
