@@ -331,7 +331,12 @@ In this order, each step with its tests:
   item's title (a batch: "To-dos"), body the lantern's line with "You
   were mentioned." where the lantern says it, the lantern's excerpt (a
   comment's or message's text, about 200 characters) and the project;
-  `tag` `biwak-item-<id>`.
+  `tag` `biwak-item-<id>`. An assignment made with the to-do's creation
+  says the lantern's one line ("Ada added it and assigned you."), from
+  the person's notifications of the creation and the other assignments
+  of the minute, which aren't pushed themselves
+  (`lantern.prepare_joined()`, decided 2026-12-13 by the user,
+  verification round 27).
 - **Wording** (confirmed 2026-11-22): the heading "Push notifications",
   "When you're mentioned or assigned, also while Biwak isn't open; not
   in your quiet hours or while you're away.", "Notifications are blocked

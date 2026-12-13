@@ -288,7 +288,9 @@ def content(user, notifications, *, batch=False):
             "icon": icon,
             "actions": actions(),
         }
-    (notification,) = lantern.prepare([newest], user)
+    # The lantern's one line for a creation and its assignments, also with
+    # the creation not pushed (``lantern.prepare_joined()``)
+    (notification,) = lantern.prepare_joined([newest], user)
     event = notification.event
     item = event.item
     line = notification.line

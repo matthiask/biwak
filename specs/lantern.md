@@ -141,8 +141,11 @@ verification round 2).
   notifications are in "Bookmarked" at the top of the menu and the page,
   with their latest notification read or not, and not in the other
   sections. The latest is the latest left after completing and
-  reopening cancelled out among the unread ones. A bookmark made on the
-  item's page counts too. The API's entries say `bookmarked`.
+  reopening cancelled out among the unread ones; a creation's or an
+  assignment's says the one line of both ("Ada added it and assigned
+  you.", `prepare_joined()`, decided 2026-12-13 by the user,
+  verification round 27). A bookmark made on the item's page counts
+  too. The API's entries say `bookmarked`.
 - **The favicon** (decided 2026-11-21): with `User.lantern_in_favicon`
   (on by default, in the settings' notifications section) the tab's icon
   shows a dot while something is unread, updated live, drawn on a

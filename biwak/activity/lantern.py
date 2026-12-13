@@ -353,6 +353,37 @@ def prepare(notifications, user):
     return notifications
 
 
+def prepare_joined(notifications, user):
+    """``prepare()`` of notifications shown without the rest of their item's
+    (a bookmarked item's latest, a push): an assignment, or a creation,
+    says the one line of its to-do's creation and the assignments made with
+    it (``mails.join_creations()``) from the person's notifications of
+    them, also those not among ``notifications`` (decided 2026-12-13 by
+    the user, verification round 27)"""
+    from biwak.activity.mails import join_creations, joined_line, mentions_in
+
+    prepare(notifications, user)
+    near = models.Q()
+    for notification in notifications:
+        event = notification.event
+        if event.action in {Action.CREATED, Action.ASSIGNED} and event.actor_id:
+            near |= models.Q(event__item=event.item_id, event__actor=event.actor_id)
+    if not near:
+        return notifications
+    asked = {n.pk: n for n in notifications}
+    partners = list(
+        notifications_for(user)
+        .filter(near, event__action__in=[Action.CREATED, Action.ASSIGNED])
+        .exclude(pk__in=asked)
+    )
+    for group in join_creations([*notifications, *partners]).values():
+        shown = [asked[n.pk] for n in group if n.pk in asked]
+        for notification in shown:
+            notification.line = joined_line(group, user)
+            notification.shows_mentioned = mentions_in(group, user)
+    return notifications
+
+
 def unread_by_item(user, item_ids):
     """``{item ID: newest unread notification}`` of the items among
     ``item_ids``, with ``read_url`` (following a link to the item posts
@@ -582,7 +613,7 @@ def bookmarked(user, items=None):
     ):
         latest.setdefault(notification.event.item_id, notification)
     latest = list(latest.values())
-    groups = by_item(prepare(latest, user), batches=False)
+    groups = by_item(prepare_joined(latest, user), batches=False)
     for item, _entries in groups:
         item.is_bookmarked = True
     return groups

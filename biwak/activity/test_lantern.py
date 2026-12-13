@@ -1777,3 +1777,24 @@ class CreatedAndAssignedTest(LanternTestCase):
         page = self.lines(self.bob)
         self.assertIn("Ada Example took it on.", page)
         self.assertNotIn("assigned Ada", page)
+
+
+class BookmarkedCreatedAndAssignedTest(LanternTestCase):
+    def test_the_one_line(self):
+        """A bookmarked item's latest says the lantern's one line too
+        (decided 2026-12-13 by the user, verification round 27)"""
+        subscribe(self.bob, self.shared)
+        todo = self.act(
+            lambda: ops.create_todo(
+                todolist=self.shared,
+                title="New",
+                notes=f"Ask {mentions.syntax(self.bob)}",
+                creator=self.ada,
+                assignees=[self.ada],
+            )
+        )
+        lantern.bookmark(self.bob, todo)
+        [(_item, [notification])] = lantern.menu(self.bob)[0]
+        self.assertEqual(notification.line, "Ada Example added it and took it on.")
+        self.assertTrue(notification.shows_mentioned)
+        self.assertFalse(notification.mentioned)
