@@ -54,7 +54,7 @@ API first: everything the web interface does is possible through the API
   refuses is ninja's 422 list (titles: `Title` in
   `biwak/api_conventions.py`, stripped, 1 to 500 characters; a to-do's
   title that resolving `@Ada` makes longer than 500 is a 400 saying
-  "Too long: at most 500 characters, mentions counted as written out.",
+  "Too long: at most 500 characters. Mentions count with the full name.",
   as the pages' forms say when making labels safe lengthens a title,
   `forms.too_long()`; decided 2026-12-09 by the user, verification round
   23: the model's 400 named the resolved length, the forms a 500. The

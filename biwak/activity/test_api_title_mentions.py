@@ -108,7 +108,7 @@ class APITitleMentionsTest(TestCase):
                 response = self.send(method, path, {"title": title})
                 self.assertEqual(response.status_code, 400)
                 self.assertIn(
-                    "mentions counted as written out", response.json()["detail"]
+                    "Mentions count with the full name.", response.json()["detail"]
                 )
                 if item is not None:
                     self.assertNotEqual(Item.objects.get(pk=item.pk).title[:3], "xxx")

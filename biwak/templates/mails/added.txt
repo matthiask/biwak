@@ -5,7 +5,7 @@
 {% for project in projects %}- {{ project.name }}: {{ project.url }}
 {% endfor %}{% endif %}
 
-{% translate "You'll hear about what's new from now on." %}
+{% translate "From now on you'll hear about what's new as your notification settings say." %}
 
 --
 {% translate "Your notification settings" %}: {{ settings_url }}

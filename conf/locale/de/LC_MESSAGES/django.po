@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Biwak\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-13 10:20+0100\n"
+"POT-Creation-Date: 2026-12-13 10:31+0100\n"
 "PO-Revision-Date: 2026-11-22 14:00+0100\n"
 "Last-Translator: Biwak\n"
 "Language-Team: German\n"
@@ -3016,8 +3016,8 @@ msgstr "- Bitte wählen -"
 
 #: biwak/forms.py
 #, python-format
-msgid "Too long: at most %(limit)d characters, mentions counted as written out."
-msgstr "Zu lang: höchstens %(limit)d Zeichen, Erwähnungen ausgeschrieben gezählt."
+msgid "Too long: at most %(limit)d characters. Mentions count with the full name."
+msgstr "Zu lang: höchstens %(limit)d Zeichen. Erwähnungen zählen mit dem ganzen Namen."
 
 #: biwak/forms.py biwak/items/assigning.py
 #: biwak/templates/items/_selection_bar.html
@@ -8877,8 +8877,8 @@ msgid "%(actor)s added you to these projects:"
 msgstr "%(actor)s hat dich zu diesen Projekten hinzugefügt:"
 
 #: biwak/templates/mails/added.html biwak/templates/mails/added.txt
-msgid "You'll hear about what's new from now on."
-msgstr "Von jetzt an hörst du von Neuem."
+msgid "From now on you'll hear about what's new as your notification settings say."
+msgstr "Von jetzt an hörst du von Neuem, wie es deine Benachrichtigungseinstellungen sagen."
 
 #: biwak/templates/mails/digest.html biwak/templates/mails/digest.txt
 msgid "Needs you today"
