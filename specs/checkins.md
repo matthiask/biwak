@@ -246,7 +246,19 @@ Traps the tests cover (`schedule.py`):
   2026-12-13 by the user, verification round 28: they were `edited`
   events, "Ada changed it." to the subscribers): `paused` and `resumed`
   events in `notify.SILENT`, as moving and archiving; the feed says
-  "Ada paused How are you?" and "resumed". Paused, trashed, archived questions and
+  "Ada paused How are you?" and "resumed". **What was asked before the
+  pause isn't due after resuming** (decided 2026-12-13 by the user,
+  verification round 28: the occurrence asked before was due again):
+  `resumed_at`, set by `resume()`; `due()` takes only occurrences asked
+  since (Home, the project page, `me/checkins/due/`, `biwak checkins
+  due`, a question mail's retry), and the page's "Answer" at the top
+  isn't there for an older latest (`Question.is_due()`) until the next
+  asking. An imported occurrence Biwak takes over is asked then
+  (`asked_at`). **A paused question can still be answered** (decided
+  2026-12-13 by the user, verification round 28, no change: answering
+  late is fine): through the mail's link, the older occurrences' own
+  "Answer", the API, the CLI and replies by mail; only the page's
+  "Answer" at the top isn't offered. Paused, trashed, archived questions and
   those of archived projects aren't asked, decided on the question's
   item and project read again under their locks (2026-11-29,
   verification round 8: trashed or archived meanwhile, it was asked). A project's paused questions
@@ -434,7 +446,8 @@ Traps the tests cover (`schedule.py`):
   person answered the latest (the form shows their answer), and isn't
   there while the question is paused (decided 2026-12-13 by the user,
   verification round 27; the older occurrences keep theirs and the
-  answers their "Edit"). **Subscribers the same as the people asked**
+  answers their "Edit"), nor after resuming until it's asked again
+  (round 28, "Pausing" above). **Subscribers the same as the people asked**
   (decided 2026-12-13 by the user, UI review: the same names one list
   above the other): the subscribers card says "The same as the people
   asked." instead of the names, keeping its buttons; any difference

@@ -58,7 +58,10 @@ Anhängen) und „Antwort speichern“. Steht in der Mail „Antworte auf diese
 Mail, um zu antworten.“, antwortest du auch, indem du auf die Mail
 antwortest. Antwortest du nochmals, änderst du deine Antwort: Hast du
 geantwortet, heisst der Knopf auf der Seite „Antwort bearbeiten“. Eine
-pausierte Frage bietet oben kein „Antworten“ an. Mitarbeitende
+pausierte Frage bietet oben kein „Antworten“ an, eine fortgesetzte erst
+wieder, wenn sie das nächste Mal gestellt wird: Was vor der Pause
+gefragt wurde, wartet nicht mehr auf eine Antwort. Spät antworten kannst
+du trotzdem, über den Link in der Mail. Mitarbeitende
 holen ihre Antwort aus dem Papierkorb zurück, indem sie nochmals antworten;
 zeigt das Kund:innen, was sie nicht sahen (Kommentare von der Zeit, als
 die Frage intern war), sagt es das Formular vorher, und eine Antwort per

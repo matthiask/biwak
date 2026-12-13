@@ -13,8 +13,8 @@
     </h1>
     <div class="wb-page-actions is-compact">
       {% bookmark_button item %}
-      {# Nothing to answer while paused, "Edit answer" once answered (decided 2026-12-13 by the user, verification round 27) #}
-      {% if can_answer and latest and not is_paused %}
+      {# Nothing to answer while paused (round 27) nor for what was asked before resuming (round 28), "Edit answer" once answered (decided 2026-12-13 by the user) #}
+      {% if can_answer and offer_latest and not is_paused %}
         <a
           class="btn btn-sm btn-primary"
           href="{% url 'question_answer' item.pk %}?occurrence={{ latest.pk }}"

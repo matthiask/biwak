@@ -5,6 +5,8 @@ import json
 import tempfile
 from pathlib import Path
 
+import time_machine
+
 from biwak import test_cli
 from biwak.checkins import operations as ops
 from biwak.checkins.models import Mode, Occurrence, Question, QuestionMail
@@ -126,6 +128,33 @@ class CheckinCLITest(test_cli.CLITest):
             ),
             [],
         )
+
+    def test_not_due_after_resuming(self):
+        """What was asked before the pause, through the API and the CLI,
+        as staff and as a client (decided 2026-12-13 by the user,
+        verification round 28); answering it is still allowed"""
+        cleo = person("Cleo", client=True)
+        Membership.objects.create(project=self.project, user=cleo)
+        ops.set_people(self.item, [self.ada, self.bob, cleo], actor=self.ada)
+        ops.ask_due(now=at("2027-03-29 09:00"))
+        for user in [self.ada, cleo]:
+            with self.subTest(user=user):
+                self.assertIn(
+                    "How are you?", self.biwak("checkins", "due", user=user).output
+                )
+        with time_machine.travel(at("2027-03-30 10:00")):
+            self.biwak("checkins", "pause", self.item.pk)
+            self.biwak("checkins", "resume", self.item.pk)
+        for user in [self.ada, cleo]:
+            with self.subTest(user=user, resumed=True):
+                self.assertEqual(
+                    json.loads(
+                        self.biwak("checkins", "due", "--json", user=user).stdout
+                    ),
+                    [],
+                )
+        result = self.biwak("checkins", "answer", self.item.pk, "Late", user=cleo)
+        self.assertEqual(result.exit_code, 0, result.output)
 
     def test_add_pause_resume_and_mail(self):
         result = self.biwak(
