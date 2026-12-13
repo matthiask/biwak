@@ -41,8 +41,8 @@ def manifest(request):
             "start_url": "/",
             "scope": "/",
             "display": "standalone",
-            "background_color": "#eeebe4",
-            "theme_color": "#5b37b0",
+            "background_color": "#efeeea",
+            "theme_color": "#ffffff",
             "icons": [
                 icon("icon-192.png", 192, "any"),
                 icon("icon-512.png", 512, "any"),

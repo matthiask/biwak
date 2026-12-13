@@ -291,6 +291,16 @@ read as a verb, binning the project).
   none of them for clients (decided 2026-12-13 by the user).
 - **Icons** with `{% icon %}`; a new one goes into
   `frontend/styles/icons.css` (`biwak/test_icons.py` checks).
+- **A neutral bar, a flat page** (decided 2026-12-13 by the user, UI
+  review: the bar in the accent with an amber rule under it, and a page
+  tinted with the accent, were decoration): the navigation bar is the
+  cards' surface (white in light mode, `#1a1a1d` in dark) with a border
+  below, its links the secondary text, the active one the body color
+  with a 2px underline in the accent's fill; the accent is for that
+  marker, links, primary buttons and selections. The page is a flat
+  stone, `#efeeea` in light (a little cooler than the warm `#eeebe4`
+  before, which the accent tinted), `#0f0f11` in dark, and dark mode's
+  surfaces and borders are neutral greys, not violet ones.
 - **Colors are palette tokens** (`--wb-palette-*`, `--wb-accent-*`),
   never hard-coded violet; the clients' amber stays out of the palette
   (`keyboard.md`, "The palette of colors").
@@ -328,8 +338,8 @@ read as a verb, binning the project).
 ## Keyboard and accessibility
 
 - **Focus is always visible** (decided 2026-11-22): every button gets a
-  2px outline in the accent's ring color when focused by keyboard
-  (white on the bar), whatever its variant.
+  2px outline in the accent's ring color when focused by keyboard, the
+  bar's links and buttons too, whatever its variant.
 - **"Skip to content"** is the first link of every page, shown when
   focused; `<main id="main">` is its target. Every `<nav>` has a label
   ("Main", "Breadcrumbs", …) and error pages (403, 404, 500) put their
