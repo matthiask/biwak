@@ -253,7 +253,7 @@ def _order(request, project, folder):
         item=folder,
         project=project,
         cancel_url=next_url(request) or library_url(project, folder),
-        intro=_("Folders come first, in the same order. Everybody sees it."),
+        intro=_("Folders come first. Everybody sees this order."),
     )
 
 

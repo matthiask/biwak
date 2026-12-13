@@ -132,10 +132,7 @@ def team_delete(request, pk):
         request,
         None,
         title=_("Delete %(team)s?") % {"team": team},
-        intro=_(
-            "Who was assigned, subscribed or mentioned with it stays so: only"
-            " the people were picked."
-        ),
+        intro=_("Earlier assignments and mentions stay."),
         cancel_url=team.get_absolute_url(),
         submit_label=_("Delete"),
         destructive=True,

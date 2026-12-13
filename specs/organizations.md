@@ -463,8 +463,8 @@ audit log), delete only without people. Externals manage none
   through `form_response(form=None)` like the trash, POST removes; a page
   without JavaScript): "Remove Bob Example from Website?", saying
   whether Bob still sees the project (own staff in an all-access one) or
-  doesn't any more and stops hearing about it, and that Bob's open
-  to-dos in it lose Bob as assignee; for oneself "Remove yourself from
+  doesn't any more and stops hearing about it, and that Bob is
+  unassigned from its open to-dos; for oneself "Remove yourself from
   …?", then the projects page. Only own staff (`can_manage_members()`)
   remove people, anybody including themselves; clients and externals
   can't leave (403 on the page and in the API): notifications cover

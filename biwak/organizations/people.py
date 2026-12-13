@@ -390,11 +390,7 @@ def person_activate(request, pk):
         request,
         form,
         title=_("Activate %(name)s?") % {"name": who.display_name},
-        intro=_(
-            "They can sign in again and get notifications, and they're"
-            " subscribed to the open to-dos assigned to them. Nothing else"
-            " changes. If their address bounced, the mail isn't sent."
-        ),
+        intro=_("They can sign in again."),
         cancel_url=back(request, who),
         submit_label=_("Activate"),
     )
@@ -423,15 +419,14 @@ def person_deactivate(request, pk):
         None,
         title=_("Deactivate %(name)s?") % {"name": who.display_name},
         intro=_(
-            "They are signed out everywhere, their API tokens and calendar"
-            " link are deleted, and they can't sign in until somebody"
-            " activates them again. What they did stays."
+            "They're signed out everywhere and can't sign in until they're"
+            " activated again. What they did stays."
         )
         if who.is_active
         # Waiting to be activated (decided 2026-11-28)
         else _(
-            "They aren't activated and move to the people who left. What they"
-            " did stays. They can still be activated from their page."
+            "They move to the people who left and can still be activated from"
+            " their page."
         ),
         cancel_url=back(request, who),
         submit_label=_("Deactivate"),
@@ -582,10 +577,8 @@ def person_reset_sign_in(request, pk):
         title=_("Reset the sign-in of %(name)s?") % {"name": who.display_name},
         intro=(
             _(
-                "Removes %(removed)s and signs them out everywhere, for a lost"
-                " phone or laptop or when someone else may have had access."
-                " They sign in with a code or through their organization's"
-                " sign-in then and set things up again."
+                "Removes %(removed)s and signs them out everywhere. They sign in"
+                " again with a code or their organization's sign-in."
             )
             % {"removed": ", ".join(activation.removed_list(removed, theirs=True))}
             + (

@@ -628,7 +628,7 @@ def member_remove(request, pk, user_pk):
             if keeps_access
             else _("You won't see it any more.")
         )
-        intro += " " + _("Open to-dos in it assigned to you lose you as assignee.")
+        intro += " " + _("You're unassigned from its open to-dos.")
     else:
         name = str(user)
         title = _("Remove %(name)s from %(project)s?") % {
@@ -640,9 +640,9 @@ def member_remove(request, pk, user_pk):
             if keeps_access
             else _("%(name)s won't see the project or hear about it any more.")
         ) % {"name": name}
-        intro += " " + _(
-            "Open to-dos in it assigned to %(name)s lose %(name)s as assignee."
-        ) % {"name": name}
+        intro += " " + _("%(name)s is unassigned from its open to-dos.") % {
+            "name": name
+        }
     return form_response(
         request,
         None,

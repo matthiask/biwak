@@ -358,10 +358,9 @@ in Basecamp are created active (decided 2026-11-22,
   receive updates"; the import brings Basecamp's subscribers, often not
   the assignees), explicitly, like assigning; trashed ones too, so
   restoring one finds them subscribed (decided 2026-11-29 by the user,
-  verification: restoring subscribes nobody). "Activate…" says so: "They
-  can sign in again and get notifications, and they're subscribed to the
-  open to-dos assigned to them. Nothing else changes." (decided
-  2026-11-29 by the user, verification round 5). Completed to-dos stay as
+  verification: restoring subscribes nobody). "Activate…" said so (decided
+  2026-11-29 by the user, verification round 5); since 2026-12-13 (decided
+  by the user, `ui.md`, "Copy") it says only "They can sign in again.". Completed to-dos stay as
   they are. The questions they're asked stay as they were
   (`checkins.md`). Already active people are skipped quietly.
 - **The mail is optional** (decided 2026-11-21, a checkbox, off by

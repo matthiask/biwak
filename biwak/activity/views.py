@@ -456,7 +456,6 @@ def item_subscribers(request, pk):
         request,
         form,
         title=_("Subscribers"),
-        intro=_("They get what happens to this, as their notification level says."),
         item=item,
         cancel_url=next_url(request) or item.get_absolute_url(),
         submit_label=_("Add"),

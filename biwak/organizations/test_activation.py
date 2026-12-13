@@ -309,10 +309,10 @@ class NoProjectTest(Base):
     def test_page(self):
         self.client.force_login(self.ada)
         # The question says what activating does (decided 2026-11-29 by the
-        # user, verification round 5)
+        # user, verification round 5; shortened 2026-12-13)
         self.assertContains(
             self.client.get(f"/people/{self.dora.pk}/activate/"),
-            "subscribed to the open to-dos assigned to them",
+            "They can sign in again.",
         )
         response = self.client.post(f"/people/{self.dora.pk}/activate/", {"mail": "on"})
         self.assertEqual(response.status_code, 200)

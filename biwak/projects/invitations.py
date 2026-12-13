@@ -444,15 +444,10 @@ def invitation_withdraw(request, pk):
         return redirect(back(request, user))
     names = withdrawn_projects(withdrawn, actor=request.user)
     if withdrawn.deleted:
-        intro = _(
-            "%(name)s is removed from %(projects)s and the account is deleted:"
-            " nothing else refers to it."
-        )
+        intro = _("%(name)s is removed from %(projects)s and the account is deleted.")
     else:
         intro = _(
-            "%(name)s is removed from %(projects)s and the account is"
-            " deactivated: it stays, since something else refers to it"
-            " (comments, assignments)."
+            "%(name)s is removed from %(projects)s and the account is deactivated."
         )
     return form_response(
         request,
