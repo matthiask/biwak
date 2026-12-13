@@ -60,8 +60,9 @@ you shows on Home and on the project's page.
 There are no reminders: the mail is the only time you are asked. Who
 hasn't answered yet is listed on the question's page. Rounds brought
 from Basecamp list nobody, and "Answer" (on the page, in the CLI)
-answers the latest round asked in Biwak; to answer an imported round,
-use its own "Answer". Somebody away
+answers the latest round asked in Biwak (at the top of the page); to
+answer an older or imported round, use its own "Answer" next to its
+date. Somebody away
 (out of office, see [Notifications](notifications.md)) isn't asked that
 time and isn't missing.
 
@@ -77,7 +78,9 @@ answered over time.
 The question's **subscribers** hear about the answers; at first they
 are the people asked and whoever created the question. Like on any item,
 "Subscribe" and "Unsubscribe" on the question's page change it, and
-"Manage…" adds others. Your notification level doesn't matter here:
+"Manage…" adds others; while they are exactly the people asked, the
+page says "The same as the people asked." instead of listing them
+again. Your notification level doesn't matter here:
 subscribed means you hear about the answers. Answering subscribes you to
 your own answer (comments on it reach you), not to everybody's. People
 asked who can't see the question for a while are subscribed again when

@@ -43,6 +43,34 @@ class ViewsTestCase(CheckinTestCase):
 
 
 class PagesTest(ViewsTestCase):
+    def test_the_latest_is_answered_from_the_header_only(self):
+        """One "Answer" for the latest, the header's; older ones keep their
+        own next to their date (decided 2026-12-13 by the user, UI review)"""
+        url = self.url("question")
+        latest = f"{url}answer/?occurrence={self.first.pk}"
+        self.assertContains(self.get(self.bob, url), latest, count=1)
+        self.run_at("2027-03-29 09:00")
+        second = Occurrence.objects.filter(question__item=self.item).latest("pk")
+        response = self.get(self.bob, url)
+        self.assertContains(response, f"{url}answer/?occurrence={second.pk}", count=1)
+        self.assertContains(response, latest, count=1)
+
+    def test_subscribers_the_same_as_the_people_asked_are_listed_once(self):
+        """(decided 2026-12-13 by the user, UI review)"""
+        from biwak.activity import operations as activity_ops
+
+        url = self.url("question")
+        for user in [self.ada, self.bob]:
+            with self.subTest(user=user):
+                response = self.get(user, url)
+                self.assertContains(response, "The same as the people asked.")
+                self.assertContains(response, ">Unsubscribe<")
+        activity_ops.unsubscribe(self.bob, self.item)
+        response = self.get(self.ada, url)
+        self.assertNotContains(response, "The same as the people asked.")
+        subscribers = response.content.decode().split(">Subscribers</h2>", 1)[1]
+        self.assertIn("Ada", subscribers.split("</p>", 1)[0])
+
     def test_subscribers_a_list_of_their_own(self):
         """The question's subscribers hear about the answers, the people
         asked are only who's asked (decided 2026-11-21): the subscribers

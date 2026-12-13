@@ -422,7 +422,15 @@ Traps the tests cover (`schedule.py`):
   (`describe()`), next date, paused; "Resume all".
 - `/questions/<pk>/`: the latest occurrence's answers (newest first)
   and who hasn't answered; older occurrences below (`?occurrence=`,
-  `?before=`); each answer with its comments.
+  `?before=`); each answer with its comments. **One "Answer" per
+  occurrence** (decided 2026-12-13 by the user, UI review: two for the
+  latest): the header's primary one answers the latest; older and
+  imported occurrences not answered yet have their own next to their
+  date, the latest not. **Subscribers the same as the people asked**
+  (decided 2026-12-13 by the user, UI review: the same names one list
+  above the other): the subscribers card says "The same as the people
+  asked." instead of the names, keeping its buttons; any difference
+  (somebody unsubscribed or added) lists them again.
 - `/questions/<pk>/answer/` (`?occurrence=` for an older one);
   `/questions/<pk>/people/<user pk>/`: a person's answers.
 - Staff create, edit, pause and resume questions; the person's open
