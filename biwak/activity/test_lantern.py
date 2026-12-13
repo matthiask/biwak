@@ -1716,6 +1716,56 @@ class CreatedAndAssignedTest(LanternTestCase):
         self.assertIn("Ada Example added it and took it on.", page)
         self.assertNotIn("Ada Example added it.", page)
 
+    def test_at_the_creations_place(self):
+        """The one line sits where the to-do was added, below a comment
+        made before the next assignment (decided 2026-12-13 by the user,
+        verification round 28)"""
+        dan = person("Dan")
+        subscribe(self.bob, self.shared)
+        todo = self.act(
+            lambda: ops.create_todo(
+                todolist=self.shared,
+                title="New",
+                creator=self.ada,
+                assignees=[self.bob],
+            )
+        )
+        self.comment(todo)
+        self.act(lambda: ops.assign(todo, [dan], actor=self.ada))
+        [(_item, entries)] = lantern.menu(self.bob)[1]
+        self.assertEqual(
+            [(n.event.action, n.line) for n in entries],
+            [
+                ("commented", "Ada Example commented:"),
+                ("created", "Ada Example added it and assigned you, Dan Example."),
+            ],
+        )
+
+    def test_taken_off_again(self):
+        """Those taken off again within the minute aren't named; what's
+        assigned after a removal is its own line (decided 2026-12-13 by the
+        user, verification round 28)"""
+        dan = person("Dan")
+        subscribe(self.bob, self.shared)
+        todo = self.act(
+            lambda: ops.create_todo(
+                todolist=self.shared,
+                title="New",
+                creator=self.ada,
+                assignees=[self.bob, dan],
+            )
+        )
+        self.act(lambda: ops.unassign(todo, [dan], actor=self.ada))
+        self.act(lambda: ops.assign(todo, [self.ada], actor=self.ada))
+        [(_item, entries)] = lantern.menu(self.bob)[1]
+        self.assertEqual(
+            [n.line for n in entries],
+            [
+                "Ada Example took it on.",
+                "Ada Example added it and assigned you.",
+            ],
+        )
+
     def test_all_assignments_of_the_minute_join(self):
         """Every assignment by the creator within the minute joins the one
         line (decided 2026-12-13 by the user, verification round 27: two
@@ -1777,6 +1827,49 @@ class CreatedAndAssignedTest(LanternTestCase):
         page = self.lines(self.bob)
         self.assertIn("Ada Example took it on.", page)
         self.assertNotIn("assigned Ada", page)
+
+    def test_a_pages_edge(self):
+        """The page looks up the creation beyond its edge and ends below it,
+        with what happened in between (decided 2026-12-13 by the user,
+        verification round 28: "assigned you." on one page, "added it." on
+        the next)"""
+        dan = person("Dan")
+        subscribe(self.bob, self.shared)
+        todo = self.act(
+            lambda: ops.create_todo(
+                todolist=self.shared,
+                title="New",
+                creator=self.ada,
+                assignees=[self.bob],
+            )
+        )
+        self.comment(self.todo)
+        self.act(lambda: ops.assign(todo, [dan], actor=self.ada))
+        groups, cursor = lantern.page(self.bob, size=1)
+        self.assertIsNone(cursor)
+        self.assertEqual(
+            [[n.line for n in entries] for _item, entries in groups],
+            [
+                ["Ada Example commented:"],
+                ["Ada Example added it and assigned you, Dan Example."],
+            ],
+        )
+        # Something older still on the next page
+        Notification.objects.filter(user=self.bob).update(
+            created_at=timezone.now() + dt.timedelta(minutes=5)
+        )
+        older = self.comment(self.todo)
+        Notification.objects.filter(event__data__comment=older.pk).update(
+            created_at=timezone.now()
+        )
+        groups, cursor = lantern.page(self.bob, size=1)
+        self.assertEqual(len(groups), 2)
+        more, cursor = lantern.page(self.bob, size=1, before=cursor)
+        self.assertEqual(
+            [[n.line for n in entries] for _item, entries in more],
+            [["Ada Example commented:"]],
+        )
+        self.assertIsNone(cursor)
 
 
 class BookmarkedCreatedAndAssignedTest(LanternTestCase):

@@ -72,7 +72,15 @@ verification round 2).
   creator's within the minute joins it, everybody named once in the
   assignment lines' way ("Dan added it and assigned you, Cleo.", not a
   line per assignment; `mails.join_creations()`, decided 2026-12-13 by
-  the user, verification round 27). "You were mentioned." follows it
+  the user, verification round 27), in the order they were assigned, as
+  every assignment line in the lantern and the mails (`mails._names()`;
+  by the people's IDs before, found 2026-12-13, verification round 28). The line sits at the creation's
+  place, below what happened between the creation and a later
+  assignment; the joining stops at the first removal from the to-do
+  within the minute (what's assigned after it is its own line), and
+  people taken off again within the minute aren't named ("Dan added
+  it." when nobody's left; `feed.joined_with()`, as the feed, decided
+  2026-12-13 by the user, verification round 28). "You were mentioned." follows it
   when the to-do or one of the assignments mentions the person; the
   API's `mentioned` stays each notification's own, as `?mentions=true`
   finds them (decided the same day: joining is the menu's). An item with unread
@@ -134,7 +142,13 @@ verification round 2).
   as the feed's (decided 2026-12-08 by the user, verification round
   21): `lantern.page()` reads on (`read_on()`, the menu's too) past what `wanted()` leaves out until
   it has its 50 entries and one more, or nothing is left, and links on
-  only when there is that one more.
+  only when there is that one more. A page doesn't split a creation's
+  one line from its assignments: an assignment's creation beyond the
+  edge is looked up and the page ends below it, with what came in
+  between (`lantern._to_creations()`, decided 2026-12-13 by the user,
+  verification round 28: "assigned you." on one page, "added it." on
+  the next). The menu's cuts stay: its 30 read ones (`MENU_READ`) and
+  its 100 unread ones may still split them (accepted the same day).
 - **Bookmarking** (decided 2026-11-21; "Bookmark", not "Pin", which
   stays the board's): an entry's item can be bookmarked (the existing
   bookmarks, `lantern.bookmark()`, `unbookmark()`); bookmarked items with

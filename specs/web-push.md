@@ -336,7 +336,9 @@ In this order, each step with its tests:
   the person's notifications of the creation and the other assignments
   of the minute, which aren't pushed themselves
   (`lantern.prepare_joined()`, decided 2026-12-13 by the user,
-  verification round 27).
+  verification round 27), without those taken off again within the
+  minute (the lantern's rule, decided 2026-12-13 by the user,
+  verification round 28).
 - **Wording** (confirmed 2026-11-22): the heading "Push notifications",
   "When you're mentioned or assigned, also while Biwak isn't open; not
   in your quiet hours or while you're away.", "Notifications are blocked

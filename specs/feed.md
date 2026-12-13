@@ -37,7 +37,14 @@ From the events (`biwak/activity/`, `notifications.md`);
   2026-12-13 by the user, verification round 27, the first only before)
   is one event in the feed, "Ada created Pack and took it on" (the
   creator alone) or "Ada created Pack and assigned it to Bob, Cleo"
-  (`feed.with_assignments()`, everybody they assigned named once). Merged, it's one of the
+  (`feed.with_assignments()`, everybody they assigned named once). The
+  joining stops at the first removal from the to-do within the minute,
+  and the line doesn't name people taken off again within the minute
+  (`feed.joined_with()`, decided 2026-12-13 by the user, verification
+  round 28: taken on, given up and taken on again read as unassigned,
+  the last taking on hidden in the creation's line below the removal):
+  what comes after a removal is its own line, and nobody left to name
+  reads "Ada created Pack". Merged, it's one of the
   created ones ("Ada created 5 to-dos"). The person filter and the
   action filter work on the events as before: filtered by "assigned",
   the assignment shows alone. The project page's latest events do the

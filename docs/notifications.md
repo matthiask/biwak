@@ -73,8 +73,9 @@ latest read ones. The page "All notifications" has the whole list, with
   Only looking doesn't.
 - **Following a link in a mail or a push notification reads it.**
 - **A new to-do and the people its creator assigned right away** are
-  one line: "Ada added it and assigned you, Dan.", in mails, digests
-  and push notifications too.
+  one line where the to-do was added: "Ada added it and assigned you,
+  Dan.", in mails, digests and push notifications too. Someone taken
+  off again right away isn't named.
 - Bookmarked items with notifications stay in a "Bookmarked" section,
   and rows on Home with unread notifications are marked.
 - Settings has an option for a dot on the browser tab's icon.

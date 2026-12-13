@@ -244,7 +244,11 @@ class CreatedAndAssignedTest(FeedBase):
         self.assertNotIn("took", text)
         self.assertNotIn("assigned Bob to", text)
 
-    def test_all_self_assignments_of_the_minute(self):
+    def test_taken_on_again_after_giving_it_up(self):
+        """Taken on, given up and taken on again within the minute: the
+        last taking on stays its own line, above the removal, not hidden in
+        the creation's line below it, which doesn't name Ada (decided
+        2026-12-13 by the user, verification round 28)"""
         todo = ops.create_todo(
             todolist=self.shared, title="Pack", creator=self.ada, assignees=[self.ada]
         )
@@ -252,8 +256,29 @@ class CreatedAndAssignedTest(FeedBase):
         ops.assign(todo, [self.ada], actor=self.ada)
         self.client.force_login(self.cleo)
         text = page_text(self.client.get("/feed/"))
-        self.assertIn("Ada created Pack and took it on", text)
-        self.assertNotIn("took on Pack", text)
+        self.assertNotIn("and took it on", text)
+        self.assertLess(text.index("took on Pack"), text.index("removed Ada from"))
+        self.assertLess(text.index("removed Ada from"), text.index("created Pack"))
+
+    def test_taken_off_again_left_out(self):
+        """Someone taken off again within the minute isn't named in the
+        creation's line (decided 2026-12-13 by the user, verification round
+        28)"""
+        todo = ops.create_todo(
+            todolist=self.shared,
+            title="Pack",
+            creator=self.ada,
+            assignees=[self.ada, self.bob],
+        )
+        ops.unassign(todo, [self.ada], actor=self.ada)
+        self.client.force_login(self.cleo)
+        text = page_text(self.client.get("/feed/"))
+        self.assertIn("Ada created Pack and assigned it to Bob", text)
+        self.assertNotIn("Ada , Bob", text)
+        ops.unassign(todo, [self.bob], actor=self.ada)
+        text = page_text(self.client.get("/feed/"))
+        self.assertNotIn("assigned it", text)
+        self.assertIn("created Pack", text)
 
 
 class TakingItOnTest(FeedBase):
@@ -1605,7 +1630,10 @@ class GoneAssigneesTest(TestCase):
         item_ops.create_todo(
             todolist=todolist, title="Pack", creator=ada, assignees=[dora]
         )
-        project_ops.withdraw_invitation(dora, actor=ada)
+        # After the creation's minute: taken off within it, Dora wouldn't be
+        # named (decided 2026-12-13 by the user, verification round 28)
+        with time_machine.travel(dt.timedelta(minutes=10)):
+            project_ops.withdraw_invitation(dora, actor=ada)
         self.assertFalse(type(dora).objects.filter(pk=dora.pk).exists())
         self.client.force_login(ada)
         text = " ".join(strip_tags(self.client.get("/feed/").content.decode()).split())
