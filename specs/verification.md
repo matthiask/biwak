@@ -5008,3 +5008,21 @@ all-projects page counting client organizations by `is_active`.
     silent, as in originals? Recommended: yes.
 12. Questions', folders' and answers' titles get `Mention` rows (silent
     for answers' copied titles)? Recommended: yes.
+
+**Decided** (2026-12-13, the user): the joined line at the creation's
+place (1); people unassigned again within the minute left out of it (2);
+the timeline hides only the self-assignment made with the creation (3);
+the lantern page looks up a creation beyond its edge, the menu's
+`MENU_READ` cut accepted (4); merging counts every skipped, unread
+notification of someone who sees the source now as waiting (no reason
+stored; unsubscribing counts again, a person who left doesn't; replaces
+round 27's decision 10) (5); pausing and resuming a check-in are silent
+(6); an occurrence asked before a pause isn't due after resuming (7); a
+paused check-in can still be answered through the mail's link, the API,
+the CLI and replies by mail (8, no change); the biwak-from-mail skill
+leaves out whether clients can see it for a client (9); a to-do reopened
+in place whose position was taken moves to where the server put it in
+its own tab too (10); a mention typed into a copy of a person whose
+mention was only copied tells them: copied mentions don't count as
+known (11, not as recommended); questions', folders' and answers' titles
+get `Mention` rows, silent for answers' copied titles (12).
