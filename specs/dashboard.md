@@ -36,6 +36,15 @@ the palette's "Go home". Old links to `/?archived=1` redirect to
 One column on phones; on wide screens a main column (1–4) and a narrow
 one (5–7).
 
+**Three levels at a glance** (decided 2026-12-13 by the user: the
+groups by date didn't read as parts of their section, nor the sections
+as sections): a section's heading has a hairline under it and room
+above (`.wb-section-title`); the groups by date (Overdue, Next week …)
+and the activity's days are the small semibold headings
+(`.wb-subheading`, `ui.md`); the due rows sit in a card per group, as
+on the to-dos page by due date. Recent updates are the feed's entries
+in its layout (`feed.md`, "How it looks").
+
 1. **Due** (everyone): my open to-dos overdue or due within the next 7
    days (decided 2026-11-21: 7 days, so a Friday still shows next
    week's), in the sections of `items.due.sections()`, up to 10, most

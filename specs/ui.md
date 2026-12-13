@@ -127,7 +127,8 @@ read as a verb, binning the project).
   are semibold in the body's color, no longer grey (decided 2026-12-13
   by the user, the feed's layout: days have to separate clearly, but
   quietly); the activity's days with a hairline after them
-  (`feed.md`).
+  (`feed.md`). Home's sections have a hairline under their heading
+  (`.wb-section-title`, `dashboard.md`).
 - **One primary button:** the button creating what a page is about is
   primary when it's the page's one such action (new project, message,
   check-in); elsewhere it's quiet (`btn-quiet`). The chosen part of a
