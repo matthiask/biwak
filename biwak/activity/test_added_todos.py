@@ -857,12 +857,12 @@ class MergedTest(AddedTodosBase, TestCase):
         )
         self.assertEqual(self.mailed(), {})
 
-    def test_skipped_by_unsubscribing_or_a_bounce_isnt_waiting(self):
-        """Only the skip of a list hidden from them for now counts as
-        waiting, not one by unsubscribing or an address that bounced
-        (decided 2026-12-13 by the user, verification round 27: one such
-        person made the merge tell the target's watchers about an old
-        adding)"""
+    def test_skipped_by_unsubscribing_or_a_bounce_is_waiting(self):
+        """Every skipped, unread notification of someone who sees the list
+        counts as waiting, unsubscribing and a bounce too (decided
+        2026-12-13 by the user, verification round 28: the notification
+        doesn't say why it was skipped; replaces round 27's "only the list
+        hidden for now")"""
         dan, erin = person("Dan"), person("Erin")
         for user in [dan, erin]:
             self.project.memberships.create(user=user)
@@ -878,6 +878,51 @@ class MergedTest(AddedTodosBase, TestCase):
         self.assertEqual(
             Notification.objects.filter(event=event, skipped=True).count(), 2
         )
+        Event.objects.filter(pk=event.pk).update(
+            created_at=timezone.now() - dt.timedelta(hours=1)
+        )
+        self.merge()
+        event.refresh_from_db()
+        self.assertEqual(event.item, self.target)
+        self.assertIn("Ada Example added 2 to-dos.", self.mailed()[self.bob.email])
+
+    def test_skipped_while_hidden_and_shown_again_before_the_merge(self):
+        """Hidden from a client for now and shown again before the merge:
+        still waiting, back unread with the to-dos (found 2026-12-13,
+        verification round 28: only a list hidden at the merge counted)"""
+        subscribe(self.cleo, self.list)
+        event = self.add("- One\n- Two\n")
+        with self.captureOnCommitCallbacks(execute=True):
+            ops.set_visibility(self.list, visible=False, actor=self.ada)
+        self.assertEqual(self.mailed(), {})
+        notification = Notification.objects.get(user=self.cleo)
+        self.assertTrue(notification.skipped)
+        self.list.refresh_from_db()
+        with self.captureOnCommitCallbacks(execute=True):
+            ops.set_visibility(self.list, visible=True, actor=self.ada)
+        Event.objects.filter(pk=event.pk).update(
+            created_at=timezone.now() - dt.timedelta(hours=1)
+        )
+        self.list.refresh_from_db()
+        self.merge()
+        event.refresh_from_db()
+        self.assertEqual(event.item, self.target)
+        self.assertIn(
+            notification.pk,
+            [n.pk for n in lantern.notifications_for(self.cleo, unread=True)],
+        )
+
+    def test_skipped_of_a_client_who_left_isnt_waiting(self):
+        """A client removed from the project sees neither list: theirs
+        doesn't make the merge tell the target's watchers (found
+        2026-12-13, verification round 28)"""
+        subscribe(self.cleo, self.list)
+        subscribe(self.bob, self.target)
+        event = self.add("- One\n- Two\n")
+        with self.captureOnCommitCallbacks(execute=True):
+            project_ops.remove_member(self.project, self.cleo, actor=self.ada)
+        self.assertEqual(self.mailed(), {})
+        self.assertTrue(Notification.objects.get(user=self.cleo).skipped)
         Event.objects.filter(pk=event.pk).update(
             created_at=timezone.now() - dt.timedelta(hours=1)
         )

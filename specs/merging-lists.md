@@ -121,12 +121,17 @@ source, the event in its history says where it went.
   sent without a mail while unread (`skipped`: the list hidden from a
   client for now), which comes back unread with the to-dos (decided
   2026-12-11 by the user, verification round 25: it stayed with the
-  trashed source when nobody else waited). Only that skip: the
-  notification doesn't say why it was skipped, so it counts while the
-  list is hidden from the person at the merge, not one skipped by
-  unsubscribing or an address that bounced (decided 2026-12-13 by the
-  user, verification round 27: one such person made the merge tell the
-  target's watchers about an old adding). A mail that
+  trashed source when nobody else waited). Every such skip, whatever
+  its reason (the list hidden or trashed for now, unsubscribing, an
+  address that bounced; the notification doesn't say, no reason is
+  stored), of someone who sees the source or the target now; not of
+  someone who left the project (decided 2026-12-13 by the user,
+  verification round 28, replacing round 27's "only while the list is
+  hidden from the person at the merge", which lost one skipped while
+  hidden and shown or restored before the merge, and counted a client
+  removed from the project, telling the target's watchers). The target
+  counts too so that a client's adding in an internal list merged into
+  one they see still comes back (round 25; chosen on the way). A mail that
   failed and waits for its retry counts as unmailed and waiting
   (decided 2026-12-09 by the user, verification round 22: the retry
   was dropped with the trashed source, nobody was told): the adding is
