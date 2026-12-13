@@ -10,7 +10,8 @@ import dataclasses
 import datetime as dt
 import itertools
 
-from django.db.models import Q
+from django.db.models import Q, Subquery, Value
+from django.db.models.functions import Coalesce
 from django.utils import timezone
 from django.utils.translation import gettext, ngettext
 
@@ -982,17 +983,23 @@ def latest(events, count):
     that no assignment among them misses its creation (decided 2026-12-13
     by the user, verification round 29: the project page cut its 8 before
     joining, "Ada assigned Bob" without "Ada created …"). A query, more
-    only where joining left fewer lines or the minute reaches further."""
+    only where joining left fewer lines than ``count`` from twice as many
+    events: the first reads those and the minute below them at once
+    (found 2026-12-13 in CI: a second query whenever the events were
+    within a minute, the project page's queries growing)."""
     size = count * 2
-    loaded = list(events[:size])
-    more = len(loaded) == size
+    nth = events.order_by("-created_at", "-pk").values("created_at")[size - 1 : size]
+    bound = Coalesce(Subquery(nth), Value(EARLIEST)) - WITH_CREATION
+    loaded = list(events.filter(created_at__gte=bound))
+    more = len(loaded) >= size
+    floor = loaded[size - 1].created_at - WITH_CREATION if more else None
     while more:
         last = loaded[-1]
         below = events.filter(cursors.older("created_at", last.created_at, last.pk))
         lines = _unjoined(loaded)
         if len(lines) >= count:
             edge = lines[count - 1].created_at - WITH_CREATION
-            if last.created_at < edge:
+            if last.created_at < edge or edge >= floor:
                 break
             loaded += below.filter(created_at__gte=edge)
             break
